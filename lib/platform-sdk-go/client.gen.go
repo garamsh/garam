@@ -152,6 +152,21 @@ func (e AuditRecordKind) Valid() bool {
 	}
 }
 
+// Defines values for AuthorizationCodeTokenRequestGrantType.
+const (
+	AuthorizationCode AuthorizationCodeTokenRequestGrantType = "authorization_code"
+)
+
+// Valid indicates whether the value is a known member of the AuthorizationCodeTokenRequestGrantType enum.
+func (e AuthorizationCodeTokenRequestGrantType) Valid() bool {
+	switch e {
+	case AuthorizationCode:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotAccessActor.
 const (
 	BotAccessActorOwner       BotAccessActor = "owner"
@@ -1091,15 +1106,48 @@ func (e InvitationPreviewState) Valid() bool {
 	}
 }
 
-// Defines values for IssuerConfigurationGrantTypesSupported.
+// Defines values for IssuerConfigurationCodeChallengeMethodsSupported.
 const (
-	IssuerConfigurationGrantTypesSupportedUrnIetfParamsOauthGrantTypeTokenExchange IssuerConfigurationGrantTypesSupported = "urn:ietf:params:oauth:grant-type:token-exchange"
+	IssuerConfigurationCodeChallengeMethodsSupportedS256 IssuerConfigurationCodeChallengeMethodsSupported = "S256"
 )
 
-// Valid indicates whether the value is a known member of the IssuerConfigurationGrantTypesSupported enum.
-func (e IssuerConfigurationGrantTypesSupported) Valid() bool {
+// Valid indicates whether the value is a known member of the IssuerConfigurationCodeChallengeMethodsSupported enum.
+func (e IssuerConfigurationCodeChallengeMethodsSupported) Valid() bool {
 	switch e {
-	case IssuerConfigurationGrantTypesSupportedUrnIetfParamsOauthGrantTypeTokenExchange:
+	case IssuerConfigurationCodeChallengeMethodsSupportedS256:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssuerConfigurationResponseModesSupported.
+const (
+	Query IssuerConfigurationResponseModesSupported = "query"
+)
+
+// Valid indicates whether the value is a known member of the IssuerConfigurationResponseModesSupported enum.
+func (e IssuerConfigurationResponseModesSupported) Valid() bool {
+	switch e {
+	case Query:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssuerConfigurationScopesSupported.
+const (
+	Openid  IssuerConfigurationScopesSupported = "openid"
+	Profile IssuerConfigurationScopesSupported = "profile"
+)
+
+// Valid indicates whether the value is a known member of the IssuerConfigurationScopesSupported enum.
+func (e IssuerConfigurationScopesSupported) Valid() bool {
+	switch e {
+	case Openid:
+		return true
+	case Profile:
 		return true
 	default:
 		return false
@@ -1963,13 +2011,13 @@ func (e TokenExchangeRequestAudience) Valid() bool {
 
 // Defines values for TokenExchangeRequestGrantType.
 const (
-	TokenExchangeRequestGrantTypeUrnIetfParamsOauthGrantTypeTokenExchange TokenExchangeRequestGrantType = "urn:ietf:params:oauth:grant-type:token-exchange"
+	UrnIetfParamsOauthGrantTypeTokenExchange TokenExchangeRequestGrantType = "urn:ietf:params:oauth:grant-type:token-exchange"
 )
 
 // Valid indicates whether the value is a known member of the TokenExchangeRequestGrantType enum.
 func (e TokenExchangeRequestGrantType) Valid() bool {
 	switch e {
-	case TokenExchangeRequestGrantTypeUrnIetfParamsOauthGrantTypeTokenExchange:
+	case UrnIetfParamsOauthGrantTypeTokenExchange:
 		return true
 	default:
 		return false
@@ -2036,6 +2084,21 @@ func (e WorkState) Valid() bool {
 	case WorkStateWaiting:
 		return true
 	case WorkStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuthorizeParamsCodeChallengeMethod.
+const (
+	AuthorizeParamsCodeChallengeMethodS256 AuthorizeParamsCodeChallengeMethod = "S256"
+)
+
+// Valid indicates whether the value is a known member of the AuthorizeParamsCodeChallengeMethod enum.
+func (e AuthorizeParamsCodeChallengeMethod) Valid() bool {
+	switch e {
+	case AuthorizeParamsCodeChallengeMethodS256:
 		return true
 	default:
 		return false
@@ -2205,6 +2268,25 @@ type AuditRecordPage struct {
 	NextPageToken *string       `json:"nextPageToken,omitempty"`
 	Records       []AuditRecord `json:"records"`
 }
+
+// AuthorizationCodeTokenRequest RFC 6749's access token request under the authorization code grant, with RFC 7636's verifier (ADR-0340).
+type AuthorizationCodeTokenRequest struct {
+	// ClientId The client the code was issued to.
+	ClientId string `json:"client_id"`
+
+	// Code The code `/oauth/authorize` redirected with.
+	Code string `json:"code"`
+
+	// CodeVerifier 43 to 128 characters of RFC 7636's unreserved set.
+	CodeVerifier string                                 `json:"code_verifier"`
+	GrantType    AuthorizationCodeTokenRequestGrantType `json:"grant_type"`
+
+	// RedirectUri The same `redirect_uri` the authorization request sent.
+	RedirectUri string `json:"redirect_uri"`
+}
+
+// AuthorizationCodeTokenRequestGrantType defines model for AuthorizationCodeTokenRequest.GrantType.
+type AuthorizationCodeTokenRequestGrantType string
 
 // Bot A bot an operator provisioned outside garam. Provisioning state and runtime state are separate facts reported by different parties, and neither substitutes for the other. `assignment` is absent while no operator holds the bot, and `updatedAt` is when a state report last landed — either party's report moves it.
 type Bot struct {
@@ -2663,6 +2745,37 @@ type ChatMessageList struct {
 
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// ClientRefreshTokenRequest RFC 6749's refresh request of a native client (ADR-0340).
+type ClientRefreshTokenRequest struct {
+	// ClientId The native client the session was opened for.
+	ClientId string `json:"client_id"`
+
+	// GrantType `refresh_token`.
+	GrantType    string `json:"grant_type"`
+	RefreshToken string `json:"refresh_token"`
+}
+
+// ClientTokenResponse RFC 6749's successful token response to a registered client, with OpenID Connect's `id_token` after an authorization code (ADR-0340).
+type ClientTokenResponse struct {
+	// AccessToken The session's token, presented as `Authorization: Bearer` or held as the client host's `garam_session` cookie. garam stores only its hash.
+	AccessToken string `json:"access_token"`
+
+	// ExpiresIn Seconds the access token is accepted for.
+	ExpiresIn int `json:"expires_in"`
+
+	// IdToken The RS256 JWT, answered to an authorization code and not to a refresh.
+	IdToken *string `json:"id_token,omitempty"`
+
+	// RefreshToken A native client's alone. Spent once for the next pair; garam stores only its hash.
+	RefreshToken *string `json:"refresh_token,omitempty"`
+
+	// Scope The scope granted, space-separated.
+	Scope *string `json:"scope,omitempty"`
+
+	// TokenType Always `Bearer`.
+	TokenType string `json:"token_type"`
 }
 
 // ControlEndpointWrite defines model for ControlEndpointWrite.
@@ -3886,13 +3999,23 @@ type IssuedOperatorKey struct {
 	TokenUrl string `json:"tokenUrl"`
 }
 
-// IssuerConfiguration The OIDC discovery document of garam as an issuer (ADR-0141). Every URL is the `issuer` followed by the path the operation of this file is served at.
+// IssuerConfiguration The OIDC discovery document of garam as an issuer (ADR-0141, ADR-0340). Every URL is the `issuer` followed by the path the operation of this file is served at.
 type IssuerConfiguration struct {
-	// ClaimsSupported The claims a token of this issuer may carry: `iss`, `sub` the GRN of the person or bot it speaks for, `aud` the one service it is for, `iat`, `exp`, `jti`, `sid` the session it was exchanged from, `org` the organization its subject acts in, where the subject belongs to one, and `act` the actor of a delegated token.
+	AuthorizationEndpoint string `json:"authorization_endpoint"`
+
+	// AuthorizationResponseIssParameterSupported `true`: the authorization response carries `iss` (RFC 9207).
+	AuthorizationResponseIssParameterSupported bool `json:"authorization_response_iss_parameter_supported"`
+
+	// ClaimsSupported The claims a token of this issuer may carry: `iss`, `sub` the GRN of the person or bot it speaks for, `aud` the one service or client it is for, `iat`, `exp`, `jti`, `sid` the session it was exchanged from or opened, `org` the organization its subject acts in, where the subject belongs to one, `act` the actor of a delegated token, an ID token's `auth_time` and `nonce`, and `name`, which UserInfo answers.
 	//
-	// Example: ["iss","sub","aud","iat","exp","jti","sid","org","act"]
-	ClaimsSupported     []string                                 `json:"claims_supported"`
-	GrantTypesSupported []IssuerConfigurationGrantTypesSupported `json:"grant_types_supported"`
+	// Example: ["iss","sub","aud","iat","exp","jti","sid","org","act","auth_time","nonce","name"]
+	ClaimsSupported []string `json:"claims_supported"`
+
+	// CodeChallengeMethodsSupported Only `S256`, which every authorization request uses.
+	CodeChallengeMethodsSupported []IssuerConfigurationCodeChallengeMethodsSupported `json:"code_challenge_methods_supported"`
+
+	// GrantTypesSupported `authorization_code`, `refresh_token` and `urn:ietf:params:oauth:grant-type:token-exchange`.
+	GrantTypesSupported []string `json:"grant_types_supported"`
 
 	// IdTokenSigningAlgValuesSupported Only `RS256`.
 	IdTokenSigningAlgValuesSupported []string `json:"id_token_signing_alg_values_supported"`
@@ -3903,17 +4026,28 @@ type IssuerConfiguration struct {
 	Issuer  string `json:"issuer"`
 	JwksUri string `json:"jwks_uri"`
 
-	// ResponseTypesSupported Empty, because the issuer has no authorization endpoint.
+	// ResponseModesSupported Only `query`.
+	ResponseModesSupported []IssuerConfigurationResponseModesSupported `json:"response_modes_supported"`
+
+	// ResponseTypesSupported Only `code`.
 	ResponseTypesSupported []string                                   `json:"response_types_supported"`
+	ScopesSupported        []IssuerConfigurationScopesSupported       `json:"scopes_supported"`
 	SubjectTypesSupported  []IssuerConfigurationSubjectTypesSupported `json:"subject_types_supported"`
 	TokenEndpoint          string                                     `json:"token_endpoint"`
 
-	// TokenEndpointAuthMethodsSupported `none`: the exchange is authenticated by its subject token.
+	// TokenEndpointAuthMethodsSupported `none`: every client is public, and the exchange is authenticated by its subject token.
 	TokenEndpointAuthMethodsSupported []IssuerConfigurationTokenEndpointAuthMethodsSupported `json:"token_endpoint_auth_methods_supported"`
+	UserinfoEndpoint                  string                                                 `json:"userinfo_endpoint"`
 }
 
-// IssuerConfigurationGrantTypesSupported defines model for IssuerConfiguration.GrantTypesSupported.
-type IssuerConfigurationGrantTypesSupported string
+// IssuerConfigurationCodeChallengeMethodsSupported defines model for IssuerConfiguration.CodeChallengeMethodsSupported.
+type IssuerConfigurationCodeChallengeMethodsSupported string
+
+// IssuerConfigurationResponseModesSupported defines model for IssuerConfiguration.ResponseModesSupported.
+type IssuerConfigurationResponseModesSupported string
+
+// IssuerConfigurationScopesSupported defines model for IssuerConfiguration.ScopesSupported.
+type IssuerConfigurationScopesSupported string
 
 // IssuerConfigurationSubjectTypesSupported defines model for IssuerConfiguration.SubjectTypesSupported.
 type IssuerConfigurationSubjectTypesSupported string
@@ -4061,7 +4195,7 @@ type NotificationsPatch struct {
 
 // OAuthError RFC 6749's error response, with RFC 8628's codes (ADR-0120).
 type OAuthError struct {
-	// Error `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141).
+	// Error `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141). At the issuer's token endpoint `invalid_client` is a `client_id` no registered client has, and `invalid_grant` an authorization code or refresh token that is not live for that client or whose verifier does not match (ADR-0340).
 	Error            OAuthErrorError `json:"error"`
 	ErrorDescription *string         `json:"error_description,omitempty"`
 
@@ -4069,7 +4203,7 @@ type OAuthError struct {
 	Interval *int `json:"interval,omitempty"`
 }
 
-// OAuthErrorError `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141).
+// OAuthErrorError `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141). At the issuer's token endpoint `invalid_client` is a `client_id` no registered client has, and `invalid_grant` an authorization code or refresh token that is not live for that client or whose verifier does not match (ADR-0340).
 type OAuthErrorError string
 
 // OAuthFormCallback defines model for OAuthFormCallback.
@@ -5366,6 +5500,15 @@ type User struct {
 	Nickname string `json:"nickname"`
 }
 
+// UserInfo OpenID Connect's UserInfo response (ADR-0340).
+type UserInfo struct {
+	// Name The person's nickname.
+	Name *string `json:"name,omitempty"`
+
+	// Sub The person's GRN, the ID token's `sub`.
+	Sub string `json:"sub"`
+}
+
 // UserPatch defines model for UserPatch.
 type UserPatch struct {
 	// Nickname The new nickname, 1 to 100 characters once trimmed.
@@ -5520,6 +5663,43 @@ type RegistryHost = string
 
 // ContractError An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members.
 type ContractError = Error
+
+// AuthorizeParams defines parameters for Authorize.
+type AuthorizeParams struct {
+	// ResponseType `code`, the one response type served.
+	ResponseType *string `form:"response_type,omitempty" json:"response_type,omitempty"`
+	ClientId     string  `form:"client_id" json:"client_id"`
+	RedirectUri  string  `form:"redirect_uri" json:"redirect_uri"`
+
+	// Scope Space-separated, holding `openid`; `profile` is also accepted.
+	Scope *string `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// State Returned unchanged with the code or the error.
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+
+	// Nonce Carried into the ID token unchanged.
+	Nonce *string `form:"nonce,omitempty" json:"nonce,omitempty"`
+
+	// CodeChallenge BASE64URL(SHA256(code_verifier)), 43 characters.
+	CodeChallenge       *string                             `form:"code_challenge,omitempty" json:"code_challenge,omitempty"`
+	CodeChallengeMethod *AuthorizeParamsCodeChallengeMethod `form:"code_challenge_method,omitempty" json:"code_challenge_method,omitempty"`
+
+	// Prompt `none` answers `login_required` rather than sending the browser to sign in.
+	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty"`
+}
+
+// AuthorizeParamsCodeChallengeMethod defines parameters for Authorize.
+type AuthorizeParamsCodeChallengeMethod string
+
+// RequestIssuerTokenFormdataBody defines body for RequestIssuerToken for application/x-www-form-urlencoded ContentType.
+type RequestIssuerTokenFormdataBody struct {
+	union json.RawMessage
+}
+
+// RequestIssuerToken200JSONResponseBody defines the 200 response body for RequestIssuerToken for application/json ContentType.
+type RequestIssuerToken200JSONResponseBody struct {
+	union json.RawMessage
+}
 
 // OauthCallbackParams defines parameters for OauthCallback.
 type OauthCallbackParams struct {
@@ -5911,8 +6091,8 @@ type ListStoreProductsParams struct {
 	Kind *ProductKind `form:"kind,omitempty" json:"kind,omitempty"`
 }
 
-// ExchangeSessionTokenFormdataRequestBody defines body for ExchangeSessionToken for application/x-www-form-urlencoded ContentType.
-type ExchangeSessionTokenFormdataRequestBody = TokenExchangeRequest
+// RequestIssuerTokenFormdataRequestBody defines body for RequestIssuerToken for application/x-www-form-urlencoded ContentType.
+type RequestIssuerTokenFormdataRequestBody RequestIssuerTokenFormdataBody
 
 // OauthFormCallbackFormdataRequestBody defines body for OauthFormCallback for application/x-www-form-urlencoded ContentType.
 type OauthFormCallbackFormdataRequestBody = OAuthFormCallback
@@ -6214,6 +6394,156 @@ type SayToMakerJSONRequestBody = OrderMessageDraft
 // PlaceOrderJSONRequestBody defines body for PlaceOrder for application/json ContentType.
 type PlaceOrderJSONRequestBody = OrderDraft
 
+// AsAuthorizationCodeTokenRequest returns the union data inside the RequestIssuerTokenFormdataBody as a AuthorizationCodeTokenRequest
+func (t RequestIssuerTokenFormdataBody) AsAuthorizationCodeTokenRequest() (AuthorizationCodeTokenRequest, error) {
+	var body AuthorizationCodeTokenRequest
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAuthorizationCodeTokenRequest overwrites any union data inside the RequestIssuerTokenFormdataBody as the provided AuthorizationCodeTokenRequest
+func (t *RequestIssuerTokenFormdataBody) FromAuthorizationCodeTokenRequest(v AuthorizationCodeTokenRequest) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAuthorizationCodeTokenRequest performs a merge with any union data inside the RequestIssuerTokenFormdataBody, using the provided AuthorizationCodeTokenRequest
+func (t *RequestIssuerTokenFormdataBody) MergeAuthorizationCodeTokenRequest(v AuthorizationCodeTokenRequest) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsClientRefreshTokenRequest returns the union data inside the RequestIssuerTokenFormdataBody as a ClientRefreshTokenRequest
+func (t RequestIssuerTokenFormdataBody) AsClientRefreshTokenRequest() (ClientRefreshTokenRequest, error) {
+	var body ClientRefreshTokenRequest
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromClientRefreshTokenRequest overwrites any union data inside the RequestIssuerTokenFormdataBody as the provided ClientRefreshTokenRequest
+func (t *RequestIssuerTokenFormdataBody) FromClientRefreshTokenRequest(v ClientRefreshTokenRequest) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeClientRefreshTokenRequest performs a merge with any union data inside the RequestIssuerTokenFormdataBody, using the provided ClientRefreshTokenRequest
+func (t *RequestIssuerTokenFormdataBody) MergeClientRefreshTokenRequest(v ClientRefreshTokenRequest) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTokenExchangeRequest returns the union data inside the RequestIssuerTokenFormdataBody as a TokenExchangeRequest
+func (t RequestIssuerTokenFormdataBody) AsTokenExchangeRequest() (TokenExchangeRequest, error) {
+	var body TokenExchangeRequest
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTokenExchangeRequest overwrites any union data inside the RequestIssuerTokenFormdataBody as the provided TokenExchangeRequest
+func (t *RequestIssuerTokenFormdataBody) FromTokenExchangeRequest(v TokenExchangeRequest) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTokenExchangeRequest performs a merge with any union data inside the RequestIssuerTokenFormdataBody, using the provided TokenExchangeRequest
+func (t *RequestIssuerTokenFormdataBody) MergeTokenExchangeRequest(v TokenExchangeRequest) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RequestIssuerTokenFormdataBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RequestIssuerTokenFormdataBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsClientTokenResponse returns the union data inside the RequestIssuerToken200JSONResponseBody as a ClientTokenResponse
+func (t RequestIssuerToken200JSONResponseBody) AsClientTokenResponse() (ClientTokenResponse, error) {
+	var body ClientTokenResponse
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromClientTokenResponse overwrites any union data inside the RequestIssuerToken200JSONResponseBody as the provided ClientTokenResponse
+func (t *RequestIssuerToken200JSONResponseBody) FromClientTokenResponse(v ClientTokenResponse) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeClientTokenResponse performs a merge with any union data inside the RequestIssuerToken200JSONResponseBody, using the provided ClientTokenResponse
+func (t *RequestIssuerToken200JSONResponseBody) MergeClientTokenResponse(v ClientTokenResponse) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTokenExchangeResponse returns the union data inside the RequestIssuerToken200JSONResponseBody as a TokenExchangeResponse
+func (t RequestIssuerToken200JSONResponseBody) AsTokenExchangeResponse() (TokenExchangeResponse, error) {
+	var body TokenExchangeResponse
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTokenExchangeResponse overwrites any union data inside the RequestIssuerToken200JSONResponseBody as the provided TokenExchangeResponse
+func (t *RequestIssuerToken200JSONResponseBody) FromTokenExchangeResponse(v TokenExchangeResponse) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTokenExchangeResponse performs a merge with any union data inside the RequestIssuerToken200JSONResponseBody, using the provided TokenExchangeResponse
+func (t *RequestIssuerToken200JSONResponseBody) MergeTokenExchangeResponse(v TokenExchangeResponse) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RequestIssuerToken200JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RequestIssuerToken200JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
 
@@ -6295,6 +6625,15 @@ type ClientInterface interface {
 	// Corresponds with GET /.well-known/openid-configuration (the `GetIssuerConfiguration` operationId).
 	GetIssuerConfiguration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// Authorize Start a sign-in of one of garam's registered clients.
+	//
+	// OpenID Connect's authorization endpoint, under the authorization code flow with PKCE (ADR-0340). Only `response_type` `code` is served, `scope` holds `openid`, and `code_challenge_method` is `S256`: a request without a challenge, or with `plain`, is refused. `client_id` names a client the deployment registered (`GARAM_IDENTITY_CLIENTS`), all of them public, and `redirect_uri` equals one the client registered byte for byte, but for the port of a native client's loopback address, which any port matches (RFC 8252 §7.3).
+	// The sign-in is the browser's: the `garam_session` cookie of the issuer's host, never a bearer. Without one the browser is sent to the site's `/login` with `continue` holding this request's path and query, and comes back here once signed in; with `prompt=none` it is answered `login_required` instead. With one, the answer redirects to `redirect_uri` with `code`, `state` and `iss` (RFC 9207). The code lives 60 seconds, is spent by one token request, and is bound to the client, the redirect URI, the challenge, the `nonce` and the sign-in. No consent screen is shown: every client is the deployment's own.
+	// An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope` or `login_required`), `state` and `iss`.
+	//
+	// Corresponds with GET /oauth/authorize (the `Authorize` operationId).
+	Authorize(ctx context.Context, params *AuthorizeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetIssuerKeys Read the keys garam's tokens verify with.
 	//
 	// The JSON Web Key Set of RFC 7517 holding the public key the issuer signs with and, while that key is being replaced, one other: the key that will sign next, or the key that signed before, until every token it signed has expired. Each member is `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3), and a token's `kid` names the one it verifies with. A key is published before it signs and stays published after it stops, so a verifier that reads the set again when it meets an unknown `kid` never refuses a token the issuer still vouches for. It carries no credential.
@@ -6302,25 +6641,43 @@ type ClientInterface interface {
 	// Corresponds with GET /oauth/jwks (the `GetIssuerKeys` operationId).
 	GetIssuerKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ExchangeSessionTokenWithBody Exchange a CLI session's access token for a signed token.
+	// RequestIssuerTokenWithBody Redeem an authorization code, refresh a client's session, or exchange a CLI session's access token.
 	//
-	// RFC 8693's token exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long.
-	// The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The credential is the form's `subject_token` alone, and the form takes no `scope`, `resource` or actor token.
+	// The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
+	// `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
+	// `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 	//
 	// Takes any type of body and a specified content type.
 	//
-	// Corresponds with POST /oauth/token (the `ExchangeSessionToken` operationId).
-	ExchangeSessionTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
+	RequestIssuerTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ExchangeSessionTokenWithFormdataBody Exchange a CLI session's access token for a signed token.
+	// RequestIssuerTokenWithFormdataBody Redeem an authorization code, refresh a client's session, or exchange a CLI session's access token.
 	//
-	// RFC 8693's token exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long.
-	// The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The credential is the form's `subject_token` alone, and the form takes no `scope`, `resource` or actor token.
+	// The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
+	// `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
+	// `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
 	//
-	// Corresponds with POST /oauth/token (the `ExchangeSessionToken` operationId).
-	ExchangeSessionTokenWithFormdataBody(ctx context.Context, body ExchangeSessionTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
+	RequestIssuerTokenWithFormdataBody(ctx context.Context, body RequestIssuerTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUserInfo Read who a session's access token signs in.
+	//
+	// OpenID Connect's UserInfo endpoint (ADR-0340). The access token a token request answered, presented as `Authorization: Bearer`, is read as the session it is, and the answer is that session's person: `sub`, equal to the ID token's, and `name`. A token that names no live session is answered 401 with `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750).
+	//
+	// Corresponds with GET /oauth/userinfo (the `GetUserInfo` operationId).
+	GetUserInfo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostUserInfo Read who a session's access token signs in, by POST.
+	//
+	// The same as `GET`, which OpenID Connect Core §5.3.1 asks the endpoint to answer by `POST` too. It takes no body.
+	//
+	// Corresponds with POST /oauth/userinfo (the `PostUserInfo` operationId).
+	PostUserInfo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// OauthCallback Complete the OAuth authorization code flow.
 	//
@@ -9306,6 +9663,25 @@ func (c *Client) GetIssuerConfiguration(ctx context.Context, reqEditors ...Reque
 	return c.Client.Do(req)
 }
 
+// Authorize Start a sign-in of one of garam's registered clients.
+//
+// OpenID Connect's authorization endpoint, under the authorization code flow with PKCE (ADR-0340). Only `response_type` `code` is served, `scope` holds `openid`, and `code_challenge_method` is `S256`: a request without a challenge, or with `plain`, is refused. `client_id` names a client the deployment registered (`GARAM_IDENTITY_CLIENTS`), all of them public, and `redirect_uri` equals one the client registered byte for byte, but for the port of a native client's loopback address, which any port matches (RFC 8252 §7.3).
+// The sign-in is the browser's: the `garam_session` cookie of the issuer's host, never a bearer. Without one the browser is sent to the site's `/login` with `continue` holding this request's path and query, and comes back here once signed in; with `prompt=none` it is answered `login_required` instead. With one, the answer redirects to `redirect_uri` with `code`, `state` and `iss` (RFC 9207). The code lives 60 seconds, is spent by one token request, and is bound to the client, the redirect URI, the challenge, the `nonce` and the sign-in. No consent screen is shown: every client is the deployment's own.
+// An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope` or `login_required`), `state` and `iss`.
+//
+// Corresponds with GET /oauth/authorize (the `Authorize` operationId).
+func (c *Client) Authorize(ctx context.Context, params *AuthorizeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAuthorizeRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetIssuerKeys Read the keys garam's tokens verify with.
 //
 // The JSON Web Key Set of RFC 7517 holding the public key the issuer signs with and, while that key is being replaced, one other: the key that will sign next, or the key that signed before, until every token it signed has expired. Each member is `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3), and a token's `kid` names the one it verifies with. A key is published before it signs and stays published after it stops, so a verifier that reads the set again when it meets an unknown `kid` never refuses a token the issuer still vouches for. It carries no credential.
@@ -9323,16 +9699,18 @@ func (c *Client) GetIssuerKeys(ctx context.Context, reqEditors ...RequestEditorF
 	return c.Client.Do(req)
 }
 
-// ExchangeSessionTokenWithBody Exchange a CLI session's access token for a signed token.
+// RequestIssuerTokenWithBody Redeem an authorization code, refresh a client's session, or exchange a CLI session's access token.
 //
-// RFC 8693's token exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long.
-// The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The credential is the form's `subject_token` alone, and the form takes no `scope`, `resource` or actor token.
+// The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
+// `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
+// `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 //
 // Takes any type of body and a specified content type.
 //
-// Corresponds with POST /oauth/token (the `ExchangeSessionToken` operationId).
-func (c *Client) ExchangeSessionTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewExchangeSessionTokenRequestWithBody(c.Server, contentType, body)
+// Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
+func (c *Client) RequestIssuerTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestIssuerTokenRequestWithBody(c.Server, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9343,16 +9721,52 @@ func (c *Client) ExchangeSessionTokenWithBody(ctx context.Context, contentType s
 	return c.Client.Do(req)
 }
 
-// ExchangeSessionTokenWithFormdataBody Exchange a CLI session's access token for a signed token.
+// RequestIssuerTokenWithFormdataBody Redeem an authorization code, refresh a client's session, or exchange a CLI session's access token.
 //
-// RFC 8693's token exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long.
-// The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The credential is the form's `subject_token` alone, and the form takes no `scope`, `resource` or actor token.
+// The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
+// `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
+// `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type.
 //
-// Corresponds with POST /oauth/token (the `ExchangeSessionToken` operationId).
-func (c *Client) ExchangeSessionTokenWithFormdataBody(ctx context.Context, body ExchangeSessionTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewExchangeSessionTokenRequestWithFormdataBody(c.Server, body)
+// Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
+func (c *Client) RequestIssuerTokenWithFormdataBody(ctx context.Context, body RequestIssuerTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestIssuerTokenRequestWithFormdataBody(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUserInfo Read who a session's access token signs in.
+//
+// OpenID Connect's UserInfo endpoint (ADR-0340). The access token a token request answered, presented as `Authorization: Bearer`, is read as the session it is, and the answer is that session's person: `sub`, equal to the ID token's, and `name`. A token that names no live session is answered 401 with `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750).
+//
+// Corresponds with GET /oauth/userinfo (the `GetUserInfo` operationId).
+func (c *Client) GetUserInfo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUserInfoRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostUserInfo Read who a session's access token signs in, by POST.
+//
+// The same as `GET`, which OpenID Connect Core §5.3.1 asks the endpoint to answer by `POST` too. It takes no body.
+//
+// Corresponds with POST /oauth/userinfo (the `PostUserInfo` operationId).
+func (c *Client) PostUserInfo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostUserInfoRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -16036,6 +16450,148 @@ func NewGetIssuerConfigurationRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewAuthorizeRequest constructs an http.Request for the Authorize method
+func NewAuthorizeRequest(server string, params *AuthorizeParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/oauth/authorize"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ResponseType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "response_type", *params.ResponseType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "client_id", params.ClientId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "redirect_uri", params.RedirectUri, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Scope != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scope", *params.Scope, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Nonce != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "nonce", *params.Nonce, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CodeChallenge != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "code_challenge", *params.CodeChallenge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CodeChallengeMethod != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "code_challenge_method", *params.CodeChallengeMethod, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Prompt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "prompt", *params.Prompt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetIssuerKeysRequest constructs an http.Request for the GetIssuerKeys method
 func NewGetIssuerKeysRequest(server string) (*http.Request, error) {
 	var err error
@@ -16063,19 +16619,19 @@ func NewGetIssuerKeysRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewExchangeSessionTokenRequestWithFormdataBody calls the generic ExchangeSessionToken builder with application/x-www-form-urlencoded body
-func NewExchangeSessionTokenRequestWithFormdataBody(server string, body ExchangeSessionTokenFormdataRequestBody) (*http.Request, error) {
+// NewRequestIssuerTokenRequestWithFormdataBody calls the generic RequestIssuerToken builder with application/x-www-form-urlencoded body
+func NewRequestIssuerTokenRequestWithFormdataBody(server string, body RequestIssuerTokenFormdataRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	bodyStr, err := runtime.MarshalForm(body, nil)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = strings.NewReader(bodyStr.Encode())
-	return NewExchangeSessionTokenRequestWithBody(server, "application/x-www-form-urlencoded", bodyReader)
+	return NewRequestIssuerTokenRequestWithBody(server, "application/x-www-form-urlencoded", bodyReader)
 }
 
-// NewExchangeSessionTokenRequestWithBody constructs an http.Request for the ExchangeSessionToken method, with any body, and a specified content type
-func NewExchangeSessionTokenRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+// NewRequestIssuerTokenRequestWithBody constructs an http.Request for the RequestIssuerToken method, with any body, and a specified content type
+func NewRequestIssuerTokenRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -16099,6 +16655,60 @@ func NewExchangeSessionTokenRequestWithBody(server string, contentType string, b
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetUserInfoRequest constructs an http.Request for the GetUserInfo method
+func NewGetUserInfoRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/oauth/userinfo"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostUserInfoRequest constructs an http.Request for the PostUserInfo method
+func NewPostUserInfoRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/oauth/userinfo"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -29237,6 +29847,17 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /.well-known/openid-configuration (the `GetIssuerConfiguration` operationId).
 	GetIssuerConfigurationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetIssuerConfigurationResponse, error)
 
+	// AuthorizeWithResponse Start a sign-in of one of garam's registered clients.
+	//
+	// OpenID Connect's authorization endpoint, under the authorization code flow with PKCE (ADR-0340). Only `response_type` `code` is served, `scope` holds `openid`, and `code_challenge_method` is `S256`: a request without a challenge, or with `plain`, is refused. `client_id` names a client the deployment registered (`GARAM_IDENTITY_CLIENTS`), all of them public, and `redirect_uri` equals one the client registered byte for byte, but for the port of a native client's loopback address, which any port matches (RFC 8252 §7.3).
+	// The sign-in is the browser's: the `garam_session` cookie of the issuer's host, never a bearer. Without one the browser is sent to the site's `/login` with `continue` holding this request's path and query, and comes back here once signed in; with `prompt=none` it is answered `login_required` instead. With one, the answer redirects to `redirect_uri` with `code`, `state` and `iss` (RFC 9207). The code lives 60 seconds, is spent by one token request, and is bound to the client, the redirect URI, the challenge, the `nonce` and the sign-in. No consent screen is shown: every client is the deployment's own.
+	// An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope` or `login_required`), `state` and `iss`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /oauth/authorize (the `Authorize` operationId).
+	AuthorizeWithResponse(ctx context.Context, params *AuthorizeParams, reqEditors ...RequestEditorFn) (*AuthorizeResponse, error)
+
 	// GetIssuerKeysWithResponse Read the keys garam's tokens verify with.
 	//
 	// The JSON Web Key Set of RFC 7517 holding the public key the issuer signs with and, while that key is being replaced, one other: the key that will sign next, or the key that signed before, until every token it signed has expired. Each member is `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3), and a token's `kid` names the one it verifies with. A key is published before it signs and stays published after it stops, so a verifier that reads the set again when it meets an unknown `kid` never refuses a token the issuer still vouches for. It carries no credential.
@@ -29246,25 +29867,47 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /oauth/jwks (the `GetIssuerKeys` operationId).
 	GetIssuerKeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetIssuerKeysResponse, error)
 
-	// ExchangeSessionTokenWithBodyWithResponse Exchange a CLI session's access token for a signed token.
+	// RequestIssuerTokenWithBodyWithResponse Redeem an authorization code, refresh a client's session, or exchange a CLI session's access token.
 	//
-	// RFC 8693's token exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long.
-	// The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The credential is the form's `subject_token` alone, and the form takes no `scope`, `resource` or actor token.
+	// The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
+	// `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
+	// `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /oauth/token (the `ExchangeSessionToken` operationId).
-	ExchangeSessionTokenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExchangeSessionTokenResponse, error)
+	// Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
+	RequestIssuerTokenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestIssuerTokenResponse, error)
 
-	// ExchangeSessionTokenWithFormdataBodyWithResponse Exchange a CLI session's access token for a signed token.
+	// RequestIssuerTokenWithFormdataBodyWithResponse Redeem an authorization code, refresh a client's session, or exchange a CLI session's access token.
 	//
-	// RFC 8693's token exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long.
-	// The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The credential is the form's `subject_token` alone, and the form takes no `scope`, `resource` or actor token.
+	// The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
+	// `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
+	// `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /oauth/token (the `ExchangeSessionToken` operationId).
-	ExchangeSessionTokenWithFormdataBodyWithResponse(ctx context.Context, body ExchangeSessionTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*ExchangeSessionTokenResponse, error)
+	// Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
+	RequestIssuerTokenWithFormdataBodyWithResponse(ctx context.Context, body RequestIssuerTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*RequestIssuerTokenResponse, error)
+
+	// GetUserInfoWithResponse Read who a session's access token signs in.
+	//
+	// OpenID Connect's UserInfo endpoint (ADR-0340). The access token a token request answered, presented as `Authorization: Bearer`, is read as the session it is, and the answer is that session's person: `sub`, equal to the ID token's, and `name`. A token that names no live session is answered 401 with `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /oauth/userinfo (the `GetUserInfo` operationId).
+	GetUserInfoWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUserInfoResponse, error)
+
+	// PostUserInfoWithResponse Read who a session's access token signs in, by POST.
+	//
+	// The same as `GET`, which OpenID Connect Core §5.3.1 asks the endpoint to answer by `POST` too. It takes no body.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /oauth/userinfo (the `PostUserInfo` operationId).
+	PostUserInfoWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PostUserInfoResponse, error)
 
 	// OauthCallbackWithResponse Complete the OAuth authorization code flow.
 	//
@@ -32604,6 +33247,54 @@ func (r GetIssuerConfigurationResponse) ContentType() string {
 	return ""
 }
 
+// AuthorizeResponse302Headers the declared response headers of an HTTP 302 response for Authorize
+type AuthorizeResponse302Headers struct {
+	Location *string
+}
+
+type AuthorizeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// Headers302 the parsed response headers for an HTTP 302 response
+	Headers302 *AuthorizeResponse302Headers
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AuthorizeResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r AuthorizeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AuthorizeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AuthorizeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AuthorizeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetIssuerKeysResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32645,39 +33336,39 @@ func (r GetIssuerKeysResponse) ContentType() string {
 	return ""
 }
 
-// ExchangeSessionTokenResponse200Headers the declared response headers of an HTTP 200 response for ExchangeSessionToken
-type ExchangeSessionTokenResponse200Headers struct {
+// RequestIssuerTokenResponse200Headers the declared response headers of an HTTP 200 response for RequestIssuerToken
+type RequestIssuerTokenResponse200Headers struct {
 	CacheControl *string
 }
 
-type ExchangeSessionTokenResponse struct {
+type RequestIssuerTokenResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *TokenExchangeResponse
+	JSON200 *RequestIssuerToken200JSONResponseBody
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *OAuthError
 	// Headers200 the parsed response headers for an HTTP 200 response
-	Headers200 *ExchangeSessionTokenResponse200Headers
+	Headers200 *RequestIssuerTokenResponse200Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ExchangeSessionTokenResponse) GetJSON200() *TokenExchangeResponse {
+func (r RequestIssuerTokenResponse) GetJSON200() *RequestIssuerToken200JSONResponseBody {
 	return r.JSON200
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ExchangeSessionTokenResponse) GetJSON400() *OAuthError {
+func (r RequestIssuerTokenResponse) GetJSON400() *OAuthError {
 	return r.JSON400
 }
 
 // GetBody returns the raw response body bytes
-func (r ExchangeSessionTokenResponse) GetBody() []byte {
+func (r RequestIssuerTokenResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r ExchangeSessionTokenResponse) Status() string {
+func (r RequestIssuerTokenResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -32685,7 +33376,7 @@ func (r ExchangeSessionTokenResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r ExchangeSessionTokenResponse) StatusCode() int {
+func (r RequestIssuerTokenResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -32693,7 +33384,103 @@ func (r ExchangeSessionTokenResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ExchangeSessionTokenResponse) ContentType() string {
+func (r RequestIssuerTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetUserInfoResponse200Headers the declared response headers of an HTTP 200 response for GetUserInfo
+type GetUserInfoResponse200Headers struct {
+	CacheControl *string
+}
+
+type GetUserInfoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UserInfo
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetUserInfoResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUserInfoResponse) GetJSON200() *UserInfo {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUserInfoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUserInfoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUserInfoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUserInfoResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostUserInfoResponse200Headers the declared response headers of an HTTP 200 response for PostUserInfo
+type PostUserInfoResponse200Headers struct {
+	CacheControl *string
+}
+
+type PostUserInfoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UserInfo
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *PostUserInfoResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostUserInfoResponse) GetJSON200() *UserInfo {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r PostUserInfoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostUserInfoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostUserInfoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostUserInfoResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -51557,6 +52344,23 @@ func (c *ClientWithResponses) GetIssuerConfigurationWithResponse(ctx context.Con
 	return ParseGetIssuerConfigurationResponse(rsp)
 }
 
+// AuthorizeWithResponse Start a sign-in of one of garam's registered clients.
+//
+// OpenID Connect's authorization endpoint, under the authorization code flow with PKCE (ADR-0340). Only `response_type` `code` is served, `scope` holds `openid`, and `code_challenge_method` is `S256`: a request without a challenge, or with `plain`, is refused. `client_id` names a client the deployment registered (`GARAM_IDENTITY_CLIENTS`), all of them public, and `redirect_uri` equals one the client registered byte for byte, but for the port of a native client's loopback address, which any port matches (RFC 8252 §7.3).
+// The sign-in is the browser's: the `garam_session` cookie of the issuer's host, never a bearer. Without one the browser is sent to the site's `/login` with `continue` holding this request's path and query, and comes back here once signed in; with `prompt=none` it is answered `login_required` instead. With one, the answer redirects to `redirect_uri` with `code`, `state` and `iss` (RFC 9207). The code lives 60 seconds, is spent by one token request, and is bound to the client, the redirect URI, the challenge, the `nonce` and the sign-in. No consent screen is shown: every client is the deployment's own.
+// An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope` or `login_required`), `state` and `iss`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /oauth/authorize (the `Authorize` operationId).
+func (c *ClientWithResponses) AuthorizeWithResponse(ctx context.Context, params *AuthorizeParams, reqEditors ...RequestEditorFn) (*AuthorizeResponse, error) {
+	rsp, err := c.Authorize(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAuthorizeResponse(rsp)
+}
+
 // GetIssuerKeysWithResponse Read the keys garam's tokens verify with.
 //
 // The JSON Web Key Set of RFC 7517 holding the public key the issuer signs with and, while that key is being replaced, one other: the key that will sign next, or the key that signed before, until every token it signed has expired. Each member is `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3), and a token's `kid` names the one it verifies with. A key is published before it signs and stays published after it stops, so a verifier that reads the set again when it meets an unknown `kid` never refuses a token the issuer still vouches for. It carries no credential.
@@ -51572,36 +52376,70 @@ func (c *ClientWithResponses) GetIssuerKeysWithResponse(ctx context.Context, req
 	return ParseGetIssuerKeysResponse(rsp)
 }
 
-// ExchangeSessionTokenWithBodyWithResponse Exchange a CLI session's access token for a signed token.
+// RequestIssuerTokenWithBodyWithResponse Redeem an authorization code, refresh a client's session, or exchange a CLI session's access token.
 //
-// RFC 8693's token exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long.
-// The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The credential is the form's `subject_token` alone, and the form takes no `scope`, `resource` or actor token.
+// The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
+// `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
+// `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /oauth/token (the `ExchangeSessionToken` operationId).
-func (c *ClientWithResponses) ExchangeSessionTokenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExchangeSessionTokenResponse, error) {
-	rsp, err := c.ExchangeSessionTokenWithBody(ctx, contentType, body, reqEditors...)
+// Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
+func (c *ClientWithResponses) RequestIssuerTokenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestIssuerTokenResponse, error) {
+	rsp, err := c.RequestIssuerTokenWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseExchangeSessionTokenResponse(rsp)
+	return ParseRequestIssuerTokenResponse(rsp)
 }
 
-// ExchangeSessionTokenWithFormdataBodyWithResponse Exchange a CLI session's access token for a signed token.
+// RequestIssuerTokenWithFormdataBodyWithResponse Redeem an authorization code, refresh a client's session, or exchange a CLI session's access token.
 //
-// RFC 8693's token exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long.
-// The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The credential is the form's `subject_token` alone, and the form takes no `scope`, `resource` or actor token.
+// The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
+// `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
+// `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /oauth/token (the `ExchangeSessionToken` operationId).
-func (c *ClientWithResponses) ExchangeSessionTokenWithFormdataBodyWithResponse(ctx context.Context, body ExchangeSessionTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*ExchangeSessionTokenResponse, error) {
-	rsp, err := c.ExchangeSessionTokenWithFormdataBody(ctx, body, reqEditors...)
+// Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
+func (c *ClientWithResponses) RequestIssuerTokenWithFormdataBodyWithResponse(ctx context.Context, body RequestIssuerTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*RequestIssuerTokenResponse, error) {
+	rsp, err := c.RequestIssuerTokenWithFormdataBody(ctx, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseExchangeSessionTokenResponse(rsp)
+	return ParseRequestIssuerTokenResponse(rsp)
+}
+
+// GetUserInfoWithResponse Read who a session's access token signs in.
+//
+// OpenID Connect's UserInfo endpoint (ADR-0340). The access token a token request answered, presented as `Authorization: Bearer`, is read as the session it is, and the answer is that session's person: `sub`, equal to the ID token's, and `name`. A token that names no live session is answered 401 with `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /oauth/userinfo (the `GetUserInfo` operationId).
+func (c *ClientWithResponses) GetUserInfoWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUserInfoResponse, error) {
+	rsp, err := c.GetUserInfo(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUserInfoResponse(rsp)
+}
+
+// PostUserInfoWithResponse Read who a session's access token signs in, by POST.
+//
+// The same as `GET`, which OpenID Connect Core §5.3.1 asks the endpoint to answer by `POST` too. It takes no body.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /oauth/userinfo (the `PostUserInfo` operationId).
+func (c *ClientWithResponses) PostUserInfoWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PostUserInfoResponse, error) {
+	rsp, err := c.PostUserInfo(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostUserInfoResponse(rsp)
 }
 
 // OauthCallbackWithResponse Complete the OAuth authorization code flow.
@@ -57137,6 +57975,51 @@ func ParseGetIssuerConfigurationResponse(rsp *http.Response) (*GetIssuerConfigur
 	return response, nil
 }
 
+// ParseAuthorizeResponse parses an HTTP response from a AuthorizeWithResponse call
+func ParseAuthorizeResponse(rsp *http.Response) (*AuthorizeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AuthorizeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 302:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 302:
+		var headers AuthorizeResponse302Headers
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers302 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseGetIssuerKeysResponse parses an HTTP response from a GetIssuerKeysWithResponse call
 func ParseGetIssuerKeysResponse(rsp *http.Response) (*GetIssuerKeysResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -57166,22 +58049,22 @@ func ParseGetIssuerKeysResponse(rsp *http.Response) (*GetIssuerKeysResponse, err
 	return response, nil
 }
 
-// ParseExchangeSessionTokenResponse parses an HTTP response from a ExchangeSessionTokenWithResponse call
-func ParseExchangeSessionTokenResponse(rsp *http.Response) (*ExchangeSessionTokenResponse, error) {
+// ParseRequestIssuerTokenResponse parses an HTTP response from a RequestIssuerTokenWithResponse call
+func ParseRequestIssuerTokenResponse(rsp *http.Response) (*RequestIssuerTokenResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &ExchangeSessionTokenResponse{
+	response := &RequestIssuerTokenResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest TokenExchangeResponse
+		var dest RequestIssuerToken200JSONResponseBody
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -57201,7 +58084,97 @@ func ParseExchangeSessionTokenResponse(rsp *http.Response) (*ExchangeSessionToke
 
 	switch {
 	case rsp.StatusCode == 200:
-		var headers ExchangeSessionTokenResponse200Headers
+		var headers RequestIssuerTokenResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetUserInfoResponse parses an HTTP response from a GetUserInfoWithResponse call
+func ParseGetUserInfoResponse(rsp *http.Response) (*GetUserInfoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUserInfoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UserInfo
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetUserInfoResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostUserInfoResponse parses an HTTP response from a PostUserInfoWithResponse call
+func ParsePostUserInfoResponse(rsp *http.Response) (*PostUserInfoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostUserInfoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UserInfo
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers PostUserInfoResponse200Headers
 		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

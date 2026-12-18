@@ -1048,8 +1048,8 @@ ADRs:
   its own by a one-time code the site issues and the app redeems on its
   own host, bound to a state the app holds; signing out on any host ends
   the sign-in on all of them; the site redirects `/console/*` to the
-  console's origin; decision 2's return path is superseded by 0135;
-  server-side
+  console's origin; decision 2's return path is superseded by 0135,
+  and decisions 3 to 6, the handoff, by 0340; server-side
 - [0132](./adr/0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md)
   — a top-level folder is a service's own tree, an executable unit
   named `<service>-<surface>` (garam-server's `platform-web/`,
@@ -1086,7 +1086,8 @@ ADRs:
   path on the chosen app, under a per-app rule; cowork's server and web
   app share `cowork.garam.sh`, split by path at the gateway; supersedes
   0131 in part, on decision 2's return path; its list of apps, now the
-  console alone, and cowork's host are superseded by 0245; server-side
+  console alone, and cowork's host are superseded by 0245, and the
+  handoff and its list by 0340; server-side
 - [0136](./adr/0136-a-pending-invitation-is-listed-by-an-id-that-admits-no-one-and-revoking-deletes-it.md)
   — an invitation carries a random `id` that admits no one, by which
   the organization lists the pending ones and revokes one on
@@ -2518,3 +2519,14 @@ ADRs:
   the channel of the bot's own placement, and the connector serves only
   a workspace it made, calling mvmd's node API under its own
   credential; interface 4 v1alpha2; accepted (#2998)
+- [0340](./adr/0340-garams-apps-sign-in-as-public-oidc-clients-by-the-authorization-code-with-pkce-and-the-handoff-goes.md)
+  — garam's apps sign in as public OIDC clients of garam's issuer by
+  the authorization code with PKCE, `S256` alone: the issuer serves
+  `/oauth/authorize` on the site's browser session, the
+  `authorization_code` and `refresh_token` grants, ID tokens and
+  `/oauth/userinfo`; the deployment registers its clients in
+  `GARAM_IDENTITY_CLIENTS`, web ones by exact redirect URI and the
+  desktop app by loopback on any port (RFC 8252); a web client's
+  session ends with the sign-in, a native client's is the CLI's kind;
+  the handoff and `session_handoffs` go; supersedes 0131 and 0135 in
+  part; accepted (#2954)

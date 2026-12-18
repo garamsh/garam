@@ -3,9 +3,13 @@ import {
   CoworkService,
   CoworkShareService,
   DocumentAskService,
+  OrgCoworkLiveService,
   OrgCoworkService,
   ParticipantService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import { Events } from "@wailsio/runtime";
+
+import { type LiveCalls, type LiveEditor, openLive } from "./liveEditor";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 
@@ -43,6 +47,10 @@ export type ShareDraft = document.ShareDraft;
 export type ShareRecipient = document.Recipient;
 export type PageComment = document.Comment;
 export type ExportFile = document.ExportFile;
+
+// What the core tells the page of a stream it follows.
+const COWORK_LIVE_UPDATE = "cowork-live-update";
+const COWORK_LIVE_ENDED = "cowork-live-ended";
 
 // The paths of the two drawers garam keeps in every Cowork.
 export const TRASH = ".trash";
@@ -108,6 +116,10 @@ export interface CoworkSpace {
   // the owner's chat with it; an organization's server first decides
   // whether the bot may be handed its page (ADR-0319).
   askableBots?: () => Promise<AskableBot[]>;
+  // A page or a canvas edited live with the other people and the bots
+  // who edit it (ADR-0338): the body is not written whole from here.
+  // A space with no such edit writes the body with change.
+  live?: (id: string) => Promise<LiveEditor>;
   askBot?: (bot: string, id: string, question: string) => Promise<void>;
 }
 
@@ -181,8 +193,30 @@ const personal: CoworkSpace = {
   },
 };
 
+// The core's live editing of an organization's nodes, and its events.
+const liveCalls: LiveCalls = {
+  join: async (org, id) => await OrgCoworkLiveService.Join(org, id),
+  push: async (org, id, update) =>
+    await OrgCoworkLiveService.Push(org, id, update),
+  catchUp: async (org, id, vector) =>
+    await OrgCoworkLiveService.CatchUp(org, id, vector),
+  follow: async (org, id, follow) => {
+    await OrgCoworkLiveService.Follow(org, id, follow);
+  },
+  unfollow: async (follow) => {
+    await OrgCoworkLiveService.Unfollow(follow);
+  },
+  onUpdate: (handler) =>
+    Events.On(COWORK_LIVE_UPDATE, (event) => handler(event.data)),
+  onEnded: (handler) =>
+    Events.On(COWORK_LIVE_ENDED, (event) =>
+      handler((event.data as { follow: string }).follow),
+    ),
+};
+
 const organization = (org: string): CoworkSpace => ({
   storage: "server",
+  live: (id) => openLive(liveCalls, org, id),
   tree: async () => (await OrgCoworkService.Tree(org)) ?? [],
   children: async (parent) =>
     (await OrgCoworkService.Children(org, parent)) ?? [],

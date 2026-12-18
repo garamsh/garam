@@ -5,10 +5,11 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@garam/design/ui/alert-dialog";
+import type { LiveEditor } from "./liveEditor";
 import { ReferenceTextarea } from "@garam/design/components/reference-textarea";
 import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CanvasEditor } from "./CanvasEditor";
 import { CanvasRead } from "./CanvasUnreadable";
@@ -602,6 +603,40 @@ function NodeScreen({
   const refs = useReferences(people, nodes, open);
   const [editing, setEditing] = useState<string>();
   const [saving, setSaving] = useState(false);
+  // The body edited live with the others who edit it, where the space
+  // keeps it that way: the editor holds the document, `editing` shows it.
+  const [live, setLive] = useState<LiveEditor>();
+  const [offline, setOffline] = useState(false);
+  const liveRef = useRef<LiveEditor | undefined>(undefined);
+  liveRef.current = live;
+  useEffect(() => () => void liveRef.current?.leave(), []);
+  useEffect(() => {
+    if (!live) return;
+    const stopRemote = live.onRemote((text) => setEditing(text));
+    const stopState = live.onState((state) => setOffline(state === "offline"));
+    return () => {
+      stopRemote();
+      stopState();
+    };
+  }, [live]);
+  const startEditing = (body: string) => {
+    if (!cowork.live) {
+      setEditing(body);
+      return;
+    }
+    setSaving(true);
+    write(cowork.live(id))
+      .then((editor) => {
+        setLive(editor);
+        setEditing(editor.text());
+      })
+      .catch(() => undefined)
+      .finally(() => setSaving(false));
+  };
+  const edit = (next: string) => {
+    setEditing(next);
+    live?.replace(next);
+  };
   if (node.failure)
     return (
       <p role="alert" className="text-xs text-danger">
@@ -637,7 +672,11 @@ function NodeScreen({
           </p>
         </div>
         {writable && editing === undefined && (
-          <Button variant="outline" onClick={() => setEditing(n.body ?? "")}>
+          <Button
+            variant="outline"
+            disabled={saving}
+            onClick={() => startEditing(n.body ?? "")}
+          >
             {t("cowork.edit")}
           </Button>
         )}
@@ -705,16 +744,17 @@ function NodeScreen({
           onSubmit={(e) => {
             e.preventDefault();
             setSaving(true);
-            write(
-              cowork.change(n.id, {
-                body: editing,
-                version: n.version,
-                properties: null,
-                drawer: null,
-                schedule: null,
-                todo: null,
-              }),
-            )
+            const done: Promise<unknown> = live
+              ? live.close().then(() => setLive(undefined))
+              : cowork.change(n.id, {
+                  body: editing,
+                  version: n.version,
+                  properties: null,
+                  drawer: null,
+                  schedule: null,
+                  todo: null,
+                });
+            write(done)
               .then(
                 () => setEditing(undefined),
                 () => undefined,
@@ -723,13 +763,13 @@ function NodeScreen({
           }}
         >
           {n.type === NodeType.NodeCanvas ? (
-            <CanvasEdit content={editing} change={setEditing} images={images} />
+            <CanvasEdit content={editing} change={edit} images={images} />
           ) : (
             <>
               <ReferenceTextarea
                 aria-label={t("cowork.body")}
                 value={editing}
-                onChange={setEditing}
+                onChange={edit}
                 pages={pagesOf(nodes, n.id)}
                 people={refs.people}
                 labels={refs.labels}
@@ -742,16 +782,27 @@ function NodeScreen({
             </>
           )}
           <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={saving}
-              onClick={() => setEditing(undefined)}
-            >
-              {t("cowork.cancel")}
-            </Button>
+            {(!live || offline) && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={saving}
+                onClick={() => {
+                  void live?.leave();
+                  setLive(undefined);
+                  setEditing(undefined);
+                }}
+              >
+                {live ? t("cowork.liveLeave") : t("cowork.cancel")}
+              </Button>
+            )}
+            {offline && (
+              <p role="status" className="self-center text-xs text-warning">
+                {t("cowork.liveOffline")}
+              </p>
+            )}
             <Button type="submit" disabled={saving}>
-              {t("cowork.save")}
+              {live ? t("cowork.liveDone") : t("cowork.save")}
             </Button>
           </div>
         </form>

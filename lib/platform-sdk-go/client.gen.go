@@ -1598,6 +1598,7 @@ func (e OrgBotAccessTarget) Valid() bool {
 // Defines values for OrgEventKind.
 const (
 	BotEnded           OrgEventKind = "bot_ended"
+	BotModelLimit      OrgEventKind = "bot_model_limit"
 	BotRegistered      OrgEventKind = "bot_registered"
 	InvitationAccepted OrgEventKind = "invitation_accepted"
 	MailSent           OrgEventKind = "mail_sent"
@@ -1608,6 +1609,8 @@ const (
 func (e OrgEventKind) Valid() bool {
 	switch e {
 	case BotEnded:
+		return true
+	case BotModelLimit:
 		return true
 	case BotRegistered:
 		return true
@@ -4595,17 +4598,19 @@ type OrgDeletionPreview struct {
 type OrgEvent struct {
 	At time.Time `json:"at"`
 
-	// Detail The role a member came in with, the bot's name, or the mail's subject.
-	Detail string       `json:"detail"`
-	Id     string       `json:"id"`
-	Kind   OrgEventKind `json:"kind"`
+	// Detail The role a member came in with, the bot's name, the mail's subject, or, for `bot_model_limit`, the route, the model and the limit, as `<route> <model> <limit>`.
+	Detail string `json:"detail"`
+	Id     string `json:"id"`
+
+	// Kind `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103).
+	Kind OrgEventKind `json:"kind"`
 
 	// Who The GRN of the principal it concerns.
 	Who     string `json:"who"`
 	WhoName string `json:"whoName"`
 }
 
-// OrgEventKind defines model for OrgEvent.Kind.
+// OrgEventKind `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103).
 type OrgEventKind string
 
 // OrgEventList defines model for OrgEventList.

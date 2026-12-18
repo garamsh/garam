@@ -5609,12 +5609,15 @@ export interface components {
         };
         OrgEvent: {
             id: string;
-            /** @enum {string} */
-            kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent";
+            /**
+             * @description `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103).
+             * @enum {string}
+             */
+            kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent" | "bot_model_limit";
             /** @description The GRN of the principal it concerns. */
             who: string;
             whoName: string;
-            /** @description The role a member came in with, the bot's name, or the mail's subject. */
+            /** @description The role a member came in with, the bot's name, the mail's subject, or, for `bot_model_limit`, the route, the model and the limit, as `<route> <model> <limit>`. */
             detail: string;
             /** Format: date-time */
             at: string;

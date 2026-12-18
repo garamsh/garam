@@ -19,7 +19,10 @@ exclude:
   watchBot: a server-sent event stream the console renders, not an answer a command prints
   getIssuerConfiguration: the OIDC discovery document a service reads, which the CLI never calls (ADR-0141)
   getIssuerKeys: the key set a service verifies tokens against, which the CLI never calls (ADR-0141)
-  exchangeSessionToken: a service's call, which presents the session's access token; the CLI holds that token and no command exchanges it (ADR-0141)
+  requestIssuerToken: a registered client's or a service's call at the issuer; the CLI signs in by the device grant and exchanges no token (ADR-0141, ADR-0339)
+  authorize: a browser redirect that signs a registered client in; the CLI signs in by the device grant (ADR-0120, ADR-0339)
+  getUserInfo: a registered client reads the person its token signs in; the CLI has garam whoami (ADR-0339)
+  postUserInfo: the same read by POST (ADR-0339)
 
 # Operations a hand-written command already serves.
 hand:

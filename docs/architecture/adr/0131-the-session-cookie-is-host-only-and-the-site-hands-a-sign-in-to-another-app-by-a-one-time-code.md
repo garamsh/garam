@@ -2,6 +2,8 @@
 
 > Status: accepted; decision 2's return path is superseded by
 > [ADR-0135](./0135-the-site-hands-a-sign-in-to-a-fixed-list-of-apps-and-cowork-shares-one-host-split-by-path.md)
+> and decisions 3 to 6, the handoff, by
+> [ADR-0339](./0339-garams-apps-sign-in-as-public-oidc-clients-by-the-authorization-code-with-pkce-and-the-handoff-goes.md)
 > Date: 2026-10-28
 
 ## Context

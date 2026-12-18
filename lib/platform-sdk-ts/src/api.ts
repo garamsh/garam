@@ -254,6 +254,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/oauth/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start a sign-in of one of garam's registered clients.
+         * @description OpenID Connect's authorization endpoint, under the authorization code flow with PKCE (ADR-0339). Only `response_type` `code` is served, `scope` holds `openid`, and `code_challenge_method` is `S256`: a request without a challenge, or with `plain`, is refused. `client_id` names a client the deployment registered (`GARAM_IDENTITY_CLIENTS`), all of them public, and `redirect_uri` equals one the client registered byte for byte, but for the port of a native client's loopback address, which any port matches (RFC 8252 §7.3).
+         *     The sign-in is the browser's: the `garam_session` cookie of the issuer's host, never a bearer. Without one the browser is sent to the site's `/login` with `continue` holding this request's path and query, and comes back here once signed in; with `prompt=none` it is answered `login_required` instead. With one, the answer redirects to `redirect_uri` with `code`, `state` and `iss` (RFC 9207). The code lives 60 seconds, is spent by one token request, and is bound to the client, the redirect URI, the challenge, the `nonce` and the sign-in. No consent screen is shown: every client is the deployment's own.
+         *     An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope` or `login_required`), `state` and `iss`.
+         */
+        get: operations["authorize"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/oauth/jwks": {
         parameters: {
             query?: never;
@@ -284,11 +306,37 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Exchange a CLI session's access token for a signed token.
-         * @description RFC 8693's token exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long.
-         *     The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The credential is the form's `subject_token` alone, and the form takes no `scope`, `resource` or actor token.
+         * Redeem an authorization code, refresh a client's session, or exchange a CLI session's access token.
+         * @description The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
+         *     `authorization_code` (ADR-0339) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
+         *     `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+         *     `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
          */
-        post: operations["exchangeSessionToken"];
+        post: operations["requestIssuerToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/oauth/userinfo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read who a session's access token signs in.
+         * @description OpenID Connect's UserInfo endpoint (ADR-0339). The access token a token request answered, presented as `Authorization: Bearer`, is read as the session it is, and the answer is that session's person: `sub`, equal to the ID token's, and `name`. A token that names no live session is answered 401 with `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750).
+         */
+        get: operations["getUserInfo"];
+        put?: never;
+        /**
+         * Read who a session's access token signs in, by POST.
+         * @description The same as `GET`, which OpenID Connect Core §5.3.1 asks the endpoint to answer by `POST` too. It takes no body.
+         */
+        post: operations["postUserInfo"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4220,25 +4268,33 @@ export interface components {
             /** @description Seconds the refresh token is accepted for. */
             refresh_token_expires_in: number;
         };
-        /** @description The OIDC discovery document of garam as an issuer (ADR-0141). Every URL is the `issuer` followed by the path the operation of this file is served at. */
+        /** @description The OIDC discovery document of garam as an issuer (ADR-0141, ADR-0339). Every URL is the `issuer` followed by the path the operation of this file is served at. */
         IssuerConfiguration: {
             /**
              * @description The configured `GARAM_IDENTITY_ISSUER`, which every token's `iss` equals byte for byte.
              * @example https://garam.example/api
              */
             issuer: string;
+            authorization_endpoint: string;
             jwks_uri: string;
             token_endpoint: string;
-            grant_types_supported: "urn:ietf:params:oauth:grant-type:token-exchange"[];
-            /** @description Empty, because the issuer has no authorization endpoint. */
+            userinfo_endpoint: string;
+            /** @description `authorization_code`, `refresh_token` and `urn:ietf:params:oauth:grant-type:token-exchange`. */
+            grant_types_supported: string[];
+            /** @description Only `code`. */
             response_types_supported: string[];
+            /** @description Only `query`. */
+            response_modes_supported: "query"[];
+            scopes_supported: ("openid" | "profile")[];
+            /** @description Only `S256`, which every authorization request uses. */
+            code_challenge_methods_supported: "S256"[];
             subject_types_supported: "public"[];
             /** @description Only `RS256`. */
             id_token_signing_alg_values_supported: string[];
-            /** @description `none`: the exchange is authenticated by its subject token. */
+            /** @description `none`: every client is public, and the exchange is authenticated by its subject token. */
             token_endpoint_auth_methods_supported: "none"[];
             /**
-             * @description The claims a token of this issuer may carry: `iss`, `sub` the GRN of the person or bot it speaks for, `aud` the one service it is for, `iat`, `exp`, `jti`, `sid` the session it was exchanged from, `org` the organization its subject acts in, where the subject belongs to one, and `act` the actor of a delegated token.
+             * @description The claims a token of this issuer may carry: `iss`, `sub` the GRN of the person or bot it speaks for, `aud` the one service or client it is for, `iat`, `exp`, `jti`, `sid` the session it was exchanged from or opened, `org` the organization its subject acts in, where the subject belongs to one, `act` the actor of a delegated token, an ID token's `auth_time` and `nonce`, and `name`, which UserInfo answers.
              * @example [
              *       "iss",
              *       "sub",
@@ -4248,10 +4304,15 @@ export interface components {
              *       "jti",
              *       "sid",
              *       "org",
-             *       "act"
+             *       "act",
+             *       "auth_time",
+             *       "nonce",
+             *       "name"
              *     ]
              */
             claims_supported: string[];
+            /** @description `true`: the authorization response carries `iss` (RFC 9207). */
+            authorization_response_iss_parameter_supported: boolean;
         };
         /** @description RFC 7517's key set holding the issuer's signing key and, while that key is being replaced, one other. */
         IssuerKeySet: {
@@ -4268,6 +4329,49 @@ export interface components {
             kid: string;
             n: string;
             e: string;
+        };
+        /** @description RFC 6749's access token request under the authorization code grant, with RFC 7636's verifier (ADR-0339). */
+        AuthorizationCodeTokenRequest: {
+            /** @enum {string} */
+            grant_type: "authorization_code";
+            /** @description The code `/oauth/authorize` redirected with. */
+            code: string;
+            /** @description The same `redirect_uri` the authorization request sent. */
+            redirect_uri: string;
+            /** @description The client the code was issued to. */
+            client_id: string;
+            /** @description 43 to 128 characters of RFC 7636's unreserved set. */
+            code_verifier: string;
+        };
+        /** @description RFC 6749's refresh request of a native client (ADR-0339). */
+        ClientRefreshTokenRequest: {
+            /** @description `refresh_token`. */
+            grant_type: string;
+            refresh_token: string;
+            /** @description The native client the session was opened for. */
+            client_id: string;
+        };
+        /** @description RFC 6749's successful token response to a registered client, with OpenID Connect's `id_token` after an authorization code (ADR-0339). */
+        ClientTokenResponse: {
+            /** @description The session's token, presented as `Authorization: Bearer` or held as the client host's `garam_session` cookie. garam stores only its hash. */
+            access_token: string;
+            /** @description Always `Bearer`. */
+            token_type: string;
+            /** @description Seconds the access token is accepted for. */
+            expires_in: number;
+            /** @description The RS256 JWT, answered to an authorization code and not to a refresh. */
+            id_token?: string;
+            /** @description A native client's alone. Spent once for the next pair; garam stores only its hash. */
+            refresh_token?: string;
+            /** @description The scope granted, space-separated. */
+            scope?: string;
+        };
+        /** @description OpenID Connect's UserInfo response (ADR-0339). */
+        UserInfo: {
+            /** @description The person's GRN, the ID token's `sub`. */
+            sub: string;
+            /** @description The person's nickname. */
+            name?: string;
         };
         /** @description RFC 8693's token exchange request (ADR-0141). */
         TokenExchangeRequest: {
@@ -4302,7 +4406,7 @@ export interface components {
         /** @description RFC 6749's error response, with RFC 8628's codes (ADR-0120). */
         OAuthError: {
             /**
-             * @description `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141).
+             * @description `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141). At the issuer's token endpoint `invalid_client` is a `client_id` no registered client has, and `invalid_grant` an authorization code or refresh token that is not live for that client or whose verifier does not match (ADR-0339).
              * @enum {string}
              */
             error: "invalid_request" | "invalid_client" | "invalid_grant" | "invalid_target" | "unsupported_grant_type" | "authorization_pending" | "slow_down" | "access_denied" | "expired_token";
@@ -6736,7 +6840,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description RFC 6749's error response of the device grant's endpoints. */
+        /** @description RFC 6749's error response of the device grant's and the issuer's token endpoints. */
         OAuthError: {
             headers: {
                 [name: string]: unknown;
@@ -7214,6 +7318,49 @@ export interface operations {
             };
         };
     };
+    authorize: {
+        parameters: {
+            query: {
+                /** @description `code`, the one response type served. */
+                response_type?: string;
+                client_id: string;
+                redirect_uri: string;
+                /** @description Space-separated, holding `openid`; `profile` is also accepted. */
+                scope?: string;
+                /** @description Returned unchanged with the code or the error. */
+                state?: string;
+                /** @description Carried into the ID token unchanged. */
+                nonce?: string;
+                /** @description BASE64URL(SHA256(code_verifier)), 43 characters. */
+                code_challenge?: string;
+                code_challenge_method?: "S256";
+                /** @description `none` answers `login_required` rather than sending the browser to sign in. */
+                prompt?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To `redirect_uri` with the code or an error, or to the site's `/login` to sign in first. */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            /** @description The issuer is not configured here. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getIssuerKeys: {
         parameters: {
             query?: never;
@@ -7241,7 +7388,7 @@ export interface operations {
             };
         };
     };
-    exchangeSessionToken: {
+    requestIssuerToken: {
         parameters: {
             query?: never;
             header?: never;
@@ -7250,21 +7397,91 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/x-www-form-urlencoded": components["schemas"]["TokenExchangeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AuthorizationCodeTokenRequest"] | components["schemas"]["ClientRefreshTokenRequest"] | components["schemas"]["TokenExchangeRequest"];
             };
         };
         responses: {
-            /** @description The signed token. */
+            /** @description The tokens. */
             200: {
                 headers: {
                     "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TokenExchangeResponse"];
+                    "application/json": components["schemas"]["ClientTokenResponse"] | components["schemas"]["TokenExchangeResponse"];
                 };
             };
             400: components["responses"]["OAuthError"];
+            /** @description The issuer is not configured here. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getUserInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserInfo"];
+                };
+            };
+            /** @description No live session's access token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The issuer is not configured here. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postUserInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserInfo"];
+                };
+            };
+            /** @description No live session's access token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description The issuer is not configured here. */
             404: {
                 headers: {

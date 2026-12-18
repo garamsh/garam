@@ -239,6 +239,7 @@ export const settingsEn = {
   "claude.another": "Sign in with another account",
   "claude.pasteCode":
     "Sign in on the page that opened, then paste the code it shows.",
+  "claude.finishInBrowser": "Finish the sign-in in the browser",
   "claude.code": "Code from Claude",
   "claude.checking": "Checking…",
   "claude.submit": "Sign in",

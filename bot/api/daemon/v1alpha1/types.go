@@ -169,7 +169,11 @@ type LoginSession struct {
 	URL   string `json:"url,omitempty"`
 	// UserCode is the code the person types at URL, present only while waitingForCode of a harness
 	// whose login is a device sign-in (LOGIN-10). Since 0.9.0.
-	UserCode  string     `json:"userCode,omitempty"`
+	UserCode string `json:"userCode,omitempty"`
+	// TakesCode says whether the session takes a pasted code (LOGIN-6): true where the engine's
+	// login takes one, absent where it takes none, a device sign-in's session included (LOGIN-10),
+	// and in the answer of a daemon of a release before 0.24.0. Since 0.24.0.
+	TakesCode bool       `json:"takesCode,omitempty"`
 	Message   string     `json:"message,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
 	UpdatedAt time.Time  `json:"updatedAt"`

@@ -8,6 +8,7 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ClaudeLogin } from "./ClaudeLogin";
+import { LanguageProvider } from "./i18n";
 import {
   type Core,
   type Login,
@@ -22,7 +23,10 @@ import { stubRegisteredBots } from "./stubRegisteredBots";
 import { stubLogin } from "./stubLogin";
 import { stubSettings } from "./stubSettings";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 const URL = "https://claude.example/oauth/authorize?state=1";
 const AT = "2026-12-11T09:00:00Z";
@@ -34,7 +38,9 @@ const read = (over: Partial<Login>): LoginAnswer => ({
   detail: "",
 });
 
-// The sign-in s1, waiting for its code unless over says.
+// The sign-in s1, in the state over says or waitingForCode. It takes a
+// pasted code only when over marks takesCode: a session that takes none
+// (LOGIN-10's device sign-in) carries no member.
 const session = (over: Partial<LoginSession>): LoginSession => ({
   id: "s1",
   state: "waitingForCode",
@@ -68,7 +74,7 @@ test("signs the bots in with the code the person pastes, and forgets it", async 
   const core = coreOf({
     login: async () => missing,
     startLogin: async () =>
-      read({ session: session({ url: URL, expiresAt: AT }) }),
+      read({ session: session({ url: URL, expiresAt: AT, takesCode: true }) }),
     answerLogin,
   });
   render(<ClaudeLogin core={core} waiting={false} />);
@@ -89,7 +95,8 @@ test("signs the bots in with the code the person pastes, and forgets it", async 
 
 test("shows what the daemon answers of a code it refused", async () => {
   const core = coreOf({
-    login: async () => read({ session: session({ url: URL }) }),
+    login: async () =>
+      read({ session: session({ url: URL, takesCode: true }) }),
     answerLogin: async () =>
       read({
         session: session({
@@ -120,7 +127,8 @@ test("cancels a sign-in that waits for its code", async () => {
     read({ session: session({ state: "cancelled" }) }),
   );
   const core = coreOf({
-    login: async () => read({ session: session({ url: URL }) }),
+    login: async () =>
+      read({ session: session({ url: URL, takesCode: true }) }),
     cancelLogin,
   });
   render(<ClaudeLogin core={core} waiting={false} />);
@@ -129,6 +137,39 @@ test("cancels a sign-in that waits for its code", async () => {
 
   expect(await screen.findByText("The sign-in was cancelled.")).toBeTruthy();
   expect(cancelLogin).toHaveBeenCalled();
+});
+
+test("tells the person to finish in the browser when the session takes no code", async () => {
+  const core = coreOf({
+    login: async () => read({ session: session({ url: URL }) }),
+  });
+  render(<ClaudeLogin core={core} waiting={false} />);
+
+  expect(
+    await screen.findByText("Finish the sign-in in the browser"),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText("Code from Claude")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Open the sign-in page again" }),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+});
+
+test("the sign-in that takes no code is in Korean", async () => {
+  const core = coreOf({
+    language: async () => "ko",
+    login: async () => read({ session: session({ url: URL }) }),
+  });
+  render(
+    <LanguageProvider core={core}>
+      <ClaudeLogin core={core} waiting={false} />
+    </LanguageProvider>,
+  );
+
+  expect(
+    await screen.findByText("브라우저에서 로그인을 마치세요"),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText("Claude에서 받은 코드")).toBeNull();
 });
 
 test("shows nothing where the bots are signed in and none waits", async () => {

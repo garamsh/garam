@@ -127,6 +127,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/logins/a-session-answers-a-url-and-ends-as-the-engines-login-does", since040(loginsSessionSignsIn))
 	t.Run("server/logins/refuses-a-second-session-until-the-first-ends", since040(loginsRefuseASecondSession))
 	t.Run("server/logins/takes-one-code-of-the-current-session", since040(loginsTakeOneCode))
+	t.Run("server/logins/say-whether-they-take-a-code", since0240(loginsSayWhetherTheyTakeACode))
 	t.Run("server/logins/a-sign-in-the-engine-refuses-fails-the-session-and-leaves-the-login", since040(loginsRefusedSignInFails))
 	t.Run("server/logins/never-answers-the-code", since040(loginsNeverAnswerTheCode))
 	t.Run("server/logins/answers-an-https-url-alone", since040(loginsAnswerHTTPSAlone))
@@ -1225,6 +1226,12 @@ func since0170(test func(t *testing.T, harness string)) func(*testing.T) {
 // earlier one, and runs it with the first harness the place keeps a login for.
 func since0230(test func(t *testing.T, harness string)) func(*testing.T) {
 	return sinceLoginRelease(23, test)
+}
+
+// since0240 skips a test of the session that says whether it takes a code, release 0.24.0's, against a
+// daemon that serves an earlier one, and runs it with the first harness the place keeps a login for.
+func since0240(test func(t *testing.T, harness string)) func(*testing.T) {
+	return sinceLoginRelease(24, test)
 }
 
 // sinceLoginRelease skips test against a daemon that serves a release before 0.minor.0, and runs it

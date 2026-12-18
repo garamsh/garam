@@ -334,6 +334,9 @@ func (s *service) startLogin(ctx context.Context, harness, account, bot string, 
 		s.updateSessionLocked(l, func(next *v1alpha1.LoginSession) {
 			next.State, next.URL, next.ExpiresAt = v1alpha1.SessionWaitingForCode, address, &expires
 			next.UpdatedAt = s.clock()
+			// A session takes a code only where the run does (LOGIN-3, LOGIN-6): a device sign-in
+			// takes none, and its userCode is typed at the address, not pasted back (LOGIN-10).
+			next.TakesCode = !isDevice
 			if isDevice {
 				next.UserCode = device.UserCode()
 			}

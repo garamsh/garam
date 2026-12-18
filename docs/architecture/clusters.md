@@ -342,6 +342,20 @@ garam-server's `clusters.md`.
   stay declarations. The server's end is `Accept` in that package;
   garam-server serves the route. The browser API's routes for the
   calls are their own work.
+- **An organization's app connections are garam-server's**
+  ([ADR-0342](./adr/0342-garam-server-keeps-an-organizations-app-connection-tokens-sealed-and-renews-them-in-one-place-and-a-gateway-gets-only-a-short-access-token-for-an-allowed-bot.md)),
+  `api/openapi.yaml` tag `connection`. An app the organization signs in
+  to by OAuth, from a provider the deployment names, is kept by
+  garam-server with its refresh token sealed and renewed there alone; a
+  renewal the provider refuses marks it `reconnect_needed`. A bot never
+  sees a token: its gateway, sluice on a cluster or the PC's, asks
+  garam-server through `sluice.token.v1.TokenBroker/IssueToken` and gets
+  a short access token for an allowed bot only, held in memory until it
+  lapses. garam decides which bot asks from the caller's credential and
+  its placement records, never from the request's `principal`. No
+  model or other API key is kept there (ADR-0307 keeps those on the
+  cluster), and no refresh token or organization secret reaches a PC.
+  The issuing call waits on sluice's `tokenapi` tag (#3120).
 - **garam has no connector of a PC.** A PC is not a place garam
   places an organization's bots on: an organization's bots run on its
   cluster, and a personal bot on its owner's PC, declared there by the

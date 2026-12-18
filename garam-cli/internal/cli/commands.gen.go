@@ -1085,6 +1085,63 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listConnectionProviders", Method: "GET", Path: "/v1/orgs/{org}/connection-providers",
+		Words: []string{"connection-providers"}, Verb: "list", Short: "List the apps the organization can connect, as this deployment offers them. Requires the `member` role.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"id", "displayName"},
+		Rows:    "providers",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListConnectionProvidersRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listConnections", Method: "GET", Path: "/v1/orgs/{org}/connections",
+		Words: []string{"connections"}, Verb: "list", Short: "List the organization's app connections. Requires the `member` role.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"name", "provider", "connectedBy", "connectedAt", "status", "allowList.allBots"},
+		Rows:    "connections",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListConnectionsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "startConnection", Method: "POST", Path: "/v1/orgs/{org}/connections",
+		Words: []string{"connections"}, Verb: "start", Short: "Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: "The connection's name; one the organization holds is connected again."},
+			{Name: "provider", In: "body", Kind: "string", Required: true, Help: "The id of a provider `listConnectionProviders` answers."},
+			{Name: "scopes", In: "body", Kind: "strings", Required: false, Help: "The scopes to ask for; absent or empty, the provider's."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"authorizationUrl"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewStartConnectionRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "deleteConnection", Method: "DELETE", Path: "/v1/orgs/{org}/connections/{connection}",
+		Words: []string{"connections"}, Verb: "delete", Short: "Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.",
+		Args: []string{"connection"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteConnectionRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "putConnectionAllowList", Method: "PUT", Path: "/v1/orgs/{org}/connections/{connection}/allow-list",
+		Words: []string{"connections", "allow-list"}, Verb: "put", Short: "Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.",
+		Args: []string{"connection"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "allBots", In: "body", Kind: "boolean", Required: true, Help: "Every bot of the organization, present and future."},
+			{Name: "bots", In: "body", Kind: "strings", Required: true, Help: "The GRNs of the bots allowed, by GRN; ignored where `allBots` is true."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"name", "provider", "connectedBy", "connectedAt", "status", "allowList.allBots"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPutConnectionAllowListRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "getTrustPolicy", Method: "GET", Path: "/v1/orgs/{org}/trust-policy",
 		Words: []string{"trust-policy"}, Verb: "get", Short: "Read the organization's trusted signers and what each of its clusters reports of its own. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,

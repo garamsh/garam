@@ -2543,3 +2543,12 @@ ADRs:
   session ends with the sign-in, a native client's is the CLI's kind;
   the handoff and `session_handoffs` go; supersedes 0131 and 0135 in
   part; accepted (#2954)
+- [0342](./adr/0342-garam-server-keeps-an-organizations-app-connection-tokens-sealed-and-renews-them-in-one-place-and-a-gateway-gets-only-a-short-access-token-for-an-allowed-bot.md)
+  — garam-server keeps an organization's OAuth app connections, from
+  providers the deployment names, with every token sealed under a key of
+  their own and the refresh token renewed there alone, a refused renewal
+  marking the connection `reconnect_needed`; a gateway gets only a short
+  access token through sluice's `TokenBroker/IssueToken` for a bot the
+  connection's allow list names, decided from the caller's credential
+  and garam's placement records; no API key is kept there; accepted
+  (#3120)

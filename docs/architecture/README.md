@@ -2573,3 +2573,13 @@ ADRs:
   preview's WebSocket travels the live channel as v1alpha2's socket
   call, and the connector names the Sandbox on every answer; accepted
   (#3010)
+- [0344](./adr/0344-a-clusters-connector-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-by-interface-4-not-the-live-channel.md)
+  — a cluster's connector serves sluice's `TokenBroker/IssueToken` to
+  the egress gateways it admits by a TokenReview, names the Bot from a
+  Sandbox it made, and asks garam once per request by interface 4's
+  connection token call (cluster-connection v1alpha1 0.15.0), not the
+  live channel; garam decides from the record, the Bot placed on it,
+  the principal equal to that Bot's GRN, the allow list and the
+  status; the connector writes the bot's GRN as each Sandbox's
+  `mvmd.garam.sh/principal`; amends 0342 decision 7; accepted (#3120,
+  #3121)

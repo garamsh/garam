@@ -62,6 +62,8 @@ type Server struct {
 	seenJTI  map[string]time.Time
 	nonces   nonces
 	throttle map[string]window
+	// connections are the app connections the organization keeps, by name (CTOK-3).
+	connections map[string]*appConnection
 }
 
 // digest is the SHA-256 of a secret; a secret itself is never kept.
@@ -123,16 +125,18 @@ func New(cfg Config) *Server {
 		declarations:       map[string]*declaration{},
 		seenJTI:            map[string]time.Time{},
 		throttle:           map[string]window{},
+		connections:        map[string]*appConnection{},
 	}
 }
 
-// Handler serves the four routes of openapi.yaml and the exchange at tokenUrl.
+// Handler serves the five routes of openapi.yaml and the exchange at tokenUrl.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("POST "+protocolPrefix+"/registrations", serve(s.cfg.Log, s.register))
 	mux.Handle("POST "+keysPath, serve(s.cfg.Log, s.rotateKey))
 	mux.Handle("GET "+protocolPrefix+"/clusters/self/declarations", serve(s.cfg.Log, s.watchDeclarations))
 	mux.Handle("POST "+protocolPrefix+"/clusters/self/reports", serve(s.cfg.Log, s.report))
+	mux.Handle("POST "+connection.ConnectionTokenPath, serve(s.cfg.Log, s.issueConnectionToken))
 	mux.HandleFunc("POST "+tokenPath, s.exchange)
 	mux.Handle("/", serve(s.cfg.Log, func(http.ResponseWriter, *http.Request) error {
 		return refuse(http.StatusNotFound, codeNotFound, "no such route")

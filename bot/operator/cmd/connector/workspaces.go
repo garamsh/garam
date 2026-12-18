@@ -166,7 +166,9 @@ type workspaceEnv struct {
 	address string
 	// botTokenAudience is the audience the bot token server takes, one of the place's own.
 	botTokenAudience string
-	log              *slog.Logger
+	// principal answers whom a Bot's workspaces act for (garam root ADR-0344).
+	principal func(workspaceaccess.Bot) string
+	log       *slog.Logger
 }
 
 // workspaceAccess builds interface 7 from o, or answers nil where it is off. A partial configuration
@@ -218,7 +220,7 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 		Release: env.release, Namespaces: env.namespaces, Audience: o.audience, Origins: origins,
 		PlaceAudiences: placeAudiences(o, env),
 		Keys:           env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Places: places, Images: images,
-		MaxDials: o.maxDials, Log: env.log, PluginStatus: env.pluginStatus,
+		MaxDials: o.maxDials, Log: env.log, PluginStatus: env.pluginStatus, Principal: env.principal,
 	})
 }
 
@@ -292,6 +294,11 @@ func placesOf(
 	// mvmd carries a Bot's plugins on its Sandboxes (bot ADR 0098).
 	if host, ok := sandboxes.(workspaceaccess.PluginHost); ok {
 		sandboxPlace.Plugins = host
+	}
+	// mvmd's egress gateway asks garam's token broker for a Sandbox that names whom it acts for (garam
+	// root ADR-0344).
+	if host, ok := sandboxes.(workspaceaccess.PrincipalHost); ok {
+		sandboxPlace.Principals = host
 	}
 	places[sandboxworkspace.Name] = sandboxPlace
 	return places, nil

@@ -40,6 +40,16 @@ type Place struct {
 	// Plugins carries the Bots' plugins on its workspaces, and is nil at a place that carries none
 	// (bot ADR 0098).
 	Plugins PluginHost
+	// Principals names whom each of its workspaces acts for, for the egress gateway's token broker, and
+	// is nil at a place whose gateway asks no broker (garam root ADR-0344).
+	Principals PrincipalHost
+}
+
+// PrincipalHost is a place's provider that names on each workspace whom it acts for: the agent-sandbox
+// provider on mvmd, whose node agent passes the name to the egress gateway (mvmd ADR 0174 item 2).
+type PrincipalHost interface {
+	// SetPrincipal writes principal on the workspace, and an empty one takes it off.
+	SetPrincipal(ctx context.Context, name workspace.Name, principal string) error
 }
 
 // Config is what a Service is built from.
@@ -82,6 +92,9 @@ type Config struct {
 	PluginsEvery time.Duration
 	// DialTimeout is how long a dial waits for its provider to connect, 30 seconds by default.
 	DialTimeout time.Duration
+	// Principal answers whom a Bot's workspaces act for, the bot's GRN where this record applied the
+	// Bot from a declaration it holds, and empty for any other Bot. Nil names no one (garam root ADR-0344).
+	Principal func(bot Bot) string
 }
 
 // Service serves interface 7 to the bots' processes of the watched namespaces.

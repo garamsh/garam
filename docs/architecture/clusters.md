@@ -356,7 +356,22 @@ garam-server's `clusters.md`.
   its placement records, never from the request's `principal`. No
   model or other API key is kept there (ADR-0307 keeps those on the
   cluster), and no refresh token or organization secret reaches a PC.
-  The issuing call waits on sluice's `tokenapi` tag (#3120).
+- **A cluster's connector is its gateway's token broker**
+  ([ADR-0344](./adr/0344-a-clusters-connector-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-by-interface-4-not-the-live-channel.md),
+  amending ADR-0342 decision 7). It serves sluice's
+  `TokenBroker/IssueToken` to the egress gateways it admits by a
+  TokenReview, names the Bot from a Sandbox it made, and asks garam once
+  per request by interface 4's connection token call,
+  `bot/api/cluster-connection/v1alpha1/README.md` CTOK-1 to CTOK-6
+  (release 0.15.0), outbound under its record's token, not over the
+  live channel. garam answers only for a Bot placed on the record by a
+  live declaration whose principal is that Bot's GRN and whom the
+  connection allows, and records each issue and refusal with no token.
+  The connector writes the bot's GRN as each of its Sandboxes'
+  `mvmd.garam.sh/principal`, so mvmd binds broker secrets for garam's
+  bots alone. The connector's side is
+  `bot/operator/docs/architecture/connector.md`; garam-server's answer
+  is its `clusters.md`. A PC's daemon broker is #2991.
 - **garam has no connector of a PC.** A PC is not a place garam
   places an organization's bots on: an organization's bots run on its
   cluster, and a personal bot on its owner's PC, declared there by the

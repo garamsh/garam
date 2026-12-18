@@ -1,0 +1,59 @@
+package main
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
+	"github.com/garamsh/garam/bot/pkg/sandboxworkspace"
+)
+
+// The agent-sandbox provider names whom each Sandbox acts for (garam root ADR-0344).
+var _ workspaceaccess.PrincipalHost = (*sandboxworkspace.Provider)(nil)
+
+// principalSandboxes is the agent-sandbox provider as a place that takes principals.
+type principalSandboxes struct{ sandboxStub }
+
+func (principalSandboxes) SetPrincipal(context.Context, workspace.Name, string) error { return nil }
+
+func TestPlacesOf_TheAgentSandboxPlaceNamesWhomItsWorkspacesActFor(t *testing.T) {
+	with := workspaceOptions{
+		podModelURL: gatewayURL, podToolProxyURL: toolProxyURL,
+		sandboxModelURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
+	}
+	places, err := placesOf(with, workspaceEnv{}, nil, nil, principalSandboxes{})
+	require.NoError(t, err)
+	assert.Equal(t, principalSandboxes{}, places[sandboxworkspace.Name].Principals)
+	assert.Nil(t, places["pod"].Principals, "the Pod place's workspaces leave by no egress gateway")
+
+	// Control: a provider that takes none is given none.
+	places, err = placesOf(with, workspaceEnv{}, nil, nil, sandboxStub{})
+	require.NoError(t, err)
+	assert.Nil(t, places[sandboxworkspace.Name].Principals)
+}
+
+// appliedOnly is a declarations domain that applied one Bot, team-a/mira, for the declaration b-1.
+type appliedOnly struct{ declaration.Service }
+
+func (appliedOnly) Bot(namespace, name string) (declaration.AppliedBot, bool) {
+	if namespace == brokerBotNamespace && name == brokerBot {
+		return declaration.AppliedBot{DeclarationID: "b-1", UID: brokerBotUID}, true
+	}
+	return declaration.AppliedBot{}, false
+}
+
+func TestBotPrincipals_AreTheGRNsOfTheBotsThisRecordApplied(t *testing.T) {
+	principals := &botPrincipals{}
+	mira := workspaceaccess.Bot{Namespace: brokerBotNamespace, Name: brokerBot}
+	assert.Empty(t, principals.of(mira), "no one while garam is off or not yet connected")
+
+	principals.record, principals.declarations = "grn:acme/iam/cluster/c-1", appliedOnly{}
+	assert.Equal(t, "grn:acme/iam/bot/b-1", principals.of(mira))
+	assert.Empty(t, principals.of(workspaceaccess.Bot{Namespace: brokerBotNamespace, Name: "own"}),
+		"a Bot this record did not apply from a declaration it holds acts for no one")
+}

@@ -19,6 +19,7 @@ builds, generates and tests its listeners is garam-server's
 - What nothing checks
 - Stability and deprecation
 - Where a change to a surface lands
+- A trace across the machine API
 - Not decided
 - Decisions this rests on
 
@@ -867,6 +868,19 @@ The third is the one that has been missed twice. Reaching it depends on
 an author having read this far, which is weaker than a check;
 §Not decided says what closing that would take.
 
+## A trace across the machine API
+
+A message is posted on one request and handed to its bot on another,
+the bot's own poll, so no header carries a trace between the two.
+`api/machine.yaml`'s `Message.traceparent` does: garam answers there
+the W3C `traceparent` of the request that stored the message, and the
+bot parents its task's span on it. The field is optional, outside the
+hand-out's signature, and read for telemetry alone. Whether and where a
+process exports spans is the standard `OTEL_*` environment's and
+nothing else's, and no endpoint named means no export
+([ADR-0339](./adr/0339-a-process-exports-traces-over-otlp-only-where-the-standard-environment-names-an-endpoint-and-a-stored-message-carries-its-traceparent.md)).
+A declaration's change carries no trace yet (#3102).
+
 ## Not decided
 
 - **Whether "Decisions land in pairs" reaches a specification.** It
@@ -1034,3 +1048,7 @@ document owes an update.
 - [ADR-0186](./adr/0186-the-cluster-connection-routes-are-served-from-the-interfaces-own-specification-vendored-at-a-pinned-commit.md)
   — the paths under `/cluster-connection/v1alpha1/` are served from
   garam-bot-operator's specification, vendored at a pinned commit
+- [ADR-0339](./adr/0339-a-process-exports-traces-over-otlp-only-where-the-standard-environment-names-an-endpoint-and-a-stored-message-carries-its-traceparent.md)
+  — a stored message carries the `traceparent` of the request that
+  stored it as `Message.traceparent`; traces are exported only where
+  the standard environment names an endpoint

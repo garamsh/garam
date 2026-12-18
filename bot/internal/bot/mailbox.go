@@ -90,7 +90,8 @@ type delivery struct {
 	Cursor  string `json:"cursor"`
 	Attempt int    `json:"attempt"`
 	Message struct {
-		ID string `json:"id"`
+		ID          string `json:"id"`
+		Traceparent string `json:"traceparent"`
 	} `json:"message"`
 	Content   string `json:"content"`
 	Signature string `json:"signature"`
@@ -231,9 +232,9 @@ func (m *Mailbox) judge(ctx context.Context, d delivery) (Message, bool, error) 
 	}
 	if err != nil {
 		m.cfg.Logger.Warn("message refused; rejected", "task", id, "attempt", d.Attempt, "error", err)
-		return Message{ID: id}, true, nil
+		return Message{ID: id, Trace: d.Message.Traceparent}, true, nil
 	}
-	return Message{ID: id, Input: []agent.Input{{Text: c.Body, From: signed.Sender}}}, true, nil
+	return Message{ID: id, Input: []agent.Input{{Text: c.Body, From: signed.Sender}}, Trace: d.Message.Traceparent}, true, nil
 }
 
 // Done acknowledges msg on the next poll, which names its cursor, whatever its outcome.
@@ -273,6 +274,9 @@ func (m *Mailbox) httpClient() (*http.Client, error) {
 		proxy := httpproxy.FromEnvironment().ProxyFunc()
 		m.client = &http.Client{
 			Timeout: mailboxTimeout,
+			// Not traced: a poll is no request of a trace's but the bot's idle wait, one every 30 seconds, and
+			// its URL carries the cursor. The trace a message was stored under reaches its task in the
+			// delivery instead (garam#2961).
 			Transport: &http.Transport{
 				Proxy:           func(r *http.Request) (*url.URL, error) { return proxy(r.URL) },
 				TLSClientConfig: &tls.Config{RootCAs: m.root.roots, MinVersion: tls.VersionTLS12},

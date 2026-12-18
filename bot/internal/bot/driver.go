@@ -20,6 +20,11 @@ import (
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // sessionID is the one session the bot's process opens (ADR 0043 decision 7).
@@ -77,6 +82,8 @@ type DriverConfig struct {
 	RetryWait time.Duration
 	Sleep     func(ctx context.Context, d time.Duration) error
 	Logger    *slog.Logger
+	// TracerProvider makes each task's span. Nil, it is the process's (otel.GetTracerProvider).
+	TracerProvider trace.TracerProvider
 }
 
 // EnvironmentSource answers the variables the task of the message whose identifier is message is
@@ -140,6 +147,8 @@ type Driver struct {
 	// items are the workers and subagents the current run's harness runs, oldest first (interface 9's
 	// ITEM-2).
 	items []*runItem
+	// span is the current message's task's span, ended with it.
+	span trace.Span
 
 	mu     sync.Mutex
 	status SessionStatus
@@ -186,6 +195,9 @@ func NewDriver(cfg DriverConfig) (*Driver, error) {
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.DiscardHandler)
+	}
+	if cfg.TracerProvider == nil {
+		cfg.TracerProvider = otel.GetTracerProvider()
 	}
 	return &Driver{
 		cfg:    cfg,
@@ -420,6 +432,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 			return err
 		}
 		d.current, d.given, d.refused, d.run = &m, false, 0, m.ID
+		d.span = d.startTask(ctx, m)
 		// The message's identifier names the task of the Bot's tool calls (interface 9's TASK-1).
 		message := ""
 		if ValidTaskID(m.ID) {
@@ -704,8 +717,37 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	}
 	delete(d.said, d.run)
 	delete(d.acted, d.run)
-	d.current, d.given, d.refused, d.run, d.attempt, d.reported = nil, false, 0, "", 0, false
+	endTask(d.span, outcome)
+	d.current, d.span, d.given, d.refused, d.run, d.attempt, d.reported = nil, nil, false, 0, "", 0, false
 	return nil
+}
+
+// tracerName names the spans the driver makes.
+const tracerName = "github.com/garamsh/garam/bot/internal/bot"
+
+// startTask starts the span of m's task: a child of the request garam stored m under where m carries
+// its traceparent, so one trace runs from that request to the task's end, and a trace of its own
+// otherwise. The span names the task and nothing of what the message says (garam#2961).
+func (d *Driver) startTask(ctx context.Context, m Message) trace.Span {
+	if m.Trace != "" {
+		ctx = propagation.TraceContext{}.Extract(ctx, propagation.MapCarrier{"traceparent": m.Trace})
+	}
+	_, span := d.cfg.TracerProvider.Tracer(tracerName).Start(ctx, "bot task",
+		trace.WithSpanKind(trace.SpanKindConsumer),
+		trace.WithAttributes(attribute.String("garam.task.id", m.ID)))
+	return span
+}
+
+// endTask ends span with the task's outcome, an error where the task did not complete or stop.
+func endTask(span trace.Span, outcome agent.Outcome) {
+	if span == nil {
+		return
+	}
+	span.SetAttributes(attribute.String("garam.task.outcome", string(outcome)))
+	if outcome != agent.OutcomeCompleted && outcome != agent.OutcomeStopped {
+		span.SetStatus(codes.Error, "task "+string(outcome))
+	}
+	span.End()
 }
 
 // keep records the end of id's task before its message is acknowledged. A failure leaves the message

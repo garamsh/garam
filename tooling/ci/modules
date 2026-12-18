@@ -25,6 +25,8 @@ lib/pluginregistry
 lib/platform-sdk-go api
 # The sign-in the CLI and the desktop app share (ADR-0202).
 lib/session
+# The trace setup of connector/ and garam-server (#2961).
+lib/tracing
 # The client CLI derives its commands from api/openapi.yaml, and its
 # coverage test reads it.
 garam-cli api

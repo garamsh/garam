@@ -10,10 +10,12 @@ import (
 
 // Message is one message the bot is given: its identifier, stable across the source's deliveries of it,
 // which is its task's identifier (interface 2's TASK-1), so a message delivered twice runs once; and its
-// input.
+// input. Trace is the W3C traceparent of the request garam stored it under, empty where garam carried
+// none; its task's span continues that trace (garam#2961).
 type Message struct {
 	ID    string
 	Input []agent.Input
+	Trace string
 }
 
 // MessageSource is where the bot's messages come from: the inbox directory until garam's mailbox

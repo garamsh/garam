@@ -22,6 +22,7 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
 	"github.com/garamsh/garam/connector/internal/identity"
 	"github.com/garamsh/garam/lib/errorx"
@@ -86,16 +87,18 @@ func New(cfg Config) (*Client, error) {
 		}
 		transport.TLSClientConfig.RootCAs = roots
 	}
-	bounded := &http.Client{
-		Transport: transport,
-		Timeout:   requestTimeout,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
+	refuseRedirect := func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
 	}
-	held := *bounded
-	held.Timeout = 0
-	return &Client{cfg: cfg, http: bounded, held: &held}, nil
+	// A bounded call is traced (#2961); a long poll is not, since it is
+	// the connector's idle wait rather than a request of any trace's.
+	bounded := &http.Client{
+		Transport:     otelhttp.NewTransport(transport),
+		Timeout:       requestTimeout,
+		CheckRedirect: refuseRedirect,
+	}
+	held := &http.Client{Transport: transport, CheckRedirect: refuseRedirect}
+	return &Client{cfg: cfg, http: bounded, held: held}, nil
 }
 
 // Register presents the token with key's public half (REG-1).

@@ -230,22 +230,35 @@ export function ClaudeLogin({
       )}
       {session?.state === "waitingForCode" ? (
         <>
-          <p className="text-sm">{t("claude.pasteCode")}</p>
-          <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-            <label className="flex min-w-64 flex-1 flex-col gap-1 text-xs font-semibold">
-              {t("claude.code")}
-              <Input
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-                className="font-normal"
-              />
-            </label>
-            <Button type="submit" disabled={busy || !code.trim()}>
-              {busy ? t("claude.checking") : t("claude.submit")}
-            </Button>
-          </form>
+          {/* A session that takes no code — such as LOGIN-10's device
+              sign-in — is finished in the browser. Only a session that
+              takes a pasted code is given the code field; one that
+              carries no takesCode takes none. */}
+          {session.takesCode ? (
+            <>
+              <p className="text-sm">{t("claude.pasteCode")}</p>
+              <form
+                onSubmit={submit}
+                className="flex flex-wrap items-end gap-2"
+              >
+                <label className="flex min-w-64 flex-1 flex-col gap-1 text-xs font-semibold">
+                  {t("claude.code")}
+                  <Input
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="font-normal"
+                  />
+                </label>
+                <Button type="submit" disabled={busy || !code.trim()}>
+                  {busy ? t("claude.checking") : t("claude.submit")}
+                </Button>
+              </form>
+            </>
+          ) : (
+            <p className="text-sm">{t("claude.finishInBrowser")}</p>
+          )}
           <div className="flex flex-wrap gap-2">
             {session.url && (
               <Button

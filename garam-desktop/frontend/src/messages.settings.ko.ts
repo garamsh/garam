@@ -240,6 +240,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.another": "다른 계정으로 로그인",
   "claude.pasteCode":
     "열린 페이지에서 로그인한 뒤 표시되는 코드를 붙여넣어 주세요.",
+  "claude.finishInBrowser": "브라우저에서 로그인을 마치세요",
   "claude.code": "Claude에서 받은 코드",
   "claude.checking": "확인하는 중…",
   "claude.submit": "로그인",

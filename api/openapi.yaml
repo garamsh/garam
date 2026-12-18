@@ -130,6 +130,10 @@ tags:
       assigns a bot or issues a certificate. One of them can also be
       watched working, which is a subscription rather than a read and is
       granted separately (ADR-0022).
+  - name: connection
+    description: >-
+      The apps an organization connects by OAuth, whose tokens garam
+      keeps sealed, and which of its bots may use each (ADR-0342).
 paths:
   /v1/auth/login/{provider}:
     get:
@@ -4039,6 +4043,218 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/connection-providers:
+    get:
+      operationId: listConnectionProviders
+      tags: [connection]
+      summary: List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
+      description: >-
+        Each OAuth provider the deployment names in its providers file,
+        by id, with the scopes a connection asks for where none are
+        given and the hosts the gateway sends its access token to
+        (ADR-0342). An empty list is a deployment that offers none.
+        Authorized as `iam:org.read` on the organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The providers, by id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionProviderList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/connections:
+    get:
+      operationId: listConnections
+      tags: [connection]
+      summary: List the organization's app connections. Requires the `member` role.
+      description: >-
+        Every app connection of the organization, by name, whole: an
+        organization holds at most 100 (ADR-0342). Each names its
+        provider, the scopes granted, who connected it, its status and
+        which of its bots may use it. No answer carries a token, sealed
+        or not. Authorized as `iam:org.read` on the organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The connections, by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: startConnection
+      tags: [connection]
+      summary: Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
+      description: >-
+        Answers the provider's authorization URL, which the person
+        opens in their browser to sign in to the app and grant the
+        scopes. garam asks with the authorization code and PKCE
+        (`S256`), and where the provider is registered by RFC 7591
+        rather than with a client the deployment holds, registers a
+        client for this connection first. The flow is held for ten
+        minutes by its `state`, for the person who started it, and
+        ends at `completeConnection`. A name the organization already
+        holds is connected again, with the same provider only, and keeps
+        its allow list; until the flow completes the connection is
+        used as it stands. A new connection allows no bot. Where the
+        deployment holds no key for app connections, 503 (ADR-0342).
+        Authorized as `iam:org.update` on the organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionStart'
+      responses:
+        '200':
+          description: Where the person signs in to the app.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionAuthorization'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/connections/{connection}:
+    delete:
+      operationId: deleteConnection
+      tags: [connection]
+      summary: Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.
+      description: >-
+        Deletes the connection, its sealed tokens and its allow list,
+        and from then on no access token is issued for it. Where the
+        provider names a revocation endpoint, garam asks it to revoke
+        the refresh token first (RFC 7009); a provider that refuses or
+        cannot be reached does not keep the connection. An access token
+        a gateway already holds lapses on its own, within five minutes
+        of its issue at most (ADR-0342). A name the organization does
+        not hold answers 404. Authorized as `iam:org.update` on the
+        organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/connection'
+      responses:
+        '204':
+          description: The connection is gone.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/connections/{connection}/allow-list:
+    put:
+      operationId: putConnectionAllowList
+      tags: [connection]
+      summary: Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
+      description: >-
+        Replaces the connection's allow list: every bot of the
+        organization where `allBots` is true, and otherwise the bots
+        `bots` names by GRN, each a bot the organization holds. A bot
+        the list does not name is refused an access token for the
+        connection (ADR-0342). Answers the connection. Authorized as
+        `iam:org.update` on the organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/connection'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionAllowList'
+      responses:
+        '200':
+          description: The connection with its new allow list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connection'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/connections/callback:
+    get:
+      operationId: completeConnection
+      tags: [connection]
+      summary: Complete connecting an app, as the provider redirects back to it.
+      description: >-
+        The redirect URI garam registers with every provider. It spends
+        the flow `state` names, which only the person who started it
+        can, exchanges `code` with the PKCE verifier for the provider's
+        tokens, seals them and keeps the connection, with the status
+        `connected` (ADR-0342). The person must still hold
+        `iam:org.update` on the organization. It redirects to the
+        organization's connections in the console, with `connection`
+        naming it and `result` set to `connected`, `denied` where the
+        provider answered `error` (the person declined), or `failed`
+        where the provider's token endpoint refused the code or could
+        not be reached. A `state` no live flow of this person holds
+        answers 400 and redirects nowhere. No token, code or verifier
+        is logged or answered.
+      parameters:
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 128
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 4096
+        - name: error
+          in: query
+          required: false
+          description: The provider's error code, such as `access_denied`.
+          schema:
+            type: string
+            maxLength: 256
+      responses:
+        '302':
+          description: Redirect to the organization's connections in the console.
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/trust-policy:
     get:
@@ -9129,6 +9345,20 @@ components:
         type: string
         maxLength: 63
         pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+    connection:
+      name: connection
+      in: path
+      required: true
+      description: >-
+        An app connection's name within its organization: 1 to 63
+        lower-case letters, digits and hyphens, starting and ending with
+        a letter or digit, as a gateway names it when it asks for an
+        access token (ADR-0342).
+      x-go-name: ConnectionName
+      schema:
+        type: string
+        maxLength: 63
+        pattern: '^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$'
     registryHost:
       name: registryHost
       in: path
@@ -12058,6 +12288,129 @@ components:
             them, by name: each one's type, default, description and
             proposals.
           additionalProperties: true
+    ConnectionProviderList:
+      type: object
+      required: [providers]
+      properties:
+        providers:
+          type: array
+          description: By id.
+          items:
+            $ref: '#/components/schemas/ConnectionProvider'
+    ConnectionProvider:
+      type: object
+      description: >-
+        An app the deployment lets an organization connect by OAuth
+        (ADR-0342). It never carries the deployment's client secret.
+      required: [id, displayName, scopes, hosts]
+      properties:
+        id:
+          type: string
+          description: The provider's id, as a connection names it.
+        displayName:
+          type: string
+          description: The app's name as a person reads it.
+        scopes:
+          type: array
+          description: The scopes a connection asks for where it names none.
+          items:
+            type: string
+        hosts:
+          type: array
+          description: The hosts a gateway sends the connection's access token to.
+          items:
+            type: string
+    ConnectionList:
+      type: object
+      required: [connections]
+      properties:
+        connections:
+          type: array
+          description: By name; at most 100.
+          items:
+            $ref: '#/components/schemas/Connection'
+    Connection:
+      type: object
+      description: >-
+        One app an organization connected by OAuth, whose tokens garam
+        keeps sealed and from which it issues a gateway a short access
+        token for an allowed bot (ADR-0342). It never carries a token,
+        sealed or not.
+      required: [name, provider, scopes, connectedBy, connectedAt, status, allowList]
+      properties:
+        name:
+          type: string
+          description: The connection's name within the organization.
+        provider:
+          type: string
+          description: The id of the provider it is connected to.
+        scopes:
+          type: array
+          description: The scopes the provider granted, or those asked for where it named none.
+          items:
+            type: string
+        connectedBy:
+          type: string
+          description: The GRN of the person who last connected it.
+        connectedAt:
+          type: string
+          format: date-time
+          description: When it was last connected.
+        status:
+          type: string
+          enum: [connected, reconnect_needed]
+          description: >-
+            `connected` while garam holds a token it can use or renew;
+            `reconnect_needed` once the provider refused to renew it,
+            from which no access token is issued until a person
+            connects it again.
+        allowList:
+          $ref: '#/components/schemas/ConnectionAllowList'
+    ConnectionAllowList:
+      type: object
+      description: >-
+        Which of the organization's bots may use a connection: all of
+        them where `allBots` is true, and otherwise the bots `bots`
+        names.
+      required: [allBots, bots]
+      properties:
+        allBots:
+          type: boolean
+          description: Every bot of the organization, present and future.
+        bots:
+          type: array
+          maxItems: 100
+          description: The GRNs of the bots allowed, by GRN; ignored where `allBots` is true.
+          items:
+            type: string
+    ConnectionStart:
+      type: object
+      required: [name, provider]
+      properties:
+        name:
+          type: string
+          maxLength: 63
+          pattern: '^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$'
+          description: The connection's name; one the organization holds is connected again.
+        provider:
+          type: string
+          maxLength: 64
+          description: The id of a provider `listConnectionProviders` answers.
+        scopes:
+          type: array
+          maxItems: 50
+          description: The scopes to ask for; absent or empty, the provider's.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 256
+    ConnectionAuthorization:
+      type: object
+      required: [authorizationUrl]
+      properties:
+        authorizationUrl:
+          type: string
+          description: The provider's authorization URL the person opens to sign in to the app.
     PluginRegistryCredentialList:
       type: object
       required: [credentials]

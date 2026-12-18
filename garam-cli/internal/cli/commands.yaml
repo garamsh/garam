@@ -12,6 +12,7 @@ exclude:
   loginWithReturnPath: the same redirect, with the console path or authorization request it lands on
   oauthCallback: the provider's redirect back to the browser
   oauthFormCallback: the provider's form post back to the browser
+  completeConnection: an app provider's redirect back to the browser that started connecting it (ADR-0342)
   loginPassword: the CLI never sees a password (ADR-0120)
   registerPassword: the CLI never sees a password (ADR-0120)
   watchBot: a server-sent event stream the console renders, not an answer a command prints

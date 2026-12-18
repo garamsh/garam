@@ -479,6 +479,24 @@ func (e ChatMessageKind) Valid() bool {
 	}
 }
 
+// Defines values for ConnectionStatus.
+const (
+	ConnectionStatusConnected       ConnectionStatus = "connected"
+	ConnectionStatusReconnectNeeded ConnectionStatus = "reconnect_needed"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionStatus enum.
+func (e ConnectionStatus) Valid() bool {
+	switch e {
+	case ConnectionStatusConnected:
+		return true
+	case ConnectionStatusReconnectNeeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CoworkBotReadCheckAnswerDecision.
 const (
 	CoworkBotReadCheckAnswerDecisionAllow CoworkBotReadCheckAnswerDecision = "allow"
@@ -2799,6 +2817,87 @@ type ClientTokenResponse struct {
 
 	// TokenType Always `Bearer`.
 	TokenType string `json:"token_type"`
+}
+
+// Connection One app an organization connected by OAuth, whose tokens garam keeps sealed and from which it issues a gateway a short access token for an allowed bot (ADR-0342). It never carries a token, sealed or not.
+type Connection struct {
+	// AllowList Which of the organization's bots may use a connection: all of them where `allBots` is true, and otherwise the bots `bots` names.
+	AllowList ConnectionAllowList `json:"allowList"`
+
+	// ConnectedAt When it was last connected.
+	ConnectedAt time.Time `json:"connectedAt"`
+
+	// ConnectedBy The GRN of the person who last connected it.
+	ConnectedBy string `json:"connectedBy"`
+
+	// Name The connection's name within the organization.
+	Name string `json:"name"`
+
+	// Provider The id of the provider it is connected to.
+	Provider string `json:"provider"`
+
+	// Scopes The scopes the provider granted, or those asked for where it named none.
+	Scopes []string `json:"scopes"`
+
+	// Status `connected` while garam holds a token it can use or renew; `reconnect_needed` once the provider refused to renew it, from which no access token is issued until a person connects it again.
+	Status ConnectionStatus `json:"status"`
+}
+
+// ConnectionStatus `connected` while garam holds a token it can use or renew; `reconnect_needed` once the provider refused to renew it, from which no access token is issued until a person connects it again.
+type ConnectionStatus string
+
+// ConnectionAllowList Which of the organization's bots may use a connection: all of them where `allBots` is true, and otherwise the bots `bots` names.
+type ConnectionAllowList struct {
+	// AllBots Every bot of the organization, present and future.
+	AllBots bool `json:"allBots"`
+
+	// Bots The GRNs of the bots allowed, by GRN; ignored where `allBots` is true.
+	Bots []string `json:"bots"`
+}
+
+// ConnectionAuthorization defines model for ConnectionAuthorization.
+type ConnectionAuthorization struct {
+	// AuthorizationUrl The provider's authorization URL the person opens to sign in to the app.
+	AuthorizationUrl string `json:"authorizationUrl"`
+}
+
+// ConnectionList defines model for ConnectionList.
+type ConnectionList struct {
+	// Connections By name; at most 100.
+	Connections []Connection `json:"connections"`
+}
+
+// ConnectionProvider An app the deployment lets an organization connect by OAuth (ADR-0342). It never carries the deployment's client secret.
+type ConnectionProvider struct {
+	// DisplayName The app's name as a person reads it.
+	DisplayName string `json:"displayName"`
+
+	// Hosts The hosts a gateway sends the connection's access token to.
+	Hosts []string `json:"hosts"`
+
+	// Id The provider's id, as a connection names it.
+	Id string `json:"id"`
+
+	// Scopes The scopes a connection asks for where it names none.
+	Scopes []string `json:"scopes"`
+}
+
+// ConnectionProviderList defines model for ConnectionProviderList.
+type ConnectionProviderList struct {
+	// Providers By id.
+	Providers []ConnectionProvider `json:"providers"`
+}
+
+// ConnectionStart defines model for ConnectionStart.
+type ConnectionStart struct {
+	// Name The connection's name; one the organization holds is connected again.
+	Name string `json:"name"`
+
+	// Provider The id of a provider `listConnectionProviders` answers.
+	Provider string `json:"provider"`
+
+	// Scopes The scopes to ask for; absent or empty, the provider's.
+	Scopes *[]string `json:"scopes,omitempty"`
 }
 
 // ControlEndpointWrite defines model for ControlEndpointWrite.
@@ -5590,6 +5689,9 @@ type ChatUpTo = string
 // ChatWith defines model for chatWith.
 type ChatWith = string
 
+// ConnectionName defines model for connection.
+type ConnectionName = string
+
 // ContractVersion defines model for contractVersion.
 type ContractVersion = string
 
@@ -5724,6 +5826,15 @@ type RequestIssuerToken200JSONResponseBody struct {
 type OauthCallbackParams struct {
 	Code  string `form:"code" json:"code"`
 	State string `form:"state" json:"state"`
+}
+
+// CompleteConnectionParams defines parameters for CompleteConnection.
+type CompleteConnectionParams struct {
+	State string  `form:"state" json:"state"`
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+
+	// Error The provider's error code, such as `access_denied`.
+	Error *string `form:"error,omitempty" json:"error,omitempty"`
 }
 
 // ListMyBotRepliesParams defines parameters for ListMyBotReplies.
@@ -6184,6 +6295,12 @@ type PutBotPluginsJSONRequestBody = BotPluginsWrite
 
 // PostChatMessageJSONRequestBody defines body for PostChatMessage for application/json ContentType.
 type PostChatMessageJSONRequestBody = ChatDraft
+
+// StartConnectionJSONRequestBody defines body for StartConnection for application/json ContentType.
+type StartConnectionJSONRequestBody = ConnectionStart
+
+// PutConnectionAllowListJSONRequestBody defines body for PutConnectionAllowList for application/json ContentType.
+type PutConnectionAllowListJSONRequestBody = ConnectionAllowList
 
 // RememberCoworkJSONRequestBody defines body for RememberCowork for application/json ContentType.
 type RememberCoworkJSONRequestBody = CoworkNodeDraft
@@ -6854,6 +6971,13 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/auth/providers (the `ListProviders` operationId).
 	ListProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CompleteConnection Complete connecting an app, as the provider redirects back to it.
+	//
+	// The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:org.update` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
+	//
+	// Corresponds with GET /v1/connections/callback (the `CompleteConnection` operationId).
+	CompleteConnection(ctx context.Context, params *CompleteConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetInvitation Read what an invitation would admit its holder to.
 	//
 	// Answers the organization an invitation names, the role it grants and whether it can still be used, so a page can say what accepting would do before anyone accepts. It needs no session: possession of the token is the whole claim (ADR-0006), and the answer carries nothing accepting it would not reveal — no inviter, no member of the organization. An unknown token, a revoked one among them, is answered as any other not-found.
@@ -7420,6 +7544,63 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/chat/read (the `ReadChat` operationId).
 	ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListConnectionProviders List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
+	//
+	// Each OAuth provider the deployment names in its providers file, by id, with the scopes a connection asks for where none are given and the hosts the gateway sends its access token to (ADR-0342). An empty list is a deployment that offers none. Authorized as `iam:org.read` on the organization.
+	//
+	// Corresponds with GET /v1/orgs/{org}/connection-providers (the `ListConnectionProviders` operationId).
+	ListConnectionProviders(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListConnections List the organization's app connections. Requires the `member` role.
+	//
+	// Every app connection of the organization, by name, whole: an organization holds at most 100 (ADR-0342). Each names its provider, the scopes granted, who connected it, its status and which of its bots may use it. No answer carries a token, sealed or not. Authorized as `iam:org.read` on the organization.
+	//
+	// Corresponds with GET /v1/orgs/{org}/connections (the `ListConnections` operationId).
+	ListConnections(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartConnectionWithBody Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
+	//
+	// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/connections (the `StartConnection` operationId).
+	StartConnectionWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartConnection Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
+	//
+	// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/connections (the `StartConnection` operationId).
+	StartConnection(ctx context.Context, org Org, body StartConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteConnection Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.
+	//
+	// Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:org.update` on the organization.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/connections/{connection} (the `DeleteConnection` operationId).
+	DeleteConnection(ctx context.Context, org Org, connectionName ConnectionName, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectionAllowListWithBody Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
+	//
+	// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). Answers the connection. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
+	PutConnectionAllowListWithBody(ctx context.Context, org Org, connectionName ConnectionName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectionAllowList Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
+	//
+	// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). Answers the connection. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
+	PutConnectionAllowList(ctx context.Context, org Org, connectionName ConnectionName, body PutConnectionAllowListJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCoworkMemory List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 	//
@@ -10103,6 +10284,23 @@ func (c *Client) ListProviders(ctx context.Context, reqEditors ...RequestEditorF
 	return c.Client.Do(req)
 }
 
+// CompleteConnection Complete connecting an app, as the provider redirects back to it.
+//
+// The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:org.update` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
+//
+// Corresponds with GET /v1/connections/callback (the `CompleteConnection` operationId).
+func (c *Client) CompleteConnection(ctx context.Context, params *CompleteConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteConnectionRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetInvitation Read what an invitation would admit its holder to.
 //
 // Answers the organization an invitation names, the role it grants and whether it can still be used, so a page can say what accepting would do before anyone accepts. It needs no session: possession of the token is the whole claim (ADR-0006), and the answer carries nothing accepting it would not reveal — no inviter, no member of the organization. An unknown token, a revoked one among them, is answered as any other not-found.
@@ -11400,6 +11598,133 @@ func (c *Client) PostChatMessage(ctx context.Context, org Org, body PostChatMess
 // Corresponds with POST /v1/orgs/{org}/chat/read (the `ReadChat` operationId).
 func (c *Client) ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReadChatRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListConnectionProviders List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
+//
+// Each OAuth provider the deployment names in its providers file, by id, with the scopes a connection asks for where none are given and the hosts the gateway sends its access token to (ADR-0342). An empty list is a deployment that offers none. Authorized as `iam:org.read` on the organization.
+//
+// Corresponds with GET /v1/orgs/{org}/connection-providers (the `ListConnectionProviders` operationId).
+func (c *Client) ListConnectionProviders(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListConnectionProvidersRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListConnections List the organization's app connections. Requires the `member` role.
+//
+// Every app connection of the organization, by name, whole: an organization holds at most 100 (ADR-0342). Each names its provider, the scopes granted, who connected it, its status and which of its bots may use it. No answer carries a token, sealed or not. Authorized as `iam:org.read` on the organization.
+//
+// Corresponds with GET /v1/orgs/{org}/connections (the `ListConnections` operationId).
+func (c *Client) ListConnections(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListConnectionsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartConnectionWithBody Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
+//
+// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/connections (the `StartConnection` operationId).
+func (c *Client) StartConnectionWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartConnectionRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartConnection Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
+//
+// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/connections (the `StartConnection` operationId).
+func (c *Client) StartConnection(ctx context.Context, org Org, body StartConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartConnectionRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteConnection Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.
+//
+// Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:org.update` on the organization.
+//
+// Corresponds with DELETE /v1/orgs/{org}/connections/{connection} (the `DeleteConnection` operationId).
+func (c *Client) DeleteConnection(ctx context.Context, org Org, connectionName ConnectionName, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteConnectionRequest(c.Server, org, connectionName)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectionAllowListWithBody Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
+//
+// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). Answers the connection. Authorized as `iam:org.update` on the organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
+func (c *Client) PutConnectionAllowListWithBody(ctx context.Context, org Org, connectionName ConnectionName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectionAllowListRequestWithBody(c.Server, org, connectionName, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectionAllowList Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
+//
+// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). Answers the connection. Authorized as `iam:org.update` on the organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
+func (c *Client) PutConnectionAllowList(ctx context.Context, org Org, connectionName ConnectionName, body PutConnectionAllowListJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectionAllowListRequest(c.Server, org, connectionName, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17085,6 +17410,80 @@ func NewListProvidersRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewCompleteConnectionRequest constructs an http.Request for the CompleteConnection method
+func NewCompleteConnectionRequest(server string, params *CompleteConnectionParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/connections/callback"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Code != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "code", *params.Code, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Error != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "error", *params.Error, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetInvitationRequest constructs an http.Request for the GetInvitation method
 func NewGetInvitationRequest(server string, token string) (*http.Request, error) {
 	var err error
@@ -19734,6 +20133,216 @@ func NewReadChatRequest(server string, org Org, params *ReadChatParams) (*http.R
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListConnectionProvidersRequest constructs an http.Request for the ListConnectionProviders method
+func NewListConnectionProvidersRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/connection-providers"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListConnectionsRequest constructs an http.Request for the ListConnections method
+func NewListConnectionsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/connections"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartConnectionRequest calls the generic StartConnection builder with application/json body
+func NewStartConnectionRequest(server string, org Org, body StartConnectionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartConnectionRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewStartConnectionRequestWithBody constructs an http.Request for the StartConnection method, with any body, and a specified content type
+func NewStartConnectionRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/connections"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteConnectionRequest constructs an http.Request for the DeleteConnection method
+func NewDeleteConnectionRequest(server string, org Org, connectionName ConnectionName) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "connection", connectionName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/connections/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutConnectionAllowListRequest calls the generic PutConnectionAllowList builder with application/json body
+func NewPutConnectionAllowListRequest(server string, org Org, connectionName ConnectionName, body PutConnectionAllowListJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutConnectionAllowListRequestWithBody(server, org, connectionName, "application/json", bodyReader)
+}
+
+// NewPutConnectionAllowListRequestWithBody constructs an http.Request for the PutConnectionAllowList method, with any body, and a specified content type
+func NewPutConnectionAllowListRequestWithBody(server string, org Org, connectionName ConnectionName, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "connection", connectionName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/connections/" + pathParam1 + "/allow-list"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -29958,6 +30567,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/auth/providers (the `ListProviders` operationId).
 	ListProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListProvidersResponse, error)
 
+	// CompleteConnectionWithResponse Complete connecting an app, as the provider redirects back to it.
+	//
+	// The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:org.update` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/connections/callback (the `CompleteConnection` operationId).
+	CompleteConnectionWithResponse(ctx context.Context, params *CompleteConnectionParams, reqEditors ...RequestEditorFn) (*CompleteConnectionResponse, error)
+
 	// GetInvitationWithResponse Read what an invitation would admit its holder to.
 	//
 	// Answers the organization an invitation names, the role it grants and whether it can still be used, so a page can say what accepting would do before anyone accepts. It needs no session: possession of the token is the whole claim (ADR-0006), and the answer carries nothing accepting it would not reveal — no inviter, no member of the organization. An unknown token, a revoked one among them, is answered as any other not-found.
@@ -30604,6 +31222,69 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/chat/read (the `ReadChat` operationId).
 	ReadChatWithResponse(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*ReadChatResponse, error)
+
+	// ListConnectionProvidersWithResponse List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
+	//
+	// Each OAuth provider the deployment names in its providers file, by id, with the scopes a connection asks for where none are given and the hosts the gateway sends its access token to (ADR-0342). An empty list is a deployment that offers none. Authorized as `iam:org.read` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/connection-providers (the `ListConnectionProviders` operationId).
+	ListConnectionProvidersWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListConnectionProvidersResponse, error)
+
+	// ListConnectionsWithResponse List the organization's app connections. Requires the `member` role.
+	//
+	// Every app connection of the organization, by name, whole: an organization holds at most 100 (ADR-0342). Each names its provider, the scopes granted, who connected it, its status and which of its bots may use it. No answer carries a token, sealed or not. Authorized as `iam:org.read` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/connections (the `ListConnections` operationId).
+	ListConnectionsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListConnectionsResponse, error)
+
+	// StartConnectionWithBodyWithResponse Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
+	//
+	// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/connections (the `StartConnection` operationId).
+	StartConnectionWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartConnectionResponse, error)
+
+	// StartConnectionWithResponse Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
+	//
+	// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/connections (the `StartConnection` operationId).
+	StartConnectionWithResponse(ctx context.Context, org Org, body StartConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*StartConnectionResponse, error)
+
+	// DeleteConnectionWithResponse Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.
+	//
+	// Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:org.update` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/connections/{connection} (the `DeleteConnection` operationId).
+	DeleteConnectionWithResponse(ctx context.Context, org Org, connectionName ConnectionName, reqEditors ...RequestEditorFn) (*DeleteConnectionResponse, error)
+
+	// PutConnectionAllowListWithBodyWithResponse Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
+	//
+	// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). Answers the connection. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
+	PutConnectionAllowListWithBodyWithResponse(ctx context.Context, org Org, connectionName ConnectionName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectionAllowListResponse, error)
+
+	// PutConnectionAllowListWithResponse Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
+	//
+	// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). Answers the connection. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
+	PutConnectionAllowListWithResponse(ctx context.Context, org Org, connectionName ConnectionName, body PutConnectionAllowListJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectionAllowListResponse, error)
 
 	// ListCoworkMemoryWithResponse List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 	//
@@ -33952,6 +34633,61 @@ func (r ListProvidersResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListProvidersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CompleteConnectionResponse302Headers the declared response headers of an HTTP 302 response for CompleteConnection
+type CompleteConnectionResponse302Headers struct {
+	Location *string
+}
+
+type CompleteConnectionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// Headers302 the parsed response headers for an HTTP 302 response
+	Headers302 *CompleteConnectionResponse302Headers
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CompleteConnectionResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CompleteConnectionResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r CompleteConnectionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CompleteConnectionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CompleteConnectionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CompleteConnectionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37710,6 +38446,344 @@ func (r ReadChatResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReadChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListConnectionProvidersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectionProviderList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListConnectionProvidersResponse) GetJSON200() *ConnectionProviderList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListConnectionProvidersResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListConnectionProvidersResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListConnectionProvidersResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListConnectionProvidersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListConnectionProvidersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListConnectionProvidersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListConnectionProvidersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListConnectionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectionList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListConnectionsResponse) GetJSON200() *ConnectionList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListConnectionsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListConnectionsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListConnectionsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListConnectionsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListConnectionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListConnectionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListConnectionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListConnectionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartConnectionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectionAuthorization
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StartConnectionResponse) GetJSON200() *ConnectionAuthorization {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r StartConnectionResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r StartConnectionResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r StartConnectionResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r StartConnectionResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r StartConnectionResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r StartConnectionResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r StartConnectionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartConnectionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartConnectionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartConnectionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteConnectionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteConnectionResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteConnectionResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteConnectionResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteConnectionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteConnectionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteConnectionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteConnectionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutConnectionAllowListResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Connection
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutConnectionAllowListResponse) GetJSON200() *Connection {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutConnectionAllowListResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutConnectionAllowListResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutConnectionAllowListResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutConnectionAllowListResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r PutConnectionAllowListResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutConnectionAllowListResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutConnectionAllowListResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutConnectionAllowListResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -52538,6 +53612,21 @@ func (c *ClientWithResponses) ListProvidersWithResponse(ctx context.Context, req
 	return ParseListProvidersResponse(rsp)
 }
 
+// CompleteConnectionWithResponse Complete connecting an app, as the provider redirects back to it.
+//
+// The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:org.update` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/connections/callback (the `CompleteConnection` operationId).
+func (c *ClientWithResponses) CompleteConnectionWithResponse(ctx context.Context, params *CompleteConnectionParams, reqEditors ...RequestEditorFn) (*CompleteConnectionResponse, error) {
+	rsp, err := c.CompleteConnection(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteConnectionResponse(rsp)
+}
+
 // GetInvitationWithResponse Read what an invitation would admit its holder to.
 //
 // Answers the organization an invitation names, the role it grants and whether it can still be used, so a page can say what accepting would do before anyone accepts. It needs no session: possession of the token is the whole claim (ADR-0006), and the answer carries nothing accepting it would not reveal — no inviter, no member of the organization. An unknown token, a revoked one among them, is answered as any other not-found.
@@ -53627,6 +54716,111 @@ func (c *ClientWithResponses) ReadChatWithResponse(ctx context.Context, org Org,
 		return nil, err
 	}
 	return ParseReadChatResponse(rsp)
+}
+
+// ListConnectionProvidersWithResponse List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
+//
+// Each OAuth provider the deployment names in its providers file, by id, with the scopes a connection asks for where none are given and the hosts the gateway sends its access token to (ADR-0342). An empty list is a deployment that offers none. Authorized as `iam:org.read` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/connection-providers (the `ListConnectionProviders` operationId).
+func (c *ClientWithResponses) ListConnectionProvidersWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListConnectionProvidersResponse, error) {
+	rsp, err := c.ListConnectionProviders(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListConnectionProvidersResponse(rsp)
+}
+
+// ListConnectionsWithResponse List the organization's app connections. Requires the `member` role.
+//
+// Every app connection of the organization, by name, whole: an organization holds at most 100 (ADR-0342). Each names its provider, the scopes granted, who connected it, its status and which of its bots may use it. No answer carries a token, sealed or not. Authorized as `iam:org.read` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/connections (the `ListConnections` operationId).
+func (c *ClientWithResponses) ListConnectionsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListConnectionsResponse, error) {
+	rsp, err := c.ListConnections(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListConnectionsResponse(rsp)
+}
+
+// StartConnectionWithBodyWithResponse Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
+//
+// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/connections (the `StartConnection` operationId).
+func (c *ClientWithResponses) StartConnectionWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartConnectionResponse, error) {
+	rsp, err := c.StartConnectionWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartConnectionResponse(rsp)
+}
+
+// StartConnectionWithResponse Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
+//
+// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/connections (the `StartConnection` operationId).
+func (c *ClientWithResponses) StartConnectionWithResponse(ctx context.Context, org Org, body StartConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*StartConnectionResponse, error) {
+	rsp, err := c.StartConnection(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartConnectionResponse(rsp)
+}
+
+// DeleteConnectionWithResponse Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.
+//
+// Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:org.update` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/connections/{connection} (the `DeleteConnection` operationId).
+func (c *ClientWithResponses) DeleteConnectionWithResponse(ctx context.Context, org Org, connectionName ConnectionName, reqEditors ...RequestEditorFn) (*DeleteConnectionResponse, error) {
+	rsp, err := c.DeleteConnection(ctx, org, connectionName, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteConnectionResponse(rsp)
+}
+
+// PutConnectionAllowListWithBodyWithResponse Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
+//
+// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). Answers the connection. Authorized as `iam:org.update` on the organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
+func (c *ClientWithResponses) PutConnectionAllowListWithBodyWithResponse(ctx context.Context, org Org, connectionName ConnectionName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectionAllowListResponse, error) {
+	rsp, err := c.PutConnectionAllowListWithBody(ctx, org, connectionName, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectionAllowListResponse(rsp)
+}
+
+// PutConnectionAllowListWithResponse Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
+//
+// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). Answers the connection. Authorized as `iam:org.update` on the organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
+func (c *ClientWithResponses) PutConnectionAllowListWithResponse(ctx context.Context, org Org, connectionName ConnectionName, body PutConnectionAllowListJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectionAllowListResponse, error) {
+	rsp, err := c.PutConnectionAllowList(ctx, org, connectionName, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectionAllowListResponse(rsp)
 }
 
 // ListCoworkMemoryWithResponse List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
@@ -58469,6 +59663,55 @@ func ParseListProvidersResponse(rsp *http.Response) (*ListProvidersResponse, err
 	return response, nil
 }
 
+// ParseCompleteConnectionResponse parses an HTTP response from a CompleteConnectionWithResponse call
+func ParseCompleteConnectionResponse(rsp *http.Response) (*CompleteConnectionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CompleteConnectionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 302:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 302:
+		var headers CompleteConnectionResponse302Headers
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers302 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseGetInvitationResponse parses an HTTP response from a GetInvitationWithResponse call
 func ParseGetInvitationResponse(rsp *http.Response) (*GetInvitationResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -61390,6 +62633,272 @@ func ParseReadChatResponse(rsp *http.Response) (*ReadChatResponse, error) {
 			return nil, err
 		}
 		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListConnectionProvidersResponse parses an HTTP response from a ListConnectionProvidersWithResponse call
+func ParseListConnectionProvidersResponse(rsp *http.Response) (*ListConnectionProvidersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListConnectionProvidersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectionProviderList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListConnectionsResponse parses an HTTP response from a ListConnectionsWithResponse call
+func ParseListConnectionsResponse(rsp *http.Response) (*ListConnectionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListConnectionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectionList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartConnectionResponse parses an HTTP response from a StartConnectionWithResponse call
+func ParseStartConnectionResponse(rsp *http.Response) (*StartConnectionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartConnectionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectionAuthorization
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteConnectionResponse parses an HTTP response from a DeleteConnectionWithResponse call
+func ParseDeleteConnectionResponse(rsp *http.Response) (*DeleteConnectionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteConnectionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutConnectionAllowListResponse parses an HTTP response from a PutConnectionAllowListWithResponse call
+func ParsePutConnectionAllowListResponse(rsp *http.Response) (*PutConnectionAllowListResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutConnectionAllowListResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Connection
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	}
 

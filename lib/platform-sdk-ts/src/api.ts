@@ -1878,6 +1878,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/connection-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
+         * @description Each OAuth provider the deployment names in its providers file, by id, with the scopes a connection asks for where none are given and the hosts the gateway sends its access token to (ADR-0342). An empty list is a deployment that offers none. Authorized as `iam:org.read` on the organization.
+         */
+        get: operations["listConnectionProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's app connections. Requires the `member` role.
+         * @description Every app connection of the organization, by name, whole: an organization holds at most 100 (ADR-0342). Each names its provider, the scopes granted, who connected it, its status and which of its bots may use it. No answer carries a token, sealed or not. Authorized as `iam:org.read` on the organization.
+         */
+        get: operations["listConnections"];
+        put?: never;
+        /**
+         * Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
+         * @description Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+         */
+        post: operations["startConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/connections/{connection}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.
+         * @description Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:org.update` on the organization.
+         */
+        delete: operations["deleteConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/connections/{connection}/allow-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
+         * @description Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). Answers the connection. Authorized as `iam:org.update` on the organization.
+         */
+        put: operations["putConnectionAllowList"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/connections/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Complete connecting an app, as the provider redirects back to it.
+         * @description The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:org.update` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
+         */
+        get: operations["completeConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/trust-policy": {
         parameters: {
             query?: never;
@@ -5718,6 +5822,66 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        ConnectionProviderList: {
+            /** @description By id. */
+            providers: components["schemas"]["ConnectionProvider"][];
+        };
+        /** @description An app the deployment lets an organization connect by OAuth (ADR-0342). It never carries the deployment's client secret. */
+        ConnectionProvider: {
+            /** @description The provider's id, as a connection names it. */
+            id: string;
+            /** @description The app's name as a person reads it. */
+            displayName: string;
+            /** @description The scopes a connection asks for where it names none. */
+            scopes: string[];
+            /** @description The hosts a gateway sends the connection's access token to. */
+            hosts: string[];
+        };
+        ConnectionList: {
+            /** @description By name; at most 100. */
+            connections: components["schemas"]["Connection"][];
+        };
+        /** @description One app an organization connected by OAuth, whose tokens garam keeps sealed and from which it issues a gateway a short access token for an allowed bot (ADR-0342). It never carries a token, sealed or not. */
+        Connection: {
+            /** @description The connection's name within the organization. */
+            name: string;
+            /** @description The id of the provider it is connected to. */
+            provider: string;
+            /** @description The scopes the provider granted, or those asked for where it named none. */
+            scopes: string[];
+            /** @description The GRN of the person who last connected it. */
+            connectedBy: string;
+            /**
+             * Format: date-time
+             * @description When it was last connected.
+             */
+            connectedAt: string;
+            /**
+             * @description `connected` while garam holds a token it can use or renew; `reconnect_needed` once the provider refused to renew it, from which no access token is issued until a person connects it again.
+             * @enum {string}
+             */
+            status: "connected" | "reconnect_needed";
+            allowList: components["schemas"]["ConnectionAllowList"];
+        };
+        /** @description Which of the organization's bots may use a connection: all of them where `allBots` is true, and otherwise the bots `bots` names. */
+        ConnectionAllowList: {
+            /** @description Every bot of the organization, present and future. */
+            allBots: boolean;
+            /** @description The GRNs of the bots allowed, by GRN; ignored where `allBots` is true. */
+            bots: string[];
+        };
+        ConnectionStart: {
+            /** @description The connection's name; one the organization holds is connected again. */
+            name: string;
+            /** @description The id of a provider `listConnectionProviders` answers. */
+            provider: string;
+            /** @description The scopes to ask for; absent or empty, the provider's. */
+            scopes?: string[];
+        };
+        ConnectionAuthorization: {
+            /** @description The provider's authorization URL the person opens to sign in to the app. */
+            authorizationUrl: string;
+        };
         PluginRegistryCredentialList: {
             /** @description By host. */
             credentials: components["schemas"]["PluginRegistryCredential"][];
@@ -6946,6 +7110,8 @@ export interface components {
         kid: string;
         /** @description A model key's name, a DNS label of at most 63 characters. */
         modelKey: string;
+        /** @description An app connection's name within its organization: 1 to 63 lower-case letters, digits and hyphens, starting and ending with a letter or digit, as a gateway names it when it asks for an access token (ADR-0342). */
+        connection: string;
         /** @description An OCI registry's host as a plugin reference names it, in lower case, with its port where the reference names one, such as `ghcr.io` or `registry.example.com:5000`. */
         registryHost: string;
         /** @description An app's slug, the last segment of its GRN. */
@@ -10633,6 +10799,177 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listConnectionProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The providers, by id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionProviderList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connections, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    startConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionStart"];
+            };
+        };
+        responses: {
+            /** @description Where the person signs in to the app. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionAuthorization"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An app connection's name within its organization: 1 to 63 lower-case letters, digits and hyphens, starting and ending with a letter or digit, as a gateway names it when it asks for an access token (ADR-0342). */
+                connection: components["parameters"]["connection"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putConnectionAllowList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An app connection's name within its organization: 1 to 63 lower-case letters, digits and hyphens, starting and ending with a letter or digit, as a gateway names it when it asks for an access token (ADR-0342). */
+                connection: components["parameters"]["connection"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionAllowList"];
+            };
+        };
+        responses: {
+            /** @description The connection with its new allow list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    completeConnection: {
+        parameters: {
+            query: {
+                state: string;
+                code?: string;
+                /** @description The provider's error code, such as `access_denied`. */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the organization's connections in the console. */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
         };
     };
     getTrustPolicy: {

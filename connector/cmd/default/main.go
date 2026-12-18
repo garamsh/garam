@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/garamsh/garam/connector"
 	"github.com/garamsh/garam/connector/internal/defaultcluster"
@@ -20,6 +21,7 @@ import (
 	"github.com/garamsh/garam/connector/internal/identity/clusterconnection"
 	identityfile "github.com/garamsh/garam/connector/internal/identity/file"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/tracing"
 )
 
 // version is the connector's version, sent at registration and set at
@@ -30,14 +32,39 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	ctx, stop := signal.NotifyContext(context.Background(),
 		os.Interrupt, syscall.SIGTERM)
-	kube, err := kubeapi.InCluster(os.Getenv)
+	// Spans go where the standard OTEL_* variables name, and nowhere
+	// where they name no endpoint (#2961).
+	stopTracing, err := tracing.Start(ctx, "garam-connector")
+	var kube *kubeapi.Client
+	if err == nil {
+		kube, err = kubeapi.InCluster(os.Getenv)
+	}
 	if err == nil {
 		err = run(ctx, log, kube)
 	}
 	stop()
+	if stopTracing != nil {
+		flushTraces(ctx, log, stopTracing)
+	}
 	if err != nil {
 		log.Error("default cluster connector stopped", "error", err)
 		os.Exit(1)
+	}
+}
+
+// flushTimeout bounds how long a stopping connector waits for its last
+// spans to be sent.
+const flushTimeout = 5 * time.Second
+
+// flushTraces sends the spans still held and stops tracing, on a
+// context of its own: the process's has ended by then.
+func flushTraces(ctx context.Context, log *slog.Logger,
+	stop func(context.Context) error) {
+	flush, cancel := context.WithTimeout(context.WithoutCancel(ctx),
+		flushTimeout)
+	defer cancel()
+	if err := stop(flush); err != nil {
+		log.Warn("traces not flushed", "error", err)
 	}
 }
 

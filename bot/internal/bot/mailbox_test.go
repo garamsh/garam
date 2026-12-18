@@ -26,6 +26,8 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
@@ -88,6 +90,8 @@ type posted struct {
 	contract string
 	// noKid signs it with no kid in its header.
 	noKid bool
+	// traceparent is the trace garam stored it under, none where empty.
+	traceparent string
 }
 
 // garam is the fake machine listener.
@@ -265,9 +269,12 @@ func (g *garam) handOut(m posted, cursor string, attempt int) map[string]any {
 	require.NoError(g.t, err)
 	signature, err := signed.CompactSerialize()
 	require.NoError(g.t, err)
+	message := map[string]any{"id": m.id, "recipient": botGRN, "sender": sender, "idempotencyKey": m.id, "body": m.body}
+	if m.traceparent != "" {
+		message["traceparent"] = m.traceparent
+	}
 	return map[string]any{
-		"cursor": cursor, "attempt": attempt, "content": string(content), "signature": signature,
-		"message": map[string]any{"id": m.id, "recipient": botGRN, "sender": sender, "idempotencyKey": m.id, "body": m.body},
+		"cursor": cursor, "attempt": attempt, "content": string(content), "signature": signature, "message": message,
 	}
 }
 
@@ -420,6 +427,42 @@ func TestMailbox_GivesEachMessageAsATaskAndAcknowledgesItOnTheNextPoll(t *testin
 		"each task's identifier is its message's, or a digest of one that is no task identifier")
 	assert.NotContains(t, out.String(), "release notes", "a message's content is logged")
 	assert.NotContains(t, out.String(), botToken)
+}
+
+func TestMailbox_ContinuesTheTraceGaramStoredTheMessageUnderInItsTask(t *testing.T) {
+	g := startGaram(t, time.Now)
+	mailbox := mailboxOf(t, g, time.Now, &logs{})
+	recorder := tracetest.NewSpanRecorder()
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: startAdapter(t), Messages: mailbox, Sleep: (&sleeps{}).sleep,
+		TracerProvider: sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)),
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+
+	const traceID, parentID = "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7"
+	g.post(posted{id: "msg-1", body: "write the release notes", traceparent: "00-" + traceID + "-" + parentID + "-01"},
+		posted{id: "msg-2", body: "and the patch notes"})
+	require.Eventually(t, func() bool { return len(recorder.Ended()) == 2 }, 10*time.Second, time.Millisecond)
+
+	spans := recorder.Ended()
+	carried, own := spans[0], spans[1]
+	assert.Equal(t, traceID, carried.SpanContext().TraceID().String(), "the task is not in the trace garam carried")
+	assert.Equal(t, parentID, carried.Parent().SpanID().String(), "the task is no child of the request garam stored its message under")
+	assert.True(t, carried.Parent().IsRemote())
+	assert.False(t, own.Parent().IsValid(), "a message garam carried no trace for continues one")
+	assert.NotEqual(t, traceID, own.SpanContext().TraceID().String())
+	for _, span := range spans {
+		assert.Equal(t, "bot task", span.Name())
+		attributes := map[string]string{}
+		for _, attr := range span.Attributes() {
+			attributes[string(attr.Key)] = attr.Value.Emit()
+		}
+		assert.Equal(t, string(agent.OutcomeCompleted), attributes["garam.task.outcome"])
+		for _, value := range attributes {
+			assert.NotContains(t, value, "notes", "a span carries what the message says")
+		}
+	}
 }
 
 func TestMailbox_TakesTheSenderGaramVouchesFor(t *testing.T) {

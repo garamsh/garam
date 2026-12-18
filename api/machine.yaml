@@ -2656,6 +2656,16 @@ components:
           format: date-time
         standing:
           $ref: '#/components/schemas/MessageStanding'
+        traceparent:
+          type: string
+          pattern: '^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$'
+          description: >-
+            The W3C Trace Context `traceparent` of the request garam
+            stored the message under, so the reader's work on it
+            continues that trace (#2961). Absent where that request was
+            in no trace garam recorded. It is telemetry, not content:
+            the hand-out's signature does not cover it, and a reader
+            uses it only to parent its own spans.
     MessageStanding:
       type: string
       description: >-

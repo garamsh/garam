@@ -13,5 +13,6 @@ use (
 	./lib/platform-sdk-go
 	./lib/pluginregistry
 	./lib/session
+	./lib/tracing
 	./tooling
 )

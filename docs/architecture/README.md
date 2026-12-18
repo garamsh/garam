@@ -2519,6 +2519,12 @@ ADRs:
   the channel of the bot's own placement, and the connector serves only
   a workspace it made, calling mvmd's node API under its own
   credential; interface 4 v1alpha2; accepted (#2998)
+- [0339](./adr/0339-a-process-exports-traces-over-otlp-only-where-the-standard-environment-names-an-endpoint-and-a-stored-message-carries-its-traceparent.md)
+  — a process exports spans over OTLP only where the standard
+  `OTEL_*` variables name an endpoint, from `lib/tracing` and its twin
+  `bot/pkg/tracing`; a stored message carries the `traceparent` of the
+  request that stored it, which the bot's task continues; long polls
+  are not traced; accepted (#2961)
 - [0340](./adr/0340-garams-apps-sign-in-as-public-oidc-clients-by-the-authorization-code-with-pkce-and-the-handoff-goes.md)
   — garam's apps sign in as public OIDC clients of garam's issuer by
   the authorization code with PKCE, `S256` alone: the issuer serves

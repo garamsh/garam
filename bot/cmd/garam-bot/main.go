@@ -10,6 +10,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -23,6 +24,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/workspace/shell"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
+	"github.com/garamsh/garam/bot/pkg/tracing"
 )
 
 // version is the binary's build version, which the package build sets from the package version
@@ -100,10 +102,16 @@ func newRunCommand() *cobra.Command {
 			options.BotsInterval = bot.BotsInterval
 			ctx, stop := signal.NotifyContext(command.Context(), syscall.SIGTERM, syscall.SIGINT)
 			defer stop()
+			// Each task's span goes where the standard OTEL_* variables name, and nowhere where they name
+			// no endpoint (garam#2961).
+			stopTracing, err := tracing.Start(ctx, "garam-bot")
+			if err != nil {
+				return fmt.Errorf("start tracing: %w", err)
+			}
+			defer flushTraces(ctx, stopTracing)
 
 			// Not cobra's required flag: its refusal would exit before the termination message is
 			// written, and a container started with no --bot-file would report no reason.
-			var err error
 			if options.BotFile == "" && options.BotsDir == "" && options.HostingURL == "" {
 				err = fmt.Errorf("%w: none of --bot-file, --bots-dir and --hosting-url given", bot.ErrBotInvalid)
 			} else {
@@ -231,4 +239,17 @@ func newSendCommand() *cobra.Command {
 	command.Flags().StringVar(&name, "bot", "", "the hosted bot whose inbox, <--inbox-dir>/<name>, takes the message")
 
 	return command
+}
+
+// flushTimeout bounds how long a stopping process waits for its last spans to be sent.
+const flushTimeout = 5 * time.Second
+
+// flushTraces sends the spans still held and stops tracing, on a context of its own: the process's has
+// ended by then.
+func flushTraces(ctx context.Context, stop func(context.Context) error) {
+	flush, cancel := context.WithTimeout(context.WithoutCancel(ctx), flushTimeout)
+	defer cancel()
+	if err := stop(flush); err != nil {
+		slog.Warn("traces not flushed", "error", err)
+	}
 }

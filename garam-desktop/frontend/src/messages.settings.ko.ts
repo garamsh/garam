@@ -86,7 +86,11 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
     "조직이 자신의 클러스터에 등록한 키입니다. garam은 이름만 알고, 키 값은 이 PC를 거치지 않습니다.",
   "orgKeys.of": "{org}의 키",
   "orgKeys.on": "{cluster}의 {provider}",
-  "orgKeys.none": "아직 키가 없습니다.",
+  "orgKeys.none":
+    "아직 키가 없습니다. 클러스터 관리자가 mvmd EgressRoute와 그것이 가리키는 Secret으로 클러스터에 키를 등록합니다.",
+  "orgKeys.KeyMissing": "클러스터에 이 키가 없습니다",
+  "orgKeys.Rejected": "클러스터가 이 경로를 거부했습니다",
+  "orgKeys.Unknown": "클러스터가 아직 쓸 수 있는지 알리지 않았습니다",
   "orgKeys.unreadable": "키를 읽지 못했습니다: {reason}",
   "secrets.takeBack": "회수",
   "secrets.takeBackNamed": "{bot}에게서 {name} 회수",

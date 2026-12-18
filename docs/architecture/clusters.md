@@ -285,48 +285,34 @@ garam-server's `clusters.md`.
     (ADR-0310, #2747). Its start on an administrator's word waits on
     #2936's carrier.
   - The mvmd hosts are Proxmox VMs that run none of our services.
-  - An organization's secrets are sealed by garam with the cluster
-    gateway's public key (HPKE, from the gateway-keys route of the
-    Machine API) and sent through mvmd's secrets API; garam can never
-    open them. A bot uses them by three paths: a model API key through
-    the LLM gateway inside `mvm-egress` (the engine's base URL is
-    `http://<machine gateway>:8090/llm/<binding>/`, its key a
-    per-Machine placeholder, with an `llm` field of
-    `{provider, allowedModels, limits}` on the sealed secret and the
-    events `machine.llm-usage` and `machine.llm-limit`,
-    `garamsh/mvmd#1029`); an HTTP secret by egress substitution to its
-    allowed addresses; and a secret that is not HTTP inside the bot,
-    shown as not protected, whose way to the machine is an interface
-    mvmd has not specified. Model use is only shown to the organization
-    and is never counted in a limit garam sets. The model-key path is
-    built on garam's side
-    ([ADR-0307](./adr/0307-the-platform-seals-an-organizations-model-key-for-a-garam-run-clusters-gateway-and-the-default-cluster-connector-binds-each-bot-to-its-own-organizations-key.md),
-    #2715): the deployment names the clusters it seals for, each by the
-    one gateway key id it trusts; `PUT /v1/orgs/{org}/model-keys/{name}`
-    (`iam:org.update`) seals the key to that key alone and puts it under
-    the binding `grn.ModelKeyBinding` gives, as an llm secret of 1 to 64
-    allowed models (mvmd ADR 0111); no answer carries the key, and
-    `DELETE` takes it out of the Machine API first. The Settings screen
-    of the console enters, lists and deletes keys, and
-    `garam api model-keys` is its CLI. A Bot uses a key with
-    `agent.auth: apiKey` and the key's name first in `agent.accounts`;
-    placing one that names another organization's key, or a model the
-    key does not allow, is refused, and the default-cluster connector
-    writes `llm.garam.sh/binding`, `llm.garam.sh/host` (the model API's
-    `host:port`) and `llm.garam.sh/env` (the engine's base URL through
-    `$(MACHINE_GATEWAY)` and its key `$(MACHINE_LLM_TOKEN)`) from the
-    instance's organization alone. The manager binds the Bot's machine
-    to the binding's secret under a token it draws once for that
-    machine, puts the host on its gateway hosts and the variables, with
-    the token put in, in its environment, and refuses a Bot carrying
-    part of the three
-    ([ADR-0312](./adr/0312-the-default-cluster-manager-binds-a-bots-machine-to-its-organizations-model-key-under-a-token-it-draws-for-that-machine-and-leaves-the-gateway-address-to-the-runtime-inside.md),
-    #2701). Not built: the runtime inside the machine putting in its
-    gateway's address and handing the variables to the engine (#2701),
-    and the platform recording `machine.llm-usage` and
-    `machine.llm-limit` (#2715). On a PC, the desktop reads the two
-    events from the Machine API's event log and shows each bot's usage
-    of a model key on the Secrets screen
+  - ADR-0247 decision 4 has an organization's other secrets sealed by
+    garam with the cluster gateway's public key and used by egress
+    substitution to an HTTP secret's allowed addresses, or inside the
+    bot for a secret that is not HTTP; neither is built.
+  - An organization's model routes and their keys are registered on
+    its own cluster, and garam never receives a key
+    ([ADR-0341](./adr/0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md),
+    #2715), which supersedes ADR-0307's sealing and ADR-0312's binding.
+    The cluster's administrator registers an mvmd `EgressRoute`, its
+    hosts, model API and allowed models, and the `Secret` holding its
+    key in the egress gateway's namespace, as mvmd's operator guide
+    says (mvmd ADR 0175). With `connector.readRoutes` the connector
+    reports each route by name, hosts, model API and `Ready` state,
+    never where its key is kept (cluster-connection REP-15,
+    garam-bot-operator ADR 0120); garam keeps them in the instance's
+    latest report, so a route that report does not carry, or of an
+    instance whose registration was deleted, is gone, and
+    `listModelRoutes` lists the model routes of every instance of the
+    organization. A Bot names its routes in `agent.accounts`; garam
+    refuses one the latest report of the instance it is placed on does
+    not carry as a model route, one whose provider does not serve its
+    harness, or a model the route does not allow, and the connector's
+    agent-sandbox place writes the names in the Bot's `EgressPolicy`. A
+    route whose key is missing or that the cluster refused is shown
+    with that reason. Model use is shown to the organization and never
+    counted in a limit garam sets (REP-14). On a PC, the desktop reads
+    the gateway's usage events and shows each bot's usage of a model
+    key on the Secrets screen
     ([ADR-0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)).
 - **A connector dials garam a live channel**
   ([ADR-0338](./adr/0338-a-connector-dials-garam-a-live-channel-that-carries-fixed-workspace-calls-garam-authorizes-the-person-and-the-connector-checks-the-workspace.md)),

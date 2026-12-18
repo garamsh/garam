@@ -84,7 +84,11 @@ export const settingsEn = {
     "Your organizations register these keys on their own clusters. garam knows only their names, and no key value passes through this PC.",
   "orgKeys.of": "{org}’s keys",
   "orgKeys.on": "{provider} on {cluster}",
-  "orgKeys.none": "No keys yet.",
+  "orgKeys.none":
+    "No keys yet. Your cluster’s administrator registers each one on the cluster, as an mvmd EgressRoute and the Secret it names.",
+  "orgKeys.KeyMissing": "The cluster holds no key for it",
+  "orgKeys.Rejected": "The cluster refused it",
+  "orgKeys.Unknown": "The cluster hasn’t said whether it can be used",
   "orgKeys.unreadable": "Couldn’t read the keys: {reason}",
   "secrets.takeBack": "Take back",
   "secrets.takeBackNamed": "Take {name} back from {bot}",

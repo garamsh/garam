@@ -812,6 +812,14 @@ function ClaudeLogins({
   );
 }
 
+// Why a route cannot be used, as the cluster said: its key is missing,
+// it was refused, or the cluster has not said (ADR-0341).
+function notReady(key: NonNullable<OrgKeys["keys"]>[number]): Word {
+  if (key.reason === "KeyMissing") return "orgKeys.KeyMissing";
+  if (key.ready === "False") return "orgKeys.Rejected";
+  return "orgKeys.Unknown";
+}
+
 // Each organization's API keys by name, read-only. An organization
 // registers its keys on its own cluster and garam knows only their
 // names, so nothing here takes or shows a value (ADR-0324). Nothing
@@ -857,6 +865,12 @@ function OrganizationKeys({ read }: { read: () => Promise<OrgKeys[]> }) {
                         cluster: key.cluster,
                       })}
                     </span>
+                    {key.ready !== "True" && (
+                      <span className="text-xs text-danger">
+                        {t(notReady(key))}
+                        {key.message && `: ${key.message}`}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

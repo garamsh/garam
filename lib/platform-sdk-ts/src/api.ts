@@ -1730,7 +1730,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/orgs/{org}/model-keys": {
+    "/v1/orgs/{org}/model-routes": {
         parameters: {
             query?: never;
             header?: never;
@@ -1738,37 +1738,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the organization's model keys. Requires the `member` role.
-         * @description The model API keys the organization entered for a cluster garam runs, by name (ADR-0247 decision 4, ADR-0307). No answer holds a key, sealed or not. Authorized as `iam:org.read` on the organization.
+         * List the model routes the organization's clusters reported. Requires the `member` role.
+         * @description Each model route, an mvmd `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
          */
-        get: operations["listModelKeys"];
+        get: operations["listModelRoutes"];
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/model-keys/{modelKey}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Enter or replace a model key. Requires the `owner` or `admin` role.
-         * @description garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
-         */
-        put: operations["putModelKey"];
-        post?: never;
-        /**
-         * Delete a model key. Requires the `owner` or `admin` role.
-         * @description Takes the key out of its cluster's Machine API and then out of garam; the gateway refuses a bot's request that needs it from then on. Authorized as `iam:org.update` on the organization.
-         */
-        delete: operations["deleteModelKey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5724,48 +5700,45 @@ export interface components {
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
-        /** @description What the organization lets its bots use of a model key, which the gateway keeps. Zero is no limit. Never a plan limit. */
-        ModelKeyLimits: {
-            /** Format: int64 */
-            requestsPerMinute: number;
-            /** Format: int64 */
-            tokensPerDay: number;
-        };
-        /** @description A model key as the organization enters it. `value` is read once, sealed and never answered. */
-        ModelKeyWrite: {
+        /** @description A route's `Ready` condition as its cluster reported it (cluster-connection REP-15). Display data, rendered as text. */
+        RouteReady: {
             /**
-             * @description The garam-run cluster the key is for; `default` is the default cluster.
-             * @example default
+             * @description `True` where the route was taken and its key is there, `False` where it is not, `Unknown` where the cluster has not said.
+             * @enum {string}
              */
-            cluster: string;
-            /** @description The provider's API key. */
-            value: string;
-            /** @enum {string} */
-            provider: "anthropic" | "openai";
-            /** @description The models the key may be used for, each named once. The gateway refuses a request for any other model, and one that names none (mvmd ADR 0111). */
-            allowedModels: string[];
-            limits?: components["schemas"]["ModelKeyLimits"];
+            status: "True" | "False" | "Unknown";
+            /** @description Why, as mvmd names it: `Accepted`, `KeyMissing` where the key the route names is not on the cluster, `Rejected` where the route was refused. */
+            reason?: string;
+            /** @description What the cluster said of it, never a key. */
+            message?: string;
         };
-        /** @description A model key of the organization, without its value, sealed or not (ADR-0307). */
-        ModelKey: {
-            /** @description The key's name, which a Bot's `agent.accounts` names. */
+        /** @description A route of the cluster, an mvmd `EgressRoute`, by name: never its key or where the key is kept (cluster-connection REP-15). Display data. */
+        ClusterRoute: {
             name: string;
-            cluster: string;
+            hosts: string[];
+            /** @description The model API it reaches, absent for a route that is not one. */
+            llm?: {
+                /** @enum {string} */
+                provider: "anthropic" | "openai";
+                allowedModels: string[];
+            };
+            ready: components["schemas"]["RouteReady"];
+        };
+        /** @description A model route of one of the organization's instances, as the instance's latest report carries it (ADR-0341). Display data. */
+        ModelRoute: {
+            /** @description The route's name, which a Bot's `agent.accounts` names. */
+            name: string;
+            /** @description The instance whose cluster holds the route. */
+            instanceGrn: string;
+            instanceName: string;
+            hosts: string[];
             /** @enum {string} */
             provider: "anthropic" | "openai";
             allowedModels: string[];
-            limits: components["schemas"]["ModelKeyLimits"];
-            /** @description The name of the sealed secret in the cluster, and of the LLM gateway's path `/llm/<binding>/`. */
-            binding: string;
-            /** @description The ID of the gateway key the value is sealed to. */
-            keyId: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
+            ready: components["schemas"]["RouteReady"];
         };
-        ModelKeyList: {
-            keys: components["schemas"]["ModelKey"][];
+        ModelRouteList: {
+            routes: components["schemas"]["ModelRoute"][];
         };
         PluginCatalog: {
             plugins: components["schemas"]["PluginCatalogEntry"][];
@@ -6127,6 +6100,8 @@ export interface components {
             connector: components["schemas"]["ReportConnector"];
             declarations: components["schemas"]["DeclarationOutcome"][];
             objects: components["schemas"]["ReportedObject"][];
+            /** @description The cluster's routes (cluster-connection REP-15), absent where the connector may not list them, empty where the cluster has none. */
+            routes?: components["schemas"]["ClusterRoute"][];
         };
         ReportConnector: {
             version: string;
@@ -7108,8 +7083,6 @@ export interface components {
         bot: string;
         /** @description A key's fingerprint, its base64url SHA-256 RFC 7638 thumbprint. */
         kid: string;
-        /** @description A model key's name, a DNS label of at most 63 characters. */
-        modelKey: string;
         /** @description An app connection's name within its organization: 1 to 63 lower-case letters, digits and hyphens, starting and ending with a letter or digit, as a gateway names it when it asks for an access token (ADR-0342). */
         connection: string;
         /** @description An OCI registry's host as a plugin reference names it, in lower case, with its port where the reference names one, such as `ghcr.io` or `registry.example.com:5000`. */
@@ -10516,7 +10489,7 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    listModelKeys: {
+    listModelRoutes: {
         parameters: {
             query?: never;
             header?: never;
@@ -10528,88 +10501,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The keys. */
+            /** @description The routes. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ModelKeyList"];
+                    "application/json": components["schemas"]["ModelRouteList"];
                 };
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    putModelKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description A model key's name, a DNS label of at most 63 characters. */
-                modelKey: components["parameters"]["modelKey"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ModelKeyWrite"];
-            };
-        };
-        responses: {
-            /** @description The key replaced. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelKey"];
-                };
-            };
-            /** @description The key entered. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelKey"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    deleteModelKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description A model key's name, a DNS label of at most 63 characters. */
-                modelKey: components["parameters"]["modelKey"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The key is deleted. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

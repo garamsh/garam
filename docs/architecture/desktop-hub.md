@@ -436,9 +436,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   sites, or a model key's models and limits, and removes it once the
   owner confirms; it changes no name and no value, and gives none.
   Below, `app.OrgKeyService.List` lists each organization the owner is
-  in with its API keys' names, providers and clusters from
-  `listModelKeys`, read-only: the organization registers its keys on
-  its cluster, and no desktop route takes a key's value (ADR-0324). Under each bot given a model key it shows, by
+  in with its model routes' names, providers, clusters and states from
+  `listModelRoutes`, read-only, and why a route whose `Ready` is not
+  `True` cannot be used: the organization registers its routes and
+  keys on its cluster, and no desktop route takes a key's value
+  (ADR-0324, ADR-0341). Under each bot given a model key it shows, by
   model, the requests, the tokens in and out and the requests refused
   that the egress gateway recorded for that bot's binding, since when,
   and the last limit it reached, as information that never counts

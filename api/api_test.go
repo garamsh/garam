@@ -42,3 +42,17 @@ func TestReturnPathVectorsParse(t *testing.T) {
 		}
 	}
 }
+
+// No operation takes an organization's model key: an organization
+// registers its keys and routes on its own cluster, and garam knows
+// their names alone (ADR-0341). The routes are read, never written.
+func TestNoOperationTakesAnOrganizationsModelKey(t *testing.T) {
+	for _, gone := range []string{"/model-keys", "ModelKeyWrite", "putModelKey"} {
+		if bytes.Contains(api.OpenAPI, []byte(gone)) {
+			t.Errorf("openapi.yaml names %s, a way to hand garam an organization's model key", gone)
+		}
+	}
+	if !bytes.Contains(api.OpenAPI, []byte("operationId: listModelRoutes\n")) {
+		t.Error("control: openapi.yaml lists no model routes")
+	}
+}

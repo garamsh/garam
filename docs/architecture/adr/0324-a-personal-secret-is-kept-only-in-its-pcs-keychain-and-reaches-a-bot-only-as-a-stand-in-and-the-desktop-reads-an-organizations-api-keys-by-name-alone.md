@@ -1,6 +1,6 @@
 # ADR 0324: A personal secret is kept only in its PC's keychain and reaches a bot only as a stand-in, and the desktop reads an organization's API keys by name alone
 
-> Status: accepted
+> Status: accepted; decision 5's `listModelKeys` replaced by `listModelRoutes` by [ADR-0341](./0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)
 > Date: 2026-12-18
 
 Drafted for #2990, under board #2343 row 19, after

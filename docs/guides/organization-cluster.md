@@ -41,16 +41,31 @@ mvmd, and you go to step 2.
 
 ## 2. Give the cluster its model keys
 
-Your bots' model provider keys stay on your cluster. garam runs no
-model gateway (garam-bot ADR 0096) and reads an organization's keys by
-name alone
-([ADR-0324](../architecture/adr/0324-a-personal-secret-is-kept-only-in-its-pcs-keychain-and-reaches-a-bot-only-as-a-stand-in-and-the-desktop-reads-an-organizations-api-keys-by-name-alone.md)).
+Your bots' model provider keys stay on your cluster, and garam never
+receives one: it knows each model route by the name, hosts, models and
+state your cluster's connector reports
+([ADR-0341](../architecture/adr/0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)).
+garam runs no model gateway (garam-bot ADR 0096).
 
-- In a Pod workspace, the chart's tool proxy holds the key, so no
-  workspace does (`bot/operator/README.md`, §5. Write your values).
-- On mvmd, a key is registered with the cluster's egress gateway. The
-  steps to register, replace and remove one are garamsh/mvmd#1147, open
-  on 2026-12-18.
+- On mvmd, register each key as a model route, as mvmd ADR 0175 states
+  ([at `2e7abdb4`](https://github.com/garamsh/mvmd/blob/2e7abdb4a74397057ef7a7decb37340b7a9c8e35/docs/architecture/adr/0175-a-clusters-administrator-registers-a-model-or-api-route-as-a-cluster-scoped-egressroute-whose-key-is-a-secret-of-the-gateways-namespace-which-the-node-agent-seals-to-its-gateways-key-and-the-caller-sees-only-its-name.md)):
+  1. Write the key as a `Secret` in the egress gateway's namespace, the
+     one `mvm-node --egress-secret-namespace` names. A route reaches no
+     Secret of another namespace.
+  2. Write a cluster-scoped `EgressRoute` (`mvmd.garam.sh/v1alpha1`)
+     naming the model API's `hosts`, its `llm.provider` (`anthropic`
+     or `openai`) and `llm.allowedModels`, and the Secret by
+     `secretRef.name` and `secretRef.key`.
+  3. Read its `Ready` condition: `True` once the gateway has it,
+     `False` with `KeyMissing` where the Secret or its key is not
+     there, or `Rejected` where the route was refused.
+- In step 4, set `connector.readRoutes=true` so the connector may list
+  the routes. It reads no Secret.
+- In garam, a bot names the route it uses by its name, from the
+  routes the cluster it runs on reported. A route whose key is missing
+  or refused is shown with that reason.
+- A Pod workspace binds no model route: a bot that reaches its model
+  with an API key runs in a microVM workspace.
 
 ## 3. Register the cluster in garam
 
@@ -95,7 +110,8 @@ the outcome.
 - `kubectl -n garam-system logs deploy/garam-connector` shows the
   cluster registered.
 - In garam, **Places** lists the cluster with its last contact, and the
-  instance's page shows its keys and the bots placed on it.
+  instance's page shows its keys, the model routes it reported and the
+  bots placed on it.
 - Delete the token's Secret once it registered:
   `kubectl -n garam-system delete secret garam-connector-registration`.
 

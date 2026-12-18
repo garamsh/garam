@@ -65,7 +65,7 @@ func TestDesktop_TakesNoOrganizationsKeyValue(t *testing.T) {
 			assert.NotRegexp(t, writesAKey, typ.Method(i).Name, "%s has a method that takes a key", typ)
 		}
 	}
-	assert.Regexp(t, writesAKey, "PutModelKey", "control: the platform SDK's write is caught")
+	assert.Regexp(t, writesAKey, "PutModelKey", "control: a method that writes a model key is caught")
 	key := reflect.TypeFor[account.OrgKey]()
 	for i := range key.NumField() {
 		assert.NotRegexp(t, `(?i)value|secret|sealed`, key.Field(i).Name, "an OrgKey holds no value")

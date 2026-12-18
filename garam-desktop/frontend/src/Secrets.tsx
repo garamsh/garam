@@ -31,6 +31,10 @@ const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
 // that names none runs on.
 const CLAUDE = "claude-code";
 
+// The engine that signs in with a Google login alone and cannot be
+// pointed at a model API, so no model key reaches a bot on it.
+const ANTIGRAVITY = "antigravity";
+
 // What the owner does about a step a secret's answer did not take.
 const unanswered = (t: ReturnType<typeof useT>, answer: SecretAnswer) => {
   switch (answer.state) {
@@ -93,6 +97,11 @@ export function Secrets({
     const kind = own || fallback;
     return kind === undefined ? undefined : kind === WorkspaceKind.KindMvmd;
   };
+  // The bots no model key can reach: the ones on a harness that signs
+  // in on its own and cannot be pointed at a model API.
+  const noKeyBots = (participants ?? [])
+    .filter((p) => p.kind === Kind.KindBot && p.harness === ANTIGRAVITY)
+    .map((p) => names(p.id));
 
   return (
     <section aria-label={t("secrets.title")} className="flex flex-col gap-3">
@@ -136,6 +145,7 @@ export function Secrets({
           core={core}
           secret={secret}
           names={names}
+          noKeyBots={noKeyBots}
           changed={refresh}
         />
       ))}
@@ -385,11 +395,14 @@ function SecretCard({
   core,
   secret,
   names,
+  noKeyBots,
   changed,
 }: {
   core: HubCore;
   secret: Secret;
   names: (id: string) => string;
+  // The bots no model key can reach, by name.
+  noKeyBots: string[];
   changed: () => void;
 }) {
   const t = useT();
@@ -643,6 +656,11 @@ function SecretCard({
       {model && uses.some((use) => (use.usage ?? []).length > 0) && (
         <p className="text-xs text-muted-foreground">
           {t("secrets.usageNote")}
+        </p>
+      )}
+      {model && noKeyBots.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t("secrets.modelKeyNote", { bots: noKeyBots.join(", ") })}
         </p>
       )}
       {failure && (

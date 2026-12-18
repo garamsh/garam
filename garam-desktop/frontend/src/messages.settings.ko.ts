@@ -54,6 +54,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.limitName.tokens": "하루 토큰",
   "secrets.usageNote":
     "모델 사용량은 mvmd의 LLM 게이트웨이가 알려 준 그대로이며 참고용입니다. 요금제 한도에는 세지 않습니다.",
+  "secrets.modelKeyNote":
+    "Antigravity는 Google 로그인만으로 로그인하고 모델 API를 가리킬 수 없으므로 {bots}에게 모델 키를 줄 수 없습니다.",
   "secrets.place": "값이 있는 곳",
   "place.outside": "봇 밖에 보관",
   "place.inside": "격리된 봇 안",

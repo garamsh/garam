@@ -52,6 +52,8 @@ export const settingsEn = {
   "secrets.limitName.tokens": "tokens per day",
   "secrets.usageNote":
     "Model usage is as mvmd’s LLM gateway reports it, for your information. It never counts toward a plan.",
+  "secrets.modelKeyNote":
+    "Antigravity signs in with a Google login alone and cannot be pointed at a model API, so {bots} cannot be given a model key.",
   "secrets.place": "Where it lives",
   "place.outside": "Kept outside the bot",
   "place.inside": "Inside the isolated bot",

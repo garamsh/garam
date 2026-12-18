@@ -98,6 +98,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
   The client needs no rule of its own: the re-sent tombstone is a `delete` change for the identifier, which DECL-13 has it carry out in the claimed namespaces, and the object's marker names the identifier.
 
 - **DECL-17.** An answer MAY carry `trustPolicy`, the trusted signers of workspace plugins and images that the record's organization keeps for its clusters, in the form of the `spec` of mvmd's cluster-scoped `TrustPolicy` (`mvmd.garam.sh/v1alpha1`): `requireSignature`, `cosign` (`publicKeys`, `identities`, `trustedRoot`) and `notation` (`certificates`, `identities`). It holds keys, certificates and identities, all public, and no secret (DECL-8). It is a setting of the organization, not a declaration: it has no identifier or generation, and the latest answer carries the whole of it (release 0.11.0).
+- **DECL-18.** A change MAY carry `traceparent`, the W3C `traceparent` of the request that wrote that revision of the declaration, as the server received or minted it (release 0.14.0). It is telemetry and not content, and a client uses it for nothing but parenting the spans it makes for the change, so that the trace of the request that wrote a declaration runs through the client's application of it. A server writes it on `apply` changes, in every full set and every change, and leaves it out where it kept none. It names a trace and a span and carries no message content, secret or token (DECL-8).
   - A server SHOULD carry it on every answer, the full set's pages and the changes' alike, where the organization keeps one, and MUST leave it out where the organization keeps none.
   - A client whose `trustPolicyAccess` is `write` (REP-13), and that does not report only (DECL-15), MUST make its cluster's `TrustPolicy` named `default` hold the latest one it received, creating it where the cluster holds none. Any other client MUST NOT write a `TrustPolicy`. An answer without the member changes nothing on the cluster: a client leaves the cluster's policy as it stands, so the organization's clearing its setting hands the policy back to the cluster's administrator.
 
@@ -127,7 +128,11 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **REP-8.** The server MUST ignore an outcome or an object that names a declaration identifier not placed on the reporting record. It records nothing of either.
 - **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 and REP-15 are the exceptions.
 
-REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, and REP-15 of release 0.13.0.
+REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, and DECL-18 of release 0.14.0.
+
+Release 0.14.0 (garamsh/garam#3102, garam root ADR-0339):
+
+- **DECL-18, an added member.** A change may carry `traceparent`. A client of 0.13.0 or earlier ignores it (T-4), and a client of 0.14.0 reads a change without it, a server of 0.13.0 or earlier's among them, as one whose request it cannot join.
 
 Release 0.13.0 (garamsh/garam#2715, garam root ADR-0341, garam-bot-operator ADR 0120):
 

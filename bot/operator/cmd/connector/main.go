@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"slices"
@@ -24,6 +25,8 @@ import (
 	"time"
 
 	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/tracing"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
 	"golang.org/x/sync/errgroup"
 
@@ -51,6 +54,9 @@ var version = "dev"
 // requestTimeout bounds each request to garam: the client's Timeout each exchange, and clusteridentity's
 // RequestTimeout each registration and rotation, the exchange it carries included.
 const requestTimeout = 30 * time.Second
+
+// flushTimeout bounds sending the spans held at exit.
+const flushTimeout = 5 * time.Second
 
 type options struct {
 	garamURL         string
@@ -120,7 +126,16 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, o, log); err != nil && !errors.Is(err, context.Canceled) {
+	// Each application's span goes where the standard OTEL_* variables name, and nowhere where they name no
+	// endpoint (garam#2961, garam#3102).
+	stopTracing, err := tracing.Start(ctx, "garam-connector")
+	if err != nil {
+		log.Error("tracing not started", "error", err)
+		os.Exit(1)
+	}
+	err = run(ctx, o, log)
+	flushTraces(ctx, stopTracing, log)
+	if err != nil && !errors.Is(err, context.Canceled) {
 		log.Error("connector stopped", "error", err)
 		os.Exit(1)
 	}
@@ -153,7 +168,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if o.rotationPeriod <= 0 {
 		return fmt.Errorf("--rotation-period is %v, and must be more than 0", o.rotationPeriod)
 	}
-	var garam *http.Client
+	var garam *garamLink
 	if garamOn {
 		if garam, err = garamClient(o.rootFile); err != nil {
 			return err
@@ -216,7 +231,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	}
 	group, ctx := errgroup.WithContext(ctx)
 	if garam != nil {
-		env := garamEnv{http: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
+		env := garamEnv{link: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
 			release: release, log: log, keys: botkube.Keys{Kube: kube}}
 		if err := connectGaram(ctx, o, env, &tokenConfig, group); err != nil {
 			return err
@@ -270,8 +285,8 @@ func garamGiven(o options) (bool, error) {
 
 // garamEnv is what the garam side of the connector is built from.
 type garamEnv struct {
-	// http reaches garam, trusting the configured root alone.
-	http       *http.Client
+	// link reaches garam, trusting the configured root alone.
+	link       *garamLink
 	kube       kubernetes.Interface
 	objects    *kubeobjects.Objects
 	namespaces []string
@@ -288,7 +303,7 @@ type garamEnv struct {
 func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken.Config, group *errgroup.Group) error {
 	identity := clusteridentity.NewService(clusteridentity.Config{
 		BaseURL:        o.garamURL,
-		HTTP:           env.http,
+		HTTP:           env.link.Client,
 		TokenFile:      o.tokenFile,
 		Version:        version,
 		Store:          secret.New(env.kube, o.releaseNamespace, o.identitySecret),
@@ -326,7 +341,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	})
 	tokens.Record = string(connection.Cluster())
 	tokens.Bots = appliedBots{declarations}
-	tokens.HTTP = env.http
+	tokens.HTTP = env.link.Client
 	tokens.TokenURL = connection.TokenURL
 	tokens.Actor = connection.Token
 	tokens.Invalidate = connection.Invalidate
@@ -343,7 +358,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		env.log.Info("the egress gateways' usage is taken", "senders", senders)
 	}
 	channel, err := liveChannel(o.workspaces, liveChannelEnv{
-		rest: env.rest, release: env.release, declarations: declarations, baseURL: o.garamURL, garam: env.http,
+		rest: env.rest, release: env.release, declarations: declarations, baseURL: o.garamURL, garam: env.link,
 		token: connection.Token, invalidate: connection.Invalidate,
 	})
 	if err != nil {
@@ -407,10 +422,20 @@ func watchedNamespaces(flagValue string) []string {
 	return out
 }
 
+// garamLink is what reaches garam: the client, and the TLS configuration and proxy its transport was built
+// from, which the live channel's dial takes from here since the client's transport is wrapped for tracing
+// and so is not an *http.Transport.
+type garamLink struct {
+	*http.Client
+	tls   *tls.Config
+	proxy func(*http.Request) (*url.URL, error)
+}
+
 // garamClient verifies garam against the configured root alone, and presents nothing (T-2). It keeps
 // the default transport's proxy and timeouts, and follows no redirect: a redirect would carry the
-// registration token, or the bearer token, to wherever it pointed.
-func garamClient(rootFile string) (*http.Client, error) {
+// registration token, or the bearer token, to wherever it pointed. Its calls are traced with otelhttp
+// except the declarations long poll, a process waiting every 30 to 50 seconds (ADR-0339 decision 4).
+func garamClient(rootFile string) (*garamLink, error) {
 	root, err := os.ReadFile(rootFile)
 	if err != nil {
 		return nil, fmt.Errorf("read the garam root file: %w", err)
@@ -425,11 +450,28 @@ func garamClient(rootFile string) (*http.Client, error) {
 	}
 	transport := base.Clone()
 	transport.TLSClientConfig = &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13}
-	return &http.Client{
-		Timeout:   requestTimeout,
-		Transport: transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
+	traced := otelhttp.NewTransport(transport,
+		otelhttp.WithFilter(func(r *http.Request) bool { return !strings.HasSuffix(r.URL.Path, "/declarations") }),
+		// A span is named by its method alone: the path holds identifiers a trace has no use for.
+		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string { return "garam " + r.Method }))
+	return &garamLink{
+		Client: &http.Client{
+			Timeout:   requestTimeout,
+			Transport: traced,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
 		},
+		tls:   transport.TLSClientConfig,
+		proxy: transport.Proxy,
 	}, nil
+}
+
+// flushTraces sends the spans held, within a bound, after ctx has ended.
+func flushTraces(ctx context.Context, stop func(context.Context) error, log *slog.Logger) {
+	flush, cancel := context.WithTimeout(context.WithoutCancel(ctx), flushTimeout)
+	defer cancel()
+	if err := stop(flush); err != nil {
+		log.Warn("traces not flushed", "error", err)
+	}
 }

@@ -27,6 +27,18 @@ const (
 	remove
 )
 
+// name is the write as a span names it.
+func (o writeOp) name() string {
+	switch o {
+	case create:
+		return "create"
+	case apply:
+		return "apply"
+	default:
+		return "remove"
+	}
+}
+
 // write is one write a pass carries out.
 type write struct {
 	op          writeOp

@@ -18,7 +18,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or, when the s
 | Subcommand | Does | Prints |
 |---|---|---|
 | `mint-token [--cluster <grn>] [--expired]` | Mints a registration token for the record named, or for a new record. `--expired` mints one already past REG-5's hour. | `registrationToken`, `cluster` |
-| `declare <file>` | Places the declaration the file holds, `{"cluster", "id", "object"}`, as a new one or, where `id` names one, as its next generation. It refuses an object breaking DECL-7, DECL-8 or DECL-9. `id` is optional. | `id`, `generation` |
+| `declare <file>` | Places the declaration the file holds, `{"cluster", "id", "traceparent", "object"}`, as a new one or, where `id` names one, as its next generation. It refuses an object breaking DECL-7, DECL-8 or DECL-9, and a `traceparent` that is no W3C traceparent. `id` and `traceparent` are optional; `traceparent` stands for the request that wrote the declaration (DECL-18). | `id`, `generation` |
 | `tombstone <id>` | Deletes the declaration by a tombstone. | `id`, `generation` |
 | `latest-report <grn>` | Reads the record's kept report and its `lastContactAt`, each `null` when there is none. | `cluster`, `lastContactAt`, `report` |
 | `revoke-keys <grn>` | Withdraws every key of the record. | `cluster` |
@@ -87,6 +87,7 @@ The suites are built under `conformance/` beside this file, as Go tests behind t
 | `server/declarations/wakes-held-poll-on-write` | DECL-3 |
 | `server/declarations/empty-answer-keeps-cursor` | DECL-4 |
 | `server/declarations/carries-organizations-trust-policy` | DECL-17 |
+| `server/declarations/carries-writing-requests-traceparent` | DECL-18 |
 | `server/declarations/tombstone-carries-id` | DECL-2 |
 | `server/declarations/expired-cursor-is-410` | DECL-6 |
 | `server/declarations/expired-cursor-is-410-with-no-tombstone-left` | DECL-6 |

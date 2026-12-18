@@ -233,3 +233,29 @@ func carriesOrganizationsTrustPolicy(t *testing.T) {
 	assert.Nil(t, target.Poll(t, bearer, cursor, 0).Page(t).TrustPolicy,
 		"DECL-17: left out once the organization keeps none")
 }
+
+func carriesWritingRequestsTraceparent(t *testing.T) {
+	const first = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+	const second = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+	record, bearer := target.Connect(t)
+	id, err := target.DeclareTraced(t, record.Cluster, "", first, bot("a"))
+	require.NoError(t, err)
+	_, err = target.DeclareTraced(t, record.Cluster, "", "not-a-traceparent", bot("b"))
+	require.Error(t, err, "DECL-18: a value that is no traceparent is not kept")
+
+	full := target.FullSet(t, bearer)
+	require.Len(t, full[0].Changes, 1)
+	assert.Equal(t, first, full[0].Changes[0].Traceparent, "DECL-18: the full set carries the writing request's traceparent")
+
+	cursor := lastCursor(full)
+	_, err = target.DeclareTraced(t, record.Cluster, id, second, bot("a"))
+	require.NoError(t, err)
+	page := target.Poll(t, bearer, cursor, 0).Page(t)
+	require.Len(t, page.Changes, 1)
+	assert.Equal(t, second, page.Changes[0].Traceparent, "DECL-18: a later revision carries its own request's traceparent")
+
+	target.MustDeclare(t, record.Cluster, id, bot("a"))
+	untraced := target.Poll(t, bearer, page.Cursor, 0).Page(t)
+	require.Len(t, untraced.Changes, 1)
+	assert.Empty(t, untraced.Changes[0].Traceparent, "DECL-18: a revision written with none carries none")
+}

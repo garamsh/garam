@@ -147,9 +147,15 @@ func (h *harness) fix(action string, q reference.FixtureRequest) map[string]any 
 // declare places object on the record as declaration id's next generation, and answers that generation.
 func (h *harness) declare(id string, object map[string]any) int64 {
 	h.t.Helper()
+	return h.declareTraced(id, "", object)
+}
+
+// declareTraced is declare for a declaration written by the request whose traceparent is given.
+func (h *harness) declareTraced(id, traceparent string, object map[string]any) int64 {
+	h.t.Helper()
 	encoded, err := json.Marshal(object)
 	require.NoError(h.t, err)
-	got := h.fix("declare", reference.FixtureRequest{Cluster: reference.GRN(h.record), ID: id, Object: encoded})
+	got := h.fix("declare", reference.FixtureRequest{Cluster: reference.GRN(h.record), ID: id, Traceparent: traceparent, Object: encoded})
 	generation, ok := got[memberGeneration].(float64)
 	require.True(h.t, ok)
 	return int64(generation)

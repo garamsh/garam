@@ -880,7 +880,13 @@ hand-out's signature, and read for telemetry alone. Whether and where a
 process exports spans is the standard `OTEL_*` environment's and
 nothing else's, and no endpoint named means no export
 ([ADR-0339](./adr/0339-a-process-exports-traces-over-otlp-only-where-the-standard-environment-names-an-endpoint-and-a-stored-message-carries-its-traceparent.md)).
-A declaration's change carries no trace yet (#3102).
+A declaration's change carries one too: interface 4's `Change.traceparent`
+(release 0.14.0, DECL-18) is the `traceparent` of the request that wrote
+that revision. The connector starts its apply span as a child of it and
+puts it on the Bot as the annotation `garam.sh/traceparent`, which the
+operator's reconcile span continues, so the declaring request, the apply
+and the reconcile share one trace (#3102). The connector's calls to garam
+are traced with `otelhttp` except the declarations long poll.
 
 ## Not decided
 

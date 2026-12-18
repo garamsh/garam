@@ -159,8 +159,15 @@ func (s *Target) TryFix(t *testing.T, args ...string) (map[string]any, error) {
 // where id is empty, answering the fixture's error where it refused it.
 func (s *Target) Declare(t *testing.T, cluster, id string, object map[string]any) (string, error) {
 	t.Helper()
+	return s.DeclareTraced(t, cluster, id, "", object)
+}
+
+// DeclareTraced is Declare for a declaration written by the request whose W3C traceparent is traceparent
+// (DECL-18), none where it is empty.
+func (s *Target) DeclareTraced(t *testing.T, cluster, id, traceparent string, object map[string]any) (string, error) {
+	t.Helper()
 	file := filepath.Join(t.TempDir(), "declaration.json")
-	encoded, err := json.Marshal(map[string]any{"cluster": cluster, "id": id, "object": object})
+	encoded, err := json.Marshal(map[string]any{"cluster": cluster, "id": id, "traceparent": traceparent, "object": object})
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(file, encoded, 0o600))
 	got, err := s.TryFix(t, "declare", file)
@@ -304,10 +311,11 @@ type Page struct {
 	Full    bool   `json:"full"`
 	More    bool   `json:"more"`
 	Changes []struct {
-		Op         string          `json:"op"`
-		ID         string          `json:"id"`
-		Generation int64           `json:"generation"`
-		Object     json.RawMessage `json:"object"`
+		Op          string          `json:"op"`
+		ID          string          `json:"id"`
+		Generation  int64           `json:"generation"`
+		Traceparent string          `json:"traceparent"`
+		Object      json.RawMessage `json:"object"`
 	} `json:"changes"`
 	// TrustPolicy is the organization's trusted signers (DECL-17), absent where it keeps none.
 	TrustPolicy map[string]any `json:"trustPolicy"`

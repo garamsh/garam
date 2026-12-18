@@ -6163,6 +6163,178 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/nodes/{node}/live:
+    get:
+      operationId: joinCoworkLive
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Open a page or a canvas for live editing. Requires `iam:document.write`.
+      description: >-
+        The node's whole Yjs state as one update and the revision it brings
+        the editor to (ADR-0338). The editor applies the update, then reads
+        the stream from that revision on; every update it makes goes to the
+        push. A node that is not a page or a canvas is refused with 400
+        `cowork.not_live`; a node of another organization, under `.memory`
+        or in the trash is answered as one that does not exist.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '200':
+          description: The node's state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkLiveSync'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/nodes/{node}/live/updates:
+    post:
+      operationId: pushCoworkLive
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+      description: >-
+        Merges one Yjs update into the node's state, so edits made at the
+        same place at once are both kept, and makes the resulting text the
+        node's body as a version of the editor's. It answers the node and
+        the revision the update was kept at, and every editor reading the
+        stream, in any garam-server process, is sent the update with that
+        revision. An update Yjs cannot read, or one that builds on edits
+        the node does not hold, is refused with 400 `cowork.live_update`:
+        the editor joins again from the node's state. A node that is not a
+        page or a canvas is refused with 400 `cowork.not_live`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkLiveUpdate'
+      responses:
+        '200':
+          description: The node as it stands and the revision of the update.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkLivePush'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/nodes/{node}/live/since:
+    post:
+      operationId: catchUpCoworkLive
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
+      description: >-
+        Takes the editor's Yjs state vector and answers, as one update, the
+        edits the node's state holds that the vector does not, with the
+        revision they bring the editor to. An editor whose stream was cut
+        calls it before it reads the stream again, so what happened
+        meanwhile is received once and nothing is missed. A vector Yjs
+        cannot read is refused with 400 `cowork.live_update`; a node that is
+        not a page or a canvas, with 400 `cowork.not_live`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkLiveVector'
+      responses:
+        '200':
+          description: What the editor lacks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkLiveSync'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/nodes/{node}/live/stream:
+    get:
+      operationId: streamCoworkLive
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Follow the edits made to a page or a canvas. Requires `iam:document.write`.
+      description: >-
+        The Yjs updates of the node made by the other editors and by bots,
+        as server-sent events, for as long as the caller holds the response
+        open. An update reaches the stream whichever garam-server process
+        kept it. Each `update` event carries `data` of the JSON
+        `CoworkLiveEvent`: the update and the revision it was kept at,
+        which moves by one with every update. A bot that writes a whole
+        body sends one update.
+
+        The stream begins at the node's revision when it is opened and
+        replays nothing, like the stream of a bot's work (`watchBot`), and
+        it drops events for a subscriber that falls behind and marks no
+        gap. An editor therefore reads `revision`: one that is not the
+        previous plus one, or a stream that was cut, is made up for by the
+        catch-up, which answers what was missed from the editor's state
+        vector. garam writes a comment line on a fixed interval besides,
+        so a caller can tell a live stream with nothing on it from one that
+        is no longer connected. A node that is not a page or a canvas is
+        refused with 400 `cowork.not_live`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '200':
+          description: The stream, for as long as the caller holds it.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/cowork/nodes/{node}/move:
     post:
       operationId: moveCoworkNode
@@ -13668,6 +13840,61 @@ components:
         changedAt:
           type: string
           format: date-time
+    CoworkLiveSync:
+      type: object
+      required: [update, revision]
+      properties:
+        update:
+          type: string
+          format: byte
+          description: A Yjs update, base64.
+        revision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The revision the update brings the editor to.
+    CoworkLiveUpdate:
+      type: object
+      required: [update]
+      properties:
+        update:
+          type: string
+          format: byte
+          maxLength: 262144
+          description: One Yjs update, base64.
+    CoworkLiveVector:
+      type: object
+      required: [stateVector]
+      properties:
+        stateVector:
+          type: string
+          format: byte
+          maxLength: 262144
+          description: The editor's Yjs state vector, base64.
+    CoworkLivePush:
+      type: object
+      required: [node, revision]
+      properties:
+        node:
+          $ref: '#/components/schemas/CoworkNode'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The revision the update was kept at.
+    CoworkLiveEvent:
+      type: object
+      required: [update, revision]
+      properties:
+        update:
+          type: string
+          format: byte
+          description: A Yjs update, base64.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The revision the update was kept at.
     CoworkNodeList:
       type: object
       required: [nodes]

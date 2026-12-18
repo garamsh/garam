@@ -25,6 +25,9 @@ type Declared struct {
 	// Accounts are the place's accounts its harness may use, in order (interface 1 ACCT-1): at a
 	// cluster, the names of its model routes.
 	Accounts []string
+	// PaidKeys allows its harness an account that is a paid API key (interface 1 ACCT-2), as a model
+	// route's key is.
+	PaidKeys bool
 	// Attachments are its workspaces, by the attachment's name.
 	Attachments map[string]Attachment
 	// Tools are the names of the tools it may call.

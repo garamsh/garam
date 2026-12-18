@@ -284,6 +284,8 @@ func (p *place) Bot(_ context.Context, b workspaceaccess.Bot) (workspaceaccess.D
 	}
 	declared := workspaceaccess.Declared{
 		UID: held.uid, Harness: harness, Attachments: map[string]workspaceaccess.Attachment{}, Tools: held.tools,
+		// The fixture's Bots reach their model through the stand-in issuer's route, a paid key (ACCT-2).
+		PaidKeys: true,
 	}
 	for name, unsupported := range held.attachments {
 		declared.Attachments[name] = workspaceaccess.Attachment{Class: class, Unsupported: unsupported}

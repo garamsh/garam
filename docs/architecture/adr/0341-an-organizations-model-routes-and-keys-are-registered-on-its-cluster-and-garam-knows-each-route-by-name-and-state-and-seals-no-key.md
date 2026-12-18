@@ -65,7 +65,9 @@ release 0.13.0, REP-15. An app connection's OAuth tokens are
    gone from the list and from a bot's choices.
 3. **A bot chooses its model route by name.** A Bot's
    `spec.agent.accounts` names the routes its harness may use, as
-   ADR-0307 had it name a key. garam refuses a declaration that names
+   ADR-0307 had it name a key, and allows a paid key with
+   `agent.paidKeys: true`, since a route's key is one (interface 1
+   ACCT-2). garam refuses a declaration that names
    a route the latest report of the instance it is placed on does not
    carry as a model route, whose provider does not serve the bot's
    harness, or that does not allow the bot's model, so a bot of one

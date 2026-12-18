@@ -34,7 +34,7 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 	if model == nil || len(tools) > 0 && issuer == nil {
 		return errWaitingForGateway
 	}
-	_, route, err := model.ModelRoutes(ctx, c.declared.Accounts)
+	_, route, err := modelRoutes(ctx, model, c.declared)
 	if err != nil {
 		return fmt.Errorf("read the place's model routes: %w", err)
 	}

@@ -66,3 +66,27 @@ func TestAcquire_AnswersTheListenerAloneWhileThePlaceTakesNoRouteOfTheBot(t *tes
 	assert.Equal(t, http.StatusServiceUnavailable, refused.status, refused.raw)
 	assert.Equal(t, access.CodeWaitingForGateway, refused.code, "no key until the place takes a route of the Bot")
 }
+
+// A model route's key is a paid API key, so a Bot whose paidKeys is not true binds none and is given
+// no key, whatever its accounts name (interface 1 ACCT-2).
+func TestAcquire_BindsNoRouteOfABotThatAllowsNoPaidKey(t *testing.T) {
+	h := newHarness(t, options{secretBindings: true})
+	declared := h.bot()
+	declared.Accounts = []string{issuerRoute}
+	declared.PaidKeys = false
+	h.toolless(declared)
+	p := h.instance(declared)
+
+	answered := p.acquire()
+
+	require.Equal(t, http.StatusOK, answered.status, answered.raw)
+	var ws access.Workspace
+	require.NoError(t, json.Unmarshal([]byte(answered.raw), &ws))
+	assert.Equal(t, "https://gateway.invalid/v1", ws.Model.BaseURL, "the listener alone, at no route")
+	held, err := h.provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, held, 1)
+	assert.Empty(t, held[0].Spec.SecretBindings)
+	refused := p.tokens()
+	assert.Equal(t, access.CodeWaitingForGateway, refused.code, "no key for a Bot that allows none")
+}

@@ -24,6 +24,16 @@ type ModelIssuer interface {
 	ModelKey(ctx context.Context, bot Bot, uid, route string) (access.Token, error)
 }
 
+// modelRoutes answers what model's ModelRoutes does for the Bot declared, and none where its paidKeys is
+// not true: a model route's key is a paid API key, which ACCT-2 keeps from such a Bot.
+func modelRoutes(ctx context.Context, model ModelIssuer, declared Declared) ([]workspace.SecretBinding, string, error) {
+	if !declared.PaidKeys {
+		return nil, "", nil
+	}
+
+	return model.ModelRoutes(ctx, declared.Accounts)
+}
+
 // ToolIssuer is a place's tool proxy as the server reaches it: the tools the place holds available for a
 // Bot (WS-1), the roots the proxy's certificate chains to (TRUST-1), and the Bot's tool tokens (TOK-1).
 // A place with none answers a Bot that declares tools waiting_for_gateway.

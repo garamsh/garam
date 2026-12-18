@@ -448,8 +448,9 @@ func newHarness(t *testing.T, o options) *harness {
 func (h *harness) bot() workspaceaccess.Declared { return h.botIn(watched) }
 
 func (h *harness) botIn(namespace string) workspaceaccess.Declared {
+	// It reaches its model with an API key, so it allows its harness a paid key (ACCT-2).
 	declared := workspaceaccess.Declared{
-		UID: "bot-" + rand.Text(), Harness: harnessName, Tools: []string{"github"},
+		UID: "bot-" + rand.Text(), Harness: harnessName, Tools: []string{"github"}, PaidKeys: true,
 		Attachments: map[string]workspaceaccess.Attachment{"main": {Class: "standard"}},
 	}
 	h.namespaces.mu.Lock()

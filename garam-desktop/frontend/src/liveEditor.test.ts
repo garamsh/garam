@@ -153,7 +153,7 @@ describe("live editing", () => {
     await a.close();
   });
 
-  it("takes the node's state again where an update is refused", async () => {
+  it("keeps an edit the platform refused and sends it again after joining", async () => {
     const platform = new Platform("base");
     const a = await openLive(platform.calls(), "acme", "p", quick);
 
@@ -161,7 +161,23 @@ describe("live editing", () => {
     a.replace("base mine");
     await settle();
 
-    expect(a.text()).toBe("base");
+    expect(a.text()).toBe("base mine");
+    expect(platform.text()).toBe("base mine");
+    await a.close();
+  });
+
+  it("keeps the node's own edits when it joins again beside the person's", async () => {
+    const platform = new Platform("base");
+    const a = await openLive(platform.calls(), "acme", "p", quick);
+
+    platform.cut = true;
+    platform.botWrites("bot base");
+    platform.refuse = true;
+    a.replace("base mine");
+    await settle();
+
+    expect(a.text()).toBe("bot base mine");
+    expect(platform.text()).toBe("bot base mine");
     await a.close();
   });
 

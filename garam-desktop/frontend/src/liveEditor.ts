@@ -145,6 +145,9 @@ export async function openLive(
     return line;
   };
   let arrived: LiveUpdate[] | undefined = [];
+  // The body as the node last agreed with it: what the person wrote
+  // after it is what a rejoin keeps.
+  let base = "";
 
   const setState = (next: LiveState) => {
     if (state === next) return;
@@ -170,23 +173,50 @@ export async function openLive(
   };
   attach(doc);
 
-  const apply = (update: string | null) =>
+  const apply = (update: string | null) => {
     Y.applyUpdate(doc, bytes(update), REMOTE);
+    if (outbox.length === 0) base = text();
+  };
 
   // The node's state again, in a new document: what the person wrote
   // that the platform refused is let go, and the body they see is the
   // node's.
   const rejoin = async () => {
     const sync = await calls.join(org, id);
-    const before = text();
+    const mine = text();
+    const unsent = outbox.length > 0;
+    const was = base;
+    const change = difference(was, mine);
+    const removed = was.slice(change.at, change.at + change.remove);
     doc.destroy();
     outbox = [];
     doc = new Y.Doc();
     attach(doc);
     apply(sync.update);
     revision = sync.revision;
-    if (text() === before) return;
+    base = text();
+    if (unsent) {
+      // What the person wrote since the node last agreed with them goes
+      // out again as a new update, over the node's own text.
+      const server = doc.getText("content");
+      const now = server.toString();
+      const head = was.slice(0, change.at);
+      const tail = was.slice(change.at + change.remove);
+      // Where the edit sits in the node's text: after the text it
+      // followed, else before the text it preceded, else at the end.
+      const at = now.startsWith(head)
+        ? head.length
+        : now.endsWith(tail)
+          ? now.length - tail.length - removed.length
+          : now.length;
+      const held = now.slice(at, at + removed.length) === removed;
+      doc.transact(() => {
+        if (held && removed) server.delete(at, removed.length);
+        if (change.insert) server.insert(held ? at : now.length, change.insert);
+      });
+    }
     const now = text();
+    if (now === mine) return;
     for (const handler of remote) handler(now, (position) => position);
   };
 
@@ -227,6 +257,7 @@ export async function openLive(
         try {
           await calls.push(org, id, base64(update));
           outbox = outbox.slice(batch.length);
+          if (outbox.length === 0) base = text();
         } catch (error) {
           if (codeOf(error)?.code !== LIVE_UPDATE) {
             setState("offline");
@@ -306,6 +337,7 @@ export async function openLive(
     replace: (next) => {
       const was = text();
       if (next === was) return;
+      if (outbox.length === 0) base = was;
       const { at, remove, insert } = difference(was, next);
       doc.transact(() => {
         const content = doc.getText("content");

@@ -121,7 +121,9 @@ func (b *pluginBots) Bot(_ context.Context, bot Bot) (Declared, bool, error) {
 func (b *pluginBots) Class(context.Context, string, string) (Class, bool, error) {
 	return Class{}, false, nil
 }
-func (b *pluginBots) UID(context.Context, Bot) (string, bool, error) { return b.declared.UID, true, nil }
+func (b *pluginBots) UID(context.Context, Bot) (string, bool, error) {
+	return b.declared.UID, true, nil
+}
 func (b *pluginBots) WritePlugins(_ context.Context, bot Bot, uid string, report PluginReport) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -170,7 +172,7 @@ func newPluginHarness(t *testing.T, plugins ...botv1.Plugin) *pluginHarness {
 	_, _, err = provider.Create(context.Background(), h.name, workspace.Spec{
 		Image:     "registry.invalid/agent@sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		Resources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}, Ports: []uint16{7700},
-		Labels:    labelsOf(sweepRelease, mira, "mira-uid", "main"),
+		Labels: labelsOf(sweepRelease, mira, "mira-uid", "main"),
 	})
 	require.NoError(t, err)
 	return h

@@ -8,6 +8,12 @@ import (
 	"sync"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 	appsv1 "k8s.io/api/apps/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -26,6 +32,9 @@ import (
 // ClaimLeaseName is the Lease that claims a watched namespace for one release of the connector chart,
 // its holderIdentity `<release-namespace>/<release-name>` (connector.md §Declarations and ownership,
 // CLAIM-2). The manager reads it and never writes it.
+// tracerName is the name of the tracer the reconciler's spans come from.
+const tracerName = "github.com/garamsh/garam/bot/operator/internal/controller"
+
 const ClaimLeaseName = "garam-connector-claim"
 
 // BotReconciler runs each Bot of a namespace claimed for its release as one StatefulSet of one of the
@@ -85,11 +94,24 @@ type BotReconciler struct {
 // Reconcile builds a Bot's ServiceAccount, Bot file, trust copy and StatefulSet, each owned by the Bot,
 // copies its tools where Tools is set, and writes its Running condition from its Pod. Of a Bot whose
 // namespace is not claimed for this release it builds nothing, and removes its tools where Tools is set.
-func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, err error) {
 	bot := &botv1.Bot{}
 	if err := r.Get(ctx, req.NamespacedName, bot); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
+	// The span continues the trace of the request that wrote the Bot's declaration, which the connector put
+	// on the Bot (DECL-18), and names the Bot's namespace and name alone.
+	ctx, span := otel.Tracer(tracerName).Start(
+		propagation.TraceContext{}.Extract(ctx, propagation.MapCarrier{"traceparent": bot.Annotations[declaration.AnnotationTraceparent]}),
+		"reconcile Bot", trace.WithAttributes(attribute.String("k8s.namespace.name", bot.Namespace),
+			attribute.String("garam.bot.name", bot.Name)))
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "the reconcile failed")
+		}
+		span.End()
+	}()
 	if !bot.DeletionTimestamp.IsZero() {
 		// The garbage collector removes what the Bot owns.
 		return ctrl.Result{}, nil

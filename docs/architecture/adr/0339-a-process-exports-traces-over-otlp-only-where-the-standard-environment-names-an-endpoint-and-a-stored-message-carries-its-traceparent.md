@@ -56,7 +56,8 @@ takes its exporter from `lib/tracing`.
   connection, the same log lines with the same trace ids.
 - A deployment that points the variables at a collector sees a posted
   message's request and the bot's task under one trace.
-- A declaration's change does not yet carry the trace of the request
-  that wrote it, so the connector's apply and the operator's reconcile
-  start traces of their own; carrying it is a change to interface 4's
-  `Change` and is #3102.
+- A declaration's change carries the trace of the request that wrote it
+  as interface 4's `Change.traceparent` (release 0.14.0), so the
+  connector's apply span and the operator's reconcile span, which reads
+  it from the Bot's `garam.sh/traceparent` annotation, join that
+  request's trace (#3102).

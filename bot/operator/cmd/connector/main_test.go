@@ -113,10 +113,7 @@ func TestGaramClient_KeepsTheEnvironmentsProxy(t *testing.T) {
 	client, err := garamClient(rootOf(t, serve(t, tls.VersionTLS13, ok)))
 	require.NoError(t, err)
 
-	transport, isTransport := client.Transport.(*http.Transport)
-
-	require.True(t, isTransport)
-	assert.NotNil(t, transport.Proxy, "HTTPS_PROXY is honoured")
+	assert.NotNil(t, client.proxy, "HTTPS_PROXY is honoured")
 }
 
 func TestWatchedNamespaces_ReadsEachNameOnceWithoutBlanks(t *testing.T) {

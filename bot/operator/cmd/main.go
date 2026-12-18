@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"strings"
+	"time"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -37,6 +38,7 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/controller"
 	credentialkube "github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
+	"github.com/garamsh/garam/bot/pkg/tracing"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -197,6 +199,13 @@ func main() {
 	}
 
 	signals := ctrl.SetupSignalHandler()
+	// Each reconcile's span goes where the standard OTEL_* variables name, and nowhere where they name no
+	// endpoint (garam#2961, garam#3102).
+	stopTracing, err := tracing.Start(signals, "garam-bot-operator")
+	if err != nil {
+		setupLog.Error(err, "Failed to start tracing")
+		os.Exit(1)
+	}
 	restConfig := ctrl.GetConfigOrDie()
 	// The kinds served decide the reconcilers, once at start (ADR 0090 decision 4).
 	served, err := servedKinds(restConfig)
@@ -251,11 +260,21 @@ func main() {
 	}
 
 	setupLog.Info("Starting manager")
-	if err := mgr.Start(signals); err != nil {
-		setupLog.Error(err, "Failed to run manager")
+	runErr := mgr.Start(signals)
+	flush, cancel := context.WithTimeout(context.WithoutCancel(signals), flushTimeout)
+	defer cancel()
+	if err := stopTracing(flush); err != nil {
+		setupLog.Error(err, "Traces not flushed")
+	}
+	if runErr != nil {
+		setupLog.Error(runErr, "Failed to run manager")
+		cancel()
 		os.Exit(1)
 	}
 }
+
+// flushTimeout bounds sending the spans held at exit.
+const flushTimeout = 5 * time.Second
 
 // served is which of the kinds the manager reconciles the API server serves.
 type served struct {

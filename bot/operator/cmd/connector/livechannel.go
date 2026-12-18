@@ -30,7 +30,7 @@ type liveChannelEnv struct {
 	release      workspaceaccess.Release
 	declarations declaration.Service
 	baseURL      string
-	garam        *http.Client
+	garam        *garamLink
 	token        func(ctx context.Context) (string, error)
 	invalidate   func(token string)
 }
@@ -56,10 +56,6 @@ func liveChannel(o workspaceOptions, env liveChannelEnv) (*livechannel.Config, e
 	if err != nil {
 		return nil, fmt.Errorf("build the Sandbox client: %w", err)
 	}
-	garamTransport, ok := env.garam.Transport.(*http.Transport)
-	if !ok {
-		return nil, errors.New("the garam client's transport is not an *http.Transport")
-	}
 	declarations := env.declarations
 	targets := livechannel.SandboxTargets{
 		Bot: func(id string) (livechannel.AppliedBot, bool) {
@@ -73,7 +69,7 @@ func liveChannel(o workspaceOptions, env liveChannelEnv) (*livechannel.Config, e
 		},
 	}
 	credentialFile := o.sandboxNodeCredentialFile
-	dialer := livechannel.Dialer{BaseURL: env.baseURL, TLS: garamTransport.TLSClientConfig, Proxy: garamTransport.Proxy}
+	dialer := livechannel.Dialer{BaseURL: env.baseURL, TLS: env.garam.tls, Proxy: env.garam.proxy}
 	return &livechannel.Config{
 		Dial:       dialer.Dial,
 		Token:      env.token,

@@ -15,6 +15,10 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sync/errgroup"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
@@ -192,7 +196,7 @@ func (s *service) take(changes []change) {
 		}
 		switch c.Op {
 		case opApply:
-			s.held[c.ID] = declare(s.cfg.Record, c.ID, c.Generation, c.Object)
+			s.held[c.ID] = declare(s.cfg.Record, c)
 			delete(s.tombstones, c.ID)
 		case opDelete:
 			delete(s.held, c.ID)
@@ -432,8 +436,19 @@ func (s *service) holdTrustPolicy(policy *connection.TrustPolicySpec) {
 // server refused for the object it carries makes the declaration invalid. One that lost a race with
 // another writer is decided again by the next pass, which that writer's change wakes. Any other failure
 // records nothing and is the pass's error, so the pass runs again.
-func (s *service) carry(ctx context.Context, w write, results map[string]Result) error {
-	var err error
+func (s *service) carry(ctx context.Context, w write, results map[string]Result) (err error) {
+	// The span is a child of the request that wrote the declaration, and names the declaration and the
+	// write alone: no object, no secret, no token.
+	ctx, span := otel.Tracer(tracerName).Start(parentOf(ctx, w.declaration.traceparent), "declaration "+w.op.name(),
+		trace.WithAttributes(attribute.String("garam.declaration.id", w.declaration.id),
+			attribute.Int64("garam.declaration.generation", w.declaration.generation)))
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "the write failed")
+		}
+		span.End()
+	}()
 	var uid string
 	switch w.op {
 	case create:

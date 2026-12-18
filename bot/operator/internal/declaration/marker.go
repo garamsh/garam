@@ -18,6 +18,18 @@ const Controller = "garam"
 // garam's connector reads it.
 const AnnotationRecord = "garam.sh/cluster"
 
+// AnnotationTraceparent is garam's own annotation of the W3C traceparent of the request that wrote the
+// declaration an object was applied for (DECL-18). It is telemetry: the operator's reconcile of the object
+// continues that trace, and nothing acts on its value. The connector writes it, and drops one a
+// declaration carries.
+const AnnotationTraceparent = "garam.sh/traceparent"
+
+// tracerName is the name of the tracer the connector's spans come from.
+const tracerName = "github.com/garamsh/garam/bot/operator/internal/declaration"
+
+// traceparentHeader is the W3C trace-context header name, the key of a propagation carrier.
+const traceparentHeader = "traceparent"
+
 // Origin is where a garam-owned object comes from (DECL-11).
 type Origin struct {
 	// Cluster is the GRN of the cluster record that applied the object, grn:<org>/iam/<type>/<id>.

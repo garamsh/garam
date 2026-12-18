@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,6 +31,9 @@ var (
 	declaredKinds      = []string{"Bot", "Workspace", "WorkspaceClass", "BotPool"}
 )
 
+// traceparentForm is the W3C traceparent of DECL-18, version, trace id, span id and flags in lower-case hex.
+var traceparentForm = regexp.MustCompile(`^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$`)
+
 // declaration is one declaration placed on a record. A tombstoned one stays, so its identifier is
 // never placed again and a report naming it is still the record's.
 type declaration struct {
@@ -37,6 +41,8 @@ type declaration struct {
 	cluster    GRN
 	generation int64
 	object     json.RawMessage
+	// traceparent is the W3C traceparent of the request that wrote the latest revision, empty where none.
+	traceparent string
 	// lastSeq is the position of the declaration's latest change in its record's log.
 	lastSeq    int64
 	tombstoned bool
@@ -50,10 +56,12 @@ type change struct {
 
 // Change is Change of openapi.yaml.
 type Change struct {
-	Op         string          `json:"op"`
-	ID         string          `json:"id"`
-	Generation int64           `json:"generation"`
-	Object     json.RawMessage `json:"object,omitempty"`
+	Op         string `json:"op"`
+	ID         string `json:"id"`
+	Generation int64  `json:"generation"`
+	// Traceparent is the W3C traceparent of the request that wrote this revision (DECL-18).
+	Traceparent string          `json:"traceparent,omitempty"`
+	Object      json.RawMessage `json:"object,omitempty"`
 }
 
 // DeclarationPage is DeclarationPage of openapi.yaml.
@@ -220,7 +228,7 @@ func (s *Server) fullPage(c *cluster, at cursor) DeclarationPage {
 			page.Cursor = cursor{full: true, base: at.base, lastSent: at.lastSent}.String()
 			return page
 		}
-		page.Changes = append(page.Changes, Change{Op: opApply, ID: d.id, Generation: d.generation, Object: d.object})
+		page.Changes = append(page.Changes, Change{Op: opApply, ID: d.id, Generation: d.generation, Traceparent: d.traceparent, Object: d.object})
 		at.lastSent = d.lastSeq
 	}
 	page.Cursor = cursor{base: at.base, lastSent: at.base}.String()
@@ -234,6 +242,7 @@ func (c *cluster) write(d *declaration, op string) {
 	entry := change{seq: c.head, change: Change{Op: op, ID: d.id, Generation: d.generation}}
 	if op == opApply {
 		entry.change.Object = d.object
+		entry.change.Traceparent = d.traceparent
 	}
 	c.log = append(c.log, entry)
 	c.notify()
@@ -247,9 +256,12 @@ type Declared struct {
 
 // declare places an object on a record, as a new declaration or the next generation of the one id
 // names. It refuses an object breaking DECL-7, DECL-8 or DECL-9, so none is stored or sent.
-func (s *Server) declare(grn GRN, id string, object json.RawMessage) (Declared, error) {
+func (s *Server) declare(grn GRN, id, traceparent string, object json.RawMessage) (Declared, error) {
 	if len(id) > maxDeclarationID {
 		return Declared{}, refuse(http.StatusBadRequest, codeInvalidRequest, "id is over %d characters", maxDeclarationID)
+	}
+	if traceparent != "" && !traceparentForm.MatchString(traceparent) {
+		return Declared{}, refuse(http.StatusBadRequest, codeInvalidRequest, "traceparent is not a W3C traceparent")
 	}
 	normalized, err := parseDeclaredObject(object)
 	if err != nil {
@@ -280,6 +292,7 @@ func (s *Server) declare(grn GRN, id string, object json.RawMessage) (Declared, 
 	}
 	d.generation++
 	d.object = normalized
+	d.traceparent = traceparent
 	c.write(d, opApply)
 	return Declared{ID: d.id, Generation: d.generation}, nil
 }

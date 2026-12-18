@@ -1,10 +1,12 @@
 package declaration
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
 
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -17,6 +19,8 @@ type declared struct {
 	id         string
 	generation int64
 	ref        Ref
+	// traceparent is the declaration's DECL-18 traceparent where it reads as one, else empty.
+	traceparent string
 	// object is what is applied: the declaration's object, marked as this record's. It is nil where
 	// the declaration is invalid, and invalid says why.
 	object  *unstructured.Unstructured
@@ -25,8 +29,9 @@ type declared struct {
 
 // declare reads an apply change for record. A declaration whose object breaks DECL-7, DECL-8 or DECL-9
 // is held as invalid, so its outcome is reported and nothing of it is applied (DECL-12).
-func declare(record, id string, generation int64, raw json.RawMessage) declared {
-	d := declared{id: id, generation: generation}
+func declare(record string, c change) declared {
+	d := declared{id: c.ID, generation: c.Generation, traceparent: readableTraceparent(c.Traceparent)}
+	raw := c.Object
 	// interface 1's own parser admits what the API server admits under strict field validation: a
 	// declared kind (DECL-7), secrets by reference alone (DECL-8), and no image, since no field names
 	// one (DECL-9, IMG-1). What it answers is all that is applied, so what is checked is what is applied.
@@ -68,7 +73,17 @@ func applyObject(record string, d declared, parsed manifest.Object) (*unstructur
 	applied.SetNamespace(d.ref.Namespace)
 	applied.SetName(d.ref.Name)
 	applied.SetLabels(parsed.GetLabels())
-	applied.SetAnnotations(parsed.GetAnnotations())
+	annotations := parsed.GetAnnotations()
+	if annotations == nil {
+		annotations = map[string]string{}
+	}
+	// The annotation is the connector's to write: a declaration's own is dropped, so no declaration names
+	// the trace the operator continues.
+	delete(annotations, AnnotationTraceparent)
+	if d.traceparent != "" {
+		annotations[AnnotationTraceparent] = d.traceparent
+	}
+	applied.SetAnnotations(annotations)
 	err = Mark(applied, d.ref.Kind, Origin{Cluster: record, ID: d.id, Generation: d.generation})
 	if err != nil {
 		return nil, fmt.Errorf("the declaration cannot be marked: %w", err)
@@ -81,4 +96,27 @@ func bounded(message string) string {
 		return message
 	}
 	return message[:maxMessage-3] + "..."
+}
+
+// readableTraceparent answers traceparent where it is a valid W3C traceparent, and "" otherwise, so a
+// malformed value from garam is not applied.
+func readableTraceparent(traceparent string) string {
+	if traceparent == "" {
+		return ""
+	}
+	sc := trace.SpanContextFromContext(propagation.TraceContext{}.Extract(context.Background(),
+		propagation.MapCarrier{traceparentHeader: traceparent}))
+	if !sc.IsValid() {
+		return ""
+	}
+	return traceparent
+}
+
+// parentOf answers ctx with the span context of traceparent as its remote parent, and ctx as it is where
+// traceparent is empty.
+func parentOf(ctx context.Context, traceparent string) context.Context {
+	if traceparent == "" {
+		return ctx
+	}
+	return propagation.TraceContext{}.Extract(ctx, propagation.MapCarrier{traceparentHeader: traceparent})
 }

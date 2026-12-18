@@ -35,10 +35,12 @@ const (
 
 // change and page are DeclarationPage's members (DECL-1, DECL-2).
 type change struct {
-	Op         string          `json:"op"`
-	ID         string          `json:"id"`
-	Generation int64           `json:"generation"`
-	Object     json.RawMessage `json:"object"`
+	Op         string `json:"op"`
+	ID         string `json:"id"`
+	Generation int64  `json:"generation"`
+	// Traceparent is the W3C traceparent of the request that wrote the revision (DECL-18), telemetry alone.
+	Traceparent string          `json:"traceparent"`
+	Object      json.RawMessage `json:"object"`
 }
 
 type page struct {
@@ -107,7 +109,7 @@ func (s *service) feed(ctx context.Context) error {
 		if staged != nil {
 			for _, c := range got.Changes {
 				if c.Op == opApply {
-					staged[c.ID] = declare(s.cfg.Record, c.ID, c.Generation, c.Object)
+					staged[c.ID] = declare(s.cfg.Record, c)
 				}
 			}
 			if !got.More {

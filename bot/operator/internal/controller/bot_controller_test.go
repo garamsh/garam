@@ -10,9 +10,13 @@ import (
 	"time"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/go-logr/logr"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	appsv1 "k8s.io/api/apps/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -175,6 +179,16 @@ func createBotOwned(namespace, name string, bound bool) *botv1.Bot {
 	return bot
 }
 
+// collectSpans sets the process's tracer provider to one that keeps its spans in memory for the spec.
+func collectSpans() *tracetest.InMemoryExporter {
+	GinkgoHelper()
+	spans := tracetest.NewInMemoryExporter()
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSyncer(spans)))
+	DeferCleanup(func() { otel.SetTracerProvider(previous) })
+	return spans
+}
+
 func reconcileBot(r *BotReconciler, bot *botv1.Bot) {
 	GinkgoHelper()
 	_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(bot)})
@@ -210,6 +224,39 @@ func runningOf(namespace, name string) *metav1.Condition {
 
 var _ = Describe("Bot Controller", func() {
 	BeforeEach(func() { publishTrust(botTrustBundle) })
+
+	It("continues the trace of the request that wrote a Bot's declaration, from the annotation the connector put on it", func() {
+		spans := collectSpans()
+		namespace := newBotNamespace(botRelease, nil)
+		bot := createMira(namespace)
+		bot.Annotations = map[string]string{
+			declaration.AnnotationTraceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+		}
+		Expect(k8sClient.Update(ctx, bot)).To(Succeed())
+
+		reconcileBot(withBinding(newBotReconciler()), bot)
+
+		var reconciled []tracetest.SpanStub
+		for _, span := range spans.GetSpans() {
+			if span.Name == "reconcile Bot" {
+				reconciled = append(reconciled, span)
+			}
+		}
+		Expect(reconciled).To(HaveLen(1))
+		Expect(reconciled[0].SpanContext.TraceID().String()).To(Equal("4bf92f3577b34da6a3ce929d0e0e4736"))
+		Expect(reconciled[0].Parent.SpanID().String()).To(Equal("00f067aa0ba902b7"))
+	})
+
+	It("starts a trace of its own for a Bot that carries no traceparent", func() {
+		spans := collectSpans()
+		namespace := newBotNamespace(botRelease, nil)
+		bot := createMira(namespace)
+
+		reconcileBot(withBinding(newBotReconciler()), bot)
+
+		Expect(spans.GetSpans()).NotTo(BeEmpty())
+		Expect(spans.GetSpans()[len(spans.GetSpans())-1].Parent.IsValid()).To(BeFalse())
+	})
 
 	It("builds the ServiceAccount, Bot file, trust copy and StatefulSet a Bot runs on, each controlled by the Bot", func() {
 		namespace := newBotNamespace(botRelease, nil)

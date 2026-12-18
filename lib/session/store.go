@@ -1,7 +1,8 @@
 // Package session is a person's session with the platform (ADR-0120):
 // the credentials file it is kept in between runs, the lock two
-// processes share it under, the device grant that signs a client in,
-// and the refresh that keeps the session live. Every call a client
+// processes share it under, the device grant or the authorization code
+// with PKCE (ADR-0340) that signs a client in, and the refresh that
+// keeps the session live. Every call a client
 // makes as the person, the garam CLI's commands (ADR-0133) and the
 // desktop app's account calls (ADR-0202) alike, presents the bearer
 // Session.Bearer answers, so a credential read from anywhere else lands
@@ -38,9 +39,10 @@ type Entry struct {
 }
 
 // SignedIn reports whether the entry holds a session a refresh can
-// still renew at now.
+// still renew at now. An entry with no refresh expiry holds one the
+// issuer named no lifetime for, which lasts until a refresh is refused.
 func (e *Entry) SignedIn(now time.Time) bool {
-	return e != nil && e.RefreshToken != "" && now.Before(e.RefreshExpiresAt)
+	return e != nil && e.RefreshToken != "" && (e.RefreshExpiresAt.IsZero() || now.Before(e.RefreshExpiresAt))
 }
 
 // Path is configHome/garam/<elem...>/credentials, or

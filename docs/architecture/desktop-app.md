@@ -402,11 +402,16 @@ leave the core as they are.
   value, which the page reads.
 - **The whole account:** `garam-desktop/internal/account/`, built: the
   client of garam's public API through `lib/platform-sdk-go/`, signed
-  in by the device grant (ADR-0120) with a session of its own. The
-  grant is `lib/session/`, which `garam-cli/` links too; the app
-  names itself `garam desktop` to it, though the grant's `client_id`
-  enum holds `garam-cli` alone, so the platform tells the two apart by
-  the client name. It lists the places of every organization the
+  in as the issuer's native client `desktop` by the authorization code
+  with PKCE (ADR-0340) with a session of its own. It reads the
+  endpoints from the issuer's discovery document, listens on a port
+  of `127.0.0.1` the system picks for `/callback`, opens the
+  authorization request in the system browser, and takes one return
+  of its `state` and the issuer's `iss`, or closes after ten minutes.
+  It redeems the code with the verifier, checks the ID token against
+  the issuer's key set and its `nonce`, and refreshes at the issuer's
+  token endpoint. The flow is `lib/session/`, which `garam-cli/` links
+  too for the device grant it keeps. It lists the places of every organization the
   person belongs to (organizations, then each one's installations,
   then each installation's instances), the Bots declared at a place
   (the declarations of kind `Bot`), and reads whether a Bot can take a
@@ -795,7 +800,10 @@ account's places and bots are is the platform's.
   — the app does not connect this PC as a place, and no connector is
   packaged; supersedes ADR-0212 and ADR-0217 in part
 - [ADR-0120](./adr/0120-a-person-signs-the-cli-in-by-the-device-grant-and-holds-a-server-side-session-as-a-bearer.md)
-  — the device grant and the session the app signs in with
+  — the session the app holds as a bearer and refreshes
+- [ADR-0340](./adr/0340-garams-apps-sign-in-as-public-oidc-clients-by-the-authorization-code-with-pkce-and-the-handoff-goes.md)
+  — the app signs in as a public client by the authorization code
+  with PKCE
 - [ADR-0132](./adr/0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md)
   — the folder is named `<service>-<surface>`
 - [ADR-0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)

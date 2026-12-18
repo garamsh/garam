@@ -31,9 +31,7 @@ const korean = (screen: ReactNode) => {
 
 test("the sign-in is in Korean", async () => {
   const startSignIn = vi.fn(async () => ({
-    url: "https://garam.example/device",
-    userCode: "WDJB-MJHT",
-    expiresIn: 600,
+    url: "https://garam.example/api/oauth/authorize?client_id=desktop",
   }));
   korean(
     <SignIn
@@ -49,9 +47,9 @@ test("the sign-in is in Korean", async () => {
   screen.getByRole("button", { name: "나중에" });
   fireEvent.click(screen.getByRole("button", { name: "로그인" }));
   await screen.findByRole("heading", {
-    name: "브라우저에서 로그인을 승인해 주세요",
+    name: "브라우저에서 계속해 주세요",
   });
-  screen.getByText("승인을 기다리는 중…");
+  screen.getByText("브라우저를 기다리는 중…");
   screen.getByRole("button", { name: "페이지 다시 열기" });
 });
 

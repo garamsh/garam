@@ -1,7 +1,6 @@
 package account_test
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -16,12 +15,14 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/session"
+	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
 // shopAPI is the platform's Store and product routes as far as the
 // desktop reaches them (ADR-0266, ADR-0267): each route answers the
 // JSON registered for "METHOD path", and the requests are kept.
 type shopAPI struct {
+	issuer   issuerOnce
 	mu       sync.Mutex
 	answers  map[string]any
 	statuses map[string]int
@@ -31,14 +32,8 @@ type shopAPI struct {
 func (s *shopAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api")
 	w.Header().Set("Content-Type", "application/json")
-	switch path {
-	case "/v1/auth/device":
-		_ = json.NewEncoder(w).Encode(map[string]any{"device_code": "d", "user_code": "ABCD-EFGH",
-			"verification_uri": "/device", "verification_uri_complete": "/device?code=ABCD-EFGH", "expires_in": 600, "interval": 0})
-		return
-	case "/v1/auth/device/token":
-		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "access-1", "token_type": "Bearer", "expires_in": 3600,
-			"refresh_token": "refresh-1", "refresh_token_expires_in": 86400})
+	if issuertest.Handles(path) {
+		s.issuer.get().ServeHTTP(w, r)
 		return
 	}
 	body, _ := io.ReadAll(r.Body)
@@ -81,9 +76,7 @@ func (s *shopAPI) client(t *testing.T) *account.Client {
 	path, err := account.SessionPath(t.TempDir())
 	require.NoError(t, err)
 	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
-	_, err = c.StartSignIn(context.Background())
-	require.NoError(t, err)
-	require.NoError(t, c.FinishSignIn(context.Background()))
+	signIn(t, c, srv)
 	return c
 }
 

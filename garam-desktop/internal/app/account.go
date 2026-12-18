@@ -43,12 +43,12 @@ func (s *AccountService) SetNotification(ctx context.Context, kind account.Notif
 // SignedIn reports whether the app holds a live session.
 func (s *AccountService) SignedIn(ctx context.Context) bool { return s.client.SignedIn(ctx) }
 
-// StartSignIn begins the device sign-in and answers what to show.
+// StartSignIn begins the browser sign-in and answers the page to open.
 func (s *AccountService) StartSignIn(ctx context.Context) (account.SignIn, error) {
 	return s.client.StartSignIn(ctx)
 }
 
-// FinishSignIn waits for the person to approve the sign-in.
+// FinishSignIn waits for the browser to come back from the sign-in.
 func (s *AccountService) FinishSignIn(ctx context.Context) error {
 	if err := s.client.FinishSignIn(ctx); err != nil {
 		return err

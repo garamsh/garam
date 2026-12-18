@@ -1235,21 +1235,6 @@ func (e Language) Valid() bool {
 	}
 }
 
-// Defines values for LoginReturnPathApp.
-const (
-	Console LoginReturnPathApp = "console"
-)
-
-// Valid indicates whether the value is a known member of the LoginReturnPathApp enum.
-func (e LoginReturnPathApp) Valid() bool {
-	switch e {
-	case Console:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ModelKeyProvider.
 const (
 	ModelKeyProviderAnthropic ModelKeyProvider = "anthropic"
@@ -4140,15 +4125,9 @@ type Language string
 
 // LoginReturnPath defines model for LoginReturnPath.
 type LoginReturnPath struct {
-	// App The app the sign-in is for; the console where absent.
-	App *LoginReturnPathApp `json:"app,omitempty"`
-
-	// Next The path on that app to land on once signed in.
+	// Next The path on the site to land on once signed in: a console path, or the issuer's authorization request the site's `/login` was sent to continue to (ADR-0340).
 	Next *string `json:"next,omitempty"`
 }
-
-// LoginReturnPathApp The app the sign-in is for; the console where absent.
-type LoginReturnPathApp string
 
 // Member defines model for Member.
 type Member struct {
@@ -5381,24 +5360,6 @@ type Session struct {
 // SessionKind defines model for Session.Kind.
 type SessionKind string
 
-// SessionHandoff defines model for SessionHandoff.
-type SessionHandoff struct {
-	// Code The one-time code, redeemable once within a minute. Only its hash is stored.
-	Code string `json:"code"`
-}
-
-// SessionHandoffRedemption defines model for SessionHandoffRedemption.
-type SessionHandoffRedemption struct {
-	Code  string `json:"code"`
-	State string `json:"state"`
-}
-
-// SessionHandoffRequest defines model for SessionHandoffRequest.
-type SessionHandoffRequest struct {
-	// State The value the app receiving the handoff holds in a cookie of its own. Only its hash is stored.
-	State string `json:"state"`
-}
-
 // SessionToken A CLI session's tokens, RFC 6749's successful token response (ADR-0120).
 type SessionToken struct {
 	// AccessToken Presented as `Authorization: Bearer <token>`. garam stores only its hash.
@@ -6164,12 +6125,6 @@ type DecideDeviceCodeJSONRequestBody = DeviceDecision
 // DeviceTokenFormdataRequestBody defines body for DeviceToken for application/x-www-form-urlencoded ContentType.
 type DeviceTokenFormdataRequestBody = DeviceTokenRequest
 
-// IssueSessionHandoffJSONRequestBody defines body for IssueSessionHandoff for application/json ContentType.
-type IssueSessionHandoffJSONRequestBody = SessionHandoffRequest
-
-// RedeemSessionHandoffJSONRequestBody defines body for RedeemSessionHandoff for application/json ContentType.
-type RedeemSessionHandoffJSONRequestBody = SessionHandoffRedemption
-
 // LoginWithReturnPathFormdataRequestBody defines body for LoginWithReturnPath for application/x-www-form-urlencoded ContentType.
 type LoginWithReturnPathFormdataRequestBody = LoginReturnPath
 
@@ -6739,7 +6694,7 @@ type ClientInterface interface {
 
 	// OauthCallback Complete the OAuth authorization code flow.
 	//
-	// Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
+	// Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
 	//
 	// Corresponds with GET /v1/auth/callback/{provider} (the `OauthCallback` operationId).
 	OauthCallback(ctx context.Context, provider Provider, params *OauthCallbackParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6826,42 +6781,6 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/auth/device/token (the `DeviceToken` operationId).
 	DeviceTokenWithFormdataBody(ctx context.Context, body DeviceTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// IssueSessionHandoffWithBody Hand the current sign-in to another of garam's apps.
-	//
-	// Issues a one-time code that hands the caller's sign-in to another app garam serves on a host of its own (ADR-0131). The session cookie is host-only, so the site, where a person signs in, issues the code and redirects to the app that asked; that app redeems it with `POST /v1/auth/handoff/redeem` and receives a session of its own. `state` is what the receiving app holds in a cookie of its own, so a code redeems only in the browser that asked for it. The code lives a minute and redeems once. Only a browser's session hands off: one presented as a bearer is refused with 401, so a CLI's session buys no browser session.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /v1/auth/handoff (the `IssueSessionHandoff` operationId).
-	IssueSessionHandoffWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// IssueSessionHandoff Hand the current sign-in to another of garam's apps.
-	//
-	// Issues a one-time code that hands the caller's sign-in to another app garam serves on a host of its own (ADR-0131). The session cookie is host-only, so the site, where a person signs in, issues the code and redirects to the app that asked; that app redeems it with `POST /v1/auth/handoff/redeem` and receives a session of its own. `state` is what the receiving app holds in a cookie of its own, so a code redeems only in the browser that asked for it. The code lives a minute and redeems once. Only a browser's session hands off: one presented as a bearer is refused with 401, so a CLI's session buys no browser session.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /v1/auth/handoff (the `IssueSessionHandoff` operationId).
-	IssueSessionHandoff(ctx context.Context, body IssueSessionHandoffJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// RedeemSessionHandoffWithBody Redeem a handoff code for a session on this host.
-	//
-	// Spends a code `POST /v1/auth/handoff` issued, with the state it was issued for, and sets the `garam_session` cookie for a new session of the same person (ADR-0131). The new session ends with the sign-in it was handed off from, and signing out of either ends both. A code that is unknown, lapsed, already redeemed or presented with another state is refused with one 401.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /v1/auth/handoff/redeem (the `RedeemSessionHandoff` operationId).
-	RedeemSessionHandoffWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// RedeemSessionHandoff Redeem a handoff code for a session on this host.
-	//
-	// Spends a code `POST /v1/auth/handoff` issued, with the state it was issued for, and sets the `garam_session` cookie for a new session of the same person (ADR-0131). The new session ends with the sign-in it was handed off from, and signing out of either ends both. A code that is unknown, lapsed, already redeemed or presented with another state is refused with one 401.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /v1/auth/handoff/redeem (the `RedeemSessionHandoff` operationId).
-	RedeemSessionHandoff(ctx context.Context, body RedeemSessionHandoffJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// Login Start the OAuth authorization code flow.
 	//
 	// Redirects to the provider's authorization URL. Sets short-lived cookies carrying the OIDC state and PKCE verifier, which the callback validates.
@@ -6869,18 +6788,18 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/auth/login/{provider} (the `Login` operationId).
 	Login(ctx context.Context, provider Provider, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// LoginWithReturnPathWithBody Start the OAuth flow, landing on a path of one of garam's apps afterwards.
+	// LoginWithReturnPathWithBody Start the OAuth flow, landing on a console path or an authorization request afterwards.
 	//
-	// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+	// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/auth/login/{provider} (the `LoginWithReturnPath` operationId).
 	LoginWithReturnPathWithBody(ctx context.Context, provider Provider, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// LoginWithReturnPathWithFormdataBody Start the OAuth flow, landing on a path of one of garam's apps afterwards.
+	// LoginWithReturnPathWithFormdataBody Start the OAuth flow, landing on a console path or an authorization request afterwards.
 	//
-	// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+	// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
 	//
@@ -9844,7 +9763,7 @@ func (c *Client) PostUserInfo(ctx context.Context, reqEditors ...RequestEditorFn
 
 // OauthCallback Complete the OAuth authorization code flow.
 //
-// Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
+// Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
 //
 // Corresponds with GET /v1/auth/callback/{provider} (the `OauthCallback` operationId).
 func (c *Client) OauthCallback(ctx context.Context, provider Provider, params *OauthCallbackParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -10021,82 +9940,6 @@ func (c *Client) DeviceTokenWithFormdataBody(ctx context.Context, body DeviceTok
 	return c.Client.Do(req)
 }
 
-// IssueSessionHandoffWithBody Hand the current sign-in to another of garam's apps.
-//
-// Issues a one-time code that hands the caller's sign-in to another app garam serves on a host of its own (ADR-0131). The session cookie is host-only, so the site, where a person signs in, issues the code and redirects to the app that asked; that app redeems it with `POST /v1/auth/handoff/redeem` and receives a session of its own. `state` is what the receiving app holds in a cookie of its own, so a code redeems only in the browser that asked for it. The code lives a minute and redeems once. Only a browser's session hands off: one presented as a bearer is refused with 401, so a CLI's session buys no browser session.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /v1/auth/handoff (the `IssueSessionHandoff` operationId).
-func (c *Client) IssueSessionHandoffWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewIssueSessionHandoffRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// IssueSessionHandoff Hand the current sign-in to another of garam's apps.
-//
-// Issues a one-time code that hands the caller's sign-in to another app garam serves on a host of its own (ADR-0131). The session cookie is host-only, so the site, where a person signs in, issues the code and redirects to the app that asked; that app redeems it with `POST /v1/auth/handoff/redeem` and receives a session of its own. `state` is what the receiving app holds in a cookie of its own, so a code redeems only in the browser that asked for it. The code lives a minute and redeems once. Only a browser's session hands off: one presented as a bearer is refused with 401, so a CLI's session buys no browser session.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /v1/auth/handoff (the `IssueSessionHandoff` operationId).
-func (c *Client) IssueSessionHandoff(ctx context.Context, body IssueSessionHandoffJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewIssueSessionHandoffRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// RedeemSessionHandoffWithBody Redeem a handoff code for a session on this host.
-//
-// Spends a code `POST /v1/auth/handoff` issued, with the state it was issued for, and sets the `garam_session` cookie for a new session of the same person (ADR-0131). The new session ends with the sign-in it was handed off from, and signing out of either ends both. A code that is unknown, lapsed, already redeemed or presented with another state is refused with one 401.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /v1/auth/handoff/redeem (the `RedeemSessionHandoff` operationId).
-func (c *Client) RedeemSessionHandoffWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRedeemSessionHandoffRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// RedeemSessionHandoff Redeem a handoff code for a session on this host.
-//
-// Spends a code `POST /v1/auth/handoff` issued, with the state it was issued for, and sets the `garam_session` cookie for a new session of the same person (ADR-0131). The new session ends with the sign-in it was handed off from, and signing out of either ends both. A code that is unknown, lapsed, already redeemed or presented with another state is refused with one 401.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /v1/auth/handoff/redeem (the `RedeemSessionHandoff` operationId).
-func (c *Client) RedeemSessionHandoff(ctx context.Context, body RedeemSessionHandoffJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRedeemSessionHandoffRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // Login Start the OAuth authorization code flow.
 //
 // Redirects to the provider's authorization URL. Sets short-lived cookies carrying the OIDC state and PKCE verifier, which the callback validates.
@@ -10114,9 +9957,9 @@ func (c *Client) Login(ctx context.Context, provider Provider, reqEditors ...Req
 	return c.Client.Do(req)
 }
 
-// LoginWithReturnPathWithBody Start the OAuth flow, landing on a path of one of garam's apps afterwards.
+// LoginWithReturnPathWithBody Start the OAuth flow, landing on a console path or an authorization request afterwards.
 //
-// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10133,9 +9976,9 @@ func (c *Client) LoginWithReturnPathWithBody(ctx context.Context, provider Provi
 	return c.Client.Do(req)
 }
 
-// LoginWithReturnPathWithFormdataBody Start the OAuth flow, landing on a path of one of garam's apps afterwards.
+// LoginWithReturnPathWithFormdataBody Start the OAuth flow, landing on a console path or an authorization request afterwards.
 //
-// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type.
 //
@@ -17008,86 +16851,6 @@ func NewDeviceTokenRequestWithBody(server string, contentType string, body io.Re
 	}
 
 	operationPath := "/v1/auth/device/token"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewIssueSessionHandoffRequest calls the generic IssueSessionHandoff builder with application/json body
-func NewIssueSessionHandoffRequest(server string, body IssueSessionHandoffJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewIssueSessionHandoffRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewIssueSessionHandoffRequestWithBody constructs an http.Request for the IssueSessionHandoff method, with any body, and a specified content type
-func NewIssueSessionHandoffRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/auth/handoff"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewRedeemSessionHandoffRequest calls the generic RedeemSessionHandoff builder with application/json body
-func NewRedeemSessionHandoffRequest(server string, body RedeemSessionHandoffJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewRedeemSessionHandoffRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewRedeemSessionHandoffRequestWithBody constructs an http.Request for the RedeemSessionHandoff method, with any body, and a specified content type
-func NewRedeemSessionHandoffRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/auth/handoff/redeem"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -30027,7 +29790,7 @@ type ClientWithResponsesInterface interface {
 
 	// OauthCallbackWithResponse Complete the OAuth authorization code flow.
 	//
-	// Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
+	// Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -30116,42 +29879,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/auth/device/token (the `DeviceToken` operationId).
 	DeviceTokenWithFormdataBodyWithResponse(ctx context.Context, body DeviceTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*DeviceTokenResponse, error)
 
-	// IssueSessionHandoffWithBodyWithResponse Hand the current sign-in to another of garam's apps.
-	//
-	// Issues a one-time code that hands the caller's sign-in to another app garam serves on a host of its own (ADR-0131). The session cookie is host-only, so the site, where a person signs in, issues the code and redirects to the app that asked; that app redeems it with `POST /v1/auth/handoff/redeem` and receives a session of its own. `state` is what the receiving app holds in a cookie of its own, so a code redeems only in the browser that asked for it. The code lives a minute and redeems once. Only a browser's session hands off: one presented as a bearer is refused with 401, so a CLI's session buys no browser session.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/auth/handoff (the `IssueSessionHandoff` operationId).
-	IssueSessionHandoffWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IssueSessionHandoffResponse, error)
-
-	// IssueSessionHandoffWithResponse Hand the current sign-in to another of garam's apps.
-	//
-	// Issues a one-time code that hands the caller's sign-in to another app garam serves on a host of its own (ADR-0131). The session cookie is host-only, so the site, where a person signs in, issues the code and redirects to the app that asked; that app redeems it with `POST /v1/auth/handoff/redeem` and receives a session of its own. `state` is what the receiving app holds in a cookie of its own, so a code redeems only in the browser that asked for it. The code lives a minute and redeems once. Only a browser's session hands off: one presented as a bearer is refused with 401, so a CLI's session buys no browser session.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/auth/handoff (the `IssueSessionHandoff` operationId).
-	IssueSessionHandoffWithResponse(ctx context.Context, body IssueSessionHandoffJSONRequestBody, reqEditors ...RequestEditorFn) (*IssueSessionHandoffResponse, error)
-
-	// RedeemSessionHandoffWithBodyWithResponse Redeem a handoff code for a session on this host.
-	//
-	// Spends a code `POST /v1/auth/handoff` issued, with the state it was issued for, and sets the `garam_session` cookie for a new session of the same person (ADR-0131). The new session ends with the sign-in it was handed off from, and signing out of either ends both. A code that is unknown, lapsed, already redeemed or presented with another state is refused with one 401.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/auth/handoff/redeem (the `RedeemSessionHandoff` operationId).
-	RedeemSessionHandoffWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RedeemSessionHandoffResponse, error)
-
-	// RedeemSessionHandoffWithResponse Redeem a handoff code for a session on this host.
-	//
-	// Spends a code `POST /v1/auth/handoff` issued, with the state it was issued for, and sets the `garam_session` cookie for a new session of the same person (ADR-0131). The new session ends with the sign-in it was handed off from, and signing out of either ends both. A code that is unknown, lapsed, already redeemed or presented with another state is refused with one 401.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/auth/handoff/redeem (the `RedeemSessionHandoff` operationId).
-	RedeemSessionHandoffWithResponse(ctx context.Context, body RedeemSessionHandoffJSONRequestBody, reqEditors ...RequestEditorFn) (*RedeemSessionHandoffResponse, error)
-
 	// LoginWithResponse Start the OAuth authorization code flow.
 	//
 	// Redirects to the provider's authorization URL. Sets short-lived cookies carrying the OIDC state and PKCE verifier, which the callback validates.
@@ -30161,18 +29888,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/auth/login/{provider} (the `Login` operationId).
 	LoginWithResponse(ctx context.Context, provider Provider, reqEditors ...RequestEditorFn) (*LoginResponse, error)
 
-	// LoginWithReturnPathWithBodyWithResponse Start the OAuth flow, landing on a path of one of garam's apps afterwards.
+	// LoginWithReturnPathWithBodyWithResponse Start the OAuth flow, landing on a console path or an authorization request afterwards.
 	//
-	// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+	// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/auth/login/{provider} (the `LoginWithReturnPath` operationId).
 	LoginWithReturnPathWithBodyWithResponse(ctx context.Context, provider Provider, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LoginWithReturnPathResponse, error)
 
-	// LoginWithReturnPathWithFormdataBodyWithResponse Start the OAuth flow, landing on a path of one of garam's apps afterwards.
+	// LoginWithReturnPathWithFormdataBodyWithResponse Start the OAuth flow, landing on a console path or an authorization request afterwards.
 	//
-	// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+	// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33902,109 +33629,6 @@ func (r DeviceTokenResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeviceTokenResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type IssueSessionHandoffResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *SessionHandoff
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r IssueSessionHandoffResponse) GetJSON201() *SessionHandoff {
-	return r.JSON201
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r IssueSessionHandoffResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r IssueSessionHandoffResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetBody returns the raw response body bytes
-func (r IssueSessionHandoffResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r IssueSessionHandoffResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r IssueSessionHandoffResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r IssueSessionHandoffResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type RedeemSessionHandoffResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r RedeemSessionHandoffResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r RedeemSessionHandoffResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetBody returns the raw response body bytes
-func (r RedeemSessionHandoffResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r RedeemSessionHandoffResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r RedeemSessionHandoffResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r RedeemSessionHandoffResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -52638,7 +52262,7 @@ func (c *ClientWithResponses) PostUserInfoWithResponse(ctx context.Context, reqE
 
 // OauthCallbackWithResponse Complete the OAuth authorization code flow.
 //
-// Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
+// Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -52781,66 +52405,6 @@ func (c *ClientWithResponses) DeviceTokenWithFormdataBodyWithResponse(ctx contex
 	return ParseDeviceTokenResponse(rsp)
 }
 
-// IssueSessionHandoffWithBodyWithResponse Hand the current sign-in to another of garam's apps.
-//
-// Issues a one-time code that hands the caller's sign-in to another app garam serves on a host of its own (ADR-0131). The session cookie is host-only, so the site, where a person signs in, issues the code and redirects to the app that asked; that app redeems it with `POST /v1/auth/handoff/redeem` and receives a session of its own. `state` is what the receiving app holds in a cookie of its own, so a code redeems only in the browser that asked for it. The code lives a minute and redeems once. Only a browser's session hands off: one presented as a bearer is refused with 401, so a CLI's session buys no browser session.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/auth/handoff (the `IssueSessionHandoff` operationId).
-func (c *ClientWithResponses) IssueSessionHandoffWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IssueSessionHandoffResponse, error) {
-	rsp, err := c.IssueSessionHandoffWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseIssueSessionHandoffResponse(rsp)
-}
-
-// IssueSessionHandoffWithResponse Hand the current sign-in to another of garam's apps.
-//
-// Issues a one-time code that hands the caller's sign-in to another app garam serves on a host of its own (ADR-0131). The session cookie is host-only, so the site, where a person signs in, issues the code and redirects to the app that asked; that app redeems it with `POST /v1/auth/handoff/redeem` and receives a session of its own. `state` is what the receiving app holds in a cookie of its own, so a code redeems only in the browser that asked for it. The code lives a minute and redeems once. Only a browser's session hands off: one presented as a bearer is refused with 401, so a CLI's session buys no browser session.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/auth/handoff (the `IssueSessionHandoff` operationId).
-func (c *ClientWithResponses) IssueSessionHandoffWithResponse(ctx context.Context, body IssueSessionHandoffJSONRequestBody, reqEditors ...RequestEditorFn) (*IssueSessionHandoffResponse, error) {
-	rsp, err := c.IssueSessionHandoff(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseIssueSessionHandoffResponse(rsp)
-}
-
-// RedeemSessionHandoffWithBodyWithResponse Redeem a handoff code for a session on this host.
-//
-// Spends a code `POST /v1/auth/handoff` issued, with the state it was issued for, and sets the `garam_session` cookie for a new session of the same person (ADR-0131). The new session ends with the sign-in it was handed off from, and signing out of either ends both. A code that is unknown, lapsed, already redeemed or presented with another state is refused with one 401.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/auth/handoff/redeem (the `RedeemSessionHandoff` operationId).
-func (c *ClientWithResponses) RedeemSessionHandoffWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RedeemSessionHandoffResponse, error) {
-	rsp, err := c.RedeemSessionHandoffWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRedeemSessionHandoffResponse(rsp)
-}
-
-// RedeemSessionHandoffWithResponse Redeem a handoff code for a session on this host.
-//
-// Spends a code `POST /v1/auth/handoff` issued, with the state it was issued for, and sets the `garam_session` cookie for a new session of the same person (ADR-0131). The new session ends with the sign-in it was handed off from, and signing out of either ends both. A code that is unknown, lapsed, already redeemed or presented with another state is refused with one 401.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/auth/handoff/redeem (the `RedeemSessionHandoff` operationId).
-func (c *ClientWithResponses) RedeemSessionHandoffWithResponse(ctx context.Context, body RedeemSessionHandoffJSONRequestBody, reqEditors ...RequestEditorFn) (*RedeemSessionHandoffResponse, error) {
-	rsp, err := c.RedeemSessionHandoff(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRedeemSessionHandoffResponse(rsp)
-}
-
 // LoginWithResponse Start the OAuth authorization code flow.
 //
 // Redirects to the provider's authorization URL. Sets short-lived cookies carrying the OIDC state and PKCE verifier, which the callback validates.
@@ -52856,9 +52420,9 @@ func (c *ClientWithResponses) LoginWithResponse(ctx context.Context, provider Pr
 	return ParseLoginResponse(rsp)
 }
 
-// LoginWithReturnPathWithBodyWithResponse Start the OAuth flow, landing on a path of one of garam's apps afterwards.
+// LoginWithReturnPathWithBodyWithResponse Start the OAuth flow, landing on a console path or an authorization request afterwards.
 //
-// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -52871,9 +52435,9 @@ func (c *ClientWithResponses) LoginWithReturnPathWithBodyWithResponse(ctx contex
 	return ParseLoginWithReturnPathResponse(rsp)
 }
 
-// LoginWithReturnPathWithFormdataBodyWithResponse Start the OAuth flow, landing on a path of one of garam's apps afterwards.
+// LoginWithReturnPathWithFormdataBodyWithResponse Start the OAuth flow, landing on a console path or an authorization request afterwards.
 //
-// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -58646,82 +58210,6 @@ func ParseDeviceTokenResponse(rsp *http.Response) (*DeviceTokenResponse, error) 
 			headers.CacheControl = &value
 		}
 		response.Headers200 = &headers
-	}
-
-	return response, nil
-}
-
-// ParseIssueSessionHandoffResponse parses an HTTP response from a IssueSessionHandoffWithResponse call
-func ParseIssueSessionHandoffResponse(rsp *http.Response) (*IssueSessionHandoffResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &IssueSessionHandoffResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest SessionHandoff
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseRedeemSessionHandoffResponse parses an HTTP response from a RedeemSessionHandoffWithResponse call
-func ParseRedeemSessionHandoffResponse(rsp *http.Response) (*RedeemSessionHandoffResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &RedeemSessionHandoffResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
 	}
 
 	return response, nil

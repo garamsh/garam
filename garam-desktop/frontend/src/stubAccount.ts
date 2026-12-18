@@ -17,7 +17,7 @@ export const stubAccount: Pick<
   | "startWorkspace"
 > = {
   signedIn: async () => true,
-  startSignIn: async () => ({ url: "", userCode: "", expiresIn: 600 }),
+  startSignIn: async () => ({ url: "" }),
   finishSignIn: async () => {},
   signOut: async () => {},
   me: async () => ({ name: "sam", orgs: [] }),

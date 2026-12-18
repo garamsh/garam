@@ -454,18 +454,12 @@ export interface Promotion {
 }
 
 /**
- * SignIn is what the person is shown to approve a sign-in: the page to
- * open and the code that page asks for. The device code the core polls
- * with never leaves it.
+ * SignIn is what the person is shown while they sign in: the page the
+ * system browser opened, to open again. The verifier and the state the
+ * core checks the answer by never leave it.
  */
 export interface SignIn {
     "url": string;
-    "userCode": string;
-
-    /**
-     * ExpiresIn is the seconds the code lives.
-     */
-    "expiresIn": number;
 }
 
 /**

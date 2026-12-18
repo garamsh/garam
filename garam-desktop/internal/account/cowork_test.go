@@ -15,6 +15,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/session"
+	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
 // coworkAPI is the platform's Cowork routes as far as the desktop
@@ -37,7 +38,7 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api")
 	w.Header().Set("Content-Type", "application/json")
 	switch {
-	case strings.HasPrefix(path, "/v1/auth/"):
+	case strings.HasPrefix(path, "/v1/auth/") || issuertest.Handles(path):
 		c.signIn.ServeHTTP(w, r)
 	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/nodes":
 		trash := node("t", ".trash", "", ".trash", "drawer")
@@ -91,9 +92,7 @@ func (c *coworkAPI) client(t *testing.T) *account.Client {
 	path, err := account.SessionPath(t.TempDir())
 	require.NoError(t, err)
 	client := account.New(session.New(account.App, srv.URL, path, srv.Client()))
-	_, err = client.StartSignIn(t.Context())
-	require.NoError(t, err)
-	require.NoError(t, client.FinishSignIn(t.Context()))
+	signIn(t, client, srv)
 	return client
 }
 

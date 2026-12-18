@@ -30,9 +30,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "update.download": "내려받기",
   "update.later": "나중에",
 
-  "signIn.approveTitle": "브라우저에서 로그인을 승인해 주세요",
-  "signIn.checkCode": "페이지에 이 코드가 표시되는지 확인하세요.",
-  "signIn.waiting": "승인을 기다리는 중…",
+  "signIn.continueTitle": "브라우저에서 계속해 주세요",
+  "signIn.inBrowser":
+    "브라우저에 garam 로그인 페이지를 열었습니다. 그곳에서 로그인하면 이 창이 이어서 진행합니다.",
+  "signIn.waiting": "브라우저를 기다리는 중…",
   "signIn.openAgain": "페이지 다시 열기",
   "signIn.cancel": "취소",
   "signIn.title": "garam에 로그인",

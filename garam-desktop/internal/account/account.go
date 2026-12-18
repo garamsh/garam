@@ -1,7 +1,7 @@
 // Package account is the client of garam's public API for the person's
 // whole account: the places it holds and the bots declared at them,
 // with whether each bot can take a message. It calls as the person,
-// with the device-grant session of lib/session, never as a bot
+// with the session lib/session keeps, never as a bot
 // (ADR-0202). It imports nothing of garam-bot, and package place
 // imports nothing of it.
 package account
@@ -23,8 +23,8 @@ import (
 )
 
 // App is how the desktop app names itself to the platform and to the
-// person.
-var App = session.App{Name: "garam desktop", SignIn: "sign in from the app"}
+// person: the native client the deployment registers (ADR-0340).
+var App = session.App{SignIn: "sign in from the app", Client: "desktop"}
 
 // credentialsDir is the folder under garam's config folder that holds
 // the app's own credentials file, apart from the CLI's.

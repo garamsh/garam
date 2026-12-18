@@ -4,7 +4,7 @@ import type * as account from "../bindings/github.com/garamsh/garam/garam-deskto
 // The types of what the account takes and answers are generated from
 // the core's Go types (make -C garam-desktop gen); these are the page's
 // names for them.
-export type SignInCode = account.SignIn;
+export type SignInPage = account.SignIn;
 export type Person = account.Person;
 export type Notifications = account.Notifications;
 

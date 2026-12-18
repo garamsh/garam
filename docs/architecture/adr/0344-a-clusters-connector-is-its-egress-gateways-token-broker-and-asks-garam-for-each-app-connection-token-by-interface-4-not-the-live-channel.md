@@ -44,9 +44,9 @@ and records the call is garam-server's `clusters.md`.
    serving certificate, at the connector's Service, and admits a caller
    only where a TokenReview authenticates its projected token for the
    chart's audience as one of the egress gateways' ServiceAccounts the
-   chart names; any other is refused `UNAUTHENTICATED`. The chart renders
-   the gateway's `--token-broker` value and the audience for mvmd's
-   install values.
+   chart names; any other is refused `UNAUTHENTICATED`. The chart
+   renders the gateway's `--token-broker` value and the audience for
+   mvmd's install values.
 2. **garam is asked by interface 4, not the live channel.** This amends
    ADR-0342 decision 7: the connector asks by `POST
    /cluster-connection/v1alpha1/connections/token` (release 0.15.0),

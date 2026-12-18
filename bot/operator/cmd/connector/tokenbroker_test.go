@@ -17,6 +17,14 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
+// The Bot and agent-sandbox namespace the connector's token broker tests name.
+const (
+	brokerBot              = "mira"
+	brokerBotUID           = "mira-uid"
+	brokerSandboxNamespace = "garam-sandboxes"
+	brokerBotNamespace     = "team-a"
+)
+
 // brokerSandbox is a Sandbox of namespace/name whose labels name release and the Bot team-a/mira.
 func brokerSandbox(namespace, name string, release workspaceaccess.Release) *unstructured.Unstructured {
 	sandbox := &unstructured.Unstructured{}
@@ -27,34 +35,38 @@ func brokerSandbox(namespace, name string, release workspaceaccess.Release) *uns
 	sandbox.SetUID(types.UID(name + "-uid"))
 	sandbox.SetLabels(map[string]string{
 		workspaceaccess.LabelReleaseNamespace: release.Namespace, workspaceaccess.LabelReleaseName: release.Name,
-		workspaceaccess.LabelBotNamespace: "team-a", workspaceaccess.LabelBotName: "mira", workspaceaccess.LabelBotUID: "mira-uid",
+		workspaceaccess.LabelBotNamespace: brokerBotNamespace, workspaceaccess.LabelBotName: brokerBot,
+		workspaceaccess.LabelBotUID: brokerBotUID,
 	})
 	return sandbox
 }
 
 func TestBrokerWorkspace_NamesTheBotOfASandboxThisReleaseMadeInTheAgentSandboxNamespace(t *testing.T) {
-	release := workspaceaccess.Release{Namespace: "garam-system", Name: "garam"}
+	release := workspaceaccess.Release{Namespace: offRelease, Name: offReleaseName}
 	client := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(),
 		map[schema.GroupVersionResource]string{sandboxResource: "SandboxList"})
 	for _, sandbox := range []*unstructured.Unstructured{
-		brokerSandbox("garam-sandboxes", "ws", release),
-		brokerSandbox("garam-sandboxes", "theirs", workspaceaccess.Release{Namespace: "other", Name: "garam"}),
-		brokerSandbox("team-a", "ws", release),
+		brokerSandbox(brokerSandboxNamespace, "ws", release),
+		brokerSandbox(brokerSandboxNamespace, "theirs", workspaceaccess.Release{Namespace: "other", Name: offReleaseName}),
+		brokerSandbox(brokerBotNamespace, "ws", release),
 	} {
-		_, err := client.Resource(sandboxResource).Namespace(sandbox.GetNamespace()).Create(context.Background(), sandbox, metav1.CreateOptions{})
+		_, err := client.Resource(sandboxResource).Namespace(sandbox.GetNamespace()).
+			Create(context.Background(), sandbox, metav1.CreateOptions{})
 		require.NoError(t, err)
 	}
-	workspace := brokerWorkspace(client, "garam-sandboxes", release)
+	workspace := brokerWorkspace(client, brokerSandboxNamespace, release)
 
-	got, ok, err := workspace(context.Background(), "garam-sandboxes", "ws")
+	got, ok, err := workspace(context.Background(), brokerSandboxNamespace, "ws")
 	require.NoError(t, err)
 	require.True(t, ok)
-	assert.Equal(t, tokenbroker.Workspace{UID: "ws-uid", BotNamespace: "team-a", BotName: "mira", BotUID: "mira-uid"}, got)
+	assert.Equal(t, tokenbroker.Workspace{
+		UID: "ws-uid", BotNamespace: brokerBotNamespace, BotName: brokerBot, BotUID: brokerBotUID,
+	}, got)
 
 	for name, at := range map[string][2]string{
-		"another release's Sandbox":                 {"garam-sandboxes", "theirs"},
-		"a Sandbox outside the agent-sandbox place": {"team-a", "ws"},
-		"no such Sandbox":                           {"garam-sandboxes", "none"},
+		"another release's Sandbox":                 {brokerSandboxNamespace, "theirs"},
+		"a Sandbox outside the agent-sandbox place": {brokerBotNamespace, "ws"},
+		"no such Sandbox":                           {brokerSandboxNamespace, "none"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, ok, err := workspace(context.Background(), at[0], at[1])

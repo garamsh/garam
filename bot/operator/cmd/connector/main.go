@@ -175,16 +175,8 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if _, err := serviceAccounts("usage-senders", o.usageSenders); err != nil {
 		return err
 	}
-	brokerSenders, err := serviceAccounts("token-broker-senders", o.tokenBrokerSenders)
-	if err != nil {
+	if _, err := tokenBrokerSenders(o, garamOn); err != nil {
 		return err
-	}
-	switch {
-	case len(brokerSenders) > 0 && !garamOn:
-		return errors.New("--token-broker-senders is set while garam is off: the broker asks garam for each token")
-	case len(brokerSenders) > 0 && o.workspaces.sandboxNamespace == "":
-		return errors.New("--token-broker-senders is set without --agent-sandbox-namespace: the broker serves " +
-			"only the agent-sandbox place's workspaces")
 	}
 	if o.rotationPeriod <= 0 {
 		return fmt.Errorf("--rotation-period is %v, and must be more than 0", o.rotationPeriod)
@@ -371,7 +363,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	tokens.TokenURL = connection.TokenURL
 	tokens.Actor = connection.Token
 	tokens.Invalidate = connection.Invalidate
-	brokerSenders, err := serviceAccounts("token-broker-senders", o.tokenBrokerSenders)
+	brokerSenders, err := tokenBrokerSenders(o, true)
 	if err != nil {
 		return err
 	}

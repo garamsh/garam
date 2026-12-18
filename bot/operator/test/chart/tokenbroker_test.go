@@ -16,8 +16,14 @@ import (
 
 // brokerValues serve the token broker to mvmd's egress gateway, on the host's network of the nodes'
 // CIDR, beside the agent-sandbox place (garam root ADR-0344).
-var brokerValues = append(slices.Clone(sandboxWorkspaceValues),
-	`--set-json=connector.tokenBroker.senders=[{"namespace":"mvmd-gateway","serviceAccount":"sluice","cidr":"10.0.0.0/16"}]`)
+var brokerValues = append(slices.Clone(sandboxWorkspaceValues), brokerSender)
+
+// createVerb is the one verb of the connector's TokenReview right.
+const createVerb = "create"
+
+// brokerSender is mvmd's egress gateway as a token broker sender, by its nodes' CIDR.
+const brokerSender = `--set-json=connector.tokenBroker.senders=` +
+	`[{"namespace":"mvmd-gateway","serviceAccount":"sluice","cidr":"10.0.0.0/16"}]`
 
 // With connector.tokenBroker.senders the connector serves the token broker: it is told the senders and
 // the audience, given the one cluster right of creating a TokenReview, admits each sender on the bot token
@@ -28,7 +34,9 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 
 	connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
 	args := connector.Spec.Template.Spec.Containers[0].Args
-	for _, want := range []string{"--token-broker-senders=mvmd-gateway/sluice", "--token-broker-audience=garam-token-broker"} {
+	for _, want := range []string{
+		"--token-broker-senders=mvmd-gateway/sluice", "--token-broker-audience=garam-token-broker",
+	} {
 		if !slices.Contains(args, want) {
 			t.Errorf("the connector's arguments = %q, want %s", args, want)
 		}
@@ -39,7 +47,9 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 		t.Fatalf("the cluster rights rendered = %q, want the connector's TokenReview ClusterRole and its binding", found)
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
-	want := []rbacv1.PolicyRule{{APIGroups: []string{"authentication.k8s.io"}, Resources: []string{"tokenreviews"}, Verbs: []string{"create"}}}
+	want := []rbacv1.PolicyRule{{
+		APIGroups: []string{"authentication.k8s.io"}, Resources: []string{"tokenreviews"}, Verbs: []string{createVerb},
+	}}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
 	}
@@ -62,7 +72,8 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 	}
 
 	service := named[corev1.Service](t, objects, "Service", releaseNamespace, "garam-connector")
-	if service.Spec.Type != corev1.ServiceTypeClusterIP || len(service.Spec.Ports) != 1 || service.Spec.Ports[0].Port != 8443 {
+	if service.Spec.Type != corev1.ServiceTypeClusterIP || len(service.Spec.Ports) != 1 ||
+		service.Spec.Ports[0].Port != 8443 {
 		t.Errorf("the connector's Service = %+v, want a ClusterIP on the bot token port", service.Spec)
 	}
 	broker := named[corev1.ConfigMap](t, objects, "ConfigMap", releaseNamespace, releaseName+"-token-broker")
@@ -93,8 +104,8 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 
 // A sender of the gateway's Pods, rather than its nodes, is admitted by its namespace and labels.
 func TestChart_AdmitsATokenBrokerSenderByItsPodsLabels(t *testing.T) {
-	objects := render(t, append(slices.Clone(sandboxWorkspaceValues),
-		`--set-json=connector.tokenBroker.senders=[{"namespace":"egress","serviceAccount":"sluice","podLabels":{"app":"sluice"}}]`)...)
+	objects := render(t, append(slices.Clone(sandboxWorkspaceValues), `--set-json=connector.tokenBroker.senders=`+
+		`[{"namespace":"egress","serviceAccount":"sluice","podLabels":{"app":"sluice"}}]`)...)
 	policy := named[networkingv1.NetworkPolicy](t, objects, "NetworkPolicy", releaseNamespace, releaseName+"-connector")
 	for _, rule := range policy.Spec.Ingress {
 		peer := rule.From[0]
@@ -109,15 +120,18 @@ func TestChart_AdmitsATokenBrokerSenderByItsPodsLabels(t *testing.T) {
 // The chart refuses senders it cannot serve: with garam off, without the agent-sandbox place, and an
 // entry that names no Pods and no CIDR.
 func TestChart_RefusesTokenBrokerSendersItCannotServe(t *testing.T) {
-	sender := `--set-json=connector.tokenBroker.senders=[{"namespace":"mvmd-gateway","serviceAccount":"sluice","cidr":"10.0.0.0/16"}]`
 	for name, test := range map[string]struct {
 		args []string
 		want string
 	}{
-		"garam off":              {append(append(slices.Clone(garamOffValues), sandboxWorkspaceValues...), sender), "needs garam on"},
-		"no agent-sandbox place": {append(slices.Clone(workspaceValues), sender), "needs workspaces.agentSandbox.namespace"},
-		"no Pods and no CIDR": {append(slices.Clone(sandboxWorkspaceValues),
-			`--set-json=connector.tokenBroker.senders=[{"namespace":"mvmd-gateway","serviceAccount":"sluice"}]`), "needs podLabels or cidr"},
+		"with garam off": {
+			append(append(slices.Clone(garamOffValues), sandboxWorkspaceValues...), brokerSender), "needs garam on",
+		},
+		"no agent-sandbox place": {
+			append(slices.Clone(workspaceValues), brokerSender), "needs workspaces.agentSandbox.namespace",
+		},
+		"no Pods and no CIDR": {append(slices.Clone(sandboxWorkspaceValues), `--set-json=connector.tokenBroker.senders=`+
+			`[{"namespace":"mvmd-gateway","serviceAccount":"sluice"}]`), "needs podLabels or cidr"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := template(t, test.args...); err == nil || !strings.Contains(err.Error(), test.want) {

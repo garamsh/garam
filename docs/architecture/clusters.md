@@ -370,8 +370,8 @@ garam-server's `clusters.md`.
   The connector writes the bot's GRN as each of its Sandboxes'
   `mvmd.garam.sh/principal`, so mvmd binds broker secrets for garam's
   bots alone. The connector's side is
-  `bot/operator/docs/architecture/connector.md`; garam-server's answer is
-  its `clusters.md`. A PC's daemon broker is #2991.
+  `bot/operator/docs/architecture/connector.md`; garam-server's answer
+  is its `clusters.md`. A PC's daemon broker is #2991.
 - **garam has no connector of a PC.** A PC is not a place garam
   places an organization's bots on: an organization's bots run on its
   cluster, and a personal bot on its owner's PC, declared there by the

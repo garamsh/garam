@@ -123,7 +123,7 @@ func TestWatchedNamespaces_ReadsEachNameOnceWithoutBlanks(t *testing.T) {
 
 func TestRun_RefusesARotationPeriodOfZeroOrLess(t *testing.T) {
 	configured := func(period time.Duration) options {
-		return options{garamURL: "https://garam.example", rootFile: filepath.Join(t.TempDir(), "absent.pem"),
+		return options{garamURL: exampleGaramURL, rootFile: filepath.Join(t.TempDir(), "absent.pem"),
 			tokenFile: "token", releaseNamespace: "garam", releaseName: "connector", watchNamespaces: "bots",
 			rotationPeriod: period}
 	}
@@ -140,7 +140,7 @@ func TestRun_RefusesARotationPeriodOfZeroOrLess(t *testing.T) {
 }
 
 func TestGaramGiven_TakesTheGaramFlagsTogetherOrNotAtAll(t *testing.T) {
-	all := options{garamURL: "https://garam.example", rootFile: "root.pem", tokenFile: "token"}
+	all := options{garamURL: exampleGaramURL, rootFile: "root.pem", tokenFile: "token"}
 	on, err := garamGiven(all)
 	require.NoError(t, err)
 	assert.True(t, on, "all three given: garam is on")
@@ -183,6 +183,9 @@ func TestRun_RequiresTheReleaseAndWatchedNamespacesApartWithGaramOff(t *testing.
 	require.ErrorContains(t, err, "--rotation-period")
 }
 
+// exampleGaramURL is a garam URL the run tests never reach.
+const exampleGaramURL = "https://garam.example"
+
 func TestRun_TakesTokenBrokerSendersOnlyWithGaramAndTheAgentSandboxPlace(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	off := options{releaseNamespace: offRelease, releaseName: offReleaseName, watchNamespaces: offWatched,
@@ -192,11 +195,12 @@ func TestRun_TakesTokenBrokerSendersOnlyWithGaramAndTheAgentSandboxPlace(t *test
 	malformed.tokenBrokerSenders = "sluice"
 	require.ErrorContains(t, run(context.Background(), malformed, log), "--token-broker-senders holds")
 
-	on := options{garamURL: "https://garam.example", rootFile: filepath.Join(t.TempDir(), "absent.pem"),
-		tokenFile: "token", releaseNamespace: "garam", releaseName: "connector", watchNamespaces: "bots",
-		rotationPeriod: time.Hour, tokenBrokerSenders: "mvmd-gateway/sluice"}
+	on := options{garamURL: exampleGaramURL, rootFile: filepath.Join(t.TempDir(), "absent.pem"),
+		tokenFile: "registration-token", releaseNamespace: offReleaseName, releaseName: "connector",
+		watchNamespaces: offWatched,
+		rotationPeriod:  time.Hour, tokenBrokerSenders: "mvmd-gateway/sluice"}
 	require.ErrorContains(t, run(context.Background(), on, log), "without --agent-sandbox-namespace")
-	on.workspaces.sandboxNamespace = "garam-sandboxes"
+	on.workspaces.sandboxNamespace = brokerSandboxNamespace
 	err := run(context.Background(), on, log)
 	require.Error(t, err, "control: the absent root file still stops it")
 	assert.NotContains(t, err.Error(), "--token-broker-senders", "control: the senders are taken")

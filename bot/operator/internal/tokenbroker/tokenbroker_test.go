@@ -39,6 +39,11 @@ const (
 	accessToken = "gho_issued-access-token-0123456789"
 	sandboxUID  = "sandbox-uid-1"
 	principal   = "grn:acme/iam/bot/b-1"
+	// host is where the token goes, sandboxNamespace the agent-sandbox place's namespace, and botNamespace
+	// the Bot's.
+	host             = "api.github.com"
+	sandboxNamespace = "garam-sandboxes"
+	botNamespace     = "team-a"
 )
 
 // reviewer stands for the API server's TokenReview: tokens are the users each token authenticates for
@@ -95,15 +100,15 @@ func (g *garam) set(answer func(w http.ResponseWriter)) {
 func issued(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(connection.ConnectionToken{
-		AccessToken: accessToken, ExpiresAt: time.Now().Add(time.Hour), Hosts: []string{"api.github.com"},
+		AccessToken: accessToken, ExpiresAt: time.Now().Add(time.Hour), Hosts: []string{host},
 		Header: connection.ConnectionTokenHeader{Name: "Authorization", Scheme: "Bearer"},
 	})
 }
 
-func refused(status int, code string) func(w http.ResponseWriter) {
+func refused(statusCode int, code string) func(w http.ResponseWriter) {
 	return func(w http.ResponseWriter) {
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
+		w.WriteHeader(statusCode)
 		// A message holding the token stands for an answer whose text no log may carry.
 		_, _ = io.WriteString(w, `{"error":"`+code+`","message":"`+accessToken+`"}`)
 	}
@@ -161,13 +166,13 @@ func newHarness(t *testing.T) *harness {
 		Senders: []string{"mvmd-gateway/sluice"},
 		Reviews: h.reviews,
 		Workspace: func(_ context.Context, namespace, name string) (tokenbroker.Workspace, bool, error) {
-			if namespace != "garam-sandboxes" || name != "ws" {
+			if namespace != sandboxNamespace || name != "ws" {
 				return tokenbroker.Workspace{}, false, nil
 			}
-			return tokenbroker.Workspace{UID: sandboxUID, BotNamespace: "team-a", BotName: "mira", BotUID: "mira-uid"}, true, nil
+			return tokenbroker.Workspace{UID: sandboxUID, BotNamespace: botNamespace, BotName: "mira", BotUID: "mira-uid"}, true, nil
 		},
 		Bot: func(namespace, name string) (string, string, bool) {
-			if namespace == "team-a" && name == "mira" {
+			if namespace == botNamespace && name == "mira" {
 				return "b-1", "mira-uid", true
 			}
 			return "", "", false
@@ -193,7 +198,7 @@ func newHarness(t *testing.T) *harness {
 func request() *tokenv1.IssueTokenRequest {
 	return &tokenv1.IssueTokenRequest{
 		Connection: "github", Principal: principal,
-		Workspace: &tokenv1.Workspace{Sandbox: &tokenv1.Sandbox{Namespace: "garam-sandboxes", Name: "ws", Uid: sandboxUID}},
+		Workspace: &tokenv1.Workspace{Sandbox: &tokenv1.Sandbox{Namespace: sandboxNamespace, Name: "ws", Uid: sandboxUID}},
 	}
 }
 
@@ -216,14 +221,14 @@ func TestIssueToken_TheGatewaysRequestReachesGaramAndItsTokenComesBack(t *testin
 	require.NoError(t, err)
 	assert.Equal(t, accessToken, got.GetAccessToken())
 	assert.True(t, got.GetExpiresAt().AsTime().After(time.Now()))
-	assert.Equal(t, []string{"api.github.com"}, got.GetHosts())
+	assert.Equal(t, []string{host}, got.GetHosts())
 	assert.Equal(t, "Authorization", got.GetHeader().GetName())
 	assert.Equal(t, "Bearer", got.GetHeader().GetScheme())
 	asked := h.garam.asked()
 	require.Len(t, asked, 1)
 	assert.Equal(t, connection.ConnectionTokenRequest{
 		Connection: "github", Bot: "b-1", Principal: principal,
-		Sandbox: connection.Sandbox{Namespace: "garam-sandboxes", Name: "ws", UID: sandboxUID},
+		Sandbox: connection.Sandbox{Namespace: sandboxNamespace, Name: "ws", UID: sandboxUID},
 	}, asked[0], "the Bot is the connector's own naming; the principal goes as the gateway sent it")
 	assert.NotContains(t, h.logged(), accessToken, "CTOK-5: no token in the log")
 	assert.Contains(t, h.logged(), "a token is issued", "control: the log is read")
@@ -260,7 +265,7 @@ func TestIssueToken_AWorkspaceThisReleaseDidNotMakeForABotItAppliedIsRefusedWith
 	for name, change := range map[string]func(*tokenv1.IssueTokenRequest){
 		"a Sandbox it does not hold":     func(r *tokenv1.IssueTokenRequest) { r.Workspace.Sandbox.Name = "other" },
 		"a Sandbox of another uid":       func(r *tokenv1.IssueTokenRequest) { r.Workspace.Sandbox.Uid = "replaced" },
-		"a Sandbox in another namespace": func(r *tokenv1.IssueTokenRequest) { r.Workspace.Sandbox.Namespace = "team-a" },
+		"a Sandbox in another namespace": func(r *tokenv1.IssueTokenRequest) { r.Workspace.Sandbox.Namespace = botNamespace },
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t)
@@ -303,7 +308,7 @@ func TestIssueToken_GaramsRefusalIsAnsweredByItsGRPCCode(t *testing.T) {
 		"429": {refused(http.StatusTooManyRequests, "throttled"), codes.Unavailable},
 		"a token CTOK-4 refuses": {func(w http.ResponseWriter) {
 			_ = json.NewEncoder(w).Encode(connection.ConnectionToken{AccessToken: accessToken, ExpiresAt: time.Now().Add(-time.Minute),
-				Hosts: []string{"api.github.com"}, Header: connection.ConnectionTokenHeader{Name: "Authorization"}})
+				Hosts: []string{host}, Header: connection.ConnectionTokenHeader{Name: "Authorization"}})
 		}, codes.Unavailable},
 		"an answer that does not read": {func(w http.ResponseWriter) { _, _ = io.WriteString(w, "{") }, codes.Unavailable},
 	} {

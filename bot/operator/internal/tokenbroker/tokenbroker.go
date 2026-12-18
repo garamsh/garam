@@ -213,8 +213,7 @@ func (r *Refusal) Error() string { return fmt.Sprintf("garam answered %d %s", r.
 // every other answer, an answer that does not check and no answer, as unavailable. It carries none of
 // garam's message.
 func refusalStatus(err error) error {
-	var refused *Refusal
-	if errors.As(err, &refused) {
+	if refused, ok := errors.AsType[*Refusal](err); ok {
 		switch refused.Status {
 		case http.StatusForbidden:
 			return status.Error(codes.PermissionDenied, "the workspace may not use the connection")

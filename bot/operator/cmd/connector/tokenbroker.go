@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -27,6 +28,22 @@ type brokerEnv struct {
 	log      *slog.Logger
 }
 
+// tokenBrokerSenders reads --token-broker-senders, which the broker serves only where garam is on, as it
+// asks garam for each token, and beside the agent-sandbox place, whose workspaces alone it serves.
+func tokenBrokerSenders(o options, garamOn bool) ([]string, error) {
+	senders, err := serviceAccounts("token-broker-senders", o.tokenBrokerSenders)
+	switch {
+	case err != nil:
+		return nil, err
+	case len(senders) > 0 && !garamOn:
+		return nil, errors.New("--token-broker-senders is set while garam is off: the broker asks garam for each token")
+	case len(senders) > 0 && o.workspaces.sandboxNamespace == "":
+		return nil, errors.New("--token-broker-senders is set without --agent-sandbox-namespace: the broker serves " +
+			"only the agent-sandbox place's workspaces")
+	}
+	return senders, nil
+}
+
 // tokenBroker serves the app connection token broker (garam root ADR-0344) to the egress gateways
 // senders names, for the agent-sandbox place's workspaces alone: the Pod place's leave by no gateway.
 func tokenBroker(o options, w workspaceOptions, env brokerEnv, senders []string) *tokenbroker.Broker {
@@ -47,7 +64,9 @@ func tokenBroker(o options, w workspaceOptions, env brokerEnv, senders []string)
 
 // brokerWorkspace answers the Bot a Sandbox of the agent-sandbox place runs, where its labels name this
 // release, and the Sandbox's uid (CTOK-2). A Sandbox of any other namespace is not the release's.
-func brokerWorkspace(client dynamic.Interface, sandboxNamespace string, release workspaceaccess.Release) func(ctx context.Context, namespace, name string) (tokenbroker.Workspace, bool, error) {
+func brokerWorkspace(
+	client dynamic.Interface, sandboxNamespace string, release workspaceaccess.Release,
+) func(ctx context.Context, namespace, name string) (tokenbroker.Workspace, bool, error) {
 	return func(ctx context.Context, namespace, name string) (tokenbroker.Workspace, bool, error) {
 		if sandboxNamespace == "" || namespace != sandboxNamespace {
 			return tokenbroker.Workspace{}, false, nil

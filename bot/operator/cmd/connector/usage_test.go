@@ -35,6 +35,7 @@ func TestBesideWith_ServesTheReceiverAtItsPathAndEverythingElseAsBefore(t *testi
 		assert.Equal(t, want, rec.Code, path)
 	}
 	rec := httptest.NewRecorder()
-	besideWith(nil, usage.Path, answer(http.StatusAccepted)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/other", nil))
+	besideWith(nil, usage.Path, answer(http.StatusAccepted)).
+		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/other", nil))
 	assert.Equal(t, http.StatusNotFound, rec.Code, "with nothing beside, any other path is not found")
 }

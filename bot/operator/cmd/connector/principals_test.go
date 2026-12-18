@@ -41,19 +41,19 @@ func TestPlacesOf_TheAgentSandboxPlaceNamesWhomItsWorkspacesActFor(t *testing.T)
 type appliedOnly struct{ declaration.Service }
 
 func (appliedOnly) Bot(namespace, name string) (declaration.AppliedBot, bool) {
-	if namespace == "team-a" && name == "mira" {
-		return declaration.AppliedBot{DeclarationID: "b-1", UID: "mira-uid"}, true
+	if namespace == brokerBotNamespace && name == brokerBot {
+		return declaration.AppliedBot{DeclarationID: "b-1", UID: brokerBotUID}, true
 	}
 	return declaration.AppliedBot{}, false
 }
 
 func TestBotPrincipals_AreTheGRNsOfTheBotsThisRecordApplied(t *testing.T) {
 	principals := &botPrincipals{}
-	mira := workspaceaccess.Bot{Namespace: "team-a", Name: "mira"}
+	mira := workspaceaccess.Bot{Namespace: brokerBotNamespace, Name: brokerBot}
 	assert.Empty(t, principals.of(mira), "no one while garam is off or not yet connected")
 
 	principals.record, principals.declarations = "grn:acme/iam/cluster/c-1", appliedOnly{}
 	assert.Equal(t, "grn:acme/iam/bot/b-1", principals.of(mira))
-	assert.Empty(t, principals.of(workspaceaccess.Bot{Namespace: "team-a", Name: "own"}),
+	assert.Empty(t, principals.of(workspaceaccess.Bot{Namespace: brokerBotNamespace, Name: "own"}),
 		"a Bot this record did not apply from a declaration it holds acts for no one")
 }

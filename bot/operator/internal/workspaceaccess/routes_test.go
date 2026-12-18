@@ -1,0 +1,92 @@
+package workspaceaccess_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+)
+
+// The workspace of a Bot whose accounts name model routes binds each of them where its provider takes
+// bindings (operator ADR 0120), and is answered the gateway's listener at the path of the route its
+// place takes now.
+func TestAcquire_BindsTheBotsModelRoutesAndAnswersTheListenerAtTheRouteItsPlaceTakes(t *testing.T) {
+	for name, test := range map[string]struct {
+		bindings bool
+		want     []workspace.SecretBinding
+	}{
+		"a provider that takes bindings": {bindings: true, want: []workspace.SecretBinding{
+			{Placeholder: "{route:" + issuerRoute + "}", Secret: issuerRoute}, {Placeholder: "{route:openai}", Secret: "openai"}}},
+		"control: a provider that takes none": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, options{secretBindings: test.bindings})
+			declared := h.bot()
+			declared.Accounts = []string{issuerRoute, "openai"}
+			h.toolless(declared)
+			p := h.instance(declared)
+
+			answered := p.acquire()
+
+			require.Equal(t, http.StatusOK, answered.status, answered.raw)
+			var ws access.Workspace
+			require.NoError(t, json.Unmarshal([]byte(answered.raw), &ws))
+			assert.Equal(t, "https://gateway.invalid/v1/llm/anthropic/", ws.Model.BaseURL,
+				"the listener's path of the route the place takes")
+			held, err := h.provider.List(t.Context())
+			require.NoError(t, err)
+			require.Len(t, held, 1)
+			assert.Equal(t, test.want, held[0].Spec.SecretBindings)
+		})
+	}
+}
+
+func TestAcquire_AnswersTheListenerAloneWhileThePlaceTakesNoRouteOfTheBot(t *testing.T) {
+	h := newHarness(t, options{secretBindings: true})
+	declared := h.bot()
+	declared.Accounts = []string{issuerRoute}
+	h.toolless(declared)
+	h.issuer.mu.Lock()
+	h.issuer.unavailable = true
+	h.issuer.mu.Unlock()
+	p := h.instance(declared)
+
+	answered := p.acquire()
+
+	require.Equal(t, http.StatusOK, answered.status, answered.raw)
+	var ws access.Workspace
+	require.NoError(t, json.Unmarshal([]byte(answered.raw), &ws))
+	assert.Equal(t, "https://gateway.invalid/v1", ws.Model.BaseURL)
+	refused := p.tokens()
+	assert.Equal(t, http.StatusServiceUnavailable, refused.status, refused.raw)
+	assert.Equal(t, access.CodeWaitingForGateway, refused.code, "no key until the place takes a route of the Bot")
+}
+
+// A model route's key is a paid API key, so a Bot whose paidKeys is not true binds none and is given
+// no key, whatever its accounts name (interface 1 ACCT-2).
+func TestAcquire_BindsNoRouteOfABotThatAllowsNoPaidKey(t *testing.T) {
+	h := newHarness(t, options{secretBindings: true})
+	declared := h.bot()
+	declared.Accounts = []string{issuerRoute}
+	declared.PaidKeys = false
+	h.toolless(declared)
+	p := h.instance(declared)
+
+	answered := p.acquire()
+
+	require.Equal(t, http.StatusOK, answered.status, answered.raw)
+	var ws access.Workspace
+	require.NoError(t, json.Unmarshal([]byte(answered.raw), &ws))
+	assert.Equal(t, "https://gateway.invalid/v1", ws.Model.BaseURL, "the listener alone, at no route")
+	held, err := h.provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, held, 1)
+	assert.Empty(t, held[0].Spec.SecretBindings)
+	refused := p.tokens()
+	assert.Equal(t, access.CodeWaitingForGateway, refused.code, "no key for a Bot that allows none")
+}

@@ -1,6 +1,6 @@
 # ADR 0095: An organization's cluster reaches mvmd through one agent-sandbox provider, and the Machine resource and its paths go
 
-> Status: accepted; done (garam#2992)
+> Status: accepted; done (garam#2992); decision 3's wait for `EgressPolicy` ended for secret bindings by garam-bot-operator ADR 0120
 > Date: 2026-12-16
 
 Decided by Garam's lead for garam#2992 on 2026-12-16, after mvmd ADR 0118 and ADR 0124 (garamsh/mvmd) made a workspace an agent-sandbox `Sandbox` on an mvmd RuntimeClass and gave mvmd's first version to clusters alone, and after sauce decided on the same day that personal bots run on their owner's PC in an OS sandbox (ADR 0099) and organization bots on the organization's own cluster, which garam holds no right in. It replaces the Machine parts of ADR 0086 and ADR 0092, and of garam ADR-0283, ADR-0296, ADR-0297, ADR-0312 and ADR-0314.

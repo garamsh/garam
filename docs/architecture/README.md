@@ -1991,14 +1991,14 @@ ADRs:
   another organization's key or a model it does not allow, and the
   default-cluster connector annotates the Bot with its own
   organization's binding and the engine's gateway variables; extends
-  0247; accepted, built in part (#2715)
+  0247; superseded by 0341 (#2715)
 - [0312](./adr/0312-the-default-cluster-manager-binds-a-bots-machine-to-its-organizations-model-key-under-a-token-it-draws-for-that-machine-and-leaves-the-gateway-address-to-the-runtime-inside.md)
   — the default-cluster connector also names the model API's host, and
   the manager binds a Bot's machine to its organization's model key
   under a token it draws once for that machine, with the host on its
   gateway hosts and the engine's variables in its environment, leaving
   the gateway address to the runtime inside; amends 0307 decision 5;
-  accepted, built in part (#2701)
+  superseded by 0341 (#2701)
 - [0248](./adr/0248-the-policy-service-decides-what-a-bot-does-on-its-pc-with-the-bot-as-principal-and-the-thing-it-does-it-on-as-context.md)
   — the policy service decides `bot.tool-call`, `bot.site-reach` and
   `bot.secret-use` with the bot as principal and resource and the tool,
@@ -2543,6 +2543,17 @@ ADRs:
   session ends with the sign-in, a native client's is the CLI's kind;
   the handoff and `session_handoffs` go; supersedes 0131 and 0135 in
   part; accepted (#2954)
+- [0341](./adr/0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)
+  — an organization registers its model routes and their keys on its
+  own cluster as mvmd `EgressRoute`s, and garam never receives a key:
+  the model-key API, CLI, console input, sealing and stored values go;
+  the connector reports each route by name, hosts, model API and state
+  (cluster-connection REP-15), `listModelRoutes` lists them, a bot
+  names one of its own instance's routes in `agent.accounts`, and the
+  connector writes it in the bot's `EgressPolicy`; usage is shown and
+  never counted; supersedes 0307 and 0312, 0247 decision 4 and 0314
+  decision 1 for an organization's model keys, and 0324 decision 5's
+  `listModelKeys`; accepted (#2715)
 - [0342](./adr/0342-garam-server-keeps-an-organizations-app-connection-tokens-sealed-and-renews-them-in-one-place-and-a-gateway-gets-only-a-short-access-token-for-an-allowed-bot.md)
   — garam-server keeps an organization's OAuth app connections, from
   providers the deployment names, with every token sealed under a key of

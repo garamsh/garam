@@ -17,7 +17,8 @@ import (
 
 // TestConformanceOnACluster runs interface 3's suite against a cluster that runs agent-sandbox and
 // mvmd's RuntimeClass, as the namespaced ServiceAccount of testdata/rbac.yaml. The environment names
-// the cluster, the RuntimeClass and the two images, pushed by digest.
+// the cluster, the RuntimeClass, the two images, pushed by digest, and an EgressRoute of the cluster
+// that the suite's secret binding names.
 func TestConformanceOnACluster(t *testing.T) {
 	kubeconfig := os.Getenv("SANDBOX_WORKSPACE_KUBECONFIG")
 	if kubeconfig == "" {
@@ -35,9 +36,12 @@ func TestConformanceOnACluster(t *testing.T) {
 	require.NoError(t, err)
 
 	conformance.Run(t, conformance.Subject{
-		Provider:  provider,
-		Image:     os.Getenv("SANDBOX_WORKSPACE_CONFORMANCE_IMAGE"),
-		Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30},
-		Timeout:   3 * time.Minute,
+		Provider:    provider,
+		Image:       os.Getenv("SANDBOX_WORKSPACE_CONFORMANCE_IMAGE"),
+		Resources:   v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30},
+		Timeout:     3 * time.Minute,
+		BoundSecret: os.Getenv("SANDBOX_WORKSPACE_ROUTE"),
+		// mvmd's gateway answers a route's key at the route's own placeholder alone (mvmd ADR 0175).
+		Placeholder: func(route string) string { return "{mvmd-route:" + route + "}" },
 	})
 }

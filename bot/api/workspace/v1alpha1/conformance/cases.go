@@ -57,6 +57,7 @@ func Cases() []Case {
 		{Requirement: "GATE-1", Name: "gateway hosts are kept and answered by reads", run: gatewayKept},
 		{Requirement: "GATE-2", Name: "secret bindings are refused without the capability", run: bindingsRefused},
 		{Requirement: "GATE-2", Name: "secret bindings are kept and answered by reads", run: bindingsKept},
+		{Requirement: "GATE-2", Name: "a placeholder other than the gateway's own is refused", run: foreignPlaceholderRefused},
 		{Requirement: "NET-1", Name: "egress rules are refused without the egress capability", run: egressRefused},
 		{Requirement: "NET-1", Name: "egress rules are taken with the egress capability", run: egressTaken},
 		{Requirement: "NET-1", Name: "a rule-less workspace on the public network reaches no private, link-local or host address", run: publicNetworkKeepsPrivate},
@@ -849,6 +850,10 @@ func bindingsKept(t *testing.T, e *env) {
 		{Placeholder: "conformance-stand-in-a", Secret: e.BoundSecret},
 		{Placeholder: "conformance-stand-in-b", Secret: e.BoundSecret},
 	}
+	if e.Placeholder != nil {
+		// The gateway answers the secret at its own placeholder alone, so one binding names it.
+		spec.SecretBindings = []v1alpha1.SecretBinding{{Placeholder: e.Placeholder(e.BoundSecret), Secret: e.BoundSecret}}
+	}
 	got, err := e.Provider.Get(t.Context(), e.running(t, spec))
 	if err != nil {
 		t.Fatalf("Get: %v", err)
@@ -856,4 +861,22 @@ func bindingsKept(t *testing.T, e *env) {
 	if !slices.Equal(got.Spec.SecretBindings, spec.SecretBindings) {
 		t.Fatalf("a read answered secret bindings %v, want %v", got.Spec.SecretBindings, spec.SecretBindings)
 	}
+}
+
+func foreignPlaceholderRefused(t *testing.T, e *env) {
+	if !e.caps.SecretBindings || e.Placeholder == nil {
+		t.Skip("the implementation serves any placeholder")
+	}
+	if e.BoundSecret == "" {
+		t.Fatal("the implementation offers secret bindings and the subject names no secret its caller holds")
+	}
+	own := e.Placeholder(e.BoundSecret)
+	spec := e.spec()
+	spec.SecretBindings = []v1alpha1.SecretBinding{{Placeholder: "conformance-stand-in", Secret: e.BoundSecret}}
+	if own == "conformance-stand-in" {
+		t.Fatalf("the implementation's own placeholder is the suite's foreign one, %q", own)
+	}
+	_, _, err := e.Provider.Create(t.Context(), e.name(t), spec)
+	wantErr(t, "Create with a placeholder other than the gateway's own", err, v1alpha1.ErrInvalid)
+	e.running(t, e.spec()) // control: the spec without it is taken
 }

@@ -5,7 +5,8 @@
 > [ADR-0326](./0326-garam-has-no-plan-or-limit-counted-in-bot-run-time.md);
 > amended in part by bot ADR 0077 (the screen does not say "not protected": a secret is marked by where it lives, "kept outside the bot", "inside the isolated bot" or "on this PC as it is") and ADR-0314 (path 1: a model key names 1 to 64 allowed models, as mvmd's LLM gateway requires)
 > amended by [ADR-0250](./0250-a-person-has-a-default-cluster-instance-of-their-own-in-a-namespace-user-id-under-the-same-plan-table.md)
-> (the plan table also gives a person's own instance its plan)
+> (the plan table also gives a person's own instance its plan);
+> decision 4 superseded for an organization's model keys by [ADR-0341](./0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)
 > Date: 2026-12-12
 
 Drafted for #2502, #2595 and #2715. The owner approved the number

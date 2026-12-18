@@ -479,6 +479,24 @@ func (e ChatMessageKind) Valid() bool {
 	}
 }
 
+// Defines values for ClusterRouteLlmProvider.
+const (
+	ClusterRouteLlmProviderAnthropic ClusterRouteLlmProvider = "anthropic"
+	ClusterRouteLlmProviderOpenai    ClusterRouteLlmProvider = "openai"
+)
+
+// Valid indicates whether the value is a known member of the ClusterRouteLlmProvider enum.
+func (e ClusterRouteLlmProvider) Valid() bool {
+	switch e {
+	case ClusterRouteLlmProviderAnthropic:
+		return true
+	case ClusterRouteLlmProviderOpenai:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectionStatus.
 const (
 	ConnectionStatusConnected       ConnectionStatus = "connected"
@@ -1253,36 +1271,18 @@ func (e Language) Valid() bool {
 	}
 }
 
-// Defines values for ModelKeyProvider.
+// Defines values for ModelRouteProvider.
 const (
-	ModelKeyProviderAnthropic ModelKeyProvider = "anthropic"
-	ModelKeyProviderOpenai    ModelKeyProvider = "openai"
+	ModelRouteProviderAnthropic ModelRouteProvider = "anthropic"
+	ModelRouteProviderOpenai    ModelRouteProvider = "openai"
 )
 
-// Valid indicates whether the value is a known member of the ModelKeyProvider enum.
-func (e ModelKeyProvider) Valid() bool {
+// Valid indicates whether the value is a known member of the ModelRouteProvider enum.
+func (e ModelRouteProvider) Valid() bool {
 	switch e {
-	case ModelKeyProviderAnthropic:
+	case ModelRouteProviderAnthropic:
 		return true
-	case ModelKeyProviderOpenai:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ModelKeyWriteProvider.
-const (
-	ModelKeyWriteProviderAnthropic ModelKeyWriteProvider = "anthropic"
-	ModelKeyWriteProviderOpenai    ModelKeyWriteProvider = "openai"
-)
-
-// Valid indicates whether the value is a known member of the ModelKeyWriteProvider enum.
-func (e ModelKeyWriteProvider) Valid() bool {
-	switch e {
-	case ModelKeyWriteProviderAnthropic:
-		return true
-	case ModelKeyWriteProviderOpenai:
+	case ModelRouteProviderOpenai:
 		return true
 	default:
 		return false
@@ -1940,6 +1940,27 @@ func (e Role) Valid() bool {
 	case RoleMember:
 		return true
 	case RoleOwner:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RouteReadyStatus.
+const (
+	RouteReadyStatusFalse   RouteReadyStatus = "False"
+	RouteReadyStatusTrue    RouteReadyStatus = "True"
+	RouteReadyStatusUnknown RouteReadyStatus = "Unknown"
+)
+
+// Valid indicates whether the value is a known member of the RouteReadyStatus enum.
+func (e RouteReadyStatus) Valid() bool {
+	switch e {
+	case RouteReadyStatusFalse:
+		return true
+	case RouteReadyStatusTrue:
+		return true
+	case RouteReadyStatusUnknown:
 		return true
 	default:
 		return false
@@ -2819,6 +2840,24 @@ type ClientTokenResponse struct {
 	TokenType string `json:"token_type"`
 }
 
+// ClusterRoute A route of the cluster, an mvmd `EgressRoute`, by name: never its key or where the key is kept (cluster-connection REP-15). Display data.
+type ClusterRoute struct {
+	Hosts []string `json:"hosts"`
+
+	// Llm The model API it reaches, absent for a route that is not one.
+	Llm *struct {
+		AllowedModels []string                `json:"allowedModels"`
+		Provider      ClusterRouteLlmProvider `json:"provider"`
+	} `json:"llm,omitempty"`
+	Name string `json:"name"`
+
+	// Ready A route's `Ready` condition as its cluster reported it (cluster-connection REP-15). Display data, rendered as text.
+	Ready RouteReady `json:"ready"`
+}
+
+// ClusterRouteLlmProvider defines model for ClusterRoute.Llm.Provider.
+type ClusterRouteLlmProvider string
+
 // Connection One app an organization connected by OAuth, whose tokens garam keeps sealed and from which it issues a gateway a short access token for an allowed bot (ADR-0342). It never carries a token, sealed or not.
 type Connection struct {
 	// AllowList Which of the organization's bots may use a connection: all of them where `allBots` is true, and otherwise the bots `bots` names.
@@ -3672,7 +3711,7 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot on the default cluster that reaches its model by a key and names none, for an organization that holds no model key for the cluster: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -4052,6 +4091,9 @@ type InstanceReport struct {
 	Declarations []DeclarationOutcome `json:"declarations"`
 	Objects      []ReportedObject     `json:"objects"`
 	ObservedAt   time.Time            `json:"observedAt"`
+
+	// Routes The cluster's routes (cluster-connection REP-15), absent where the connector may not list them, empty where the cluster has none.
+	Routes *[]ClusterRoute `json:"routes,omitempty"`
 }
 
 // InstanceReportView What garam holds of an instance's reports.
@@ -4248,61 +4290,30 @@ type MemberUpdate struct {
 	Role Role `json:"role"`
 }
 
-// ModelKey A model key of the organization, without its value, sealed or not (ADR-0307).
-type ModelKey struct {
+// ModelRoute A model route of one of the organization's instances, as the instance's latest report carries it (ADR-0341). Display data.
+type ModelRoute struct {
 	AllowedModels []string `json:"allowedModels"`
+	Hosts         []string `json:"hosts"`
 
-	// Binding The name of the sealed secret in the cluster, and of the LLM gateway's path `/llm/<binding>/`.
-	Binding   string    `json:"binding"`
-	Cluster   string    `json:"cluster"`
-	CreatedAt time.Time `json:"createdAt"`
+	// InstanceGrn The instance whose cluster holds the route.
+	InstanceGrn  string `json:"instanceGrn"`
+	InstanceName string `json:"instanceName"`
 
-	// KeyId The ID of the gateway key the value is sealed to.
-	KeyId string `json:"keyId"`
+	// Name The route's name, which a Bot's `agent.accounts` names.
+	Name     string             `json:"name"`
+	Provider ModelRouteProvider `json:"provider"`
 
-	// Limits What the organization lets its bots use of a model key, which the gateway keeps. Zero is no limit. Never a plan limit.
-	Limits ModelKeyLimits `json:"limits"`
-
-	// Name The key's name, which a Bot's `agent.accounts` names.
-	Name      string           `json:"name"`
-	Provider  ModelKeyProvider `json:"provider"`
-	UpdatedAt time.Time        `json:"updatedAt"`
+	// Ready A route's `Ready` condition as its cluster reported it (cluster-connection REP-15). Display data, rendered as text.
+	Ready RouteReady `json:"ready"`
 }
 
-// ModelKeyProvider defines model for ModelKey.Provider.
-type ModelKeyProvider string
+// ModelRouteProvider defines model for ModelRoute.Provider.
+type ModelRouteProvider string
 
-// ModelKeyLimits What the organization lets its bots use of a model key, which the gateway keeps. Zero is no limit. Never a plan limit.
-type ModelKeyLimits struct {
-	RequestsPerMinute int64 `json:"requestsPerMinute"`
-	TokensPerDay      int64 `json:"tokensPerDay"`
+// ModelRouteList defines model for ModelRouteList.
+type ModelRouteList struct {
+	Routes []ModelRoute `json:"routes"`
 }
-
-// ModelKeyList defines model for ModelKeyList.
-type ModelKeyList struct {
-	Keys []ModelKey `json:"keys"`
-}
-
-// ModelKeyWrite A model key as the organization enters it. `value` is read once, sealed and never answered.
-type ModelKeyWrite struct {
-	// AllowedModels The models the key may be used for, each named once. The gateway refuses a request for any other model, and one that names none (mvmd ADR 0111).
-	AllowedModels []string `json:"allowedModels"`
-
-	// Cluster The garam-run cluster the key is for; `default` is the default cluster.
-	//
-	// Example: default
-	Cluster string `json:"cluster"`
-
-	// Limits What the organization lets its bots use of a model key, which the gateway keeps. Zero is no limit. Never a plan limit.
-	Limits   *ModelKeyLimits       `json:"limits,omitempty"`
-	Provider ModelKeyWriteProvider `json:"provider"`
-
-	// Value The provider's API key.
-	Value *string `json:"value,omitempty"`
-}
-
-// ModelKeyWriteProvider defines model for ModelKeyWrite.Provider.
-type ModelKeyWriteProvider string
 
 // Notifications Which desktop notifications are raised.
 type Notifications struct {
@@ -5412,6 +5423,21 @@ type RequestId = string
 // Role defines model for Role.
 type Role string
 
+// RouteReady A route's `Ready` condition as its cluster reported it (cluster-connection REP-15). Display data, rendered as text.
+type RouteReady struct {
+	// Message What the cluster said of it, never a key.
+	Message *string `json:"message,omitempty"`
+
+	// Reason Why, as mvmd names it: `Accepted`, `KeyMissing` where the key the route names is not on the cluster, `Rejected` where the route was refused.
+	Reason *string `json:"reason,omitempty"`
+
+	// Status `True` where the route was taken and its key is there, `False` where it is not, `Unknown` where the cluster has not said.
+	Status RouteReadyStatus `json:"status"`
+}
+
+// RouteReadyStatus `True` where the route was taken and its key is there, `False` where it is not, `Unknown` where the cluster has not said.
+type RouteReadyStatus string
+
 // ScopedRoles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.
 type ScopedRoles = []Role
 
@@ -5730,9 +5756,6 @@ type KeyID = string
 
 // MemberGrn defines model for member.
 type MemberGrn = string
-
-// ModelKeyName defines model for modelKey.
-type ModelKeyName = string
 
 // OperatorSlug defines model for operator.
 type OperatorSlug = string
@@ -6382,9 +6405,6 @@ type SendOrgMailJSONRequestBody = OrgMailBody
 
 // UpdateOrgMemberJSONRequestBody defines body for UpdateOrgMember for application/json ContentType.
 type UpdateOrgMemberJSONRequestBody = MemberUpdate
-
-// PutModelKeyJSONRequestBody defines body for PutModelKey for application/json ContentType.
-type PutModelKeyJSONRequestBody = ModelKeyWrite
 
 // MintOperationAuthorityJSONRequestBody defines body for MintOperationAuthority for application/json ContentType.
 type MintOperationAuthorityJSONRequestBody = OperationAuthorityRequest
@@ -8340,7 +8360,7 @@ type ClientInterface interface {
 
 	// CreateInstanceDeclarationWithBody Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 	//
-	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4); one on the default cluster that reaches its model by a key and names no account answers 409 `no_model_route` where the organization holds no model key for the cluster. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8349,7 +8369,7 @@ type ClientInterface interface {
 
 	// CreateInstanceDeclaration Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 	//
-	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4); one on the default cluster that reaches its model by a key and names no account answers 409 `no_model_route` where the organization holds no model key for the cluster. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8503,37 +8523,12 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 	UpdateOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListModelKeys List the organization's model keys. Requires the `member` role.
+	// ListModelRoutes List the model routes the organization's clusters reported. Requires the `member` role.
 	//
-	// The model API keys the organization entered for a cluster garam runs, by name (ADR-0247 decision 4, ADR-0307). No answer holds a key, sealed or not. Authorized as `iam:org.read` on the organization.
+	// Each model route, an mvmd `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
 	//
-	// Corresponds with GET /v1/orgs/{org}/model-keys (the `ListModelKeys` operationId).
-	ListModelKeys(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteModelKey Delete a model key. Requires the `owner` or `admin` role.
-	//
-	// Takes the key out of its cluster's Machine API and then out of garam; the gateway refuses a bot's request that needs it from then on. Authorized as `iam:org.update` on the organization.
-	//
-	// Corresponds with DELETE /v1/orgs/{org}/model-keys/{modelKey} (the `DeleteModelKey` operationId).
-	DeleteModelKey(ctx context.Context, org Org, modelKeyName ModelKeyName, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// PutModelKeyWithBody Enter or replace a model key. Requires the `owner` or `admin` role.
-	//
-	// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with PUT /v1/orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
-	PutModelKeyWithBody(ctx context.Context, org Org, modelKeyName ModelKeyName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// PutModelKey Enter or replace a model key. Requires the `owner` or `admin` role.
-	//
-	// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with PUT /v1/orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
-	PutModelKey(ctx context.Context, org Org, modelKeyName ModelKeyName, body PutModelKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /v1/orgs/{org}/model-routes (the `ListModelRoutes` operationId).
+	ListModelRoutes(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MintOperationAuthorityWithBody Hand a delegated operator one operation. Requires the operation's action, decided now.
 	//
@@ -13413,7 +13408,7 @@ func (c *Client) ListInstanceDeclarations(ctx context.Context, org Org, installa
 
 // CreateInstanceDeclarationWithBody Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 //
-// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4); one on the default cluster that reaches its model by a key and names no account answers 409 `no_model_route` where the organization holds no model key for the cluster. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -13432,7 +13427,7 @@ func (c *Client) CreateInstanceDeclarationWithBody(ctx context.Context, org Org,
 
 // CreateInstanceDeclaration Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 //
-// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4); one on the default cluster that reaches its model by a key and names no account answers 409 `no_model_route` where the organization holds no model key for the cluster. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -13786,68 +13781,13 @@ func (c *Client) UpdateOrgMember(ctx context.Context, org Org, memberGrn MemberG
 	return c.Client.Do(req)
 }
 
-// ListModelKeys List the organization's model keys. Requires the `member` role.
+// ListModelRoutes List the model routes the organization's clusters reported. Requires the `member` role.
 //
-// The model API keys the organization entered for a cluster garam runs, by name (ADR-0247 decision 4, ADR-0307). No answer holds a key, sealed or not. Authorized as `iam:org.read` on the organization.
+// Each model route, an mvmd `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
 //
-// Corresponds with GET /v1/orgs/{org}/model-keys (the `ListModelKeys` operationId).
-func (c *Client) ListModelKeys(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListModelKeysRequest(c.Server, org)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// DeleteModelKey Delete a model key. Requires the `owner` or `admin` role.
-//
-// Takes the key out of its cluster's Machine API and then out of garam; the gateway refuses a bot's request that needs it from then on. Authorized as `iam:org.update` on the organization.
-//
-// Corresponds with DELETE /v1/orgs/{org}/model-keys/{modelKey} (the `DeleteModelKey` operationId).
-func (c *Client) DeleteModelKey(ctx context.Context, org Org, modelKeyName ModelKeyName, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteModelKeyRequest(c.Server, org, modelKeyName)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// PutModelKeyWithBody Enter or replace a model key. Requires the `owner` or `admin` role.
-//
-// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with PUT /v1/orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
-func (c *Client) PutModelKeyWithBody(ctx context.Context, org Org, modelKeyName ModelKeyName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPutModelKeyRequestWithBody(c.Server, org, modelKeyName, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// PutModelKey Enter or replace a model key. Requires the `owner` or `admin` role.
-//
-// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with PUT /v1/orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
-func (c *Client) PutModelKey(ctx context.Context, org Org, modelKeyName ModelKeyName, body PutModelKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPutModelKeyRequest(c.Server, org, modelKeyName, body)
+// Corresponds with GET /v1/orgs/{org}/model-routes (the `ListModelRoutes` operationId).
+func (c *Client) ListModelRoutes(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListModelRoutesRequest(c.Server, org)
 	if err != nil {
 		return nil, err
 	}
@@ -24678,8 +24618,8 @@ func NewUpdateOrgMemberRequestWithBody(server string, org Org, memberGrn MemberG
 	return req, nil
 }
 
-// NewListModelKeysRequest constructs an http.Request for the ListModelKeys method
-func NewListModelKeysRequest(server string, org Org) (*http.Request, error) {
+// NewListModelRoutesRequest constructs an http.Request for the ListModelRoutes method
+func NewListModelRoutesRequest(server string, org Org) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -24694,7 +24634,7 @@ func NewListModelKeysRequest(server string, org Org) (*http.Request, error) {
 		return nil, err
 	}
 
-	operationPath := "/v1/orgs/" + pathParam0 + "/model-keys"
+	operationPath := "/v1/orgs/" + pathParam0 + "/model-routes"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -24708,101 +24648,6 @@ func NewListModelKeysRequest(server string, org Org) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	return req, nil
-}
-
-// NewDeleteModelKeyRequest constructs an http.Request for the DeleteModelKey method
-func NewDeleteModelKeyRequest(server string, org Org, modelKeyName ModelKeyName) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "modelKey", modelKeyName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/model-keys/" + pathParam1
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewPutModelKeyRequest calls the generic PutModelKey builder with application/json body
-func NewPutModelKeyRequest(server string, org Org, modelKeyName ModelKeyName, body PutModelKeyJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewPutModelKeyRequestWithBody(server, org, modelKeyName, "application/json", bodyReader)
-}
-
-// NewPutModelKeyRequestWithBody constructs an http.Request for the PutModelKey method, with any body, and a specified content type
-func NewPutModelKeyRequestWithBody(server string, org Org, modelKeyName ModelKeyName, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "modelKey", modelKeyName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/model-keys/" + pathParam1
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -32122,7 +31967,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInstanceDeclarationWithBodyWithResponse Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 	//
-	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4); one on the default cluster that reaches its model by a key and names no account answers 409 `no_model_route` where the organization holds no model key for the cluster. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -32131,7 +31976,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInstanceDeclarationWithResponse Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 	//
-	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4); one on the default cluster that reaches its model by a key and names no account answers 409 `no_model_route` where the organization holds no model key for the cluster. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -32307,41 +32152,14 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 	UpdateOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrgMemberResponse, error)
 
-	// ListModelKeysWithResponse List the organization's model keys. Requires the `member` role.
+	// ListModelRoutesWithResponse List the model routes the organization's clusters reported. Requires the `member` role.
 	//
-	// The model API keys the organization entered for a cluster garam runs, by name (ADR-0247 decision 4, ADR-0307). No answer holds a key, sealed or not. Authorized as `iam:org.read` on the organization.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /v1/orgs/{org}/model-keys (the `ListModelKeys` operationId).
-	ListModelKeysWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListModelKeysResponse, error)
-
-	// DeleteModelKeyWithResponse Delete a model key. Requires the `owner` or `admin` role.
-	//
-	// Takes the key out of its cluster's Machine API and then out of garam; the gateway refuses a bot's request that needs it from then on. Authorized as `iam:org.update` on the organization.
+	// Each model route, an mvmd `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with DELETE /v1/orgs/{org}/model-keys/{modelKey} (the `DeleteModelKey` operationId).
-	DeleteModelKeyWithResponse(ctx context.Context, org Org, modelKeyName ModelKeyName, reqEditors ...RequestEditorFn) (*DeleteModelKeyResponse, error)
-
-	// PutModelKeyWithBodyWithResponse Enter or replace a model key. Requires the `owner` or `admin` role.
-	//
-	// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /v1/orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
-	PutModelKeyWithBodyWithResponse(ctx context.Context, org Org, modelKeyName ModelKeyName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutModelKeyResponse, error)
-
-	// PutModelKeyWithResponse Enter or replace a model key. Requires the `owner` or `admin` role.
-	//
-	// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /v1/orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
-	PutModelKeyWithResponse(ctx context.Context, org Org, modelKeyName ModelKeyName, body PutModelKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutModelKeyResponse, error)
+	// Corresponds with GET /v1/orgs/{org}/model-routes (the `ListModelRoutes` operationId).
+	ListModelRoutesWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListModelRoutesResponse, error)
 
 	// MintOperationAuthorityWithBodyWithResponse Hand a delegated operator one operation. Requires the operation's action, decided now.
 	//
@@ -45163,11 +44981,11 @@ func (r UpdateOrgMemberResponse) ContentType() string {
 	return ""
 }
 
-type ListModelKeysResponse struct {
+type ListModelRoutesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ModelKeyList
+	JSON200 *ModelRouteList
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
@@ -45177,32 +44995,32 @@ type ListModelKeysResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListModelKeysResponse) GetJSON200() *ModelKeyList {
+func (r ListModelRoutesResponse) GetJSON200() *ModelRouteList {
 	return r.JSON200
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListModelKeysResponse) GetApplicationproblemJSON401() *Error {
+func (r ListModelRoutesResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
 }
 
 // GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r ListModelKeysResponse) GetApplicationproblemJSON403() *Error {
+func (r ListModelRoutesResponse) GetApplicationproblemJSON403() *Error {
 	return r.ApplicationproblemJSON403
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r ListModelKeysResponse) GetApplicationproblemJSON503() *Error {
+func (r ListModelRoutesResponse) GetApplicationproblemJSON503() *Error {
 	return r.ApplicationproblemJSON503
 }
 
 // GetBody returns the raw response body bytes
-func (r ListModelKeysResponse) GetBody() []byte {
+func (r ListModelRoutesResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r ListModelKeysResponse) Status() string {
+func (r ListModelRoutesResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -45210,7 +45028,7 @@ func (r ListModelKeysResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r ListModelKeysResponse) StatusCode() int {
+func (r ListModelRoutesResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -45218,159 +45036,7 @@ func (r ListModelKeysResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListModelKeysResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type DeleteModelKeyResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r DeleteModelKeyResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r DeleteModelKeyResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r DeleteModelKeyResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r DeleteModelKeyResponse) GetApplicationproblemJSON409() *Error {
-	return r.ApplicationproblemJSON409
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r DeleteModelKeyResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r DeleteModelKeyResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteModelKeyResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteModelKeyResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r DeleteModelKeyResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type PutModelKeyResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ModelKey
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *ModelKey
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r PutModelKeyResponse) GetJSON200() *ModelKey {
-	return r.JSON200
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r PutModelKeyResponse) GetJSON201() *ModelKey {
-	return r.JSON201
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r PutModelKeyResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r PutModelKeyResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r PutModelKeyResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r PutModelKeyResponse) GetApplicationproblemJSON409() *Error {
-	return r.ApplicationproblemJSON409
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r PutModelKeyResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r PutModelKeyResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r PutModelKeyResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r PutModelKeyResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r PutModelKeyResponse) ContentType() string {
+func (r ListModelRoutesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -56223,7 +55889,7 @@ func (c *ClientWithResponses) ListInstanceDeclarationsWithResponse(ctx context.C
 
 // CreateInstanceDeclarationWithBodyWithResponse Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 //
-// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4); one on the default cluster that reaches its model by a key and names no account answers 409 `no_model_route` where the organization holds no model key for the cluster. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -56238,7 +55904,7 @@ func (c *ClientWithResponses) CreateInstanceDeclarationWithBodyWithResponse(ctx 
 
 // CreateInstanceDeclarationWithResponse Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 //
-// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4); one on the default cluster that reaches its model by a key and names no account answers 409 `no_model_route` where the organization holds no model key for the cluster. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -56534,64 +56200,19 @@ func (c *ClientWithResponses) UpdateOrgMemberWithResponse(ctx context.Context, o
 	return ParseUpdateOrgMemberResponse(rsp)
 }
 
-// ListModelKeysWithResponse List the organization's model keys. Requires the `member` role.
+// ListModelRoutesWithResponse List the model routes the organization's clusters reported. Requires the `member` role.
 //
-// The model API keys the organization entered for a cluster garam runs, by name (ADR-0247 decision 4, ADR-0307). No answer holds a key, sealed or not. Authorized as `iam:org.read` on the organization.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /v1/orgs/{org}/model-keys (the `ListModelKeys` operationId).
-func (c *ClientWithResponses) ListModelKeysWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListModelKeysResponse, error) {
-	rsp, err := c.ListModelKeys(ctx, org, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListModelKeysResponse(rsp)
-}
-
-// DeleteModelKeyWithResponse Delete a model key. Requires the `owner` or `admin` role.
-//
-// Takes the key out of its cluster's Machine API and then out of garam; the gateway refuses a bot's request that needs it from then on. Authorized as `iam:org.update` on the organization.
+// Each model route, an mvmd `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with DELETE /v1/orgs/{org}/model-keys/{modelKey} (the `DeleteModelKey` operationId).
-func (c *ClientWithResponses) DeleteModelKeyWithResponse(ctx context.Context, org Org, modelKeyName ModelKeyName, reqEditors ...RequestEditorFn) (*DeleteModelKeyResponse, error) {
-	rsp, err := c.DeleteModelKey(ctx, org, modelKeyName, reqEditors...)
+// Corresponds with GET /v1/orgs/{org}/model-routes (the `ListModelRoutes` operationId).
+func (c *ClientWithResponses) ListModelRoutesWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListModelRoutesResponse, error) {
+	rsp, err := c.ListModelRoutes(ctx, org, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseDeleteModelKeyResponse(rsp)
-}
-
-// PutModelKeyWithBodyWithResponse Enter or replace a model key. Requires the `owner` or `admin` role.
-//
-// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /v1/orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
-func (c *ClientWithResponses) PutModelKeyWithBodyWithResponse(ctx context.Context, org Org, modelKeyName ModelKeyName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutModelKeyResponse, error) {
-	rsp, err := c.PutModelKeyWithBody(ctx, org, modelKeyName, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePutModelKeyResponse(rsp)
-}
-
-// PutModelKeyWithResponse Enter or replace a model key. Requires the `owner` or `admin` role.
-//
-// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /v1/orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
-func (c *ClientWithResponses) PutModelKeyWithResponse(ctx context.Context, org Org, modelKeyName ModelKeyName, body PutModelKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutModelKeyResponse, error) {
-	rsp, err := c.PutModelKey(ctx, org, modelKeyName, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePutModelKeyResponse(rsp)
+	return ParseListModelRoutesResponse(rsp)
 }
 
 // MintOperationAuthorityWithBodyWithResponse Hand a delegated operator one operation. Requires the operation's action, decided now.
@@ -68027,22 +67648,22 @@ func ParseUpdateOrgMemberResponse(rsp *http.Response) (*UpdateOrgMemberResponse,
 	return response, nil
 }
 
-// ParseListModelKeysResponse parses an HTTP response from a ListModelKeysWithResponse call
-func ParseListModelKeysResponse(rsp *http.Response) (*ListModelKeysResponse, error) {
+// ParseListModelRoutesResponse parses an HTTP response from a ListModelRoutesWithResponse call
+func ParseListModelRoutesResponse(rsp *http.Response) (*ListModelRoutesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &ListModelKeysResponse{
+	response := &ListModelRoutesResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ModelKeyList
+		var dest ModelRouteList
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -68061,131 +67682,6 @@ func ParseListModelKeysResponse(rsp *http.Response) (*ListModelKeysResponse, err
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseDeleteModelKeyResponse parses an HTTP response from a DeleteModelKeyWithResponse call
-func ParseDeleteModelKeyResponse(rsp *http.Response) (*DeleteModelKeyResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteModelKeyResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParsePutModelKeyResponse parses an HTTP response from a PutModelKeyWithResponse call
-func ParsePutModelKeyResponse(rsp *http.Response) (*PutModelKeyResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &PutModelKeyResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ModelKey
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest ModelKey
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

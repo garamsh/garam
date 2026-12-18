@@ -284,6 +284,8 @@ func (p *place) Bot(_ context.Context, b workspaceaccess.Bot) (workspaceaccess.D
 	}
 	declared := workspaceaccess.Declared{
 		UID: held.uid, Harness: harness, Attachments: map[string]workspaceaccess.Attachment{}, Tools: held.tools,
+		// The fixture's Bots reach their model through the stand-in issuer's route, a paid key (ACCT-2).
+		PaidKeys: true,
 	}
 	for name, unsupported := range held.attachments {
 		declared.Attachments[name] = workspaceaccess.Attachment{Class: class, Unsupported: unsupported}
@@ -310,13 +312,18 @@ func (p *place) Class(_ context.Context, _, name string) (workspaceaccess.Class,
 	return workspaceaccess.Class{Provider: podProvider, Resources: resources}, true, nil
 }
 
-func (p *place) Available(context.Context) bool {
+// ModelRoutes answers one route its place takes for every Bot while the issuer is on, and none while it
+// is off, binding nothing in a workspace.
+func (p *place) ModelRoutes(context.Context, []string) ([]workspace.SecretBinding, string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.issuer
+	if !p.issuer {
+		return nil, "", nil
+	}
+	return nil, "harness", nil
 }
 
-func (p *place) ModelKey(context.Context, workspaceaccess.Bot, string) (access.Token, error) {
+func (p *place) ModelKey(context.Context, workspaceaccess.Bot, string, string) (access.Token, error) {
 	return access.Token{Token: "harness_placeholder_" + rand.Text(), ExpiresIn: 3600}, nil
 }
 

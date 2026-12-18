@@ -346,6 +346,14 @@ components:
           description: >-
             The events the client dropped, oldest first, since the last report the server accepted, because it held
             more than it could (REP-14).
+        routes:
+          type: array
+          maxItems: 1000
+          description: >-
+            Every model or API route of the client's cluster, mvmd's EgressRoute, by name and never its key (REP-15,
+            release 0.13.0). Absent where the client could not list them; a server then does not know the cluster's
+            routes. Empty where the cluster has none.
+          items: { $ref: "#/components/schemas/Route" }
     UsageEvent:
       type: object
       description: >-
@@ -376,3 +384,33 @@ components:
         refused: { type: integer, minimum: 0, description: "Usage: the requests refused for the model or a limit." }
         limit: { enum: [requestsPerMinute, tokensPerDay], description: "Limit: the limit the request was refused at." }
         retryAfter: { type: string, format: date-time, description: "Limit: until when the limit refuses." }
+    Route:
+      type: object
+      description: >-
+        One route of the cluster (REP-15): what a Bot names in agent.accounts to reach its model through it. It
+        carries no key and not where the key is kept.
+      required: [name, hosts, ready]
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+          description: The EgressRoute's name, unique in the report.
+        hosts:
+          type: array
+          items: { type: string }
+          description: The hosts the route's key is put in for. Display data (REP-9).
+        llm:
+          type: object
+          description: A model route's model API and the models it allows; absent for another route.
+          required: [provider, allowedModels]
+          properties:
+            provider: { type: string, example: anthropic }
+            allowedModels: { type: array, items: { type: string } }
+        ready:
+          type: object
+          description: The EgressRoute's Ready condition.
+          required: [status]
+          properties:
+            status: { enum: ["True", "False", Unknown], description: "Unknown where no node agent wrote it yet." }
+            reason: { type: string, description: "Accepted, KeyMissing or Rejected as mvmd names them. Display data (REP-9)." }
+            message: { type: string, description: "The cause, never a key or a part of one. Display data (REP-9)." }

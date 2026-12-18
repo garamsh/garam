@@ -10,15 +10,21 @@ import { MAPPED_REASONS, UNMAPPED_REASONS } from "../refusal-copy";
  * read off the description `lib/platform-sdk-ts/src/api.ts` is generated
  * with — which `make -C lib/platform-sdk-ts check-gen` holds to the
  * specification — as every backticked snake_case word on the comment
- * above `reason?: string`.
+ * above the `Error` schema's `reason?: string`. Other schemas carry a
+ * `reason` of their own (`RouteReady`'s is mvmd's), so the search
+ * starts at `Error`.
  */
 function documentedReasons(): string[] {
   const generated = readFileSync(
     join(import.meta.dirname, "../api.ts"),
     "utf8",
   );
+  const schema = generated.indexOf("\n        Error: {\n");
+  if (schema < 0) throw new Error("api.ts carries no Error schema");
   const comment =
-    /\/\*\* @description ([^\n]*) \*\/\n\s*reason\?: string;/.exec(generated);
+    /\/\*\* @description ([^\n]*) \*\/\n\s*reason\?: string;/.exec(
+      generated.slice(schema),
+    );
   if (comment === null) throw new Error("Error.reason carries no description");
   return [...comment[1].matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map(
     (match) => match[1],

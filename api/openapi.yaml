@@ -3729,100 +3729,36 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
-  /v1/orgs/{org}/model-keys:
+  /v1/orgs/{org}/model-routes:
     get:
-      operationId: listModelKeys
+      operationId: listModelRoutes
       tags: [bot]
-      summary: List the organization's model keys. Requires the `member` role.
+      summary: List the model routes the organization's clusters reported. Requires the `member` role.
       description: >-
-        The model API keys the organization entered for a cluster garam
-        runs, by name (ADR-0247 decision 4, ADR-0307). No answer holds a
-        key, sealed or not. Authorized as `iam:org.read` on the
+        Each model route, an mvmd `EgressRoute` with a model API, of
+        each of the organization's instances, as the latest report the
+        instance's connector sent carries it (cluster-connection
+        REP-15), sorted by instance and name: its name, hosts, provider,
+        allowed models and state. The route and its key are registered
+        on the organization's cluster, and garam knows the name and the
+        state alone: no answer carries a key or where it is kept
+        (ADR-0341). A route of an instance whose registration was
+        deleted, or that its latest report does not carry, is not
+        listed. A bot names a route of the instance it is placed on in
+        `agent.accounts`. Authorized as `iam:org.read` on the
         organization.
       parameters:
         - $ref: '#/components/parameters/org'
       responses:
         '200':
-          description: The keys.
+          description: The routes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ModelKeyList'
+                $ref: '#/components/schemas/ModelRouteList'
         '401':
           $ref: '#/components/responses/Error'
         '403':
-          $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
-  /v1/orgs/{org}/model-keys/{modelKey}:
-    put:
-      operationId: putModelKey
-      tags: [bot]
-      summary: Enter or replace a model key. Requires the `owner` or `admin` role.
-      description: >-
-        garam seals the value at once with the public key of the
-        cluster's gateway, the one key garam is configured to trust for
-        that cluster as the cluster's Machine API lists it, puts it in
-        the cluster's Machine API with its provider, allowed models and
-        limits, and keeps only the sealed value: nothing garam holds
-        opens it, and no answer carries it (ADR-0247 decision 4,
-        ADR-0307). A bot on the default cluster uses it by naming it in
-        `agent.accounts` with `agent.auth: apiKey`. A new value reaches
-        running bots on the gateway's next cycle. Authorized as
-        `iam:org.update` on the organization.
-      parameters:
-        - $ref: '#/components/parameters/org'
-        - $ref: '#/components/parameters/modelKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ModelKeyWrite'
-      responses:
-        '200':
-          description: The key replaced.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ModelKey'
-        '201':
-          description: The key entered.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ModelKey'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '409':
-          $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
-    delete:
-      operationId: deleteModelKey
-      tags: [bot]
-      summary: Delete a model key. Requires the `owner` or `admin` role.
-      description: >-
-        Takes the key out of its cluster's Machine API and then out of
-        garam; the gateway refuses a bot's request that needs it from
-        then on. Authorized as `iam:org.update` on the organization.
-      parameters:
-        - $ref: '#/components/parameters/org'
-        - $ref: '#/components/parameters/modelKey'
-      responses:
-        '204':
-          description: The key is deleted.
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '409':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -4724,10 +4660,15 @@ paths:
         answers 422 naming what was refused: the connector would hold
         it as invalid. garam keeps only the members a declared object
         has. An organization's new Bot that names no `spec.agent.auth`
-        is placed with `apiKey` (garam-bot ADR 0097 decision 4); one on
-        the default cluster that reaches its model by a key and names no
-        account answers 409 `no_model_route` where the organization
-        holds no model key for the cluster. A Bot naming `spec.plugins`
+        is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot
+        of an organization that reaches its model by a key and names no
+        account answers 409 `no_model_route` where the latest report of
+        the instance carries no model route its harness calls
+        (ADR-0341); one naming in `spec.agent.accounts` a route that
+        report does not carry as a model route, or whose first route
+        does not serve its harness or allow its model, answers 400. A
+        route of another organization's cluster is never in that
+        report. A Bot naming `spec.plugins`
         or `spec.workspaceRestart` on an instance not known to carry
         interface 1 release 0.15.0 answers 409 `plugins_unsupported`.
         Authorized as `iam:bot.place` on the instance, of an instance whose
@@ -9335,16 +9276,6 @@ components:
       x-go-name: KeyID
       schema:
         type: string
-    modelKey:
-      name: modelKey
-      in: path
-      required: true
-      description: A model key's name, a DNS label of at most 63 characters.
-      x-go-name: ModelKeyName
-      schema:
-        type: string
-        maxLength: 63
-        pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
     connection:
       name: connection
       in: path
@@ -12098,69 +12029,76 @@ components:
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
-    ModelKeyLimits:
+    RouteReady:
       type: object
       description: >-
-        What the organization lets its bots use of a model key, which the
-        gateway keeps. Zero is no limit. Never a plan limit.
-      required: [requestsPerMinute, tokensPerDay]
+        A route's `Ready` condition as its cluster reported it
+        (cluster-connection REP-15). Display data, rendered as text.
+      required: [status]
       properties:
-        requestsPerMinute:
-          type: integer
-          format: int64
-          minimum: 0
-        tokensPerDay:
-          type: integer
-          format: int64
-          minimum: 0
-    ModelKeyWrite:
-      type: object
-      description: >-
-        A model key as the organization enters it. `value` is read once,
-        sealed and never answered.
-      required: [cluster, value, provider, allowedModels]
-      properties:
-        cluster:
+        status:
+          type: string
+          enum: ['True', 'False', Unknown]
+          description: >-
+            `True` where the route was taken and its key is there,
+            `False` where it is not, `Unknown` where the cluster has not
+            said.
+        reason:
           type: string
           description: >-
-            The garam-run cluster the key is for; `default` is the
-            default cluster.
-          example: default
-        value:
+            Why, as mvmd names it: `Accepted`, `KeyMissing` where the
+            key the route names is not on the cluster, `Rejected` where
+            the route was refused.
+        message:
           type: string
-          writeOnly: true
-          maxLength: 8192
-          description: The provider's API key.
-        provider:
-          type: string
-          enum: [anthropic, openai]
-        allowedModels:
-          type: array
-          minItems: 1
-          maxItems: 64
-          description: >-
-            The models the key may be used for, each named once. The
-            gateway refuses a request for any other model, and one that
-            names none (mvmd ADR 0111).
-          items:
-            type: string
-            minLength: 1
-            maxLength: 128
-            pattern: '^[!#-\[\]-~]+$'
-        limits:
-          $ref: '#/components/schemas/ModelKeyLimits'
-    ModelKey:
+          description: What the cluster said of it, never a key.
+    ClusterRoute:
       type: object
       description: >-
-        A model key of the organization, without its value, sealed or
-        not (ADR-0307).
-      required: [name, cluster, provider, allowedModels, limits, binding, keyId, createdAt, updatedAt]
+        A route of the cluster, an mvmd `EgressRoute`, by name: never
+        its key or where the key is kept (cluster-connection REP-15).
+        Display data.
+      required: [name, hosts, ready]
       properties:
         name:
           type: string
-          description: The key's name, which a Bot's `agent.accounts` names.
-        cluster:
+        hosts:
+          type: array
+          items:
+            type: string
+        llm:
+          type: object
+          description: The model API it reaches, absent for a route that is not one.
+          required: [provider, allowedModels]
+          properties:
+            provider:
+              type: string
+              enum: [anthropic, openai]
+            allowedModels:
+              type: array
+              items:
+                type: string
+        ready:
+          $ref: '#/components/schemas/RouteReady'
+    ModelRoute:
+      type: object
+      description: >-
+        A model route of one of the organization's instances, as the
+        instance's latest report carries it (ADR-0341). Display data.
+      required: [name, instanceGrn, instanceName, hosts, provider, allowedModels, ready]
+      properties:
+        name:
           type: string
+          description: The route's name, which a Bot's `agent.accounts` names.
+        instanceGrn:
+          type: string
+          description: The instance whose cluster holds the route.
+        instanceName:
+          type: string
+        hosts:
+          type: array
+          items:
+            type: string
         provider:
           type: string
           enum: [anthropic, openai]
@@ -12168,30 +12106,16 @@ components:
           type: array
           items:
             type: string
-        limits:
-          $ref: '#/components/schemas/ModelKeyLimits'
-        binding:
-          type: string
-          description: >-
-            The name of the sealed secret in the cluster, and of the LLM
-            gateway's path `/llm/<binding>/`.
-        keyId:
-          type: string
-          description: The ID of the gateway key the value is sealed to.
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-    ModelKeyList:
+        ready:
+          $ref: '#/components/schemas/RouteReady'
+    ModelRouteList:
       type: object
-      required: [keys]
+      required: [routes]
       properties:
-        keys:
+        routes:
           type: array
           items:
-            $ref: '#/components/schemas/ModelKey'
+            $ref: '#/components/schemas/ModelRoute'
     PluginCatalog:
       type: object
       required: [plugins]
@@ -12881,6 +12805,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ReportedObject'
+        routes:
+          type: array
+          description: >-
+            The cluster's routes (cluster-connection REP-15), absent
+            where the connector may not list them, empty where the
+            cluster has none.
+          items:
+            $ref: '#/components/schemas/ClusterRoute'
     ReportConnector:
       type: object
       required: [version, mode, namespaces]
@@ -13215,10 +13147,10 @@ components:
             refuses issuing one where this garam has no token endpoint
             configured.
             Bots: `no_model_route`, on the 409 that refuses making a bot
-            on the default cluster that reaches its model by a key and
-            names none, for an organization that holds no model key for
-            the cluster: a screen says to register a model route and its
-            key on the cluster first. `plugins_unsupported`, on the 409
+            that reaches its model by a key and names no route, on an
+            instance whose latest report carries no model route its
+            harness calls: a screen says to register a model route and
+            its key on the cluster first. `plugins_unsupported`, on the 409
             that refuses writing a bot's plugins or a restart of its
             workspaces where its place is not known to carry interface 1
             release 0.15.0 (`BotPlugins.pluginsSupported`).

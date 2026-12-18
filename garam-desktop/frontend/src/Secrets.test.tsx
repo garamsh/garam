@@ -692,13 +692,25 @@ const ORG_KEYS: OrgKeys[] = [
         provider: "anthropic",
         cluster: "seoul-1",
         allowedModels: ["claude-sonnet-5-5"],
+        ready: "True",
+        reason: "Accepted",
+        message: "",
+      },
+      {
+        name: "gpt-team",
+        provider: "openai",
+        cluster: "seoul-1",
+        allowedModels: ["gpt-5"],
+        ready: "False",
+        reason: "KeyMissing",
+        message: "no Secret openai-key",
       },
     ],
   },
   { org: "beta", orgName: "Beta", keys: null, failure: "unreachable" },
 ];
 
-test("lists each organization's keys by name, and takes no value", async () => {
+test("lists each organization's keys by name with why one cannot be used, and takes no value", async () => {
   render(
     <Secrets
       core={{
@@ -715,6 +727,7 @@ test("lists each organization's keys by name, and takes no value", async () => {
   const acme = within(section).getByRole("list", { name: "Acme’s keys" });
   expect([...acme.children].map((key) => key.textContent)).toEqual([
     "claude-teamanthropic on seoul-1",
+    "gpt-teamopenai on seoul-1The cluster holds no key for it: no Secret openai-key",
   ]);
   expect(within(section).getByRole("alert").textContent).toContain(
     "unreachable",

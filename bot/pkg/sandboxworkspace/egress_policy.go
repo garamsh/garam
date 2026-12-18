@@ -1,0 +1,108 @@
+package sandboxworkspace
+
+import (
+	"context"
+	"fmt"
+
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/dynamic"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+)
+
+// egressPolicies is mvmd's EgressPolicy (mvmd.garam.sh/v1alpha1, mvmd ADR 0173 and 0175): the routes a
+// workspace's Pod may use, by name, which the node agent of its node gives the egress gateway.
+var egressPolicies = schema.GroupVersionResource{Group: "mvmd.garam.sh", Version: "v1alpha1", Resource: "egresspolicies"}
+
+// annotationEgressPolicy is the Pod annotation that names the EgressPolicy of the Pod's namespace its
+// workspace leaves by (mvmd's workspaceapi.AnnotationEgressPolicy).
+const annotationEgressPolicy = "mvmd.garam.sh/egress-policy"
+
+// routePlaceholder is what a workspace sends in place of route's credential, which the egress gateway
+// replaces with the route's key: mvmd's workspaceapi.RoutePlaceholder at mvmd commit
+// 2e7abdb4a74397057ef7a7decb37340b7a9c8e35.
+func routePlaceholder(route string) string { return "{mvmd-route:" + route + "}" }
+
+// checkBindings refuses a binding under any placeholder but its route's, as GATE-2 has an implementation
+// whose gateway answers a secret at a placeholder of its own do (release 0.17.0): a Sandbox binds the
+// cluster's EgressRoutes by name alone, and the gateway puts a route's key in place of that route's
+// placeholder and of nothing else (mvmd ADR 0175).
+func checkBindings(spec v1alpha1.Spec) error {
+	for _, b := range spec.SecretBindings {
+		if b.Placeholder != routePlaceholder(b.Secret) {
+			return fmt.Errorf("%w: a binding of %s (GATE-2) names a placeholder other than the route's own",
+				v1alpha1.ErrInvalid, b.Secret)
+		}
+	}
+
+	return nil
+}
+
+// boundRoutes are the routes spec's bindings bind, in their order.
+func boundRoutes(spec v1alpha1.Spec) []string {
+	routes := make([]string, 0, len(spec.SecretBindings))
+	for _, b := range spec.SecretBindings {
+		routes = append(routes, b.Secret)
+	}
+
+	return routes
+}
+
+func (p *Provider) policies() dynamic.ResourceInterface {
+	return p.dynamic.Resource(egressPolicies).Namespace(p.cfg.Namespace)
+}
+
+// putPolicy makes the EgressPolicy of sandbox's name name routes, owned by the Sandbox so that deleting
+// the Sandbox deletes it, and deletes it where routes is empty.
+func (p *Provider) putPolicy(ctx context.Context, sandbox *unstructured.Unstructured, routes []string) error {
+	name := sandbox.GetName()
+	held, err := p.policies().Get(ctx, name, metav1.GetOptions{})
+	switch {
+	case apierrors.IsNotFound(err) && len(routes) == 0:
+		return nil
+	case apierrors.IsNotFound(err):
+		policy := &unstructured.Unstructured{Object: map[string]any{
+			"apiVersion": egressPolicies.GroupVersion().String(),
+			"kind":       "EgressPolicy",
+			"spec":       map[string]any{"routes": anySlice(routes)},
+		}}
+		policy.SetName(name)
+		policy.SetNamespace(p.cfg.Namespace)
+		policy.SetOwnerReferences([]metav1.OwnerReference{{
+			APIVersion: sandboxes.GroupVersion().String(), Kind: "Sandbox", Name: name, UID: sandbox.GetUID(),
+		}})
+		if _, err := p.policies().Create(ctx, policy, metav1.CreateOptions{}); err != nil {
+			return fmt.Errorf("create the egress policy of %s: %w", name, err)
+		}
+
+		return nil
+	case err != nil:
+		return fmt.Errorf("get the egress policy of %s: %w", name, err)
+	case len(routes) == 0:
+		if err := p.policies().Delete(ctx, name, metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
+			return fmt.Errorf("delete the egress policy of %s: %w", name, err)
+		}
+
+		return nil
+	}
+	if err := unstructured.SetNestedSlice(held.Object, anySlice(routes), "spec", "routes"); err != nil {
+		return fmt.Errorf("set the routes of the egress policy of %s: %w", name, err)
+	}
+	if _, err := p.policies().Update(ctx, held, metav1.UpdateOptions{}); err != nil {
+		return fmt.Errorf("update the egress policy of %s: %w", name, err)
+	}
+
+	return nil
+}
+
+func anySlice(values []string) []any {
+	out := make([]any, 0, len(values))
+	for _, v := range values {
+		out = append(out, v)
+	}
+
+	return out
+}

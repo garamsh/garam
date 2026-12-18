@@ -60,7 +60,8 @@ type fakePod struct {
 func newFakeCluster(t *testing.T) *fakeCluster {
 	t.Helper()
 	f := &fakeCluster{claims: map[string]map[string][]byte{}, pods: map[string]*fakePod{}}
-	f.dynamic = dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{sandboxes: "SandboxList"})
+	f.dynamic = dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{
+		sandboxes: "SandboxList", egressPolicies: "EgressPolicyList"})
 	f.dynamic.PrependReactor("*", "sandboxes", f.react)
 
 	return f

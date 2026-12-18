@@ -43,7 +43,8 @@ func botSpec(name string) map[string]any {
 		"metadata": map[string]any{"namespace": botsNS, "name": name},
 		"spec": map[string]any{
 			"persona": map[string]any{"role": "End-to-end tester"},
-			"agent":   map[string]any{"harness": harness},
+			// It reaches its model through the stub issuer's route, a paid key (interface 1 ACCT-2).
+			"agent": map[string]any{"harness": harness, "paidKeys": true},
 		},
 	}
 }

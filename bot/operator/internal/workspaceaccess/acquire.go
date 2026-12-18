@@ -68,6 +68,11 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 		return fmt.Errorf("read the %s provider's capabilities: %w", t.provider, err)
 	}
 	spec := specOf(image, t.class, t.place)
+	if caps.SecretBindings && t.place.Model != nil {
+		if spec.SecretBindings, _, err = modelRoutes(ctx, t.place.Model, c.declared); err != nil {
+			return fmt.Errorf("read the %s place's model routes: %w", t.provider, err)
+		}
+	}
 	if caps.Labels {
 		spec.Labels = labelsOf(s.cfg.Release, c.bot, c.declared.UID, c.attachment)
 	}
@@ -118,11 +123,21 @@ func (s *service) read(w http.ResponseWriter, r *http.Request, c caller) error {
 }
 
 // writeWorkspace answers ws as interface 7's Workspace, with Retry-After while it is pending (WS-3), the
-// egress gateway's listener as the place's model, and the tool proxy's trust where a tool is answered
-// (TRUST-1). Until the place holds a view of the Bot's tools it answers
-// none, but waits, so a client that reads it once does not run without them.
+// egress gateway's listener as the place's model, at the path of the Bot's model route where the place
+// takes one now, and the tool proxy's trust where a tool is answered (TRUST-1). Until the place holds a
+// view of the Bot's tools it answers none, but waits, so a client that reads it once does not run
+// without them.
 func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c caller, t target, ws workspace.Workspace) error {
 	model := access.Model{BaseURL: t.place.ModelURL}
+	if t.place.Model != nil {
+		_, route, err := modelRoutes(r.Context(), t.place.Model, c.declared)
+		if err != nil {
+			return fmt.Errorf("read the %s place's model routes: %w", t.provider, err)
+		}
+		if route != "" {
+			model.BaseURL = routeURL(t.place.ModelURL, route)
+		}
+	}
 	held, err := s.toolsOf(r.Context(), c, t)
 	if err != nil {
 		return err // with ErrToolsNotKnown, 503 waiting_for_gateway with Retry-After, as TOK-1 answers it
@@ -154,6 +169,12 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 		Attachment: c.attachment, Phase: knownPhase(ws.Status.Phase), Reason: ws.Status.Reason, Model: model, Tools: tools,
 	})
 	return nil
+}
+
+// routeURL is the egress gateway's LLM listener's path for route, below listener: the one path at which
+// the gateway puts the route's key in (mvmd ADR 0175 item 4).
+func routeURL(listener, route string) string {
+	return strings.TrimRight(listener, "/") + "/llm/" + route + "/"
 }
 
 // knownPhase is phase where interface 3 names it, and unknown where it does not: a provider of a later

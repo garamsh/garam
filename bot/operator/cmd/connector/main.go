@@ -13,7 +13,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"log/slog"
 	"net"
 	"net/http"
@@ -23,6 +22,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 
 	"golang.org/x/sync/errgroup"
 
@@ -190,7 +191,8 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		bots: workspacekube.Bots{
 			Reader: objects.Reader(), Claims: objects, Release: o.releaseNamespace + "/" + o.releaseName,
 		},
-		liveBots: liveBots, pluginStatus: pluginStatus, service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
+		liveBots: liveBots, pluginStatus: pluginStatus, routes: objects,
+		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
 		log: log,
 	}
 	workspaces, err := workspaceAccess(ctx, o.workspaces, env)

@@ -41,6 +41,9 @@ type report struct {
 	// how many were dropped since the last one. The degraded form keeps them.
 	Usage        []connection.UsageEvent `json:"usage,omitempty"`
 	UsageDropped int                     `json:"usageDropped,omitempty"`
+	// Routes is REP-15's: every route of the cluster, absent where the pass could not list them and
+	// empty where the cluster has none. The degraded form keeps it.
+	Routes []connection.Route `json:"routes,omitzero"`
 }
 
 // Usage hands the reports the egress gateway's events the connector took (REP-14).
@@ -263,6 +266,7 @@ func (s *service) reportOf(status Status) report {
 		Objects:      make([]reportedObject, 0, len(status.Objects)),
 	}
 	out.Connector.TrustPolicyAccess, out.Connector.TrustPolicy = status.TrustPolicyAccess, status.TrustPolicy
+	out.Routes = status.Routes
 	if status.DefinitionsRelease != "" {
 		out.Connector.Definitions = &reportDefinitions{Release: status.DefinitionsRelease}
 	}

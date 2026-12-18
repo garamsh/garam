@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
 	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
@@ -28,6 +29,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/operator/internal/egressroute"
 )
 
 // FieldManager is the one field manager every write is made under (ADR 0089 decision 2).
@@ -211,6 +213,12 @@ func (o *Objects) WriteTrustPolicy(ctx context.Context, spec connection.TrustPol
 		return fmt.Errorf("update the TrustPolicy %s: %w", trustPolicyName, err)
 	}
 	return nil
+}
+
+// Routes reads the cluster's EgressRoutes from the API server: they are cluster-scoped, and the cache
+// holds the watched namespaces alone (REP-15).
+func (o *Objects) Routes(ctx context.Context) ([]connection.Route, error) {
+	return egressroute.List(ctx, o.direct)
 }
 
 // trustPolicySpec reads a TrustPolicy's spec as the protocol carries it; a member the protocol does not

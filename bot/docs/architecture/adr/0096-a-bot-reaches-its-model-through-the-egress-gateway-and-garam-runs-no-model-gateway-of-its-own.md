@@ -1,6 +1,6 @@
 # ADR 0096: A bot reaches its model through the egress gateway, and garam runs no model gateway of its own
 
-> Status: accepted; in progress (garam#2993)
+> Status: accepted; in progress (garam#2993); decision 3's binding of a route by name built by garam-bot-operator ADR 0120 (garam#2715)
 > Date: 2026-12-17
 
 Decided by sauce on 2026-12-16 for garam#2993: an organization's API keys and model routes are registered in the organization's cluster alone, and garam knows their names only. The egress gateway is garamsh/sluice, which owns the way out and putting an API key into a request, and knows none of its callers (garam discussion #10 §1). This record replaces interface 5 of ADR 0044 (the place's model gateway), and the gateway parts of garam ADR-0190, ADR-0195 and ADR-0312. ADR 0092 and garam ADR-0314 bind a model key as the egress gateway's control API takes it, as below.

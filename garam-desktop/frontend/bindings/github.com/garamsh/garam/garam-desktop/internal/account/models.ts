@@ -334,16 +334,30 @@ export interface Org {
 }
 
 /**
- * OrgKey is an organization's API key as the desktop shows it: its name,
- * its provider, the cluster it is registered on and the models it
- * allows. It holds no value, and no route of the desktop takes one: an
- * organization registers its keys on its own cluster (ADR-0324).
+ * OrgKey is an organization's model route as the desktop shows it: its
+ * name, its provider, the cluster that holds it, the models it allows
+ * and whether the cluster has its key. The route and its key are
+ * registered on the organization's own cluster, so it holds no value,
+ * and no route of the desktop takes one (ADR-0324, ADR-0341).
  */
 export interface OrgKey {
     "name": string;
     "provider": string;
     "cluster": string;
     "allowedModels": string[] | null;
+
+    /**
+     * Ready is True where the cluster took the route and holds its key,
+     * False where it does not, and Unknown where it has not said.
+     */
+    "ready": string;
+
+    /**
+     * Reason is mvmd's word for the state, KeyMissing or Rejected where
+     * the route cannot be used, and Message what the cluster said of it.
+     */
+    "reason": string;
+    "message": string;
 }
 
 /**

@@ -36,6 +36,9 @@ type Report struct {
 	Usage []connection.UsageEvent `json:"usage,omitempty"`
 	// UsageDropped is the events the client dropped since the last report accepted (REP-14).
 	UsageDropped *int `json:"usageDropped,omitempty"`
+	// Routes is REP-15's routes of the cluster, kept with the report: nil where the client sent none,
+	// empty where its cluster has none.
+	Routes []connection.Route `json:"routes,omitzero"`
 }
 
 // ReportConnector is a report's connector member.
@@ -103,6 +106,9 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) error {
 	}
 	usage, err := connection.CheckUsage(report.Usage)
 	if err != nil {
+		return refuse(http.StatusBadRequest, codeInvalidRequest, "%v", err)
+	}
+	if err := connection.CheckRoutes(report.Routes); err != nil {
 		return refuse(http.StatusBadRequest, codeInvalidRequest, "%v", err)
 	}
 	report.Usage = nil

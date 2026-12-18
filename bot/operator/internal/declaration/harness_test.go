@@ -293,6 +293,9 @@ type memObjects struct {
 	// releasesErr its error.
 	releases    map[string]string
 	releasesErr error
+	// routes are the cluster's routes Routes answers, and routesErr its error.
+	routes    []connection.Route
+	routesErr error
 	// trustPolicy is the cluster's TrustPolicy, nil where it holds none, and trustPolicyWrites the specs
 	// WriteTrustPolicy was given, in order.
 	trustPolicy       *connection.TrustPolicySpec
@@ -339,6 +342,21 @@ func (m *memObjects) writtenTrustPolicies() []connection.TrustPolicySpec {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.Clone(m.trustPolicyWrites)
+}
+
+func (m *memObjects) Routes(context.Context) ([]connection.Route, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.routes), m.routesErr
+}
+
+// setRoutes has the cluster hold routes, or answer err when they are listed, from now on, and signals
+// Changed so a pass reads them.
+func (m *memObjects) setRoutes(routes []connection.Route, err error) {
+	m.mu.Lock()
+	m.routes, m.routesErr = routes, err
+	m.mu.Unlock()
+	m.signal()
 }
 
 func (m *memObjects) DefinitionReleases(context.Context) (map[string]string, error) {

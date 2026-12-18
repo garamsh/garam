@@ -17,6 +17,8 @@ import (
 
 	"golang.org/x/sync/errgroup"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+
+	"github.com/garamsh/garam/bot/operator/internal/egressroute"
 )
 
 // resync is how often every held declaration is applied again with no change to wake it, so drift in
@@ -261,6 +263,7 @@ func (s *service) pass(ctx context.Context) error {
 	}
 	release := s.definitionsRelease(ctx)
 	trustPolicy := s.trustPolicyOf(ctx)
+	routes := s.routesOf(ctx)
 	decided := decide(s.cfg.Record, s.cfg.ReportOnly, s.watched, held, tombstones, seen)
 	var failed []error
 	for _, w := range decided.writes {
@@ -280,7 +283,7 @@ func (s *service) pass(ctx context.Context) error {
 	s.status = &Status{ObservedAt: observed, ReportOnly: s.cfg.ReportOnly, Namespaces: decided.claimed,
 		ClaimedElsewhere: decided.elsewhere, Declarations: results, Orphans: decided.orphans,
 		Objects: decided.objects, DefinitionsRelease: release, TrustPolicyAccess: s.cfg.TrustPolicyAccess,
-		TrustPolicy: trustPolicy}
+		TrustPolicy: trustPolicy, Routes: routes}
 	s.mu.Unlock()
 	s.passed()
 	return errors.Join(failed...)
@@ -388,6 +391,21 @@ func (s *service) trustPolicyOf(ctx context.Context) *connection.TrustPolicySpec
 		return nil
 	}
 	return &current
+}
+
+// routesOf reads the cluster's routes for the report (REP-15). A cluster whose routes the connector may
+// not list is reported with none named, quietly, since a chart may leave the right out; any other failure
+// is logged, and the next pass reads them again.
+func (s *service) routesOf(ctx context.Context) []connection.Route {
+	routes, err := s.cfg.Objects.Routes(ctx)
+	switch {
+	case errors.Is(err, egressroute.ErrUnreadable):
+		return nil
+	case err != nil:
+		s.cfg.Log.Warn("the cluster's EgressRoutes could not be read; the report names none", "error", err)
+		return nil
+	}
+	return routes
 }
 
 // sameTrustPolicy is whether a and b trust the same signers and require the same, as their JSON says: an

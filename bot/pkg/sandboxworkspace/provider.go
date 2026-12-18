@@ -100,11 +100,12 @@ func newProvider(cfg Config, dyn dynamic.Interface, guest podguest.Guest) *Provi
 }
 
 // Capabilities reports what a Sandbox gives through the standard API alone (bot ADR 0095 item 3):
-// stdin and the file helper's bounded read through the Pod's exec, and labels on the Sandbox. Egress,
-// gateway hosts, secret bindings and snapshots wait for the schemas of mvmd's EgressPolicy and
-// SandboxSnapshot, and a data volume is not grown, since a Sandbox's claim template is immutable.
+// stdin and the file helper's bounded read through the Pod's exec, and labels on the Sandbox; and the
+// bindings of the cluster's routes, which its EgressPolicy names (operator ADR 0120). Egress rules and
+// gateway hosts are not given, snapshots wait for the schema of mvmd's SandboxSnapshot, and a data
+// volume is not grown, since a Sandbox's claim template is immutable.
 func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
-	return v1alpha1.Capabilities{Stdin: true, Labels: true, BoundedRead: true}, nil
+	return v1alpha1.Capabilities{Stdin: true, Labels: true, BoundedRead: true, SecretBindings: true}, nil
 }
 
 // Snapshot is refused: this provider offers no snapshot (SNAP-3).

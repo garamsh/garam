@@ -4,6 +4,7 @@ import { useState } from "react";
 import { SecretKind, type Secret } from "./hub";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";
+import { WorkspaceKind } from "./workspaceKind";
 
 // Where a secret's or a login's value lives, from how well it is kept.
 export type Place = "outside" | "inside" | "pc";
@@ -16,10 +17,24 @@ export type Place = "outside" | "inside" | "pc";
 export const placeOf = (kind: Secret["kind"]): Place | undefined =>
   kind === SecretKind.KindOther ? undefined : "outside";
 
-// The place of a bot's Claude login. It is signed in inside the bot on
-// mvmd, and a PC's own folder otherwise.
-export const loginPlaceOf = (onMvmd: boolean | undefined): Place | undefined =>
-  onMvmd === undefined ? undefined : onMvmd ? "inside" : "pc";
+// The place of a bot's Claude login (bot ADR 0077): an mvmd microVM
+// bot and a container bot sign in inside their own workspace, where
+// neither the daemon nor the PC reads the token; a host-sandbox bot
+// signs in on this PC as it is, where the bot's code can read the
+// account folder. Unknown until the kind is known.
+export const loginPlaceOf = (
+  kind: WorkspaceKind | undefined,
+): Place | undefined => {
+  switch (kind) {
+    case WorkspaceKind.KindMvmd:
+    case WorkspaceKind.KindContainer:
+      return "inside";
+    case WorkspaceKind.KindHostSandbox:
+      return "pc";
+    default:
+      return undefined;
+  }
+};
 
 const LABELS: Record<Place, Word> = {
   outside: "place.outside",

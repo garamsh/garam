@@ -221,7 +221,8 @@ export const en = {
   "permissions.draft": "Draft",
   "computers.failed": "Couldn’t read the computers: {reason}",
   "computers.clusters": "Clusters",
-  "computers.noClusters": "No cluster is registered in the organization.",
+  "computers.noClusters":
+    "No cluster is registered in the organization, so its bots have nowhere to run. Register one on the organization's Places page in garam's web console.",
   "computers.controlled": "Control address set",
   "computers.notControlled": "No control address",
   "computers.registered": "Registered {date}",

@@ -40,8 +40,13 @@ garam-server's `clusters.md`.
   An organization's bots run on a cluster it registered and operates, or
   on a desktop connected to it, and a personal bot runs on its owner's
   PC alone, so no person registers a cluster or holds an instance. The
-  code still holds the default cluster (off where a deployment
-  configures none, #2996), which the bullets below describe as built.
+  code still holds the default cluster, which the bullets below
+  describe as built; it is off unless garam-server's deployment turns
+  it on (`GARAM_DEFAULT_CLUSTER`, #2996), and off, no organization gets
+  a default instance and no list or placement offers one made before.
+  An administrator registers a cluster as
+  [guides/organization-cluster.md](../guides/organization-cluster.md)
+  states.
 - **No plan and no limit counted in bot run time**
   ([ADR-0326](./adr/0326-garam-has-no-plan-or-limit-counted-in-bot-run-time.md)).
   The default cluster sets no plan, cap of concurrent bots or machine
@@ -71,7 +76,12 @@ garam-server's `clusters.md`.
   it. It is refused an hour after it was minted (REG-5), and it is
   spent when it is presented, however the registration fares (REG-3):
   it is spent before the key is read. A record deleted between the
-  spend and the bind is refused as an unknown token is.
+  spend and the bind is refused as an unknown token is. The answer
+  carries where the connector reaches garam, `connection`: the machine
+  listener's URL, the machine origin and the root its certificate
+  chains to, which a cluster's chart is given beside the token. It is
+  absent where the deployment configures no machine listener for the
+  browser API to name (#2996).
 - **Registration is throttled per source address before the token is
   read** (REG-8): `GARAM_INSTANCE_REGISTRATION_LIMIT` a minute, ten
   unless set, past which a request is answered 429 and spends

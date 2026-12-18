@@ -12,6 +12,13 @@ Two indexes carry the file lists; this page does not repeat them.
   responsibility documents describing how the system is shaped now, the
   ADRs behind them, and the rules both follow.
 
+## Guides
+
+How a person sets something up, step by step.
+
+- [guides/organization-cluster.md](./guides/organization-cluster.md) —
+  register an organization's cluster with garam and connect it.
+
 ## Plans
 
 Active work, milestones, and current state.

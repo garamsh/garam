@@ -5410,6 +5410,23 @@ export interface components {
             registrationToken: string;
             /** Format: date-time */
             expiresAt: string;
+            connection?: components["schemas"]["InstanceConnection"];
+        };
+        /** @description Where the instance's connector reaches garam, as the deployment configures its machine listener: what a cluster's `garam-connector` chart is given beside the token (`connector.garamURL` and `connector.garamMachine.url` are `url`, `connector.garamMachine.origin` is `machineOrigin`, and the ConfigMap `connector.garamRoot` names holds `rootCertificate`). Absent where the deployment configures no machine listener for this API to name (#2996). */
+        InstanceConnection: {
+            /**
+             * Format: uri
+             * @description The machine listener's base URL, with no trailing slash: the cluster-connection routes are under it, and a bot's mailbox is long-polled there.
+             * @example https://machine.garam.example
+             */
+            url: string;
+            /**
+             * @description The machine origin every proof and message signature names, `https://<lowercase host>[:<port>]` with no path.
+             * @example https://machine.garam.example
+             */
+            machineOrigin: string;
+            /** @description The PEM root the machine listener's certificate chains to, which the connector and every bot pin (ADR-0199). It may hold the old and the new root across a renewal. */
+            rootCertificate: string;
         };
         InstanceKeyList: {
             keys: components["schemas"]["InstanceKey"][];

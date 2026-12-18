@@ -26,8 +26,8 @@ const brokerSender = `--set-json=connector.tokenBroker.senders=` +
 	`[{"namespace":"mvmd-gateway","serviceAccount":"sluice","cidr":"10.0.0.0/16"}]`
 
 // With connector.tokenBroker.senders the connector serves the token broker: it is told the senders and
-// the audience, given the one cluster right of creating a TokenReview, admits each sender on the bot token
-// port, and the chart renders the gateway's --token-broker value beside the Service it names. Without
+// the audience, given the one cluster right of creating a TokenReview beside the definitions read, admits
+// each sender on the bot token port, and the chart renders the gateway's --token-broker value beside the Service it names. Without
 // senders it renders none of them.
 func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 	objects := render(t, brokerValues...)
@@ -43,7 +43,7 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 	}
 
 	name := releaseName + "-connector-token-review"
-	if found := forbidden(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
+	if found := beyondDefinitionsRead(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
 		t.Fatalf("the cluster rights rendered = %q, want the connector's TokenReview ClusterRole and its binding", found)
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
@@ -86,7 +86,7 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 
 	// Control: without senders the chart renders no broker, no right and no inbound path for one.
 	without := render(t, sandboxWorkspaceValues...)
-	if found := forbidden(without); len(found) > 0 {
+	if found := beyondDefinitionsRead(without); len(found) > 0 {
 		t.Errorf("without senders the chart renders %q, want no cluster right", found)
 	}
 	for _, object := range without {

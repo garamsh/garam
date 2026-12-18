@@ -291,14 +291,14 @@ func hasSecret(objects []unstructured.Unstructured, name string) bool {
 	})
 }
 
-// With connector.readDefinitions the connector reads the declared kinds' definitions by name, and nothing
-// else: the one cluster right is get on those four CustomResourceDefinitions, bound to the connector's
-// ServiceAccount alone (operator ADR 0115). Off, the default, or with garam off, the chart renders none.
-func TestChart_GrantsTheConnectorTheDefinitionsReadAloneWhereReadDefinitionsIsOn(t *testing.T) {
-	const on = "--set=connector.readDefinitions=true"
-	objects := render(t, on)
+// By default, with garam on, the connector reads the declared kinds' definitions by name, and nothing
+// else: the one cluster right a default render holds is get on those four CustomResourceDefinitions, bound
+// to the connector's ServiceAccount alone (operator ADR 0115, ADR 0121). connector.readDefinitions=false,
+// garam off or the connector off renders none.
+func TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault(t *testing.T) {
+	objects := render(t)
 	name := releaseName + "-connector-definitions"
-	if found := forbidden(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
+	if found := forbidden(objects); !slices.Equal(found, definitionsRead) {
 		t.Fatalf("the cluster rights rendered = %q, want the connector's definitions ClusterRole and its binding", found)
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
@@ -317,19 +317,26 @@ func TestChart_GrantsTheConnectorTheDefinitionsReadAloneWhereReadDefinitionsIsOn
 		t.Errorf("the ClusterRoleBinding binds %s to %+v, want %s to the connector's ServiceAccount alone",
 			binding.RoleRef.Name, binding.Subjects, name)
 	}
-	if found := forbidden(render(t, append(slices.Clone(garamOffValues), on)...)); len(found) > 0 {
-		t.Errorf("with garam off the chart renders %q, want no cluster right", found)
+	for without, args := range map[string][]string{
+		"connector.readDefinitions=false": {"--set=connector.readDefinitions=false"},
+		"garam off":                       garamOffValues,
+		"the connector off":               {"--set=connector.enabled=false"},
+	} {
+		if found := forbidden(render(t, args...)); len(found) > 0 {
+			t.Errorf("with %s the chart renders %q, want no cluster right", without, found)
+		}
 	}
 }
 
-// With connector.readRoutes the connector reads the cluster's EgressRoutes and nothing else: the one
-// cluster right is get, list and watch on egressroutes, bound to the connector's ServiceAccount alone, and
-// no right on a Secret (operator ADR 0120). Off, the default, or with garam off, the chart renders none.
+// With connector.readRoutes the connector reads the cluster's EgressRoutes and nothing else: beside the
+// definitions read, the one cluster right is get, list and watch on egressroutes, bound to the connector's
+// ServiceAccount alone, and no right on a Secret (operator ADR 0120). Off, the default, or with garam off,
+// the chart renders none.
 func TestChart_GrantsTheConnectorTheRoutesReadAloneWhereReadRoutesIsOn(t *testing.T) {
 	const on = "--set=connector.readRoutes=true"
 	objects := render(t, on)
 	name := releaseName + "-connector-routes"
-	if found := forbidden(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
+	if found := beyondDefinitionsRead(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
 		t.Fatalf("the cluster rights rendered = %q, want the connector's routes ClusterRole and its binding", found)
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
@@ -350,11 +357,12 @@ func TestChart_GrantsTheConnectorTheRoutesReadAloneWhereReadRoutesIsOn(t *testin
 	}
 }
 
-// connector.trustPolicy.access gives the connector its right on the cluster's TrustPolicy and no other:
-// none, the default, renders no cluster right; read renders get, list and watch on trustpolicies; write
-// adds create and update; each bound to the connector's ServiceAccount alone, and the connector told the
-// access it holds, which it reports (operator ADR 0116, cluster-connection REP-13). With garam off the
-// chart renders none, and it refuses an access it does not name.
+// connector.trustPolicy.access gives the connector its right on the cluster's TrustPolicy and no other
+// beside the definitions read: none, the default, renders no cluster right; read renders get, list and
+// watch on trustpolicies; write adds create and update; each bound to the connector's ServiceAccount
+// alone, and the connector told the access it holds, which it reports (operator ADR 0116,
+// cluster-connection REP-13). With garam off the chart renders none, and it refuses an access it does
+// not name.
 func TestChart_GrantsTheConnectorTheTrustPolicyRightItsAccessNames(t *testing.T) {
 	name := releaseName + "-connector-trust-policy"
 	for access, verbs := range map[string][]string{
@@ -369,7 +377,7 @@ func TestChart_GrantsTheConnectorTheTrustPolicyRightItsAccessNames(t *testing.T)
 				"--trust-policy-access="+access) {
 				t.Errorf("the connector's arguments = %q, want --trust-policy-access=%s", args, access)
 			}
-			found := forbidden(objects)
+			found := beyondDefinitionsRead(objects)
 			if verbs == nil {
 				if len(found) > 0 {
 					t.Errorf("with access none the chart renders %q, want no cluster right", found)

@@ -92,7 +92,8 @@ subjects:
 {{- if and .Values.connector.readDefinitions (include "garam-connector.garamOn" .) }}
 ---
 # The connector's read of the declared kinds' definitions, by name, whose release it reports to garam
-# (operator ADR 0115, cluster-connection REP-12): get, nothing listed or written and no other object.
+# (operator ADR 0115, on by default by ADR 0121, cluster-connection REP-12): get, nothing listed or
+# written and no other object.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

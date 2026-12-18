@@ -1,0 +1,128 @@
+//go:build chart
+
+package chart
+
+import (
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
+)
+
+// brokerValues serve the token broker to mvmd's egress gateway, on the host's network of the nodes'
+// CIDR, beside the agent-sandbox place (garam root ADR-0344).
+var brokerValues = append(slices.Clone(sandboxWorkspaceValues),
+	`--set-json=connector.tokenBroker.senders=[{"namespace":"mvmd-gateway","serviceAccount":"sluice","cidr":"10.0.0.0/16"}]`)
+
+// With connector.tokenBroker.senders the connector serves the token broker: it is told the senders and
+// the audience, given the one cluster right of creating a TokenReview, admits each sender on the bot token
+// port, and the chart renders the gateway's --token-broker value beside the Service it names. Without
+// senders it renders none of them.
+func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
+	objects := render(t, brokerValues...)
+
+	connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
+	args := connector.Spec.Template.Spec.Containers[0].Args
+	for _, want := range []string{"--token-broker-senders=mvmd-gateway/sluice", "--token-broker-audience=garam-token-broker"} {
+		if !slices.Contains(args, want) {
+			t.Errorf("the connector's arguments = %q, want %s", args, want)
+		}
+	}
+
+	name := releaseName + "-connector-token-review"
+	if found := forbidden(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
+		t.Fatalf("the cluster rights rendered = %q, want the connector's TokenReview ClusterRole and its binding", found)
+	}
+	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
+	want := []rbacv1.PolicyRule{{APIGroups: []string{"authentication.k8s.io"}, Resources: []string{"tokenreviews"}, Verbs: []string{"create"}}}
+	if !reflect.DeepEqual(role.Rules, want) {
+		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
+	}
+	binding := named[rbacv1.ClusterRoleBinding](t, objects, "ClusterRoleBinding", "", name)
+	if binding.RoleRef.Name != name || len(binding.Subjects) != 1 ||
+		binding.Subjects[0].Name != releaseName+"-connector" || binding.Subjects[0].Namespace != releaseNamespace {
+		t.Errorf("the ClusterRoleBinding binds %s to %+v, want %s to the connector's ServiceAccount alone",
+			binding.RoleRef.Name, binding.Subjects, name)
+	}
+
+	policy := named[networkingv1.NetworkPolicy](t, objects, "NetworkPolicy", releaseNamespace, releaseName+"-connector")
+	admitted := false
+	for _, rule := range policy.Spec.Ingress {
+		if len(rule.From) == 1 && rule.From[0].IPBlock != nil && rule.From[0].IPBlock.CIDR == "10.0.0.0/16" {
+			admitted = len(rule.Ports) == 1 && rule.Ports[0].Port.IntValue() == 8443
+		}
+	}
+	if !admitted {
+		t.Errorf("the connector's ingress = %+v, want the sender's CIDR on the bot token port alone", policy.Spec.Ingress)
+	}
+
+	service := named[corev1.Service](t, objects, "Service", releaseNamespace, "garam-connector")
+	if service.Spec.Type != corev1.ServiceTypeClusterIP || len(service.Spec.Ports) != 1 || service.Spec.Ports[0].Port != 8443 {
+		t.Errorf("the connector's Service = %+v, want a ClusterIP on the bot token port", service.Spec)
+	}
+	broker := named[corev1.ConfigMap](t, objects, "ConfigMap", releaseNamespace, releaseName+"-token-broker")
+	if got := broker.Data["token-broker"]; got != "dns:///garam-connector."+releaseNamespace+".svc:8443" {
+		t.Errorf("the gateway's --token-broker = %q, want the connector's Service and port", got)
+	}
+	if broker.Data["audience"] != "garam-token-broker" || broker.Data["trust-configmap"] != "garam-connector-trust" {
+		t.Errorf("the token broker ConfigMap = %v, want the audience and the trust ConfigMap", broker.Data)
+	}
+
+	// Control: without senders the chart renders no broker, no right and no inbound path for one.
+	without := render(t, sandboxWorkspaceValues...)
+	if found := forbidden(without); len(found) > 0 {
+		t.Errorf("without senders the chart renders %q, want no cluster right", found)
+	}
+	for _, object := range without {
+		if object.GetName() == releaseName+"-token-broker" {
+			t.Errorf("without senders the chart renders %s %s", object.GetKind(), object.GetName())
+		}
+	}
+	connector = named[appsv1.Deployment](t, without, "Deployment", releaseNamespace, releaseName+"-connector")
+	for _, arg := range connector.Spec.Template.Spec.Containers[0].Args {
+		if strings.HasPrefix(arg, "--token-broker") {
+			t.Errorf("without senders the connector is given %s", arg)
+		}
+	}
+}
+
+// A sender of the gateway's Pods, rather than its nodes, is admitted by its namespace and labels.
+func TestChart_AdmitsATokenBrokerSenderByItsPodsLabels(t *testing.T) {
+	objects := render(t, append(slices.Clone(sandboxWorkspaceValues),
+		`--set-json=connector.tokenBroker.senders=[{"namespace":"egress","serviceAccount":"sluice","podLabels":{"app":"sluice"}}]`)...)
+	policy := named[networkingv1.NetworkPolicy](t, objects, "NetworkPolicy", releaseNamespace, releaseName+"-connector")
+	for _, rule := range policy.Spec.Ingress {
+		peer := rule.From[0]
+		if peer.PodSelector != nil && peer.PodSelector.MatchLabels["app"] == "sluice" &&
+			peer.NamespaceSelector.MatchLabels["kubernetes.io/metadata.name"] == "egress" {
+			return
+		}
+	}
+	t.Errorf("the connector's ingress = %+v, want the sender's Pods", policy.Spec.Ingress)
+}
+
+// The chart refuses senders it cannot serve: with garam off, without the agent-sandbox place, and an
+// entry that names no Pods and no CIDR.
+func TestChart_RefusesTokenBrokerSendersItCannotServe(t *testing.T) {
+	sender := `--set-json=connector.tokenBroker.senders=[{"namespace":"mvmd-gateway","serviceAccount":"sluice","cidr":"10.0.0.0/16"}]`
+	for name, test := range map[string]struct {
+		args []string
+		want string
+	}{
+		"garam off":              {append(append(slices.Clone(garamOffValues), sandboxWorkspaceValues...), sender), "needs garam on"},
+		"no agent-sandbox place": {append(slices.Clone(workspaceValues), sender), "needs workspaces.agentSandbox.namespace"},
+		"no Pods and no CIDR": {append(slices.Clone(sandboxWorkspaceValues),
+			`--set-json=connector.tokenBroker.senders=[{"namespace":"mvmd-gateway","serviceAccount":"sluice"}]`), "needs podLabels or cidr"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := template(t, test.args...); err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("helm template = %v, want refused: %s", err, test.want)
+			}
+		})
+	}
+}

@@ -1,0 +1,228 @@
+// Package tokenbroker is the cluster's app connection token broker: the connector serves sluice's
+// sluice.token.v1.TokenBroker/IssueToken to its cluster's egress gateway, admits only the gateway's
+// ServiceAccount by a TokenReview, names the Bot whose workspace asks from its own objects, and asks
+// garam for the token by interface 4's connection token call (garam root ADR-0344, mvmd ADR 0174,
+// sluice ADR 0008). It stores no token and logs none.
+package tokenbroker
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/garamsh/sluice/tokenapi/tokenv1"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
+)
+
+const (
+	// PathPrefix begins the path of every call of the service, as gRPC names it over HTTP/2.
+	PathPrefix  = "/" + serviceName + "/"
+	serviceName = "sluice.token.v1.TokenBroker"
+	// DefaultAudience is the audience the gateway's projected ServiceAccount token names for the broker.
+	DefaultAudience = "garam-token-broker"
+	// maxMessage bounds a request: a connection, a Sandbox and a principal of at most 1024 bytes.
+	maxMessage = 16 << 10
+)
+
+// Workspace is the Bot a Sandbox of this release runs, as the Sandbox's labels name it, and the
+// Sandbox's own uid.
+type Workspace struct {
+	UID          string
+	BotNamespace string
+	BotName      string
+	BotUID       string
+}
+
+// Reviewer reviews a bearer token for an audience by a TokenReview, answering the user it
+// authenticates, or false.
+type Reviewer interface {
+	Review(ctx context.Context, token, audience string) (username string, ok bool, err error)
+}
+
+// Garam asks garam for a token (CTOK-1). Its error is a *Refusal where garam answered one.
+type Garam interface {
+	Issue(ctx context.Context, request connection.ConnectionTokenRequest) (connection.ConnectionToken, error)
+}
+
+// Config is what a Broker is made from.
+type Config struct {
+	// Senders are the ServiceAccounts, <namespace>/<name>, whose tokens the broker admits: the gateway's.
+	// None admits no one.
+	Senders []string
+	// Audience is the audience a sender's token names, DefaultAudience when empty.
+	Audience string
+	Reviews  Reviewer
+	// Workspace answers the Bot the Sandbox <namespace>/<name> of this release runs, and false for a
+	// Sandbox it does not hold or that is not this release's.
+	Workspace func(ctx context.Context, namespace, name string) (Workspace, bool, error)
+	// Bot answers the declaration identifier and UID of the garam-owned Bot this record applied at
+	// namespace/name from a declaration it holds, and false for any other.
+	Bot   func(namespace, name string) (declarationID, uid string, ok bool)
+	Garam Garam
+	Log   *slog.Logger
+	// Now is time.Now when nil.
+	Now func() time.Time
+}
+
+// Broker serves TokenBroker.
+type Broker struct {
+	tokenv1.UnimplementedTokenBrokerServer
+
+	cfg     Config
+	senders map[string]bool
+	grpc    *grpc.Server
+}
+
+// New returns a Broker under cfg.
+func New(cfg Config) *Broker {
+	if cfg.Audience == "" {
+		cfg.Audience = DefaultAudience
+	}
+	if cfg.Log == nil {
+		cfg.Log = slog.New(slog.DiscardHandler)
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	senders := map[string]bool{}
+	for _, s := range cfg.Senders {
+		senders["system:serviceaccount:"+strings.Replace(s, "/", ":", 1)] = true
+	}
+	b := &Broker{cfg: cfg, senders: senders}
+	b.grpc = grpc.NewServer(grpc.MaxRecvMsgSize(maxMessage))
+	tokenv1.RegisterTokenBrokerServer(b.grpc, b)
+	return b
+}
+
+// ServeHTTP answers the service's calls over the HTTP/2 the connector's serving listener speaks.
+func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	b.grpc.ServeHTTP(w, r)
+}
+
+// IssueToken admits the gateway, names the Bot whose workspace asks, and answers garam's token or its
+// refusal by the gRPC code CTOK-6 names. A Sandbox this release did not make for a Bot it applied is
+// refused without asking (CTOK-2).
+func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest) (*tokenv1.IssueTokenResponse, error) {
+	if err := b.admit(ctx); err != nil {
+		b.cfg.Log.Warn("a token request is refused: the caller is not admitted", "error", err)
+		return nil, status.Error(codes.Unauthenticated, "the caller is not admitted")
+	}
+	sandbox := req.GetWorkspace().GetSandbox()
+	if sandbox == nil {
+		return nil, status.Error(codes.InvalidArgument, "the request names no Sandbox")
+	}
+	log := b.cfg.Log.With("connection", req.GetConnection(), "namespace", sandbox.GetNamespace(),
+		"sandbox", sandbox.GetName())
+	ask, err := b.request(ctx, req, sandbox)
+	if err != nil {
+		code := status.Code(err)
+		log.Info("a token request is refused", "code", code.String(), "error", err)
+		return nil, err
+	}
+	log = log.With("bot", ask.Bot)
+	token, err := b.cfg.Garam.Issue(ctx, ask)
+	if err == nil {
+		err = connection.CheckConnectionToken(token, b.cfg.Now())
+	}
+	if err != nil {
+		refused := refusalStatus(err)
+		log.Info("garam issued no token", "code", status.Code(refused).String(), "error", err)
+		return nil, refused
+	}
+	log.Info("a token is issued", "expiresAt", token.ExpiresAt)
+	return &tokenv1.IssueTokenResponse{
+		AccessToken: token.AccessToken, ExpiresAt: timestamppb.New(token.ExpiresAt), Hosts: token.Hosts,
+		Header: &tokenv1.Header{Name: token.Header.Name, Scheme: token.Header.Scheme},
+	}, nil
+}
+
+// admit reviews the call's bearer token: it must authenticate one of the senders for the broker's
+// audience.
+func (b *Broker) admit(ctx context.Context) error {
+	md, _ := metadata.FromIncomingContext(ctx)
+	values := md.Get("authorization")
+	if len(values) != 1 {
+		return errors.New("the call carries no single authorization")
+	}
+	token, ok := strings.CutPrefix(values[0], "Bearer ")
+	if !ok || token == "" {
+		return errors.New("the authorization is not a bearer token")
+	}
+	user, ok, err := b.cfg.Reviews.Review(ctx, token, b.cfg.Audience)
+	switch {
+	case err != nil:
+		return fmt.Errorf("review the token: %w", err)
+	case !ok:
+		return errors.New("the token does not authenticate for the broker's audience")
+	case !b.senders[user]:
+		return fmt.Errorf("%s is not a sender the broker admits", user)
+	}
+	return nil
+}
+
+// request is CTOK-1's request for the call: the Bot the Sandbox runs, where the Sandbox is one this
+// release made, with the uid named, for a garam-owned Bot this record applied (CTOK-2).
+func (b *Broker) request(ctx context.Context, req *tokenv1.IssueTokenRequest, sandbox *tokenv1.Sandbox) (connection.ConnectionTokenRequest, error) {
+	notOurs := status.Error(codes.PermissionDenied, "the workspace may not use the connection")
+	ask := connection.ConnectionTokenRequest{
+		Connection: req.GetConnection(), Principal: req.GetPrincipal(),
+		Sandbox: connection.Sandbox{Namespace: sandbox.GetNamespace(), Name: sandbox.GetName(), UID: sandbox.GetUid()},
+		// A stand-in until the Bot is named, so the request's own members are checked first.
+		Bot: "-",
+	}
+	if err := connection.CheckConnectionTokenRequest(ask); err != nil {
+		return ask, status.Error(codes.InvalidArgument, "the request does not check")
+	}
+	ws, ok, err := b.cfg.Workspace(ctx, ask.Sandbox.Namespace, ask.Sandbox.Name)
+	switch {
+	case err != nil:
+		return ask, status.Error(codes.Unavailable, "the Sandbox could not be read")
+	case !ok || ws.UID != ask.Sandbox.UID:
+		return ask, notOurs
+	}
+	id, uid, ok := b.cfg.Bot(ws.BotNamespace, ws.BotName)
+	if !ok || uid != ws.BotUID {
+		return ask, notOurs
+	}
+	ask.Bot = id
+	if connection.CheckConnectionTokenRequest(ask) != nil {
+		return ask, notOurs
+	}
+	return ask, nil
+}
+
+// Refusal is garam's answer other than a token: its status and T-5 code.
+type Refusal struct {
+	Status int
+	Code   string
+}
+
+func (r *Refusal) Error() string { return fmt.Sprintf("garam answered %d %s", r.Status, r.Code) }
+
+// refusalStatus is CTOK-6's answer to the gateway for garam's err: 403, 404 and 409 by their codes, and
+// every other answer, an answer that does not check and no answer, as unavailable. It carries none of
+// garam's message.
+func refusalStatus(err error) error {
+	var refused *Refusal
+	if errors.As(err, &refused) {
+		switch refused.Status {
+		case http.StatusForbidden:
+			return status.Error(codes.PermissionDenied, "the workspace may not use the connection")
+		case http.StatusNotFound:
+			return status.Error(codes.NotFound, "no connection of the name")
+		case http.StatusConflict:
+			return status.Error(codes.FailedPrecondition, "the connection must be connected again")
+		}
+	}
+	return status.Error(codes.Unavailable, "garam issued no token now")
+}

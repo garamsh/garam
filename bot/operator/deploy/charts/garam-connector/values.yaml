@@ -107,6 +107,19 @@ connector:
   usage:
     audience: garam-connector-usage
     senders: []
+  # tokenBroker names the egress gateways (garamsh/sluice) the connector serves app connection tokens to:
+  # it answers sluice.token.v1.TokenBroker/IssueToken for a workspace of the agent-sandbox place and asks
+  # garam for each token, which it stores and logs nowhere (garam root ADR-0344, mvmd ADR 0174). Each
+  # sender is {namespace, serviceAccount, podLabels or cidr}: the gateway's ServiceAccount, whose projected
+  # token naming audience the connector admits by a TokenReview, and the labels of its Pods, or for a
+  # gateway on the host's network, as mvmd's is, the CIDR of its nodes, which the connector's
+  # NetworkPolicy lets in on the bot token port. The chart renders the ConfigMap <release>-token-broker
+  # holding the gateway's --token-broker value and audience, for mvmd's tokenBroker.address and
+  # tokenBroker.audience; the gateway verifies the connector against ca.crt of the connector's trust
+  # ConfigMap. Empty, the connector serves no one. It needs garam on and workspaces.agentSandbox.namespace.
+  tokenBroker:
+    audience: garam-token-broker
+    senders: []
   # rotationPeriod is how long the cluster's key signs before the connector rotates it.
   rotationPeriod: 720h
   resources:

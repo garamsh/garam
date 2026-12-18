@@ -88,6 +88,10 @@ spec:
             - --usage-senders={{ include "garam-connector.usageSenders" $ }}
             - --usage-audience={{ required "connector.usage.audience is required where connector.usage.senders is set" $c.usage.audience }}
             {{- end }}
+            {{- with $c.tokenBroker.senders }}
+            - --token-broker-senders={{ include "garam-connector.tokenBrokerSenders" $ }}
+            - --token-broker-audience={{ required "connector.tokenBroker.audience is required where connector.tokenBroker.senders is set" $c.tokenBroker.audience }}
+            {{- end }}
             {{- if include "garam-connector.workspacesOn" . }}
             {{- with .Values.workspaces }}
             - --workspace-namespace={{ .namespace }}
@@ -224,6 +228,23 @@ spec:
     - name: bot-token
       port: {{ include "garam-connector.botTokenPort" . }}
       targetPort: bot-token
+{{- with $c.tokenBroker.senders }}
+---
+# Where an egress gateway asks for app connection tokens: mvmd's tokenBroker.address takes token-broker
+# and tokenBroker.audience takes audience (garam root ADR-0344, mvmd ADR 0174 item 8). The gateway
+# verifies the connector's serving certificate against ca.crt of the trust ConfigMap.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $.Release.Name }}-token-broker
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "garam-connector.labels" $ | nindent 4 }}
+data:
+  token-broker: dns:///{{ include "garam-connector.serviceName" $ }}.{{ $.Release.Namespace }}.svc:{{ include "garam-connector.botTokenPort" $ }}
+  audience: {{ $c.tokenBroker.audience | quote }}
+  trust-configmap: {{ include "garam-connector.trustConfigMap" $ }}
+{{- end }}
 ---
 # The connector admits the bots' processes of the watched namespaces on its bot token port alone, and
 # reaches garam where it is on, through the proxy where one is set, cluster DNS and the API server (ADR 0091 decision
@@ -262,6 +283,24 @@ spec:
           podSelector:
             matchLabels:
               {{- required "each connector.usage.senders entry needs podLabels" .podLabels | toYaml | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ include "garam-connector.botTokenPort" $ }}
+    {{- end }}
+    {{- range .Values.connector.tokenBroker.senders }}
+    # An egress gateway asking for app connection tokens (garam root ADR-0344).
+    - from:
+        {{- if .podLabels }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ required "each connector.tokenBroker.senders entry needs namespace" .namespace }}
+          podSelector:
+            matchLabels:
+              {{- .podLabels | toYaml | nindent 14 }}
+        {{- else }}
+        - ipBlock:
+            cidr: {{ required "each connector.tokenBroker.senders entry needs podLabels or cidr" .cidr }}
+        {{- end }}
       ports:
         - protocol: TCP
           port: {{ include "garam-connector.botTokenPort" $ }}

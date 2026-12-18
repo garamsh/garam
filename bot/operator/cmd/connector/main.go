@@ -43,6 +43,7 @@ import (
 	kubeobjects "github.com/garamsh/garam/bot/operator/internal/declaration/kube"
 	credentialkube "github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
 	"github.com/garamsh/garam/bot/operator/internal/livechannel"
+	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
 	"github.com/garamsh/garam/bot/operator/internal/usage"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 	workspacekube "github.com/garamsh/garam/bot/operator/internal/workspaceaccess/kube"
@@ -75,7 +76,11 @@ type options struct {
 	trustConfigMap   string
 	usageSenders     string
 	usageAudience    string
-	workspaces       workspaceOptions
+	// tokenBrokerSenders and tokenBrokerAudience admit the egress gateways to the token broker (garam
+	// root ADR-0344).
+	tokenBrokerSenders  string
+	tokenBrokerAudience string
+	workspaces          workspaceOptions
 }
 
 // trustKey is the key of the trust ConfigMap the serving certificates are published under.
@@ -119,6 +124,11 @@ func main() {
 			"events the connector takes and reports (operator ADR 0119). Empty, it takes none.")
 	flag.StringVar(&o.usageAudience, "usage-audience", usage.DefaultAudience,
 		"The audience a usage sender's projected ServiceAccount token names.")
+	flag.StringVar(&o.tokenBrokerSenders, "token-broker-senders", "",
+		"Comma-separated <namespace>/<name> ServiceAccounts of the egress gateways the app connection token "+
+			"broker admits, by a TokenReview (garam root ADR-0344). Empty, it serves no one.")
+	flag.StringVar(&o.tokenBrokerAudience, "token-broker-audience", tokenbroker.DefaultAudience,
+		"The audience a token broker sender's projected ServiceAccount token names.")
 	o.workspaces.register(flag.CommandLine)
 	flag.Parse()
 	o.workspaces.visit(flag.CommandLine)
@@ -162,8 +172,19 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	default:
 		return fmt.Errorf("--trust-policy-access is %q, and must be none, read or write", o.trustPolicy)
 	}
-	if _, err := usageSenders(o.usageSenders); err != nil {
+	if _, err := serviceAccounts("usage-senders", o.usageSenders); err != nil {
 		return err
+	}
+	brokerSenders, err := serviceAccounts("token-broker-senders", o.tokenBrokerSenders)
+	if err != nil {
+		return err
+	}
+	switch {
+	case len(brokerSenders) > 0 && !garamOn:
+		return errors.New("--token-broker-senders is set while garam is off: the broker asks garam for each token")
+	case len(brokerSenders) > 0 && o.workspaces.sandboxNamespace == "":
+		return errors.New("--token-broker-senders is set without --agent-sandbox-namespace: the broker serves " +
+			"only the agent-sandbox place's workspaces")
 	}
 	if o.rotationPeriod <= 0 {
 		return fmt.Errorf("--rotation-period is %v, and must be more than 0", o.rotationPeriod)
@@ -320,7 +341,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		return err
 	}
 	env.log.Info("connected", "cluster", connection.Cluster())
-	senders, err := usageSenders(o.usageSenders)
+	senders, err := serviceAccounts("usage-senders", o.usageSenders)
 	if err != nil {
 		return err
 	}
@@ -350,17 +371,31 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	tokens.TokenURL = connection.TokenURL
 	tokens.Actor = connection.Token
 	tokens.Invalidate = connection.Invalidate
-	if buffer != nil {
-		dynamicClient, err := dynamic.NewForConfig(env.rest)
-		if err != nil {
+	brokerSenders, err := serviceAccounts("token-broker-senders", o.tokenBrokerSenders)
+	if err != nil {
+		return err
+	}
+	var dynamicClient dynamic.Interface
+	if buffer != nil || len(brokerSenders) > 0 {
+		if dynamicClient, err = dynamic.NewForConfig(env.rest); err != nil {
 			return fmt.Errorf("build the workspaces' client: %w", err)
 		}
+	}
+	if buffer != nil {
 		receiver := usageReceiver(o, o.workspaces, usageEnv{
 			kube: env.kube, dynamic: dynamicClient, keys: env.keys, release: env.release,
 			declarations: declarations, buffer: buffer, log: env.log,
 		}, senders)
-		tokens.Beside = besideWithUsage(tokens.Beside, receiver)
+		tokens.Beside = besideWith(tokens.Beside, usage.Path, receiver)
 		env.log.Info("the egress gateways' usage is taken", "senders", senders)
+	}
+	if len(brokerSenders) > 0 {
+		broker := tokenBroker(o, o.workspaces, brokerEnv{
+			kube: env.kube, dynamic: dynamicClient, release: env.release, declarations: declarations,
+			garamURL: o.garamURL, garam: connection.Client(), log: env.log,
+		}, brokerSenders)
+		tokens.Beside = besideWith(tokens.Beside, tokenbroker.PathPrefix, broker)
+		env.log.Info("the app connection token broker is served", "senders", brokerSenders)
 	}
 	channel, err := liveChannel(o.workspaces, liveChannelEnv{
 		rest: env.rest, release: env.release, declarations: declarations, baseURL: o.garamURL, garam: env.link,

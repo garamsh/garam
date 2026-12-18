@@ -90,7 +90,8 @@ specification is `api/openapi.yaml`; the server is garam-server's
    `lib/platform-sdk-ts/src/handoff.ts` and the `session_handoffs` table
    are removed once the site and the console sign in as clients. They
    are called by garam's own apps alone, which a deployment runs at
-   one version, so they are removed without
+   one version, and no release has shipped yet, so no user runs a
+   deployment that calls them; they are removed without
    [ADR-0327](./0327-the-browser-api-is-served-under-v1-answers-a-refusal-as-an-rfc-9457-problem-and-keeps-a-deprecated-path-answering-ninety-days.md)'s
    deprecation window, and nothing outside the deployment loses a
    path. The column linking a session to its sign-in is renamed for

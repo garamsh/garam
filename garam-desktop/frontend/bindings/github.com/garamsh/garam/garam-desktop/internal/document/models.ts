@@ -112,6 +112,22 @@ export interface Image {
 }
 
 /**
+ * LiveSync is what an organization's page or canvas holds, as one Yjs
+ * update, and the revision it brings the editor to (ADR-0338).
+ */
+export interface LiveSync {
+    /**
+     * Update is a Yjs update.
+     */
+    "update": string | null;
+
+    /**
+     * Revision moves by one with every update the platform keeps.
+     */
+    "revision": number;
+}
+
+/**
  * Meeting is a meeting held in a room. Page is the meeting page whose
  * body is the notes.
  */

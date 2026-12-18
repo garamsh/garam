@@ -138,6 +138,12 @@ drawer offers its first item. A row's time reads as the time today, the weekday 
 six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
 Ctrl+W closes the tab shown, and Ctrl+K lists the commands with their
 keys (#2821).
+An organization's page or canvas is edited live (garam-server ADR 0338): opening it for editing
+joins the platform's Yjs state into the editor's `content` text, every edit is
+pushed as an update, and the node's stream brings the other people's and the bots'
+edits in; a cut stream, a revision that skips one, or a refused update is made up
+for by the catch-up or by joining again. This editor no longer writes the body
+whole, while bots, the CLI and import still do.
 
 Settings holds the person's sections (profile, AI accounts, notifications,
 look), this PC's (connectors, secrets, automations, workspaces, bot-to-bot

@@ -106,6 +106,10 @@ export const coworkEn = {
     "Type # to link a page, @ to mention a person or bot. “# ” at the start of a line is still a heading.",
   "cowork.backlinks": "Referenced in",
   "cowork.noBacklinks": "No page links here yet.",
+  "cowork.liveLeave": "Leave without sending",
+  "cowork.liveOffline":
+    "Your edits are kept here and sent when the connection is back.",
+  "cowork.liveDone": "Done",
   "cowork.edit": "Edit",
   "cowork.body": "Body",
   "cowork.room.subtitle": "Chat room · people and bots together",

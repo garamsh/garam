@@ -147,7 +147,13 @@ func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[stri
 		labels[k] = v
 	}
 
-	return map[string]any{"metadata": map[string]any{"labels": labels}, "spec": encoded}, nil
+	metadata := map[string]any{"labels": labels}
+	if len(spec.SecretBindings) > 0 {
+		// The node agent gives the gateway the routes of the policy the Pod names (mvmd ADR 0173).
+		metadata["annotations"] = map[string]any{annotationEgressPolicy: string(name)}
+	}
+
+	return map[string]any{"metadata": metadata, "spec": encoded}, nil
 }
 
 // specOf returns the spec the Sandbox records, and whether it is a workspace of this provider's

@@ -278,13 +278,25 @@ type issuer struct {
 	trustAsked int
 }
 
-func (i *issuer) Available(context.Context) bool {
+// issuerRoute is the model route the issuer answers its place takes for every Bot while it has a gateway.
+const issuerRoute = "anthropic"
+
+// ModelRoutes binds each of accounts under a placeholder of its own, and answers issuerRoute as the one
+// its place takes now.
+func (i *issuer) ModelRoutes(_ context.Context, accounts []string) ([]workspace.SecretBinding, string, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	return !i.unavailable
+	bindings := make([]workspace.SecretBinding, 0, len(accounts))
+	for _, a := range accounts {
+		bindings = append(bindings, workspace.SecretBinding{Placeholder: "{route:" + a + "}", Secret: a})
+	}
+	if i.unavailable {
+		return bindings, "", nil
+	}
+	return bindings, issuerRoute, nil
 }
 
-func (i *issuer) ModelKey(_ context.Context, _ workspaceaccess.Bot, uid string) (access.Token, error) {
+func (i *issuer) ModelKey(_ context.Context, _ workspaceaccess.Bot, uid, _ string) (access.Token, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if i.refusal != nil {
@@ -375,6 +387,8 @@ type options struct {
 	dialTimeout    time.Duration
 	// growDisk has the place's provider grow a data volume in place (interface 3 LIFE-8).
 	growDisk bool
+	// secretBindings has the place's provider take secret bindings (interface 3 GATE-2).
+	secretBindings bool
 }
 
 // advance moves the service's clock by d. Proofs are signed by the wall clock, so a test that
@@ -390,7 +404,8 @@ func newHarness(t *testing.T, o options) *harness {
 		api:        &apiServer{key: key, pods: map[string]heldPod{}},
 		namespaces: &namespaces{bots: map[workspaceaccess.Bot]workspaceaccess.Declared{}, unclaimed: map[string]bool{}},
 		provider: &provider{
-			Provider: workspacefake.New(workspace.Capabilities{Labels: true, GrowDisk: o.growDisk}), failWith: map[string]error{},
+			Provider: workspacefake.New(workspace.Capabilities{Labels: true, GrowDisk: o.growDisk,
+				SecretBindings: o.secretBindings}), failWith: map[string]error{},
 			calls: map[string]int{},
 		},
 		issuer: &issuer{catalog: []workspaceaccess.PlaceTool{{Name: "github"}}},

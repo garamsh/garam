@@ -22,6 +22,9 @@ func (b Bot) String() string { return b.Namespace + "/" + b.Name }
 type Declared struct {
 	UID     string
 	Harness string
+	// Accounts are the place's accounts its harness may use, in order (interface 1 ACCT-1): at a
+	// cluster, the names of its model routes.
+	Accounts []string
 	// Attachments are its workspaces, by the attachment's name.
 	Attachments map[string]Attachment
 	// Tools are the names of the tools it may call.

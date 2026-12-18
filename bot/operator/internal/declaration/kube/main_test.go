@@ -54,7 +54,7 @@ func run(m *testing.M) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	env.CRDs = append(definitions, trustPolicyDefinition())
+	env.CRDs = append(definitions, trustPolicyDefinition(), egressRouteDefinition())
 	if cfg, err = env.Start(); err != nil {
 		fmt.Fprintln(os.Stderr, "start envtest:", err)
 		return 1
@@ -172,6 +172,14 @@ func firstEnvTestBinaryDir() string {
 	return ""
 }
 
+// mvmdGroup is the API group of mvmd's kinds, objectType a schema's object type and statusKey an
+// object's status.
+const (
+	mvmdGroup  = "mvmd.garam.sh"
+	objectType = "object"
+	statusKey  = "status"
+)
+
 // trustPolicyDefinition is a stand-in for mvmd's TrustPolicy CustomResourceDefinition (mvmd ADR 0149):
 // its group, kind and scope, with a spec whose fields are kept as written.
 func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
@@ -179,15 +187,39 @@ func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
 	return &apiextv1.CustomResourceDefinition{
 		ObjectMeta: metav1.ObjectMeta{Name: "trustpolicies.mvmd.garam.sh"},
 		Spec: apiextv1.CustomResourceDefinitionSpec{
-			Group: "mvmd.garam.sh",
+			Group: mvmdGroup,
 			Scope: apiextv1.ClusterScoped,
 			Names: apiextv1.CustomResourceDefinitionNames{Kind: "TrustPolicy", ListKind: "TrustPolicyList",
 				Plural: "trustpolicies", Singular: "trustpolicy"},
 			Versions: []apiextv1.CustomResourceDefinitionVersion{{Name: "v1alpha1", Served: true, Storage: true,
 				Schema: &apiextv1.CustomResourceValidation{OpenAPIV3Schema: &apiextv1.JSONSchemaProps{
-					Type: "object",
+					Type: objectType,
 					Properties: map[string]apiextv1.JSONSchemaProps{
-						"spec": {Type: "object", XPreserveUnknownFields: &preserve},
+						specKey: {Type: objectType, XPreserveUnknownFields: &preserve},
+					},
+				}}}},
+		},
+	}
+}
+
+// egressRouteDefinition is a stand-in for mvmd's EgressRoute CustomResourceDefinition (mvmd ADR 0175):
+// its group, kind and scope, with a spec and a status subresource whose fields are kept as written.
+func egressRouteDefinition() *apiextv1.CustomResourceDefinition {
+	preserve := true
+	return &apiextv1.CustomResourceDefinition{
+		ObjectMeta: metav1.ObjectMeta{Name: "egressroutes.mvmd.garam.sh"},
+		Spec: apiextv1.CustomResourceDefinitionSpec{
+			Group: mvmdGroup,
+			Scope: apiextv1.ClusterScoped,
+			Names: apiextv1.CustomResourceDefinitionNames{Kind: "EgressRoute", ListKind: "EgressRouteList",
+				Plural: "egressroutes", Singular: "egressroute"},
+			Versions: []apiextv1.CustomResourceDefinitionVersion{{Name: "v1alpha1", Served: true, Storage: true,
+				Subresources: &apiextv1.CustomResourceSubresources{Status: &apiextv1.CustomResourceSubresourceStatus{}},
+				Schema: &apiextv1.CustomResourceValidation{OpenAPIV3Schema: &apiextv1.JSONSchemaProps{
+					Type: objectType,
+					Properties: map[string]apiextv1.JSONSchemaProps{
+						specKey:   {Type: objectType, XPreserveUnknownFields: &preserve},
+						statusKey: {Type: objectType, XPreserveUnknownFields: &preserve},
 					},
 				}}}},
 		},

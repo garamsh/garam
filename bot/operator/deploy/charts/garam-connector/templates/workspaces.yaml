@@ -102,8 +102,9 @@ metadata:
     pod-security.kubernetes.io/enforce: restricted
 ---
 # The agent-sandbox provider's rights, in its namespace alone (bot ADR 0095 decision 5): its Sandboxes,
-# and exec and port-forward into their Pods, which mvmd's shim carries into the VM. No right on a Secret
-# and nothing cluster-wide.
+# exec and port-forward into their Pods, which mvmd's shim carries into the VM, and the EgressPolicy of
+# each that names the model routes its Bot uses (operator ADR 0120). No right on a Secret and nothing
+# cluster-wide.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -118,6 +119,9 @@ rules:
   - apiGroups: [""]
     resources: [pods/exec, pods/portforward]
     verbs: [create]
+  - apiGroups: [mvmd.garam.sh]
+    resources: [egresspolicies]
+    verbs: [get, create, update, delete]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

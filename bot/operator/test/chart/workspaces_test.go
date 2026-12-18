@@ -17,6 +17,12 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
+// mvmdGroup is the API group of mvmd's kinds, and policyVerbs the agent-sandbox provider's verbs on a
+// Sandbox's EgressPolicy (operator ADR 0120).
+const mvmdGroup = "mvmd.garam.sh"
+
+var policyVerbs = []string{"get", "create", "update", "delete"}
+
 // workspaceNamespace is the workspace namespace workspaceValues name (ADR 0099 decision 4).
 const workspaceNamespace = "garam-workspaces"
 
@@ -257,6 +263,7 @@ func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAl
 		{APIGroups: []string{"agents.x-k8s.io"}, Resources: []string{"sandboxes"},
 			Verbs: []string{"get", "list", "watch", "create", "patch", "delete"}},
 		{APIGroups: []string{""}, Resources: []string{"pods/exec", "pods/portforward"}, Verbs: []string{"create"}},
+		{APIGroups: []string{mvmdGroup}, Resources: []string{"egresspolicies"}, Verbs: policyVerbs},
 	}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the agent-sandbox Role grants %+v, want %+v", role.Rules, want)

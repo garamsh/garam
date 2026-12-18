@@ -48,7 +48,8 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	if err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
-	if _, err := p.resource().Create(ctx, sandbox, metav1.CreateOptions{}); err != nil {
+	created, err := p.resource().Create(ctx, sandbox, metav1.CreateOptions{})
+	if err != nil {
 		if apierrors.IsAlreadyExists(err) {
 			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s was made by another creator", v1alpha1.ErrConflict, name)
 		}
@@ -57,6 +58,9 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 		}
 
 		return v1alpha1.Workspace{}, false, fmt.Errorf("create sandbox %s: %w", name, err)
+	}
+	if err := p.putPolicy(ctx, created, boundRoutes(spec)); err != nil {
+		return v1alpha1.Workspace{}, false, err
 	}
 	ws, err := p.Get(ctx, name)
 
@@ -82,11 +86,9 @@ func isMachineLimit(err error) bool {
 func refuseUnserved(spec v1alpha1.Spec) error {
 	switch {
 	case len(spec.Egress) > 0:
-		return fmt.Errorf("%w: egress rules (NET-1) wait for the schema of mvmd's EgressPolicy", v1alpha1.ErrUnsupported)
+		return fmt.Errorf("%w: egress rules (NET-1): a Sandbox leaves by its routes' EgressPolicy alone", v1alpha1.ErrUnsupported)
 	case len(spec.GatewayHosts) > 0:
-		return fmt.Errorf("%w: gateway hosts (GATE-1) wait for the schema of mvmd's EgressPolicy", v1alpha1.ErrUnsupported)
-	case len(spec.SecretBindings) > 0:
-		return fmt.Errorf("%w: secret bindings (GATE-2) wait for the schema of mvmd's EgressPolicy", v1alpha1.ErrUnsupported)
+		return fmt.Errorf("%w: gateway hosts (GATE-1): a route names its own hosts", v1alpha1.ErrUnsupported)
 	case len(spec.SocketDirs) > 0:
 		return fmt.Errorf("%w: socket directories: a Sandbox runs on a node, not on the caller's host", v1alpha1.ErrUnsupported)
 	case spec.FromSnapshot != "":
@@ -95,8 +97,7 @@ func refuseUnserved(spec v1alpha1.Spec) error {
 	if _, ok := spec.Labels[labelWorkspace]; ok {
 		return fmt.Errorf("%w: label %s is the provider's own", v1alpha1.ErrInvalid, labelWorkspace)
 	}
-
-	return nil
+	return checkBindings(spec)
 }
 
 // createAgain answers a Create of a name that holds a Sandbox: the same workspace when its spec is
@@ -112,11 +113,17 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %w", v1alpha1.ErrConflict, err)
 	case existing.GetDeletionTimestamp() != nil:
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s", v1alpha1.ErrDeleting, name)
-	case v1alpha1.SameSpec(held, spec):
-		ws, err := p.Get(ctx, name)
-		return ws, false, err
 	case !v1alpha1.SameData(held, spec):
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s: %s", v1alpha1.ErrConflict, name, v1alpha1.DataDifference(held, spec))
+	}
+	// The policy is written again even for the same spec, so one a failed Create left unwritten is
+	// written by the next.
+	if err := p.putPolicy(ctx, existing, boundRoutes(spec)); err != nil {
+		return v1alpha1.Workspace{}, false, err
+	}
+	if v1alpha1.SameSpec(held, spec) {
+		ws, err := p.Get(ctx, name)
+		return ws, false, err
 	}
 	if err := p.replace(ctx, name, spec); err != nil {
 		return v1alpha1.Workspace{}, false, err

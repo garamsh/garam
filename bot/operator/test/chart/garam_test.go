@@ -322,6 +322,34 @@ func TestChart_GrantsTheConnectorTheDefinitionsReadAloneWhereReadDefinitionsIsOn
 	}
 }
 
+// With connector.readRoutes the connector reads the cluster's EgressRoutes and nothing else: the one
+// cluster right is get, list and watch on egressroutes, bound to the connector's ServiceAccount alone, and
+// no right on a Secret (operator ADR 0120). Off, the default, or with garam off, the chart renders none.
+func TestChart_GrantsTheConnectorTheRoutesReadAloneWhereReadRoutesIsOn(t *testing.T) {
+	const on = "--set=connector.readRoutes=true"
+	objects := render(t, on)
+	name := releaseName + "-connector-routes"
+	if found := forbidden(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
+		t.Fatalf("the cluster rights rendered = %q, want the connector's routes ClusterRole and its binding", found)
+	}
+	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
+	want := []rbacv1.PolicyRule{{
+		APIGroups: []string{mvmdGroup}, Resources: []string{"egressroutes"}, Verbs: readVerbs,
+	}}
+	if !reflect.DeepEqual(role.Rules, want) {
+		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
+	}
+	binding := named[rbacv1.ClusterRoleBinding](t, objects, "ClusterRoleBinding", "", name)
+	if binding.RoleRef.Name != name || len(binding.Subjects) != 1 ||
+		binding.Subjects[0].Name != releaseName+"-connector" || binding.Subjects[0].Namespace != releaseNamespace {
+		t.Errorf("the ClusterRoleBinding binds %s to %+v, want %s to the connector's ServiceAccount alone",
+			binding.RoleRef.Name, binding.Subjects, name)
+	}
+	if found := forbidden(render(t, append(slices.Clone(garamOffValues), on)...)); len(found) > 0 {
+		t.Errorf("with garam off the chart renders %q, want no cluster right", found)
+	}
+}
+
 // connector.trustPolicy.access gives the connector its right on the cluster's TrustPolicy and no other:
 // none, the default, renders no cluster right; read renders get, list and watch on trustpolicies; write
 // adds create and update; each bound to the connector's ServiceAccount alone, and the connector told the

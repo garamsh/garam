@@ -6,17 +6,22 @@ import (
 	"time"
 
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-// ModelIssuer answers a Bot's model key from its place's binding of the Bot's model route by name: the
-// placeholder the egress gateway's listener replaces with the route's own key (TOK-1, bot ADR 0096).
-// No place binds a route yet (garam#2715), so a released connector has none.
+// ModelIssuer is a place's binding of the cluster's model routes by name (bot ADR 0096, operator ADR
+// 0120): which routes a Bot's workspace binds, which of them its model is reached by now, and the key
+// it sends, the placeholder the egress gateway's listener replaces with the route's own key (TOK-1).
 type ModelIssuer interface {
-	// Available answers whether the place binds a route for the Bot now. A call without is answered
-	// waiting_for_gateway, and takes nothing from the Bot's limit.
-	Available(ctx context.Context) bool
-	// ModelKey answers bot's model key, to be asked again within an hour. uid is the Bot's UID.
-	ModelKey(ctx context.Context, bot Bot, uid string) (access.Token, error)
+	// ModelRoutes answers, for a Bot whose spec.agent.accounts is accounts, the bindings its
+	// workspace's spec carries (interface 3 GATE-2), one for each of its routes the place holds, and
+	// the first of them the gateway takes a request on now (interface 1 ACCT-1), "" where none is. A
+	// session tokens call with none is answered waiting_for_gateway, and takes nothing from the Bot's
+	// limit.
+	ModelRoutes(ctx context.Context, accounts []string) ([]workspace.SecretBinding, string, error)
+	// ModelKey answers bot's model key for route, to be asked again within an hour. uid is the Bot's
+	// UID.
+	ModelKey(ctx context.Context, bot Bot, uid, route string) (access.Token, error)
 }
 
 // ToolIssuer is a place's tool proxy as the server reaches it: the tools the place holds available for a

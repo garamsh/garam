@@ -25,6 +25,7 @@ import (
 
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
+	"github.com/garamsh/garam/bot/operator/internal/egressroute"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
@@ -201,25 +202,27 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 	}
 }
 
-func TestPlacesOf_GivesNoPlaceAModelIssuer(t *testing.T) {
+func TestPlacesOf_GivesTheAgentSandboxPlaceAloneAModelIssuer(t *testing.T) {
 	with := workspaceOptions{
 		podModelURL: gatewayURL, podToolProxyURL: toolProxyURL,
 		sandboxModelURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
 	}
 
-	places, err := placesOf(with, workspaceEnv{}, nil, nil, sandboxStub{})
+	routes := egressroute.Reader{}
+	places, err := placesOf(with, workspaceEnv{routes: routes}, nil, nil, sandboxStub{})
 	require.NoError(t, err)
 	pod := places["pod"]
 	assert.Equal(t, gatewayURL, pod.ModelURL)
-	assert.Nil(t, pod.Model, "garam runs no model gateway, so the Pod place issues no model token (bot ADR 0096)")
+	assert.Nil(t, pod.Model, "the Pod place's workspaces leave by no egress gateway, so it binds no route (bot ADR 0096)")
 	assert.Nil(t, pod.Tools, "no place has a tool issuer before the tool proxy (G6)")
 	sandboxes, ok := places[sandboxworkspace.Name]
 	require.True(t, ok, "a WorkspaceClass's spec.provider names the place agent-sandbox")
 	assert.Equal(t, sandboxStub{}, sandboxes.Provider)
 	assert.Equal(t, sandboxGatewayURL, sandboxes.ModelURL)
 	assert.Equal(t, sandboxToolsURL, sandboxes.ToolProxyURL)
-	assert.Empty(t, sandboxes.Egress, "its provider refuses every egress rule until mvmd's EgressPolicy has a schema")
-	assert.Nil(t, sandboxes.Model)
+	assert.Empty(t, sandboxes.Egress, "its provider refuses every egress rule")
+	assert.Equal(t, egressroute.Issuer{Routes: routes}, sandboxes.Model,
+		"it binds the cluster's routes its Bots name (operator ADR 0120)")
 	assert.Nil(t, sandboxes.Tools)
 
 	without, err := placesOf(workspaceOptions{podModelURL: gatewayURL, podToolProxyURL: toolProxyURL},

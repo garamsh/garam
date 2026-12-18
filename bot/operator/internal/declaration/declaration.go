@@ -94,4 +94,7 @@ type Status struct {
 	// TrustPolicy that policy's spec as the pass read it, nil where it holds no read or the cluster none.
 	TrustPolicyAccess string
 	TrustPolicy       *connection.TrustPolicySpec
+	// Routes are the cluster's model and API routes as the pass read them (REP-15), by name, and nil
+	// where the pass could not list them.
+	Routes []connection.Route
 }

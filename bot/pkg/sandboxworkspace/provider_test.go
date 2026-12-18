@@ -34,6 +34,9 @@ func TestConformance(t *testing.T) {
 		Image:     testImage,
 		Resources: testResources,
 		Timeout:   5 * time.Second,
+		// A binding names a route of the cluster, which the stand-in API server does not hold.
+		BoundSecret: "conformance",
+		Placeholder: routePlaceholder,
 	})
 }
 
@@ -100,7 +103,6 @@ func TestCreate_RefusesWhatTheProviderDoesNotServe(t *testing.T) {
 			s.Egress = []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("10.0.0.0/8"), Protocol: v1alpha1.ProtocolTCP}}
 		},
 		"gateway hosts":       func(s *v1alpha1.Spec) { s.GatewayHosts = []string{"api.anthropic.com:443"} },
-		"secret bindings":     func(s *v1alpha1.Spec) { s.SecretBindings = []v1alpha1.SecretBinding{{Placeholder: "x", Secret: "key"}} },
 		"socket directories":  func(s *v1alpha1.Spec) { s.SocketDirs = []v1alpha1.SocketDir{{Host: "/run/a", Path: "/run/a"}} },
 		"a snapshot to start": func(s *v1alpha1.Spec) { s.FromSnapshot = "snap" },
 	}
@@ -116,6 +118,10 @@ func TestCreate_RefusesWhatTheProviderDoesNotServe(t *testing.T) {
 	spec.Labels = map[string]string{labelWorkspace: "other"}
 	_, _, err := p.Create(t.Context(), "ws", spec)
 	assert.ErrorIs(t, err, v1alpha1.ErrInvalid, "the provider's own label is refused")
+	spec = testSpec()
+	spec.SecretBindings = []v1alpha1.SecretBinding{{Placeholder: "x", Secret: "anthropic"}}
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	assert.ErrorIs(t, err, v1alpha1.ErrInvalid, "a placeholder other than the route's own is refused")
 
 	_, err = f.dynamic.Tracker().Get(sandboxes, testNamespace, "ws")
 	assert.Error(t, err, "no refused Create made a Sandbox")

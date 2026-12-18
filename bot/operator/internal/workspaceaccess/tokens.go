@@ -31,8 +31,15 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 		return err
 	}
 	model, issuer := t.place.Model, t.place.Tools
-	if model == nil || len(tools) > 0 && issuer == nil || !model.Available(ctx) {
+	if model == nil || len(tools) > 0 && issuer == nil {
 		return errWaitingForGateway
+	}
+	_, route, err := model.ModelRoutes(ctx, c.declared.Accounts)
+	if err != nil {
+		return fmt.Errorf("read the place's model routes: %w", err)
+	}
+	if route == "" {
+		return fmt.Errorf("%w: the place takes no model route of the Bot now", errWaitingForGateway)
 	}
 	for _, tool := range tools {
 		if tool.Audience != "" && request.Subjects[tool.Name] == "" {
@@ -47,7 +54,7 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 		return providerError(err)
 	}
 	answer := access.SessionTokens{Tools: map[string]access.Token{}}
-	if answer.Model, err = model.ModelKey(ctx, c.bot, c.declared.UID); err != nil {
+	if answer.Model, err = model.ModelKey(ctx, c.bot, c.declared.UID, route); err != nil {
 		return fmt.Errorf("obtain the session's model key: %w", err)
 	}
 	if len(tools) > 0 {

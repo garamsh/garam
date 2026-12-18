@@ -33,6 +33,9 @@ type Subject struct {
 	// which a binding of the suite names (GATE-2). An implementation that reports
 	// Capabilities.SecretBindings gives one.
 	BoundSecret string
+	// Placeholder, for an implementation whose gateway answers each secret at one placeholder of its
+	// own, gives that placeholder (GATE-2, release 0.17.0), and is nil for one that serves any.
+	Placeholder func(secret string) string
 	// NoReplace, when set, says why the implementation's backend cannot replace a workspace's
 	// workload and keep its data volume, and LIFE-7's case then wants ErrConflict.
 	NoReplace string

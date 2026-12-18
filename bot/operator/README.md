@@ -41,12 +41,12 @@ The steps below take an empty cluster to one connected to garam. `deploy/charts/
 
 ### 1. Create the cluster in garam
 
-On your organization's clusters page in garam (garamsh/garam#2996), create a cluster. garam shows:
+In garam's console, install the app **garam-bot connector** in your organization, then on the organization's **Places** page choose **Register a cluster** and create an instance (garam's `docs/guides/organization-cluster.md`). garam shows, once:
 
-- a one-time **registration token**, shown once;
-- garam's **cluster-connection URL**;
-- the **root certificate** garam's certificate chains to;
-- garam's **machine listener URL and origin**, where your bots fetch their tasks.
+- a one-time **registration token**;
+- garam's **connection URL**, its machine listener: the cluster-connection routes are under it, and your bots fetch their tasks there;
+- garam's **machine origin**;
+- the **root certificate** garam's certificate chains to.
 
 Keep the token in a file, `token`, and the root in `garam-root.pem`. The token is read once, while the cluster is not registered.
 
@@ -99,11 +99,11 @@ apiServer:
   cidr: <the range from step 4>
   port: <the port from step 4>
 connector:
-  garamURL: <garam's cluster-connection URL>
+  garamURL: <garam's connection URL>
   garamRoot:
     configMap: garam-root
   garamMachine:
-    url: <garam's machine listener URL>
+    url: <garam's connection URL>
     origin: <garam's machine origin>
 ```
 
@@ -143,7 +143,7 @@ kubectl -n garam-system rollout status deploy/garam-connector deploy/garam-manag
 ### 7. Check the connection
 
 - `kubectl -n garam-system logs deploy/garam-connector` shows the cluster registered.
-- garam's clusters page shows the cluster connected, with its last contact.
+- garam's **Places** page lists the cluster with its last contact.
 - You may now delete the registration token's Secret: `kubectl -n garam-system delete secret garam-connector-registration`.
 
 From here, bots your organization places on this cluster in garam appear as `Bot` objects in `bots`, each with its workspace in `bot-workspaces`.

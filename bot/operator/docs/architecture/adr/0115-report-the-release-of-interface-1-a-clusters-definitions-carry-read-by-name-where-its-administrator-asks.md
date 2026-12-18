@@ -1,6 +1,6 @@
 # ADR 0115: Report the release of interface 1 a cluster's definitions carry, read by name where its administrator asks
 
-> Status: accepted; amends ADR-0091 decision 1
+> Status: accepted; amends ADR-0091 decision 1; decision 3's default superseded by ADR-0121
 > Date: 2026-12-17
 
 Decided for garamsh/garam#3083. Whether the read is on by default was put to the owner on that issue, with the recommendation to render it by default; until the owner answers, it is off by default, as ADR 0091 decision 1 has it.

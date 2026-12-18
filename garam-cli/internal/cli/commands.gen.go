@@ -1678,6 +1678,41 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "joinCoworkLive", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/live",
+		Words: []string{"cowork", "nodes", "live"}, Verb: "join", Short: "Open a page or a canvas for live editing. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		Columns: []string{"update", "revision"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewJoinCoworkLiveRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "pushCoworkLive", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/live/updates",
+		Words: []string{"cowork", "nodes", "live", "updates"}, Verb: "push", Short: "Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "update", In: "body", Kind: "string", Required: true, Help: "One Yjs update, base64."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"node.id", "node.path", "node.parent", "node.name", "node.type", "node.reserved", "node.body", "node.trashedFrom", "node.author", "node.editor", "node.version", "node.size", "node.createdAt", "node.changedAt", "revision"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPushCoworkLiveRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "catchUpCoworkLive", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/live/since",
+		Words: []string{"cowork", "nodes", "live", "since"}, Verb: "catch", Short: "Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "stateVector", In: "body", Kind: "string", Required: true, Help: "The editor's Yjs state vector, base64."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"update", "revision"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCatchUpCoworkLiveRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "moveCoworkNode", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/move",
 		Words: []string{"cowork", "nodes"}, Verb: "move", Short: "Move or rename a node within the organization's Cowork. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,

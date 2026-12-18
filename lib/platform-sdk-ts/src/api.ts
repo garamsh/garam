@@ -2746,6 +2746,87 @@ export interface paths {
         patch: operations["changeCoworkNode"];
         trace?: never;
     };
+    "/v1/orgs/{org}/cowork/nodes/{node}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a page or a canvas for live editing. Requires `iam:document.write`.
+         * @description The node's whole Yjs state as one update and the revision it brings the editor to (ADR-0338). The editor applies the update, then reads the stream from that revision on; every update it makes goes to the push. A node that is not a page or a canvas is refused with 400 `cowork.not_live`; a node of another organization, under `.memory` or in the trash is answered as one that does not exist.
+         */
+        get: operations["joinCoworkLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/nodes/{node}/live/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+         * @description Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+         */
+        post: operations["pushCoworkLive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/nodes/{node}/live/since": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
+         * @description Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
+         */
+        post: operations["catchUpCoworkLive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/nodes/{node}/live/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow the edits made to a page or a canvas. Requires `iam:document.write`.
+         * @description The Yjs updates of the node made by the other editors and by bots, as server-sent events, for as long as the caller holds the response open. An update reaches the stream whichever garam-server process kept it. Each `update` event carries `data` of the JSON `CoworkLiveEvent`: the update and the revision it was kept at, which moves by one with every update. A bot that writes a whole body sends one update.
+         *     The stream begins at the node's revision when it is opened and replays nothing, like the stream of a bot's work (`watchBot`), and it drops events for a subscriber that falls behind and marks no gap. An editor therefore reads `revision`: one that is not the previous plus one, or a stream that was cut, is made up for by the catch-up, which answers what was missed from the editor's state vector. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+         */
+        get: operations["streamCoworkLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/cowork/nodes/{node}/move": {
         parameters: {
             query?: never;
@@ -6518,6 +6599,52 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             changedAt: string;
+        };
+        CoworkLiveSync: {
+            /**
+             * Format: byte
+             * @description A Yjs update, base64.
+             */
+            update: string;
+            /**
+             * Format: int64
+             * @description The revision the update brings the editor to.
+             */
+            revision: number;
+        };
+        CoworkLiveUpdate: {
+            /**
+             * Format: byte
+             * @description One Yjs update, base64.
+             */
+            update: string;
+        };
+        CoworkLiveVector: {
+            /**
+             * Format: byte
+             * @description The editor's Yjs state vector, base64.
+             */
+            stateVector: string;
+        };
+        CoworkLivePush: {
+            node: components["schemas"]["CoworkNode"];
+            /**
+             * Format: int64
+             * @description The revision the update was kept at.
+             */
+            revision: number;
+        };
+        CoworkLiveEvent: {
+            /**
+             * Format: byte
+             * @description A Yjs update, base64.
+             */
+            update: string;
+            /**
+             * Format: int64
+             * @description The revision the update was kept at.
+             */
+            revision: number;
         };
         CoworkNodeList: {
             nodes: components["schemas"]["CoworkNode"][];
@@ -12619,6 +12746,134 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    joinCoworkLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The node's state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkLiveSync"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    pushCoworkLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkLiveUpdate"];
+            };
+        };
+        responses: {
+            /** @description The node as it stands and the revision of the update. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkLivePush"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    catchUpCoworkLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkLiveVector"];
+            };
+        };
+        responses: {
+            /** @description What the editor lacks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkLiveSync"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    streamCoworkLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream, for as long as the caller holds it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

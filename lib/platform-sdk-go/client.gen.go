@@ -3076,6 +3076,44 @@ type CoworkFile struct {
 	MediaType string `json:"mediaType"`
 }
 
+// CoworkLiveEvent defines model for CoworkLiveEvent.
+type CoworkLiveEvent struct {
+	// Revision The revision the update was kept at.
+	Revision int64 `json:"revision"`
+
+	// Update A Yjs update, base64.
+	Update []byte `json:"update"`
+}
+
+// CoworkLivePush defines model for CoworkLivePush.
+type CoworkLivePush struct {
+	Node CoworkNode `json:"node"`
+
+	// Revision The revision the update was kept at.
+	Revision int64 `json:"revision"`
+}
+
+// CoworkLiveSync defines model for CoworkLiveSync.
+type CoworkLiveSync struct {
+	// Revision The revision the update brings the editor to.
+	Revision int64 `json:"revision"`
+
+	// Update A Yjs update, base64.
+	Update []byte `json:"update"`
+}
+
+// CoworkLiveUpdate defines model for CoworkLiveUpdate.
+type CoworkLiveUpdate struct {
+	// Update One Yjs update, base64.
+	Update []byte `json:"update"`
+}
+
+// CoworkLiveVector defines model for CoworkLiveVector.
+type CoworkLiveVector struct {
+	// StateVector The editor's Yjs state vector, base64.
+	StateVector []byte `json:"stateVector"`
+}
+
 // CoworkMeeting defines model for CoworkMeeting.
 type CoworkMeeting struct {
 	// EndedAt Absent while the meeting is on.
@@ -6343,6 +6381,12 @@ type CheckCoworkBotReadJSONRequestBody = CoworkBotReadCheckRequest
 // CommentCoworkNodeJSONRequestBody defines body for CommentCoworkNode for application/json ContentType.
 type CommentCoworkNodeJSONRequestBody = CoworkCommentDraft
 
+// CatchUpCoworkLiveJSONRequestBody defines body for CatchUpCoworkLive for application/json ContentType.
+type CatchUpCoworkLiveJSONRequestBody = CoworkLiveVector
+
+// PushCoworkLiveJSONRequestBody defines body for PushCoworkLive for application/json ContentType.
+type PushCoworkLiveJSONRequestBody = CoworkLiveUpdate
+
 // MoveCoworkNodeJSONRequestBody defines body for MoveCoworkNode for application/json ContentType.
 type MoveCoworkNodeJSONRequestBody = CoworkNodeMove
 
@@ -7822,6 +7866,57 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
 	PutCoworkFileWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// JoinCoworkLive Open a page or a canvas for live editing. Requires `iam:document.write`.
+	//
+	// The node's whole Yjs state as one update and the revision it brings the editor to (ADR-0338). The editor applies the update, then reads the stream from that revision on; every update it makes goes to the push. A node that is not a page or a canvas is refused with 400 `cowork.not_live`; a node of another organization, under `.memory` or in the trash is answered as one that does not exist.
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/live (the `JoinCoworkLive` operationId).
+	JoinCoworkLive(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CatchUpCoworkLiveWithBody Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
+	//
+	// Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/since (the `CatchUpCoworkLive` operationId).
+	CatchUpCoworkLiveWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CatchUpCoworkLive Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
+	//
+	// Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/since (the `CatchUpCoworkLive` operationId).
+	CatchUpCoworkLive(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CatchUpCoworkLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StreamCoworkLive Follow the edits made to a page or a canvas. Requires `iam:document.write`.
+	//
+	// The Yjs updates of the node made by the other editors and by bots, as server-sent events, for as long as the caller holds the response open. An update reaches the stream whichever garam-server process kept it. Each `update` event carries `data` of the JSON `CoworkLiveEvent`: the update and the revision it was kept at, which moves by one with every update. A bot that writes a whole body sends one update.
+	// The stream begins at the node's revision when it is opened and replays nothing, like the stream of a bot's work (`watchBot`), and it drops events for a subscriber that falls behind and marks no gap. An editor therefore reads `revision`: one that is not the previous plus one, or a stream that was cut, is made up for by the catch-up, which answers what was missed from the editor's state vector. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/live/stream (the `StreamCoworkLive` operationId).
+	StreamCoworkLive(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PushCoworkLiveWithBody Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+	//
+	// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+	PushCoworkLiveWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PushCoworkLive Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+	//
+	// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+	PushCoworkLive(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PushCoworkLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MoveCoworkNodeWithBody Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
 	//
@@ -12171,6 +12266,117 @@ func (c *Client) GetCoworkFile(ctx context.Context, org Org, coworkNodeID Cowork
 // Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
 func (c *Client) PutCoworkFileWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutCoworkFileRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// JoinCoworkLive Open a page or a canvas for live editing. Requires `iam:document.write`.
+//
+// The node's whole Yjs state as one update and the revision it brings the editor to (ADR-0338). The editor applies the update, then reads the stream from that revision on; every update it makes goes to the push. A node that is not a page or a canvas is refused with 400 `cowork.not_live`; a node of another organization, under `.memory` or in the trash is answered as one that does not exist.
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/live (the `JoinCoworkLive` operationId).
+func (c *Client) JoinCoworkLive(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewJoinCoworkLiveRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CatchUpCoworkLiveWithBody Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
+//
+// Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/since (the `CatchUpCoworkLive` operationId).
+func (c *Client) CatchUpCoworkLiveWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCatchUpCoworkLiveRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CatchUpCoworkLive Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
+//
+// Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/since (the `CatchUpCoworkLive` operationId).
+func (c *Client) CatchUpCoworkLive(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CatchUpCoworkLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCatchUpCoworkLiveRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StreamCoworkLive Follow the edits made to a page or a canvas. Requires `iam:document.write`.
+//
+// The Yjs updates of the node made by the other editors and by bots, as server-sent events, for as long as the caller holds the response open. An update reaches the stream whichever garam-server process kept it. Each `update` event carries `data` of the JSON `CoworkLiveEvent`: the update and the revision it was kept at, which moves by one with every update. A bot that writes a whole body sends one update.
+// The stream begins at the node's revision when it is opened and replays nothing, like the stream of a bot's work (`watchBot`), and it drops events for a subscriber that falls behind and marks no gap. An editor therefore reads `revision`: one that is not the previous plus one, or a stream that was cut, is made up for by the catch-up, which answers what was missed from the editor's state vector. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/live/stream (the `StreamCoworkLive` operationId).
+func (c *Client) StreamCoworkLive(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStreamCoworkLiveRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PushCoworkLiveWithBody Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+//
+// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+func (c *Client) PushCoworkLiveWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPushCoworkLiveRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PushCoworkLive Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+//
+// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+func (c *Client) PushCoworkLive(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PushCoworkLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPushCoworkLiveRequest(c.Server, org, coworkNodeID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21243,6 +21449,196 @@ func NewPutCoworkFileRequestWithBody(server string, org Org, coworkNodeID Cowork
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewJoinCoworkLiveRequest constructs an http.Request for the JoinCoworkLive method
+func NewJoinCoworkLiveRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/live"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCatchUpCoworkLiveRequest calls the generic CatchUpCoworkLive builder with application/json body
+func NewCatchUpCoworkLiveRequest(server string, org Org, coworkNodeID CoworkNodeID, body CatchUpCoworkLiveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCatchUpCoworkLiveRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewCatchUpCoworkLiveRequestWithBody constructs an http.Request for the CatchUpCoworkLive method, with any body, and a specified content type
+func NewCatchUpCoworkLiveRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/live/since"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStreamCoworkLiveRequest constructs an http.Request for the StreamCoworkLive method
+func NewStreamCoworkLiveRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/live/stream"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPushCoworkLiveRequest calls the generic PushCoworkLive builder with application/json body
+func NewPushCoworkLiveRequest(server string, org Org, coworkNodeID CoworkNodeID, body PushCoworkLiveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPushCoworkLiveRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewPushCoworkLiveRequestWithBody constructs an http.Request for the PushCoworkLive method, with any body, and a specified content type
+func NewPushCoworkLiveRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/live/updates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -31356,6 +31752,61 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
 	PutCoworkFileWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkFileResponse, error)
 
+	// JoinCoworkLiveWithResponse Open a page or a canvas for live editing. Requires `iam:document.write`.
+	//
+	// The node's whole Yjs state as one update and the revision it brings the editor to (ADR-0338). The editor applies the update, then reads the stream from that revision on; every update it makes goes to the push. A node that is not a page or a canvas is refused with 400 `cowork.not_live`; a node of another organization, under `.memory` or in the trash is answered as one that does not exist.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/live (the `JoinCoworkLive` operationId).
+	JoinCoworkLiveWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*JoinCoworkLiveResponse, error)
+
+	// CatchUpCoworkLiveWithBodyWithResponse Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
+	//
+	// Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/since (the `CatchUpCoworkLive` operationId).
+	CatchUpCoworkLiveWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CatchUpCoworkLiveResponse, error)
+
+	// CatchUpCoworkLiveWithResponse Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
+	//
+	// Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/since (the `CatchUpCoworkLive` operationId).
+	CatchUpCoworkLiveWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CatchUpCoworkLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*CatchUpCoworkLiveResponse, error)
+
+	// StreamCoworkLiveWithResponse Follow the edits made to a page or a canvas. Requires `iam:document.write`.
+	//
+	// The Yjs updates of the node made by the other editors and by bots, as server-sent events, for as long as the caller holds the response open. An update reaches the stream whichever garam-server process kept it. Each `update` event carries `data` of the JSON `CoworkLiveEvent`: the update and the revision it was kept at, which moves by one with every update. A bot that writes a whole body sends one update.
+	// The stream begins at the node's revision when it is opened and replays nothing, like the stream of a bot's work (`watchBot`), and it drops events for a subscriber that falls behind and marks no gap. An editor therefore reads `revision`: one that is not the previous plus one, or a stream that was cut, is made up for by the catch-up, which answers what was missed from the editor's state vector. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/live/stream (the `StreamCoworkLive` operationId).
+	StreamCoworkLiveWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*StreamCoworkLiveResponse, error)
+
+	// PushCoworkLiveWithBodyWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+	//
+	// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+	PushCoworkLiveWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PushCoworkLiveResponse, error)
+
+	// PushCoworkLiveWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+	//
+	// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+	PushCoworkLiveWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PushCoworkLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*PushCoworkLiveResponse, error)
+
 	// MoveCoworkNodeWithBodyWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
 	//
 	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
@@ -40039,6 +40490,303 @@ func (r PutCoworkFileResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutCoworkFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type JoinCoworkLiveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkLiveSync
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r JoinCoworkLiveResponse) GetJSON200() *CoworkLiveSync {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r JoinCoworkLiveResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r JoinCoworkLiveResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r JoinCoworkLiveResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r JoinCoworkLiveResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r JoinCoworkLiveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r JoinCoworkLiveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r JoinCoworkLiveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r JoinCoworkLiveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CatchUpCoworkLiveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkLiveSync
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CatchUpCoworkLiveResponse) GetJSON200() *CoworkLiveSync {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CatchUpCoworkLiveResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CatchUpCoworkLiveResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CatchUpCoworkLiveResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CatchUpCoworkLiveResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CatchUpCoworkLiveResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CatchUpCoworkLiveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CatchUpCoworkLiveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CatchUpCoworkLiveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CatchUpCoworkLiveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StreamCoworkLiveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r StreamCoworkLiveResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r StreamCoworkLiveResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r StreamCoworkLiveResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r StreamCoworkLiveResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r StreamCoworkLiveResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r StreamCoworkLiveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StreamCoworkLiveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StreamCoworkLiveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StreamCoworkLiveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PushCoworkLiveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkLivePush
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PushCoworkLiveResponse) GetJSON200() *CoworkLivePush {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PushCoworkLiveResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PushCoworkLiveResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PushCoworkLiveResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PushCoworkLiveResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r PushCoworkLiveResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PushCoworkLiveResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PushCoworkLiveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PushCoworkLiveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PushCoworkLiveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PushCoworkLiveResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -54864,6 +55612,97 @@ func (c *ClientWithResponses) PutCoworkFileWithBodyWithResponse(ctx context.Cont
 	return ParsePutCoworkFileResponse(rsp)
 }
 
+// JoinCoworkLiveWithResponse Open a page or a canvas for live editing. Requires `iam:document.write`.
+//
+// The node's whole Yjs state as one update and the revision it brings the editor to (ADR-0338). The editor applies the update, then reads the stream from that revision on; every update it makes goes to the push. A node that is not a page or a canvas is refused with 400 `cowork.not_live`; a node of another organization, under `.memory` or in the trash is answered as one that does not exist.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/live (the `JoinCoworkLive` operationId).
+func (c *ClientWithResponses) JoinCoworkLiveWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*JoinCoworkLiveResponse, error) {
+	rsp, err := c.JoinCoworkLive(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseJoinCoworkLiveResponse(rsp)
+}
+
+// CatchUpCoworkLiveWithBodyWithResponse Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
+//
+// Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/since (the `CatchUpCoworkLive` operationId).
+func (c *ClientWithResponses) CatchUpCoworkLiveWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CatchUpCoworkLiveResponse, error) {
+	rsp, err := c.CatchUpCoworkLiveWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCatchUpCoworkLiveResponse(rsp)
+}
+
+// CatchUpCoworkLiveWithResponse Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
+//
+// Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/since (the `CatchUpCoworkLive` operationId).
+func (c *ClientWithResponses) CatchUpCoworkLiveWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CatchUpCoworkLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*CatchUpCoworkLiveResponse, error) {
+	rsp, err := c.CatchUpCoworkLive(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCatchUpCoworkLiveResponse(rsp)
+}
+
+// StreamCoworkLiveWithResponse Follow the edits made to a page or a canvas. Requires `iam:document.write`.
+//
+// The Yjs updates of the node made by the other editors and by bots, as server-sent events, for as long as the caller holds the response open. An update reaches the stream whichever garam-server process kept it. Each `update` event carries `data` of the JSON `CoworkLiveEvent`: the update and the revision it was kept at, which moves by one with every update. A bot that writes a whole body sends one update.
+// The stream begins at the node's revision when it is opened and replays nothing, like the stream of a bot's work (`watchBot`), and it drops events for a subscriber that falls behind and marks no gap. An editor therefore reads `revision`: one that is not the previous plus one, or a stream that was cut, is made up for by the catch-up, which answers what was missed from the editor's state vector. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/live/stream (the `StreamCoworkLive` operationId).
+func (c *ClientWithResponses) StreamCoworkLiveWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*StreamCoworkLiveResponse, error) {
+	rsp, err := c.StreamCoworkLive(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStreamCoworkLiveResponse(rsp)
+}
+
+// PushCoworkLiveWithBodyWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+//
+// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+func (c *ClientWithResponses) PushCoworkLiveWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PushCoworkLiveResponse, error) {
+	rsp, err := c.PushCoworkLiveWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePushCoworkLiveResponse(rsp)
+}
+
+// PushCoworkLiveWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+//
+// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+func (c *ClientWithResponses) PushCoworkLiveWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PushCoworkLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*PushCoworkLiveResponse, error) {
+	rsp, err := c.PushCoworkLive(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePushCoworkLiveResponse(rsp)
+}
+
 // MoveCoworkNodeWithBodyWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
 //
 // The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
@@ -63661,6 +64500,243 @@ func ParsePutCoworkFileResponse(rsp *http.Response) (*PutCoworkFileResponse, err
 			return nil, err
 		}
 		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseJoinCoworkLiveResponse parses an HTTP response from a JoinCoworkLiveWithResponse call
+func ParseJoinCoworkLiveResponse(rsp *http.Response) (*JoinCoworkLiveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &JoinCoworkLiveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkLiveSync
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCatchUpCoworkLiveResponse parses an HTTP response from a CatchUpCoworkLiveWithResponse call
+func ParseCatchUpCoworkLiveResponse(rsp *http.Response) (*CatchUpCoworkLiveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CatchUpCoworkLiveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkLiveSync
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStreamCoworkLiveResponse parses an HTTP response from a StreamCoworkLiveWithResponse call
+func ParseStreamCoworkLiveResponse(rsp *http.Response) (*StreamCoworkLiveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StreamCoworkLiveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePushCoworkLiveResponse parses an HTTP response from a PushCoworkLiveWithResponse call
+func ParsePushCoworkLiveResponse(rsp *http.Response) (*PushCoworkLiveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PushCoworkLiveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkLivePush
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest Error

@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,6 +23,7 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
 	"github.com/garamsh/garam/lib/session"
+	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
 // fake is garam's public API as far as the account path reaches it:
@@ -28,6 +31,7 @@ import (
 // availability route as ADR-0197 has it.
 type fake struct {
 	mu      sync.Mutex
+	signer  issuerOnce
 	orgs    []string
 	places  map[string][]string // "org/installation" -> instance ids
 	decls   []map[string]any
@@ -62,6 +66,18 @@ func newFake() *fake {
 	}
 }
 
+// issuerOnce is a fake's own issuer, made on its first request, so the
+// first sign-in a fake answers is access-1's.
+type issuerOnce struct {
+	once   sync.Once
+	issuer *issuertest.Issuer
+}
+
+func (o *issuerOnce) get() *issuertest.Issuer {
+	o.once.Do(func() { o.issuer = issuertest.New() })
+	return o.issuer
+}
+
 // bump moves the availability to status, as a report or a sweep does.
 func (f *fake) bump(status string) {
 	f.mu.Lock()
@@ -79,16 +95,11 @@ func send(w http.ResponseWriter, v any) {
 
 func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api")
+	if issuertest.Handles(path) {
+		f.signer.get().ServeHTTP(w, r)
+		return
+	}
 	switch path {
-	case "/v1/auth/device":
-		send(w, map[string]any{"device_code": "secret-device-code", "user_code": "ABCD-EFGH",
-			"verification_uri": "/device", "verification_uri_complete": "/device?code=ABCD-EFGH",
-			"expires_in": 600, "interval": 0})
-		return
-	case "/v1/auth/device/token":
-		send(w, map[string]any{"access_token": "access-1", "token_type": "Bearer", "expires_in": 3600,
-			"refresh_token": "refresh-1", "refresh_token_expires_in": 86400})
-		return
 	case "/v1/auth/logout":
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -292,10 +303,20 @@ func signedIn(t *testing.T, f *fake) (*account.Client, string) {
 	path, err := account.SessionPath(t.TempDir())
 	require.NoError(t, err)
 	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
-	_, err = c.StartSignIn(context.Background())
-	require.NoError(t, err)
-	require.NoError(t, c.FinishSignIn(context.Background()))
+	signIn(t, c, srv)
 	return c, path
+}
+
+// signIn signs c in through srv's issuer, approving in a browser at
+// once.
+func signIn(t *testing.T, c *account.Client, srv *httptest.Server) {
+	t.Helper()
+	shown, err := c.StartSignIn(t.Context())
+	require.NoError(t, err)
+	status, err := issuertest.Approve(srv.Client(), shown.URL)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, status)
+	require.NoError(t, c.FinishSignIn(t.Context()))
 }
 
 func TestMe_NamesThePersonAndTheirOrganizations(t *testing.T) {
@@ -600,7 +621,7 @@ func TestAccount_WithoutASessionTellsThePersonHowToSignIn(t *testing.T) {
 	assert.False(t, c.SignedIn(context.Background()))
 }
 
-func TestSignIn_ShowsTheCodeAndKeepsTheDeviceCodeInTheCore(t *testing.T) {
+func TestSignIn_OpensTheIssuersPageAndKeepsTheVerifierInTheCore(t *testing.T) {
 	srv := httptest.NewServer(newFake())
 	t.Cleanup(srv.Close)
 	path, err := account.SessionPath(t.TempDir())
@@ -611,12 +632,16 @@ func TestSignIn_ShowsTheCodeAndKeepsTheDeviceCodeInTheCore(t *testing.T) {
 
 	shown, err := c.StartSignIn(context.Background())
 	require.NoError(t, err)
-	assert.Equal(t, srv.URL+"/device?code=ABCD-EFGH", shown.URL)
-	assert.Equal(t, "ABCD-EFGH", shown.UserCode)
+	assert.True(t, strings.HasPrefix(shown.URL, srv.URL+"/api/oauth/authorize?"), shown.URL)
 	page, err := json.Marshal(shown)
 	require.NoError(t, err)
-	assert.NotContains(t, string(page), "secret-device-code", "what the page receives carries no device code")
+	var fields map[string]any
+	require.NoError(t, json.Unmarshal(page, &fields))
+	assert.Equal(t, []string{"url"}, slices.Collect(maps.Keys(fields)), "what the page receives is the page to open alone")
 
+	status, err := issuertest.Approve(srv.Client(), shown.URL)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, status)
 	require.NoError(t, c.FinishSignIn(context.Background()))
 	assert.True(t, c.SignedIn(context.Background()))
 	info, err := os.Stat(path)
@@ -625,6 +650,27 @@ func TestSignIn_ShowsTheCodeAndKeepsTheDeviceCodeInTheCore(t *testing.T) {
 
 	require.NoError(t, c.SignOut(context.Background()))
 	assert.False(t, c.SignedIn(context.Background()))
+}
+
+func TestSignIn_StartingAgainEndsTheSignInBefore(t *testing.T) {
+	srv := httptest.NewServer(newFake())
+	t.Cleanup(srv.Close)
+	path, err := account.SessionPath(t.TempDir())
+	require.NoError(t, err)
+	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	first, err := c.StartSignIn(t.Context())
+	require.NoError(t, err)
+
+	second, err := c.StartSignIn(t.Context())
+	require.NoError(t, err)
+
+	_, err = issuertest.Approve(srv.Client(), first.URL)
+	assert.Error(t, err, "the first sign-in's listener is closed")
+	status, err := issuertest.Approve(srv.Client(), second.URL)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, status)
+	require.NoError(t, c.FinishSignIn(t.Context()))
+	assert.True(t, c.SignedIn(t.Context()))
 }
 
 func TestFromEnvironment_KeepsTheSessionUnderTheDesktopFolderOfTheConfigHome(t *testing.T) {

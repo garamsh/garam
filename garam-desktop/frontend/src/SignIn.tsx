@@ -1,7 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { useEffect, useRef, useState } from "react";
 
-import type { SignInCode } from "./account";
+import type { SignInPage } from "./account";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Core } from "./place";
@@ -9,10 +9,10 @@ import type { Core } from "./place";
 type Step =
   | { step: "ask"; failure?: string }
   | { step: "starting" }
-  | { step: "waiting"; code: SignInCode };
+  | { step: "waiting"; page: SignInPage };
 
-// The signed-out screen: it starts the device grant, shows the code,
-// opens the page to approve it on and waits for the approval.
+// The signed-out screen: it starts the sign-in, opens garam's sign-in
+// page in the system browser and waits for the browser to come back.
 export function SignIn({
   core,
   done,
@@ -36,10 +36,10 @@ export function SignIn({
     setAt({ step: "starting" });
     core
       .startSignIn()
-      .then(async (code) => {
+      .then(async (page) => {
         if (!live()) return;
-        setAt({ step: "waiting", code });
-        core.openLink(code.url);
+        setAt({ step: "waiting", page });
+        core.openLink(page.url);
         await core.finishSignIn(current.signal);
         if (live()) done();
       })
@@ -56,17 +56,14 @@ export function SignIn({
     return (
       <div className="flex flex-col items-start gap-3 pt-8">
         <h1 className="text-2xl font-bold tracking-tight">
-          {t("signIn.approveTitle")}
+          {t("signIn.continueTitle")}
         </h1>
-        <p className="text-sm text-muted-foreground">{t("signIn.checkCode")}</p>
-        <p className="rounded-lg bg-muted px-4 py-3 font-mono text-2xl tracking-widest">
-          {at.code.userCode}
-        </p>
+        <p className="text-sm text-muted-foreground">{t("signIn.inBrowser")}</p>
         <p role="status" className="text-xs text-muted-foreground">
           {t("signIn.waiting")}
         </p>
         <div className="flex gap-2">
-          <Button onClick={() => core.openLink(at.code.url)}>
+          <Button onClick={() => core.openLink(at.page.url)}>
             {t("signIn.openAgain")}
           </Button>
           <Button variant="outline" onClick={cancel}>

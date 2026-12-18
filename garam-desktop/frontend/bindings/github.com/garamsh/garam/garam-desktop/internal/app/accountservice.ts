@@ -31,7 +31,7 @@ export function Bots(place: account$0.Place): $CancellablePromise<account$0.Bot[
 }
 
 /**
- * FinishSignIn waits for the person to approve the sign-in.
+ * FinishSignIn waits for the browser to come back from the sign-in.
  */
 export function FinishSignIn(): $CancellablePromise<void> {
     return $Call.ByID(3547071519);
@@ -106,7 +106,7 @@ export function SignedIn(): $CancellablePromise<boolean> {
 }
 
 /**
- * StartSignIn begins the device sign-in and answers what to show.
+ * StartSignIn begins the browser sign-in and answers the page to open.
  */
 export function StartSignIn(): $CancellablePromise<account$0.SignIn> {
     return $Call.ByID(3861041504);

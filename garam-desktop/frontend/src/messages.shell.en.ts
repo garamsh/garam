@@ -30,9 +30,10 @@ export const shellEn = {
   "update.download": "Download",
   "update.later": "Later",
 
-  "signIn.approveTitle": "Approve the sign-in in your browser",
-  "signIn.checkCode": "Check that the page shows this code.",
-  "signIn.waiting": "Waiting for your approval…",
+  "signIn.continueTitle": "Continue in your browser",
+  "signIn.inBrowser":
+    "garam opened its sign-in page in your browser. Sign in there, and this window carries on by itself.",
+  "signIn.waiting": "Waiting for the browser…",
   "signIn.openAgain": "Open the page again",
   "signIn.cancel": "Cancel",
   "signIn.title": "Sign in to garam",

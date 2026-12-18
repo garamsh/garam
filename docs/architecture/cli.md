@@ -145,7 +145,8 @@ built it is read where the session's bearer is answered,
 `lib/session` holds all of it: the file's format, its lock, the device
 grant and the refresh, and the bearer every command presents
 (ADR-0133). The desktop app links the same library for its own file
-(ADR-0202), and the CLI names itself to it.
+(ADR-0202) and signs in through it by the authorization code instead
+(ADR-0340); the CLI names itself to the device grant.
 
 - **The file.** `$XDG_CONFIG_HOME/garam/credentials`, or
   `~/.config/garam/credentials` where that is unset or relative. It

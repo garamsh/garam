@@ -82,7 +82,8 @@ edges no workspace file declares.
   - `lib/platform-sdk-ts/`, the TypeScript client generated from
     `api/openapi.yaml`;
   - `lib/session/`, the person's session with garam-server: the
-    credentials file, the device grant and the refresh, which
+    credentials file, the device grant, the authorization code with
+    PKCE the desktop app signs in by (ADR-0340) and the refresh, which
     `garam-cli/` and `garam-desktop/` both link
     ([ADR-0120](./adr/0120-a-person-signs-the-cli-in-by-the-device-grant-and-holds-a-server-side-session-as-a-bearer.md),
     ADR-0202);

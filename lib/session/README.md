@@ -2,8 +2,11 @@
 
 The person's session with a platform endpoint: the credentials file it
 is kept in between runs, the lock two processes share it under, the
-device grant that signs a client in (RFC 8628) and the refresh that
-keeps the session live (ADR-0120, ADR-0202). The package doc in
+device grant that signs the CLI in (RFC 8628), the authorization code
+with PKCE over a loopback redirect that signs the desktop app in
+(RFC 8252, ADR-0340), and the refresh that keeps the session live
+(ADR-0120, ADR-0202). `issuertest/` is a stand-in for garam's issuer
+that tests of a native client sign in through. The package doc in
 `store.go` is authoritative for what it holds.
 
 - **Imported by** `garam-cli/` and `garam-desktop/`. Each names itself

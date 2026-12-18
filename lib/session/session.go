@@ -58,12 +58,17 @@ func loopback(host string) bool {
 // App is what a client says of itself to the platform and to the
 // person.
 type App struct {
-	// Name is what the platform's session list calls the client, the
-	// host it runs on appended.
+	// Name is what the platform's session list calls a client signed
+	// in by the device grant, the host it runs on appended.
 	Name string
 	// SignIn is what a refusal tells the person to do, such as
 	// "run garam login".
 	SignIn string
+	// Client is the public client the deployment registered the app as
+	// (ADR-0340), which signs in by the authorization code and
+	// refreshes at the issuer; empty for an app signing in by the
+	// device grant.
+	Client string
 }
 
 // Session is a client's session with one platform endpoint, kept in a
@@ -76,6 +81,9 @@ type Session struct {
 	Now      func() time.Time
 	// SlowDown is what a slow_down adds to the polling interval.
 	SlowDown time.Duration
+	// SignInWait is how long an authorization's listener waits for the
+	// browser; signInWait where zero.
+	SignInWait time.Duration
 }
 
 // New is app's session with endpoint kept in the file at path, calling
@@ -140,15 +148,33 @@ func (s *Session) Bearer(ctx context.Context) (string, error) {
 			access = e.AccessToken
 			return false, nil
 		}
-		tokens, err := s.refresh(ctx, e.RefreshToken)
-		if err != nil {
+		if err := s.renew(ctx, e, now); err != nil {
 			return false, err
 		}
-		keep(e, tokens, now)
 		access = e.AccessToken
 		return true, nil
 	})
 	return access, err
+}
+
+// renew spends e's refresh token for the next pair and keeps it in e:
+// at the issuer for a registered client, at the device grant's token
+// endpoint otherwise.
+func (s *Session) renew(ctx context.Context, e *Entry, now time.Time) error {
+	if s.App.Client != "" {
+		tokens, err := s.refreshClient(ctx, e.RefreshToken)
+		if err != nil {
+			return err
+		}
+		keepClient(e, tokens, now)
+		return nil
+	}
+	tokens, err := s.refresh(ctx, e.RefreshToken)
+	if err != nil {
+		return err
+	}
+	keep(e, tokens, now)
+	return nil
 }
 
 // refresh spends a refresh token for the next pair.

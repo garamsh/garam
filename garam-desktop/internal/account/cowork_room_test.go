@@ -14,6 +14,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/session"
+	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
 // roomAPI is the platform's chat room routes as far as the desktop
@@ -34,7 +35,7 @@ func (c *roomAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"startedBy": "grn:root/iam/user/ada", "startedAt": placedAt,
 	}
 	switch {
-	case strings.HasPrefix(path, "/v1/auth/"):
+	case strings.HasPrefix(path, "/v1/auth/") || issuertest.Handles(path):
 		c.signIn.ServeHTTP(w, r)
 	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/nodes/r/room":
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -69,9 +70,7 @@ func (c *roomAPI) client(t *testing.T) *account.Client {
 	path, err := account.SessionPath(t.TempDir())
 	require.NoError(t, err)
 	client := account.New(session.New(account.App, srv.URL, path, srv.Client()))
-	_, err = client.StartSignIn(t.Context())
-	require.NoError(t, err)
-	require.NoError(t, client.FinishSignIn(t.Context()))
+	signIn(t, client, srv)
 	return client
 }
 

@@ -127,13 +127,6 @@ func WithCheck(allowed func(ctx context.Context, bot, id string) (bool, error)) 
 	return func(s *service) { s.allowed = allowed }
 }
 
-// WithStandIns gives a bot for which works says so, a bot whose
-// workspace's requests go through the gateway, each variable's stand-in
-// in place of its value.
-func WithStandIns(works func(ctx context.Context, bot string) (bool, error)) Option {
-	return func(s *service) { s.standIns = works }
-}
-
 // copies answers the copy of every HTTP secret and model key the
 // keyring holds a value of, for every bot granted it and allowed it
 // now, in identifier and then bot order, and the identifiers of the

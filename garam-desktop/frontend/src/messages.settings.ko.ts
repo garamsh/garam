@@ -5,7 +5,6 @@ import type { settingsEn } from "./messages.settings.en";
 export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.title": "비밀 값",
   "secrets.new": "새 비밀 값",
-  "secrets.kept": "값은 이 PC의 키링에 보관되며 다시 표시되지 않습니다.",
   "secrets.unreadable": "비밀 값을 읽지 못했습니다: {reason}",
   "secrets.none": "아직 비밀 값이 없습니다.",
   "secrets.noKeyring":
@@ -76,12 +75,17 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.removeNamed": "{name} 삭제",
   "secrets.editSites": "사이트 편집",
   "secrets.remove": "삭제",
-  "secrets.useRefused":
-    "거부됨: {env}은(는) 봇의 하네스가 직접 쓰는 이름이라, 이름을 바꾸거나 비밀 값을 회수하기 전까지 이 봇에게 메시지가 전달되지 않습니다.",
-  "secrets.rename": "이름 바꾸기",
-  "secrets.renameNamed": "{bot}의 {env} 이름 바꾸기",
-  "secrets.newEnv": "새 변수 이름",
-  "secrets.renameFailed": "변수 이름을 바꾸지 못했습니다: {reason}",
+  "secrets.kept":
+    "값은 이 컴퓨터의 키링에만 보관되며 다시 표시되지 않습니다. 봇은 값이 아닌 대역 값만 가집니다.",
+  "secrets.noRoute":
+    "이 종류의 비밀 값은 어떤 봇도 쓸 수 없습니다. 사이트를 지정한 HTTP 비밀 값이나 모델 키로 다시 추가한 뒤 이것을 삭제하세요.",
+  "orgKeys.title": "조직 키",
+  "orgKeys.about":
+    "조직이 자신의 클러스터에 등록한 키입니다. garam은 이름만 알고, 키 값은 이 PC를 거치지 않습니다.",
+  "orgKeys.of": "{org}의 키",
+  "orgKeys.on": "{cluster}의 {provider}",
+  "orgKeys.none": "아직 키가 없습니다.",
+  "orgKeys.unreadable": "키를 읽지 못했습니다: {reason}",
   "secrets.takeBack": "회수",
   "secrets.takeBackNamed": "{bot}에게서 {name} 회수",
   "secrets.takeBackFailed": "비밀 값을 회수하지 못했습니다: {reason}",

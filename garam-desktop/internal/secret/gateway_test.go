@@ -86,13 +86,12 @@ func withGatewayRepository(t *testing.T, g *gateway, opts ...secret.Option) (sec
 	k := &keyring{values: map[string]string{}}
 	opts = append([]secret.Option{secret.WithGateway(g)}, opts...)
 	repository := sqlite.New(db)
-	secrets, err := secret.NewService(repository, k, permissions, messages, nil, reservedName, opts...)
-	require.NoError(t, err)
+	secrets := secret.NewService(repository, k, permissions, messages, nil, opts...)
 	return secrets, k, repository
 }
 
 // claude adds a model key of Anthropic's for two models and gives it to
-// bots in CLAUDE_KEY.
+// bots.
 func claude(t *testing.T, secrets secret.Service, bots ...string) secret.Secret {
 	t.Helper()
 	added, err := secrets.Add(t.Context(), secret.NewSecret{
@@ -101,7 +100,7 @@ func claude(t *testing.T, secrets secret.Service, bots ...string) secret.Secret 
 	})
 	require.NoError(t, err)
 	for _, bot := range bots {
-		require.NoError(t, secrets.Give(t.Context(), added.ID, bot, "CLAUDE_KEY"))
+		require.NoError(t, secrets.Give(t.Context(), added.ID, bot))
 	}
 	return added
 }
@@ -112,7 +111,7 @@ func github(t *testing.T, secrets secret.Service, bots ...string) secret.Secret 
 	added, err := secrets.Add(t.Context(), secret.NewSecret{Name: "GitHub", Value: value, Sites: []string{"api.github.com"}})
 	require.NoError(t, err)
 	for _, bot := range bots {
-		require.NoError(t, secrets.Give(t.Context(), added.ID, bot, ""))
+		require.NoError(t, secrets.Give(t.Context(), added.ID, bot))
 	}
 	return added
 }
@@ -125,8 +124,8 @@ func TestGive_KeepsACopyOfAnHTTPSecretForEachBotGivenIt(t *testing.T) {
 
 	added := github(t, secrets)
 	assert.Empty(t, g.held, "a secret given to no bot has no copy")
-	require.NoError(t, secrets.Give(t.Context(), added.ID, "ann", ""))
-	require.NoError(t, secrets.Give(t.Context(), added.ID, "bob", "API_KEY"))
+	require.NoError(t, secrets.Give(t.Context(), added.ID, "ann"))
+	require.NoError(t, secrets.Give(t.Context(), added.ID, "bob"))
 
 	assert.Equal(t, map[string]kept{
 		secret.GatewayName(added.ID, "ann"): {value: value, sites: []string{"api.github.com"}},
@@ -136,16 +135,18 @@ func TestGive_KeepsACopyOfAnHTTPSecretForEachBotGivenIt(t *testing.T) {
 }
 
 // A model key given to a bot has a copy of its own for the LLM gateway,
-// with the key's LLM settings, and a secret of another kind has none
-// (ADR-0314).
+// with the key's LLM settings, and a secret of another kind, kept from
+// before ADR-0324, has none.
 func TestGive_KeepsAModelKeyWithItsLLMSettingsAndNoOtherSecret(t *testing.T) {
 	g := &gateway{held: map[string]kept{}}
-	secrets, _ := withGateway(t, g)
+	secrets, k, repository := withGatewayRepository(t, g)
 
 	model := claude(t, secrets, "ann")
-	other, err := secrets.Add(t.Context(), secret.NewSecret{Name: "Database", Kind: secret.KindOther, Value: value})
-	require.NoError(t, err)
-	require.NoError(t, secrets.Give(t.Context(), other.ID, "ann", ""))
+	other := secret.Secret{ID: "database", Name: "Database", Kind: secret.KindOther}
+	require.NoError(t, repository.Add(t.Context(), other))
+	require.NoError(t, k.Set(t.Context(), "secret/"+other.ID, value))
+	require.ErrorIs(t, secrets.Give(t.Context(), other.ID, "ann"), secret.ErrNoRoute)
+	require.NoError(t, secrets.SyncGateway(t.Context()))
 
 	assert.Equal(t, map[string]kept{secret.GatewayName(model.ID, "ann"): {
 		value: value, sites: []string{"api.anthropic.com"},
@@ -193,7 +194,7 @@ func TestGive_AnswersErrGatewayWhereTheGatewayRefusesTheCopy(t *testing.T) {
 	added := github(t, secrets)
 	g.refuse = true
 
-	err := secrets.Give(t.Context(), added.ID, "ann", "")
+	err := secrets.Give(t.Context(), added.ID, "ann")
 
 	require.ErrorIs(t, err, secret.ErrGateway)
 	assert.Equal(t, errorx.KindUnavailable, errorx.KindOf(err))
@@ -223,7 +224,7 @@ func TestAddChangeAndRemove_AskNothingOfAGatewayThatIsNotReady(t *testing.T) {
 
 	added, err := secrets.Add(t.Context(), secret.NewSecret{Name: "Local", Value: value, Sites: []string{"192.0.2.10"}})
 	require.NoError(t, err)
-	require.NoError(t, secrets.Give(t.Context(), added.ID, "ann", ""))
+	require.NoError(t, secrets.Give(t.Context(), added.ID, "ann"))
 	reads := k.reads
 	_, err = secrets.Change(t.Context(), added.ID, secret.Change{Name: "Local", Sites: []string{"192.0.2.11"}})
 	require.NoError(t, err)
@@ -258,7 +259,7 @@ func TestSyncGateway_PutsEveryCopyAndForgetsEveryOther(t *testing.T) {
 	kept1 := github(t, secrets, "ann")
 	gone, err := secrets.Add(t.Context(), secret.NewSecret{Name: "Gone", Value: value, Sites: []string{"api.example.com"}})
 	require.NoError(t, err)
-	require.NoError(t, secrets.Give(t.Context(), gone.ID, "ann", ""))
+	require.NoError(t, secrets.Give(t.Context(), gone.ID, "ann"))
 	delete(k.values, "secret/"+gone.ID)
 	g.held["github"] = kept{value: "old", sites: []string{"api.github.com"}}
 	g.deletes = nil
@@ -304,47 +305,4 @@ func TestBindings_OfAModelKeyNameItsModelAPIAndItsStandIn(t *testing.T) {
 		Secret: added.ID, Gateway: secret.GatewayName(added.ID, "ann"), Placeholder: secret.StandIn(added.ID, "ann"),
 		Sites: []string{"api.anthropic.com"}, Model: secret.ProviderAnthropic,
 	}}}, bound)
-}
-
-// A bot on mvmd is given no model key, which its engine reaches through
-// the LLM gateway, and any other bot the key (ADR-0314).
-func TestEnvironment_GivesABotOnMvmdNoModelKey(t *testing.T) {
-	g := &gateway{held: map[string]kept{}}
-	secrets, _ := withGateway(t, g, secret.WithStandIns(func(_ context.Context, bot string) (bool, error) {
-		return bot == "bob", nil
-	}))
-	claude(t, secrets, "ann", "bob")
-
-	ann, err := secrets.Environment(t.Context(), "ann")
-	require.NoError(t, err)
-	bob, err := secrets.Environment(t.Context(), "bob")
-	require.NoError(t, err)
-
-	assert.Equal(t, secret.Value(value), ann["CLAUDE_KEY"])
-	assert.NotContains(t, bob, "CLAUDE_KEY")
-}
-
-// A bot whose requests go through the gateway is given the stand-in in
-// its variable, and any other bot the value.
-func TestEnvironment_GivesABotOnMvmdTheStandIn(t *testing.T) {
-	g := &gateway{held: map[string]kept{}}
-	secrets, _ := withGateway(t, g, secret.WithStandIns(func(_ context.Context, bot string) (bool, error) {
-		return bot == "bob", nil
-	}))
-	added := github(t, secrets)
-	require.NoError(t, secrets.Give(t.Context(), added.ID, "ann", "API_KEY"))
-	require.NoError(t, secrets.Give(t.Context(), added.ID, "bob", "API_KEY"))
-
-	ann, err := secrets.Environment(t.Context(), "ann")
-	require.NoError(t, err)
-	bob, err := secrets.Environment(t.Context(), "bob")
-	require.NoError(t, err)
-
-	assert.Equal(t, secret.Value(value), ann["API_KEY"])
-	assert.Equal(t, secret.Value(secret.StandIn(added.ID, "bob")), bob["API_KEY"])
-
-	g.off = true
-	bob, err = secrets.Environment(t.Context(), "bob")
-	require.NoError(t, err)
-	assert.Equal(t, secret.Value(value), bob["API_KEY"], "control: with no gateway ready the bot is given the value")
 }

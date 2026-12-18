@@ -98,6 +98,7 @@ export const stubHub: HubCore = {
   takeBackSecret: async () => {
     throw new Error("no hub");
   },
+  orgKeys: async () => [],
   groups: async () => [],
   createGroup: async () => {
     throw new Error("no hub");

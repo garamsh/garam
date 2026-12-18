@@ -41,7 +41,9 @@ export enum Kind {
 
     /**
      * KindOther is a value that is not sent in an HTTP request, such as
-     * a database password or an SSH key. It has no site.
+     * a database password or an SSH key, kept from before ADR-0324. It
+     * has no site, and no route reaches a bot with it: no secret of it
+     * is added, and none is given (ErrNoRoute).
      */
     KindOther = "other",
 };
@@ -158,29 +160,11 @@ export interface Secret {
 }
 
 /**
- * Use is one bot given a secret.
+ * Use is one bot given a secret, which it holds a stand-in of and never
+ * the value (ADR-0324).
  */
 export interface Use {
     "bot": string;
-
-    /**
-     * Env is the environment variable the bot's code is given the value
-     * as, empty where the bot uses the secret only through the hub.
-     */
-    "env": string;
-
-    /**
-     * Protected is a use in which the bot never sees the value: one
-     * with no Env.
-     */
-    "protected": boolean;
-
-    /**
-     * Refused is a use whose Env the bot's harness reserves, kept from
-     * before the name was reserved: no message reaches the bot until
-     * the owner gives it another name or takes the secret back.
-     */
-    "refused": boolean;
 
     /**
      * Usage is, for a model key, what the bot used of each model through

@@ -3,8 +3,6 @@
 export const settingsEn = {
   "secrets.title": "Secrets",
   "secrets.new": "New secret",
-  "secrets.kept":
-    "Values stay in your computer’s keyring and are never shown again.",
   "secrets.unreadable": "Couldn’t read the secrets: {reason}",
   "secrets.none": "No secrets yet.",
   "secrets.noKeyring":
@@ -75,12 +73,17 @@ export const settingsEn = {
   "secrets.removeNamed": "Remove {name}",
   "secrets.editSites": "Edit sites",
   "secrets.remove": "Remove",
-  "secrets.useRefused":
-    "Refused: {env} is a name the bot’s harness keeps for itself, so no message reaches the bot until you rename it or take the secret back.",
-  "secrets.rename": "Rename",
-  "secrets.renameNamed": "Rename {env} for {bot}",
-  "secrets.newEnv": "New variable name",
-  "secrets.renameFailed": "Couldn’t rename the variable: {reason}",
+  "secrets.kept":
+    "Values stay in your computer’s keyring and are never shown again. A bot holds a stand-in, never a value.",
+  "secrets.noRoute":
+    "No bot can use a secret of this kind. Add it again as an HTTP secret with its sites, or as a model key, then remove this one.",
+  "orgKeys.title": "Organization keys",
+  "orgKeys.about":
+    "Your organizations register these keys on their own clusters. garam knows only their names, and no key value passes through this PC.",
+  "orgKeys.of": "{org}’s keys",
+  "orgKeys.on": "{provider} on {cluster}",
+  "orgKeys.none": "No keys yet.",
+  "orgKeys.unreadable": "Couldn’t read the keys: {reason}",
   "secrets.takeBack": "Take back",
   "secrets.takeBackNamed": "Take {name} back from {bot}",
   "secrets.takeBackFailed": "Couldn’t take the secret back: {reason}",

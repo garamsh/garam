@@ -8,19 +8,13 @@ import type { Word } from "./messages.en";
 // Where a secret's or a login's value lives, from how well it is kept.
 export type Place = "outside" | "inside" | "pc";
 
-// The place of a secret of kind where the bot runs, in an mvmd microVM
-// or not (ADR-0247, bot ADR-0077 decision 6): a model key and an HTTP
-// secret are kept outside the bot, which holds a stand-in; any other
-// secret is inside the isolated bot; without mvmd every one is on this
-// PC as it is.
-export const placeOf = (
-  kind: Secret["kind"],
-  onMvmd: boolean | undefined,
-): Place | undefined => {
-  if (onMvmd === undefined) return undefined;
-  if (!onMvmd) return "pc";
-  return kind === SecretKind.KindOther ? "inside" : "outside";
-};
+// The place of a secret of kind (ADR-0324): a model key and an HTTP
+// secret are kept outside the bot, which holds a stand-in that this
+// PC's egress gateway, or the hub sending a request for it, swaps for
+// the value; a secret of another kind reaches no bot, so it has no
+// place.
+export const placeOf = (kind: Secret["kind"]): Place | undefined =>
+  kind === SecretKind.KindOther ? undefined : "outside";
 
 // The place of a bot's Claude login. It is signed in inside the bot on
 // mvmd, and a PC's own folder otherwise.

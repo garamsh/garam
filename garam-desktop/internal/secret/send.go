@@ -28,6 +28,10 @@ func (s *service) Send(ctx context.Context, bot string, r Request) (Response, er
 	if err != nil {
 		return Response{}, err
 	}
+	if kept.Kind == KindOther {
+		// It has no site, and the owner is asked for no grant of it.
+		return Response{}, ErrNoRoute
+	}
 	if err := s.requests.UseSecret(ctx, bot, kept.ID); err != nil {
 		return Response{}, err
 	}

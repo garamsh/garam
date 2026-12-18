@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as account$0 from "../account/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as connectors$0 from "../connectors/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -441,8 +444,8 @@ export enum LoginState {
     LoginDaemonOlder = "daemonOlder",
 
     /**
-     * LoginNone is a place that keeps no login: a daemon started
-     * without a login store.
+     * LoginNone is a place that keeps no login: a daemon that runs no
+     * Claude sign-in.
      */
     LoginNone = "none",
 
@@ -623,6 +626,17 @@ export interface Offer {
      * default.
      */
     "workspaceKind": string;
+}
+
+/**
+ * OrgKeys is one organization's API keys. Failure is why they could not
+ * be read, the others' still shown; Keys is then empty.
+ */
+export interface OrgKeys {
+    "org": string;
+    "orgName": string;
+    "keys": account$0.OrgKey[] | null;
+    "failure"?: string;
 }
 
 /**

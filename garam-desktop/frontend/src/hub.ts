@@ -5,6 +5,7 @@ import {
   DocumentService,
   MaterialService,
   MessageService,
+  OrgKeyService,
   ParticipantService,
   SecretService,
   SettingsService,
@@ -240,15 +241,18 @@ export const hubCore = {
   changeSecret: async (id: string, change: SecretChange) =>
     await SecretService.Change(id, change),
   removeSecret: async (id: string) => await SecretService.Remove(id),
-  // Gives a bot a secret under env, the variable its code reads; empty,
-  // the bot uses it through the hub alone. Given again, env replaces the
-  // bot's variable.
-  giveSecret: async (id: string, bot: string, env: string) => {
-    await SecretService.Give(id, bot, env);
+  // Gives a bot a secret. The bot uses it through the hub and this PC's
+  // egress gateway alone: no route hands it the value (ADR-0324).
+  giveSecret: async (id: string, bot: string) => {
+    await SecretService.Give(id, bot);
   },
   takeBackSecret: async (id: string, bot: string) => {
     await SecretService.TakeBack(id, bot);
   },
+  // Each organization's API keys by name, read-only: an organization
+  // registers its keys on its own cluster, and garam knows only their
+  // names (ADR-0324).
+  orgKeys: async () => (await OrgKeyService.List()) ?? [],
   // The groups, ordered by id.
   groups: async () => (await ParticipantService.Groups()) ?? [],
   createGroup: async (group: NewGroup) =>
@@ -259,6 +263,7 @@ export const hubCore = {
 
 export type HubCore = typeof hubCore;
 export type BotPermissions = Awaited<ReturnType<HubCore["botPermissions"]>>;
+export type OrgKeys = Awaited<ReturnType<HubCore["orgKeys"]>>[number];
 export type OrganizationDecisions = Awaited<
   ReturnType<HubCore["organizationDecisions"]>
 >;

@@ -7,10 +7,10 @@ import {
   type HubCore,
   Kind,
   type ModelUsage,
+  type OrgKeys,
   type Participant,
   type Secret,
   type SecretAnswer,
-  type SecretUse,
   SecretKind,
   SecretProvider,
   SecretState,
@@ -136,7 +136,6 @@ export function Secrets({
           core={core}
           secret={secret}
           names={names}
-          onMvmd={onMvmd}
           changed={refresh}
         />
       ))}
@@ -146,6 +145,7 @@ export function Secrets({
         )}
         onMvmd={onMvmd}
       />
+      <OrganizationKeys read={core.orgKeys} />
     </section>
   );
 }
@@ -311,9 +311,6 @@ function NewSecretForm({
             <option value={SecretKind.KindHTTP}>
               {t("secrets.kind.http")}
             </option>
-            <option value={SecretKind.KindOther}>
-              {t("secrets.kind.other")}
-            </option>
           </select>
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
@@ -388,13 +385,11 @@ function SecretCard({
   core,
   secret,
   names,
-  onMvmd,
   changed,
 }: {
   core: HubCore;
   secret: Secret;
   names: (id: string) => string;
-  onMvmd: (bot: string) => boolean | undefined;
   changed: () => void;
 }) {
   const t = useT();
@@ -490,6 +485,16 @@ function SecretCard({
     setRemoving(false);
     setFailure(undefined);
   };
+  const takeBack = (bot: string) => {
+    setBusy(true);
+    setFailure(undefined);
+    core
+      .takeBackSecret(secret.id, bot)
+      .then(changed, (error) =>
+        setFailure(t("secrets.takeBackFailed", { reason: message(error) })),
+      )
+      .finally(() => setBusy(false));
+  };
 
   return (
     <article
@@ -501,6 +506,11 @@ function SecretCard({
         {t(`secrets.kind.${secret.kind}` as Word)}
         {model && ` · ${t(`secrets.provider.${secret.provider}` as Word)}`}
       </p>
+      {secret.kind === SecretKind.KindOther && (
+        <p role="note" className="text-xs text-muted-foreground">
+          {t("secrets.noRoute")}
+        </p>
+      )}
       {model && options === undefined && (
         <>
           {allowed.length > 0 && (
@@ -604,33 +614,30 @@ function SecretCard({
       )}
       {uses.length > 0 && (
         <ul aria-label={t("secrets.givenTo")} className="flex flex-col gap-1">
-          {uses.map((use) =>
-            use.refused ? (
-              <RefusedUse
-                key={use.bot}
-                core={core}
-                secret={secret}
-                use={use}
-                name={names(use.bot)}
-                changed={changed}
-              />
-            ) : (
-              <li key={use.bot} className="flex flex-col gap-1 text-sm">
-                <div className="flex items-center gap-2">
-                  {names(use.bot)}
-                  <PlaceLabel place={placeOf(secret.kind, onMvmd(use.bot))} />
-                  {!use.protected && (
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {use.env}
-                    </span>
-                  )}
-                </div>
-                {model && (
-                  <UsageList bot={names(use.bot)} usage={use.usage ?? []} />
-                )}
-              </li>
-            ),
-          )}
+          {uses.map((use) => (
+            <li key={use.bot} className="flex flex-col gap-1 text-sm">
+              <div className="flex items-center gap-2">
+                {names(use.bot)}
+                <PlaceLabel place={placeOf(secret.kind)} />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto"
+                  disabled={busy}
+                  aria-label={t("secrets.takeBackNamed", {
+                    name: secret.name,
+                    bot: names(use.bot),
+                  })}
+                  onClick={() => takeBack(use.bot)}
+                >
+                  {t("secrets.takeBack")}
+                </Button>
+              </div>
+              {model && (
+                <UsageList bot={names(use.bot)} usage={use.usage ?? []} />
+              )}
+            </li>
+          ))}
         </ul>
       )}
       {model && uses.some((use) => (use.usage ?? []).length > 0) && (
@@ -760,126 +767,6 @@ function UsageList({ bot, usage }: { bot: string; usage: ModelUsage[] }) {
   );
 }
 
-// A bot given the secret under a variable its harness reserves, kept
-// from before the name was reserved: the core gives the bot no message
-// until the owner renames the variable or takes the secret back
-// (garam#2601).
-function RefusedUse({
-  core,
-  secret,
-  use,
-  name,
-  changed,
-}: {
-  core: HubCore;
-  secret: Secret;
-  use: SecretUse;
-  name: string;
-  changed: () => void;
-}) {
-  const t = useT();
-  // The new name while it is being typed.
-  const [renaming, setRenaming] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string>();
-  const run = (failed: Word, call: () => Promise<void>) => {
-    setBusy(true);
-    setFailure(undefined);
-    call()
-      .then(
-        () => {
-          setRenaming(undefined);
-          changed();
-        },
-        (error) => setFailure(t(failed, { reason: message(error) })),
-      )
-      .finally(() => setBusy(false));
-  };
-  const rename = (event: React.FormEvent) => {
-    event.preventDefault();
-    const env = renaming?.trim();
-    if (!env) return;
-    run("secrets.renameFailed", () => core.giveSecret(secret.id, use.bot, env));
-  };
-
-  return (
-    <li className="flex flex-col gap-1.5 rounded-lg border border-danger/40 px-3 py-2 text-sm">
-      <div className="flex items-center gap-2">
-        {name}
-        <span className="font-mono text-xs text-danger">{use.env}</span>
-      </div>
-      <p role="status" className="text-xs text-danger">
-        {t("secrets.useRefused", { env: use.env })}
-      </p>
-      {renaming === undefined ? (
-        <div className="flex justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            aria-label={t("secrets.renameNamed", { env: use.env, bot: name })}
-            onClick={() => setRenaming("")}
-          >
-            {t("secrets.rename")}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            aria-label={t("secrets.takeBackNamed", {
-              name: secret.name,
-              bot: name,
-            })}
-            onClick={() =>
-              run("secrets.takeBackFailed", () =>
-                core.takeBackSecret(secret.id, use.bot),
-              )
-            }
-          >
-            {t("secrets.takeBack")}
-          </Button>
-        </div>
-      ) : (
-        <form
-          onSubmit={rename}
-          aria-label={t("secrets.renameNamed", { env: use.env, bot: name })}
-        >
-          <fieldset disabled={busy} className="flex items-end gap-2">
-            <label className="flex flex-1 flex-col gap-1.5 text-xs font-medium">
-              {t("secrets.newEnv")}
-              <Input
-                value={renaming}
-                onChange={(event) => setRenaming(event.target.value)}
-                spellCheck={false}
-                className="font-mono font-normal"
-              />
-            </label>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setRenaming(undefined);
-                setFailure(undefined);
-              }}
-            >
-              {t("secrets.cancel")}
-            </Button>
-            <Button type="submit" size="sm" disabled={!renaming.trim()}>
-              {t("secrets.save")}
-            </Button>
-          </fieldset>
-        </form>
-      )}
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {failure}
-        </p>
-      )}
-    </li>
-  );
-}
-
 // The bots that sign in to Claude Code, each with where its login lives.
 // garam holds no login, so a place is all there is to show.
 function ClaudeLogins({
@@ -906,6 +793,62 @@ function ClaudeLogins({
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+// Each organization's API keys by name, read-only. An organization
+// registers its keys on its own cluster and garam knows only their
+// names, so nothing here takes or shows a value (ADR-0324). Nothing
+// shows while the owner is in no organization.
+function OrganizationKeys({ read }: { read: () => Promise<OrgKeys[]> }) {
+  const t = useT();
+  const { data: orgs } = usePolled(read);
+  if (!orgs?.length) return null;
+  return (
+    <section
+      aria-label={t("orgKeys.title")}
+      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
+    >
+      <h2 className="text-sm font-semibold">{t("orgKeys.title")}</h2>
+      <p className="text-xs text-muted-foreground">{t("orgKeys.about")}</p>
+      {orgs.map((org) => {
+        const keys = org.keys ?? [];
+        return (
+          <div key={org.org} className="flex flex-col gap-1">
+            <h3 className="text-sm font-medium">{org.orgName || org.org}</h3>
+            {org.failure ? (
+              <p role="alert" className="text-xs text-danger">
+                {t("orgKeys.unreadable", { reason: org.failure })}
+              </p>
+            ) : keys.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                {t("orgKeys.none")}
+              </p>
+            ) : (
+              <ul
+                aria-label={t("orgKeys.of", { org: org.orgName || org.org })}
+                className="flex flex-col gap-1"
+              >
+                {keys.map((key) => (
+                  <li
+                    key={`${key.cluster}/${key.name}`}
+                    className="flex flex-wrap items-center gap-x-2 text-sm"
+                  >
+                    <span className="font-mono">{key.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t("orgKeys.on", {
+                        provider: key.provider,
+                        cluster: key.cluster,
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }

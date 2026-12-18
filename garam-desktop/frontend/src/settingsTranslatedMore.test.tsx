@@ -38,6 +38,7 @@ test("Secrets is in Korean", async () => {
           ...stubWorkspace,
           participants: async () => [],
           secrets: async () => [],
+          orgKeys: async () => [{ org: "acme", orgName: "Acme", keys: [] }],
         } as never
       }
     />,
@@ -46,6 +47,8 @@ test("Secrets is in Korean", async () => {
   expect(screen.getByRole("heading", { name: "비밀 값" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "새 비밀 값" })).toBeTruthy();
   expect(await screen.findByText("아직 비밀 값이 없습니다.")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "조직 키" })).toBeTruthy();
+  expect(screen.getByText("아직 키가 없습니다.")).toBeTruthy();
 });
 
 test("Connectors is in Korean", async () => {

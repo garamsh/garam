@@ -71,6 +71,11 @@ export interface Link {
 export interface Login {
     "harness": string;
     "state": string;
+
+    /**
+     * Account and CheckedAt are what a daemon of a release before 0.23.0 found of its login store; a
+     * daemon of 0.23.0 reads no login and writes neither (LOGIN-2).
+     */
     "account"?: string;
     "checkedAt"?: string | null;
     "message"?: string;

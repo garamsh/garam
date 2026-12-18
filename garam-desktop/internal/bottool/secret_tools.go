@@ -3,6 +3,7 @@ package bottool
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -13,7 +14,10 @@ var secretTools = [...]Tool{
 	{
 		Name: ListSecrets,
 		Description: "List the owner's secrets, such as API keys, by name, with the sites each may be sent to " +
-			"and whether you are given it. You never see a secret's value: send_with_secret puts it in for you.",
+			"and whether you are given it. You never see a secret's value: send_with_secret puts it in for you. " +
+			"A secret given to you that this PC's egress gateway keeps also has a standIn: write it where the value " +
+			"goes in a request your own code sends to one of its sites, and the gateway puts the value in as the " +
+			"request leaves.",
 		Schema: json.RawMessage(`{"type":"object","additionalProperties":false}`),
 	},
 	{
@@ -42,10 +46,17 @@ type secretSummary struct {
 	Name  string   `json:"name"`
 	Sites []string `json:"sites"`
 	Given bool     `json:"given"`
+	// StandIn is what the bot writes in place of the value in a request
+	// to one of the sites, which the PC's egress gateway puts the value
+	// in for (ADR-0324): an HTTP secret's given to the bot, whose copy
+	// the gateway keeps, and empty otherwise.
+	StandIn string `json:"standIn,omitempty"`
 }
 
-// listSecrets lists every secret and whether the calling bot is given
-// it.
+// listSecrets lists every secret, whether the calling bot is given it,
+// and the stand-in of each HTTP secret whose copy the gateway keeps for
+// the bot. A gateway that does not answer leaves the stand-ins out, as
+// send_with_secret still reaches the sites.
 func (s *service) listSecrets(ctx context.Context, c Call) (any, error) {
 	if err := arguments(c, &struct{}{}); err != nil {
 		return nil, err
@@ -54,10 +65,20 @@ func (s *service) listSecrets(ctx context.Context, c Call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	bound, err := s.secrets.Bindings(ctx)
+	if err != nil && !errors.Is(err, secret.ErrGateway) {
+		return nil, err
+	}
+	standIns := map[string]string{}
+	for _, b := range bound[c.Bot] {
+		if b.Model == "" {
+			standIns[b.Secret] = b.Placeholder
+		}
+	}
 	listed := []secretSummary{}
 	for _, k := range all {
 		given := slices.ContainsFunc(k.Uses, func(u secret.Use) bool { return u.Bot == c.Bot })
-		listed = append(listed, secretSummary{ID: k.ID, Name: k.Name, Sites: k.Sites, Given: given})
+		listed = append(listed, secretSummary{ID: k.ID, Name: k.Name, Sites: k.Sites, Given: given, StandIn: standIns[k.ID]})
 	}
 	return map[string][]secretSummary{"secrets": listed}, nil
 }

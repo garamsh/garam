@@ -12,23 +12,17 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
-// Environment answers the variables the task of a message given to bot
-// is given, read when the message is given (interface 12's MSG-9). Its
-// error names no value.
-type Environment func(ctx context.Context, bot string) (map[string]string, error)
-
 // Bots is the message.Bots over the PC's own place.
 type Bots struct {
-	client      *place.Client
-	environment Environment
+	client *place.Client
 }
 
 var _ message.Bots = (*Bots)(nil)
 
-// New returns the Bots over client, each message given the environment
-// environment answers for its bot. Nil, a message is given none.
-func New(client *place.Client, environment Environment) *Bots {
-	return &Bots{client: client, environment: environment}
+// New returns the Bots over client. A message is given no environment:
+// no secret reaches a bot as a variable (ADR-0324).
+func New(client *place.Client) *Bots {
+	return &Bots{client: client}
 }
 
 // Fits implements message.Bots.
@@ -44,17 +38,8 @@ func (b *Bots) Carries(ctx context.Context) error {
 	return nil
 }
 
-// Give implements message.Bots. The environment is read for each
-// message, so a secret taken back is in none given after, and is held
-// only for the call.
+// Give implements message.Bots.
 func (b *Bots) Give(ctx context.Context, bot, id, content string, files []message.Upload) error {
-	var env map[string]string
-	if b.environment != nil {
-		var err error
-		if env, err = b.environment(ctx, bot); err != nil {
-			return fmt.Errorf("read the bot's environment: %w", err)
-		}
-	}
 	var carried []v1alpha1.MessageFile
 	if len(files) > 0 {
 		// A refused message ends its task: the daemon would drop the
@@ -66,7 +51,7 @@ func (b *Bots) Give(ctx context.Context, bot, id, content string, files []messag
 	for _, f := range files {
 		carried = append(carried, v1alpha1.MessageFile{Name: f.Name, Type: f.Type, Data: f.Data})
 	}
-	return translate(b.client.GiveMessage(ctx, bot, id, content, env, carried))
+	return translate(b.client.GiveMessage(ctx, bot, id, content, carried))
 }
 
 // Read implements message.Bots.

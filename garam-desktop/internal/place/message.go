@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"time"
 
-	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -16,10 +15,6 @@ import (
 
 // messagesSince is the release that added messages (VER-3).
 const messagesSince = "0.5.0"
-
-// environmentSince is the release that added a message's environment
-// (MSG-9, VER-3).
-const environmentSince = "0.8.0"
 
 // filesSince is the release that added a message's files (MSG-10,
 // VER-3).
@@ -58,20 +53,13 @@ func newMessage(content string) ([]byte, error) {
 }
 
 // GiveMessage gives the Bot bot a message under id, its task's
-// identifier, and env, the variables its task's harness is given
-// (MSG-9), and files, which the daemon puts in the Bot's workspace
-// (MSG-10). A daemon before 0.8.0 would drop env and one before 0.12.0
-// would drop files, so one is given a message with either not at all:
-// ErrUnsupported. No error names a value of env or a file's bytes.
-func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, env map[string]string, files []v1alpha1.MessageFile) error {
-	if len(env) > 0 {
-		if err := agent.CheckEnvironment(env); err != nil {
-			return fmt.Errorf("%w: %w", ErrInvalid, err)
-		}
-		if err := c.requires(ctx, environmentSince); err != nil {
-			return err
-		}
-	}
+// identifier, and files, which the daemon puts in the Bot's workspace
+// (MSG-10). It gives no environment (MSG-9): no secret reaches a bot
+// as a variable, only as a stand-in the PC's egress gateway or the hub
+// puts the value in for (ADR-0324). A daemon before 0.12.0 would drop
+// files, so one is given a message with files not at all:
+// ErrUnsupported. No error names a file's bytes.
+func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, files []v1alpha1.MessageFile) error {
 	if len(files) > 0 {
 		if err := v1alpha1.CheckFiles(files); err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -80,7 +68,7 @@ func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, env m
 			return err
 		}
 	}
-	body, err := json.Marshal(v1alpha1.NewMessage{Content: content, Environment: env, Files: files})
+	body, err := json.Marshal(v1alpha1.NewMessage{Content: content, Files: files})
 	if err != nil {
 		return err
 	}
@@ -89,7 +77,7 @@ func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, env m
 		limit = v1alpha1.MaxMessageBody
 	}
 	if len(body) > limit {
-		return fmt.Errorf("%w: the message, its environment and its files pass the daemon's %d bytes", ErrInvalid, limit)
+		return fmt.Errorf("%w: the message and its files pass the daemon's %d bytes", ErrInvalid, limit)
 	}
 	if err := c.requires(ctx, messagesSince); err != nil {
 		return err

@@ -118,49 +118,12 @@ func (r *Repository) Change(ctx context.Context, s secret.Secret) error {
 	})
 }
 
-// Remove implements secret.Repository. Its sites and variables go with
-// it.
+// Remove implements secret.Repository. Its sites go with it.
 func (r *Repository) Remove(ctx context.Context, id string) error {
 	if _, err := r.db.ExecContext(ctx, "DELETE FROM secrets WHERE id = ?", id); err != nil {
 		return errorx.Wrap(err, "remove the secret "+id)
 	}
 	return nil
-}
-
-// SetVariable implements secret.Repository.
-func (r *Repository) SetVariable(ctx context.Context, id, bot, env string) error {
-	var err error
-	if env == "" {
-		_, err = r.db.ExecContext(ctx, "DELETE FROM secret_variables WHERE secret = ? AND bot = ?", id, bot)
-	} else {
-		_, err = r.db.ExecContext(ctx,
-			"INSERT INTO secret_variables (secret, bot, variable) VALUES (?, ?, ?) "+
-				"ON CONFLICT (secret, bot) DO UPDATE SET variable = excluded.variable", id, bot, env)
-	}
-	if err != nil {
-		return errorx.Wrap(err, "keep the variable of "+bot+" for the secret "+id)
-	}
-	return nil
-}
-
-// Variables implements secret.Repository.
-func (r *Repository) Variables(ctx context.Context, id string) (map[string]string, error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT bot, variable FROM secret_variables WHERE secret = ?", id)
-	if err != nil {
-		return nil, errorx.Wrap(err, "read the variables of the secret "+id)
-	}
-	variables := map[string]string{}
-	for rows.Next() {
-		var bot, variable string
-		if err := rows.Scan(&bot, &variable); err != nil {
-			return nil, errors.Join(errorx.Wrap(err, "read a variable"), rows.Close())
-		}
-		variables[bot] = variable
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return nil, errorx.Wrap(err, "read the variables of the secret "+id)
-	}
-	return variables, nil
 }
 
 // sites answers the sites of the secret id, in the order they were

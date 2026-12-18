@@ -84,11 +84,10 @@ func (s *SecretService) Remove(ctx context.Context, id string) (SecretAnswer, er
 	return SecretAnswer{State: SecretDone}, nil
 }
 
-// Give gives a bot a secret. env is the environment variable the bot's
-// code is given the value as, which the page shows as not protected;
-// empty, the bot uses the secret only through the hub.
-func (s *SecretService) Give(ctx context.Context, id, bot, env string) error {
-	return s.secrets.Give(ctx, id, bot, env)
+// Give gives a bot a secret, which it holds a stand-in of and never the
+// value (ADR-0324).
+func (s *SecretService) Give(ctx context.Context, id, bot string) error {
+	return s.secrets.Give(ctx, id, bot)
 }
 
 // TakeBack takes a secret back from a bot.

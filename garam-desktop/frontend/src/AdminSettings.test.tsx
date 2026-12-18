@@ -156,7 +156,9 @@ test("Computers lists the clusters and the bots with how they stand", async () =
 test("Computers says so where the organization holds none, and what failed", async () => {
   show("computers", "admin");
   expect(
-    await screen.findByText("No cluster is registered in the organization."),
+    await screen.findByText(
+      "No cluster is registered in the organization, so its bots have nowhere to run. Register one on the organization's Places page in garam's web console.",
+    ),
   ).toBeDefined();
   expect(screen.getByText("The organization has no bot.")).toBeDefined();
   cleanup();

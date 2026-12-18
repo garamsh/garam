@@ -218,7 +218,8 @@ export const ko: Record<Word, string> = {
   "permissions.draft": "초안",
   "computers.failed": "컴퓨터를 읽지 못했습니다: {reason}",
   "computers.clusters": "클러스터",
-  "computers.noClusters": "조직에 등록된 클러스터가 없습니다.",
+  "computers.noClusters":
+    "조직에 등록된 클러스터가 없어 조직의 봇이 돌 곳이 없습니다. garam 웹 콘솔의 조직 ‘실행 위치’ 화면에서 클러스터를 등록하세요.",
   "computers.controlled": "제어 주소 있음",
   "computers.notControlled": "제어 주소 없음",
   "computers.registered": "{date}에 등록",

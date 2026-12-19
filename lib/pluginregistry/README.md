@@ -18,5 +18,12 @@ version and option schema.
   shown as included. The registry the defaults are published under is a
   setting of the caller, `Default.Repository(prefix)`.
 
+`PublicClient` is the HTTP client a server hands `Options.HTTPClient`
+(and what a `Registry` without one uses): a registry is named by a
+member, so every connection, a redirect's and a token service's
+included, goes to a public address alone (not private, loopback,
+link-local, shared or reserved), checked on the address the dial
+resolved, and a redirect to a plain http address is refused.
+
 It pulls no layer and verifies no signature; mvmd does both. Run
 `make -C lib/pluginregistry ci`.

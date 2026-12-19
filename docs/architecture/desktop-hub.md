@@ -458,7 +458,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   memory and keeps the last limit reached, and has the gateway forget
   each page it kept (`DELETE /v1/records`); a gateway started again
   numbers its records anew under another epoch, so nothing is counted
-  twice. `secret.Service.List` puts each bot's usage on its use of a
+  twice. The ledger is in memory by decision, as the usage is information
+  only: an app started again counts from zero what it reads from the
+  gateway from then on.
+  `secret.Service.List` puts each bot's usage on its use of a
   model key. Nothing of it reaches `hub.db` or a plan limit.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_participants`,

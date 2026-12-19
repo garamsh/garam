@@ -81,6 +81,24 @@ func TestProfiles_EveryEngineHasOneAndTheirLoginsAreBelowHome(t *testing.T) {
 	assert.Equal(t, Profiles[ClaudeHarness], profileOf(v1alpha1.Spec{}), "a spec with no harness label is claude-code's")
 }
 
+func TestProfile_HostLoginFollowsXDGDataHomeForAnEngineWhoseLoginIsInTheDataFolder(t *testing.T) {
+	home, data := t.TempDir(), t.TempDir()
+	opencode, codex := Profiles["opencode"], Profiles["codex"]
+
+	t.Setenv("XDG_DATA_HOME", data)
+	assert.Equal(t, filepath.Join(data, "opencode"), opencode.HostLogin(home), "the data folder the person moved, where opencode keeps its login")
+	assert.Equal(t, filepath.Join(home, ".codex"), codex.HostLogin(home), "a login outside the data folder stays below the home")
+	assert.Empty(t, Profiles["antigravity"].HostLogin(home), "no login folder, no path")
+
+	// The controls: unset, empty or relative, the data folder is the default one below the home.
+	for _, value := range []string{"", "relative/data"} {
+		t.Setenv("XDG_DATA_HOME", value)
+		assert.Equal(t, filepath.Join(home, ".local", "share", "opencode"), opencode.HostLogin(home), "XDG_DATA_HOME=%q", value)
+	}
+	require.NoError(t, os.Unsetenv("XDG_DATA_HOME"))
+	assert.Equal(t, filepath.Join(home, ".local", "share", "opencode"), opencode.HostLogin(home), "XDG_DATA_HOME unset")
+}
+
 func TestEgressRules_LoginHostsAreReachedWhateverTheRules(t *testing.T) {
 	r := egressRules{login: []string{"api.anthropic.com"}}
 	assert.True(t, r.loginHost("API.anthropic.com."))

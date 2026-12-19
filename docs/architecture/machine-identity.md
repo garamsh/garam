@@ -356,7 +356,7 @@ and its place's connector obtains its token. The claims are garam-bot's
   §exchangeClientAssertion is authoritative for the form.
 - **What is not built.** A bot's token reaches no operation but its
   mailbox, and nothing introspects it. A party that verifies
-  offline, ai-gateway among them, is to get a narrower
+  offline is to get a narrower
   JWT bound to its audience by a further exchange of the bot's token,
   which lives no longer than it (ADR-0141), and bound to the same key
   (ADR-0191 decision 1, #2027). Each waits for the first consumer.

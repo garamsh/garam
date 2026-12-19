@@ -49,13 +49,18 @@ type OrgCoworkLiveService struct {
 	emit func(event string, data any)
 
 	mu      sync.Mutex
-	follows map[string]context.CancelFunc
+	follows map[string]*liveFollow
 }
+
+// liveFollow is one open stream. A name can be followed again while the
+// stream it named before is still winding down, so the stream's own end
+// finds its entry by this value and not by the name.
+type liveFollow struct{ cancel context.CancelFunc }
 
 // NewOrgCoworkLiveService returns the service over the organizations'
 // live editing, which sends the page what a stream reads through emit.
 func NewOrgCoworkLiveService(live OrgCoworkLive, emit func(event string, data any)) *OrgCoworkLiveService {
-	return &OrgCoworkLiveService{live: live, emit: emit, follows: map[string]context.CancelFunc{}}
+	return &OrgCoworkLiveService{live: live, emit: emit, follows: map[string]*liveFollow{}}
 }
 
 // Join answers the node's whole Yjs state and the revision it is at.
@@ -88,7 +93,8 @@ func (s *OrgCoworkLiveService) Follow(ctx context.Context, org, id, follow strin
 		cancel()
 		return errorx.New(errorx.KindInvalidArgument, "the follow is already open")
 	}
-	s.follows[follow] = cancel
+	mine := &liveFollow{cancel: cancel}
+	s.follows[follow] = mine
 	s.mu.Unlock()
 	opened := make(chan error, 1)
 	go func() {
@@ -101,8 +107,10 @@ func (s *OrgCoworkLiveService) Follow(ctx context.Context, org, id, follow strin
 		default:
 		}
 		s.mu.Lock()
-		_, held := s.follows[follow]
-		delete(s.follows, follow)
+		held := s.follows[follow] == mine
+		if held {
+			delete(s.follows, follow)
+		}
 		s.mu.Unlock()
 		cancel()
 		if held && up {
@@ -124,10 +132,10 @@ func (s *OrgCoworkLiveService) Follow(ctx context.Context, org, id, follow strin
 // Unfollow closes a follow's stream. A follow already ended is let go.
 func (s *OrgCoworkLiveService) Unfollow(follow string) {
 	s.mu.Lock()
-	cancel, ok := s.follows[follow]
+	open, ok := s.follows[follow]
 	delete(s.follows, follow)
 	s.mu.Unlock()
 	if ok {
-		cancel()
+		open.cancel()
 	}
 }

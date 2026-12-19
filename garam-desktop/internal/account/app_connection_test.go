@@ -15,7 +15,6 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
-	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 	"github.com/garamsh/garam/lib/session"
 )
 
@@ -50,10 +49,10 @@ func TestConnectionToken_AsksAsTheBotAndAnswersARefusalByItsStatusAlone(t *testi
 
 	token, err := p.ConnectionToken(t.Context(), acting, "mail")
 	require.NoError(t, err)
-	assert.Equal(t, tokenbroker.Token{AccessToken: "ya29.token", ExpiresAt: expires, Hosts: []string{"gmail.googleapis.com"},
-		Header: tokenbroker.Header{Name: "Authorization", Scheme: "Bearer"}}, token)
+	assert.Equal(t, account.ConnectionToken{AccessToken: "ya29.token", ExpiresAt: expires, Hosts: []string{"gmail.googleapis.com"},
+		HeaderName: "Authorization", HeaderScheme: "Bearer"}, token)
 	_, err = p.ConnectionToken(t.Context(), acting, "drive")
-	refused, ok := errors.AsType[*tokenbroker.Refusal](err)
+	refused, ok := errors.AsType[*account.TokenRefusal](err)
 	require.True(t, ok, "%v", err)
 	assert.Equal(t, http.StatusForbidden, refused.Status)
 	assert.NotContains(t, err.Error(), "allow list")
@@ -64,7 +63,7 @@ func TestConnectionToken_AsksAsTheBotAndAnswersARefusalByItsStatusAlone(t *testi
 	}, seen)
 }
 
-func TestConnections_AnswersEachConnectionWithItsAllowListAndItsProvidersHosts(t *testing.T) {
+func TestAppConnections_AnswersEachConnectionWithItsAllowListAndItsProvidersHosts(t *testing.T) {
 	f := newFake()
 	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
 		w.Header().Set("Content-Type", "application/json")
@@ -87,10 +86,10 @@ func TestConnections_AnswersEachConnectionWithItsAllowListAndItsProvidersHosts(t
 	}
 	c, _ := signedIn(t, f)
 
-	conns, err := account.RegisteredBots{Client: c}.Connections(t.Context(), "acme")
+	conns, err := account.RegisteredBots{Client: c}.AppConnections(t.Context(), "acme")
 
 	require.NoError(t, err)
-	assert.Equal(t, []tokenbroker.Connection{
+	assert.Equal(t, []account.AppConnection{
 		{Name: "mail", Bots: []string{"grn:acme/iam/bot/keeper"}, Hosts: []string{"gmail.googleapis.com", "www.googleapis.com"}},
 		{Name: "old", AllBots: true, Bots: []string{}},
 	}, conns)

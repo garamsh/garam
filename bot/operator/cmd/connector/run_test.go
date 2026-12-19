@@ -148,7 +148,7 @@ func TestRun_ServesTheWorkspacesAndNoBotTokenWithGaramOff(t *testing.T) {
 		workspaces: workspaceOptions{
 			namespace: offWorkspaces, audience: "garam-workspace",
 			helperImage:       "registry.invalid/helper:1@sha256:" + sixtyFourZeros,
-			podEnforcesEgress: true, podModelURL: "https://gateway.invalid", podToolProxyURL: "https://tools.invalid",
+			podEnforcesEgress: true, podEgressLLMURL: "https://gateway.invalid", podToolProxyURL: "https://tools.invalid",
 			maxDials: 8,
 		},
 	}

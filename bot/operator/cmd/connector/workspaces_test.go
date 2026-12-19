@@ -124,7 +124,7 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 	}
 	complete := workspaceOptions{
 		namespace: workspaces, helperImage: "registry.invalid/helper@sha256:" + digest,
-		podModelURL: gatewayURL, podToolProxyURL: toolProxyURL,
+		podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL,
 	}
 	// Every namespace has its default ServiceAccount, so a refusal is the option's alone.
 	accounts := func() kubernetes.Interface {
@@ -166,11 +166,11 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 		{"the release namespace", func(o *workspaceOptions) { o.namespace = namespace }},
 		{"a watched namespace", func(o *workspaceOptions) { o.namespace = watchedTeam }},
 		{"no helper image", func(o *workspaceOptions) { o.helperImage = "" }},
-		{"no model gateway", func(o *workspaceOptions) { o.podModelURL = "" }},
+		{"no egress LLM URL", func(o *workspaceOptions) { o.podEgressLLMURL = "" }},
 		{"no tool proxy", func(o *workspaceOptions) { o.podToolProxyURL = "" }},
 		{"an agent image not by digest", func(o *workspaceOptions) { o.agentImages = stringList{"claude-code=agent"} }},
 		{"egress that does not parse", func(o *workspaceOptions) { o.podEgress = "anywhere" }},
-		{"an agent-sandbox URL without its namespace", func(o *workspaceOptions) { o.sandboxModelURL = gatewayURL }},
+		{"an agent-sandbox URL without its namespace", func(o *workspaceOptions) { o.sandboxEgressLLMURL = gatewayURL }},
 		{"an agent-sandbox flag without its namespace", func(o *workspaceOptions) {
 			o.given = []string{"--agent-sandbox-runtime-class"}
 		}},
@@ -184,7 +184,7 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 		}},
 		{"agent-sandbox without its model gateway", func(o *workspaceOptions) {
 			*o = withSandboxes(*o)
-			o.sandboxModelURL = ""
+			o.sandboxEgressLLMURL = ""
 		}},
 		{"agent-sandbox without its tool proxy", func(o *workspaceOptions) {
 			*o = withSandboxes(*o)
@@ -204,8 +204,8 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 
 func TestPlacesOf_GivesTheAgentSandboxPlaceAloneAModelIssuer(t *testing.T) {
 	with := workspaceOptions{
-		podModelURL: gatewayURL, podToolProxyURL: toolProxyURL,
-		sandboxModelURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
+		podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL,
+		sandboxEgressLLMURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
 	}
 
 	routes := egressroute.Reader{}
@@ -225,7 +225,7 @@ func TestPlacesOf_GivesTheAgentSandboxPlaceAloneAModelIssuer(t *testing.T) {
 		"it binds the cluster's routes its Bots name (operator ADR 0120)")
 	assert.Nil(t, sandboxes.Tools)
 
-	without, err := placesOf(workspaceOptions{podModelURL: gatewayURL, podToolProxyURL: toolProxyURL},
+	without, err := placesOf(workspaceOptions{podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL},
 		workspaceEnv{}, nil, nil, nil)
 	require.NoError(t, err)
 	assert.NotContains(t, without, sandboxworkspace.Name, "without its provider there is no agent-sandbox place")
@@ -243,7 +243,7 @@ const (
 // withSandboxes is o with the agent-sandbox place on, in a namespace of its own.
 func withSandboxes(o workspaceOptions) workspaceOptions {
 	o.sandboxNamespace = "garam-sandboxes"
-	o.sandboxModelURL, o.sandboxToolProxyURL = sandboxGatewayURL, sandboxToolsURL
+	o.sandboxEgressLLMURL, o.sandboxToolProxyURL = sandboxGatewayURL, sandboxToolsURL
 	return o
 }
 
@@ -348,8 +348,8 @@ func TestPlacesOf_GivesThePodPlaceTheChartsToolProxyAsItsToolIssuerWhereItsFlags
 		&corev1.ConfigMap{Namespace: catalogs, Name: toolcatalog.Name(uid), Data: data},
 	)}
 	with := workspaceOptions{
-		podModelURL: gatewayURL, podToolProxyURL: toolProxyURL,
-		sandboxModelURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
+		podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL,
+		sandboxEgressLLMURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
 		toolCredentialFile: "/run/token", podToolIssueURL: "https://garam-tool-proxy.garam-tool-proxy.svc:8444",
 		podToolTrust: proxyNamespace + "/garam-tool-proxy-trust", podToolCatalogs: catalogs,
 	}

@@ -80,7 +80,11 @@ type options struct {
 	// root ADR-0344).
 	tokenBrokerSenders  string
 	tokenBrokerAudience string
-	workspaces          workspaceOptions
+	// tokenBrokerCANamespaces and tokenBrokerCAConfigMap name the trust bundle's copies in the gateways'
+	// namespaces (garam#3131).
+	tokenBrokerCANamespaces string
+	tokenBrokerCAConfigMap  string
+	workspaces              workspaceOptions
 }
 
 // trustKey is the key of the trust ConfigMap the serving certificates are published under.
@@ -129,6 +133,13 @@ func main() {
 			"broker admits, by a TokenReview (garam root ADR-0344). Empty, it serves no one.")
 	flag.StringVar(&o.tokenBrokerAudience, "token-broker-audience", tokenbroker.DefaultAudience,
 		"The audience a token broker sender's projected ServiceAccount token names.")
+	flag.StringVar(&o.tokenBrokerCANamespaces, "token-broker-ca-namespaces", "",
+		"Comma-separated namespaces of --token-broker-senders gateways the serving certificates are also "+
+			"published to, as --token-broker-ca-configmap under "+trustKey+", which a gateway there mounts. "+
+			"Empty, they are published to --trust-configmap alone.")
+	flag.StringVar(&o.tokenBrokerCAConfigMap, "token-broker-ca-configmap", "",
+		"The ConfigMap in each --token-broker-ca-namespaces namespace the serving certificates are published "+
+			"to. The chart creates it.")
 	o.workspaces.register(flag.CommandLine)
 	flag.Parse()
 	o.workspaces.visit(flag.CommandLine)
@@ -175,7 +186,8 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if _, err := serviceAccounts("usage-senders", o.usageSenders); err != nil {
 		return err
 	}
-	if _, err := tokenBrokerSenders(o, garamOn); err != nil {
+	gatewayTrust, err := tokenBrokerCA(o, garamOn)
+	if err != nil {
 		return err
 	}
 	if o.rotationPeriod <= 0 {
@@ -234,12 +246,15 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		beside = workspaces.Handler()
 		log.Info("interface 7 is served", "workspaceNamespace", o.workspaces.namespace)
 	}
+	// The serving certificates are published to the trust ConfigMap and its copy in each gateway's namespace.
+	trust := gatewayTrust.Stores(
+		botkube.TrustStore{Kube: kube, Namespace: o.releaseNamespace, Name: o.trustConfigMap, Key: trustKey})
 	tokenConfig := bottoken.Config{
 		Namespaces: namespaces,
 		Audience:   o.botTokenAudience,
 		Keys:       botkube.Keys{Kube: kube},
 		Pods:       botkube.Pods{Kube: kube},
-		Trust:      botkube.TrustStore{Kube: kube, Namespace: o.releaseNamespace, Name: o.trustConfigMap, Key: trustKey},
+		Trust:      trust,
 		DNSNames:   dnsNames,
 		Beside:     beside,
 		Log:        log,

@@ -117,9 +117,16 @@ connector:
   # holding the gateway's --token-broker value and audience, for mvmd's tokenBroker.address and
   # tokenBroker.audience; the gateway verifies the connector against ca.crt of the connector's trust
   # ConfigMap. Empty, the connector serves no one. It needs garam on and workspaces.agentSandbox.namespace.
+  # caNamespaces are the senders' namespaces the connector also writes that trust to, as the ConfigMap
+  # <release>-token-broker under ca.crt, since a gateway mounts a ConfigMap of its own namespace alone: mvmd's
+  # tokenBroker.ca.configMap names it and tokenBroker.ca.key ca.crt (garam#3131). The chart creates each,
+  # holding token-broker and audience, and gives the connector get and update on it there alone; the connector
+  # writes ca.crt and keeps it in step with its serving certificates. Each must exist first, as mvmd's chart
+  # makes gateway.namespace, and be a sender's; the default is mvmd's gateway.namespace default.
   tokenBroker:
     audience: garam-token-broker
     senders: []
+    caNamespaces: [mvmd-gateway]
   # rotationPeriod is how long the cluster's key signs before the connector rotates it.
   rotationPeriod: 720h
   resources:

@@ -11,6 +11,7 @@ import (
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 
+	botkube "github.com/garamsh/garam/bot/operator/internal/bottoken/kube"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
@@ -42,6 +43,22 @@ func tokenBrokerSenders(o options, garamOn bool) ([]string, error) {
 			"only the agent-sandbox place's workspaces")
 	}
 	return senders, nil
+}
+
+// tokenBrokerCA reads --token-broker-ca-namespaces and --token-broker-ca-configmap beside the senders they
+// copy the trust bundle for: each gateway mounts the copy in its own namespace (garam#3131).
+func tokenBrokerCA(o options, garamOn bool) (botkube.GatewayTrust, error) {
+	senders, err := tokenBrokerSenders(o, garamOn)
+	if err != nil {
+		return botkube.GatewayTrust{}, err
+	}
+	trust := botkube.GatewayTrust{
+		Namespaces: watchedNamespaces(o.tokenBrokerCANamespaces), Name: o.tokenBrokerCAConfigMap,
+	}
+	if err := trust.Check(o.releaseNamespace, senders); err != nil {
+		return botkube.GatewayTrust{}, err
+	}
+	return trust, nil
 }
 
 // tokenBroker serves the app connection token broker (garam root ADR-0344) to the egress gateways

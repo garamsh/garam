@@ -205,3 +205,22 @@ func TestRun_TakesTokenBrokerSendersOnlyWithGaramAndTheAgentSandboxPlace(t *test
 	require.Error(t, err, "control: the absent root file still stops it")
 	assert.NotContains(t, err.Error(), "--token-broker-senders", "control: the senders are taken")
 }
+
+// The trust bundle's copies are taken only in a sender's namespace, with the ConfigMap they are written to.
+func TestRun_TakesTokenBrokerCANamespacesOfItsSendersAlone(t *testing.T) {
+	log := slog.New(slog.DiscardHandler)
+	on := options{garamURL: exampleGaramURL, rootFile: filepath.Join(t.TempDir(), "absent.pem"),
+		tokenFile: "registration-token", releaseNamespace: offReleaseName, releaseName: "connector",
+		watchNamespaces: offWatched, rotationPeriod: time.Hour, tokenBrokerSenders: "mvmd-gateway/sluice",
+		tokenBrokerCANamespaces: "egress", tokenBrokerCAConfigMap: "connector-token-broker"}
+	on.workspaces.sandboxNamespace = brokerSandboxNamespace
+	require.ErrorContains(t, run(context.Background(), on, log), "where no --token-broker-senders gateway is")
+	unnamed := on
+	unnamed.tokenBrokerCANamespaces, unnamed.tokenBrokerCAConfigMap = "mvmd-gateway", ""
+	require.ErrorContains(t, run(context.Background(), unnamed, log), "without --token-broker-ca-configmap")
+
+	on.tokenBrokerCANamespaces = "mvmd-gateway"
+	err := run(context.Background(), on, log)
+	require.Error(t, err, "control: the absent root file still stops it")
+	assert.NotContains(t, err.Error(), "--token-broker-ca", "control: the copies are taken")
+}

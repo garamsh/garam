@@ -91,6 +91,10 @@ spec:
             {{- with $c.tokenBroker.senders }}
             - --token-broker-senders={{ include "garam-connector.tokenBrokerSenders" $ }}
             - --token-broker-audience={{ required "connector.tokenBroker.audience is required where connector.tokenBroker.senders is set" $c.tokenBroker.audience }}
+            {{- with include "garam-connector.tokenBrokerCANamespaces" $ | fromJsonArray }}
+            - --token-broker-ca-namespaces={{ join "," . }}
+            - --token-broker-ca-configmap={{ $.Release.Name }}-token-broker
+            {{- end }}
             {{- end }}
             {{- if include "garam-connector.workspacesOn" . }}
             {{- with .Values.workspaces }}
@@ -244,6 +248,21 @@ data:
   token-broker: dns:///{{ include "garam-connector.serviceName" $ }}.{{ $.Release.Namespace }}.svc:{{ include "garam-connector.botTokenPort" $ }}
   audience: {{ $c.tokenBroker.audience | quote }}
   trust-configmap: {{ include "garam-connector.trustConfigMap" $ }}
+{{- range include "garam-connector.tokenBrokerCANamespaces" $ | fromJsonArray }}
+---
+# The same in a gateway's namespace, where the gateway mounts it (garam#3131): the connector writes ca.crt,
+# its serving certificates, which mvmd's tokenBroker.ca takes, and keeps it in step with them.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $.Release.Name }}-token-broker
+  namespace: {{ . }}
+  labels:
+    {{- include "garam-connector.labels" $ | nindent 4 }}
+data:
+  token-broker: dns:///{{ include "garam-connector.serviceName" $ }}.{{ $.Release.Namespace }}.svc:{{ include "garam-connector.botTokenPort" $ }}
+  audience: {{ $c.tokenBroker.audience | quote }}
+{{- end }}
 {{- end }}
 ---
 # The connector admits the bots' processes of the watched namespaces on its bot token port alone, and

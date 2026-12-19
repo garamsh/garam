@@ -89,7 +89,12 @@ Applying, for each declaration of an instance:
 - The namespace is made on the first declaration. It carries the
   organization's GRN in the annotation `garam.sh/organization`; a
   namespace of that name another organization holds is reported
-  `conflict`. Before any object, the namespace is claimed for the manager's release with the
+  `conflict`. It carries no ResourceQuota, and the connector neither
+  makes nor deletes one: the `garam-bots` quota an earlier connector
+  made, whose `count/bots.bot.garam.sh` hard limit followed a plan,
+  stays in a namespace made then until the cluster's administrator
+  deletes it (`kubectl -n org-<id> delete resourcequota garam-bots`).
+  Before any object, the namespace is claimed for the manager's release with the
   Lease `garam-connector-claim`, so the manager hosts its bots with no
   restart (ADR-0313); a claim already naming that release is kept, and
   one naming another release is never changed and the declaration is

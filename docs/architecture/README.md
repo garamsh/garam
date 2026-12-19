@@ -2517,7 +2517,8 @@ ADRs:
   go with no alias, and garam-server drops their tables; a bot a
   supervisor held stays fenced, recorded credential events stay
   readable, and the policy manifests followed (#3081); supersedes 0082,
-  0111 and 0164, and 0100 and 0328 in part; accepted (#3062)
+  0111 and 0164, and 0100 and 0328 in part; accepted (#3062);
+  decisions 3 and 4 superseded by 0345
 - [0338](./adr/0338-a-connector-dials-garam-a-live-channel-that-carries-fixed-workspace-calls-garam-authorizes-the-person-and-the-connector-checks-the-workspace.md)
   — a connector dials garam a live channel, a WebSocket carrying
   HTTP/2, over which garam sends a fixed table of calls on a bot's
@@ -2563,3 +2564,12 @@ ADRs:
   connection's allow list names, decided from the caller's credential
   and garam's placement records; no API key is kept there; accepted
   (#3120)
+- [0345](./adr/0345-the-bots-a-supervisor-held-and-a-supervisors-credential-events-are-deleted-and-the-credential-kinds-name-no-supervisor.md)
+  — a garam-server migration deletes every bot whose assignment names
+  a supervisor, with its memberships, and every credential event of a
+  supervisor or of a supervisor's certificate or credential, counting
+  both in a notice; an assignment names an operator alone; the API's
+  credential kinds drop `supervisor_certificate` and
+  `supervisor_credential` and `listCredentialEvents` names an operator
+  and a bot; no list of withdrawn GRN types is kept; supersedes 0337
+  decisions 3 and 4; accepted (garam-server#42)

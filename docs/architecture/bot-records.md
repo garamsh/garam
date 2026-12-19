@@ -38,8 +38,10 @@ How garam-server stores, fences and audits these is garam-server's
   since ADR-0014 rests tenancy on its organization segment. An
   assignment stays inside that organization and names an operator
   (ADR-0015). A bot a standalone host's supervisor held before ADR-0337
-  still names that supervisor's GRN, which nothing authenticates as, so
-  it stays fenced. A bot is never an organization member (ADR-0014).
+  was deleted with its assignment
+  ([ADR-0345](./adr/0345-the-bots-a-supervisor-held-and-a-supervisors-credential-events-are-deleted-and-the-credential-kinds-name-no-supervisor.md)), and the
+  schema refuses any assignee but an operator. A bot is never an
+  organization member (ADR-0014).
 - **Every assignment raises the epoch, and a state report is accepted
   only at the current one** (ADR-0053): the operator a reassignment
   replaced reports nothing about the bot it lost, and a report from
@@ -399,6 +401,8 @@ in #1157.
 garam keeps no standalone host's supervisor
 ([ADR-0337](./adr/0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md)).
 The approvals, registrations, credentials and `garam_st_` tokens, and
-the routes that listed, withdrew and revoked them, are removed.
-Credential events already recorded for a supervisor stay readable on
-`listCredentialEvents`.
+the routes that listed, withdrew and revoked them, are removed. The
+bots a supervisor held and the credential events recorded for one were
+deleted by a garam-server migration, and `listCredentialEvents` names
+no supervisor's credential
+([ADR-0345](./adr/0345-the-bots-a-supervisor-held-and-a-supervisors-credential-events-are-deleted-and-the-credential-kinds-name-no-supervisor.md)).

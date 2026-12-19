@@ -1,6 +1,6 @@
 # ADR 0337: garam keeps no standalone host's supervisor, and its approvals and routes go with no alias
 
-> Status: accepted
+> Status: accepted; decisions 3 and 4 superseded by [ADR-0345](./0345-the-bots-a-supervisor-held-and-a-supervisors-credential-events-are-deleted-and-the-credential-kinds-name-no-supervisor.md)
 > Date: 2026-12-17
 
 Drafted for #3062. It supersedes

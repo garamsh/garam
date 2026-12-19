@@ -1,6 +1,8 @@
 # ADR 0126: Agents reach models through an AI gateway on OpenRouter, routed by Jev
 
-> Status: accepted; superseded in part by
+> Status: superseded by
+> [ADR-0347](./0347-garam-runs-no-model-gateway-at-ai-garam-sh-and-a-hosted-model-waits-for-an-adr-of-its-own.md);
+> earlier superseded in part by
 > [ADR-0190](./0190-ai-gateway-is-an-interface-deployable-at-garam-or-in-the-organizations-own-environment-and-a-session-has-one-brain.md),
 > on the single endpoint, the token and the migration (decisions 1, 2
 > and 7)

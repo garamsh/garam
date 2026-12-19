@@ -358,9 +358,8 @@ Responsibility documents:
   `garam-cli/` builds: how a person signs one in, how a bot runs
   it, what it keeps between runs, and what it calls
 - [ai-gateway.md](./ai-gateway.md) — how a bot reaches AI models:
-  ai-gateway as an interface deployable at garam or in an
-  organization's environment, and garam's gateway, the keys it holds,
-  how it routes and what it records; not yet built
+  through the egress gateway's LLM listener, with no model gateway of
+  garam's own, `ai.garam.sh` retired, and what garam does about models
 - [workspace.md](./workspace.md) — the workspace a bot runs in,
   its WorkspaceClass and BotPool resources, the declaration paths,
   and how a workspace reaches models; not yet built
@@ -1008,7 +1007,8 @@ ADRs:
   organization's key, and routes by `typesafe/jev-router`; not yet
   built; supersedes 0036 in part, on where a provider key may be held;
   superseded in part by 0190, on the single endpoint, the token and
-  the migration; server-side
+  the migration; superseded by 0347, which retires `ai.garam.sh`;
+  server-side
 - [0127](./adr/0127-cowork-is-a-service-where-people-and-agents-co-edit-message-and-work-through-tools-an-ai-can-use.md)
   — cowork is one Go binary serving pages co-edited through Yjs,
   messages, tasks and artifacts to a pluggable web app, a CLI and an
@@ -2604,3 +2604,8 @@ ADRs:
   the status; the desktop binds a `broker` secret for each connection
   the allow list grants the bot, with a `{{connection:<name>}}`
   stand-in; carries ADR-0344's PC side; accepted (#2991)
+- [0347](./adr/0347-garam-runs-no-model-gateway-at-ai-garam-sh-and-a-hosted-model-waits-for-an-adr-of-its-own.md)
+  — garam runs no model gateway at `ai.garam.sh`: its endpoint, keys,
+  routing, records and billing are retired, a bot reaches its model at
+  the egress gateway's LLM listener alone, and a hosted model waits for
+  an ADR of its own; supersedes 0126; accepted (#3139)

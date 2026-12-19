@@ -48,5 +48,6 @@ decides.
   ([ADR-0189](./adr/0189-a-bot-garam-declares-is-an-iam-principal-whose-connector-exchanges-for-its-token-and-one-cedar-policy-decides-what-it-may-do.md)
   decision 3).
 - **Billing and audit at a gateway in an organization's
-  environment.** What it records stays there unless interface 5
-  carries it ([ai-gateway.md](./ai-gateway.md) §Open questions).
+  environment.** What it records stays there, and garam reads usage
+  from the egress gateway's records
+  ([ai-gateway.md](./ai-gateway.md) §Current decisions).

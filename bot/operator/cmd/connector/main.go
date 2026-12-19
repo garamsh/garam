@@ -343,11 +343,11 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		RequestTimeout: requestTimeout,
 		RotationPeriod: o.rotationPeriod,
 	})
-	connection, err := identity.Establish(ctx)
+	link, err := identity.Establish(ctx)
 	if err != nil {
 		return err
 	}
-	env.log.Info("connected", "cluster", connection.Cluster())
+	env.log.Info("connected", "cluster", link.Cluster())
 	senders, err := serviceAccounts("usage-senders", o.usageSenders)
 	if err != nil {
 		return err
@@ -360,8 +360,8 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	}
 	declarations := declaration.NewService(declaration.Config{
 		BaseURL:           o.garamURL,
-		HTTP:              connection.Client(),
-		Record:            string(connection.Cluster()),
+		HTTP:              link.Client(),
+		Record:            string(link.Cluster()),
 		Release:           o.releaseNamespace + "/" + o.releaseName,
 		Namespaces:        env.namespaces,
 		ReportOnly:        o.reportOnly,
@@ -371,13 +371,13 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		Usage:             reported,
 		Log:               env.log,
 	})
-	tokens.Record = string(connection.Cluster())
+	tokens.Record = string(link.Cluster())
 	tokens.Bots = appliedBots{declarations}
-	env.principals.record, env.principals.declarations = string(connection.Cluster()), declarations
+	env.principals.record, env.principals.declarations = string(link.Cluster()), declarations
 	tokens.HTTP = env.link.Client
-	tokens.TokenURL = connection.TokenURL
-	tokens.Actor = connection.Token
-	tokens.Invalidate = connection.Invalidate
+	tokens.TokenURL = link.TokenURL
+	tokens.Actor = link.Token
+	tokens.Invalidate = link.Invalidate
 	brokerSenders, err := tokenBrokerSenders(o, true)
 	if err != nil {
 		return err
@@ -399,19 +399,19 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	if len(brokerSenders) > 0 {
 		broker := tokenBroker(o, o.workspaces, brokerEnv{
 			kube: env.kube, dynamic: dynamicClient, release: env.release, declarations: declarations,
-			garamURL: o.garamURL, garam: connection.Client(), log: env.log,
+			garamURL: o.garamURL, garam: link.Client(), log: env.log,
 		}, brokerSenders)
 		tokens.Beside = besideWith(tokens.Beside, tokenbroker.PathPrefix, broker)
 		env.log.Info("the app connection token broker is served", "senders", brokerSenders)
 	}
 	channel, err := liveChannel(o.workspaces, liveChannelEnv{
 		rest: env.rest, release: env.release, declarations: declarations, baseURL: o.garamURL, garam: env.link,
-		token: connection.Token, invalidate: connection.Invalidate,
+		token: link.Token, invalidate: link.Invalidate,
 	})
 	if err != nil {
 		return err
 	}
-	group.Go(func() error { return connection.Run(ctx) })
+	group.Go(func() error { return link.Run(ctx) })
 	group.Go(func() error {
 		if !env.objects.WaitForCacheSync(ctx) {
 			return ctx.Err()

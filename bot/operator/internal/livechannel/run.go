@@ -6,9 +6,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync"
 	"time"
-
-	"golang.org/x/net/http2"
 
 	v1alpha2 "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha2"
 )
@@ -104,12 +103,62 @@ func dial(ctx context.Context, cfg Config) (net.Conn, error) {
 
 // serve runs HTTP/2 on conn, the connector in the server's role (CH-2), until the channel or ctx ends.
 func serve(ctx context.Context, conn net.Conn, handler http.Handler) {
-	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	one := newOneConn(conn)
+	stop := context.AfterFunc(ctx, func() { _ = one.Close() })
 	defer stop()
-	server := &http2.Server{ReadIdleTimeout: v1alpha2.PingAfter, PingTimeout: v1alpha2.PingTimeout}
-	server.ServeConn(conn, &http2.ServeConnOpts{Context: ctx, Handler: handler})
+	protocols := new(http.Protocols)
+	protocols.SetUnencryptedHTTP2(true)
+	server := &http.Server{
+		Handler:     handler,
+		Protocols:   protocols,
+		HTTP2:       &http.HTTP2Config{SendPingTimeout: v1alpha2.PingAfter, PingTimeout: v1alpha2.PingTimeout},
+		BaseContext: func(net.Listener) context.Context { return ctx },
+	}
+	_ = server.Serve(one)
 	_ = conn.Close()
 }
+
+// oneConn is the listener of a single connection: it answers conn once, then waits for conn to close
+// and ends the server that holds it.
+type oneConn struct {
+	conn     net.Conn
+	accepted chan net.Conn
+	closed   chan struct{}
+	once     sync.Once
+}
+
+func newOneConn(conn net.Conn) *oneConn {
+	accepted := make(chan net.Conn, 1)
+	accepted <- conn
+	return &oneConn{conn: conn, accepted: accepted, closed: make(chan struct{})}
+}
+
+// Accept answers the connection, wrapped to end the listener when it closes, and then waits for that.
+func (o *oneConn) Accept() (net.Conn, error) {
+	select {
+	case conn := <-o.accepted:
+		return closeNotifier{Conn: conn, closed: o}, nil
+	case <-o.closed:
+		return nil, net.ErrClosed
+	}
+}
+
+// Close ends the listener and closes the connection.
+func (o *oneConn) Close() error {
+	o.once.Do(func() { close(o.closed) })
+	return o.conn.Close()
+}
+
+// Addr is the connection's local address.
+func (o *oneConn) Addr() net.Addr { return o.conn.LocalAddr() }
+
+// closeNotifier ends its listener when the connection is closed.
+type closeNotifier struct {
+	net.Conn
+	closed *oneConn
+}
+
+func (c closeNotifier) Close() error { return c.closed.Close() }
 
 func sleep(ctx context.Context, d time.Duration) error {
 	timer := time.NewTimer(d)

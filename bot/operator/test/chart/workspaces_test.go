@@ -21,7 +21,7 @@ import (
 // Sandbox's EgressPolicy (operator ADR 0120).
 const mvmdGroup = "mvmd.garam.sh"
 
-var policyVerbs = []string{"get", "create", "update", "delete"}
+var policyVerbs = []string{verbGet, verbCreate, verbUpdate, verbDelete}
 
 // workspaceNamespace is the workspace namespace workspaceValues name (ADR 0099 decision 4).
 const workspaceNamespace = "garam-workspaces"
@@ -85,7 +85,7 @@ func providerRights(t *testing.T) map[right]bool {
 		t.Fatal(err)
 	}
 	all := map[right]bool{}
-	for _, role := range typed[rbacv1.Role](t, objects, "Role") {
+	for _, role := range typed[rbacv1.Role](t, objects, kindRole) {
 		for _, r := range rights(role.Rules) {
 			all[r] = true
 		}
@@ -152,7 +152,7 @@ func TestChart_RendersTheWorkspaceNamespaceForItsReleaseEnforcingPodSecurityRest
 	if got := labels["bot.garam.sh/workspace-release"]; got != releaseNamespace+"."+releaseName {
 		t.Errorf("the workspace namespace's release label = %q, want %s.%s", got, releaseNamespace, releaseName)
 	}
-	if got := labels["pod-security.kubernetes.io/enforce"]; got != "restricted" {
+	if got := labels["pod-security.kubernetes.io/enforce"]; got != podSecurityRestricted {
 		t.Errorf("the workspace namespace enforces PodSecurity %q, want restricted", got)
 	}
 }
@@ -185,7 +185,7 @@ func TestChart_GrantsTheConnectorThePodProvidersRightsInTheWorkspaceNamespaceAlo
 	for _, rule := range found[0].Rules {
 		for _, r := range rights([]rbacv1.PolicyRule{rule}) {
 			if r.resource == "serviceaccounts" {
-				if strings.Join(rule.ResourceNames, ",") != "default" || (r.verb != readVerbs[0] && r.verb != "update") {
+				if strings.Join(rule.ResourceNames, ",") != "default" || (r.verb != readVerbs[0] && r.verb != verbUpdate) {
 					t.Errorf("the workspace Role grants %v on ServiceAccounts %v, want get and update on default alone",
 						rule.Verbs, rule.ResourceNames)
 				}
@@ -216,13 +216,14 @@ func TestChart_GrantsTheConnectorThePodProvidersRightsInTheWorkspaceNamespaceAlo
 func TestChart_GrantsTheConnectorTheStorageClassesReadAloneWhereGrowDiskIsOn(t *testing.T) {
 	objects := render(t, append(slices.Clone(workspaceValues), "--set=workspaces.pod.growDisk=true")...)
 	name := releaseName + "-connector-storage-classes"
-	if found := beyondDefinitionsRead(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
+	ownRoles := []string{"ClusterRole " + name, "ClusterRoleBinding " + name}
+	if found := beyondDefinitionsRead(objects); !slices.Equal(found, ownRoles) {
 		t.Fatalf("the cluster rights rendered = %q, want the connector's storage classes ClusterRole and its binding",
 			found)
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{
-		{APIGroups: []string{"storage.k8s.io"}, Resources: []string{"storageclasses"}, Verbs: []string{"get", "list"}},
+		{APIGroups: []string{"storage.k8s.io"}, Resources: []string{"storageclasses"}, Verbs: []string{verbGet, verbList}},
 	}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
@@ -255,26 +256,28 @@ func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAl
 		}
 	}
 	namespace := named[corev1.Namespace](t, objects, "Namespace", "", sandboxNamespace)
-	if namespace.Labels["pod-security.kubernetes.io/enforce"] != "restricted" {
+	if namespace.Labels["pod-security.kubernetes.io/enforce"] != podSecurityRestricted {
 		t.Errorf("namespace %s is labelled %v, want PodSecurity restricted enforced", sandboxNamespace, namespace.Labels)
 	}
-	role := named[rbacv1.Role](t, objects, "Role", sandboxNamespace, releaseName+"-connector-agent-sandbox")
+	role := named[rbacv1.Role](t, objects, kindRole, sandboxNamespace, releaseName+"-connector-agent-sandbox")
 	want := []rbacv1.PolicyRule{
 		{APIGroups: []string{"agents.x-k8s.io"}, Resources: []string{"sandboxes"},
-			Verbs: []string{"get", "list", "watch", "create", "patch", "delete"}},
-		{APIGroups: []string{""}, Resources: []string{"pods/exec", "pods/portforward"}, Verbs: []string{"create"}},
+			Verbs: []string{verbGet, verbList, verbWatch, verbCreate, "patch", verbDelete}},
+		{APIGroups: []string{""}, Resources: []string{"pods/exec", "pods/portforward"}, Verbs: []string{verbCreate}},
 		{APIGroups: []string{mvmdGroup}, Resources: []string{"egresspolicies"}, Verbs: policyVerbs},
 	}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the agent-sandbox Role grants %+v, want %+v", role.Rules, want)
 	}
-	binding := named[rbacv1.RoleBinding](t, objects, "RoleBinding", sandboxNamespace, releaseName+"-connector-agent-sandbox")
+	binding := named[rbacv1.RoleBinding](
+		t, objects, "RoleBinding", sandboxNamespace, releaseName+"-connector-agent-sandbox")
 	if binding.RoleRef.Name != role.Name || len(binding.Subjects) != 1 ||
 		binding.Subjects[0].Name != releaseName+"-connector" || binding.Subjects[0].Namespace != releaseNamespace {
-		t.Errorf("the agent-sandbox RoleBinding binds %s to %+v, want it to the connector alone", binding.RoleRef.Name, binding.Subjects)
+		t.Errorf("the agent-sandbox RoleBinding binds %s to %+v, want it to the connector alone",
+			binding.RoleRef.Name, binding.Subjects)
 	}
 	for _, object := range objects {
-		if object.GetNamespace() == sandboxNamespace && object.GetKind() != "Role" && object.GetKind() != "RoleBinding" {
+		if object.GetNamespace() == sandboxNamespace && object.GetKind() != kindRole && object.GetKind() != "RoleBinding" {
 			t.Errorf("%s %s rendered in the agent-sandbox namespace", object.GetKind(), object.GetName())
 		}
 	}
@@ -375,7 +378,7 @@ func TestChart_GivesTheManagerTheConnectorAndTheWorkspaceAudienceTheConnectorChe
 		t.Errorf("the connector checks another audience than the manager projects: %v", workspaceArgs(t, objects))
 	}
 
-	off := render(t, "--set=connector.enabled=false")
+	off := render(t, connectorOffFlag)
 	if got := managerConnectorArgs(t, off); len(got) != 0 {
 		t.Errorf("with the connector off the manager is given %v, so every Bot would wait for its trust", got)
 	}

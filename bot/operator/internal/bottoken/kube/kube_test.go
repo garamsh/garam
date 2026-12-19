@@ -93,26 +93,26 @@ func run(m *testing.M) int {
 
 func TestService_AnswersAProjectedServiceAccountTokenOfTheBotsPod(t *testing.T) {
 	namespace := newNamespace(t)
-	botUID := createWorkload(t, namespace, "mira", true)
+	botUID := createWorkload(t, namespace, miraName, true)
 	createWorkload(t, namespace, "local", true)
-	createPod(t, namespace, "stray", "mira", nil)
+	createPod(t, namespace, "stray", miraName, nil)
 	s := startService(t, namespace, applied{
-		{Namespace: namespace, Name: "mira"}: {DeclarationID: "decl-mira", UID: botUID},
+		{Namespace: namespace, Name: miraName}: {DeclarationID: "decl-mira", UID: botUID},
 	})
 
 	refused := s.call(t, podToken(t, namespace, "local", "local-0", bottoken.DefaultAudience), "")
 	assert.Equal(t, http.StatusForbidden, refused.status, "a Bot the connector did not apply is refused")
 	assert.Equal(t, "unknown_bot", refused.body["error"])
-	other := s.call(t, podToken(t, namespace, "mira", "mira-0", "https://kubernetes.default.svc"), "")
+	other := s.call(t, podToken(t, namespace, miraName, "mira-0", "https://kubernetes.default.svc"), "")
 	assert.Equal(t, http.StatusUnauthorized, other.status, "a token for another audience is refused")
-	unbound := s.call(t, serviceAccountToken(t, namespace, "mira", bottoken.DefaultAudience, nil), "")
+	unbound := s.call(t, serviceAccountToken(t, namespace, miraName, bottoken.DefaultAudience, nil), "")
 	assert.Equal(t, http.StatusUnauthorized, unbound.status, "a token bound to no Pod is refused")
-	stray := s.call(t, podToken(t, namespace, "mira", "stray", bottoken.DefaultAudience), "")
+	stray := s.call(t, podToken(t, namespace, miraName, "stray", bottoken.DefaultAudience), "")
 	assert.Equal(t, http.StatusUnauthorized, stray.status, "a Pod of the Bot's ServiceAccount the Bot does not run is refused")
 
 	// Control: the token of the Pod the Bot's StatefulSet runs, for the server's audience, verifies
 	// against the API server's keys and obtains garam's token.
-	credential := podToken(t, namespace, "mira", "mira-0", bottoken.DefaultAudience)
+	credential := podToken(t, namespace, miraName, "mira-0", bottoken.DefaultAudience)
 	asked := s.call(t, credential, "")
 	require.Equal(t, "use_dpop_nonce", asked.body["error"], asked.body)
 	answered := s.call(t, credential, s.proof(t, asked.body["htu"]))
@@ -122,11 +122,11 @@ func TestService_AnswersAProjectedServiceAccountTokenOfTheBotsPod(t *testing.T) 
 
 func TestPods_AnswersTheBotWhoseStatefulSetControlsThePod(t *testing.T) {
 	namespace := newNamespace(t)
-	botUID := createWorkload(t, namespace, "mira", true)
+	botUID := createWorkload(t, namespace, miraName, true)
 	createWorkload(t, namespace, "nova", false)
 	// A Pod naming mira's StatefulSet as its controller by another UID: a StatefulSet since replaced.
-	createPod(t, namespace, "mira-old", "mira", &metav1.OwnerReference{
-		APIVersion: "apps/v1", Kind: "StatefulSet", Name: "mira", UID: "uid-of-a-set-gone", Controller: ptr.To(true),
+	createPod(t, namespace, "mira-old", miraName, &metav1.OwnerReference{
+		APIVersion: "apps/v1", Kind: "StatefulSet", Name: miraName, UID: "uid-of-a-set-gone", Controller: ptr.To(true),
 	})
 	pods := kube.Pods{Kube: clientset}
 
@@ -134,7 +134,7 @@ func TestPods_AnswersTheBotWhoseStatefulSetControlsThePod(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, botUID, pod.BotUID)
-	assert.Equal(t, "mira", pod.ServiceAccount)
+	assert.Equal(t, miraName, pod.ServiceAccount)
 	assert.NotEmpty(t, pod.UID)
 
 	pod, found, err = pods.Pod(t.Context(), namespace, "nova-0")
@@ -154,10 +154,10 @@ func TestPods_AnswersTheBotWhoseStatefulSetControlsThePod(t *testing.T) {
 
 func TestService_RefusesATokenBoundToASecret(t *testing.T) {
 	namespace := newNamespace(t)
-	miraUID := createWorkload(t, namespace, "mira", true)
-	createBotSecret(t, namespace, "mira-machine", "mira", miraUID)
+	miraUID := createWorkload(t, namespace, miraName, true)
+	createBotSecret(t, namespace, "mira-machine", miraName, miraUID)
 	s := startService(t, namespace, applied{
-		{Namespace: namespace, Name: "mira"}: {DeclarationID: "decl-mira", UID: miraUID},
+		{Namespace: namespace, Name: miraName}: {DeclarationID: "decl-mira", UID: miraUID},
 	})
 
 	refused := s.call(t, secretToken(t, namespace, "mira-machine"), "")
@@ -171,7 +171,7 @@ func secretToken(t *testing.T, namespace, secret string) string {
 	t.Helper()
 	held, err := clientset.CoreV1().Secrets(namespace).Get(t.Context(), secret, metav1.GetOptions{})
 	require.NoError(t, err)
-	return serviceAccountToken(t, namespace, "mira", bottoken.DefaultAudience, &authenticationv1.BoundObjectReference{
+	return serviceAccountToken(t, namespace, miraName, bottoken.DefaultAudience, &authenticationv1.BoundObjectReference{
 		Kind: "Secret", APIVersion: "v1", Name: held.Name, UID: held.UID,
 	})
 }

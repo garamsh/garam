@@ -6,10 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"net/http"
 	"reflect"
 	"time"
+
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 )
 
 const (

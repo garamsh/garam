@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/rest"
 
@@ -52,8 +51,8 @@ func objectsAs(t *testing.T, name string, rules []rbacv1.PolicyRule) *kube.Objec
 	t.Helper()
 	ctx := context.Background()
 	ns := namespace(t)
-	require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: name}, Rules: rules}))
-	require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: name},
+	require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRole{Name: name, Rules: rules}))
+	require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRoleBinding{Name: name,
 		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: clusterRoleKind, Name: name},
 		Subjects: []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Namespace: ns, Name: name}},
 	}))
@@ -83,8 +82,8 @@ func TestRoutes_ReadsEachRouteByNameAndNeverWhereItsKeyIsKept(t *testing.T) {
 	routes := func(verbs ...string) []rbacv1.PolicyRule {
 		return []rbacv1.PolicyRule{{APIGroups: []string{mvmdGroup}, Resources: []string{"egressroutes"}, Verbs: verbs}}
 	}
-	reader := objectsAs(t, "routes-read", routes("get", "list", "watch"))
-	getter := objectsAs(t, "routes-get", routes("get"))
+	reader := objectsAs(t, "routes-read", routes(verbGet, verbList, verbWatch))
+	getter := objectsAs(t, "routes-get", routes(verbGet))
 
 	var listed []connection.Route
 	require.Eventually(t, func() bool {

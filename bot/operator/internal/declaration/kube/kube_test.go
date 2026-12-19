@@ -325,13 +325,13 @@ func TestObjects_RunUnderTheRoleConnectorMdStates(t *testing.T) {
 		{
 			APIGroups: []string{"bot.garam.sh"},
 			Resources: []string{"bots", "workspaces", "workspaceclasses", "botpools"},
-			Verbs:     []string{"list", "watch", "create", "patch", "delete"},
+			Verbs:     []string{verbList, verbWatch, "create", "patch", "delete"},
 		},
 		{
 			APIGroups:     []string{"coordination.k8s.io"},
 			Resources:     []string{"leases"},
 			ResourceNames: []string{declaration.ClaimName},
-			Verbs:         []string{"get", "list", "watch"},
+			Verbs:         []string{verbGet, verbList, verbWatch},
 		},
 	}}))
 	require.NoError(t, k8sClient.Create(ctx, &rbacv1.RoleBinding{
@@ -374,15 +374,15 @@ func TestDefinitionReleases_ReadsEachDeclaredKindsDefinitionByNameUnderTheCharts
 	ns := namespace(t)
 	ctx := context.Background()
 	name := "definitions-" + ns
-	require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: name},
+	require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRole{Name: name,
 		Rules: []rbacv1.PolicyRule{{
 			APIGroups: []string{"apiextensions.k8s.io"},
 			Resources: []string{"customresourcedefinitions"},
 			ResourceNames: []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh", "workspaceclasses.bot.garam.sh",
 				"botpools.bot.garam.sh"},
-			Verbs: []string{"get"},
+			Verbs: []string{verbGet},
 		}}}))
-	require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: name},
+	require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRoleBinding{Name: name,
 		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "ClusterRole", Name: name},
 		Subjects: []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Namespace: ns, Name: account}},
 	}))

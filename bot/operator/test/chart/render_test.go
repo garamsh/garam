@@ -179,12 +179,15 @@ func forbidden(objects []unstructured.Unstructured) []string {
 // definitionsRead are the connector's read of the declared kinds' definitions, its ClusterRole and its
 // binding, which a render with garam and the connector on holds by default (operator ADR 0121).
 var definitionsRead = []string{
-	"ClusterRole " + releaseName + "-connector-definitions", "ClusterRoleBinding " + releaseName + "-connector-definitions",
+	"ClusterRole " + releaseName + "-connector-definitions",
+	"ClusterRoleBinding " + releaseName + "-connector-definitions",
 }
 
 // beyondDefinitionsRead names what forbidden names in objects other than definitionsRead.
 func beyondDefinitionsRead(objects []unstructured.Unstructured) []string {
-	return slices.DeleteFunc(forbidden(objects), func(found string) bool { return slices.Contains(definitionsRead, found) })
+	return slices.DeleteFunc(forbidden(objects), func(found string) bool {
+		return slices.Contains(definitionsRead, found)
+	})
 }
 
 func TestForbidden_NamesEachClusterRightAndInboundPath(t *testing.T) {
@@ -267,7 +270,7 @@ metadata: {name: garam-connector-routes}
 // place's own, and the tool proxy.
 var valueSets = map[string][]string{
 	"full":          nil,
-	"connector off": {"--set=connector.enabled=false"},
+	"connector off": {connectorOffFlag},
 	"proxy":         {"--set=proxy.url=http://proxy.example:3128", "--set=proxy.cidr=10.9.0.0/24"},
 	"metrics": {
 		"--set=metrics.enabled=true",
@@ -275,7 +278,7 @@ var valueSets = map[string][]string{
 	},
 	"workspaces":               workspaceValues,
 	"agent-sandbox workspaces": sandboxWorkspaceValues,
-	"garam off":                garamOffValues,
+	caseGaramOff:               garamOffValues,
 	"garam off workspaces":     append(slices.Clone(garamOffValues), workspaceValues...),
 	"mailbox":                  mailboxValues,
 	"mailbox proxy":            mailboxProxyValues,
@@ -371,7 +374,7 @@ func TestChart_RunsOneConnectorAndReplacesItWithNoOverlap(t *testing.T) {
 func TestChart_LeavesTheManagerAloneWhereTheConnectorIsOff(t *testing.T) {
 	// garam's URL is unset and its root is not, which a render that still reaches the connector's
 	// templates refuses.
-	objects := render(t, "--set=connector.enabled=false", "--set=connector.garamURL=")
+	objects := render(t, connectorOffFlag, "--set=connector.garamURL=")
 	for _, object := range objects {
 		if strings.Contains(object.GetName(), "connector") && object.GetName() != claimName {
 			t.Errorf("%s %s/%s rendered with the connector off", object.GetKind(), object.GetNamespace(), object.GetName())
@@ -549,7 +552,7 @@ func TestChart_RequiresWatchedNamespacesThatLeaveOutTheReleaseNamespace(t *testi
 			"watchNamespaces holds the release namespace " + releaseNamespace,
 		},
 		"the release namespace with the connector off": {
-			[]string{"--set=connector.enabled=false", `--set-json=watchNamespaces=["` + releaseNamespace + `"]`},
+			[]string{connectorOffFlag, `--set-json=watchNamespaces=["` + releaseNamespace + `"]`},
 			"watchNamespaces holds the release namespace " + releaseNamespace,
 		},
 	} {

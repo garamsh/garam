@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -185,7 +184,7 @@ const (
 func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
 	preserve := true
 	return &apiextv1.CustomResourceDefinition{
-		ObjectMeta: metav1.ObjectMeta{Name: "trustpolicies.mvmd.garam.sh"},
+		Name: "trustpolicies.mvmd.garam.sh",
 		Spec: apiextv1.CustomResourceDefinitionSpec{
 			Group: mvmdGroup,
 			Scope: apiextv1.ClusterScoped,
@@ -207,7 +206,7 @@ func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
 func egressRouteDefinition() *apiextv1.CustomResourceDefinition {
 	preserve := true
 	return &apiextv1.CustomResourceDefinition{
-		ObjectMeta: metav1.ObjectMeta{Name: "egressroutes.mvmd.garam.sh"},
+		Name: "egressroutes.mvmd.garam.sh",
 		Spec: apiextv1.CustomResourceDefinitionSpec{
 			Group: mvmdGroup,
 			Scope: apiextv1.ClusterScoped,

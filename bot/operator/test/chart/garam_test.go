@@ -229,7 +229,7 @@ func TestChart_RefusesABindingWithoutTheConnectorMisnamedOrHalfDefined(t *testin
 		set  []string
 		want string
 	}{
-		"the connector off": {append(slices.Clone(controllerValues), "--set=connector.enabled=false"),
+		caseConnectorOff: {append(slices.Clone(controllerValues), connectorOffFlag),
 			"where the connector is off"},
 		"named cluster":         {binding(`{"name":"cluster",` + whole + `}`), "not a DNS label other than cluster"},
 		"named by no DNS label": {binding(`{"name":"Example",` + whole + `}`), "not a DNS label other than cluster"},
@@ -267,8 +267,8 @@ func TestChart_RefusesTheMailboxHalfSetOrWithoutGaramOrTheConnector(t *testing.T
 		"a proxy with a credential": {append(slices.Clone(mailboxValues),
 			"--set=proxy.url=http://user:pass@proxy.example:3128", "--set=proxy.cidr=10.9.0.0/24"),
 			"proxy.url carries a credential"},
-		"garam off": {append(slices.Clone(mailboxValues), garamOffValues...), "where garam is off"},
-		"the connector off": {append(slices.Clone(mailboxValues), "--set=connector.enabled=false"),
+		caseGaramOff: {append(slices.Clone(mailboxValues), garamOffValues...), "where garam is off"},
+		caseConnectorOff: {append(slices.Clone(mailboxValues), connectorOffFlag),
 			"where the connector is off"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -306,7 +306,7 @@ func TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault(t *testing.T) 
 		APIGroups: []string{"apiextensions.k8s.io"}, Resources: []string{"customresourcedefinitions"},
 		ResourceNames: []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh", "workspaceclasses.bot.garam.sh",
 			"botpools.bot.garam.sh"},
-		Verbs: []string{"get"},
+		Verbs: []string{verbGet},
 	}}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
@@ -319,8 +319,8 @@ func TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault(t *testing.T) 
 	}
 	for without, args := range map[string][]string{
 		"connector.readDefinitions=false": {"--set=connector.readDefinitions=false"},
-		"garam off":                       garamOffValues,
-		"the connector off":               {"--set=connector.enabled=false"},
+		caseGaramOff:                      garamOffValues,
+		caseConnectorOff:                  {connectorOffFlag},
 	} {
 		if found := forbidden(render(t, args...)); len(found) > 0 {
 			t.Errorf("with %s the chart renders %q, want no cluster right", without, found)
@@ -336,7 +336,8 @@ func TestChart_GrantsTheConnectorTheRoutesReadAloneWhereReadRoutesIsOn(t *testin
 	const on = "--set=connector.readRoutes=true"
 	objects := render(t, on)
 	name := releaseName + "-connector-routes"
-	if found := beyondDefinitionsRead(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
+	ownRoles := []string{"ClusterRole " + name, "ClusterRoleBinding " + name}
+	if found := beyondDefinitionsRead(objects); !slices.Equal(found, ownRoles) {
 		t.Fatalf("the cluster rights rendered = %q, want the connector's routes ClusterRole and its binding", found)
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
@@ -367,8 +368,8 @@ func TestChart_GrantsTheConnectorTheTrustPolicyRightItsAccessNames(t *testing.T)
 	name := releaseName + "-connector-trust-policy"
 	for access, verbs := range map[string][]string{
 		"none":  nil,
-		"read":  {"get", "list", "watch"},
-		"write": {"get", "list", "watch", "create", "update"},
+		"read":  {verbGet, verbList, verbWatch},
+		"write": {verbGet, verbList, verbWatch, verbCreate, verbUpdate},
 	} {
 		t.Run(access, func(t *testing.T) {
 			objects := render(t, "--set=connector.trustPolicy.access="+access)
@@ -388,7 +389,9 @@ func TestChart_GrantsTheConnectorTheTrustPolicyRightItsAccessNames(t *testing.T)
 				t.Fatalf("the cluster rights rendered = %q, want the connector's TrustPolicy ClusterRole and its binding", found)
 			}
 			role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
-			want := []rbacv1.PolicyRule{{APIGroups: []string{"mvmd.garam.sh"}, Resources: []string{"trustpolicies"}, Verbs: verbs}}
+			want := []rbacv1.PolicyRule{{
+				APIGroups: []string{"mvmd.garam.sh"}, Resources: []string{"trustpolicies"}, Verbs: verbs,
+			}}
 			if !reflect.DeepEqual(role.Rules, want) {
 				t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
 			}

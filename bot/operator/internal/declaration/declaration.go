@@ -1,8 +1,9 @@
 package declaration
 
 import (
-	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"time"
+
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )

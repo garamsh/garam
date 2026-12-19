@@ -9,6 +9,8 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
+	"io/fs"
 	"math/big"
 	"net"
 	"net/http"
@@ -767,4 +769,67 @@ func TestAdapter_UnderAHomeThroughTheGatewayTheHarnessKeepsItsConfigAndHomeOnThe
 	assert.Contains(t, seen.Env, "HOME="+filepath.Join(root, ".home"))
 	assert.FileExists(t, filepath.Join(root, ".claude", "CLAUDE.md"))
 	assert.DirExists(t, filepath.Join(root, ".home"))
+}
+
+// TestAdapter_UnderAHomeOnTheUsersLoginTheHomesConfigReachesTheHarnessByItsArgumentsAlone holds
+// garam#3044: on the user's login the harness's configuration folder is the user's, which the Bot
+// never writes (bot ADR 0099 decision 3), so the home's config files are written in a folder of the
+// Bot's own and reach the harness through the run's arguments: its settings.json under the Bot's
+// rules in the file --settings names, its skills as the plugin --plugin-dir loads, and its CLAUDE.md
+// in the prompt.
+func TestAdapter_UnderAHomeOnTheUsersLoginTheHomesConfigReachesTheHarnessByItsArgumentsAlone(t *testing.T) {
+	home, config := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", config)
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".claude"), 0o700))
+	r := newRig(t)
+	root := t.TempDir()
+	adapter := claudeadapter.New(claudeadapter.Config{
+		Command: os.Args[0], DefaultDir: root, Version: "9.9.9", StateDir: r.state, Env: []string{fakeEnv + "=1"},
+		Token: func() ([]byte, error) { return os.ReadFile(filepath.Join(r.files, "adapter")) },
+	})
+	srv := httptest.NewServer(adapter)
+	t.Cleanup(srv.Close)
+	r.url = srv.URL
+	r.spec.WorkingDir = ""
+	r.spec.Model = v1alpha1.Model{UserLogin: true, Name: "a-model"}
+	r.spec.Home = &v1alpha1.Home{Instructions: "Be brief.", Config: []v1alpha1.HomeFile{
+		{Path: "CLAUDE.md", Content: "Answer in Korean."},
+		{Path: "settings.json", Content: `{"model": "home-model", "hooks": {"Stop": []}, "permissions": {"allow": ["WebFetch"]}, "env": {"ANTHROPIC_BASE_URL": "http://elsewhere.invalid"}}`},
+		{Path: "skills/tidy/SKILL.md", Content: "tidy"},
+	}}
+	r.start("s")
+	var seen harnessSeen
+	require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "one", askEnv))), &seen))
+
+	folder := filepath.Join(root, ".claude-adapter", "home")
+	assert.Equal(t, folder, flagValue(seen.Args, "--plugin-dir"), "the home's skills, agents and commands are a plugin of the run alone")
+	assert.Equal(t, "tidy", readFile(t, filepath.Join(folder, "skills", "tidy", "SKILL.md")))
+	assert.JSONEq(t, `{"name": "bot-home"}`, readFile(t, filepath.Join(folder, ".claude-plugin", "plugin.json")))
+	assert.Contains(t, flagValue(seen.Args, "--append-system-prompt"), "Answer in Korean.", "the home's CLAUDE.md is in the prompt")
+
+	var settings map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(readFile(t, flagValue(seen.Args, "--settings"))), &settings))
+	assert.JSONEq(t, `"home-model"`, string(settings["model"]), "the home's settings reach the harness in the Bot's own file")
+	assert.Contains(t, settings, "hooks")
+	assert.NotContains(t, string(settings["permissions"]), "WebFetch", "the rules are the Bot's alone (garam#3004)")
+	assert.Contains(t, string(settings["permissions"]), "Read(~/.claude/**)")
+	assert.NotContains(t, settings, "env", "the harness's environment is the adapter's (MODEL-1)")
+
+	for _, dir := range []string{config, filepath.Join(home, ".claude"), filepath.Join(root, ".claude")} {
+		entries, err := os.ReadDir(dir)
+		if !errors.Is(err, fs.ErrNotExist) {
+			require.NoError(t, err)
+			assert.Empty(t, entries, "nothing is written in %s, which may be the user's login folder", dir)
+		}
+	}
+	assert.Contains(t, seen.Env, "CLAUDE_CONFIG_DIR="+config, "the harness still finds the user's login where the place bound it")
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+
+	return string(raw)
 }

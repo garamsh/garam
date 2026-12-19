@@ -53,6 +53,25 @@ func TestPrepare_WritesDefinitionWorktreeAndMemoryPrompt(t *testing.T) {
 	assert.Contains(t, read(t, filepath.Join(root, "repo/.git/HEAD")), "main")
 }
 
+func TestPrepare_ThePromptCarriesTheConfigFilesTheHarnessIsNotToFindInTheFolder(t *testing.T) {
+	root, cfg := filepath.Join(t.TempDir(), "w"), filepath.Join(t.TempDir(), "cfg")
+	given := home()
+	given.Config = append(given.Config, v1alpha1.HomeFile{Path: "CLAUDE.md", Content: "Answer in Korean."})
+
+	plain, err := agenthome.Prepare(root, folder(cfg), given, "t1")
+	require.NoError(t, err)
+	assert.NotContains(t, plain.Prompt, "Answer in Korean.", "a harness that loads the folder itself finds the file there")
+
+	inPrompt := folder(cfg)
+	inPrompt.InPrompt = []string{"CLAUDE.md"}
+	task, err := agenthome.Prepare(root, inPrompt, given, "t2")
+	require.NoError(t, err)
+	assert.Less(t, strings.Index(task.Prompt, "Be brief."), strings.Index(task.Prompt, "Answer in Korean."), "the file after the instructions")
+	assert.Less(t, strings.Index(task.Prompt, "Answer in Korean."), strings.Index(task.Prompt, "Your memory is"), "and before the memory, which carries less authority")
+	assert.Equal(t, "Answer in Korean.", read(t, filepath.Join(cfg, "CLAUDE.md")), "it is still written in the folder")
+	assert.NotContains(t, task.Prompt, "tidy", "a file not named is not carried")
+}
+
 func TestPrepare_ATaskGivenAgainKeepsItsWorktreeAndAnotherGetsItsOwn(t *testing.T) {
 	root, cfg := filepath.Join(t.TempDir(), "w"), filepath.Join(t.TempDir(), "cfg")
 	first, err := agenthome.Prepare(root, folder(cfg), home(), "t1")

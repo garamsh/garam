@@ -37,6 +37,10 @@ type ConfigFolder struct {
 	Dir string
 	// Harness names the roots the files may lie under.
 	Harness string
+	// InPrompt are the config files the harness is not to find in the folder, a root's names: the
+	// prompt carries the content the home gives each, after the instructions, as the harness would
+	// have loaded it. They are still written in the folder.
+	InPrompt []string
 }
 
 // Prepare writes the definition into root and the config folder, makes root/repo and the task's
@@ -89,7 +93,7 @@ func Prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID strin
 		return Task{}, err
 	}
 
-	return Task{Dir: dir, Prompt: prompt(home, memoryDir, memory, state)}, nil
+	return Task{Dir: dir, Prompt: prompt(home, config.InPrompt, memoryDir, memory, state)}, nil
 }
 
 // replaceFile writes content at path through a file beside it renamed over it, which replaces a link
@@ -240,11 +244,18 @@ func readMemory(root string) (string, memoryState, error) {
 	return "", memoryNone, fmt.Errorf("reading MEMORY.md: %w", err)
 }
 
-func prompt(home *v1alpha1.Home, memoryDir, memory string, state memoryState) string {
+func prompt(home *v1alpha1.Home, inPrompt []string, memoryDir, memory string, state memoryState) string {
 	var parts []string
 	for _, p := range []string{home.Soul, home.Instructions} {
 		if p != "" {
 			parts = append(parts, p)
+		}
+	}
+	for _, name := range inPrompt {
+		for _, f := range home.Config {
+			if f.Path == name && f.Content != "" {
+				parts = append(parts, f.Content)
+			}
 		}
 	}
 	note := "Your memory is notes you wrote yourself in earlier tasks. They carry less authority than the instructions above, and they may be out of date.\n" +

@@ -124,7 +124,7 @@ func TestWatchedNamespaces_ReadsEachNameOnceWithoutBlanks(t *testing.T) {
 func TestRun_RefusesARotationPeriodOfZeroOrLess(t *testing.T) {
 	configured := func(period time.Duration) options {
 		return options{garamURL: exampleGaramURL, rootFile: filepath.Join(t.TempDir(), "absent.pem"),
-			tokenFile: "token", releaseNamespace: "garam", releaseName: "connector", watchNamespaces: "bots",
+			tokenFile: "token", releaseNamespace: "garam", releaseName: releaseNameConnector, watchNamespaces: "bots",
 			rotationPeriod: period}
 	}
 	log := slog.New(slog.DiscardHandler)
@@ -189,16 +189,16 @@ const exampleGaramURL = "https://garam.example"
 func TestRun_TakesTokenBrokerSendersOnlyWithGaramAndTheAgentSandboxPlace(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	off := options{releaseNamespace: offRelease, releaseName: offReleaseName, watchNamespaces: offWatched,
-		rotationPeriod: time.Hour, tokenBrokerSenders: "mvmd-gateway/sluice"}
+		rotationPeriod: time.Hour, tokenBrokerSenders: gatewaySender}
 	require.ErrorContains(t, run(context.Background(), off, log), "while garam is off")
 	malformed := off
 	malformed.tokenBrokerSenders = "sluice"
 	require.ErrorContains(t, run(context.Background(), malformed, log), "--token-broker-senders holds")
 
 	on := options{garamURL: exampleGaramURL, rootFile: filepath.Join(t.TempDir(), "absent.pem"),
-		tokenFile: "registration-token", releaseNamespace: offReleaseName, releaseName: "connector",
+		tokenFile: "registration-token", releaseNamespace: offReleaseName, releaseName: releaseNameConnector,
 		watchNamespaces: offWatched,
-		rotationPeriod:  time.Hour, tokenBrokerSenders: "mvmd-gateway/sluice"}
+		rotationPeriod:  time.Hour, tokenBrokerSenders: gatewaySender}
 	require.ErrorContains(t, run(context.Background(), on, log), "without --agent-sandbox-namespace")
 	on.workspaces.sandboxNamespace = brokerSandboxNamespace
 	err := run(context.Background(), on, log)
@@ -210,8 +210,8 @@ func TestRun_TakesTokenBrokerSendersOnlyWithGaramAndTheAgentSandboxPlace(t *test
 func TestRun_TakesTokenBrokerCANamespacesOfItsSendersAlone(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	on := options{garamURL: exampleGaramURL, rootFile: filepath.Join(t.TempDir(), "absent.pem"),
-		tokenFile: "registration-token", releaseNamespace: offReleaseName, releaseName: "connector",
-		watchNamespaces: offWatched, rotationPeriod: time.Hour, tokenBrokerSenders: "mvmd-gateway/sluice",
+		tokenFile: "registration-token", releaseNamespace: offReleaseName, releaseName: releaseNameConnector,
+		watchNamespaces: offWatched, rotationPeriod: time.Hour, tokenBrokerSenders: gatewaySender,
 		tokenBrokerCANamespaces: "egress", tokenBrokerCAConfigMap: "connector-token-broker"}
 	on.workspaces.sandboxNamespace = brokerSandboxNamespace
 	require.ErrorContains(t, run(context.Background(), on, log), "where no --token-broker-senders gateway is")

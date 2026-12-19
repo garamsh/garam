@@ -51,9 +51,9 @@ func TestGatewayTrust_RefusesACopyNoGatewayReads(t *testing.T) {
 		senders []string
 		want    string
 	}{
-		"no ConfigMap": {kube.GatewayTrust{Namespaces: []string{"mvmd-gateway"}}, senders, "--token-broker-ca-configmap"},
+		"no ConfigMap": {kube.GatewayTrust{Namespaces: []string{gatewayNamespace}}, senders, "--token-broker-ca-configmap"},
 		"no senders": {
-			kube.GatewayTrust{Namespaces: []string{"mvmd-gateway"}, Name: gatewayConfigMap}, nil, "admits no gateway",
+			kube.GatewayTrust{Namespaces: []string{gatewayNamespace}, Name: gatewayConfigMap}, nil, "admits no gateway",
 		},
 		"the release namespace": {
 			kube.GatewayTrust{Namespaces: []string{"garam"}, Name: gatewayConfigMap}, []string{"garam/sluice"},
@@ -69,14 +69,14 @@ func TestGatewayTrust_RefusesACopyNoGatewayReads(t *testing.T) {
 	}
 
 	// Control: a sender's namespace, and no namespace at all, are taken.
-	assert.NoError(t, kube.GatewayTrust{Namespaces: []string{"mvmd-gateway"}, Name: gatewayConfigMap}.Check("garam", senders))
+	assert.NoError(t, kube.GatewayTrust{Namespaces: []string{gatewayNamespace}, Name: gatewayConfigMap}.Check("garam", senders))
 	assert.NoError(t, kube.GatewayTrust{}.Check("garam", nil))
 }
 
 func createConfigMap(t *testing.T, namespace, name string) {
 	t.Helper()
 	_, err := clientset.CoreV1().ConfigMaps(namespace).Create(t.Context(),
-		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name}}, metav1.CreateOptions{})
+		&corev1.ConfigMap{Namespace: namespace, Name: name}, metav1.CreateOptions{})
 	require.NoError(t, err)
 }
 

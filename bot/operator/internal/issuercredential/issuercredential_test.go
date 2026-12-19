@@ -69,8 +69,8 @@ func signedWith(t *testing.T, key *ecdsa.PrivateKey, kid string, claims jwt.Clai
 	require.NoError(t, err)
 	claims.Issuer, claims.Subject = apiIssuer, "system:serviceaccount:"+namespace+":"+account
 	raw, err := jwt.Signed(signer).Claims(claims).Claims(map[string]any{"kubernetes.io": map[string]any{
-		"namespace": namespace, "pod": map[string]any{"name": pod, "uid": podUID},
-		"serviceaccount": map[string]any{"name": account},
+		"namespace": namespace, "pod": map[string]any{fieldName: pod, "uid": podUID},
+		"serviceaccount": map[string]any{fieldName: account},
 	}}).Serialize()
 	require.NoError(t, err)
 	return raw
@@ -116,8 +116,8 @@ func TestVerifier_RefusesACredentialBoundToASecret(t *testing.T) {
 		Issuer: apiIssuer, Subject: "system:serviceaccount:" + namespace + ":" + account, Audience: jwt.Audience{audience},
 		IssuedAt: jwt.NewNumericDate(now), NotBefore: jwt.NewNumericDate(now), Expiry: jwt.NewNumericDate(now.Add(10 * time.Minute)),
 	}).Claims(map[string]any{"kubernetes.io": map[string]any{
-		"namespace": namespace, "secret": map[string]any{"name": account + "-machine", "uid": "secret-uid"},
-		"serviceaccount": map[string]any{"name": account},
+		"namespace": namespace, "secret": map[string]any{fieldName: account + "-machine", "uid": "secret-uid"},
+		"serviceaccount": map[string]any{fieldName: account},
 	}}).Serialize()
 	require.NoError(t, err)
 

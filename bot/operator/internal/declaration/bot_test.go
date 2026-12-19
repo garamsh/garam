@@ -14,13 +14,13 @@ const botMira = "bot-mira"
 
 // bot is a Bot object in namespace, as a declaration carries it.
 func bot(namespace, name string) map[string]any {
-	return declaredObject(declaration.APIVersion, "Bot", namespace, name, map[string]any{
+	return declaredObject(declaration.APIVersion, kindBot, namespace, name, map[string]any{
 		"persona": map[string]any{"role": "Game Lead"}, "agent": map[string]any{"harness": "claude-code"},
 	})
 }
 
 // miraRef is the Bot mira of the watched namespace.
-var miraRef = declaration.Ref{Kind: "Bot", Namespace: watched, Name: "mira"}
+var miraRef = declaration.Ref{Kind: kindBot, Namespace: watched, Name: "mira"}
 
 // garamOwnedBot is a Bot another writer holds, marked as record's object for declaration id.
 func garamOwnedBot(namespace, name, record, id string, generation int64) *unstructured.Unstructured {

@@ -237,7 +237,7 @@ func TestRun_RefusesAnInvalidDeclarationAndAppliesNothingOfIt(t *testing.T) {
 		"no namespace (DECL-7)":       declaredObject(declaration.APIVersion, kindPool, "", "a", map[string]any{maxField: 1}),
 		"an image (DECL-9)": declaredObject(declaration.APIVersion, kindPool, watched, "a",
 			map[string]any{maxField: 1, "image": "ghcr.io/x/y:1"}),
-		"a secret value in place of a reference (DECL-8)": declaredObject(declaration.APIVersion, "Bot", watched, "a", bot),
+		"a secret value in place of a reference (DECL-8)": declaredObject(declaration.APIVersion, kindBot, watched, "a", bot),
 	}
 	for name, invalid := range cases {
 		t.Run(name, func(t *testing.T) {

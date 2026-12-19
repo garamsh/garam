@@ -5,13 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 )
 
 const (

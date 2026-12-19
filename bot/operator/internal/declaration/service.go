@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -14,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"

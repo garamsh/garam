@@ -19,17 +19,14 @@ import (
 // CIDR, beside the agent-sandbox place (garam root ADR-0344).
 var brokerValues = append(slices.Clone(sandboxWorkspaceValues), brokerSender)
 
-// createVerb is the one verb of the connector's TokenReview right.
-const createVerb = "create"
-
 // brokerSender is mvmd's egress gateway as a token broker sender, by its nodes' CIDR.
 const brokerSender = `--set-json=connector.tokenBroker.senders=` +
 	`[{"namespace":"mvmd-gateway","serviceAccount":"sluice","cidr":"10.0.0.0/16"}]`
 
 // With connector.tokenBroker.senders the connector serves the token broker: it is told the senders and
 // the audience, given the one cluster right of creating a TokenReview beside the definitions read, admits
-// each sender on the bot token port, and the chart renders the gateway's --token-broker value beside the Service it names. Without
-// senders it renders none of them.
+// each sender on the bot token port, and the chart renders the gateway's --token-broker value beside the
+// Service it names. Without senders it renders none of them.
 func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 	objects := render(t, brokerValues...)
 
@@ -44,12 +41,13 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 	}
 
 	name := releaseName + "-connector-token-review"
-	if found := beyondDefinitionsRead(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
+	ownRoles := []string{"ClusterRole " + name, "ClusterRoleBinding " + name}
+	if found := beyondDefinitionsRead(objects); !slices.Equal(found, ownRoles) {
 		t.Fatalf("the cluster rights rendered = %q, want the connector's TokenReview ClusterRole and its binding", found)
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{{
-		APIGroups: []string{"authentication.k8s.io"}, Resources: []string{"tokenreviews"}, Verbs: []string{createVerb},
+		APIGroups: []string{"authentication.k8s.io"}, Resources: []string{"tokenreviews"}, Verbs: []string{verbCreate},
 	}}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
@@ -187,13 +185,13 @@ func TestChart_WritesTheTokenBrokerCAInTheGatewaysNamespaceAlone(t *testing.T) {
 	}
 	rules := []rbacv1.PolicyRule{{
 		APIGroups: []string{""}, Resources: []string{"configmaps"}, ResourceNames: []string{broker},
-		Verbs: []string{"get", "update"},
+		Verbs: []string{verbGet, verbUpdate},
 	}}
 	if !reflect.DeepEqual(role.Rules, rules) {
 		t.Errorf("the connector's Role in %s grants %+v, want %+v", gatewayNamespace, role.Rules, rules)
 	}
 	binding := named[rbacv1.RoleBinding](t, objects, "RoleBinding", gatewayNamespace, name)
-	if binding.RoleRef.Kind != "Role" || binding.RoleRef.Name != name || len(binding.Subjects) != 1 ||
+	if binding.RoleRef.Kind != kindRole || binding.RoleRef.Name != name || len(binding.Subjects) != 1 ||
 		binding.Subjects[0].Name != releaseName+"-connector" || binding.Subjects[0].Namespace != releaseNamespace {
 		t.Errorf("the RoleBinding binds %s %s to %+v, want %s to the connector's ServiceAccount alone",
 			binding.RoleRef.Kind, binding.RoleRef.Name, binding.Subjects, name)

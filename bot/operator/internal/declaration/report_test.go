@@ -467,8 +467,8 @@ func definitionsOf(r map[string]any) any {
 func TestRun_ReportsTheLowestReleaseTheDeclaredKindsDefinitionsCarry(t *testing.T) {
 	h := newHarness(t)
 	h.declare(poolA, pool(watched, "a", 1))
-	h.objects.setReleases(map[string]string{"Bot": "0.15.0", "Workspace": "0.10.0", "WorkspaceClass": "0.9.0",
-		"BotPool": "0.15.0"}, nil)
+	h.objects.setReleases(map[string]string{kindBot: releaseBot, "Workspace": "0.10.0", "WorkspaceClass": "0.9.0",
+		"BotPool": releaseBot}, nil)
 	cfg, _ := pacedReports(h.config())
 
 	h.run(cfg)
@@ -479,7 +479,7 @@ func TestRun_ReportsTheLowestReleaseTheDeclaredKindsDefinitionsCarry(t *testing.
 }
 
 func TestRun_ReportsNoReleaseWhereTheDefinitionsCannotAllBeRead(t *testing.T) {
-	all := map[string]string{"Bot": "0.15.0", "Workspace": "0.15.0", "WorkspaceClass": "0.15.0", "BotPool": "0.15.0"}
+	all := map[string]string{kindBot: releaseBot, "Workspace": releaseBot, "WorkspaceClass": releaseBot, "BotPool": releaseBot}
 	without := func(kind string) map[string]string {
 		r := maps.Clone(all)
 		delete(r, kind)
@@ -503,8 +503,8 @@ func TestRun_ReportsNoReleaseWhereTheDefinitionsCannotAllBeRead(t *testing.T) {
 	}{
 		"a definition it may not read": {releases: without("BotPool")},
 		"a definition with no release": {releases: with("Workspace", "")},
-		"a release that is not one":    {releases: with("Bot", "0.15")},
-		"a release with a leading 0":   {releases: with("Bot", "0.015.0")},
+		"a release that is not one":    {releases: with(kindBot, "0.15")},
+		"a release with a leading 0":   {releases: with(kindBot, "0.015.0")},
 		"a read that failed":           {err: errors.New("the API server is away")},
 	} {
 		h.objects.setReleases(releases.releases, releases.err)

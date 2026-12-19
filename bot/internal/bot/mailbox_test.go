@@ -456,7 +456,7 @@ func TestMailbox_ContinuesTheTraceGaramStoredTheMessageUnderInItsTask(t *testing
 		assert.Equal(t, "bot task", span.Name())
 		attributes := map[string]string{}
 		for _, attr := range span.Attributes() {
-			attributes[string(attr.Key)] = attr.Value.Emit()
+			attributes[string(attr.Key)] = attr.Value.String()
 		}
 		assert.Equal(t, string(agent.OutcomeCompleted), attributes["garam.task.outcome"])
 		for _, value := range attributes {

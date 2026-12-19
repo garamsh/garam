@@ -313,7 +313,7 @@ func TestUnmountDefaultToken_WaitsForTheServiceAccountAndThroughAConflict(t *tes
 }
 
 func TestVisit_SeesEveryWorkspaceFlagGivenDefaultsAmongThem(t *testing.T) {
-	fs := flag.NewFlagSet("connector", flag.ContinueOnError)
+	fs := flag.NewFlagSet(releaseNameConnector, flag.ContinueOnError)
 	var o workspaceOptions
 	o.register(fs)
 	fs.String("garam-url", "", "")

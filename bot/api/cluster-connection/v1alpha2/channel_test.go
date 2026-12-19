@@ -2,16 +2,17 @@ package v1alpha2_test
 
 import (
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/net/http2"
 	"golang.org/x/net/websocket"
 
 	v1alpha2 "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha2"
@@ -42,9 +43,51 @@ func connect(t *testing.T, server *httptest.Server, protocol string, handler htt
 		return nil, err
 	}
 	ws.PayloadType = websocket.BinaryFrame
-	go (&http2.Server{}).ServeConn(ws, &http2.ServeConnOpts{Handler: handler})
+	go serveHTTP2(ws, handler)
 	return ws, nil
 }
+
+// serveHTTP2 runs HTTP/2 with prior knowledge on conn, the client's end of the channel, until conn closes.
+func serveHTTP2(conn net.Conn, handler http.Handler) {
+	one := &oneConn{conn: conn, accepted: make(chan net.Conn, 1), closed: make(chan struct{})}
+	one.accepted <- conn
+	protocols := new(http.Protocols)
+	protocols.SetUnencryptedHTTP2(true)
+	server := &http.Server{Handler: handler, Protocols: protocols}
+	_ = server.Serve(one)
+}
+
+// oneConn is the listener of a single connection, which ends with the connection.
+type oneConn struct {
+	conn     net.Conn
+	accepted chan net.Conn
+	closed   chan struct{}
+	once     sync.Once
+}
+
+func (o *oneConn) Accept() (net.Conn, error) {
+	select {
+	case conn := <-o.accepted:
+		return notifyingConn{Conn: conn, listener: o}, nil
+	case <-o.closed:
+		return nil, net.ErrClosed
+	}
+}
+
+func (o *oneConn) Close() error {
+	o.once.Do(func() { close(o.closed) })
+	return o.conn.Close()
+}
+
+func (o *oneConn) Addr() net.Addr { return o.conn.LocalAddr() }
+
+// notifyingConn ends its listener when it is closed.
+type notifyingConn struct {
+	net.Conn
+	listener *oneConn
+}
+
+func (c notifyingConn) Close() error { return c.listener.Close() }
 
 func TestAccept_CarriesACallToTheClientAndEndsWithIt(t *testing.T) {
 	server, peers := accepting(t)

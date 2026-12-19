@@ -35,7 +35,8 @@ for gone in daemon-start docker-group containers.conf; do
 	[ ! -e "/usr/lib/garam-bot/$gone" ] || fail "/usr/lib/garam-bot/$gone is installed"
 done
 
-systemd-analyze --user verify "$unit" || fail "$unit does not verify"
+# A user manager reads the runtime directory of a logged-in account, which a container has none of.
+XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "$unit" || fail "$unit does not verify"
 grep -qx 'WantedBy=default.target' "$unit" || fail "$unit is not a user service"
 ! grep -Eq '^(User|Group|SupplementaryGroups|ProtectHome)=' "$unit" || fail "$unit names an account, a group or hides the home"
 grep -q -- '--developer-mode-file=/etc/garam-bot/developer-mode' "$unit" || fail "$unit does not read the developer mode file"

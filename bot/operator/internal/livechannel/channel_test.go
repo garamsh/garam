@@ -66,7 +66,7 @@ func TestChannel_ReadsAFileWithTheCallsQueryAndTheConnectorsCredentialAlone(t *t
 	}
 	peer := h.run()
 
-	req, err := http.NewRequest(http.MethodGet, miraMain.URL("file", url.Values{"path": {"/home/bot/a.txt"},
+	req, err := http.NewRequest(http.MethodGet, miraMain.URL("file", url.Values{queryPath: {"/home/bot/a.txt"},
 		"other": {"dropped"}}).String(), nil)
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer garams-own")
@@ -84,7 +84,7 @@ func TestChannel_ReadsAFileWithTheCallsQueryAndTheConnectorsCredentialAlone(t *t
 	assert.Empty(t, resp.Header.Get("X-Node-Detail"), "an answer passes only the headers its call names")
 	calls := h.calls()
 	require.Len(t, calls, 1)
-	assert.Equal(t, url.Values{"path": {"/home/bot/a.txt"}}, calls[0].URL.Query(), "only the call's query passes")
+	assert.Equal(t, url.Values{queryPath: {"/home/bot/a.txt"}}, calls[0].URL.Query(), "only the call's query passes")
 	assert.Equal(t, "Bearer "+nodeToken, calls[0].Header.Get("Authorization"), "the connector's own credential")
 	assert.Empty(t, calls[0].Header.Get("Cookie"), "no header the call does not name passes")
 	assert.Equal(t, "application/octet-stream", calls[0].Header.Get("Accept"))
@@ -189,7 +189,7 @@ func TestChannel_RefusesACallNotInItsTable(t *testing.T) {
 	assert.Empty(t, h.calls(), "no call reached a node API")
 
 	// The control: a call of the table on the same workspace is served.
-	resp := call(t, peer, http.MethodGet, miraMain, "file", url.Values{"path": {"/a"}}, nil)
+	resp := call(t, peer, http.MethodGet, miraMain, "file", url.Values{queryPath: {"/a"}}, nil)
 	_ = resp.Body.Close()
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode, "the fake node answers 204")
 	assert.Len(t, h.calls(), 1, "a call of the table reached the node")

@@ -124,9 +124,8 @@ func (f *fakeCluster) react(action k8stesting.Action) (bool, runtime.Object, err
 
 func objectName(action k8stesting.Action) string {
 	switch a := action.(type) {
+	// CreateAction and UpdateAction are the same interface, so one case holds both.
 	case k8stesting.CreateAction:
-		return a.GetObject().(*unstructured.Unstructured).GetName()
-	case k8stesting.UpdateAction:
 		return a.GetObject().(*unstructured.Unstructured).GetName()
 	case k8stesting.PatchAction:
 		return a.GetName()

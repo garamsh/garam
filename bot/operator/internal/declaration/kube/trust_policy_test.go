@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/rest"
 
 	"github.com/garamsh/garam/bot/operator/internal/declaration/kube"
@@ -21,11 +20,11 @@ func TestTrustPolicy_ReadsAndWritesUnderTheChartsClusterRoleForItsAccess(t *test
 	ctx := context.Background()
 	ns := namespace(t)
 	objectsUnder := func(name string, verbs []string) *kube.Objects {
-		require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: name},
+		require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRole{Name: name,
 			Rules: []rbacv1.PolicyRule{{APIGroups: []string{"mvmd.garam.sh"}, Resources: []string{"trustpolicies"},
 				Verbs: verbs}}}))
 		user := name + "-" + account
-		require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: name},
+		require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRoleBinding{Name: name,
 			RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "ClusterRole", Name: name},
 			Subjects: []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Namespace: ns, Name: user}},
 		}))
@@ -39,8 +38,8 @@ func TestTrustPolicy_ReadsAndWritesUnderTheChartsClusterRoleForItsAccess(t *test
 		}, eventually, tick, "the binding reaches the authorizer")
 		return objects
 	}
-	reader := objectsUnder("trust-read-"+ns, []string{"get", "list", "watch"})
-	writer := objectsUnder("trust-write-"+ns, []string{"get", "list", "watch", "create", "update"})
+	reader := objectsUnder("trust-read-"+ns, []string{verbGet, verbList, verbWatch})
+	writer := objectsUnder("trust-write-"+ns, []string{verbGet, verbList, verbWatch, "create", "update"})
 	first := connection.TrustPolicySpec{RequireSignature: true,
 		Cosign: connection.CosignTrust{PublicKeys: []string{"-----BEGIN PUBLIC KEY-----\nfirst\n-----END PUBLIC KEY-----\n"}}}
 	second := connection.TrustPolicySpec{Notation: connection.NotationTrust{

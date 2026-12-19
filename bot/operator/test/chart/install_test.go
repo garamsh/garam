@@ -122,7 +122,7 @@ var _ = Describe("The connector chart installed into an API server", Ordered, fu
 		for _, name := range namespaces {
 			Expect(k8sClient.Create(ctx, &corev1.Namespace{
 				Name:   name,
-				Labels: map[string]string{"pod-security.kubernetes.io/enforce": "restricted"}})).To(Succeed())
+				Labels: map[string]string{"pod-security.kubernetes.io/enforce": podSecurityRestricted}})).To(Succeed())
 		}
 	})
 

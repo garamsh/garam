@@ -69,7 +69,8 @@ mode /usr/lib/garam-bot/claude-adapter "755 root:root"
 mode /usr/lib/garam-bot/acp-adapter "755 root:root"
 mode /usr/lib/garam/sluice "755 root:root"
 
-systemd-analyze --user verify "$daemon_unit" || fail "$daemon_unit does not verify"
+# A user manager reads the runtime directory of a logged-in account, which a container has none of.
+XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "$daemon_unit" || fail "$daemon_unit does not verify"
 grep -qx 'WantedBy=default.target' "$daemon_unit" || fail "$daemon_unit is not a user service"
 ! grep -Eq '^(User|Group|SupplementaryGroups|ProtectHome)=' "$daemon_unit" ||
 	fail "$daemon_unit names an account, a group or hides the home"

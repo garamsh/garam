@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"io"
 	"log/slog"
 	"maps"
@@ -22,6 +21,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -121,12 +122,12 @@ func newHarness(t *testing.T) *harness {
 	tokenFile := filepath.Join(t.TempDir(), "token")
 	require.NoError(t, os.WriteFile(tokenFile, []byte(got["registrationToken"].(string)), 0o600))
 	key := testKey()
-	connection, err := clusteridentity.NewService(clusteridentity.Config{
+	link, err := clusteridentity.NewService(clusteridentity.Config{
 		BaseURL: ts.URL, HTTP: ts.Client(), TokenFile: tokenFile, Version: version, Store: &identityStore{},
 		GenerateKey: func() (*rsa.PrivateKey, error) { return key, nil },
 	}).Establish(context.Background())
 	require.NoError(t, err)
-	h.record, h.client = string(connection.Cluster()), connection.Client()
+	h.record, h.client = string(link.Cluster()), link.Client()
 	h.objects.claim(watched, release)
 	h.objects.claim(other, release)
 	return h

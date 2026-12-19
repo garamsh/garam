@@ -410,7 +410,7 @@ func TestChart_GivesNoProgramButTheProxyARightInItsNamespaces(t *testing.T) {
 				key := binding.Namespace + "/" + binding.RoleRef.Name
 				subject, ok := allowed[key]
 				_, chartRole := all[key]
-				if binding.RoleRef.Kind != "Role" || !ok || !chartRole ||
+				if binding.RoleRef.Kind != kindRole || !ok || !chartRole ||
 					len(binding.Subjects) != 1 || binding.Subjects[0] != subject {
 					t.Errorf("RoleBinding %s/%s binds %+v to %+v, want a Role of the chart's to its own program alone",
 						binding.Namespace, binding.Name, binding.RoleRef, binding.Subjects)

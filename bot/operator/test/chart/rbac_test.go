@@ -63,7 +63,7 @@ func configRights(t *testing.T, file string) map[right]bool {
 			all[r] = true
 		}
 	}
-	for _, role := range typed[rbacv1.Role](t, objects, "Role") {
+	for _, role := range typed[rbacv1.Role](t, objects, kindRole) {
 		for _, r := range rights(role.Rules) {
 			all[r] = true
 		}
@@ -72,7 +72,7 @@ func configRights(t *testing.T, file string) map[right]bool {
 }
 
 // secretGet is a read of a Secret, which config/ grants the manager only for the tool copy.
-var secretGet = right{"", "secrets", "get"}
+var secretGet = right{"", "secrets", verbGet}
 
 // TestConfig_BindsTheManagerNoSecretRight checks that config/, which binds the generated ClusterRole
 // cluster-wide and runs the manager with the tool proxy off, grants it no right on Secrets (ADR 0101
@@ -103,7 +103,7 @@ func TestConfig_BindsTheManagerNoSecretRight(t *testing.T) {
 var connectorRights = func() map[right]bool {
 	all := map[right]bool{}
 	for _, kind := range []string{"bots", "workspaces", "workspaceclasses", "botpools"} {
-		for _, verb := range []string{"list", "watch", "create", "patch", "delete"} {
+		for _, verb := range []string{verbList, verbWatch, verbCreate, "patch", verbDelete} {
 			all[right{"bot.garam.sh", kind, verb}] = true
 		}
 	}
@@ -119,7 +119,7 @@ var connectorRights = func() map[right]bool {
 func roles(t *testing.T, objects []unstructured.Unstructured) map[string]rbacv1.Role {
 	t.Helper()
 	all := map[string]rbacv1.Role{}
-	for _, role := range typed[rbacv1.Role](t, objects, "Role") {
+	for _, role := range typed[rbacv1.Role](t, objects, kindRole) {
 		all[role.Namespace+"/"+role.Name] = role
 	}
 	return all
@@ -245,10 +245,10 @@ func checkRule(t *testing.T, key string, watchedNamespace bool, rule rbacv1.Poli
 const managerToolCredentials = credentialsNamespace + "/" + releaseName + "-manager-tool-credentials"
 
 // readVerbs are the verbs that read, get first.
-var readVerbs = []string{"get", "list", "watch"}
+var readVerbs = []string{verbGet, verbList, verbWatch}
 
 // unnarrowable are the verbs RBAC cannot narrow by resourceNames.
-func unnarrowable(verb string) bool { return verb == "create" || verb == "deletecollection" }
+func unnarrowable(verb string) bool { return verb == verbCreate || verb == "deletecollection" }
 
 // claimedNamespaces are the namespaces a render claims, which are the ones it watches.
 func claimedNamespaces(objects []unstructured.Unstructured) []string {
@@ -261,8 +261,10 @@ func claimedNamespaces(objects []unstructured.Unstructured) []string {
 	return claimed
 }
 
+// The tool proxy's bindings cross its namespaces and the release's, which
+// TestChart_GivesNoProgramButTheProxyARightInItsNamespaces holds, so this render leaves the proxy off.
 func TestChart_BindsEachRoleToItsProgramAlone(t *testing.T) {
-	objects := render(t, proxyValues...)
+	objects := render(t, workspaceValues...)
 	known := roles(t, objects)
 	for _, binding := range typed[rbacv1.RoleBinding](t, objects, "RoleBinding") {
 		key := binding.Namespace + "/" + binding.Name
@@ -271,7 +273,7 @@ func TestChart_BindsEachRoleToItsProgramAlone(t *testing.T) {
 		if binding.Name == releaseName+"-connector-node-api" {
 			continue
 		}
-		if binding.RoleRef.Kind != "Role" || binding.RoleRef.Name != binding.Name {
+		if binding.RoleRef.Kind != kindRole || binding.RoleRef.Name != binding.Name {
 			t.Errorf("RoleBinding %s binds %s %s", key, binding.RoleRef.Kind, binding.RoleRef.Name)
 		}
 		if _, ok := known[binding.Namespace+"/"+binding.RoleRef.Name]; !ok {

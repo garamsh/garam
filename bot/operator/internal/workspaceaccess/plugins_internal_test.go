@@ -181,7 +181,7 @@ func newPluginHarness(t *testing.T, plugins ...botv1.Plugin) *pluginHarness {
 func (h *pluginHarness) pass() { h.service.syncPlugins(context.Background()) }
 
 func TestSyncPlugins_PLUG1_TurningAPluginOnGivesMvmdTheListAndItsStateReachesTheBot(t *testing.T) {
-	node := botv1.Plugin{Name: "node", Ref: nodePluginRef, Version: "1.2.0", Options: map[string]string{"version": "lts"}}
+	node := botv1.Plugin{Name: pluginNode, Ref: nodePluginRef, Version: "1.2.0", Options: map[string]string{"version": "lts"}}
 	h := newPluginHarness(t, node)
 	h.pass()
 	list, _ := h.mvmd.read(h.name)
@@ -195,10 +195,10 @@ func TestSyncPlugins_PLUG1_TurningAPluginOnGivesMvmdTheListAndItsStateReachesThe
 
 	list, _ = h.mvmd.read(h.name)
 	require.Len(t, list, 1)
-	assert.Equal(t, sandboxworkspace.Plugin{Name: "node", Ref: nodePluginRef, Options: map[string]string{"version": "lts"}, Enabled: true}, list[0])
+	assert.Equal(t, sandboxworkspace.Plugin{Name: pluginNode, Ref: nodePluginRef, Options: map[string]string{"version": "lts"}, Enabled: true}, list[0])
 	report := h.bots.last(t)
 	require.Len(t, report.Plugins, 1)
-	assert.Equal(t, botv1.PluginStatus{Attachment: "main", Name: "node", Digest: "sha256:01", State: botv1.PluginApplied}, report.Plugins[0])
+	assert.Equal(t, botv1.PluginStatus{Attachment: "main", Name: pluginNode, Digest: "sha256:01", State: botv1.PluginApplied}, report.Plugins[0])
 
 	// Leaving it out takes it off: the list is written empty, never left as it was.
 	h.bots.set(func(d *Declared) { d.Plugins = nil })
@@ -236,7 +236,7 @@ func TestSyncPlugins_PLUG3_AWorkspaceThatNeedsARestartIsNotRestartedUntilItIsAsk
 }
 
 func TestSyncPlugins_APlaceWithoutPluginsIsGivenNone(t *testing.T) {
-	h := newPluginHarness(t, botv1.Plugin{Name: "node", Ref: nodePluginRef, Version: "1", Enabled: true})
+	h := newPluginHarness(t, botv1.Plugin{Name: pluginNode, Ref: nodePluginRef, Version: "1", Enabled: true})
 	place := h.service.cfg.Places[sandboxworkspace.Name]
 	place.Plugins = nil
 	h.service.cfg.Places[sandboxworkspace.Name] = place

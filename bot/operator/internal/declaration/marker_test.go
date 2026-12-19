@@ -18,7 +18,7 @@ func TestMark_NamesTheBindingGaramAndTheBotsGRNAsItsSource(t *testing.T) {
 	o := &unstructured.Unstructured{}
 	origin := declaration.Origin{Cluster: "grn:acme/iam/instance/c1", ID: declarationID, Generation: 3}
 
-	require.NoError(t, declaration.Mark(o, "Bot", origin))
+	require.NoError(t, declaration.Mark(o, kindBot, origin))
 
 	assert.Equal(t, "garam", o.GetLabels()[botv1.LabelManagedBy])
 	assert.Equal(t, "grn:acme/iam/bot/"+declarationID, o.GetAnnotations()[botv1.AnnotationSource],
@@ -63,7 +63,7 @@ func TestMarkerOf_RefusesAGaramOwnedObjectWhoseRecordOrSourceDoesNotRead(t *test
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := &unstructured.Unstructured{}
-			require.NoError(t, declaration.Mark(o, "Bot", declaration.Origin{Cluster: "grn:acme/iam/instance/c1", ID: declarationID, Generation: 1}))
+			require.NoError(t, declaration.Mark(o, kindBot, declaration.Origin{Cluster: "grn:acme/iam/instance/c1", ID: declarationID, Generation: 1}))
 			// The control: the marker reads before the one change the case makes.
 			_, err := declaration.MarkerOf(o)
 			require.NoError(t, err)

@@ -1,27 +1,24 @@
 # AI gateway
 
-How a bot reaches AI models: ai-gateway, an interface deployable at
-garam or in an organization's own environment, and garam's
-implementation of it, with the keys it holds, how it routes and what
-it records
-([ADR-0190](./adr/0190-ai-gateway-is-an-interface-deployable-at-garam-or-in-the-organizations-own-environment-and-a-session-has-one-brain.md),
-[ADR-0195](./adr/0195-a-places-model-gateway-issues-its-own-token-and-adr-0190s-exchange-stays-the-form-at-ai-garam-sh.md),
-ADR-0126).
+How a bot reaches AI models: through the egress gateway's LLM
+listener, with no model gateway of garam's own
+([bot ADR 0096](../../bot/docs/architecture/adr/0096-a-bot-reaches-its-model-through-the-egress-gateway-and-garam-runs-no-model-gateway-of-its-own.md)),
+and what garam's deployment at `ai.garam.sh` would hold, route and
+record (ADR-0126).
 
-**None of this is built.** No `ai-gateway/` folder exists, and a bot
-today holds its own provider key and calls the provider directly
-(#1645 records `MiniMax-M2` at `https://api.minimax.io/v1`).
-Implementation is filed under #1655 now that ADR-0126 is accepted.
-This document moves to `ai-gateway/docs/` with the service
-([ADR-0125](./adr/0125-the-repository-is-a-monorepo-of-services-laid-out-by-responsibility.md)).
+Bot ADR 0096 replaced garam-bot's interface 5, the model gateway at
+the place, and the gateway parts of
+[ADR-0190](./adr/0190-ai-gateway-is-an-interface-deployable-at-garam-or-in-the-organizations-own-environment-and-a-session-has-one-brain.md),
+[ADR-0195](./adr/0195-a-places-model-gateway-issues-its-own-token-and-adr-0190s-exchange-stays-the-form-at-ai-garam-sh.md)
+and
+[ADR-0312](./adr/0312-the-default-cluster-manager-binds-a-bots-machine-to-its-organizations-model-key-under-a-token-it-draws-for-that-machine-and-leaves-the-gateway-address-to-the-runtime-inside.md).
+Interface 5 is retired and its specification,
+`bot/api/model-gateway/v1alpha1`, is removed (garam#3050). ADR-0190
+decision 3, a session's one brain, stands.
 
-ADR-0190 supersedes ADR-0126 in part, on the single endpoint, the
-token and the migration of the bot running then. ADR-0195 supersedes
-ADR-0190 decision 2 in part, on the token at a gateway outside
-`ai.garam.sh`. It also decides
-[ADR-0180](./adr/0180-garam-adds-a-workspace-registry-and-how-a-workspace-reaches-models-is-open.md)'s
-open question for the gateway. ADR-0126's keys, routing, records and
-billing govern garam's deployment at `ai.garam.sh`.
+**`ai.garam.sh` is not built.** No `ai-gateway/` folder exists. Its
+keys, routing, records and billing below are ADR-0126's, and whether
+garam still runs it beside bot ADR 0096 is an open question below.
 
 ## Contents
 - Current decisions
@@ -31,44 +28,35 @@ billing govern garam's deployment at `ai.garam.sh`.
 
 ## Current decisions
 
-- **An interface with deployments** (ADR-0190). ai-gateway is
-  garam-bot's interface 5, whose specification bot ADR 0096 retired
-  with garam's own model gateway (garam#3050; garam-bot ADR 0044,
-  proposed in garam-bot#1304). It is deployed:
-  - at `ai.garam.sh`, garam's;
-  - in an organization's environment: its cluster, or built into
-    garam-bot at the place, where call content stays.
-- **What interface 5 carries at `v1alpha1`** is the Anthropic Messages
-  API, passed through, with the model named as that API names it. A
-  gateway that maps a model's name does so as its own.
-  - `ai.garam.sh` serves interface 5's model surface alone, its
-    profile for a gateway whose tokens another party issues
-    (interface 5's PRO-2), since its tokens are ADR-0190's exchange.
-  - ADR-0126's `https://ai.garam.sh/v1/chat/completions`, OpenAI
-    compatible and streaming included, and its model name `auto` below,
-    are garam's deployment's own and outside interface 5 at
-    `v1alpha1`. Bringing an OpenAI-compatible surface into interface 5
-    is a later release's, its open question "Other provider APIs".
+- **A workspace reaches its model at the egress gateway's LLM
+  listener** (bot ADR 0096 decisions 1 and 3). The egress gateway is
+  garamsh/sluice. The workspace's key is the placeholder its place's
+  model route binding gives it (interface 2's MODEL-1, interface 7's
+  TOK-1), and the gateway puts the route's own key in its place, so
+  no provider key reaches a workspace, a harness or a response.
+  - At a cluster, the route, its hosts, its models and its key are
+    the cluster administrator's, and garam writes only the route's
+    name in the bot's `EgressPolicy` (garamsh/mvmd#1147,
+    [ADR-0341](./adr/0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)).
+  - At a PC, the desktop runs sluice on its own as the user's process
+    and sets its whole table on the control socket (bot ADR 0096
+    decision 5). A bot that uses the PC's own login (bot ADR 0099)
+    reaches its model through the gateway unopened, and garam shows no
+    usage for it (bot ADR 0096 decision 6).
+- **What garam does about models** (bot ADR 0096 decision 2). It gives
+  a bot the name of its model route and the models it may use, and
+  reads the gateway's records of usage, a limit reached and a request
+  a limit refused. It takes, passes and seals no key's value at a
+  cluster, and no count enters a plan limit.
 - **A session has one brain**, the bot harness chosen when the work
   starts. Every other capability, another bot among them, reaches it
   as an MCP tool (ADR-0190 decision 3).
 - **What a bot asks for at `ai.garam.sh`'s OpenAI-compatible
-  endpoint.** The model name `auto` asks the gateway to route. Any
-  other name asks for that model, which is refused unless the
-  organization's pool allows it.
-- **Authentication.** A model call carries a token that lives at most
-  an hour, of the gateway's own audience, checked by that gateway
-  alone (interface 5's TOKEN-1). The bot's process rewrites its token
-  file. No provider key reaches a workspace, a harness or a response.
-  - At `ai.garam.sh`, a bot garam declared exchanges its bot token
-    ([ADR-0189](./adr/0189-a-bot-garam-declares-is-an-iam-principal-whose-connector-exchanges-for-its-token-and-one-cedar-policy-decides-what-it-may-do.md)
-    decision 2) for a JWT whose `aud` is garam's gateway's
-    (ADR-0190 decision 2).
-  - At the place, the gateway issues its own token to the place's
-    issuer, and garam neither issues nor verifies it (ADR-0195).
-- **Keys at `ai.garam.sh`** (ADR-0126). In an organization's
-  environment, its own secret store holds its provider key, and garam
-  never sees it (ADR-0190 decision 4).
+  endpoint** (ADR-0126). `https://ai.garam.sh/v1/chat/completions`,
+  streaming included, takes the model name `auto` to ask the gateway
+  to route. Any other name asks for that model, which is refused
+  unless the organization's pool allows it.
+- **Keys at `ai.garam.sh`** (ADR-0126).
   - The platform's OpenRouter key is the deployment's, read from the
     deployment's secret store.
   - An organization's own OpenRouter key (BYOK) is held encrypted
@@ -97,20 +85,20 @@ billing govern garam's deployment at `ai.garam.sh`.
   subscription login. Calls on the platform's key are metered and
   billed to the organization. Calls on an organization's key bill
   nothing for the model.
-- **Deployment.** The gateway is a runtime endpoint, deployed apart
+- **Deployment.** `ai.garam.sh` is a runtime endpoint, deployed apart
   from the management endpoints (`structure.md` §Services).
 
 ## Rationale
 
-- An interface rather than one endpoint, because a strict or
-  self-hosted organization keeps call content in its environment
-  (ADR-0190).
-- A place's gateway issues its own token, because a bot declared at
-  its place has no garam token, and no token garam issues to a bot's
-  process may enter a workspace (ADR-0195).
-- One place for model settings, keys and spend, because organizations,
-  policies and audit are the platform's, and a setting spread across
-  runtimes can be neither enforced nor measured (ADR-0126).
+- The egress gateway rather than a model gateway of garam's, because
+  sluice already opens a model key sealed to its own key, puts it in
+  only at its LLM listener and only for the models the key allows,
+  holds the key's limits and records each workspace's usage, for
+  every caller (bot ADR 0096).
+- One place for model settings, keys and spend at `ai.garam.sh`,
+  because organizations, policies and audit are the platform's, and a
+  setting spread across runtimes can be neither enforced nor measured
+  (ADR-0126).
 - OpenRouter at launch rather than our own provider routing: routing
   across providers is commodity, and keeping it up costs more than it
   differentiates (#1655).
@@ -124,16 +112,17 @@ billing govern garam's deployment at `ai.garam.sh`.
 
 ## What other repositories owe
 
-- garam-bot builds a gateway at the place to interface 5 (G3 in
-  garam-bot `docs/architecture/bot-system.md` at
-  `012314edfd20a78129b260bd737cbaf4a9e41012`).
+- garamsh/sluice serves the LLM listener a workspace reaches and the
+  records garam reads (bot ADR 0096 decisions 4 and 5; garam#2993).
+- garamsh/mvmd binds a model route by name at a cluster
+  (garamsh/mvmd#1147, garam#2715).
 
 ## Open questions
 
-- **What a deployment in an organization's environment reports to
-  garam.** Its records and spend stay there unless interface 5 carries
-  them.
-
+- **Whether garam runs `ai.garam.sh` at all.** Bot ADR 0096 decision 1
+  says no program of garam's takes a model request, and ADR-0126 still
+  governs `ai.garam.sh`; which of the two holds for garam's own
+  deployment is sauce's to decide (garam#3139).
 - **Where the turn identifier comes from.** The runtime has to send
   one for the choice to stay fixed across a turn. Its header name and
   who mints it are settled with garamsh/sherlock#1161 or the first

@@ -949,13 +949,13 @@ export interface paths {
         };
         /**
          * List what garam issued, renewed and refused of one machine identity's credentials, newest first.
-         * @description Answers the credential events garam recorded for `subject`, an operator, bot or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or a bot access token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, at most 100 to a page.
+         * @description Answers the credential events garam recorded for `subject`, an operator or bot of the organization (ADR-0114): each issuance, renewal and refusal of a bot access token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, at most 100 to a page.
          *
-         *     An event names what was decided and, for a certificate, its serial and validity, read off the certificate garam answered; for a token or a credential, when it was minted and until when it is accepted. A refusal names the class of the failure and nothing the caller sent. No event carries a key, a token, a credential, a certificate or any part or hash of one.
+         *     An event names what was decided and, for a certificate, its serial and validity, read off the certificate garam answered; for a token, when it was minted and until when it is accepted. A refusal names the class of the failure and nothing the caller sent. No event carries a key, a token, a credential, a certificate or any part or hash of one.
          *
          *     `replay` is an answer that repeated what an identical earlier request issued, which issued nothing new. A refusal is recorded only where garam could attribute the request to the subject: an enrollment whose token or bootstrap secret did not resolve names none, and a refusal of the member asking, before the subject's credential was reached, is the member's and not the subject's.
          *
-         *     It is authorized on the subject's own read: `iam:operator.read` on the organization for an operator, `iam:bot.read` on the bot for a bot, and `iam:bot.read` on the organization for a supervisor. A subject of another organization, or of any other kind, is refused with 400.
+         *     It is authorized on the subject's own read: `iam:operator.read` on the organization for an operator and `iam:bot.read` on the bot for a bot. A subject of another organization, or of any other kind, is refused with 400.
          */
         get: operations["listCredentialEvents"];
         put?: never;
@@ -5273,7 +5273,7 @@ export interface components {
         CredentialEvent: {
             subjectGrn: string;
             /** @enum {string} */
-            credential: "operator_certificate" | "supervisor_certificate" | "supervisor_credential" | "bot_access_token";
+            credential: "operator_certificate" | "bot_access_token";
             /** @enum {string} */
             action: "issue" | "renew";
             /** @enum {string} */
@@ -9109,7 +9109,7 @@ export interface operations {
     listCredentialEvents: {
         parameters: {
             query: {
-                /** @description The GRN of the operator, bot or supervisor. */
+                /** @description The GRN of the operator or bot. */
                 subject: string;
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];

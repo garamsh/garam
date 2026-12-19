@@ -408,11 +408,11 @@ and not in the same place on every surface.
   collection).
 - **A machine identity's credential events are read on its own
   read.** `listCredentialEvents` answers what garam issued, renewed and
-  refused of one operator's, bot's or supervisor's credentials,
-  newest first and paged like any list, on `iam:operator.read` on the
-  organization for an operator, `iam:bot.read` on the bot for a
-  bot and `iam:bot.read` on the organization for a supervisor
-  ([ADR-0114](./adr/0114-every-machine-credential-issuance-renewal-and-refusal-is-an-audit-event-read-on-the-subjects-own-read.md)).
+  refused of one operator's or bot's credentials, newest first and
+  paged like any list, on `iam:operator.read` on the organization for
+  an operator and `iam:bot.read` on the bot for a bot
+  ([ADR-0345](./adr/0345-the-bots-a-supervisor-held-and-a-supervisors-credential-events-are-deleted-and-the-credential-kinds-name-no-supervisor.md),
+  [ADR-0114](./adr/0114-every-machine-credential-issuance-renewal-and-refusal-is-an-audit-event-read-on-the-subjects-own-read.md)).
   No event carries a key, token, credential or certificate
   ([machine-identity.md](./machine-identity.md) §Credential events).
 - **An organization's send and change events are read on

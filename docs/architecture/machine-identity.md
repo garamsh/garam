@@ -523,11 +523,12 @@ is garam-server's `machine-identity.md` §Authentication evidence.
 
 **Built**
 ([ADR-0114](./adr/0114-every-machine-credential-issuance-renewal-and-refusal-is-an-audit-event-read-on-the-subjects-own-read.md)).
-Every issuance and refusal of a supervisor credential or a bot access
-token is one credential event, held by the audit domain (garam-server's
-`audit.md`) and read on `listCredentialEvents`; an event an earlier
-release recorded for an operator or a supervisor certificate stays and
-reads as it was. Unlike the evidence above, it is a record and not a
+Every issuance and refusal of a bot access token is one credential
+event, held by the audit domain (garam-server's `audit.md`) and read on
+`listCredentialEvents`; an event an earlier release recorded for an
+operator certificate stays and reads as it was, and those recorded for a
+supervisor were deleted
+([ADR-0345](./adr/0345-the-bots-a-supervisor-held-and-a-supervisors-credential-events-are-deleted-and-the-credential-kinds-name-no-supervisor.md)). Unlike the evidence above, it is a record and not a
 sampling: one event per answer, none coalesced.
 
 - **What an event says.** The subject, the credential, `issue` or

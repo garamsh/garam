@@ -149,3 +149,19 @@ func TestSetPlugins_WritesOverAListItCannotRead(t *testing.T) {
 	assert.Equal(t, "node", read.Wanted[0].Name)
 	assert.NotEmpty(t, annotationsOf(t, f, "ws")[annotationPlugins])
 }
+
+func TestAdoptRestart_TakesTheWordAsServedOnlyWhereTheSandboxHoldsNone(t *testing.T) {
+	p, f := newTestProvider(t)
+	ctx := context.Background()
+	_, _, err := p.Create(ctx, "ws", testSpec())
+	require.NoError(t, err)
+
+	require.NoError(t, p.AdoptRestart(ctx, "ws", "2026-12-17T10:00:00Z"))
+	got := annotationsOf(t, f, "ws")
+	assert.Equal(t, "2026-12-17T10:00:00Z", got[annotationRestartRequested])
+	assert.Equal(t, "2026-12-17T10:00:00Z", got[annotationRestartObserved])
+
+	require.NoError(t, p.AdoptRestart(ctx, "ws", "2026-12-18T10:00:00Z"))
+	assert.Equal(t, "2026-12-17T10:00:00Z", annotationsOf(t, f, "ws")[annotationRestartRequested], "a word held is not replaced")
+	require.ErrorIs(t, p.AdoptRestart(ctx, "ws", ""), v1alpha1.ErrInvalid)
+}

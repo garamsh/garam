@@ -134,6 +134,28 @@ func (p *Provider) RequestRestart(ctx context.Context, name v1alpha1.Name, value
 	})
 }
 
+// AdoptRestart writes value as both the restart's word and the word acted on, where the Sandbox holds
+// neither: a workspace just made takes the Bot's standing word as already served, so it is not
+// restarted once for a request made before it existed.
+func (p *Provider) AdoptRestart(ctx context.Context, name v1alpha1.Name, value string) error {
+	if value == "" {
+		return fmt.Errorf("%w: a restart's word is not empty", v1alpha1.ErrInvalid)
+	}
+	held, err := p.Plugins(ctx, name)
+	if err != nil && !errors.Is(err, errPluginList) {
+		return err
+	}
+	if held.RestartRequested != "" || held.RestartObserved != "" {
+		return nil
+	}
+
+	return p.mergePatch(ctx, name, map[string]any{
+		"metadata": map[string]any{"annotations": map[string]any{
+			annotationRestartRequested: value, annotationRestartObserved: value,
+		}},
+	})
+}
+
 func samePlugins(a, b []Plugin) bool {
 	if len(a) != len(b) {
 		return false

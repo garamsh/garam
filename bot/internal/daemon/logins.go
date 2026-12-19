@@ -45,9 +45,9 @@ type LoginDeviceSignIn interface {
 	Wait(verifying func()) error
 }
 
-// login is one harness's login at the place (LOGIN-1). The credential is never here: the engine's own
-// login command writes it into the account's folder, which the daemon does not read (bot ADR 0077,
-// ADR 0097).
+// login is one harness's login at the place (LOGIN-1). The credential is never here: the engine's
+// own login command writes it into the account's folder, which the daemon does not read (bot ADR
+// 0077, ADR 0097).
 type login struct {
 	v1alpha1.Login
 	// run is the running sign-in, nil when none runs (LOGIN-4).

@@ -927,6 +927,19 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "issueRegisteredBotConnectionToken", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/connections/token",
+		Words: []string{"registered-bots", "connections", "token"}, Verb: "issue", Short: "Answer an app connection's short access token for the registered bot. Presents the bot's credential.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "connection", In: "body", Kind: "string", Required: true, Help: "The name of the organization's app connection, as the gateway's broker secret names it."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"accessToken", "expiresAt", "header.name", "header.scheme"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewIssueRegisteredBotConnectionTokenRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "listOrgRegisteredBotAccess", Method: "GET", Path: "/v1/orgs/{org}/registered-bot-access",
 		Words: []string{"registered-bot-access"}, Verb: "list", Short: "Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.",
 		Args: []string(nil), FromOrg: true,

@@ -3597,6 +3597,65 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/connections/token:
+    post:
+      operationId: issueRegisteredBotConnectionToken
+      tags: [connection]
+      summary: Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+      description: >-
+        The PC's daemon asks for the bot whose workspace its egress
+        gateway is sending for, with that bot's own credential, and puts
+        the answer in the gateway's memory alone (ADR-0346). garam
+        decides from its own records, in this order: the credential
+        stands for the active registration the path names; the
+        organization holds the connection; its allow list names the bot
+        or every bot; its status lets a token be issued or renewed. A
+        credential of another bot, or one that outlived its
+        registration, is not found, so a PC acts only for the bots
+        registered from it. Each issue and each refusal past the
+        credential is recorded with the bot and the connection and no
+        token. The answer is the provider's access token, when it
+        expires (at most five minutes off where the provider names
+        none), the hosts it may go to and the header it goes in, the
+        same as interface 4's connection token (cluster-connection
+        v1alpha1 CTOK-4). 403 where the allow list does not name the
+        bot, 404 where the organization holds no connection of the name,
+        409 where it must be connected again, 429 past the bot's issue
+        rate, and 503 where the provider cannot be reached or the
+        deployment holds no key for app connections. The refresh token
+        never leaves garam.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      security:
+        - registeredBotCredential: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisteredBotConnectionTokenRequest'
+      responses:
+        '200':
+          description: The access token, which no cache keeps.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionAccessToken'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bot-access:
     get:
       operationId: listOrgRegisteredBotAccess
@@ -12576,6 +12635,48 @@ components:
           description: The hosts a gateway sends the connection's access token to.
           items:
             type: string
+    RegisteredBotConnectionTokenRequest:
+      type: object
+      required: [connection]
+      additionalProperties: false
+      properties:
+        connection:
+          type: string
+          minLength: 1
+          maxLength: 63
+          pattern: '^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$'
+          description: The name of the organization's app connection, as the gateway's broker secret names it.
+    ConnectionAccessToken:
+      type: object
+      description: >-
+        An app connection's short access token and where it goes, which
+        the gateway keeps in memory alone until the earlier of its
+        expiry and five minutes (ADR-0346, sluice ADR 0008).
+      required: [accessToken, expiresAt, hosts, header]
+      properties:
+        accessToken:
+          type: string
+          description: The provider's access token, visible ASCII.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When it expires.
+        hosts:
+          type: array
+          minItems: 1
+          maxItems: 256
+          description: The destinations it may go to, in the gateway's hosts grammar.
+          items:
+            type: string
+        header:
+          type: object
+          required: [name, scheme]
+          description: The header it goes in, and the scheme before it, empty for none.
+          properties:
+            name:
+              type: string
+            scheme:
+              type: string
     ConnectionList:
       type: object
       required: [connections]
@@ -15036,7 +15137,9 @@ components:
         and presence routes, and the routes that name it in their `security`: the
         organization's products, the board's items and the orders the bot
         places as itself (ADR-0275), and the organization's Cowork and the
-        bot's own memory there (ADR-0295). The bot is the principal the policy
+        bot's own memory there (ADR-0295). It also asks for the organization's app
+        connections' short access tokens for that bot's gateway
+        (ADR-0346). The bot is the principal the policy
         service decides there, and a route that does not name it refuses it.
     sessionCookie:
       type: apiKey

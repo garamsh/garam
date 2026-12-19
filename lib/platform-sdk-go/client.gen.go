@@ -2898,6 +2898,24 @@ type Connection struct {
 // ConnectionStatus `connected` while garam holds a token it can use or renew; `reconnect_needed` once the provider refused to renew it, from which no access token is issued until a person connects it again.
 type ConnectionStatus string
 
+// ConnectionAccessToken An app connection's short access token and where it goes, which the gateway keeps in memory alone until the earlier of its expiry and five minutes (ADR-0346, sluice ADR 0008).
+type ConnectionAccessToken struct {
+	// AccessToken The provider's access token, visible ASCII.
+	AccessToken string `json:"accessToken"`
+
+	// ExpiresAt When it expires.
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Header The header it goes in, and the scheme before it, empty for none.
+	Header struct {
+		Name   string `json:"name"`
+		Scheme string `json:"scheme"`
+	} `json:"header"`
+
+	// Hosts The destinations it may go to, in the gateway's hosts grammar.
+	Hosts []string `json:"hosts"`
+}
+
 // ConnectionAllowList Which of the organization's bots may use a connection: all of them where `allBots` is true, and otherwise the bots `bots` names.
 type ConnectionAllowList struct {
 	// AllBots Every bot of the organization, present and future.
@@ -5344,6 +5362,12 @@ type RegisteredBot struct {
 // RegisteredBotState defines model for RegisteredBot.State.
 type RegisteredBotState string
 
+// RegisteredBotConnectionTokenRequest defines model for RegisteredBotConnectionTokenRequest.
+type RegisteredBotConnectionTokenRequest struct {
+	// Connection The name of the organization's app connection, as the gateway's broker secret names it.
+	Connection string `json:"connection"`
+}
+
 // RegisteredBotCredential defines model for RegisteredBotCredential.
 type RegisteredBotCredential struct {
 	// Bot The registered bot's GRN.
@@ -6558,6 +6582,9 @@ type ApproveBotRegistrationJSONRequestBody = BotApproval
 
 // PostBotChatMessageJSONRequestBody defines body for PostBotChatMessage for application/json ContentType.
 type PostBotChatMessageJSONRequestBody = ChatDraft
+
+// IssueRegisteredBotConnectionTokenJSONRequestBody defines body for IssueRegisteredBotConnectionToken for application/json ContentType.
+type IssueRegisteredBotConnectionTokenJSONRequestBody = RegisteredBotConnectionTokenRequest
 
 // PostBotCoworkRoomMessageJSONRequestBody defines body for PostBotCoworkRoomMessage for application/json ContentType.
 type PostBotCoworkRoomMessageJSONRequestBody = CoworkRoomMessageDraft
@@ -9508,6 +9535,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
 	ReadBotChat(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// IssueRegisteredBotConnectionTokenWithBody Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+	//
+	// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/connections/token (the `IssueRegisteredBotConnectionToken` operationId).
+	IssueRegisteredBotConnectionTokenWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// IssueRegisteredBotConnectionToken Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+	//
+	// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/connections/token (the `IssueRegisteredBotConnectionToken` operationId).
+	IssueRegisteredBotConnectionToken(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body IssueRegisteredBotConnectionTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBotCoworkRoomMessages Read a chat room the registered bot is in. Presents the bot's credential.
 	//
@@ -15946,6 +15991,44 @@ func (c *Client) PostBotChatMessage(ctx context.Context, org Org, registeredBotS
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
 func (c *Client) ReadBotChat(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReadBotChatRequest(c.Server, org, registeredBotSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// IssueRegisteredBotConnectionTokenWithBody Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+//
+// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/connections/token (the `IssueRegisteredBotConnectionToken` operationId).
+func (c *Client) IssueRegisteredBotConnectionTokenWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIssueRegisteredBotConnectionTokenRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// IssueRegisteredBotConnectionToken Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+//
+// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/connections/token (the `IssueRegisteredBotConnectionToken` operationId).
+func (c *Client) IssueRegisteredBotConnectionToken(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body IssueRegisteredBotConnectionTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIssueRegisteredBotConnectionTokenRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -28988,6 +29071,60 @@ func NewReadBotChatRequest(server string, org Org, registeredBotSlug RegisteredB
 	return req, nil
 }
 
+// NewIssueRegisteredBotConnectionTokenRequest calls the generic IssueRegisteredBotConnectionToken builder with application/json body
+func NewIssueRegisteredBotConnectionTokenRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body IssueRegisteredBotConnectionTokenJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewIssueRegisteredBotConnectionTokenRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewIssueRegisteredBotConnectionTokenRequestWithBody constructs an http.Request for the IssueRegisteredBotConnectionToken method, with any body, and a specified content type
+func NewIssueRegisteredBotConnectionTokenRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/connections/token"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListBotCoworkRoomMessagesRequest constructs an http.Request for the ListBotCoworkRoomMessages method
 func NewListBotCoworkRoomMessagesRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams) (*http.Request, error) {
 	var err error
@@ -33890,6 +34027,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
 	ReadBotChatWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*ReadBotChatResponse, error)
+
+	// IssueRegisteredBotConnectionTokenWithBodyWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+	//
+	// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/connections/token (the `IssueRegisteredBotConnectionToken` operationId).
+	IssueRegisteredBotConnectionTokenWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IssueRegisteredBotConnectionTokenResponse, error)
+
+	// IssueRegisteredBotConnectionTokenWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+	//
+	// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/connections/token (the `IssueRegisteredBotConnectionToken` operationId).
+	IssueRegisteredBotConnectionTokenWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body IssueRegisteredBotConnectionTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*IssueRegisteredBotConnectionTokenResponse, error)
 
 	// ListBotCoworkRoomMessagesWithResponse Read a chat room the registered bot is in. Presents the bot's credential.
 	//
@@ -51653,6 +51808,96 @@ func (r ReadBotChatResponse) ContentType() string {
 	return ""
 }
 
+type IssueRegisteredBotConnectionTokenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectionAccessToken
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r IssueRegisteredBotConnectionTokenResponse) GetJSON200() *ConnectionAccessToken {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r IssueRegisteredBotConnectionTokenResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r IssueRegisteredBotConnectionTokenResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r IssueRegisteredBotConnectionTokenResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r IssueRegisteredBotConnectionTokenResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r IssueRegisteredBotConnectionTokenResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r IssueRegisteredBotConnectionTokenResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r IssueRegisteredBotConnectionTokenResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r IssueRegisteredBotConnectionTokenResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r IssueRegisteredBotConnectionTokenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r IssueRegisteredBotConnectionTokenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r IssueRegisteredBotConnectionTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListBotCoworkRoomMessagesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -59288,6 +59533,36 @@ func (c *ClientWithResponses) ReadBotChatWithResponse(ctx context.Context, org O
 		return nil, err
 	}
 	return ParseReadBotChatResponse(rsp)
+}
+
+// IssueRegisteredBotConnectionTokenWithBodyWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+//
+// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/connections/token (the `IssueRegisteredBotConnectionToken` operationId).
+func (c *ClientWithResponses) IssueRegisteredBotConnectionTokenWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IssueRegisteredBotConnectionTokenResponse, error) {
+	rsp, err := c.IssueRegisteredBotConnectionTokenWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseIssueRegisteredBotConnectionTokenResponse(rsp)
+}
+
+// IssueRegisteredBotConnectionTokenWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+//
+// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/connections/token (the `IssueRegisteredBotConnectionToken` operationId).
+func (c *ClientWithResponses) IssueRegisteredBotConnectionTokenWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body IssueRegisteredBotConnectionTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*IssueRegisteredBotConnectionTokenResponse, error) {
+	rsp, err := c.IssueRegisteredBotConnectionToken(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseIssueRegisteredBotConnectionTokenResponse(rsp)
 }
 
 // ListBotCoworkRoomMessagesWithResponse Read a chat room the registered bot is in. Presents the bot's credential.
@@ -74032,6 +74307,81 @@ func ParseReadBotChatResponse(rsp *http.Response) (*ReadBotChatResponse, error) 
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseIssueRegisteredBotConnectionTokenResponse parses an HTTP response from a IssueRegisteredBotConnectionTokenWithResponse call
+func ParseIssueRegisteredBotConnectionTokenResponse(rsp *http.Response) (*IssueRegisteredBotConnectionTokenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &IssueRegisteredBotConnectionTokenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectionAccessToken
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

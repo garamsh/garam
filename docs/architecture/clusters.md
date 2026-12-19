@@ -371,7 +371,18 @@ garam-server's `clusters.md`.
   `mvmd.garam.sh/principal`, so mvmd binds broker secrets for garam's
   bots alone. The connector's side is
   `bot/operator/docs/architecture/connector.md`; garam-server's answer
-  is its `clusters.md`. A PC's daemon broker is #2991.
+  is its `clusters.md`.
+- **A PC's desktop is its gateway's token broker**
+  ([ADR-0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)).
+  It serves the same `TokenBroker/IssueToken` on a Unix socket of mode
+  0600 in the gateway's folder, which no bot's sandbox binds, names the
+  registered bot from the Sandbox it wrote for that bot's workspace in
+  sluice's table, and asks garam by
+  `issueRegisteredBotConnectionToken` with that bot's own credential.
+  garam answers only for the active registration the credential stands
+  for, whom the connection's allow list names, and records each issue
+  and refusal with no token. The desktop's side is
+  [desktop-hub.md](./desktop-hub.md) §Organizations.
 - **garam has no connector of a PC.** A PC is not a place garam
   places an organization's bots on: an organization's bots run on its
   cluster, and a personal bot on its owner's PC, declared there by the

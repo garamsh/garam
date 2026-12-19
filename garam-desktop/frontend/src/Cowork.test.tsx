@@ -493,6 +493,29 @@ test("a drawer's table, board and calendar show the fixed fields", async () => {
   expect(calendar.getAllByRole("heading")).toHaveLength(3);
 });
 
+test("a to-do with no one assigned or accountable says who will answer for it", async () => {
+  const space = agendaSample();
+  space.nodes.push(
+    coworkNode("Work/Draft", NodeType.NodeTodo, {
+      todo: {
+        accountable: "",
+        assignee: "",
+        status: TodoStatus.TodoPlanned,
+        due: "",
+        runs: [],
+      },
+    }),
+  );
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Open Work" }));
+  fireEvent.click(tree().getByRole("button", { name: "Draft" }));
+
+  expect(
+    (await screen.findByText("Accountable")).nextSibling?.textContent,
+  ).toBe("Whoever saves it");
+});
+
 test("a to-do given to a bot keeps the bot accountable, shows its runs and is marked done", async () => {
   const space = agendaSample();
   show(space);

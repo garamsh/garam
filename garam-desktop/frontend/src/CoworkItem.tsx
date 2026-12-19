@@ -318,7 +318,7 @@ function TodoFields({
         </select>
         <span className={label}>{t("cowork.accountable")}</span>
         <span title={t("cowork.accountableHint")}>
-          {accountable ? nameOf(accountable) : ""}
+          {accountable ? nameOf(accountable) : t("cowork.accountableUnset")}
         </span>
         <label htmlFor="cowork-status" className={label}>
           {t("cowork.column.status")}

@@ -343,3 +343,28 @@ and serves the agent-sandbox place's workspaces alone, so it needs garam on and 
 {{- end -}}
 {{- join "," $senders -}}
 {{- end -}}
+
+{{/*
+garam-connector.tokenBrokerCANamespaces is connector.tokenBroker.caNamespaces as a JSON array, where the
+connector is on and serves senders, and [] otherwise: the namespaces the connector writes its serving
+certificates to as <release>-token-broker under ca.crt (garam#3131). Each must be a sender's namespace, where
+a gateway mounts it, and not the release namespace, whose gateway reads the trust ConfigMap itself.
+*/}}
+{{- define "garam-connector.tokenBrokerCANamespaces" -}}
+{{- $c := .Values.connector -}}
+{{- $out := list -}}
+{{- if and $c.enabled $c.tokenBroker.senders -}}
+{{- $senders := list -}}
+{{- range $c.tokenBroker.senders -}}{{- $senders = append $senders .namespace -}}{{- end -}}
+{{- range $c.tokenBroker.caNamespaces -}}
+{{- if eq . $.Release.Namespace -}}
+{{- fail (printf "connector.tokenBroker.caNamespaces holds the release namespace %s: a gateway there reads ca.crt of the trust ConfigMap %s itself" . (include "garam-connector.trustConfigMap" $)) -}}
+{{- end -}}
+{{- if not (has . $senders) -}}
+{{- fail (printf "connector.tokenBroker.caNamespaces holds %s, where no connector.tokenBroker.senders gateway is" .) -}}
+{{- end -}}
+{{- $out = append $out . -}}
+{{- end -}}
+{{- end -}}
+{{- $out | uniq | toJson -}}
+{{- end -}}

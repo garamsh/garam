@@ -3,6 +3,7 @@
 package chart
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -102,10 +103,12 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 	}
 }
 
-// A sender of the gateway's Pods, rather than its nodes, is admitted by its namespace and labels.
+// A sender of the gateway's Pods, rather than its nodes, is admitted by its namespace and labels, with the
+// copy of the connector's serving certificates in that namespace in place of mvmd's default.
 func TestChart_AdmitsATokenBrokerSenderByItsPodsLabels(t *testing.T) {
 	objects := render(t, append(slices.Clone(sandboxWorkspaceValues), `--set-json=connector.tokenBroker.senders=`+
-		`[{"namespace":"egress","serviceAccount":"sluice","podLabels":{"app":"sluice"}}]`)...)
+		`[{"namespace":"egress","serviceAccount":"sluice","podLabels":{"app":"sluice"}}]`,
+		`--set-json=connector.tokenBroker.caNamespaces=["egress"]`)...)
 	policy := named[networkingv1.NetworkPolicy](t, objects, "NetworkPolicy", releaseNamespace, releaseName+"-connector")
 	for _, rule := range policy.Spec.Ingress {
 		peer := rule.From[0]
@@ -135,6 +138,95 @@ func TestChart_RefusesTokenBrokerSendersItCannotServe(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := template(t, test.args...); err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("helm template = %v, want refused: %s", err, test.want)
+			}
+		})
+	}
+}
+
+// gatewayNamespace is mvmd's gateway.namespace default, connector.tokenBroker.caNamespaces' default.
+const gatewayNamespace = "mvmd-gateway"
+
+// The connector writes its serving certificates to <release>-token-broker in the gateway's namespace too,
+// where the gateway mounts them as mvmd's tokenBroker.ca (garam#3131): the chart renders that ConfigMap
+// there and tells the connector of it, and gives it get and update on that ConfigMap alone there. Without
+// caNamespaces it renders none of it.
+func TestChart_WritesTheTokenBrokerCAInTheGatewaysNamespaceAlone(t *testing.T) {
+	objects := render(t, brokerValues...)
+	broker := releaseName + "-token-broker"
+
+	connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
+	args := connector.Spec.Template.Spec.Containers[0].Args
+	for _, want := range []string{
+		"--token-broker-ca-namespaces=" + gatewayNamespace, "--token-broker-ca-configmap=" + broker,
+	} {
+		if !slices.Contains(args, want) {
+			t.Errorf("the connector's arguments = %q, want %s", args, want)
+		}
+	}
+
+	copied := named[corev1.ConfigMap](t, objects, "ConfigMap", gatewayNamespace, broker)
+	want := map[string]string{
+		"token-broker": "dns:///garam-connector." + releaseNamespace + ".svc:8443", "audience": "garam-token-broker",
+	}
+	if !reflect.DeepEqual(copied.Data, want) {
+		t.Errorf("the gateway's token broker ConfigMap = %v, want %v and no ca.crt, which the connector writes",
+			copied.Data, want)
+	}
+
+	name := releaseName + "-connector-token-broker-ca"
+	there := map[string]rbacv1.Role{}
+	for key, role := range roles(t, objects) {
+		if role.Namespace == gatewayNamespace {
+			there[key] = role
+		}
+	}
+	role, ok := there[gatewayNamespace+"/"+name]
+	if !ok || len(there) != 1 {
+		t.Fatalf("the Roles in %s = %v, want %s alone", gatewayNamespace, slices.Collect(maps.Keys(there)), name)
+	}
+	rules := []rbacv1.PolicyRule{{
+		APIGroups: []string{""}, Resources: []string{"configmaps"}, ResourceNames: []string{broker},
+		Verbs: []string{"get", "update"},
+	}}
+	if !reflect.DeepEqual(role.Rules, rules) {
+		t.Errorf("the connector's Role in %s grants %+v, want %+v", gatewayNamespace, role.Rules, rules)
+	}
+	binding := named[rbacv1.RoleBinding](t, objects, "RoleBinding", gatewayNamespace, name)
+	if binding.RoleRef.Kind != "Role" || binding.RoleRef.Name != name || len(binding.Subjects) != 1 ||
+		binding.Subjects[0].Name != releaseName+"-connector" || binding.Subjects[0].Namespace != releaseNamespace {
+		t.Errorf("the RoleBinding binds %s %s to %+v, want %s to the connector's ServiceAccount alone",
+			binding.RoleRef.Kind, binding.RoleRef.Name, binding.Subjects, name)
+	}
+
+	// Control: without caNamespaces nothing of the copy is rendered or passed.
+	without := render(t, append(slices.Clone(brokerValues), "--set-json=connector.tokenBroker.caNamespaces=[]")...)
+	for _, object := range without {
+		if object.GetNamespace() == gatewayNamespace {
+			t.Errorf("without caNamespaces the chart renders %s %s in %s", object.GetKind(), object.GetName(),
+				gatewayNamespace)
+		}
+	}
+	connector = named[appsv1.Deployment](t, without, "Deployment", releaseNamespace, releaseName+"-connector")
+	for _, arg := range connector.Spec.Template.Spec.Containers[0].Args {
+		if strings.HasPrefix(arg, "--token-broker-ca") {
+			t.Errorf("without caNamespaces the connector is given %s", arg)
+		}
+	}
+}
+
+// The chart refuses a copy no gateway mounts: in the release namespace, whose gateway reads the trust
+// ConfigMap itself, and in a namespace no sender is in.
+func TestChart_RefusesATokenBrokerCANamespaceNoGatewayMounts(t *testing.T) {
+	for name, test := range map[string]struct {
+		namespace, want string
+	}{
+		"the release namespace": {releaseNamespace, "holds the release namespace"},
+		"no sender there":       {"egress", "where no connector.tokenBroker.senders gateway is"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			args := append(slices.Clone(brokerValues), "--set-json=connector.tokenBroker.caNamespaces=[\""+test.namespace+"\"]")
+			if _, err := template(t, args...); err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("helm template = %v, want refused: %s", err, test.want)
 			}
 		})

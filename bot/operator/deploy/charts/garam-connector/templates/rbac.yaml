@@ -151,6 +151,39 @@ subjects:
     name: {{ .Release.Name }}-connector
     namespace: {{ .Release.Namespace }}
 {{- end }}
+{{- range include "garam-connector.tokenBrokerCANamespaces" . | fromJsonArray }}
+---
+# The connector, in a token broker sender's namespace: the copy of its serving certificates, by name, which
+# the chart creates and the gateway there mounts (garam#3131). It writes no other object there.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $root.Release.Name }}-connector-token-broker-ca
+  namespace: {{ . }}
+  labels:
+    {{- include "garam-connector.labels" $root | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [{{ $root.Release.Name }}-token-broker]
+    verbs: [get, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $root.Release.Name }}-connector-token-broker-ca
+  namespace: {{ . }}
+  labels:
+    {{- include "garam-connector.labels" $root | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $root.Release.Name }}-connector-token-broker-ca
+subjects:
+  - kind: ServiceAccount
+    name: {{ $root.Release.Name }}-connector
+    namespace: {{ $root.Release.Namespace }}
+{{- end }}
 {{- if and .Values.connector.readRoutes (include "garam-connector.garamOn" .) }}
 ---
 # The connector's read of the cluster's EgressRoutes, which it reports to garam by name, hosts, models

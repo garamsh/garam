@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/go-jose/go-jose/v4"
@@ -124,4 +126,54 @@ func (t TrustStore) Publish(ctx context.Context, bundle []byte) error {
 		return fmt.Errorf("write the ConfigMap %s/%s: %w", t.Namespace, t.Name, err)
 	}
 	return nil
+}
+
+// GatewayTrust is the trust bundle's copy in the namespace of each egress gateway the token broker serves
+// (garam root ADR-0344, garam#3131): the ConfigMap Name in each of Namespaces, under the trust ConfigMap's
+// key, since a Pod mounts a ConfigMap of its own namespace alone. mvmd's tokenBroker.ca.configMap names it.
+// The chart creates each, and the connector may only get and update it there. No Namespaces is no copy.
+type GatewayTrust struct {
+	Namespaces []string
+	Name       string
+}
+
+// Check refuses a copy the connector cannot be serving: Namespaces without Name, one without senders, one
+// in the release namespace, whose gateway reads the trust ConfigMap itself, and one in a namespace no
+// sender is in. senders are the token broker's <namespace>/<name> ServiceAccounts.
+func (g GatewayTrust) Check(releaseNamespace string, senders []string) error {
+	if len(g.Namespaces) == 0 {
+		return nil
+	}
+	if g.Name == "" {
+		return errors.New("--token-broker-ca-namespaces is set without --token-broker-ca-configmap")
+	}
+	if len(senders) == 0 {
+		return errors.New("--token-broker-ca-namespaces is set while --token-broker-senders admits no gateway")
+	}
+	sendersIn := make([]string, 0, len(senders))
+	for _, sender := range senders {
+		namespace, _, _ := strings.Cut(sender, "/")
+		sendersIn = append(sendersIn, namespace)
+	}
+	for _, namespace := range g.Namespaces {
+		switch {
+		case namespace == releaseNamespace:
+			return fmt.Errorf("--token-broker-ca-namespaces holds the release namespace %s, whose gateway "+
+				"reads the trust ConfigMap itself", namespace)
+		case !slices.Contains(sendersIn, namespace):
+			return fmt.Errorf("--token-broker-ca-namespaces holds %s, where no --token-broker-senders gateway is",
+				namespace)
+		}
+	}
+	return nil
+}
+
+// Stores answers trust followed by its copy in each of g's namespaces, under trust's key, so a bundle
+// reaches every gateway before the certificate it names is served (interface 6's T-1).
+func (g GatewayTrust) Stores(trust TrustStore) bottoken.TrustStores {
+	stores := bottoken.TrustStores{trust}
+	for _, namespace := range g.Namespaces {
+		stores = append(stores, TrustStore{Kube: trust.Kube, Namespace: namespace, Name: g.Name, Key: trust.Key})
+	}
+	return stores
 }

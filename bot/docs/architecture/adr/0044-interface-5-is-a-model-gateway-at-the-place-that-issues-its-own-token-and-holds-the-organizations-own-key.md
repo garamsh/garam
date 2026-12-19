@@ -1,6 +1,6 @@
 # ADR 0044: Interface 5 is a model gateway at the place that issues its own token and holds the organization's own key
 
-> Status: accepted; interface 5, the place's model gateway, replaced by ADR 0096 (garam#2993)
+> Status: accepted; interface 5, the place's model gateway, replaced by ADR 0096 (garam#2993); its `ai.garam.sh` profile retired by garam ADR-0347
 > Date: 2026-11-29
 
 A record states one current decision and is kept current: update the body when the decision evolves; delete the record when the decision stops carrying meaning. A number is never reused or changed: a record keeps its number and file name, and a deleted record's number stays unused and is listed in the index as removed (`README.md` §Rules 3). History lives in git, not in the log.

@@ -1,6 +1,6 @@
 # ADR 0101: A Bot's controller is named by a binding, and the marker and the specifications name no garam
 
-> Status: accepted; built (garamsh/garam#2276, #2277)
+> Status: accepted; built (garamsh/garam#2276, #2277); the `ai.garam.sh` it names retired by garam ADR-0347
 > Date: 2026-12-17
 
 Steps 1 and 2 of the move ADR 0051 orders (§The order), pulled into the first release by sauce on 2026-12-16 (garamsh/garam#2343, row 6-1): the operator becomes a product an organization installs (garamsh/garam#2963), so the names an organization's cluster stores are fixed before any is installed.

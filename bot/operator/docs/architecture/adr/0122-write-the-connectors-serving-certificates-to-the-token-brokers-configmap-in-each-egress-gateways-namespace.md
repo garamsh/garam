@@ -23,7 +23,7 @@ Decided for garamsh/garam#3131, on the lead's decision there: the connector writ
 - An install of mvmd and garam's connector in their default namespaces needs no copy step: mvmd's gateway mounts `garam-token-broker` (for release `garam`) from its own namespace.
 - A copy that cannot be written holds back the publish, as a failed write of the trust ConfigMap does: the connector publishes again after a back-off, and keeps serving the current certificate meanwhile. The first certificate is served only once every copy holds it.
 - Each named namespace must exist before the chart is installed, so mvmd's chart, which makes `gateway.namespace`, goes first.
-- The pinned sluice reads `--token-broker-ca-file` once, at start, so a gateway started before a replacement trusts the successor only after it restarts; garamsh/sluice#23 has it read the file again.
+- The pinned sluice reads `--token-broker-ca-file` once, at start, and the connector issues a new certificate each time it starts and replaces it two thirds into its 90 days. A gateway started before either trusts the new certificate only after it restarts, until garamsh/sluice#23 has it read the file again.
 - `test/chart` checks the copy, its arguments, and that the Role in the gateway's namespace is that one rule alone; `internal/bottoken/kube` checks the copies follow a replaced bundle against envtest's API server.
 
 ## Rejected

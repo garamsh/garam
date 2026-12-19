@@ -1584,7 +1584,8 @@ ADRs:
   an MCP tool; BYOK at every deployment; accepted, not built (#2027);
   supersedes 0126 in part and decides 0180's decision 3; decision 2
   superseded in part by 0195, on the token at a gateway outside
-  `ai.garam.sh`
+  `ai.garam.sh`; its gateway parts superseded by bot ADR 0096, which
+  retires interface 5; decision 3 stands
 - [0191](./adr/0191-every-token-garam-issues-to-a-bots-process-is-bound-to-that-processs-key-by-dpop.md)
   — every token garam issues to a bot's process is a DPoP token
   (RFC 9449) bound to an ES256 key the process made and never lets
@@ -1644,7 +1645,7 @@ ADRs:
   neither issues nor verifies it; at `ai.garam.sh` the token stays
   0190's exchange; what a token is lives in interface 5's TOKEN-1;
   accepted, not built (garam-bot#1211); supersedes 0190 decision 2 in
-  part
+  part; superseded by bot ADR 0096, which retires interface 5
 - [0196](./adr/0196-garams-connectors-are-the-module-connector-tagged-and-released-on-their-own-and-interface-4-is-garams-lib-cluster-connection.md)
   — garam's connectors for a cluster and a PC are the module
   `connector/`, tagged `connector/vX.Y.Z` and released by
@@ -1998,7 +1999,7 @@ ADRs:
   under a token it draws once for that machine, with the host on its
   gateway hosts and the engine's variables in its environment, leaving
   the gateway address to the runtime inside; amends 0307 decision 5;
-  superseded by 0341 (#2701)
+  superseded by 0341 (#2701), its gateway part also by bot ADR 0096
 - [0248](./adr/0248-the-policy-service-decides-what-a-bot-does-on-its-pc-with-the-bot-as-principal-and-the-thing-it-does-it-on-as-context.md)
   — the policy service decides `bot.tool-call`, `bot.site-reach` and
   `bot.secret-use` with the bot as principal and resource and the tool,

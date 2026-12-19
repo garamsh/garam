@@ -2,7 +2,10 @@
 
 > Status: accepted; superseded in part by
 > [ADR-0195](./0195-a-places-model-gateway-issues-its-own-token-and-adr-0190s-exchange-stays-the-form-at-ai-garam-sh.md),
-> on the exchanged token at a gateway outside `ai.garam.sh` (decision 2)
+> on the exchanged token at a gateway outside `ai.garam.sh` (decision
+> 2); its gateway parts (decisions 1, 2, 4, 5 and 6) superseded by
+> [bot ADR 0096](../../../bot/docs/architecture/adr/0096-a-bot-reaches-its-model-through-the-egress-gateway-and-garam-runs-no-model-gateway-of-its-own.md),
+> which retires interface 5; decision 3 stands
 > Date: 2026-11-25
 
 Append-only: once merged, the body below is not rewritten. A fact later

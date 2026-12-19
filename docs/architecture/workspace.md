@@ -25,15 +25,14 @@ decides.
   The bot's permission (`spec.permissions`) governs what the bot
   running inside a workspace may do.
 
-## Decided (ADR-0189, ADR-0190, ADR-0195)
+## Decided (ADR-0189, bot ADR 0096)
 
-- **A workspace reaches models through ai-gateway**
-  ([ai-gateway.md](./ai-gateway.md)), with a token of the gateway's
-  own audience: at `ai.garam.sh`, one a bot garam declared obtains by
-  exchanging its bot token; at the place, one the gateway issues
-  itself. The gateway runs at `ai.garam.sh` or in the
-  organization's environment, where it also does the key proxy's job:
-  the provider key stays in the gateway.
+- **A workspace reaches its model at the egress gateway's LLM
+  listener** ([ai-gateway.md](./ai-gateway.md)), garamsh/sluice, with
+  the placeholder its place's model route binding gives it as its key;
+  the gateway puts the route's own key in its place, so the provider
+  key never reaches the workspace. garam runs no model gateway, and
+  interface 5 is retired (bot ADR 0096).
 - **A bot's `spec.permissions` become Cedar policies**, decided by the
   policy service for what reaches garam and by the place's own
   evaluator for the rest, and translated the same way for a bot run

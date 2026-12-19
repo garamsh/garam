@@ -1,6 +1,8 @@
 # ADR 0195: A place's model gateway issues its own token, and ADR-0190's exchange stays the form at ai.garam.sh
 
-> Status: accepted
+> Status: accepted; superseded by
+> [bot ADR 0096](../../../bot/docs/architecture/adr/0096-a-bot-reaches-its-model-through-the-egress-gateway-and-garam-runs-no-model-gateway-of-its-own.md),
+> which retires interface 5 and its model token
 > Date: 2026-11-29
 
 Append-only: once merged, the body below is not rewritten. A fact later

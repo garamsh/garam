@@ -862,7 +862,13 @@ test("shows the SOUL of an application a bot asks to send, and sends it only on 
       core={chatOf({ ownerAsks: async () => [application], answerOwnerAsk })}
     />,
   );
-  const card = await openAsk();
+  await toNotifications();
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: /Apply to register mira with acme as Painter\?.*Needs you/,
+    }),
+  );
+  const card = screen.getByRole("region", { name: "Opened" });
 
   expect(
     within(card).getByRole("region", {

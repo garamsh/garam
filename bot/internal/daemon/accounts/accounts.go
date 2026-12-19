@@ -6,7 +6,6 @@ package accounts
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -147,14 +146,6 @@ func (s *Store) defaultAccount(harness string) (string, error) {
 	}
 
 	return "claude/default", nil
-}
-
-// idOf names an account by a digest of the account the login proves, so one account is one folder
-// whatever number of times it is added.
-func idOf(account string) string {
-	sum := sha256.Sum256([]byte(account))
-
-	return hex.EncodeToString(sum[:6])
 }
 
 // kindOf is the kind of the account a login proves: an opencode API key names itself `key`.

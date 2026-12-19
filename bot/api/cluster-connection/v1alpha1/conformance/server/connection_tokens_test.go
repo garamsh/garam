@@ -56,7 +56,7 @@ func issuesForAllowedBot(t *testing.T) {
 	id := target.MustDeclare(t, record.Cluster, "", bot("a"))
 	byName := connectionName(record)
 	target.KeepConnection(t, record.Cluster, appConnection(byName, id))
-	everyBot := appConnection(byName+"-all")
+	everyBot := appConnection(byName + "-all")
 	everyBot["allowAll"] = true
 	target.KeepConnection(t, record.Cluster, everyBot)
 

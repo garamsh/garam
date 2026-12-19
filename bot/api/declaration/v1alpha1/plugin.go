@@ -61,7 +61,7 @@ type PluginStatus struct {
 	Name string `json:"name"`
 	// Digest is the digest of the plugin the workspace holds.
 	// +optional
-	Digest string `json:"digest,omitempty"`
+	Digest string      `json:"digest,omitempty"`
 	State  PluginState `json:"state"`
 	// Reason is a CamelCase word that says why the plugin is in its state, and Message the place's
 	// display text.

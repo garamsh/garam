@@ -117,6 +117,9 @@ type service struct {
 	// applications makes the owner's asks to send an application; nil
 	// makes none.
 	applications Applications
+	// apps answers the app connections bound to a registered bot; nil
+	// answers none.
+	apps AppConnections
 }
 
 // Automations says what the task of an automation's firing may call.

@@ -22,7 +22,7 @@ func TestID_IsADNSLabelOfOneLengthForEveryBot(t *testing.T) {
 
 func TestPaths_AreInTheSockFolderAndShortEnoughForASocket(t *testing.T) {
 	dir := "/home/someone-with-a-long-name/.local/state/garam/egress"
-	for _, p := range []string{egresssocket.Proxy(dir, "bot"), egresssocket.LLM(dir, "bot"), egresssocket.Control(dir)} {
+	for _, p := range []string{egresssocket.Proxy(dir, "bot"), egresssocket.LLM(dir, "bot"), egresssocket.Control(dir), egresssocket.TokenBroker(dir)} {
 		assert.Equal(t, egresssocket.Sockets(dir), filepath.Dir(p))
 		assert.LessOrEqual(t, len(p), 103)
 	}

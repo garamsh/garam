@@ -207,3 +207,73 @@ func TestUsage_ReadsTheModelRecordsOfGaramsSecretsAndForgets(t *testing.T) {
 	require.NoError(t, g.Forget(t.Context(), page.Epoch, page.Through))
 	assert.Equal(t, "e1@7", c.forgot)
 }
+
+func TestSetApps_BindsABrokerSecretToEachRegisteredBotsWorkspaceUnderItsSandbox(t *testing.T) {
+	dir := gatewayDir(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	c := serve(t, dir, key)
+	g := egress.New(dir)
+	mail := egress.App{Bot: "ann", Registration: "REG1", Organization: "acme", Connection: "mail", Hosts: []string{"gmail.googleapis.com"}}
+	shared := egress.App{Bot: "ann", Registration: "REG1", Organization: "acme", Connection: "drive",
+		Hosts: []string{"www.googleapis.com", "api.github.com"}}
+	other := egress.App{Bot: "bea", Registration: "REG2", Organization: "acme", Connection: "drive", Hosts: shared.Hosts}
+
+	require.NoError(t, g.SetApps(t.Context(), []egress.App{mail, shared, other}))
+	assert.Empty(t, c.table.Workspaces, "the apps alone set no table before the hub gives its copies")
+
+	gh := secret.Binding{Secret: "github", Gateway: secret.GatewayName("github", "ann"), Placeholder: secret.StandIn("github", "ann"),
+		Sites: []string{"api.github.com"}}
+	require.NoError(t, g.Set(t.Context(), []secret.Copy{{Bot: "ann", Binding: gh, Value: "ghp_value"}}))
+
+	require.Len(t, c.table.Workspaces, 2)
+	ann, bea := c.table.Workspaces[0], c.table.Workspaces[1]
+	mailRef := egressapi.SecretRef{Caller: egress.Caller, Name: egress.AppSecretName("acme", "mail")}
+	driveRef := egressapi.SecretRef{Caller: egress.Caller, Name: egress.AppSecretName("acme", "drive")}
+	assert.Equal(t, &egressapi.Sandbox{Namespace: egress.SandboxNamespace, Name: egresssocket.ID("ann"), UID: "REG1"}, ann.Sandbox)
+	assert.Empty(t, ann.Principal)
+	assert.Equal(t, []egressapi.Binding{
+		{Placeholder: gh.Placeholder, Secret: egressapi.SecretRef{Caller: egress.Caller, Name: gh.Gateway}},
+		{Placeholder: "{{connection:mail}}", Secret: mailRef},
+		{Placeholder: "{{connection:drive}}", Secret: driveRef},
+	}, ann.Bindings)
+	assert.Equal(t, []string{"api.github.com", "gmail.googleapis.com", "www.googleapis.com"}, ann.Hosts)
+	assert.Equal(t, &egressapi.Sandbox{Namespace: egress.SandboxNamespace, Name: egresssocket.ID("bea"), UID: "REG2"}, bea.Sandbox)
+	assert.Equal(t, []egressapi.Binding{{Placeholder: "{{connection:drive}}", Secret: driveRef}}, bea.Bindings)
+	require.Len(t, c.table.Secrets, 3, "an organization's connection is one secret, whichever bots bind it")
+	for _, s := range c.table.Secrets[1:] {
+		assert.Equal(t, egressapi.ProviderBroker, s.Provider)
+		assert.Empty(t, s.Sealed, "a broker secret holds no value")
+		assert.Empty(t, s.KeyID)
+	}
+	assert.Equal(t, "mail", c.table.Secrets[1].Connection)
+	hosts, err := egresssocket.ReadHosts(dir, "bea")
+	require.NoError(t, err)
+	assert.Equal(t, shared.Hosts, hosts, "a bot with apps alone has its destination list")
+
+	require.NoError(t, g.SetApps(t.Context(), []egress.App{mail}))
+	require.Len(t, c.table.Workspaces, 1, "an app left out is forgotten, the copies kept")
+	assert.Len(t, c.table.Workspaces[0].Bindings, 2)
+	gone, err := egresssocket.ReadHosts(dir, "bea")
+	require.NoError(t, err)
+	assert.Empty(t, gone)
+}
+
+func TestSetApps_LeavesOutAnAppTheGatewayWouldRefuseAndKeepsTheRest(t *testing.T) {
+	dir := gatewayDir(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	c := serve(t, dir, key)
+	g := egress.New(dir)
+	require.NoError(t, g.Set(t.Context(), nil))
+
+	require.NoError(t, g.SetApps(t.Context(), []egress.App{
+		{Bot: "ann", Registration: "REG1", Organization: "acme", Connection: "lan", Hosts: []string{"10.0.0.1"}},
+		{Bot: "ann", Registration: "REG1", Organization: "acme", Connection: "none"},
+		{Bot: "ann", Registration: "REG1", Organization: "acme", Connection: "mail", Hosts: []string{"gmail.googleapis.com"}},
+	}))
+
+	require.Len(t, c.table.Workspaces, 1)
+	assert.Equal(t, []egressapi.Binding{{Placeholder: "{{connection:mail}}",
+		Secret: egressapi.SecretRef{Caller: egress.Caller, Name: egress.AppSecretName("acme", "mail")}}}, c.table.Workspaces[0].Bindings)
+}

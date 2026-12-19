@@ -31,7 +31,8 @@ case $package in
 esac
 
 # The daemon is each person's own systemd --user service (ADR 0100): no account and no system unit.
-systemd-analyze --user verify "/usr/lib/systemd/user/$unit"
+# A user manager reads the runtime directory of a logged-in account, which a container has none of.
+XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "/usr/lib/systemd/user/$unit"
 ! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"
 [ ! -e "/usr/lib/systemd/system/$unit" ] || fail "the package installs a system unit"
 

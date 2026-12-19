@@ -25,7 +25,8 @@ type Default struct {
 }
 
 // Repository is the plugin's repository under prefix, the registry and path the defaults are
-// published under, such as ghcr.io/garamsh/mvmd/plugins. The prefix is configuration, never code.
+// published under, such as registry.garam.sh/mvmd/plugins, where every mvmd release publishes them
+// (mvmd ADR 0182). The prefix is configuration, never code.
 func (d Default) Repository(prefix string) string {
 	return strings.TrimRight(prefix, "/") + "/" + d.ID
 }

@@ -133,11 +133,12 @@ connector app (ADR-0192, #2081) — and so is `supervisor`, which ran
 one bot on a standalone host until garam kept none
 ([ADR-0337](./adr/0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md));
 the manifests dropped it with #3081, so a stored
-`iam/supervisor` name is refused as undeclared. `tool`, `model-provider` and
-`workspace` are planned under `iam` (ADR-0189, ADR-0180). The owner
-of `doc` and `secret` is not decided (both planned; a `secret` is a
-reference to a value an external store holds, never the value,
-ADR-0036), so any service name written for them is illustrative.
+`iam/supervisor` name is refused as undeclared. `tool`,
+`model-provider` and `workspace` are planned under `iam` (ADR-0189,
+ADR-0180). The owner of `doc` and `secret` is not decided (both
+planned; a `secret` is a reference to a value an external store holds,
+never the value, ADR-0036), so any service name written for them is
+illustrative.
 
 **Built, and not built.**
 [ADR-0143](./adr/0143-a-service-is-declared-by-one-manifest-that-is-its-cedar-schema-and-garam-serves-what-the-manifests-say.md)

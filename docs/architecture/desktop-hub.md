@@ -819,6 +819,24 @@ hub decides is how a bot reaches them:
   becomes a personal bot, and what it built belongs to the organization.
   A registered bot is served the messaging, board and Cowork tools alone
   (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
+- A registered bot uses its organization's app connections through
+  the PC's egress gateway, and never sees a token
+  ([ADR-0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)).
+  `internal/tokenbroker/` serves sluice's `TokenBroker/IssueToken` on
+  `egresssocket.TokenBroker`, mode 0600 in the gateway's folder, and
+  `internal/egress/` starts sluice with `--token-broker` naming it.
+  Each round of the carrier reads, with the owner's session, the
+  organization's connections and the providers' hosts, and the gateway's
+  table gives each active registered bot whose credential the keyring
+  holds a workspace naming the Sandbox {`garam-desktop`, its workspace
+  id, the registration's id} and a `broker` secret for each connection
+  whose allow list names the bot or every bot, with the stand-in
+  `{{connection:<name>}}` the bot writes as the header's value. The
+  broker takes the bot from that Sandbox by the registrations alone,
+  asks garam by `issueRegisteredBotConnectionToken` with the bot's
+  credential, answers garam's refusal by its gRPC code, and keeps and
+  logs no token. The hub tool `list_app_connections` answers a
+  registered bot its connections with their hosts and stand-ins.
 - `internal/botaccess/` is the one rule table for who opens whose chat
   or mailbox: the owner and a personal bot open another bot's, a
   registered bot opens its own and no other. Every read and send in
@@ -844,6 +862,9 @@ hub decides is how a bot reaches them:
 
 ## Decisions this rests on
 
+- [ADR 0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)
+  — the desktop is the PC gateway's token broker and asks garam with
+  the registered bot's own credential
 - [ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)
   — a registered bot is a second local bot seeded with the SOUL, the
   local rule table and the trace of cross-bot opens

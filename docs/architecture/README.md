@@ -2594,3 +2594,13 @@ ADRs:
   `supervisor_credential` and `listCredentialEvents` names an operator
   and a bot; no list of withdrawn GRN types is kept; supersedes 0337
   decisions 3 and 4; accepted (garam-server#42)
+- [0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)
+  — a PC's desktop serves sluice's `TokenBroker/IssueToken` on a Unix
+  socket of mode 0600 no bot's sandbox sees, names each active
+  registered bot's workspace in sluice's table by a Sandbox of its own
+  and takes the bot from it, and asks garam with that bot's credential
+  by `issueRegisteredBotConnectionToken`; garam decides from the
+  registration, the allow list (which may name a registered bot) and
+  the status; the desktop binds a `broker` secret for each connection
+  the allow list grants the bot, with a `{{connection:<name>}}`
+  stand-in; carries ADR-0344's PC side; accepted (#2991)

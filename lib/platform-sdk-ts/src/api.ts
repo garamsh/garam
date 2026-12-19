@@ -1650,6 +1650,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/registered-bots/{bot}/connections/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+         * @description The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+         */
+        post: operations["issueRegisteredBotConnectionToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/registered-bot-access": {
         parameters: {
             query?: never;
@@ -5954,6 +5974,27 @@ export interface components {
             scopes: string[];
             /** @description The hosts a gateway sends the connection's access token to. */
             hosts: string[];
+        };
+        RegisteredBotConnectionTokenRequest: {
+            /** @description The name of the organization's app connection, as the gateway's broker secret names it. */
+            connection: string;
+        };
+        /** @description An app connection's short access token and where it goes, which the gateway keeps in memory alone until the earlier of its expiry and five minutes (ADR-0346, sluice ADR 0008). */
+        ConnectionAccessToken: {
+            /** @description The provider's access token, visible ASCII. */
+            accessToken: string;
+            /**
+             * Format: date-time
+             * @description When it expires.
+             */
+            expiresAt: string;
+            /** @description The destinations it may go to, in the gateway's hosts grammar. */
+            hosts: string[];
+            /** @description The header it goes in, and the scheme before it, empty for none. */
+            header: {
+                name: string;
+                scheme: string;
+            };
         };
         ConnectionList: {
             /** @description By name; at most 100. */
@@ -10573,6 +10614,42 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    issueRegisteredBotConnectionToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisteredBotConnectionTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description The access token, which no cache keeps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionAccessToken"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             429: components["responses"]["Error"];

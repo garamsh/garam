@@ -271,7 +271,7 @@ type refusingProvider struct {
 }
 
 func (p *refusingProvider) Create(ctx context.Context, name workspace.Name, spec workspace.Spec) (workspace.Workspace, bool, error) {
-	held, err := p.Provider.Get(ctx, name)
+	held, err := p.Get(ctx, name)
 	if err == nil && !workspace.SameSpec(held.Spec, spec) && workspace.DataDifference(held.Spec, spec) == "" {
 		return workspace.Workspace{}, false, workspace.ErrConflict
 	}

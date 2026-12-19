@@ -68,12 +68,18 @@ func signedWith(t *testing.T, key *ecdsa.PrivateKey, kid string, claims jwt.Clai
 		(&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", kid))
 	require.NoError(t, err)
 	claims.Issuer, claims.Subject = apiIssuer, "system:serviceaccount:"+namespace+":"+account
-	raw, err := jwt.Signed(signer).Claims(claims).Claims(map[string]any{"kubernetes.io": map[string]any{
-		"namespace": namespace, "pod": map[string]any{"name": pod, "uid": podUID},
-		"serviceaccount": map[string]any{"name": account},
-	}}).Serialize()
+	raw, err := jwt.Signed(signer).Claims(claims).Claims(boundTo("pod", pod, podUID)).Serialize()
 	require.NoError(t, err)
 	return raw
+}
+
+// boundTo are the API server's kubernetes.io claims of account's token in namespace, bound to the
+// object of the kind, name and UID given.
+func boundTo(kind, name, uid string) map[string]any {
+	return map[string]any{"kubernetes.io": map[string]any{
+		"namespace": namespace, kind: map[string]any{"name": name, "uid": uid},
+		"serviceaccount": map[string]any{"name": account},
+	}}
 }
 
 func TestVerifier_TakesACredentialOfItsOwnAudienceAloneAndChecksItsPod(t *testing.T) {
@@ -115,10 +121,7 @@ func TestVerifier_RefusesACredentialBoundToASecret(t *testing.T) {
 	raw, err := jwt.Signed(signer).Claims(jwt.Claims{
 		Issuer: apiIssuer, Subject: "system:serviceaccount:" + namespace + ":" + account, Audience: jwt.Audience{audience},
 		IssuedAt: jwt.NewNumericDate(now), NotBefore: jwt.NewNumericDate(now), Expiry: jwt.NewNumericDate(now.Add(10 * time.Minute)),
-	}).Claims(map[string]any{"kubernetes.io": map[string]any{
-		"namespace": namespace, "secret": map[string]any{"name": account + "-machine", "uid": "secret-uid"},
-		"serviceaccount": map[string]any{"name": account},
-	}}).Serialize()
+	}).Claims(boundTo("secret", account+"-machine", "secret-uid")).Serialize()
 	require.NoError(t, err)
 
 	_, err = v.Verify(context.Background(), raw)

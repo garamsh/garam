@@ -171,7 +171,8 @@ func (g GatewayTrust) Check(releaseNamespace string, senders []string) error {
 // Stores answers trust followed by its copy in each of g's namespaces, under trust's key, so a bundle
 // reaches every gateway before the certificate it names is served (interface 6's T-1).
 func (g GatewayTrust) Stores(trust TrustStore) bottoken.TrustStores {
-	stores := bottoken.TrustStores{trust}
+	stores := make(bottoken.TrustStores, 0, 1+len(g.Namespaces))
+	stores = append(stores, trust)
 	for _, namespace := range g.Namespaces {
 		stores = append(stores, TrustStore{Kube: trust.Kube, Namespace: namespace, Name: g.Name, Key: trust.Key})
 	}

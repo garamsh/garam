@@ -147,11 +147,9 @@ func configMounts(host, target string, entries []string, empty string, missing b
 		if slices.Contains(placeholders, filepath.Join(host, first)) {
 			continue
 		}
-		source := empty
+		source := filepath.Join(empty, "file")
 		if kind {
 			source = filepath.Join(empty, "dir")
-		} else {
-			source = filepath.Join(empty, "file")
 		}
 		binds = append(binds, "--ro-bind", source, filepath.Join(target, first))
 		placeholders = append(placeholders, filepath.Join(host, first))

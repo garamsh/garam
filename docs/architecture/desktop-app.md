@@ -464,8 +464,9 @@ replacing it. For an engine the owner signs in to with its own command
 the engine, as the person uses it, and names that command for a PC not
 signed in yet. The app hands the daemon no login: the engine runs on
 the PC's own login folder (garam-bot ADR 0099), and garam keeps, copies
-and puts in no subscription token (garam-bot ADR 0097, which supersedes
-ADR-0306, #2994).
+and puts in no subscription token (garam-bot ADR 0097, and
+[ADR-0348](./adr/0348-the-desktop-hands-the-bot-daemon-no-engine-login-and-a-desktop-bots-engine-runs-on-the-pcs-own-login.md),
+which supersedes ADR-0306, #2994).
 
 A bot made where the PC's default workspace is a container or a mvmd
 machine works inside that workspace, so its Claude Code signs in there

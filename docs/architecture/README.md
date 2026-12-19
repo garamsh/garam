@@ -2351,9 +2351,9 @@ ADRs:
   standard input to `pkexec garam-bot engine-login import <engine>`
   under the package's action `sh.garam.bot.engine-login` (garam-bot ADR
   0089), answering done, no login, refused, no pkexec or failed, and
-  never logging it; superseded by garam-bot ADR 0097 and ADR 0099: the
-  engine runs on the PC's own login and the desktop hands the daemon
-  none (#2994)
+  never logging it; superseded by 0348 (garam-bot ADR 0097 and ADR
+  0099): the engine runs on the PC's own login and the desktop hands
+  the daemon none (#2994)
 - [0314](./adr/0314-the-desktop-keeps-a-model-key-for-each-bot-given-it-as-an-llm-secret-of-mvmds-machine-api-and-the-daemon-hands-the-bots-engine-the-llm-gateway-and-a-placeholder-drawn-for-its-machine.md)
   — a model key names 1 to 64 models; the hub keeps a copy of it for
   each bot given it as an llm secret of the Machine API, from spec
@@ -2609,3 +2609,8 @@ ADRs:
   routing, records and billing are retired, a bot reaches its model at
   the egress gateway's LLM listener alone, and a hosted model waits for
   an ADR of its own; supersedes 0126; accepted (#3139)
+- [0348](./adr/0348-the-desktop-hands-the-bot-daemon-no-engine-login-and-a-desktop-bots-engine-runs-on-the-pcs-own-login.md)
+  — the desktop hands the bot daemon no engine login, a desktop bot's
+  engine runs on the PC's own login, and garam keeps, copies and puts
+  in no subscription token, as garam-bot ADR 0097 and ADR 0099 decide;
+  supersedes 0306; accepted (#2994)

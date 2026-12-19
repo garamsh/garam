@@ -3,6 +3,7 @@ package sandboxworkspace
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"time"
@@ -56,18 +57,22 @@ type Plugins struct {
 	RestartObserved  string
 }
 
+// errPluginList is a plugin list annotation this release cannot read.
+var errPluginList = errors.New("the plugin list is not readable")
+
 // SetPlugins writes plugins as the whole list the workspace wants, an empty list included, which
-// turns off every plugin its template gives. A list equal to the one held is not written again, so the
+// turns off every plugin its template gives. A list held that cannot be read is written over, since
+// the caller's list is the whole of what the Sandbox wants. A list equal to the one held is not written again, so the
 // Sandbox does not change for nothing (bot ADR 0098, PLUG-1).
 func (p *Provider) SetPlugins(ctx context.Context, name v1alpha1.Name, plugins []Plugin) error {
 	held, err := p.Plugins(ctx, name)
-	if err != nil {
+	if err != nil && !errors.Is(err, errPluginList) {
 		return err
 	}
 	if plugins == nil {
 		plugins = []Plugin{}
 	}
-	if held.Known && samePlugins(held.Wanted, plugins) {
+	if err == nil && held.Known && samePlugins(held.Wanted, plugins) {
 		return nil
 	}
 	raw, err := json.Marshal(plugins)
@@ -95,7 +100,7 @@ func (p *Provider) Plugins(ctx context.Context, name v1alpha1.Name) (Plugins, er
 	}
 	if raw, ok := annotations[annotationPlugins]; ok {
 		if err := json.Unmarshal([]byte(raw), &read.Wanted); err != nil {
-			return Plugins{}, fmt.Errorf("sandbox %s: decode its plugin list: %w", name, err)
+			return Plugins{}, fmt.Errorf("sandbox %s: decode its plugin list: %w: %w", name, errPluginList, err)
 		}
 		read.Known = true
 	}

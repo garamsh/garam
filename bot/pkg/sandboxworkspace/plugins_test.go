@@ -129,3 +129,23 @@ func TestRequestRestart_WritesEachValueOnceAndNothingElseRestarts(t *testing.T) 
 	require.ErrorIs(t, p.RequestRestart(ctx, "ws", ""), v1alpha1.ErrInvalid)
 	require.ErrorIs(t, p.RequestRestart(ctx, "gone", "2026-12-17T10:00:00Z"), v1alpha1.ErrNotFound)
 }
+
+func TestSetPlugins_WritesOverAListItCannotRead(t *testing.T) {
+	p, f := newTestProvider(t)
+	ctx := context.Background()
+	_, _, err := p.Create(ctx, "ws", testSpec())
+	require.NoError(t, err)
+	require.NoError(t, p.mergePatch(ctx, "ws", map[string]any{"metadata": map[string]any{"annotations": map[string]any{
+		annotationPlugins: `{"broken":`,
+	}}}))
+
+	_, err = p.Plugins(ctx, "ws")
+	require.Error(t, err, "a reader is told the list is damaged")
+	require.NoError(t, p.SetPlugins(ctx, "ws", []Plugin{{Name: "node", Ref: pluginRef, Enabled: true}}))
+
+	read, err := p.Plugins(ctx, "ws")
+	require.NoError(t, err)
+	require.Len(t, read.Wanted, 1)
+	assert.Equal(t, "node", read.Wanted[0].Name)
+	assert.NotEmpty(t, annotationsOf(t, f, "ws")[annotationPlugins])
+}

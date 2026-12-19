@@ -44,8 +44,8 @@ func limitArgs(settingsPath, mcpPath string) []string {
 	}
 }
 
-// homePlugin is the name of the plugin the home's skills, agents and commands are loaded as on the
-// user's login (loginHomeArgs), which their names are given under.
+// homePlugin is the name of the plugin the home's skills, agents and commands are loaded as
+// (homeArgs), which their names are given under.
 const homePlugin = "bot-home"
 
 // adapterSettings are the members of a home's settings.json the Bot's settings file does not take
@@ -53,14 +53,14 @@ const homePlugin = "bot-home"
 // harness's environment or credential, which are the adapter's alone (MODEL-1).
 var adapterSettings = []string{"permissions", "env", "apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "forceLoginMethod", "forceLoginOrgUUID"}
 
-// loginHomeArgs makes the home's config files, written in configDir, reach a harness on the user's
-// login, whose own configuration folder is the user's and is never written (bot ADR 0099 decision 3),
-// through the run's own arguments, as the limits do (garam#3004): the home's settings.json is the
-// base of the Bot's settings file, which --settings names; its skills, agents and commands are the
-// plugin --plugin-dir loads for the run alone; and its CLAUDE.md is in the prompt (agenthome's
-// InPrompt).
-func (s *session) loginHomeArgs() ([]string, error) {
-	dir := s.configDir()
+// homeArgs makes the home's config files, written in homeConfigDir, reach the harness through the
+// run's own arguments, as the limits do (garam#3004), on the user's login and through the gateway
+// alike: the run reads no settings source, so neither the user's login folder nor the gateway's
+// CLAUDE_CONFIG_DIR is read for them (garam#3044, garam#3136). The home's settings.json is the base
+// of the Bot's settings file, which --settings names; its skills, agents and commands are the plugin
+// --plugin-dir loads for the run alone; and its CLAUDE.md is in the prompt (agenthome's InPrompt).
+func (s *session) homeArgs() ([]string, error) {
+	dir := s.homeConfigDir()
 	var base map[string]json.RawMessage
 	raw, err := os.ReadFile(filepath.Join(dir, "settings.json"))
 	switch {

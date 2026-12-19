@@ -11,11 +11,14 @@
 //
 // A session with model.userLogin has no egress gateway's listener: the harness runs with the user's own home and
 // configuration directory, where their login is, and is given no model credential or endpoint.
-// That folder is the user's, which the Bot never writes (bot ADR 0099 decision 3), so the config
-// files of a home are written in a folder of the Bot's own under the workspace and reach the harness
-// by the run's arguments (garam#3044): the home's settings.json is the base of the Bot's settings
-// file, under the Bot's rules; its skills, agents and commands are the plugin --plugin-dir loads for
-// the run alone; and its CLAUDE.md is in the prompt.
+// That folder is the user's, which the Bot never writes (bot ADR 0099 decision 3).
+//
+// The run reads no settings source (garam#3004), so neither that folder nor the gateway's
+// CLAUDE_CONFIG_DIR is read for a home's config files. On either path they are written in a folder
+// of the Bot's own under the workspace, emptied at each task's start, and reach the harness by the
+// run's arguments (garam#3044, garam#3136): the home's settings.json is the base of the Bot's
+// settings file, under the Bot's rules; its skills, agents and commands are the plugin --plugin-dir
+// loads for the run alone; and its CLAUDE.md is in the prompt.
 //
 // The limits on the harness are process-only (garam#3004): they are the arguments of the one
 // `claude -p` and the environment of that process alone, and the files they name are the Bot's own.

@@ -76,7 +76,7 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	if caps.Labels {
 		spec.Labels = labelsOf(s.cfg.Release, c.bot, c.declared.UID, c.attachment)
 	}
-	ws, _, err := t.place.Provider.Create(ctx, t.name, spec)
+	ws, fresh, err := t.place.Provider.Create(ctx, t.name, spec)
 	if err != nil {
 		return conflictError(ctx, t, spec, providerError(err))
 	}
@@ -87,7 +87,7 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	}
 	// Its plugins are given before it starts, so a workspace started again comes up with its list; one
 	// the place cannot take now is given again by the plugin pass (PLUG-1).
-	if err := s.givePlugins(ctx, t, c.declared); err != nil {
+	if err := s.givePlugins(ctx, t, c.declared, fresh); err != nil {
 		s.cfg.Log.Warn("the workspace's plugins are not given yet", "namespace", c.bot.Namespace, "bot", c.bot.Name,
 			"attachment", c.attachment, "error", err)
 	}

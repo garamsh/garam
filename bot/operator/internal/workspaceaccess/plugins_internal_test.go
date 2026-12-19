@@ -86,6 +86,15 @@ func (m *fakeMvmd) RequestRestart(_ context.Context, name workspace.Name, value 
 	return nil
 }
 
+func (m *fakeMvmd) AdoptRestart(_ context.Context, name workspace.Name, value string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.asked[name] == "" && m.observed[name] == "" {
+		m.asked[name], m.observed[name] = value, value
+	}
+	return nil
+}
+
 // needsRestart has the node agent answer every plugin of the workspace as waiting for a restart.
 func (m *fakeMvmd) needsRestart(name workspace.Name) {
 	m.mu.Lock()
@@ -245,4 +254,21 @@ func TestSyncPlugins_APlaceWithoutPluginsIsGivenNone(t *testing.T) {
 	list, _ := h.mvmd.read(h.name)
 	assert.Nil(t, list)
 	assert.Empty(t, h.bots.written)
+}
+
+func TestGivePlugins_AWorkspaceJustMadeIsNotRestartedForAWordAskedBeforeItExisted(t *testing.T) {
+	h := newPluginHarness(t)
+	asked := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	declared := Declared{UID: h.bots.declared.UID, WorkspaceRestart: asked}
+	target := target{name: h.name, place: Place{Plugins: h.mvmd}}
+
+	require.NoError(t, h.service.givePlugins(context.Background(), target, declared, true))
+	require.NoError(t, h.service.givePlugins(context.Background(), target, declared, false))
+	_, restarts := h.mvmd.read(h.name)
+	assert.Zero(t, restarts, "a new workspace was restarted for an old word")
+
+	declared.WorkspaceRestart = asked.Add(time.Hour)
+	require.NoError(t, h.service.givePlugins(context.Background(), target, declared, false))
+	_, restarts = h.mvmd.read(h.name)
+	assert.Equal(t, 1, restarts, "a later word still restarts it")
 }

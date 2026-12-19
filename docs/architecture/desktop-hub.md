@@ -391,7 +391,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   order. Its folder is
   `$XDG_STATE_HOME/garam/egress` (`bot/api/egresssocket`), mode 0700
   with `keys/` and `sock/`, and the gateway makes its key there the
-  first time (`--create-key`). `Gateway` sets the gateway's whole table
+  first time (`--create-key`). `Process.Keep` starts the gateway again
+  when it exits or fails to start, after a wait that doubles from one
+  second to one minute, and the hub puts the table in each time the
+  gateway answers, since the gateway holds it in memory. `Gateway`
+  sets the gateway's whole table
   on its control socket (`PUT /v1/table`): each bot given and allowed
   an HTTP secret or a model key is a workspace known by its own proxy
   and LLM sockets in `sock/`, each copy a secret of the caller `garam`
@@ -454,7 +458,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   memory and keeps the last limit reached, and has the gateway forget
   each page it kept (`DELETE /v1/records`); a gateway started again
   numbers its records anew under another epoch, so nothing is counted
-  twice. `secret.Service.List` puts each bot's usage on its use of a
+  twice. The ledger is in memory by decision, as the usage is information
+  only: an app started again counts from zero what it reads from the
+  gateway from then on.
+  `secret.Service.List` puts each bot's usage on its use of a
   model key. Nothing of it reaches `hub.db` or a plan limit.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_participants`,

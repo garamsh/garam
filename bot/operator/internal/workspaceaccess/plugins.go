@@ -28,6 +28,8 @@ type PluginHost interface {
 	Plugins(ctx context.Context, name workspace.Name) (sandboxworkspace.Plugins, error)
 	// RequestRestart asks the workspace to restart once for value, keeping its data.
 	RequestRestart(ctx context.Context, name workspace.Name, value string) error
+	// AdoptRestart gives a workspace just made the word as already served, so it does not restart.
+	AdoptRestart(ctx context.Context, name workspace.Name, value string) error
 }
 
 // PluginReport is what the place reads of one Bot's plugins across its workspaces.
@@ -68,7 +70,10 @@ func restartValue(at time.Time) string {
 
 // givePlugins writes the Bot's plugin list to its workspace at t, and its restart's word where someone
 // answerable for it asked for one (PLUG-1, PLUG-3). A place that carries no plugins is given nothing.
-func (s *service) givePlugins(ctx context.Context, t target, declared Declared) error {
+//
+// A workspace just made (fresh) takes the Bot's standing restart word as already served: it holds no
+// state a restart would apply, and a request made before it existed is not one for it.
+func (s *service) givePlugins(ctx context.Context, t target, declared Declared, fresh bool) error {
 	if t.place.Plugins == nil {
 		return nil
 	}
@@ -76,6 +81,9 @@ func (s *service) givePlugins(ctx context.Context, t target, declared Declared) 
 		return err
 	}
 	if value := restartValue(declared.WorkspaceRestart); value != "" {
+		if fresh {
+			return t.place.Plugins.AdoptRestart(ctx, t.name, value)
+		}
 		return t.place.Plugins.RequestRestart(ctx, t.name, value)
 	}
 	return nil
@@ -117,7 +125,7 @@ func (s *service) syncPlugins(ctx context.Context) {
 			}
 			log := s.cfg.Log.With("namespace", o.bot.Namespace, "bot", o.bot.Name, "attachment", o.attachment)
 			t := target{name: ws.Name, provider: provider, place: place}
-			if err := s.givePlugins(ctx, t, found.declared); err != nil {
+			if err := s.givePlugins(ctx, t, found.declared, false); err != nil {
 				log.Warn("the plugin pass cannot give a workspace its plugins", "error", err)
 			}
 			read, err := place.Plugins.Plugins(ctx, ws.Name)

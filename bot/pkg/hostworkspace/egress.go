@@ -262,6 +262,9 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 	if err != nil || port == 0 {
 		return nil, fmt.Errorf("port %q", portText)
 	}
+	// The gateway's list is read before the login hosts: a secret the owner bound for a host is put
+	// in even where the engine's own sign-in list names the host, and a login host the gateway does
+	// not serve is reached directly below.
 	if g := e.rules.gateway; g != nil {
 		serves, err := g.serves(host, uint16(port))
 		if err != nil {

@@ -109,7 +109,8 @@ func (v Version) Ref(repository string) string {
 
 // Options are how a Registry reaches registries.
 type Options struct {
-	// HTTPClient carries the requests; nil is retry's default client.
+	// HTTPClient carries the requests; nil is PublicClient, which reaches public addresses alone. A
+	// Registry with PlainHTTP and no client uses retry's default client, which reaches any address.
 	HTTPClient *http.Client
 	// PlainHTTP reaches registries over http, for a test registry alone.
 	PlainHTTP bool
@@ -129,8 +130,12 @@ type Registry struct {
 // New returns a Registry under o.
 func New(o Options) *Registry {
 	base := o.HTTPClient
-	if base == nil {
+	switch {
+	case base != nil:
+	case o.PlainHTTP:
 		base = retry.DefaultClient
+	default:
+		base = PublicClient()
 	}
 	client := &auth.Client{Client: base, Cache: auth.NewCache()}
 	if o.Credential != nil {

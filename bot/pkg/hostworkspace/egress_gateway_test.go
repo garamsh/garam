@@ -94,6 +94,26 @@ func TestEgressProxy_SendsWhatTheGatewayServesThroughTheBotsSocket(t *testing.T)
 	assert.Empty(t, connects)
 }
 
+func TestEgressProxy_SendsALoginHostTheGatewayServesThroughTheGateway(t *testing.T) {
+	dir := gatewayDir(t)
+	connects := fakeGateway(t, dir, "bot-a", "")
+	require.NoError(t, egresssocket.WriteHosts(dir, "bot-a", []string{"auth.example.com"}))
+	rules := newEgressRules(nil, false)
+	rules.login = []string{"auth.example.com", "api.example.com"}
+	rules.gateway = &gatewayRoute{dir: dir, bot: "bot-a"}
+	e := &egressProxy{rules: rules, log: slog.New(slog.DiscardHandler)}
+
+	conn, err := e.dial(context.Background(), "tcp", "auth.example.com:443")
+	require.NoError(t, err)
+	require.NoError(t, conn.Close())
+	assert.Equal(t, "CONNECT auth.example.com:443", <-connects,
+		"a secret the owner bound for the host is put in whatever the login list says")
+
+	_, err = e.dial(context.Background(), "tcp", "127.0.0.1:443")
+	require.ErrorIs(t, err, errRefused)
+	assert.Empty(t, connects, "a login host the gateway does not serve is tunnelled by the proxy itself")
+}
+
 func TestEgressProxy_ForwardsTheLLMHostToTheBotsLLMSocket(t *testing.T) {
 	dir := gatewayDir(t)
 	fakeGateway(t, dir, "bot-a", "")

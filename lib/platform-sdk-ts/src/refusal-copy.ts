@@ -120,6 +120,8 @@ export function unmappedRefusalCopy(message: string): string {
  * instead.
  */
 const BY_REASON: Record<string, () => string> = {
+  bot_not_connected: () =>
+    "The cluster this bot runs on isn't connected to garam right now. It reconnects by itself; try again in a moment.",
   change_not_applied: () =>
     "Your change is saved but not yet in effect. Wait a moment and check again; don't repeat the request.",
   change_refused: () =>
@@ -134,6 +136,8 @@ const BY_REASON: Record<string, () => string> = {
     "An organization keeps at least one owner. Make another member an owner first, or delete the organization.",
   no_model_route: () =>
     "Register a model route and its key on the cluster first. The bot reaches its model through them, so it isn't made without one.",
+  preview_unconfigured: () =>
+    "This garam doesn't serve previews of a bot's ports. Whoever runs garam sets it up.",
   plugins_unsupported: () =>
     "This bot's cluster doesn't take workspace plugins yet: its definitions are older than interface 1 release 0.15.0, or garam can't tell which they are. Whoever runs the cluster upgrades them.",
 };

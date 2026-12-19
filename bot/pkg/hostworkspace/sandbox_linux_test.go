@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
@@ -445,6 +446,37 @@ func TestSandbox_ReachesNoOtherWorkspacesFolderByPath(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(betaData, "planted")); err == nil {
 		t.Error("alpha planted a file in beta's data")
+	}
+}
+
+// TestSandbox_ReachesNeitherTheGatewaysControlNorItsTokenBroker holds that a workspace whose Bot
+// goes through the PC's egress gateway can connect to neither the gateway's control socket nor the
+// desktop's token broker by their paths: either would let the bot set its own table or ask for any
+// registered bot's app connection token (garam ADR-0346 decision 1).
+func TestSandbox_ReachesNeitherTheGatewaysControlNorItsTokenBroker(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	gateway := outsideTmp(t)
+	if err := os.MkdirAll(egresssocket.Sockets(gateway), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{egresssocket.Control(gateway), egresssocket.TokenBroker(gateway)} {
+		l, err := net.Listen("unix", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = l.Close() })
+	}
+	cfg.EgressGateway = gateway
+	p := newTestProvider(t, cfg)
+	running(t, p, "alpha", v1alpha1.Spec{Labels: map[string]string{labelBotName: "alpha"}})
+	for name, path := range map[string]string{
+		"the control socket": egresssocket.Control(gateway),
+		"the token broker":   egresssocket.TokenBroker(gateway),
+	} {
+		if code, out := run(t, p, "alpha", guestHelperPath, "unix-connect", path); code == 0 {
+			t.Errorf("alpha connects to %s at %s: exit 0, want a refusal; it printed %q", name, path, out)
+		}
 	}
 }
 

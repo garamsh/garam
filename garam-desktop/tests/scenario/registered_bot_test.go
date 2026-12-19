@@ -616,7 +616,7 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndThe
 		bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail,
 		bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
 		bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
-		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder,
+		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder, bottool.ListAppConnections,
 		bottool.FindInCowork, bottool.ReadNode, bottool.CreatePage, bottool.EditNode,
 		bottool.ScheduleMeeting, bottool.AddTodo, bottool.AssignTodo, bottool.FinishTodo,
 		bottool.WriteMeetingNotes, bottool.PostInRoom, bottool.Recall, bottool.ReadMemory,

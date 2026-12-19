@@ -66,8 +66,14 @@ func NewProcess(binary, dir string, log *slog.Logger) *Process {
 	return &Process{binary: binary, dir: dir, log: log}
 }
 
+// TokenBroker is the socket the gateway asks the desktop's token broker
+// on, in the gateway's folder (ADR-0346).
+func (p *Process) TokenBroker() string { return egresssocket.TokenBroker(p.dir) }
+
 // Run makes the gateway's folders, each the owner's and mode 0700,
-// starts the gateway, which makes its key there the first time, and
+// starts the gateway, which makes its key there the first time and asks
+// the desktop's token broker on TokenBroker for an app connection's
+// token, and
 // answers once the gateway answers on its control socket, or fails.
 // The gateway runs until ctx ends; done closes once it has exited.
 func (p *Process) Run(ctx context.Context) (done <-chan struct{}, err error) {
@@ -84,7 +90,7 @@ func (p *Process) Run(ctx context.Context) (done <-chan struct{}, err error) {
 	}
 	control := egresssocket.Control(p.dir)
 	cmd := exec.CommandContext(ctx, p.binary, //nolint:gosec // the app names the program and every argument
-		"--control", control, "--state", p.dir, "--keys", keys, "--create-key")
+		"--control", control, "--state", p.dir, "--keys", keys, "--create-key", "--token-broker", "unix://"+p.TokenBroker())
 	cmd.Stdout = logWriter{log: p.log, stream: "stdout"}
 	cmd.Stderr = logWriter{log: p.log, stream: "stderr"}
 	cmd.WaitDelay = 5 * time.Second

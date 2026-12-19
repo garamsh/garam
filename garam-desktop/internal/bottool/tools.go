@@ -157,11 +157,12 @@ func (s *service) unallowed(ctx context.Context, c Call) (Answer, bool) {
 // those that reach its own chat and mail.
 var messaging = []string{SendChat, SendMail, ListInbox, ReadMail}
 
-// boardTools is the tools over the organization's products and the
-// Store's orders, which only a bot registered with an organization is
-// served: it presents its own credential to the platform, which decides
-// what it may (ADR-0275). A bot of the owner's has none to present.
-var boardTools = slices.Concat(productTools[:], orderTools[:])
+// boardTools is the tools over the organization's products, the
+// Store's orders and its app connections, which only a bot registered
+// with an organization is served: it presents its own credential to the
+// platform, which decides what it may (ADR-0275, ADR-0346). A bot of the
+// owner's has none to present.
+var boardTools = slices.Concat(productTools[:], orderTools[:], appConnectionTools[:])
 
 // isBoardTool says whether name is one of boardTools.
 func isBoardTool(name string) bool {
@@ -286,6 +287,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		value, err = s.listOrders(ctx, c)
 	case ReadOrder:
 		value, err = s.readOrder(ctx, c)
+	case ListAppConnections:
+		value, err = s.listAppConnections(ctx, c)
 	default:
 		if id, tool, ok := connectorTool(c.Name); ok {
 			return s.callConnector(ctx, c, id, tool)

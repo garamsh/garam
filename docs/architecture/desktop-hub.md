@@ -831,11 +831,13 @@ hub decides is how a bot reaches them:
   holds a workspace naming the Sandbox {`garam-desktop`, its workspace
   id, the registration's id} and a `broker` secret for each connection
   whose allow list names the bot or every bot, with the stand-in
-  `{{connection:<name>}}` the bot writes as the header's value. The
-  broker takes the bot from that Sandbox by the registrations alone,
-  asks garam by `issueRegisteredBotConnectionToken` with the bot's
-  credential, answers garam's refusal by its gRPC code, and keeps and
-  logs no token. The hub tool `list_app_connections` answers a
+  `{{connection:<name>}}` the bot writes as the header's value; an
+  organization garam does not answer for keeps what it had bound, and
+  one the owner may not read is bound nothing. The broker takes the
+  bot from that Sandbox by the registrations alone, asks garam by
+  `issueRegisteredBotConnectionToken` with the bot's credential,
+  answers garam's refusal by its gRPC code, and keeps and logs no
+  token. The hub tool `list_app_connections` answers a
   registered bot its connections with their hosts and stand-ins.
 - `internal/botaccess/` is the one rule table for who opens whose chat
   or mailbox: the owner and a personal bot open another bot's, a

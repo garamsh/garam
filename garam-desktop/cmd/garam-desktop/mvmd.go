@@ -11,11 +11,13 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/mvmd"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
+	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 )
 
 // mvmdStart is the gateway's and mvmd's part of the app's start, once
 // the window is up: the egress gateway started as the owner's process
-// (bot ADR 0096), the one admin prompt of a PC never set up and the
+// (bot ADR 0096) with the token broker it asks served beside it
+// (ADR-0346), the one admin prompt of a PC never set up and the
 // gateway brought in step (ADR-0263), then the gateway's records of
 // model usage read for as long as the app runs. It binds nothing to the
 // page.
@@ -24,6 +26,10 @@ type mvmdStart struct {
 	secrets secret.Service
 	// gateway runs the egress gateway until the app ends; nil runs none.
 	gateway *egress.Process
+	// broker answers the gateway's requests for app connection tokens
+	// once it runs (ADR-0346); nil answers none, and the gateway's asks
+	// fail.
+	broker *tokenbroker.Broker
 	// usage reads the gateway's records of model usage once the start
 	// has run, until the app ends.
 	usage *app.LLMUsage
@@ -43,6 +49,13 @@ func (m *mvmdStart) ServiceStartup(ctx context.Context, _ application.ServiceOpt
 			if exited, err = m.gateway.Run(ctx); err != nil {
 				slog.Error("start the egress gateway", "error", err)
 			}
+		}
+		if exited != nil && m.broker != nil {
+			go func() {
+				if err := m.broker.Serve(ctx, m.gateway.TokenBroker()); err != nil {
+					slog.Error("serve the egress gateway's token broker", "error", err)
+				}
+			}()
 		}
 		if exited != nil {
 			defer func() { <-exited }()

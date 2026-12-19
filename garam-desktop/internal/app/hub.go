@@ -45,6 +45,7 @@ import (
 	registeredbotsqlite "github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	secretsqlite "github.com/garamsh/garam/garam-desktop/internal/secret/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 )
 
 // Hub is the hub's services as the app wires them (ADR-0219): the one
@@ -87,6 +88,12 @@ type Hub struct {
 	// owner confirms in the Inbox, once the page's registered bots'
 	// service is given to it (ADR-0335).
 	Applications *Applications
+	// Apps binds each registered bot the app connections its
+	// organization allows it in the egress gateway, and Broker answers
+	// the gateway's requests for their tokens (ADR-0346). Both are nil on
+	// a PC with no gateway or no account.
+	Apps   *tokenbroker.Binder
+	Broker *tokenbroker.Broker
 }
 
 // HubParts is what the hub is given from outside it.
@@ -247,6 +254,16 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		return Hub{}, err
 	}
 	orgHub.offered.automations = automations
+	apps, broker := appsOf(platform2, registered, gateway)
+	toolOptions := []bottool.Option{
+		bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
+		bottool.WithApplications(applicationAsks{
+			messages: messages, organizations: organizations, registered: registeredBots{registered}, souls: soulsOf(parts.Daemon),
+		}),
+	}
+	if apps != nil {
+		toolOptions = append(toolOptions, bottool.WithAppConnections(appConnections{binder: apps}))
+	}
 	board := boardOf(platform2, registered)
 	coworks := bottool.Coworks{Organization: coworkOf(platform2, registered)}
 	if parts.Cowork != nil {
@@ -269,11 +286,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Secrets:       secrets,
 		Mvmd:          host,
 		LLMUsage:      llmUsageOf(gateway, ledger),
+		Apps:          apps,
+		Broker:        broker,
 		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
-			registeredBots{registered}.Registered, bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
-			bottool.WithApplications(applicationAsks{
-				messages: messages, organizations: organizations, registered: registeredBots{registered}, souls: soulsOf(parts.Daemon),
-			}))},
+			registeredBots{registered}.Registered, toolOptions...)},
 			participants, parts.Daemon, parts.Sleep),
 	}, nil
 }

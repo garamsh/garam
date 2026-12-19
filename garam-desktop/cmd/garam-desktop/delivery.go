@@ -13,6 +13,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -29,6 +30,9 @@ type delivery struct {
 	// egress narrows each registered bot's declared hosts by its
 	// organization's decision (bot ADR 0083).
 	egress *app.EgressNarrower
+	// apps binds each registered bot the app connections its
+	// organization allows it (ADR-0346); nil binds none.
+	apps *tokenbroker.Binder
 }
 
 // carrierEvery is how often the carrier asks the organizations.
@@ -43,23 +47,30 @@ func (d *delivery) ServiceStartup(ctx context.Context, _ application.ServiceOpti
 	return nil
 }
 
-// carry reads where each registration stands, carries each registered
-// bot's mail with the bot's own credential and tells the organizations
-// of the opens they have not been told of, until ctx ends. A failure is
+// carry reads where each registration stands, binds each registered
+// bot's app connections, carries each registered bot's mail with the
+// bot's own credential and tells the organizations of the opens they
+// have not been told of, until ctx ends. A failure is
 // logged and the next round tries again: a PC that cannot reach garam.sh
 // keeps its mail waiting.
 func (d *delivery) carry(ctx context.Context) {
 	tick := time.NewTicker(carrierEvery)
 	defer tick.Stop()
+	type step struct {
+		run func(context.Context) error
+		// signedOut is whether a refusal for want of a sign-in is no news:
+		// a PC signed out of garam.sh is refused by these every round. The
+		// trace is told with the bot's own credential, so a refusal of that
+		// is logged.
+		signedOut bool
+	}
+	steps := []step{{d.registered.Sync, true}, {d.egress.Narrow, true}}
+	if d.apps != nil {
+		steps = append(steps, step{d.apps.Bind, true})
+	}
+	steps = append(steps, step{d.registered.Deliver, true}, step{d.registered.Present, true}, step{d.access.Flush, false})
 	for {
-		for _, step := range []struct {
-			run func(context.Context) error
-			// signedOut is whether a refusal for want of a sign-in is no news:
-			// a PC signed out of garam.sh is refused by these every round. The
-			// trace is told with the bot's own credential, so a refusal of that
-			// is logged.
-			signedOut bool
-		}{{d.registered.Sync, true}, {d.egress.Narrow, true}, {d.registered.Deliver, true}, {d.registered.Present, true}, {d.access.Flush, false}} {
+		for _, step := range steps {
 			err := step.run(ctx)
 			if err != nil && ctx.Err() == nil && !(step.signedOut && errorx.IsKind(err, errorx.KindUnauthenticated)) {
 				log.Print(err)

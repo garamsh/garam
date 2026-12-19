@@ -1,7 +1,8 @@
 // Package egresssocket names the files of a PC's egress gateway, sluice run on its own as the
 // person's process by the desktop app (bot ADR 0096 decision 5): its control socket, each bot's
 // proxy and LLM sockets, the list of destinations the desktop routes through a bot's proxy socket,
-// the CA the gateway makes for the bot, and the model keys the bot reaches its model with. The
+// the CA the gateway makes for the bot, the model keys the bot reaches its model with, and the
+// socket the desktop answers the gateway's app connection token requests on (garam ADR-0346). The
 // desktop, which sets the gateway's table, and the daemon, whose host sandbox forwards a bot's
 // traffic to its sockets, both name them here, so they name the same files.
 //
@@ -44,6 +45,10 @@ func Sockets(dir string) string { return filepath.Join(dir, sockDir) }
 
 // Control is the path of the gateway's control socket in dir.
 func Control(dir string) string { return filepath.Join(dir, sockDir, "control") }
+
+// TokenBroker is the path of the socket in dir the desktop serves the gateway's token broker on
+// (garam ADR-0346): no workspace's sandbox binds the folder, so no bot reaches it.
+func TokenBroker(dir string) string { return filepath.Join(dir, sockDir, "token-broker") }
 
 // ID is the gateway's id of bot's workspace: a DNS label of 25 characters, the same for a bot
 // whatever its name holds, so that no name makes a path the gateway refuses.

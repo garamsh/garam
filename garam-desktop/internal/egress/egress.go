@@ -7,11 +7,16 @@
 // its own two sockets (package egresssocket), each value sealed to a
 // key the gateway answers, and reads the gateway's records of model
 // usage. The control socket is the owner's own, so no certificate is
-// held or renewed for it (decision 7).
+// held or renewed for it (decision 7). A registered bot's workspace
+// also names the Sandbox the token broker knows it by and a broker
+// secret for each app connection its organization allows it
+// (ADR-0346).
 package egress
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -34,6 +39,38 @@ import (
 // Caller is the caller every secret of the table names: the gateway runs
 // for garam alone, so one caller names them all.
 const Caller = "garam"
+
+// SandboxNamespace is the namespace of the Sandbox a registered bot's
+// workspace names, which the token broker knows the workspace by: a PC
+// has no Kubernetes, so the name is the desktop's own (ADR-0346
+// decision 2).
+const SandboxNamespace = "garam-desktop"
+
+// App is one app connection an organization allows a registered bot:
+// the gateway asks the token broker for its access token where the bot
+// sends the connection's stand-in to one of its hosts (ADR-0346
+// decision 5).
+type App struct {
+	// Bot is the local bot, and Registration the id of its active
+	// registration on this PC, the uid of its workspace's Sandbox.
+	Bot          string
+	Registration string
+	Organization string
+	Connection   string
+	// Hosts are the provider's hosts, in the gateway's hosts grammar.
+	Hosts []string
+}
+
+// AppStandIn is what a bot writes as the whole value of the header an
+// app connection's token goes in. None holds another: each ends in }}.
+func AppStandIn(connection string) string { return "{{connection:" + connection + "}}" }
+
+// AppSecretName is the gateway's name of the broker secret of an
+// organization's connection, one DNS label for every name either holds.
+func AppSecretName(organization, connection string) string {
+	sum := sha256.Sum256([]byte("app connection\x00" + organization + "\x00" + connection))
+	return "c" + hex.EncodeToString(sum[:20])
+}
 
 var (
 	// ErrNotRunning is a step that needs the gateway while it does not
@@ -74,8 +111,15 @@ type Gateway struct {
 	dir    string
 	client *egressapi.Client
 	// mu holds one table set at a time, so the destination lists the
-	// daemon reads follow the table the gateway took.
+	// daemon reads follow the table the gateway took, and guards what the
+	// table was last made of.
 	mu sync.Mutex
+	// copies are the copies Set was last given, and set whether it was
+	// given any yet: the apps alone never set a table that would forget
+	// the owner's secrets before the hub gives them.
+	copies []secret.Copy
+	set    bool
+	apps   []App
 }
 
 var _ secret.Gateway = (*Gateway)(nil)
@@ -107,6 +151,31 @@ func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 func (g *Gateway) Set(ctx context.Context, copies []secret.Copy) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if err := g.setTable(ctx, copies, g.apps); err != nil {
+		return err
+	}
+	g.copies, g.set = slices.Clone(copies), true
+	return nil
+}
+
+// SetApps gives the gateway every app connection each registered bot is
+// allowed, in place of those it kept, beside the copies Set was last
+// given. Before Set was given any, it only keeps them for Set.
+func (g *Gateway) SetApps(ctx context.Context, apps []App) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.set {
+		if err := g.setTable(ctx, g.copies, apps); err != nil {
+			return err
+		}
+	}
+	g.apps = slices.Clone(apps)
+	return nil
+}
+
+// setTable sets the table of copies and apps and writes the bots'
+// files.
+func (g *Gateway) setTable(ctx context.Context, copies []secret.Copy, apps []App) error {
 	keys, err := g.client.Keys(ctx)
 	if err != nil {
 		return called(err)
@@ -114,7 +183,7 @@ func (g *Gateway) Set(ctx context.Context, copies []secret.Copy) error {
 	if len(keys) == 0 {
 		return ErrNoKey
 	}
-	table, files, err := tableOf(g.dir, keys[0], copies)
+	table, files, err := tableOf(g.dir, keys[0], copies, apps)
 	if err != nil {
 		return err
 	}
@@ -131,13 +200,26 @@ type botFiles struct {
 	models []egresssocket.Model
 }
 
-// tableOf is the table of copies of the gateway in dir, each value
-// sealed to key, and each bot's files, by bot.
-func tableOf(dir string, key egressapi.Key, copies []secret.Copy) (egressapi.Table, map[string]*botFiles, error) {
+// tableOf is the table of copies and apps of the gateway in dir, each
+// value sealed to key, and each bot's files, by bot. An app that would
+// take its workspace past the gateway's bounds on hosts or bindings is
+// left out, so that it never costs the owner's secrets their table.
+func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (egressapi.Table, map[string]*botFiles, error) {
 	table := egressapi.Table{Forbidden: slices.Clone(forbidden), Workspaces: []egressapi.Workspace{}}
 	byBot := map[string]*egressapi.Workspace{}
 	files := map[string]*botFiles{}
 	var bots []string
+	workspace := func(bot string) *egressapi.Workspace {
+		w := byBot[bot]
+		if w == nil {
+			bots = append(bots, bot)
+			w = &egressapi.Workspace{ID: egresssocket.ID(bot), Socket: egresssocket.Proxy(dir, bot),
+				LLMSocket: egresssocket.LLM(dir, bot), Hosts: []string{}}
+			byBot[bot] = w
+			files[bot] = &botFiles{}
+		}
+		return w
+	}
 	for _, c := range copies {
 		for _, site := range c.Binding.Sites {
 			if _, err := egressapi.ParseDestination(site); err != nil {
@@ -149,14 +231,7 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy) (egressapi.Tab
 			return egressapi.Table{}, nil, err
 		}
 		table.Secrets = append(table.Secrets, s)
-		w := byBot[c.Bot]
-		if w == nil {
-			bots = append(bots, c.Bot)
-			w = &egressapi.Workspace{ID: egresssocket.ID(c.Bot), Socket: egresssocket.Proxy(dir, c.Bot),
-				LLMSocket: egresssocket.LLM(dir, c.Bot), Hosts: []string{}}
-			byBot[c.Bot] = w
-			files[c.Bot] = &botFiles{}
-		}
+		w := workspace(c.Bot)
 		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: c.Binding.Placeholder, Secret: s.SecretRef})
 		if c.LLM != nil {
 			// A model key is put in at the LLM listener alone, and its host
@@ -166,11 +241,24 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy) (egressapi.Tab
 			})
 			continue
 		}
-		for _, site := range c.Binding.Sites {
-			if !slices.Contains(w.Hosts, site) {
-				w.Hosts = append(w.Hosts, site)
-			}
+		w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
+	}
+	brokered := map[egressapi.SecretRef]bool{}
+	for _, a := range apps {
+		if !appFits(byBot[a.Bot], a) {
+			continue
 		}
+		ref := egressapi.SecretRef{Caller: Caller, Name: AppSecretName(a.Organization, a.Connection)}
+		if !brokered[ref] {
+			brokered[ref] = true
+			table.Secrets = append(table.Secrets, egressapi.Secret{
+				SecretRef: ref, Hosts: slices.Clone(a.Hosts), Provider: egressapi.ProviderBroker, Connection: a.Connection,
+			})
+		}
+		w := workspace(a.Bot)
+		w.Sandbox = &egressapi.Sandbox{Namespace: SandboxNamespace, Name: w.ID, UID: a.Registration}
+		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: AppStandIn(a.Connection), Secret: ref})
+		w.Hosts = addHosts(w.Hosts, a.Hosts)
 	}
 	for _, bot := range bots {
 		w := byBot[bot]
@@ -178,6 +266,37 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy) (egressapi.Tab
 		files[bot].hosts = slices.Clone(w.Hosts)
 	}
 	return table, files, nil
+}
+
+// addHosts adds each of hosts to have that it lacks.
+func addHosts(have, hosts []string) []string {
+	for _, h := range hosts {
+		if !slices.Contains(have, h) {
+			have = append(have, h)
+		}
+	}
+	return have
+}
+
+// appFits says whether a can be bound in w, nil for a workspace not
+// made yet: its hosts are 1 to MaxHosts destinations the gateway takes,
+// its connection a name it takes, and w stays within MaxHosts and
+// MaxBindings with it.
+func appFits(w *egressapi.Workspace, a App) bool {
+	if len(a.Hosts) == 0 || len(a.Hosts) > egressapi.MaxHosts || a.Connection == "" || a.Registration == "" ||
+		len(a.Connection) > egressapi.MaxConnection || len(AppStandIn(a.Connection)) > egressapi.MaxPlaceholder ||
+		strings.ContainsFunc(a.Connection, func(c rune) bool { return c <= ' ' || c > '~' }) {
+		return false
+	}
+	for _, h := range a.Hosts {
+		if _, err := egressapi.ParseDestination(h); err != nil {
+			return false
+		}
+	}
+	if w == nil {
+		return true
+	}
+	return len(w.Bindings) < egressapi.MaxBindings && len(addHosts(slices.Clone(w.Hosts), a.Hosts)) <= egressapi.MaxHosts
 }
 
 // sealedSecret is c as the gateway's secret: an HTTP secret put in as

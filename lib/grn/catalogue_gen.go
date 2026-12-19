@@ -20,6 +20,7 @@ var generatedTypes = map[string]map[string]TypeInfo{
 		"group":        {Entity: "Iam::Team", Parents: []string{"Iam::Org"}},
 		"user":         {Entity: "Iam::User", Parents: []string{"Iam::OrgMembers", "Iam::Team", "Iam::Project"}},
 	},
+	"mvmd": {},
 }
 
 // generatedActions holds each action a manifest declares with what it
@@ -116,4 +117,14 @@ var generatedActions = []ActionInfo{
 	{Name: "iam:work.give", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:work.read", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:work.update", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
+	{Name: "mvmd:sandbox.exec", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
+	{Name: "mvmd:sandbox.file-read", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
+	{Name: "mvmd:sandbox.file-write", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
+	{Name: "mvmd:sandbox.pause", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
+	{Name: "mvmd:sandbox.port-close", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
+	{Name: "mvmd:sandbox.port-expose", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
+	{Name: "mvmd:sandbox.port-list", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
+	{Name: "mvmd:sandbox.restart", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
+	{Name: "mvmd:sandbox.terminal", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
+	{Name: "mvmd:sandbox.wake", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
 }

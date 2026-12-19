@@ -391,7 +391,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   order. Its folder is
   `$XDG_STATE_HOME/garam/egress` (`bot/api/egresssocket`), mode 0700
   with `keys/` and `sock/`, and the gateway makes its key there the
-  first time (`--create-key`). `Gateway` sets the gateway's whole table
+  first time (`--create-key`). `Process.Keep` starts the gateway again
+  when it exits or fails to start, after a wait that doubles from one
+  second to one minute, and the hub puts the table in each time the
+  gateway answers, since the gateway holds it in memory. `Gateway`
+  sets the gateway's whole table
   on its control socket (`PUT /v1/table`): each bot given and allowed
   an HTTP secret or a model key is a workspace known by its own proxy
   and LLM sockets in `sock/`, each copy a secret of the caller `garam`

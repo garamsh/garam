@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -13,6 +14,10 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 )
+
+// gatewayWait bounds how long the app's start waits for the gateway's
+// first answer before it goes on.
+const gatewayWait = 30 * time.Second
 
 // mvmdStart is the gateway's and mvmd's part of the app's start, once
 // the window is up: the egress gateway started as the owner's process
@@ -43,22 +48,40 @@ func (m *mvmdStart) ServiceStartup(ctx context.Context, _ application.ServiceOpt
 	m.done = make(chan struct{})
 	go func() {
 		defer close(m.done)
-		var exited <-chan struct{}
+		first := make(chan struct{})
+		kept := make(chan struct{})
 		if m.gateway != nil {
-			var err error
-			if exited, err = m.gateway.Run(ctx); err != nil {
-				slog.Error("start the egress gateway", "error", err)
-			}
-		}
-		if exited != nil && m.broker != nil {
 			go func() {
-				if err := m.broker.Serve(ctx, m.gateway.TokenBroker()); err != nil {
-					slog.Error("serve the egress gateway's token broker", "error", err)
-				}
+				defer close(kept)
+				m.gateway.Keep(ctx, func(ctx context.Context, again bool) {
+					if !again {
+						if m.broker != nil {
+							go func() {
+								if err := m.broker.Serve(ctx, m.gateway.TokenBroker()); err != nil {
+									slog.Error("serve the egress gateway's token broker", "error", err)
+								}
+							}()
+						}
+						close(first)
+					}
+					// A gateway holds its table in memory: one started again, or
+					// one that answered after the set-up went on without it, gets
+					// the hub's copies.
+					if err := m.secrets.SyncGateway(ctx); err != nil {
+						slog.Error("bring the egress gateway in step", "error", err)
+					}
+				})
 			}()
-		}
-		if exited != nil {
-			defer func() { <-exited }()
+			select {
+			case <-first:
+			case <-kept:
+			case <-ctx.Done():
+			case <-time.After(gatewayWait):
+				// The set-up goes on without the gateway, which Keep goes on
+				// trying to start; its first answer brings it in step below.
+				slog.Warn("the egress gateway did not answer in time; the set-up goes on without it")
+			}
+			defer func() { <-kept }()
 		}
 		if err := app.StartMvmd(ctx, m.host, m.secrets); err != nil {
 			slog.Error("set mvmd up and bring its egress gateway in step", "error", err)

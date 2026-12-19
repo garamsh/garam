@@ -29,6 +29,15 @@ const LibDir = "../lib/garam"
 // answer on its control socket.
 const startTimeout = 10 * time.Second
 
+// restartAfter is how long Keep waits before it starts a gateway that
+// exited again, doubled for each start in a row that did not last
+// stableAfter, up to restartMax.
+var (
+	restartAfter = time.Second
+	restartMax   = time.Minute
+	stableAfter  = time.Minute
+)
+
 // FindBinary answers the gateway's program: the one the app's package
 // installed, or the one beside the app's own executable, or else the
 // one on PATH.
@@ -122,6 +131,41 @@ func (p *Process) Run(ctx context.Context) (done <-chan struct{}, err error) {
 			return exited, errorOf("start the egress gateway", fmt.Errorf("%w: no answer on %s in %s", ErrNotRunning, control, startTimeout))
 		case <-tick.C:
 		}
+	}
+}
+
+// Keep runs the gateway until ctx ends, and starts it again when it
+// exits or fails to start, so a gateway that died does not leave the
+// bots' secrets and model keys out of reach until the app is started
+// again. The table a gateway holds is in its memory, so up is called
+// each time the gateway answers, with again set after the first, for
+// the caller to put the table in. Keep answers once ctx has ended and
+// the gateway with it.
+func (p *Process) Keep(ctx context.Context, up func(ctx context.Context, again bool)) {
+	wait := restartAfter
+	started := false
+	for ctx.Err() == nil {
+		began := time.Now()
+		done, err := p.Run(ctx)
+		if err != nil {
+			p.log.Error("start the egress gateway", "error", err)
+		}
+		if done != nil {
+			if err == nil {
+				up(ctx, started)
+				started = true
+			}
+			<-done
+		}
+		if time.Since(began) >= stableAfter {
+			wait = restartAfter
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		wait = min(wait*2, restartMax)
 	}
 }
 

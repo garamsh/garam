@@ -2,6 +2,8 @@ package claudeadapter
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -42,6 +44,47 @@ func limitArgs(settingsPath, mcpPath string) []string {
 	}
 }
 
+// homePlugin is the name of the plugin the home's skills, agents and commands are loaded as on the
+// user's login (loginHomeArgs), which their names are given under.
+const homePlugin = "bot-home"
+
+// adapterSettings are the members of a home's settings.json the Bot's settings file does not take
+// from it: the permission rules, which are the Bot's own (garam#3004), and the members that set the
+// harness's environment or credential, which are the adapter's alone (MODEL-1).
+var adapterSettings = []string{"permissions", "env", "apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "forceLoginMethod", "forceLoginOrgUUID"}
+
+// loginHomeArgs makes the home's config files, written in configDir, reach a harness on the user's
+// login, whose own configuration folder is the user's and is never written (bot ADR 0099 decision 3),
+// through the run's own arguments, as the limits do (garam#3004): the home's settings.json is the
+// base of the Bot's settings file, which --settings names; its skills, agents and commands are the
+// plugin --plugin-dir loads for the run alone; and its CLAUDE.md is in the prompt (agenthome's
+// InPrompt).
+func (s *session) loginHomeArgs() ([]string, error) {
+	dir := s.configDir()
+	var base map[string]json.RawMessage
+	raw, err := os.ReadFile(filepath.Join(dir, "settings.json"))
+	switch {
+	case err == nil:
+		if err := json.Unmarshal(raw, &base); err != nil || base == nil {
+			return nil, errors.New("the home's settings.json is not a JSON object")
+		}
+	case !errors.Is(err, fs.ErrNotExist):
+		return nil, err
+	}
+	if err := s.writeSettings(base); err != nil {
+		return nil, err
+	}
+	manifest := filepath.Join(dir, ".claude-plugin", "plugin.json")
+	if err := os.MkdirAll(filepath.Dir(manifest), 0o755); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(manifest, []byte(`{"name": "`+homePlugin+`"}`+"\n"), 0o644); err != nil {
+		return nil, err
+	}
+
+	return []string{"--plugin-dir", dir}, nil
+}
+
 // botSettings is the settings file of one Bot: the rules its harness runs under, and nothing else.
 // The file is the harness's only source of settings — --setting-sources names none, and
 // --restricted ignores the rest — so it carries the whole of the permission rules.
@@ -58,9 +101,10 @@ func (s *session) settingsPath() string {
 }
 
 // writeSettings writes the session's settings file: the allowed built-in tools, one rule per tool
-// server of the session, and the rules that keep the file tools out of the user's Claude folder.
-// It writes the Bot's own file alone (garam#3004).
-func (s *session) writeSettings() error {
+// server of the session, and the rules that keep the file tools out of the user's Claude folder,
+// over base, a home's settings, without the members the adapter keeps (adapterSettings). It writes
+// the Bot's own file alone (garam#3004).
+func (s *session) writeSettings(base map[string]json.RawMessage) error {
 	allow := slices.Clone(allowedTools)
 	for _, name := range slices.Sorted(maps.Keys(s.tools)) {
 		allow = append(allow, "mcp__"+name)
@@ -72,7 +116,19 @@ func (s *session) writeSettings() error {
 		"Edit(~/.claude/**)",
 		"Write(~/.claude/**)",
 	}
-	raw, err := json.MarshalIndent(settings, "", "  ")
+	rules, err := json.Marshal(settings.Permissions)
+	if err != nil {
+		return err
+	}
+	file := maps.Clone(base)
+	if file == nil {
+		file = map[string]json.RawMessage{}
+	}
+	for _, name := range adapterSettings {
+		delete(file, name)
+	}
+	file["permissions"] = rules
+	raw, err := json.MarshalIndent(file, "", "  ")
 	if err != nil {
 		return err
 	}

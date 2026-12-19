@@ -155,7 +155,7 @@ func (s *session) start() (err error) {
 	if err := os.WriteFile(filepath.Join(s.dir, "mcp.json"), raw, 0o600); err != nil {
 		return err
 	}
-	if err := s.writeSettings(); err != nil {
+	if err := s.writeSettings(nil); err != nil {
 		return err
 	}
 
@@ -187,15 +187,25 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	// Under a home each task is a conversation of its own, in the worktree it works in, and a
 	// conversation in another worktree cannot be continued (HOME-2).
 	var home agenthome.Task
+	var homeArgs []string
 	if s.spec.Home != nil {
+		folder := agenthome.ConfigFolder{Dir: s.configDir(), Harness: Harness}
+		if s.spec.Model.UserLogin {
+			folder.InPrompt = []string{"CLAUDE.md"}
+		}
 		var err error
-		home, err = agenthome.Prepare(s.cfg.DefaultDir, agenthome.ConfigFolder{Dir: s.configDir(), Harness: Harness}, s.spec.Home, task.ID)
+		home, err = agenthome.Prepare(s.cfg.DefaultDir, folder, s.spec.Home, task.ID)
 		if err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
 		}
 		resume = false
 		if err := os.MkdirAll(s.homeDir(), 0o700); err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
+		}
+		if s.spec.Model.UserLogin {
+			if homeArgs, err = s.loginHomeArgs(); err != nil {
+				return failed("the home cannot be made ready: " + err.Error())
+			}
 		}
 	}
 	if !resume {
@@ -207,6 +217,7 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 
 	args := []string{"-p", "--output-format", "stream-json", "--verbose"}
 	args = append(args, limitArgs(s.settingsPath(), filepath.Join(s.dir, "mcp.json"))...)
+	args = append(args, homeArgs...)
 	if resume {
 		args = append(args, "--resume", claudeID)
 	} else {
@@ -260,14 +271,15 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	return failed(reason)
 }
 
-// configDir is the harness's configuration folder: the Bot's own where the user's login is used, the
-// home's .claude on the volume where the session carries `home` (ADR 0059 decision 1), and the
-// session's otherwise.
+// configDir is the folder the home's config files are written in. Through the gateway it is the
+// harness's configuration folder: the home's .claude on the volume where the session carries `home`
+// (ADR 0059 decision 1), and the session's otherwise. On the user's login the harness's
+// configuration folder is the user's login folder, which the Bot never writes (bot ADR 0099
+// decision 3), so the folder is the Bot's own beside its settings file, which the harness does not
+// read as configuration: the files reach it by the arguments of the run alone (loginHomeArgs).
 func (s *session) configDir() string {
 	if s.spec.Model.UserLogin {
-		if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
-			return dir
-		}
+		return filepath.Join(s.cfg.DefaultDir, settingsFolder, "home")
 	}
 	if s.spec.Home != nil {
 		return filepath.Join(s.cfg.DefaultDir, ".claude")

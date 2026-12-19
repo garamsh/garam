@@ -76,17 +76,29 @@ func TestGaramBotDaemon_RunsAsThePersonInTheirOwnFolders(t *testing.T) {
 		data, err := io.ReadAll(response.Body)
 		return string(data), err
 	}
-	var place struct {
-		Providers []struct {
-			Name    string `json:"name"`
-			Message string `json:"message"`
-		} `json:"providers"`
-	}
+	// The place names its providers once the daemon has started them, which is after it answers.
+	sandbox := ""
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		body, err := get("/place")
-		if assert.NoError(c, err) {
-			assert.NoError(c, json.Unmarshal([]byte(body), &place))
+		var place struct {
+			Providers []struct {
+				Name    string `json:"name"`
+				Message string `json:"message"`
+			} `json:"providers"`
 		}
+		body, err := get("/place")
+		if !assert.NoError(c, err) || !assert.NoError(c, json.Unmarshal([]byte(body), &place)) {
+			return
+		}
+		sandbox = ""
+		for _, p := range place.Providers {
+			if p.Name == "host-sandbox" {
+				sandbox = "linked"
+				if p.Message != "" {
+					sandbox = p.Message
+				}
+			}
+		}
+		assert.NotEmpty(c, sandbox, "a PC's daemon names the host sandbox, linked or not")
 	}, 20*time.Second, 50*time.Millisecond)
 
 	for path, want := range map[string]os.FileMode{
@@ -99,21 +111,11 @@ func TestGaramBotDaemon_RunsAsThePersonInTheirOwnFolders(t *testing.T) {
 		assert.Equal(t, want, info.Mode().Perm(), path)
 	}
 
-	sandbox := ""
-	for _, p := range place.Providers {
-		if p.Name == "host-sandbox" {
-			sandbox = "linked"
-			if p.Message != "" {
-				sandbox = p.Message
-			}
-		}
-	}
-	require.NotEmpty(t, sandbox, "a PC's daemon names the host sandbox, linked or not")
 	if sandbox != "linked" {
 		t.Skip("this computer cannot run the host sandbox, so no Bot's workspace is made here: " + sandbox)
 	}
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		body, err := get("/objects/Workspace")
+		body, err := get("/workspaces")
 		if assert.NoError(c, err) {
 			assert.True(c, strings.Contains(body, `"ada`), "ada's workspace is made in the host sandbox: %s", body)
 		}

@@ -62,6 +62,29 @@ var Profiles = map[string]Profile{
 	"antigravity": {},
 }
 
+// dataHome is the XDG base folder Profile.Login names an engine's data folder below: the person's
+// $XDG_DATA_HOME, which defaults to it.
+const dataHome = ".local/share"
+
+// HostLogin is where the engine keeps its login folder on the host of the person whose home is home:
+// Login below home, but below $XDG_DATA_HOME where Login is in the data folder and the environment
+// names one, as the engine itself looks there (opencode's ~/.local/share/opencode). A relative
+// XDG_DATA_HOME is ignored, as the XDG Base Directory Specification has it. Empty where Login is.
+// Inside the sandbox the folder is always at Login below the workspace's HOME, which names no
+// XDG_DATA_HOME.
+func (p Profile) HostLogin(home string) string {
+	if p.Login == "" {
+		return ""
+	}
+	if rest, ok := strings.CutPrefix(p.Login, dataHome+"/"); ok {
+		if data := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(data) {
+			return filepath.Join(data, rest)
+		}
+	}
+
+	return filepath.Join(home, p.Login)
+}
+
 // WorkConfig are the entries of a work folder that hold configuration an engine or a tool would run
 // later: the sandbox binds each that exists read-only, so the person's own next run there runs
 // nothing the Bot wrote (bot ADR 0099 decision 3).

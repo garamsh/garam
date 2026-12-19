@@ -56,8 +56,8 @@ func hostImages() map[string]string {
 }
 
 // hostEngines is each other harness's adapter and, where the place runs on the person's own login
-// (--user-login-dir), the engine's login folder in their home that its Profile names, where it
-// exists: a workspace of the engine binds it read-write and renews the login there (ADR 0099). The
+// (--user-login-dir), the engine's login folder on this host that its Profile names, where it
+// exists (Profile.HostLogin: below their home, or below their XDG_DATA_HOME for a data folder): a workspace of the engine binds it read-write and renews the login there (ADR 0099). The
 // daemon runs as the person (ADR 0100), so their home is its own.
 func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
 	home, err := os.UserHomeDir()
@@ -67,9 +67,9 @@ func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
 	engines := map[string]hostworkspace.Engine{}
 	for _, h := range engineHarnesses {
 		e := hostworkspace.Engine{Entrypoint: []string{cfg.sandbox.acpEntrypoint, h}}
-		if login := hostworkspace.Profiles[h].Login; err == nil && login != "" {
-			if info, statErr := os.Stat(filepath.Join(home, login)); statErr == nil && info.IsDir() {
-				e.LoginDir = filepath.Join(home, login)
+		if login := hostworkspace.Profiles[h].HostLogin(home); err == nil && login != "" {
+			if info, statErr := os.Stat(login); statErr == nil && info.IsDir() {
+				e.LoginDir = login
 			}
 		}
 		engines[h] = e

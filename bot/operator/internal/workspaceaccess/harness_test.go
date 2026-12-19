@@ -370,6 +370,7 @@ type harness struct {
 	namespaces *namespaces
 	provider   *provider
 	issuer     *issuer
+	principals *principals
 	log        *syncBuffer
 	server     *httptest.Server
 	service    workspaceaccess.Service
@@ -389,6 +390,9 @@ type options struct {
 	growDisk bool
 	// secretBindings has the place's provider take secret bindings (interface 3 GATE-2).
 	secretBindings bool
+	// principal has the place name whom its workspaces act for, and the service answer it for every
+	// Bot (garam root ADR-0344).
+	principal string
 }
 
 // advance moves the service's clock by d. Proofs are signed by the wall clock, so a test that
@@ -418,6 +422,12 @@ func newHarness(t *testing.T, o options) *harness {
 	if o.noToolIssuer {
 		place.Tools = nil
 	}
+	var principal func(workspaceaccess.Bot) string
+	if o.principal != "" {
+		h.principals = &principals{written: map[workspace.Name]string{}, provider: h.provider}
+		place.Principals = h.principals
+		principal = func(workspaceaccess.Bot) string { return o.principal }
+	}
 	places := map[string]workspaceaccess.Place{podProvider: place}
 	var handler = http.NotFoundHandler()
 	h.server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -429,7 +439,7 @@ func newHarness(t *testing.T, o options) *harness {
 		Release:    workspaceaccess.Release{Namespace: "garam-system", Name: "garam"},
 		Namespaces: []string{watched}, Origins: []string{h.server.URL},
 		Keys: h.api, Pods: h.api, Bots: h.namespaces, LiveBots: h.namespaces,
-		Places: places, PlaceAudiences: o.placeAudiences,
+		Places: places, PlaceAudiences: o.placeAudiences, Principal: principal,
 		Images:   map[string]string{harnessName: image},
 		MaxDials: o.maxDials, BindingFresh: o.bindingFresh, Recheck: 20 * time.Millisecond, DialTimeout: o.dialTimeout,
 		Now: func() time.Time { return time.Now().Add(time.Duration(h.offset.Load())) },

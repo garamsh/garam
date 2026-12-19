@@ -92,7 +92,8 @@ subjects:
 {{- if and .Values.connector.readDefinitions (include "garam-connector.garamOn" .) }}
 ---
 # The connector's read of the declared kinds' definitions, by name, whose release it reports to garam
-# (operator ADR 0115, cluster-connection REP-12): get, nothing listed or written and no other object.
+# (operator ADR 0115, on by default by ADR 0121, cluster-connection REP-12): get, nothing listed or
+# written and no other object.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -115,6 +116,36 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
   name: {{ .Release.Name }}-connector-definitions
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-connector
+    namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- if and .Values.connector.enabled .Values.connector.tokenBroker.senders }}
+---
+# The connector's review of an egress gateway's ServiceAccount token, which admits the gateway to the
+# app connection token broker (garam root ADR-0344). It reviews tokens alone.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-connector-token-review
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [authentication.k8s.io]
+    resources: [tokenreviews]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-connector-token-review
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-connector-token-review
 subjects:
   - kind: ServiceAccount
     name: {{ .Release.Name }}-connector

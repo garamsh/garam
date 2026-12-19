@@ -624,12 +624,19 @@ function NodeScreen({
       setEditing(body);
       return;
     }
+    // Opening writes nothing: through write, its success would count as
+    // a change and draw this screen anew, dropping the editor just opened.
+    // A failure still shows as write shows it.
     setSaving(true);
-    write(cowork.live(id))
-      .then((editor) => {
-        setLive(editor);
-        setEditing(editor.text());
-      })
+    cowork
+      .live(id)
+      .then(
+        (editor) => {
+          setLive(editor);
+          setEditing(editor.text());
+        },
+        (error: unknown) => write(Promise.reject(error)),
+      )
       .catch(() => undefined)
       .finally(() => setSaving(false));
   };

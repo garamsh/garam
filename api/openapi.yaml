@@ -4542,6 +4542,148 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports:
+    get:
+      operationId: listBotWorkspacePorts
+      tags: [bot]
+      summary: List the guest ports open for preview in a bot's workspace. Requires `iam:bot.read` on the bot.
+      description: >-
+        The ports of the workspace that its node passes requests to, as
+        the node answers them through the live channel of the cluster
+        the bot is placed on (root ADR-0338, ADR-0343), lowest first,
+        each with its preview address where this garam serves previews.
+        The list answers whole. A bot of another organization and one
+        that does not exist are both 404, as is a workspace its cluster
+        did not make. A bot whose cluster holds no live channel now is
+        503 `bot_not_connected`. Authorized as `iam:bot.read` on the
+        bot.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/botDeclaration'
+        - $ref: '#/components/parameters/botWorkspace'
+      responses:
+        '200':
+          description: The workspace's open ports.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotWorkspacePorts'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port}:
+    put:
+      operationId: openBotWorkspacePort
+      tags: [bot]
+      summary: Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.
+      description: >-
+        Asks the workspace's node to pass requests to the guest port
+        (mvmd's port expose), through the live channel of the cluster
+        the bot is placed on. Opening a port already open answers the
+        same. The port is reached only through its preview address and
+        only by a person who may read the bot (ADR-0343): nothing opens
+        it to the public. A bot of another organization and one that
+        does not exist are both 404, as is a workspace its cluster did
+        not make; a bot whose cluster holds no live channel now is 503
+        `bot_not_connected`. Authorized as `iam:bot.configure` on the
+        bot, which the owner and administrator roles hold.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/botDeclaration'
+        - $ref: '#/components/parameters/botWorkspace'
+        - $ref: '#/components/parameters/guestPort'
+      responses:
+        '200':
+          description: The port, open.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotWorkspacePort'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: closeBotWorkspacePort
+      tags: [bot]
+      summary: Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.
+      description: >-
+        Asks the workspace's node to stop passing requests to the guest
+        port (mvmd's port close), through the live channel of the
+        cluster the bot is placed on. Closing a port that is not open
+        answers the same. Its preview address answers 404 from then on.
+        Refusals are those of `openBotWorkspacePort`. Authorized as
+        `iam:bot.configure` on the bot.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/botDeclaration'
+        - $ref: '#/components/parameters/botWorkspace'
+        - $ref: '#/components/parameters/guestPort'
+      responses:
+        '204':
+          description: The port is closed.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port}/preview:
+    post:
+      operationId: openBotWorkspacePortPreview
+      tags: [bot]
+      summary: Answer an address that opens a guest port's preview in the browser. Requires `iam:bot.read` on the bot.
+      description: >-
+        Answers the port's preview address with a code that the preview
+        host takes once, within a minute, to start the caller's own
+        preview session there (ADR-0343). The session is the preview
+        host's alone: garam's session cookie never reaches it, and
+        neither cookie nor `Authorization` reaches the workspace. It
+        lasts an hour, and its requests are refused within a minute
+        of the caller no longer being allowed to read the bot. Opening the address with no
+        session answers 401 there. Where this garam serves no preview,
+        409 `preview_unconfigured`. The other refusals are those of
+        `listBotWorkspacePorts`, and a port the workspace has not open
+        is 404. Authorized as `iam:bot.read` on the bot.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/botDeclaration'
+        - $ref: '#/components/parameters/botWorkspace'
+        - $ref: '#/components/parameters/guestPort'
+      responses:
+        '200':
+          description: The address to open.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotWorkspacePortPreview'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bots/{bot}/permission-checks:
     post:
       operationId: checkBotPermissions
@@ -9497,6 +9639,25 @@ components:
       x-go-name: BotDeclaration
       schema:
         type: string
+    botWorkspace:
+      name: workspace
+      in: path
+      required: true
+      description: The name of one of the bot's workspace attachments (interface 1's `spec.workspaces[].name`).
+      x-go-name: BotWorkspace
+      schema:
+        type: string
+        pattern: '^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$'
+    guestPort:
+      name: port
+      in: path
+      required: true
+      description: A guest port of the workspace.
+      x-go-name: GuestPort
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 65535
     availabilityAfter:
       name: after
       in: query
@@ -12669,6 +12830,46 @@ components:
           description: >-
             The cluster's policy as the connector read it, display data.
             Absent where the access is `none` or the cluster holds none.
+    BotWorkspacePorts:
+      type: object
+      description: The guest ports open for preview in a bot's workspace, lowest first.
+      required: [ports]
+      properties:
+        ports:
+          type: array
+          items:
+            $ref: '#/components/schemas/BotWorkspacePort'
+    BotWorkspacePort:
+      type: object
+      description: A guest port open for preview (ADR-0343).
+      required: [port]
+      properties:
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        url:
+          type: string
+          format: uri
+          description: >-
+            The port's preview address,
+            `https://{port}-{sandbox}.preview.<host>/`, where `{sandbox}`
+            is the workspace's Sandbox UID without its hyphens. Absent
+            where this garam serves no preview, or where the workspace's
+            cluster did not name its Sandbox. Opening it needs a preview
+            session, which `openBotWorkspacePortPreview` starts.
+    BotWorkspacePortPreview:
+      type: object
+      description: An address that opens a guest port's preview and starts the caller's preview session there.
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: >-
+            The port's preview address with a one-time code, good for a
+            minute. A client opens it in the browser and keeps it
+            nowhere.
     BotPlugins:
       type: object
       description: A bot's workspace plugins and their state (garam-bot ADR 0098).
@@ -13325,6 +13526,13 @@ components:
             that refuses writing a bot's plugins or a restart of its
             workspaces where its place is not known to carry interface 1
             release 0.15.0 (`BotPlugins.pluginsSupported`).
+            `bot_not_connected`, on the 503 that answers a call on a
+            bot's workspace (its ports and their preview) where the
+            cluster the bot is placed on holds no live channel now
+            (root ADR-0338): the cluster opens one again by itself, so
+            a client may try again later. `preview_unconfigured`, on
+            the 409 that refuses a preview where this garam serves
+            none.
             Role links: `change_not_applied`, on the 503 that answers a
             request which changed what the policy service decides from
             (an organization, its membership, a group or project and

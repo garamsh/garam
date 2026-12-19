@@ -2698,6 +2698,25 @@ type BotUsage struct {
 // BotUsageNoticesKind defines model for BotUsage.Notices.Kind.
 type BotUsageNoticesKind string
 
+// BotWorkspacePort A guest port open for preview (ADR-0343).
+type BotWorkspacePort struct {
+	Port int `json:"port"`
+
+	// Url The port's preview address, `https://{port}-{sandbox}.preview.<host>/`, where `{sandbox}` is the workspace's Sandbox UID without its hyphens. Absent where this garam serves no preview, or where the workspace's cluster did not name its Sandbox. Opening it needs a preview session, which `openBotWorkspacePortPreview` starts.
+	Url *string `json:"url,omitempty"`
+}
+
+// BotWorkspacePortPreview An address that opens a guest port's preview and starts the caller's preview session there.
+type BotWorkspacePortPreview struct {
+	// Url The port's preview address with a one-time code, good for a minute. A client opens it in the browser and keeps it nowhere.
+	Url string `json:"url"`
+}
+
+// BotWorkspacePorts The guest ports open for preview in a bot's workspace, lowest first.
+type BotWorkspacePorts struct {
+	Ports []BotWorkspacePort `json:"ports"`
+}
+
 // ChangeEvent defines model for ChangeEvent.
 type ChangeEvent struct {
 	Change     ChangeEventChange `json:"change"`
@@ -3743,7 +3762,7 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -5741,6 +5760,9 @@ type BotSlug = string
 // BotDeclaration defines model for botDeclaration.
 type BotDeclaration = string
 
+// BotWorkspace defines model for botWorkspace.
+type BotWorkspace = string
+
 // ChatUpTo defines model for chatUpTo.
 type ChatUpTo = string
 
@@ -5773,6 +5795,9 @@ type FileName = string
 
 // GroupSlug defines model for group.
 type GroupSlug = string
+
+// GuestPort defines model for guestPort.
+type GuestPort = int
 
 // IamPolicyId defines model for iamPolicy.
 type IamPolicyId = string
@@ -7547,6 +7572,34 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/watch (the `WatchBot` operationId).
 	WatchBot(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotWorkspacePorts List the guest ports open for preview in a bot's workspace. Requires `iam:bot.read` on the bot.
+	//
+	// The ports of the workspace that its node passes requests to, as the node answers them through the live channel of the cluster the bot is placed on (root ADR-0338, ADR-0343), lowest first, each with its preview address where this garam serves previews. The list answers whole. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make. A bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.read` on the bot.
+	//
+	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports (the `ListBotWorkspacePorts` operationId).
+	ListBotWorkspacePorts(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CloseBotWorkspacePort Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.
+	//
+	// Asks the workspace's node to stop passing requests to the guest port (mvmd's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port} (the `CloseBotWorkspacePort` operationId).
+	CloseBotWorkspacePort(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OpenBotWorkspacePort Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.
+	//
+	// Asks the workspace's node to pass requests to the guest port (mvmd's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port} (the `OpenBotWorkspacePort` operationId).
+	OpenBotWorkspacePort(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OpenBotWorkspacePortPreview Answer an address that opens a guest port's preview in the browser. Requires `iam:bot.read` on the bot.
+	//
+	// Answers the port's preview address with a code that the preview host takes once, within a minute, to start the caller's own preview session there (ADR-0343). The session is the preview host's alone: garam's session cookie never reaches it, and neither cookie nor `Authorization` reaches the workspace. It lasts an hour, and its requests are refused within a minute of the caller no longer being allowed to read the bot. Opening the address with no session answers 401 there. Where this garam serves no preview, 409 `preview_unconfigured`. The other refusals are those of `listBotWorkspacePorts`, and a port the workspace has not open is 404. Authorized as `iam:bot.read` on the bot.
+	//
+	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port}/preview (the `OpenBotWorkspacePortPreview` operationId).
+	OpenBotWorkspacePortPreview(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListChangeEvents List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
 	//
@@ -11557,6 +11610,74 @@ func (c *Client) StartBotWorkspace(ctx context.Context, org Org, botDeclaration 
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/watch (the `WatchBot` operationId).
 func (c *Client) WatchBot(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewWatchBotRequest(c.Server, org, botSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotWorkspacePorts List the guest ports open for preview in a bot's workspace. Requires `iam:bot.read` on the bot.
+//
+// The ports of the workspace that its node passes requests to, as the node answers them through the live channel of the cluster the bot is placed on (root ADR-0338, ADR-0343), lowest first, each with its preview address where this garam serves previews. The list answers whole. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make. A bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.read` on the bot.
+//
+// Corresponds with GET /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports (the `ListBotWorkspacePorts` operationId).
+func (c *Client) ListBotWorkspacePorts(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotWorkspacePortsRequest(c.Server, org, botDeclaration, botWorkspace)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CloseBotWorkspacePort Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.
+//
+// Asks the workspace's node to stop passing requests to the guest port (mvmd's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
+//
+// Corresponds with DELETE /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port} (the `CloseBotWorkspacePort` operationId).
+func (c *Client) CloseBotWorkspacePort(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCloseBotWorkspacePortRequest(c.Server, org, botDeclaration, botWorkspace, guestPort)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OpenBotWorkspacePort Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.
+//
+// Asks the workspace's node to pass requests to the guest port (mvmd's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port} (the `OpenBotWorkspacePort` operationId).
+func (c *Client) OpenBotWorkspacePort(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOpenBotWorkspacePortRequest(c.Server, org, botDeclaration, botWorkspace, guestPort)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OpenBotWorkspacePortPreview Answer an address that opens a guest port's preview in the browser. Requires `iam:bot.read` on the bot.
+//
+// Answers the port's preview address with a code that the preview host takes once, within a minute, to start the caller's own preview session there (ADR-0343). The session is the preview host's alone: garam's session cookie never reaches it, and neither cookie nor `Authorization` reaches the workspace. It lasts an hour, and its requests are refused within a minute of the caller no longer being allowed to read the bot. Opening the address with no session answers 401 there. Where this garam serves no preview, 409 `preview_unconfigured`. The other refusals are those of `listBotWorkspacePorts`, and a port the workspace has not open is 404. Authorized as `iam:bot.read` on the bot.
+//
+// Corresponds with POST /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port}/preview (the `OpenBotWorkspacePortPreview` operationId).
+func (c *Client) OpenBotWorkspacePortPreview(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOpenBotWorkspacePortPreviewRequest(c.Server, org, botDeclaration, botWorkspace, guestPort)
 	if err != nil {
 		return nil, err
 	}
@@ -19897,6 +20018,219 @@ func NewWatchBotRequest(server string, org Org, botSlug BotSlug) (*http.Request,
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBotWorkspacePortsRequest constructs an http.Request for the ListBotWorkspacePorts method
+func NewListBotWorkspacePortsRequest(server string, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botDeclaration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "workspace", botWorkspace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/workspaces/" + pathParam2 + "/ports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCloseBotWorkspacePortRequest constructs an http.Request for the CloseBotWorkspacePort method
+func NewCloseBotWorkspacePortRequest(server string, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botDeclaration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "workspace", botWorkspace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam3 string
+
+	pathParam3, err = runtime.StyleParamWithOptions("simple", false, "port", guestPort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/workspaces/" + pathParam2 + "/ports/" + pathParam3
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewOpenBotWorkspacePortRequest constructs an http.Request for the OpenBotWorkspacePort method
+func NewOpenBotWorkspacePortRequest(server string, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botDeclaration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "workspace", botWorkspace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam3 string
+
+	pathParam3, err = runtime.StyleParamWithOptions("simple", false, "port", guestPort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/workspaces/" + pathParam2 + "/ports/" + pathParam3
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewOpenBotWorkspacePortPreviewRequest constructs an http.Request for the OpenBotWorkspacePortPreview method
+func NewOpenBotWorkspacePortPreviewRequest(server string, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botDeclaration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "workspace", botWorkspace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam3 string
+
+	pathParam3, err = runtime.StyleParamWithOptions("simple", false, "port", guestPort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/workspaces/" + pathParam2 + "/ports/" + pathParam3 + "/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -31393,6 +31727,42 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/watch (the `WatchBot` operationId).
 	WatchBotWithResponse(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*WatchBotResponse, error)
 
+	// ListBotWorkspacePortsWithResponse List the guest ports open for preview in a bot's workspace. Requires `iam:bot.read` on the bot.
+	//
+	// The ports of the workspace that its node passes requests to, as the node answers them through the live channel of the cluster the bot is placed on (root ADR-0338, ADR-0343), lowest first, each with its preview address where this garam serves previews. The list answers whole. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make. A bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.read` on the bot.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports (the `ListBotWorkspacePorts` operationId).
+	ListBotWorkspacePortsWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, reqEditors ...RequestEditorFn) (*ListBotWorkspacePortsResponse, error)
+
+	// CloseBotWorkspacePortWithResponse Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.
+	//
+	// Asks the workspace's node to stop passing requests to the guest port (mvmd's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port} (the `CloseBotWorkspacePort` operationId).
+	CloseBotWorkspacePortWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*CloseBotWorkspacePortResponse, error)
+
+	// OpenBotWorkspacePortWithResponse Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.
+	//
+	// Asks the workspace's node to pass requests to the guest port (mvmd's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port} (the `OpenBotWorkspacePort` operationId).
+	OpenBotWorkspacePortWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*OpenBotWorkspacePortResponse, error)
+
+	// OpenBotWorkspacePortPreviewWithResponse Answer an address that opens a guest port's preview in the browser. Requires `iam:bot.read` on the bot.
+	//
+	// Answers the port's preview address with a code that the preview host takes once, within a minute, to start the caller's own preview session there (ADR-0343). The session is the preview host's alone: garam's session cookie never reaches it, and neither cookie nor `Authorization` reaches the workspace. It lasts an hour, and its requests are refused within a minute of the caller no longer being allowed to read the bot. Opening the address with no session answers 401 there. Where this garam serves no preview, 409 `preview_unconfigured`. The other refusals are those of `listBotWorkspacePorts`, and a port the workspace has not open is 404. Authorized as `iam:bot.read` on the bot.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port}/preview (the `OpenBotWorkspacePortPreview` operationId).
+	OpenBotWorkspacePortPreviewWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*OpenBotWorkspacePortPreviewResponse, error)
+
 	// ListChangeEventsWithResponse List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
 	//
 	// Answers the organization's creation and each member added, removed or given another role, newest first, at most 100 to a page (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
@@ -38281,6 +38651,303 @@ func (r WatchBotResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r WatchBotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBotWorkspacePortsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotWorkspacePorts
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotWorkspacePortsResponse) GetJSON200() *BotWorkspacePorts {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListBotWorkspacePortsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListBotWorkspacePortsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListBotWorkspacePortsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListBotWorkspacePortsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotWorkspacePortsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotWorkspacePortsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotWorkspacePortsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotWorkspacePortsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CloseBotWorkspacePortResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CloseBotWorkspacePortResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CloseBotWorkspacePortResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CloseBotWorkspacePortResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CloseBotWorkspacePortResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CloseBotWorkspacePortResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CloseBotWorkspacePortResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CloseBotWorkspacePortResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CloseBotWorkspacePortResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CloseBotWorkspacePortResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type OpenBotWorkspacePortResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotWorkspacePort
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r OpenBotWorkspacePortResponse) GetJSON200() *BotWorkspacePort {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r OpenBotWorkspacePortResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r OpenBotWorkspacePortResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r OpenBotWorkspacePortResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r OpenBotWorkspacePortResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r OpenBotWorkspacePortResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r OpenBotWorkspacePortResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r OpenBotWorkspacePortResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OpenBotWorkspacePortResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r OpenBotWorkspacePortResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type OpenBotWorkspacePortPreviewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotWorkspacePortPreview
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r OpenBotWorkspacePortPreviewResponse) GetJSON200() *BotWorkspacePortPreview {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r OpenBotWorkspacePortPreviewResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r OpenBotWorkspacePortPreviewResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r OpenBotWorkspacePortPreviewResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r OpenBotWorkspacePortPreviewResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r OpenBotWorkspacePortPreviewResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r OpenBotWorkspacePortPreviewResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r OpenBotWorkspacePortPreviewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r OpenBotWorkspacePortPreviewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OpenBotWorkspacePortPreviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r OpenBotWorkspacePortPreviewResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -55019,6 +55686,66 @@ func (c *ClientWithResponses) WatchBotWithResponse(ctx context.Context, org Org,
 	return ParseWatchBotResponse(rsp)
 }
 
+// ListBotWorkspacePortsWithResponse List the guest ports open for preview in a bot's workspace. Requires `iam:bot.read` on the bot.
+//
+// The ports of the workspace that its node passes requests to, as the node answers them through the live channel of the cluster the bot is placed on (root ADR-0338, ADR-0343), lowest first, each with its preview address where this garam serves previews. The list answers whole. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make. A bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.read` on the bot.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports (the `ListBotWorkspacePorts` operationId).
+func (c *ClientWithResponses) ListBotWorkspacePortsWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, reqEditors ...RequestEditorFn) (*ListBotWorkspacePortsResponse, error) {
+	rsp, err := c.ListBotWorkspacePorts(ctx, org, botDeclaration, botWorkspace, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotWorkspacePortsResponse(rsp)
+}
+
+// CloseBotWorkspacePortWithResponse Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.
+//
+// Asks the workspace's node to stop passing requests to the guest port (mvmd's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port} (the `CloseBotWorkspacePort` operationId).
+func (c *ClientWithResponses) CloseBotWorkspacePortWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*CloseBotWorkspacePortResponse, error) {
+	rsp, err := c.CloseBotWorkspacePort(ctx, org, botDeclaration, botWorkspace, guestPort, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCloseBotWorkspacePortResponse(rsp)
+}
+
+// OpenBotWorkspacePortWithResponse Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.
+//
+// Asks the workspace's node to pass requests to the guest port (mvmd's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port} (the `OpenBotWorkspacePort` operationId).
+func (c *ClientWithResponses) OpenBotWorkspacePortWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*OpenBotWorkspacePortResponse, error) {
+	rsp, err := c.OpenBotWorkspacePort(ctx, org, botDeclaration, botWorkspace, guestPort, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOpenBotWorkspacePortResponse(rsp)
+}
+
+// OpenBotWorkspacePortPreviewWithResponse Answer an address that opens a guest port's preview in the browser. Requires `iam:bot.read` on the bot.
+//
+// Answers the port's preview address with a code that the preview host takes once, within a minute, to start the caller's own preview session there (ADR-0343). The session is the preview host's alone: garam's session cookie never reaches it, and neither cookie nor `Authorization` reaches the workspace. It lasts an hour, and its requests are refused within a minute of the caller no longer being allowed to read the bot. Opening the address with no session answers 401 there. Where this garam serves no preview, 409 `preview_unconfigured`. The other refusals are those of `listBotWorkspacePorts`, and a port the workspace has not open is 404. Authorized as `iam:bot.read` on the bot.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port}/preview (the `OpenBotWorkspacePortPreview` operationId).
+func (c *ClientWithResponses) OpenBotWorkspacePortPreviewWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*OpenBotWorkspacePortPreviewResponse, error) {
+	rsp, err := c.OpenBotWorkspacePortPreview(ctx, org, botDeclaration, botWorkspace, guestPort, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOpenBotWorkspacePortPreviewResponse(rsp)
+}
+
 // ListChangeEventsWithResponse List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
 //
 // Answers the organization's creation and each member added, removed or given another role, newest first, at most 100 to a page (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
@@ -62746,6 +63473,246 @@ func ParseWatchBotResponse(rsp *http.Response) (*WatchBotResponse, error) {
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBotWorkspacePortsResponse parses an HTTP response from a ListBotWorkspacePortsWithResponse call
+func ParseListBotWorkspacePortsResponse(rsp *http.Response) (*ListBotWorkspacePortsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotWorkspacePortsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotWorkspacePorts
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCloseBotWorkspacePortResponse parses an HTTP response from a CloseBotWorkspacePortWithResponse call
+func ParseCloseBotWorkspacePortResponse(rsp *http.Response) (*CloseBotWorkspacePortResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CloseBotWorkspacePortResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseOpenBotWorkspacePortResponse parses an HTTP response from a OpenBotWorkspacePortWithResponse call
+func ParseOpenBotWorkspacePortResponse(rsp *http.Response) (*OpenBotWorkspacePortResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OpenBotWorkspacePortResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotWorkspacePort
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseOpenBotWorkspacePortPreviewResponse parses an HTTP response from a OpenBotWorkspacePortPreviewWithResponse call
+func ParseOpenBotWorkspacePortPreviewResponse(rsp *http.Response) (*OpenBotWorkspacePortPreviewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OpenBotWorkspacePortPreviewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotWorkspacePortPreview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 

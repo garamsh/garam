@@ -328,6 +328,21 @@ garam-server's `clusters.md`.
   stay declarations. The server's end is `Accept` in that package;
   garam-server serves the route. The browser API's routes for the
   calls are their own work.
+- **A guest port is previewed at its own subdomain**
+  ([ADR-0343](./adr/0343-a-bot-workspaces-guest-port-is-previewed-at-its-own-subdomain-by-a-member-who-may-read-the-bot-under-a-session-of-that-subdomain-alone.md)),
+  `https://{port}-{sandbox}.preview.<host>/`, `<host>` the deployment's
+  setting, without which there is no preview. A person opens and closes
+  a port on the bot's page (`openBotWorkspacePort`,
+  `closeBotWorkspacePort`, `iam:bot.configure`) and lists them with
+  their addresses (`listBotWorkspacePorts`, `iam:bot.read`); each is the
+  node API's call on the live channel. The preview host answers only in
+  a session of that subdomain, started by a one-time code
+  `openBotWorkspacePortPreview` answers to a person allowed
+  `iam:bot.read`, and asks again at least each minute; nothing opens a
+  port publicly. Neither garam's cookie nor an `Authorization` header
+  reaches the workspace. A preview's WebSocket is v1alpha2's socket
+  call (CH-13), and the connector names the Sandbox on every answer
+  (CH-14), from which garam builds the address and checks the answer.
 - **An organization's app connections are garam-server's**
   ([ADR-0342](./adr/0342-garam-server-keeps-an-organizations-app-connection-tokens-sealed-and-renews-them-in-one-place-and-a-gateway-gets-only-a-short-access-token-for-an-allowed-bot.md)),
   `api/openapi.yaml` tag `connection`. An app the organization signs in
@@ -341,7 +356,22 @@ garam-server's `clusters.md`.
   its placement records, never from the request's `principal`. No
   model or other API key is kept there (ADR-0307 keeps those on the
   cluster), and no refresh token or organization secret reaches a PC.
-  The issuing call waits on sluice's `tokenapi` tag (#3120).
+- **A cluster's connector is its gateway's token broker**
+  ([ADR-0344](./adr/0344-a-clusters-connector-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-by-interface-4-not-the-live-channel.md),
+  amending ADR-0342 decision 7). It serves sluice's
+  `TokenBroker/IssueToken` to the egress gateways it admits by a
+  TokenReview, names the Bot from a Sandbox it made, and asks garam once
+  per request by interface 4's connection token call,
+  `bot/api/cluster-connection/v1alpha1/README.md` CTOK-1 to CTOK-6
+  (release 0.15.0), outbound under its record's token, not over the
+  live channel. garam answers only for a Bot placed on the record by a
+  live declaration whose principal is that Bot's GRN and whom the
+  connection allows, and records each issue and refusal with no token.
+  The connector writes the bot's GRN as each of its Sandboxes'
+  `mvmd.garam.sh/principal`, so mvmd binds broker secrets for garam's
+  bots alone. The connector's side is
+  `bot/operator/docs/architecture/connector.md`; garam-server's answer
+  is its `clusters.md`. A PC's daemon broker is #2991.
 - **garam has no connector of a PC.** A PC is not a place garam
   places an organization's bots on: an organization's bots run on its
   cluster, and a personal bot on its owner's PC, declared there by the

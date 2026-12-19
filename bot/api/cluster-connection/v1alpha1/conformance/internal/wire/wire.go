@@ -34,6 +34,8 @@ const (
 	KeysPath          = Prefix + "/clusters/self/keys"
 	DeclarationsPath  = Prefix + "/clusters/self/declarations"
 	ReportsPath       = Prefix + "/clusters/self/reports"
+	// ConnectionTokenPath is CTOK-1's route.
+	ConnectionTokenPath = Prefix + "/connections/token"
 )
 
 // The environment a server suite run is given.
@@ -187,6 +189,17 @@ func (s *Target) SetTrustPolicy(t *testing.T, cluster string, policy map[string]
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(file, encoded, 0o600))
 	s.Fix(t, "trust-policy", cluster, file)
+}
+
+// KeepConnection has the organization of cluster keep the app connection connection describes, a
+// ConnectionFile of the fixture's connection subcommand.
+func (s *Target) KeepConnection(t *testing.T, cluster string, connection map[string]any) {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "connection.json")
+	encoded, err := json.Marshal(connection)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(file, encoded, 0o600))
+	s.Fix(t, "connection", cluster, file)
 }
 
 // MustDeclare places object and requires the fixture to take it.

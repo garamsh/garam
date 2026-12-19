@@ -1224,6 +1224,54 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listBotWorkspacePorts", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports",
+		Words: []string{"bots", "workspaces", "ports"}, Verb: "list", Short: "List the guest ports open for preview in a bot's workspace. Requires `iam:bot.read` on the bot.",
+		Args: []string{"bot", "workspace"}, FromOrg: true,
+		Columns: []string{"port", "url"},
+		Rows:    "ports",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotWorkspacePortsRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "openBotWorkspacePort", Method: "PUT", Path: "/v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port}",
+		Words: []string{"bots", "workspaces", "ports"}, Verb: "open", Short: "Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.",
+		Args: []string{"bot", "workspace", "port"}, FromOrg: true,
+		Columns: []string{"port", "url"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			p3, err := strconv.Atoi(path[3])
+			if err != nil {
+				return nil, err
+			}
+			return sdk.NewOpenBotWorkspacePortRequest(server, path[0], path[1], path[2], p3)
+		},
+	},
+	{
+		ID: "closeBotWorkspacePort", Method: "DELETE", Path: "/v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port}",
+		Words: []string{"bots", "workspaces", "ports"}, Verb: "close", Short: "Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.",
+		Args: []string{"bot", "workspace", "port"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			p3, err := strconv.Atoi(path[3])
+			if err != nil {
+				return nil, err
+			}
+			return sdk.NewCloseBotWorkspacePortRequest(server, path[0], path[1], path[2], p3)
+		},
+	},
+	{
+		ID: "openBotWorkspacePortPreview", Method: "POST", Path: "/v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port}/preview",
+		Words: []string{"bots", "workspaces", "ports", "preview"}, Verb: "open", Short: "Answer an address that opens a guest port's preview in the browser. Requires `iam:bot.read` on the bot.",
+		Args: []string{"bot", "workspace", "port"}, FromOrg: true,
+		Columns: []string{"url"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			p3, err := strconv.Atoi(path[3])
+			if err != nil {
+				return nil, err
+			}
+			return sdk.NewOpenBotWorkspacePortPreviewRequest(server, path[0], path[1], path[2], p3)
+		},
+	},
+	{
 		ID: "checkBotPermissions", Method: "POST", Path: "/v1/orgs/{org}/bots/{bot}/permission-checks",
 		Words: []string{"bots", "permission-checks"}, Verb: "check", Short: "Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.",
 		Args: []string{"bot"}, FromOrg: true,

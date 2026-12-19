@@ -23,6 +23,9 @@ func refusesMissingToken(t *testing.T) {
 		"keys": func(bearer string) wire.Answer {
 			return target.Post(t, wire.KeysPath, bearer, rotationBody(t, record, record.Key, wire.Key(t)))
 		},
+		"connection token": func(bearer string) wire.Answer {
+			return target.Post(t, wire.ConnectionTokenPath, bearer, tokenRequest("none", "b-1", "grn:o/iam/bot/b-1"))
+		},
 	}
 	for name, call := range calls {
 		t.Run(name, func(t *testing.T) {

@@ -80,6 +80,11 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	if err != nil {
 		return conflictError(ctx, t, spec, providerError(err))
 	}
+	// Whom it acts for is written at once, as the node agent binds the gateway's broker secrets only for
+	// a Sandbox that names one, and reads the Sandbox again on its next pass (garam root ADR-0344).
+	if err := s.givePrincipal(ctx, t, c.bot); err != nil {
+		return providerError(err)
+	}
 	// Its plugins are given before it starts, so a workspace started again comes up with its list; one
 	// the place cannot take now is given again by the plugin pass (PLUG-1).
 	if err := s.givePlugins(ctx, t, c.declared); err != nil {
@@ -106,6 +111,14 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 		return providerError(err)
 	}
 	return s.writeWorkspace(w, r, c, t, ws)
+}
+
+// givePrincipal writes on the workspace whom it acts for, where its place names one.
+func (s *service) givePrincipal(ctx context.Context, t target, bot Bot) error {
+	if t.place.Principals == nil || s.cfg.Principal == nil {
+		return nil
+	}
+	return t.place.Principals.SetPrincipal(ctx, t.name, s.cfg.Principal(bot))
 }
 
 // read answers the workspace's state and takes nothing from the Bot's limit (WS-2).

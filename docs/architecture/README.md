@@ -2564,6 +2564,26 @@ ADRs:
   connection's allow list names, decided from the caller's credential
   and garam's placement records; no API key is kept there; accepted
   (#3120)
+- [0343](./adr/0343-a-bot-workspaces-guest-port-is-previewed-at-its-own-subdomain-by-a-member-who-may-read-the-bot-under-a-session-of-that-subdomain-alone.md)
+  — a bot workspace's guest port is previewed at
+  `https://{port}-{sandbox}.preview.<host>/`, its own origin, served
+  only in a session of that subdomain that a code answered to a member
+  allowed `iam:bot.read` starts, and never publicly; neither garam's
+  cookie nor an `Authorization` reaches the workspace; a person opens
+  and closes a port on the bot's page (`iam:bot.configure`); a
+  preview's WebSocket travels the live channel as v1alpha2's socket
+  call, and the connector names the Sandbox on every answer; accepted
+  (#3010)
+- [0344](./adr/0344-a-clusters-connector-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-by-interface-4-not-the-live-channel.md)
+  — a cluster's connector serves sluice's `TokenBroker/IssueToken` to
+  the egress gateways it admits by a TokenReview, names the Bot from a
+  Sandbox it made, and asks garam once per request by interface 4's
+  connection token call (cluster-connection v1alpha1 0.15.0), not the
+  live channel; garam decides from the record, the Bot placed on it,
+  the principal equal to that Bot's GRN, the allow list and the
+  status; the connector writes the bot's GRN as each Sandbox's
+  `mvmd.garam.sh/principal`; amends 0342 decision 7; accepted (#3120,
+  #3121)
 - [0345](./adr/0345-the-bots-a-supervisor-held-and-a-supervisors-credential-events-are-deleted-and-the-credential-kinds-name-no-supervisor.md)
   — a garam-server migration deletes every bot whose assignment names
   a supervisor, with its memberships, and every credential event of a

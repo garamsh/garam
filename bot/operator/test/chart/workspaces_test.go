@@ -210,13 +210,13 @@ func TestChart_GrantsTheConnectorThePodProvidersRightsInTheWorkspaceNamespaceAlo
 }
 
 // With workspaces.pod.growDisk the connector reads the storage classes cluster-wide, and nothing else:
-// the one cluster right is get and list on StorageClasses, bound to the connector's ServiceAccount
-// alone (operator ADR 0112). Off, the default, the chart renders none
-// (TestChart_RendersNoClusterRightAndNoInboundPathFromOutside).
+// beside the definitions read, the one cluster right is get and list on StorageClasses, bound to the
+// connector's ServiceAccount alone (operator ADR 0112). Off, the default, the chart renders none
+// (TestChart_RendersNoClusterRightButTheDefinitionsReadAndNoInboundPathFromOutside).
 func TestChart_GrantsTheConnectorTheStorageClassesReadAloneWhereGrowDiskIsOn(t *testing.T) {
 	objects := render(t, append(slices.Clone(workspaceValues), "--set=workspaces.pod.growDisk=true")...)
 	name := releaseName + "-connector-storage-classes"
-	if found := forbidden(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
+	if found := beyondDefinitionsRead(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
 		t.Fatalf("the cluster rights rendered = %q, want the connector's storage classes ClusterRole and its binding",
 			found)
 	}

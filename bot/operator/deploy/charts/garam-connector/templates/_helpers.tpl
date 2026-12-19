@@ -319,3 +319,27 @@ report carries what they send.
 {{- end -}}
 {{- join "," $senders -}}
 {{- end -}}
+
+{{/*
+garam-connector.tokenBrokerSenders is --token-broker-senders: each connector.tokenBroker.senders entry's
+<namespace>/<serviceAccount>, comma-separated (garam root ADR-0344). The broker asks garam for each token
+and serves the agent-sandbox place's workspaces alone, so it needs garam on and that place.
+*/}}
+{{- define "garam-connector.tokenBrokerSenders" -}}
+{{- if not (include "garam-connector.garamOn" .) -}}
+{{- fail "connector.tokenBroker.senders needs garam on: the broker asks garam for each token" -}}
+{{- end -}}
+{{- if not (and (include "garam-connector.workspacesOn" .) .Values.workspaces.agentSandbox.namespace) -}}
+{{- fail "connector.tokenBroker.senders needs workspaces.agentSandbox.namespace: the broker serves that place's workspaces alone" -}}
+{{- end -}}
+{{- $senders := list -}}
+{{- range .Values.connector.tokenBroker.senders -}}
+{{- $namespace := required "each connector.tokenBroker.senders entry needs namespace" .namespace -}}
+{{- $account := required "each connector.tokenBroker.senders entry needs serviceAccount" .serviceAccount -}}
+{{- if not (or .podLabels .cidr) -}}
+{{- fail "each connector.tokenBroker.senders entry needs podLabels or cidr" -}}
+{{- end -}}
+{{- $senders = append $senders (printf "%s/%s" $namespace $account) -}}
+{{- end -}}
+{{- join "," $senders -}}
+{{- end -}}

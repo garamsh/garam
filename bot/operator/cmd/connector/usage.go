@@ -29,8 +29,9 @@ type usageEnv struct {
 	log          *slog.Logger
 }
 
-// usageSenders reads --usage-senders: comma-separated <namespace>/<name> ServiceAccounts.
-func usageSenders(value string) ([]string, error) {
+// serviceAccounts reads a flag of comma-separated <namespace>/<name> ServiceAccounts: --usage-senders
+// and --token-broker-senders.
+func serviceAccounts(flagName, value string) ([]string, error) {
 	var senders []string
 	for s := range strings.SplitSeq(value, ",") {
 		s = strings.TrimSpace(s)
@@ -39,7 +40,7 @@ func usageSenders(value string) ([]string, error) {
 		}
 		namespace, name, ok := strings.Cut(s, "/")
 		if !ok || namespace == "" || name == "" || strings.Contains(name, "/") {
-			return nil, fmt.Errorf("--usage-senders holds %q, and must hold <namespace>/<name> ServiceAccounts", s)
+			return nil, fmt.Errorf("--%s holds %q, and must hold <namespace>/<name> ServiceAccounts", flagName, s)
 		}
 		senders = append(senders, s)
 	}
@@ -100,10 +101,11 @@ func usageReceiver(o options, w workspaceOptions, env usageEnv, senders []string
 	})
 }
 
-// besideWithUsage serves the usage receiver at usage.Path and every other request as beside did.
-func besideWithUsage(beside http.Handler, receiver http.Handler) http.Handler {
+// besideWith serves h at pattern, the usage receiver at usage.Path or the token broker below
+// tokenbroker.PathPrefix, and every other request as beside did.
+func besideWith(beside http.Handler, pattern string, h http.Handler) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle(usage.Path, receiver)
+	mux.Handle(pattern, h)
 	if beside != nil {
 		mux.Handle("/", beside)
 	}

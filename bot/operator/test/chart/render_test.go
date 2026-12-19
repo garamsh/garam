@@ -176,6 +176,17 @@ func forbidden(objects []unstructured.Unstructured) []string {
 	return found
 }
 
+// definitionsRead are the connector's read of the declared kinds' definitions, its ClusterRole and its
+// binding, which a render with garam and the connector on holds by default (operator ADR 0121).
+var definitionsRead = []string{
+	"ClusterRole " + releaseName + "-connector-definitions", "ClusterRoleBinding " + releaseName + "-connector-definitions",
+}
+
+// beyondDefinitionsRead names what forbidden names in objects other than definitionsRead.
+func beyondDefinitionsRead(objects []unstructured.Unstructured) []string {
+	return slices.DeleteFunc(forbidden(objects), func(found string) bool { return slices.Contains(definitionsRead, found) })
+}
+
 func TestForbidden_NamesEachClusterRightAndInboundPath(t *testing.T) {
 	objects, err := decode([]byte(`
 kind: ClusterRole
@@ -227,6 +238,29 @@ metadata: {name: allowed}
 	}
 }
 
+func TestBeyondDefinitionsRead_LeavesOutTheDefinitionsReadAlone(t *testing.T) {
+	objects, err := decode([]byte(`
+kind: ClusterRole
+metadata: {name: garam-connector-definitions}
+---
+kind: ClusterRoleBinding
+metadata: {name: garam-connector-definitions}
+---
+kind: ClusterRole
+metadata: {name: other-connector-definitions}
+---
+kind: ClusterRoleBinding
+metadata: {name: garam-connector-routes}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"ClusterRole other-connector-definitions", "ClusterRoleBinding garam-connector-routes"}
+	if got := beyondDefinitionsRead(objects); !slices.Equal(got, want) {
+		t.Fatalf("beyondDefinitionsRead = %q, want %q", got, want)
+	}
+}
+
 // valueSets are the renders every invariant is checked on: the full values, the connector off, a
 // proxy, metrics on, the bots' workspaces, with the agent-sandbox
 // place too, garam off, garam's mailbox, directly and through a proxy, a controller binding of the
@@ -249,10 +283,12 @@ var valueSets = map[string][]string{
 	"tool proxy":               proxyValues,
 }
 
-func TestChart_RendersNoClusterRightAndNoInboundPathFromOutside(t *testing.T) {
+// Every value set renders no cluster right and no inbound path from outside but the definitions read the
+// chart renders by default (TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault).
+func TestChart_RendersNoClusterRightButTheDefinitionsReadAndNoInboundPathFromOutside(t *testing.T) {
 	for name, args := range valueSets {
 		t.Run(name, func(t *testing.T) {
-			found := forbidden(render(t, args...))
+			found := beyondDefinitionsRead(render(t, args...))
 			if len(found) > 0 {
 				t.Fatalf("the chart renders %q", found)
 			}

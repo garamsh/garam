@@ -76,10 +76,10 @@ connector:
   reportOnly: false
   # readDefinitions gives the connector get on the declared kinds' CustomResourceDefinitions, by name, a
   # right cluster-wide, so its reports name the release of interface 1 they carry and garam writes a Bot
-  # field only where the cluster admits it (operator ADR 0115, cluster-connection REP-12). Off, the chart
-  # renders no cluster right for it, the reports name no release, and garam takes the cluster's release
-  # as unknown. It needs garam on.
-  readDefinitions: false
+  # field only where the cluster admits it (operator ADR 0115 and ADR 0121, cluster-connection REP-12).
+  # On by default with garam on. Set false and the chart renders no cluster right for it, the reports
+  # name no release, and garam takes the cluster's release as unknown.
+  readDefinitions: true
   # readRoutes gives the connector get, list and watch on mvmd's EgressRoutes, a right cluster-wide, so its
   # reports name each model and API route of the cluster, its hosts, models and state, and never its key,
   # and an agent-sandbox workspace binds the routes its Bot names (operator ADR 0120, cluster-connection
@@ -106,6 +106,19 @@ connector:
   # the connector's trust ConfigMap). Empty, the connector takes none. It needs garam on.
   usage:
     audience: garam-connector-usage
+    senders: []
+  # tokenBroker names the egress gateways (garamsh/sluice) the connector serves app connection tokens to:
+  # it answers sluice.token.v1.TokenBroker/IssueToken for a workspace of the agent-sandbox place and asks
+  # garam for each token, which it stores and logs nowhere (garam root ADR-0344, mvmd ADR 0174). Each
+  # sender is {namespace, serviceAccount, podLabels or cidr}: the gateway's ServiceAccount, whose projected
+  # token naming audience the connector admits by a TokenReview, and the labels of its Pods, or for a
+  # gateway on the host's network, as mvmd's is, the CIDR of its nodes, which the connector's
+  # NetworkPolicy lets in on the bot token port. The chart renders the ConfigMap <release>-token-broker
+  # holding the gateway's --token-broker value and audience, for mvmd's tokenBroker.address and
+  # tokenBroker.audience; the gateway verifies the connector against ca.crt of the connector's trust
+  # ConfigMap. Empty, the connector serves no one. It needs garam on and workspaces.agentSandbox.namespace.
+  tokenBroker:
+    audience: garam-token-broker
     senders: []
   # rotationPeriod is how long the cluster's key signs before the connector rotates it.
   rotationPeriod: 720h

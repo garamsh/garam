@@ -107,8 +107,8 @@ type claudeAccountRun struct {
 	done bool
 }
 
-// Wait waits for the person to finish the login: the daemon reads no login (bot ADR 0077, ADR 0097).
-// A sign-in that does not complete removes the folder it made.
+// Wait waits for the person to finish the login: the daemon reads no login (bot ADR 0077, ADR
+// 0097). A sign-in that does not complete removes the folder it made.
 func (c *claudeAccountRun) Wait(verifying func()) error {
 	if err := c.LoginDeviceSignIn.Wait(verifying); err != nil {
 		c.discard()

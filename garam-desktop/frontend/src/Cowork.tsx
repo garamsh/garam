@@ -609,7 +609,16 @@ function NodeScreen({
   const [offline, setOffline] = useState(false);
   const liveRef = useRef<LiveEditor | undefined>(undefined);
   liveRef.current = live;
-  useEffect(() => () => void liveRef.current?.leave(), []);
+  // A screen drawn anew or left with the editor open sends what the
+  // person wrote and is not yet sent; only where the platform cannot be
+  // reached does it let the stream go, and the edit with it.
+  useEffect(
+    () => () => {
+      const editor = liveRef.current;
+      void editor?.close().catch(() => editor.leave());
+    },
+    [],
+  );
   useEffect(() => {
     if (!live) return;
     const stopRemote = live.onRemote((text) => setEditing(text));

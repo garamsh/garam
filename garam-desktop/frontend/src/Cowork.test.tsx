@@ -321,6 +321,41 @@ test("a page edited live opens its editor and Done sends what is left", async ()
   );
 });
 
+test("a page edited live that is left sends what is not sent yet, and lets go only where it cannot", async () => {
+  const live = (fail: boolean) => {
+    const calls: string[] = [];
+    const editor: LiveEditor = {
+      text: () => "Live body",
+      replace: () => undefined,
+      onRemote: () => () => undefined,
+      onState: () => () => undefined,
+      close: async () => {
+        calls.push("close");
+        if (fail) throw new Error("offline");
+      },
+      leave: async () => void calls.push("leave"),
+    };
+    return { calls, editor };
+  };
+  for (const [fail, expected] of [
+    [false, ["close"]],
+    [true, ["close", "leave"]],
+  ] as const) {
+    const { calls, editor } = live(fail);
+    const view = show({
+      ...fakeCowork([coworkNode("Notes", NodeType.NodePage, { body: "Old" })]),
+      live: async () => editor,
+    });
+    fireEvent.click(await tree().findByRole("button", { name: "Notes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await screen.findByRole("combobox", { name: "Body" });
+
+    view.unmount();
+
+    await waitFor(() => expect(calls).toEqual(expected));
+  }
+});
+
 test("a page's body links a page with # and mentions with @, and the page linked lists it", async () => {
   const space = sample();
   show(space);
@@ -456,6 +491,29 @@ test("a drawer's table, board and calendar show the fixed fields", async () => {
     await screen.findByRole("list", { name: "Calendar" }),
   );
   expect(calendar.getAllByRole("heading")).toHaveLength(3);
+});
+
+test("a to-do with no one assigned or accountable says who will answer for it", async () => {
+  const space = agendaSample();
+  space.nodes.push(
+    coworkNode("Work/Draft", NodeType.NodeTodo, {
+      todo: {
+        accountable: "",
+        assignee: "",
+        status: TodoStatus.TodoPlanned,
+        due: "",
+        runs: [],
+      },
+    }),
+  );
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Open Work" }));
+  fireEvent.click(tree().getByRole("button", { name: "Draft" }));
+
+  expect(
+    (await screen.findByText("Accountable")).nextSibling?.textContent,
+  ).toBe("Whoever saves it");
 });
 
 test("a to-do given to a bot keeps the bot accountable, shows its runs and is marked done", async () => {

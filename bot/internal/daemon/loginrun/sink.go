@@ -7,8 +7,8 @@ import (
 )
 
 // signInTimeout bounds how long a sign-in run may take to print its address. A person has the
-// session's own ten minutes (v1alpha1.CodeWait, LOGIN-8) to finish the login: the run's wait is that
-// one value, so the engine's wait and the session's expiry cannot drift apart.
+// session's own ten minutes (v1alpha1.CodeWait, LOGIN-8) to finish the login: the run's wait is
+// that one value, so the engine's wait and the session's expiry cannot drift apart.
 const signInTimeout = 60 * time.Second
 
 func orDefault(d, fallback time.Duration) time.Duration {

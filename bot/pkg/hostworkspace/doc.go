@@ -46,8 +46,8 @@
 // It enforces no egress rule, so it takes none, and it is not a conforming implementation of
 // interface 3: it exists for development alone.
 //
-// A Sandbox checks that the host builds a workspace's sandbox: it runs true outside any workspace, in
-// a sandbox built by the code that builds a workspace's, with the guest helper's run stage in the
-// serve stage's place, and sends nothing out. The daemon checks with one at its start, so that a host
-// that cannot make a workspace is reported then.
+// A Sandbox checks that the host builds a workspace's sandbox: it runs true outside any workspace,
+// in a sandbox built by the code that builds a workspace's, with the guest helper's run stage in
+// the serve stage's place, and sends nothing out. The daemon checks with one at its start, so that
+// a host that cannot make a workspace is reported then.
 package hostworkspace

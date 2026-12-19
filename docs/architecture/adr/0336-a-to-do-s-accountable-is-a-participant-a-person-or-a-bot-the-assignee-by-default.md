@@ -56,3 +56,7 @@ is given, and leaves accountability editable as it was.
 - If people keep naming a person accountable for to-dos they hand to
   bots, the default is friction rather than the answer, and the
   owner's rule in #2886 was read as coverage when it was trust.
+
+## Errata
+
+- 2026-12-20 — Decision 2's "or its owner where it names no assignee" was wrong when written. A bot's own write that names no assignee keeps the bot itself accountable, as the same decision's "the writer" says and as `Todo.Prepare` does on the PC and on the platform: a node a bot writes records the bot as its editor, and the editor is who the default falls to. Nothing fills in the owner. The decision stands.

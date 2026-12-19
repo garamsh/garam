@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -91,4 +92,43 @@ func TestOrgCoworkLiveService_FollowTellsThePageWhenTheStreamEnds(t *testing.T) 
 
 	<-tell.ended
 	require.NoError(t, s.Follow(t.Context(), "acme", "p", "f1"), "an ended name is free again")
+}
+
+// slowEnd is a stream that ends only when the test lets it, after the
+// page closed it.
+type slowEnd struct {
+	app.OrgCoworkLive
+	calls   int
+	release chan struct{}
+}
+
+func (l *slowEnd) FollowOrgCoworkLive(ctx context.Context, _, _ string, connected func(), _ func(document.LiveSync)) error {
+	l.calls++
+	first := l.calls == 1
+	connected()
+	<-ctx.Done()
+	if first {
+		<-l.release
+	}
+	return nil
+}
+
+func TestOrgCoworkLiveService_AClosedStreamEndingLateLeavesTheSameNameFollowedAgainOpen(t *testing.T) {
+	stream := &slowEnd{release: make(chan struct{})}
+	tell := &liveTold{named: make(chan app.CoworkLiveNamed, 1), ended: make(chan struct{}, 4)}
+	s := app.NewOrgCoworkLiveService(stream, tell.emit)
+	require.NoError(t, s.Follow(t.Context(), "acme", "p", "f1"))
+	s.Unfollow("f1")
+	require.NoError(t, s.Follow(t.Context(), "acme", "p", "f1"))
+
+	close(stream.release)
+	time.Sleep(50 * time.Millisecond)
+
+	select {
+	case <-tell.ended:
+		t.Fatal("the first stream's end was told as the second's")
+	default:
+	}
+	require.Error(t, s.Follow(t.Context(), "acme", "p", "f1"), "the second stream is still open under its name")
+	s.Unfollow("f1")
 }

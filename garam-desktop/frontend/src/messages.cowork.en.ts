@@ -56,6 +56,7 @@ export const coworkEn = {
   "cowork.removeAttendee": "Remove {name}",
   "cowork.accountable": "Accountable",
   "cowork.accountableHint": "The one it is assigned to answers for it",
+  "cowork.accountableUnset": "Whoever saves it",
   "cowork.complete": "Mark done",
   "cowork.runs": "Bot runs",
   "cowork.noRuns": "No bot has run it yet",

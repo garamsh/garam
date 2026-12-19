@@ -51,9 +51,9 @@ func lookBwrap(bwrap string) (string, error) {
 	return path, nil
 }
 
-// bubblewrap builds every sandbox of the host sandbox, a workspace's and Sandbox.Check's alike, so that
-// what bounds them is written once: an outer bubblewrap for a network namespace with nothing but
-// loopback, which runs the helper's net stage, and an inner one for the rest, which runs the
+// bubblewrap builds every sandbox of the host sandbox, a workspace's and Sandbox.Check's alike, so
+// that what bounds them is written once: an outer bubblewrap for a network namespace with nothing
+// but loopback, which runs the helper's net stage, and an inner one for the rest, which runs the
 // helper's serve or run stage with the sandbox's command.
 type bubblewrap struct {
 	// path is the bubblewrap program and helper the guest helper's, both absolute; helperArgs come
@@ -64,8 +64,8 @@ type bubblewrap struct {
 }
 
 // preflight is what New checks before it runs anything: the host (checkHost), a runtime folder that
-// is absolute and whose longest socket path under it, socket, fits a socket's, and bubblewrap and the
-// helper (findBubblewrap).
+// is absolute and whose longest socket path under it, socket, fits a socket's, and bubblewrap and
+// the helper (findBubblewrap).
 func preflight(runtimeDir, socket, bwrap, helper string, helperArgs []string) (bubblewrap, error) {
 	if err := checkHost(); err != nil {
 		return bubblewrap{}, err

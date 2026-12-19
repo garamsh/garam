@@ -219,3 +219,44 @@ test("an organization's mail is in Korean", async () => {
   expect(screen.getByText("조직 메일", { exact: false })).toBeTruthy();
   expect(screen.getByText(/답장할 수 없습니다/)).toBeTruthy();
 });
+
+test("an application a bot asks to send is in Korean in the list and opened", async () => {
+  korean(
+    <Inbox
+      core={
+        {
+          ...core,
+          ownerAsks: async () => [
+            {
+              id: "a2",
+              bot: "ada",
+              task: "",
+              question:
+                "Apply to register mira with acme as Painter? The organization reads this SOUL, and nothing else of the bot.",
+              choices: ["register", "leave"],
+              state: "open",
+              choice: "",
+              offer: {
+                organization: "acme",
+                bot: "mira",
+                name: "Painter",
+                soul: "Paint what is asked.",
+              },
+              askedAt: "2026-12-13T09:00:00Z",
+              answeredAt: "0001-01-01T00:00:00Z",
+            },
+          ],
+        } as unknown as HubCore
+      }
+      openChat={() => {}}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: /알림/ }));
+  const line = await screen.findByRole("button", {
+    name: /mira을\(를\) Painter\(이\)라는 이름으로 acme에 등록 신청/,
+  });
+  expect(line.textContent).not.toContain("Apply to register");
+  fireEvent.click(line);
+
+  expect(screen.getByRole("button", { name: "신청 보내기" })).toBeTruthy();
+});

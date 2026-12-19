@@ -409,7 +409,13 @@ export function Inbox({
                       when={sentWhen(at, new Date(), format)}
                       line={
                         "ask" in one
-                          ? one.ask.question
+                          ? one.ask.offer
+                            ? t("ask.apply", {
+                                bot: one.ask.offer.bot,
+                                organization: one.ask.offer.organization,
+                                name: one.ask.offer.name,
+                              })
+                            : one.ask.question
                           : "grant" in one
                             ? grantAsk(one.grant, names, connectorName, t)
                             : "held" in one

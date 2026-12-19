@@ -58,6 +58,7 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.removeAttendee": "{name} 빼기",
   "cowork.accountable": "책임",
   "cowork.accountableHint": "할 일을 맡은 참가자가 책임져요",
+  "cowork.accountableUnset": "저장하는 사람",
   "cowork.complete": "완료로 표시",
   "cowork.runs": "봇 실행 기록",
   "cowork.noRuns": "아직 봇이 실행하지 않았어요",

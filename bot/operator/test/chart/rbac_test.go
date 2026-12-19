@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -261,9 +262,15 @@ func claimedNamespaces(objects []unstructured.Unstructured) []string {
 	return claimed
 }
 
+// TestChart_BindsEachRoleToItsProgramAlone checks that every RoleBinding binds the Role of its own name
+// to the ServiceAccount of the program it is named for alone, wherever that program runs.
 func TestChart_BindsEachRoleToItsProgramAlone(t *testing.T) {
 	objects := render(t, proxyValues...)
 	known := roles(t, objects)
+	accounts := map[string]string{}
+	for _, account := range typed[corev1.ServiceAccount](t, objects, "ServiceAccount") {
+		accounts[account.Name] = account.Namespace
+	}
 	for _, binding := range typed[rbacv1.RoleBinding](t, objects, "RoleBinding") {
 		key := binding.Namespace + "/" + binding.Name
 		// mvmd's node API rights are mvmd's ClusterRole, which TestChart_GivesTheConnectorTheNodeAPIWhereItsRootsAreNamed
@@ -277,12 +284,32 @@ func TestChart_BindsEachRoleToItsProgramAlone(t *testing.T) {
 		if _, ok := known[binding.Namespace+"/"+binding.RoleRef.Name]; !ok {
 			t.Errorf("RoleBinding %s binds no rendered Role", key)
 		}
-		account := releaseNamespace + "/" + strings.TrimSuffix(strings.TrimSuffix(binding.Name, "-watched"), "-workspaces")
+		account, ok := program(binding.Name, accounts)
+		if !ok {
+			t.Errorf("RoleBinding %s is named for no rendered program's ServiceAccount", key)
+			continue
+		}
 		if len(binding.Subjects) != 1 || binding.Subjects[0].Kind != rbacv1.ServiceAccountKind ||
 			binding.Subjects[0].Namespace+"/"+binding.Subjects[0].Name != account {
 			t.Errorf("RoleBinding %s binds %+v, want the ServiceAccount %s alone", key, binding.Subjects, account)
 		}
 	}
+}
+
+// program returns the namespace/name of the ServiceAccount a RoleBinding's name opens with, the
+// longest where several do: the chart names each binding for the program it binds, which may run in
+// a namespace other than the binding's, as the tool proxy does (operator ADRs 0101 and 0105).
+func program(binding string, accounts map[string]string) (string, bool) {
+	var found string
+	for name := range accounts {
+		if (binding == name || strings.HasPrefix(binding, name+"-")) && len(name) > len(found) {
+			found = name
+		}
+	}
+	if found == "" {
+		return "", false
+	}
+	return accounts[found] + "/" + found, true
 }
 
 // describedRights describes each rule's verbs as "<resource> <verb> <resourceNames>", in the rule's order.

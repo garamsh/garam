@@ -149,34 +149,46 @@ jobs:
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         run: tooling/release-publish.sh "$VERSION" "$PRERELEASE" packaging/out/dist
 
+  # Releases go out on garam.sh, not GitHub Releases (discussion #10
+  # §1-1, ADR-0231): this job creates no GitHub release. It writes the
+  # release's notes to the run's summary and to the run's artifact
+  # release-notes, the notes naming where `packages` put the files,
+  # under garam/<version>/ of the release storage, and how the release
+  # is marked: a `-dev.N` or `-rc.N` release is a pre-release and not
+  # latest, and `v0.1.0` is the first one marked latest (ADR-0157). Both
+  # values come from tooling/release-version.sh. The job writes nothing
+  # back to the repository, so it holds a read grant for the checkout
+  # alone.
   release:
     needs: [version, packages]
     runs-on: ubuntu-24.04
     permissions:
-      # The release is the only thing this workflow writes back.
-      contents: write
+      contents: read
     steps:
-      # Checked out only for tooling/record-runner-image.sh, so the
-      # job's write token is kept out of .git/config: nothing here
-      # needs git to hold it.
+      # Checked out only for tooling/record-runner-image.sh.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: tooling/record-runner-image.sh
 
-      # The release names where its packages are: garam.sh's release
-      # storage, under garam/<version>/ (ADR-0231), which `packages`
-      # has filled before this job starts.
-      #
-      # `prerelease` and `make_latest` are inputs of this action's
-      # v3.0.4 (its action.yml): a `-dev.N` or `-rc.N` release is a
-      # pre-release and not latest, and `v0.1.0` is the first one
-      # marked latest (ADR-0157). Both values come from
-      # tooling/release-version.sh. The action states that a
-      # pre-release cannot be set as latest.
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+      - env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          MAKE_LATEST: ${{ needs.version.outputs.make-latest }}
+          RELEASES_PUBLIC: ${{ vars.RELEASES_PUBLIC }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-notes
+          notes="release-notes/garam-$VERSION.md"
+          {
+            printf '# garam %s\n\n' "$VERSION"
+            printf 'The packages are at %s/garam/%s/\n\n' "$RELEASES_PUBLIC" "$VERSION"
+            printf 'Pre-release: %s. Latest: %s.\n' "$PRERELEASE" "$MAKE_LATEST"
+          } > "$notes"
+          cat "$notes" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          prerelease: ${{ needs.version.outputs.prerelease }}
-          make_latest: ${{ needs.version.outputs.make-latest }}
-          body: |
-            The packages of ${{ needs.version.outputs.version }} are at ${{ vars.RELEASES_PUBLIC }}/garam/${{ needs.version.outputs.version }}/
+          name: release-notes
+          path: release-notes/
+          if-no-files-found: error
+          retention-days: 90

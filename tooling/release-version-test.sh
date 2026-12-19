@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks which tags tooling/release-version.sh takes for a release
-# (ADR-0157), how it marks each on GitHub, and that
+# (ADR-0157), how it marks each, and that
 # .github/workflows/release.yml reads its version and those marks from
 # that script and from nothing else.
 #
@@ -141,7 +141,7 @@ fi
 
 # Nothing outside a comment names a release form or reads the tag in an
 # expression, so no second rule decides whether a release is a
-# pre-release or latest. The marks reach the action as the step
+# pre-release or latest. The marks reach the release notes as the step
 # outputs and as nothing derived from them.
 cases=$((cases + 1))
 grep -v '^[[:space:]]*#' "$workflow" >"$out" || :
@@ -152,11 +152,11 @@ if grep -Eq -e '-(dev|rc)|v0\.1\.0|startsWith|endsWith|contains\(|ref_name.*(==|
 fi
 cases=$((cases + 1))
 : >"$out"
-if ! grep -Fq 'prerelease: ${{ needs.version.outputs.prerelease }}' "$workflow" \
-	|| ! grep -Fq 'make_latest: ${{ needs.version.outputs.make-latest }}' "$workflow" \
+if ! grep -Fq 'PRERELEASE: ${{ needs.version.outputs.prerelease }}' "$workflow" \
+	|| ! grep -Fq 'MAKE_LATEST: ${{ needs.version.outputs.make-latest }}' "$workflow" \
 	|| ! grep -Fq 'prerelease: ${{ steps.version.outputs.prerelease }}' "$workflow" \
 	|| ! grep -Fq 'make-latest: ${{ steps.version.outputs.make_latest }}' "$workflow"; then
-	fail 'release.yml does not pass the guard marks to the release action'
+	fail 'release.yml does not pass the guard marks to the release notes'
 fi
 
 [ "$failed" -eq 0 ] || {

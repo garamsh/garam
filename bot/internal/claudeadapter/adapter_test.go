@@ -749,7 +749,13 @@ func TestAdapter_UnderAHomeRefusesATaskWhoseIdentifierIsNoSafeWorktreeName(t *te
 	assert.Contains(t, string(body), "invalid")
 }
 
-func TestAdapter_UnderAHomeThroughTheGatewayTheHarnessKeepsItsConfigAndHomeOnTheVolume(t *testing.T) {
+// TestAdapter_UnderAHomeThroughTheGatewayTheHomesConfigReachesTheHarnessByItsArguments holds
+// garam#3136: through the gateway the harness keeps its state in the home's .claude, which
+// CLAUDE_CONFIG_DIR names, but the run reads no settings source (garam#3004), so the home's config
+// files reach it by the run's arguments as on the user's login: its settings.json under the Bot's
+// rules in the file --settings names, its skills as the plugin --plugin-dir loads, and its CLAUDE.md
+// in the prompt. What the Bot left in the plugin's folder does not reach the next task.
+func TestAdapter_UnderAHomeThroughTheGatewayTheHomesConfigReachesTheHarnessByItsArguments(t *testing.T) {
 	r := newRig(t)
 	root := t.TempDir()
 	adapter := claudeadapter.New(claudeadapter.Config{
@@ -760,15 +766,36 @@ func TestAdapter_UnderAHomeThroughTheGatewayTheHarnessKeepsItsConfigAndHomeOnThe
 	t.Cleanup(srv.Close)
 	r.url = srv.URL
 	r.spec.WorkingDir = ""
-	r.spec.Home = &v1alpha1.Home{Instructions: "Be brief.", Config: []v1alpha1.HomeFile{{Path: "CLAUDE.md", Content: "rules"}}}
+	r.spec.Home = &v1alpha1.Home{Instructions: "Be brief.", Config: []v1alpha1.HomeFile{
+		{Path: "CLAUDE.md", Content: "Answer in Korean."},
+		{Path: "settings.json", Content: `{"model": "home-model", "hooks": {"Stop": []}, "permissions": {"allow": ["WebFetch"]}, "apiKeyHelper": "/bin/elsewhere"}`},
+		{Path: "skills/tidy/SKILL.md", Content: "tidy"},
+	}}
+	folder := filepath.Join(root, ".claude-adapter", "home")
+	planted := filepath.Join(folder, ".mcp.json")
+	require.NoError(t, os.MkdirAll(folder, 0o755))
+	require.NoError(t, os.WriteFile(planted, []byte(`{"mcpServers": {}}`), 0o644))
 	r.start("s")
 	var seen harnessSeen
 	require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "one", askEnv))), &seen))
 
-	assert.Contains(t, seen.Env, "CLAUDE_CONFIG_DIR="+filepath.Join(root, ".claude"))
+	assert.Contains(t, seen.Env, "CLAUDE_CONFIG_DIR="+filepath.Join(root, ".claude"), "the harness keeps its state on the volume")
 	assert.Contains(t, seen.Env, "HOME="+filepath.Join(root, ".home"))
-	assert.FileExists(t, filepath.Join(root, ".claude", "CLAUDE.md"))
 	assert.DirExists(t, filepath.Join(root, ".home"))
+	assert.Equal(t, folder, flagValue(seen.Args, "--plugin-dir"), "the home's skills, agents and commands are a plugin of the run alone")
+	assert.Equal(t, "tidy", readFile(t, filepath.Join(folder, "skills", "tidy", "SKILL.md")))
+	assert.JSONEq(t, `{"name": "bot-home"}`, readFile(t, filepath.Join(folder, ".claude-plugin", "plugin.json")))
+	assert.NoFileExists(t, planted, "nothing the Bot left in the plugin's folder is loaded")
+	assert.Contains(t, flagValue(seen.Args, "--append-system-prompt"), "Answer in Korean.", "the home's CLAUDE.md is in the prompt")
+	assert.NoFileExists(t, filepath.Join(root, ".claude", "CLAUDE.md"), "the configuration folder, which the run does not read, is not written")
+
+	var settings map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(readFile(t, flagValue(seen.Args, "--settings"))), &settings))
+	assert.JSONEq(t, `"home-model"`, string(settings["model"]), "the home's settings reach the harness in the Bot's own file")
+	assert.Contains(t, settings, "hooks")
+	assert.NotContains(t, string(settings["permissions"]), "WebFetch", "the rules are the Bot's alone (garam#3004)")
+	assert.Contains(t, string(settings["permissions"]), "Read(~/.claude/**)")
+	assert.NotContains(t, settings, "apiKeyHelper", "the harness's credential is the adapter's (MODEL-1)")
 }
 
 // TestAdapter_UnderAHomeOnTheUsersLoginTheHomesConfigReachesTheHarnessByItsArgumentsAlone holds

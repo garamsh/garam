@@ -189,10 +189,12 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	var home agenthome.Task
 	var homeArgs []string
 	if s.spec.Home != nil {
-		folder := agenthome.ConfigFolder{Dir: s.configDir(), Harness: Harness}
-		if s.spec.Model.UserLogin {
-			folder.InPrompt = []string{"CLAUDE.md"}
+		// The folder is emptied first: it is loaded whole as a plugin, so nothing the Bot left in it,
+		// such as a plugin's hooks or MCP servers, outlives the task it was written in.
+		if err := os.RemoveAll(s.homeConfigDir()); err != nil {
+			return failed("the home cannot be made ready: " + err.Error())
 		}
+		folder := agenthome.ConfigFolder{Dir: s.homeConfigDir(), Harness: Harness, InPrompt: []string{"CLAUDE.md"}}
 		var err error
 		home, err = agenthome.Prepare(s.cfg.DefaultDir, folder, s.spec.Home, task.ID)
 		if err != nil {
@@ -202,10 +204,8 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 		if err := os.MkdirAll(s.homeDir(), 0o700); err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
 		}
-		if s.spec.Model.UserLogin {
-			if homeArgs, err = s.loginHomeArgs(); err != nil {
-				return failed("the home cannot be made ready: " + err.Error())
-			}
+		if homeArgs, err = s.homeArgs(); err != nil {
+			return failed("the home cannot be made ready: " + err.Error())
 		}
 	}
 	if !resume {
@@ -271,21 +271,23 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	return failed(reason)
 }
 
-// configDir is the folder the home's config files are written in. Through the gateway it is the
-// harness's configuration folder: the home's .claude on the volume where the session carries `home`
-// (ADR 0059 decision 1), and the session's otherwise. On the user's login the harness's
-// configuration folder is the user's login folder, which the Bot never writes (bot ADR 0099
-// decision 3), so the folder is the Bot's own beside its settings file, which the harness does not
-// read as configuration: the files reach it by the arguments of the run alone (loginHomeArgs).
+// configDir is the harness's configuration folder through the gateway, which CLAUDE_CONFIG_DIR
+// names and where the harness keeps its own state: the home's .claude on the volume where the session
+// carries `home` (ADR 0059 decision 1), and the session's otherwise. On the user's login it is the
+// user's login folder, which the place binds and the Bot never writes (bot ADR 0099 decision 3).
 func (s *session) configDir() string {
-	if s.spec.Model.UserLogin {
-		return filepath.Join(s.cfg.DefaultDir, settingsFolder, "home")
-	}
 	if s.spec.Home != nil {
 		return filepath.Join(s.cfg.DefaultDir, ".claude")
 	}
 
 	return filepath.Join(s.dir, "config")
+}
+
+// homeConfigDir is the folder the home's config files are written in, on either path: the Bot's own
+// beside its settings file, which the harness does not read as configuration. The run reads no
+// settings source (garam#3004), so the files reach the harness by its arguments alone (homeArgs).
+func (s *session) homeConfigDir() string {
+	return filepath.Join(s.cfg.DefaultDir, settingsFolder, "home")
 }
 
 // homeDir is the harness's HOME through the gateway: the home's .home on the volume where the

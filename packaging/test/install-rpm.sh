@@ -54,7 +54,9 @@ for file in /usr/bin/garam-connector /usr/lib/systemd/system/garam-connector.ser
 	[ ! -e "$file" ] || fail "$file is installed"
 done
 # The daemon is each person's own systemd --user service (garam-bot
-# ADR 0100): the package makes no account for it.
+# ADR 0100): the package makes no account for it and enables it for
+# every account (ADR-0359).
+[ -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is not enabled for every account"
 ! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
 mode /usr/lib/garam-bot/acp-adapter "755 root:root"
@@ -63,7 +65,9 @@ rpm -q --recommends garam | grep -qx bubblewrap || fail "bubblewrap is not recom
 
 # The bundle also installs where none of them is present.
 rpm -e garam
+[ ! -e /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] && [ ! -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is still enabled after the removal"
 dnf install -y -q --setopt=install_weak_deps=False "$bundle"
 rpm -q garam >/dev/null || fail "the fresh install did not take"
+[ -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the fresh install did not enable the daemon"
 
 echo "install test: $bundle passed"

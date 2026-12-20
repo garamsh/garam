@@ -273,7 +273,8 @@ in place of the dashboard:
 
 - **Down,** where the socket does not answer: the work is not lost, and
   a button starts the daemon, the person's own `systemd --user` service
-  (garam-bot ADR 0100). The core runs
+  (garam-bot ADR 0100) that the package has enabled for every account
+  (ADR-0359). The core runs
   `systemctl --user enable --now garam-bot-daemon.service`, which asks
   for no password; the app holds no privilege of its own. Where it
   fails, the page gives the command to copy.

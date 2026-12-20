@@ -4,6 +4,7 @@ package sandboxworkspace_test
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,6 +33,7 @@ func TestConformanceOnACluster(t *testing.T) {
 		Namespace:    os.Getenv("SANDBOX_WORKSPACE_NAMESPACE"),
 		HelperImage:  os.Getenv("SANDBOX_WORKSPACE_HELPER_IMAGE"),
 		RuntimeClass: os.Getenv("SANDBOX_WORKSPACE_RUNTIME_CLASS"),
+		Nodes:        strings.FieldsFunc(os.Getenv("SANDBOX_WORKSPACE_NODES"), func(r rune) bool { return r == ',' }),
 		DataVolume:   sandboxworkspace.DataVolume(os.Getenv("SANDBOX_WORKSPACE_DATA_VOLUME")),
 	})
 	require.NoError(t, err)

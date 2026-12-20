@@ -1759,7 +1759,7 @@ export interface paths {
         };
         /**
          * List the model routes the organization's clusters reported. Requires the `member` role.
-         * @description Each model route, an mvmd `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+         * @description Each model route, an `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
          */
         get: operations["listModelRoutes"];
         put?: never;
@@ -1819,7 +1819,7 @@ export interface paths {
         };
         /**
          * List one plugin repository's versions, newest first. Requires the `member` role.
-         * @description Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema (mvmd ADR 0122). A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
+         * @description Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema. A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
          */
         get: operations["listPluginVersions"];
         put?: never;
@@ -2161,13 +2161,13 @@ export interface paths {
         get?: never;
         /**
          * Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.
-         * @description Asks the workspace's node to pass requests to the guest port (mvmd's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
+         * @description Asks the workspace's node to pass requests to the guest port (the node API's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
          */
         put: operations["openBotWorkspacePort"];
         post?: never;
         /**
          * Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.
-         * @description Asks the workspace's node to stop passing requests to the guest port (mvmd's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
+         * @description Asks the workspace's node to stop passing requests to the guest port (the node API's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
          */
         delete: operations["closeBotWorkspacePort"];
         options?: never;
@@ -5870,12 +5870,12 @@ export interface components {
              * @enum {string}
              */
             status: "True" | "False" | "Unknown";
-            /** @description Why, as mvmd names it: `Accepted`, `KeyMissing` where the key the route names is not on the cluster, `Rejected` where the route was refused. */
+            /** @description Why, as the route's status names it: `Accepted`, `KeyMissing` where the key the route names is not on the cluster, `Rejected` where the route was refused. */
             reason?: string;
             /** @description What the cluster said of it, never a key. */
             message?: string;
         };
-        /** @description A route of the cluster, an mvmd `EgressRoute`, by name: never its key or where the key is kept (cluster-connection REP-15). Display data. */
+        /** @description A route of the cluster, an `EgressRoute`, by name: never its key or where the key is kept (cluster-connection REP-15). Display data. */
         ClusterRoute: {
             name: string;
             hosts: string[];
@@ -6057,7 +6057,7 @@ export interface components {
             /** @description The password, or the access token a registry takes in its place. */
             password: string;
         };
-        /** @description Trusted signers of workspace plugins and images, in the form of the spec of mvmd's cluster-scoped TrustPolicy (mvmd.garam.sh/v1alpha1) named default, and whether a signature is required (cluster-connection DECL-17). Keys, certificates and identities are public; it holds no secret. */
+        /** @description Trusted signers of workspace plugins and images, in the form of the spec of the cluster-scoped TrustPolicy (sandbox.garam.sh/v1alpha1) named default, and whether a signature is required (cluster-connection DECL-17). Keys, certificates and identities are public; it holds no secret. */
         TrustPolicySpec: {
             /** @default false */
             requireSignature: boolean;

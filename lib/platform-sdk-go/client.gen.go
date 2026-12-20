@@ -2850,7 +2850,7 @@ type ClientTokenResponse struct {
 	TokenType string `json:"token_type"`
 }
 
-// ClusterRoute A route of the cluster, an mvmd `EgressRoute`, by name: never its key or where the key is kept (cluster-connection REP-15). Display data.
+// ClusterRoute A route of the cluster, an `EgressRoute`, by name: never its key or where the key is kept (cluster-connection REP-15). Display data.
 type ClusterRoute struct {
 	Hosts []string `json:"hosts"`
 
@@ -5497,7 +5497,7 @@ type RouteReady struct {
 	// Message What the cluster said of it, never a key.
 	Message *string `json:"message,omitempty"`
 
-	// Reason Why, as mvmd names it: `Accepted`, `KeyMissing` where the key the route names is not on the cluster, `Rejected` where the route was refused.
+	// Reason Why, as the route's status names it: `Accepted`, `KeyMissing` where the key the route names is not on the cluster, `Rejected` where the route was refused.
 	Reason *string `json:"reason,omitempty"`
 
 	// Status `True` where the route was taken and its key is there, `False` where it is not, `Unknown` where the cluster has not said.
@@ -5667,7 +5667,7 @@ type TokenExchangeResponse struct {
 // TokenExchangeResponseIssuedTokenType defines model for TokenExchangeResponse.IssuedTokenType.
 type TokenExchangeResponseIssuedTokenType string
 
-// TrustPolicySpec Trusted signers of workspace plugins and images, in the form of the spec of mvmd's cluster-scoped TrustPolicy (mvmd.garam.sh/v1alpha1) named default, and whether a signature is required (cluster-connection DECL-17). Keys, certificates and identities are public; it holds no secret.
+// TrustPolicySpec Trusted signers of workspace plugins and images, in the form of the spec of the cluster-scoped TrustPolicy (sandbox.garam.sh/v1alpha1) named default, and whether a signature is required (cluster-connection DECL-17). Keys, certificates and identities are public; it holds no secret.
 type TrustPolicySpec struct {
 	Cosign *struct {
 		// Identities Keyless signers, a Fulcio certificate's issuer and subject, each exact or a regular expression.
@@ -7603,14 +7603,14 @@ type ClientInterface interface {
 
 	// CloseBotWorkspacePort Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.
 	//
-	// Asks the workspace's node to stop passing requests to the guest port (mvmd's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
+	// Asks the workspace's node to stop passing requests to the guest port (the node API's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port} (the `CloseBotWorkspacePort` operationId).
 	CloseBotWorkspacePort(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// OpenBotWorkspacePort Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.
 	//
-	// Asks the workspace's node to pass requests to the guest port (mvmd's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
+	// Asks the workspace's node to pass requests to the guest port (the node API's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
 	//
 	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port} (the `OpenBotWorkspacePort` operationId).
 	OpenBotWorkspacePort(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8688,7 +8688,7 @@ type ClientInterface interface {
 
 	// ListModelRoutes List the model routes the organization's clusters reported. Requires the `member` role.
 	//
-	// Each model route, an mvmd `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+	// Each model route, an `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
 	//
 	// Corresponds with GET /v1/orgs/{org}/model-routes (the `ListModelRoutes` operationId).
 	ListModelRoutes(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9021,7 +9021,7 @@ type ClientInterface interface {
 
 	// ListPluginVersions List one plugin repository's versions, newest first. Requires the `member` role.
 	//
-	// Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema (mvmd ADR 0122). A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
+	// Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema. A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
 	//
 	// Corresponds with GET /v1/orgs/{org}/plugin-versions (the `ListPluginVersions` operationId).
 	ListPluginVersions(ctx context.Context, org Org, params *ListPluginVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11678,7 +11678,7 @@ func (c *Client) ListBotWorkspacePorts(ctx context.Context, org Org, botDeclarat
 
 // CloseBotWorkspacePort Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.
 //
-// Asks the workspace's node to stop passing requests to the guest port (mvmd's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
+// Asks the workspace's node to stop passing requests to the guest port (the node API's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
 //
 // Corresponds with DELETE /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port} (the `CloseBotWorkspacePort` operationId).
 func (c *Client) CloseBotWorkspacePort(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11695,7 +11695,7 @@ func (c *Client) CloseBotWorkspacePort(ctx context.Context, org Org, botDeclarat
 
 // OpenBotWorkspacePort Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.
 //
-// Asks the workspace's node to pass requests to the guest port (mvmd's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
+// Asks the workspace's node to pass requests to the guest port (the node API's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
 //
 // Corresponds with PUT /v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port} (the `OpenBotWorkspacePort` operationId).
 func (c *Client) OpenBotWorkspacePort(ctx context.Context, org Org, botDeclaration BotDeclaration, botWorkspace BotWorkspace, guestPort GuestPort, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14143,7 +14143,7 @@ func (c *Client) UpdateOrgMember(ctx context.Context, org Org, memberGrn MemberG
 
 // ListModelRoutes List the model routes the organization's clusters reported. Requires the `member` role.
 //
-// Each model route, an mvmd `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+// Each model route, an `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
 //
 // Corresponds with GET /v1/orgs/{org}/model-routes (the `ListModelRoutes` operationId).
 func (c *Client) ListModelRoutes(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14816,7 +14816,7 @@ func (c *Client) PutPluginRegistryCredential(ctx context.Context, org Org, regis
 
 // ListPluginVersions List one plugin repository's versions, newest first. Requires the `member` role.
 //
-// Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema (mvmd ADR 0122). A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
+// Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema. A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
 //
 // Corresponds with GET /v1/orgs/{org}/plugin-versions (the `ListPluginVersions` operationId).
 func (c *Client) ListPluginVersions(ctx context.Context, org Org, params *ListPluginVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -31869,7 +31869,7 @@ type ClientWithResponsesInterface interface {
 
 	// CloseBotWorkspacePortWithResponse Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.
 	//
-	// Asks the workspace's node to stop passing requests to the guest port (mvmd's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
+	// Asks the workspace's node to stop passing requests to the guest port (the node API's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -31878,7 +31878,7 @@ type ClientWithResponsesInterface interface {
 
 	// OpenBotWorkspacePortWithResponse Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.
 	//
-	// Asks the workspace's node to pass requests to the guest port (mvmd's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
+	// Asks the workspace's node to pass requests to the guest port (the node API's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33100,7 +33100,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListModelRoutesWithResponse List the model routes the organization's clusters reported. Requires the `member` role.
 	//
-	// Each model route, an mvmd `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+	// Each model route, an `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33457,7 +33457,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListPluginVersionsWithResponse List one plugin repository's versions, newest first. Requires the `member` role.
 	//
-	// Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema (mvmd ADR 0122). A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
+	// Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema. A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -55942,7 +55942,7 @@ func (c *ClientWithResponses) ListBotWorkspacePortsWithResponse(ctx context.Cont
 
 // CloseBotWorkspacePortWithResponse Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.
 //
-// Asks the workspace's node to stop passing requests to the guest port (mvmd's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
+// Asks the workspace's node to stop passing requests to the guest port (the node API's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -55957,7 +55957,7 @@ func (c *ClientWithResponses) CloseBotWorkspacePortWithResponse(ctx context.Cont
 
 // OpenBotWorkspacePortWithResponse Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.
 //
-// Asks the workspace's node to pass requests to the guest port (mvmd's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
+// Asks the workspace's node to pass requests to the guest port (the node API's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -58001,7 +58001,7 @@ func (c *ClientWithResponses) UpdateOrgMemberWithResponse(ctx context.Context, o
 
 // ListModelRoutesWithResponse List the model routes the organization's clusters reported. Requires the `member` role.
 //
-// Each model route, an mvmd `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+// Each model route, an `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -58562,7 +58562,7 @@ func (c *ClientWithResponses) PutPluginRegistryCredentialWithResponse(ctx contex
 
 // ListPluginVersionsWithResponse List one plugin repository's versions, newest first. Requires the `member` role.
 //
-// Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema (mvmd ADR 0122). A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
+// Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema. A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
 //
 // Returns a wrapper object for the known response body format(s).
 //

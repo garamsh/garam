@@ -214,8 +214,8 @@ garam-server's `clusters.md`.
   live declaration whose principal is that Bot's GRN and whom the
   connection allows, and records each issue and refusal with no token.
   The connector writes the bot's GRN as each of its Sandboxes'
-  `mvmd.garam.sh/principal`, so mvmd binds broker secrets for garam's
-  bots alone. The connector's side is
+  `sandbox.garam.sh/principal`, so the cluster's sandbox implementation
+  binds broker secrets for garam's bots alone. The connector's side is
   `bot/operator/docs/architecture/connector.md`; garam-server's answer
   is its `clusters.md`.
 - **A PC's desktop is its gateway's token broker**

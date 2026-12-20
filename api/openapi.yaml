@@ -3782,7 +3782,7 @@ paths:
       tags: [bot]
       summary: List the model routes the organization's clusters reported. Requires the `member` role.
       description: >-
-        Each model route, an mvmd `EgressRoute` with a model API, of
+        Each model route, an `EgressRoute` with a model API, of
         each of the organization's instances, as the latest report the
         instance's connector sent carries it (cluster-connection
         REP-15), sorted by instance and name: its name, hosts, provider,
@@ -3886,7 +3886,7 @@ paths:
       description: >-
         Reads the repository's tags from its registry (`tags/list`) and
         each tag's manifest and config blob, which carry the Feature's
-        id, version and option schema (mvmd ADR 0122). A tag that is not
+        id, version and option schema. A tag that is not
         a built plugin, such as a signature's, is left out. The
         reference is any of the list's repositories or one a person
         typed: only a repository of built plugins is taken, and one
@@ -4631,7 +4631,7 @@ paths:
       summary: Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.
       description: >-
         Asks the workspace's node to pass requests to the guest port
-        (mvmd's port expose), through the live channel of the cluster
+        (the node API's port expose), through the live channel of the cluster
         the bot is placed on. Opening a port already open answers the
         same. The port is reached only through its preview address and
         only by a person who may read the bot (ADR-0343): nothing opens
@@ -4668,7 +4668,7 @@ paths:
       summary: Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.
       description: >-
         Asks the workspace's node to stop passing requests to the guest
-        port (mvmd's port close), through the live channel of the
+        port (the node API's port close), through the live channel of the
         cluster the bot is placed on. Closing a port that is not open
         answers the same. Its preview address answers 404 from then on.
         Refusals are those of `openBotWorkspacePort`. Authorized as
@@ -12417,7 +12417,7 @@ components:
         reason:
           type: string
           description: >-
-            Why, as mvmd names it: `Accepted`, `KeyMissing` where the
+            Why, as the route's status names it: `Accepted`, `KeyMissing` where the
             key the route names is not on the cluster, `Rejected` where
             the route was refused.
         message:
@@ -12426,7 +12426,7 @@ components:
     ClusterRoute:
       type: object
       description: >-
-        A route of the cluster, an mvmd `EgressRoute`, by name: never
+        A route of the cluster, an `EgressRoute`, by name: never
         its key or where the key is kept (cluster-connection REP-15).
         Display data.
       required: [name, hosts, ready]
@@ -12793,8 +12793,8 @@ components:
       type: object
       description: >-
         Trusted signers of workspace plugins and images, in the form of
-        the spec of mvmd's cluster-scoped TrustPolicy
-        (mvmd.garam.sh/v1alpha1) named default, and whether a signature
+        the spec of the cluster-scoped TrustPolicy
+        (sandbox.garam.sh/v1alpha1) named default, and whether a signature
         is required (cluster-connection DECL-17). Keys, certificates and
         identities are public; it holds no secret.
       properties:

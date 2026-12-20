@@ -8,9 +8,9 @@ const (
 	TrustPolicyAccessWrite = "write"
 )
 
-// TrustPolicySpec is TrustPolicySpec of openapi.yaml: the spec of mvmd's cluster-scoped TrustPolicy
-// (mvmd.garam.sh/v1alpha1), named default, that a declarations answer carries as the organization's
-// trusted signers (DECL-17) and a report as the cluster's (REP-13). Its members are mvmd's field names.
+// TrustPolicySpec is TrustPolicySpec of openapi.yaml: the spec of the cluster-scoped TrustPolicy
+// (sandbox.garam.sh/v1alpha1), named default, that a declarations answer carries as the organization's
+// trusted signers (DECL-17) and a report as the cluster's (REP-13). Its members are the TrustPolicy's field names.
 type TrustPolicySpec struct {
 	RequireSignature bool          `json:"requireSignature"`
 	Cosign           CosignTrust   `json:"cosign,omitzero"`

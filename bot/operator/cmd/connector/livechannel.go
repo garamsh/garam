@@ -16,6 +16,7 @@ import (
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/rest"
 
+	v1alpha2 "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha2"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/livechannel"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
@@ -33,6 +34,9 @@ type liveChannelEnv struct {
 	garam        *garamLink
 	token        func(ctx context.Context) (string, error)
 	invalidate   func(token string)
+	// announced answers whether the cluster announces a capability: the channel answers a call only where it
+	// announces node-api (ADR 0356). Nil answers every call.
+	announced func(capability string) bool
 }
 
 // liveChannel builds the live channel's configuration (operator ADR 0117), or answers nil where it is
@@ -74,11 +78,27 @@ func liveChannel(o workspaceOptions, env liveChannelEnv) (*livechannel.Config, e
 		Dial:       dialer.Dial,
 		Token:      env.token,
 		Invalidate: env.invalidate,
-		Handler: livechannel.Handler(targets, livechannel.NodeAPI{
+		Handler: nodeAPIAnnounced(env.announced, livechannel.Handler(targets, livechannel.NodeAPI{
 			Transport: node,
 			Token:     func() (string, error) { return readCredential(credentialFile) },
-		}, nil),
+		}, nil)),
 	}, nil
+}
+
+// nodeAPIAnnounced answers a call only where the cluster announces node-api, and otherwise with the
+// problem unknown-call and the reason, so a server learns that the workspace's cluster has no node API for
+// it (CH-6) and the call does not fail on the node.
+func nodeAPIAnnounced(announced func(string) bool, next http.Handler) http.Handler {
+	if announced == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !announced("node-api") {
+			v1alpha2.WriteProblem(w, v1alpha2.ProblemUnknownCall, "the cluster does not announce node-api/v1")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // nodeTransport reaches the node agents: TLS 1.3 against the roots in caFile alone (mvmd ADR 0125 item

@@ -256,6 +256,24 @@ func TestSyncPlugins_APlaceWithoutPluginsIsGivenNone(t *testing.T) {
 	assert.Empty(t, h.bots.written)
 }
 
+func TestSyncPlugins_APlaceThatDoesNotAnnouncePluginsIsGivenNone(t *testing.T) {
+	h := newPluginHarness(t, botv1.Plugin{Name: pluginNode, Ref: nodePluginRef, Version: "1", Enabled: true})
+	place := h.service.cfg.Places[sandboxworkspace.Name]
+	place.Announced = func(capability string) bool { return capability != capabilityPlugins }
+	h.service.cfg.Places[sandboxworkspace.Name] = place
+
+	h.pass()
+	list, _ := h.mvmd.read(h.name)
+	assert.Nil(t, list)
+	assert.Empty(t, h.bots.written)
+
+	place.Announced = func(string) bool { return true }
+	h.service.cfg.Places[sandboxworkspace.Name] = place
+	h.pass()
+	list, _ = h.mvmd.read(h.name)
+	assert.Len(t, list, 1, "an announced capability leaves the behavior as it was")
+}
+
 func TestGivePlugins_AWorkspaceJustMadeIsNotRestartedForAWordAskedBeforeItExisted(t *testing.T) {
 	h := newPluginHarness(t)
 	asked := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)

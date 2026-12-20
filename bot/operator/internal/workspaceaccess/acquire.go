@@ -68,8 +68,8 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 		return fmt.Errorf("read the %s provider's capabilities: %w", t.provider, err)
 	}
 	spec := specOf(image, t.class, t.place)
-	if caps.SecretBindings && t.place.Model != nil {
-		if spec.SecretBindings, _, err = modelRoutes(ctx, t.place.Model, c.declared); err != nil {
+	if issuer := t.place.model(); caps.SecretBindings && issuer != nil {
+		if spec.SecretBindings, _, err = modelRoutes(ctx, issuer, c.declared); err != nil {
 			return fmt.Errorf("read the %s place's model routes: %w", t.provider, err)
 		}
 	}
@@ -142,8 +142,8 @@ func (s *service) read(w http.ResponseWriter, r *http.Request, c caller) error {
 // without them.
 func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c caller, t target, ws workspace.Workspace) error {
 	model := access.Model{BaseURL: t.place.ModelURL}
-	if t.place.Model != nil {
-		_, route, err := modelRoutes(r.Context(), t.place.Model, c.declared)
+	if issuer := t.place.model(); issuer != nil {
+		_, route, err := modelRoutes(r.Context(), issuer, c.declared)
 		if err != nil {
 			return fmt.Errorf("read the %s place's model routes: %w", t.provider, err)
 		}

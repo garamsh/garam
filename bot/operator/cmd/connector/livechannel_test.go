@@ -69,3 +69,30 @@ func TestReadCredential_RefusesAnEmptyFile(t *testing.T) {
 	_, err = readCredential(file)
 	assert.Error(t, err)
 }
+
+func TestNodeAPIAnnounced_AnswersUnknownCallWhereTheClusterDoesNotAnnounceNodeAPI(t *testing.T) {
+	passed := false
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { passed = true })
+	for name, announced := range map[string]func(string) bool{
+		"no reader":     nil,
+		"announced":     func(c string) bool { return c == "node-api" },
+		"other present": func(c string) bool { return c != "plugins" },
+	} {
+		passed = false
+		w := httptest.NewRecorder()
+		nodeAPIAnnounced(announced, next).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		assert.True(t, passed, name)
+	}
+
+	passed = false
+	w := httptest.NewRecorder()
+	nodeAPIAnnounced(func(string) bool { return false }, next).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	assert.False(t, passed, "a call reached the node API of a cluster that does not announce it")
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.Contains(t, w.Body.String(), "node-api/v1")
+}
+
+func TestAnnouncedCapabilities_ReadsNothingUntilTheClassWasRead(t *testing.T) {
+	_, read := (&announcedCapabilities{}).read()
+	assert.False(t, read)
+}

@@ -11,6 +11,8 @@ export const chatEn = {
   "chat.orgNone":
     "No bot is registered in {organization} on this PC, so it has no chat here.",
   "chat.newBot": "New bot",
+  "chat.noneTitle": "No bot to chat with yet",
+  "chat.noneDetail": "Make one, and its chat opens here.",
   "chat.tryAgain": "Try again",
   "chat.missing": "{name} is no longer here. Choose another bot from the list.",
   "chat.whereFailed": "Couldn’t read where the bots run: {reason}",

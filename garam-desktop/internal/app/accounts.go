@@ -75,7 +75,8 @@ func (s *EngineAccountService) Remove(ctx context.Context, harness, id string) (
 
 // answer makes call and reads a daemon too old, or a harness without
 // accounts, as an answer the page acts on; any other failure is an
-// error.
+// error. Accounts this account may not see are none of its own: the
+// page says why once, with the login (ErrLoginForbidden).
 func (s *EngineAccountService) answer(ctx context.Context,
 	call func(context.Context) ([]place.EngineAccount, error)) (AccountsAnswer, error) {
 	ctx, cancel := context.WithTimeout(ctx, accountsWait)
@@ -88,7 +89,7 @@ func (s *EngineAccountService) answer(ctx context.Context,
 	switch {
 	case errors.Is(err, place.ErrUnsupported):
 		answer.State = AccountsDaemonOlder
-	case errors.Is(err, place.ErrNoAccounts):
+	case errors.Is(err, place.ErrNoAccounts), errors.Is(err, place.ErrLoginForbidden):
 		answer.State = AccountsNone
 	default:
 		return AccountsAnswer{}, err

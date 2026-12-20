@@ -89,8 +89,6 @@ export const botsEn = {
 
   "newBot.title": "Make your personal assistant",
   "newBot.titleNew": "New bot",
-  "newBot.keepRunning":
-    "To keep a bot running, make it an organization bot (an organization of one will do).",
   "newBot.name": "Name",
   "newBot.purpose": "What is it for?",
   "newBot.purposeHint": "Keeps my week in order",
@@ -107,6 +105,9 @@ export const botsEn = {
   "newBot.createFirst": "Create assistant",
   "newBot.create": "Create bot",
   "newBot.failed": "Couldn’t create the bot: {reason}",
+  "newBot.needsName": "Give it a name and say what it is for.",
+  "newBot.needsSignIn": "Sign in to Claude above first.",
+  "newBot.needsService": "Start the garam bot service first, from Bots.",
   "newBot.workerModel": "Model for its tasks",
   "newBot.workerModelSame": "Same as its model",
 
@@ -152,7 +153,7 @@ export const botsEn = {
 
   "place.downTitle": "Bots on this PC aren’t running",
   "place.downBody":
-    "The garam bot service on this PC stopped. Your bots elsewhere are not affected, and no work is lost: messages wait until the service is back.",
+    "The garam bot service on this PC isn’t running. Your bots elsewhere are not affected, and no work is lost: messages wait until it runs.",
   "place.starting": "Starting…",
   "place.start": "Start the service",
   "place.whatHappened": "What happened?",

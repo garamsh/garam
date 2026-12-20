@@ -8,15 +8,17 @@ import type { Overview } from "./organization";
 import type { Core } from "./place";
 
 // Joining an organization of the signed-in account, or making one,
-// which garam.sh does.
+// which garam.sh does. Signed out, the one thing to do is sign in.
 export function JoinOrg({
   core,
   overview,
   changed,
+  signIn,
 }: {
   core: Core;
   overview?: Overview;
   changed: () => void;
+  signIn: () => void;
 }) {
   const t = useT();
   const [failure, setFailure] = useState<string>();
@@ -33,35 +35,38 @@ export function JoinOrg({
       },
       (error) => {
         setJoining(undefined);
-        setFailure(message(error));
+        setFailure(message(error, t));
       },
     );
   };
   const onGaram = (path: string) =>
     core.web().then(
       (web) => core.openLink(web + path),
-      (error) => setFailure(message(error)),
+      (error) => setFailure(message(error, t)),
     );
 
   return (
     <section aria-label={t("join.title")} className="flex flex-col gap-3">
       <div className="flex items-center gap-3 pt-2">
         <h1 className="text-2xl font-bold tracking-tight">{t("join.title")}</h1>
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto"
-          onClick={() =>
-            void onGaram(overview?.signedIn ? NEW_ORGANIZATION : "")
-          }
-        >
-          {overview?.signedIn
-            ? t("join.createOnGaram")
-            : t("join.createAccount")}
-        </Button>
+        {overview?.signedIn && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto"
+            onClick={() => void onGaram(NEW_ORGANIZATION)}
+          >
+            {t("join.createOnGaram")}
+          </Button>
+        )}
       </div>
       {overview && !overview.signedIn && (
-        <p className="text-sm text-muted-foreground">{t("join.signInFirst")}</p>
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-sm text-muted-foreground">
+            {t("join.signInFirst")}
+          </p>
+          <Button onClick={signIn}>{t("profile.signIn")}</Button>
+        </div>
       )}
       {overview?.signedIn && joinable.length === 0 && (
         <p className="text-sm text-muted-foreground">{t("join.none")}</p>

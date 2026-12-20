@@ -17,8 +17,9 @@ const LANGUAGES: Language[] = ["system", "en", "ko"];
 const OWN_NAME = { en: "English", ko: "한국어" };
 
 // How the app looks and what language it speaks: the colour scheme is
-// kept on this PC, the language with the account.
-export function Look() {
+// kept on this PC, the language with the account, or on this PC until
+// one is signed in.
+export function Look({ signedIn = true }: { signedIn?: boolean }) {
   const t = useT();
   const { language, choose } = useLanguage();
   const [theme, setTheme] = useState(storedTheme);
@@ -63,9 +64,9 @@ export function Look() {
               checked={language === value}
               onChange={() => {
                 setFailure(undefined);
-                choose(value).catch((error) =>
+                choose(value, signedIn).catch((error) =>
                   setFailure(
-                    t("look.languageFailed", { reason: message(error) }),
+                    t("look.languageFailed", { reason: message(error, t) }),
                   ),
                 );
               }}
@@ -75,7 +76,7 @@ export function Look() {
           </label>
         ))}
         <p className="text-xs text-muted-foreground">
-          {t("look.languageKept")}
+          {signedIn ? t("look.languageKept") : t("look.languageHere")}
         </p>
       </fieldset>
       {failure && (

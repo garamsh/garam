@@ -1,11 +1,18 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { LanguageProvider } from "./i18n";
 import { NewBotCard } from "./NewBotCard";
-import { type Core, LoginState } from "./place";
+import { type Core, ListingState, LoginState } from "./place";
+import { PlaceStateContext } from "./PlaceState";
 import { stubCore } from "./stubCore";
 import { catalog } from "./stubSettings";
 
@@ -100,29 +107,92 @@ test("says the same in Korean", async () => {
   ).toBeDefined();
 });
 
-test("tells how to keep a bot running, in either language", async () => {
-  for (const [tongue, words] of [
-    [
-      "en",
-      "To keep a bot running, make it an organization bot (an organization of one will do).",
-    ],
-    ["ko", "계속 켜 두려면 조직 봇으로 만드세요(혼자인 조직도 됩니다)."],
-  ] as const) {
-    const language = {
-      language: vi.fn(async () => tongue),
-      setLanguage: vi.fn(async (kept: string) => kept),
-    };
-    render(
-      <LanguageProvider core={language as never}>
-        <NewBotCard core={stubCore()} created={() => {}} />
-      </LanguageProvider>,
-    );
+// The card in English over core, with the window's place state.
+function card(core: Core, place?: ListingState, cancel?: () => void) {
+  render(
+    <PlaceStateContext.Provider value={place}>
+      <NewBotCard core={core} created={() => {}} cancel={cancel} />
+    </PlaceStateContext.Provider>,
+  );
+}
 
-    expect(await screen.findByText(words)).toBeDefined();
+test("says beside a Create that is off why it is off", async () => {
+  card(
+    stubCore({
+      login: async () => ({
+        state: LoginState.LoginRead,
+        detail: "",
+        login: { harness: "claude-code", state: "missing" },
+      }),
+    }),
+    ListingState.ListingRead,
+  );
+  const create = await screen.findByRole("button", { name: "Create bot" });
+
+  expect(create.hasAttribute("disabled")).toBe(true);
+  expect(
+    screen.getByText("Give it a name and say what it is for."),
+  ).toBeDefined();
+
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "Ada" },
+  });
+  fireEvent.change(screen.getByLabelText("What is it for?"), {
+    target: { value: "Keeps my week" },
+  });
+
+  expect(
+    await screen.findByText("Sign in to Claude above first."),
+  ).toBeDefined();
+  expect(create.hasAttribute("disabled")).toBe(true);
+});
+
+test("says the service must run first, where it does not", async () => {
+  card(stubCore(), ListingState.ListingDown);
+
+  expect(
+    await screen.findByText("Start the garam bot service first, from Bots."),
+  ).toBeDefined();
+});
+
+// The control: with every field filled, a login and the service
+// running, nothing is said and Create is on.
+test("says nothing beside a Create that is on", async () => {
+  card(stubCore(), ListingState.ListingRead);
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Ada" },
+  });
+  fireEvent.change(screen.getByLabelText("What is it for?"), {
+    target: { value: "Keeps my week" },
+  });
+
+  await waitFor(() =>
     expect(
-      screen.queryByRole("combobox", { name: /cluster|클러스터/ }),
-    ).toBeNull();
-    cleanup();
-    localStorage.clear();
-  }
+      screen
+        .getByRole("button", { name: "Create bot" })
+        .hasAttribute("disabled"),
+    ).toBe(false),
+  );
+  expect(screen.queryByText(/first|Give it a name/)).toBeNull();
+});
+
+test("keeps what was written while another screen is shown, until cancelled", async () => {
+  const cancel = vi.fn();
+  card(stubCore(), ListingState.ListingRead, cancel);
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Ada" },
+  });
+  cleanup();
+
+  card(stubCore(), ListingState.ListingRead, cancel);
+  expect(
+    ((await screen.findByLabelText("Name")) as HTMLInputElement).value,
+  ).toBe("Ada");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  cleanup();
+
+  card(stubCore(), ListingState.ListingRead, cancel);
+  expect(
+    ((await screen.findByLabelText("Name")) as HTMLInputElement).value,
+  ).toBe("");
 });

@@ -20,8 +20,20 @@ import { type Participant, Kind } from "./hub";
 import { LooksContext } from "./HubAvatar";
 import { administers, type Overview } from "./organization";
 import { NewBotCard } from "./NewBotCard";
-import type { AccessTrouble, Bot, Core, Listing, OpenedChat } from "./place";
-import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
+import {
+  type AccessTrouble,
+  type Bot,
+  type Core,
+  type Listing,
+  ListingState,
+  type OpenedChat,
+} from "./place";
+import {
+  NotAdmitted,
+  PlaceStateContext,
+  ServiceDown,
+  Unsupported,
+} from "./PlaceState";
 import { OProducts } from "./OProducts";
 import { useWaitingCount } from "./waiting";
 import { Settings, type SettingsSection } from "./Settings";
@@ -544,356 +556,372 @@ export function App({ core }: { core: Core }) {
   return (
     <StarsContext.Provider value={stars}>
       <LooksContext.Provider value={looks}>
-        <UpdatesProvider core={core}>
-          <Shell
-            bleed={
-              ((shown === "chat" ||
-                shown === "people" ||
-                shown === "admin" ||
-                shown === "inbox" ||
-                shown === "cowork") &&
-                !signingIn) ||
-              // Bots fills the room once it has a bot to show.
-              (shown === "bots" &&
-                !signingIn &&
-                (!!org || (!state.blocked && !!state.read?.bots.length)))
-            }
-            wide={
-              (shown === "settings" || shown === "store" || shown === "chat") &&
-              !signingIn
-            }
-            rail={
-              <Rail
-                youInitial={youInitial}
-                orgs={orgs}
-                space={space}
-                choose={(id) =>
-                  enter(
-                    { space: id, menu: id === YOU ? "chat" : "cowork" },
-                    { drill: false },
-                  )
-                }
-                join={() =>
-                  enter(
-                    { space, menu: "settings" },
-                    { drill: true, section: "join" },
-                  )
-                }
-                openStore={
-                  signedIn ? () => enter({ space, menu: "store" }) : undefined
-                }
-                storeCurrent={active === "store"}
-                settings={() => enter({ space, menu: "settings" })}
-                settingsCurrent={active === "settings"}
-                account={
-                  signedIn !== undefined &&
-                  (signedIn || !signingIn) && (
-                    <AccountMenu
-                      signedIn={signedIn}
-                      person={person}
-                      signIn={() => setSigningIn(true)}
-                      signOut={signOut}
-                    />
-                  )
-                }
-              />
-            }
-            menu={
-              column === "menu" || !active ? (
-                <SpaceMenu
-                  title={spaceName(space)}
-                  items={menuOf(space, admin)}
-                  current={
-                    active === "settings" || active === "store"
-                      ? undefined
-                      : active
+        <PlaceStateContext.Provider
+          value={
+            state.blocked?.state ??
+            (state.read ? ListingState.ListingRead : undefined)
+          }
+        >
+          <UpdatesProvider core={core}>
+            <Shell
+              bleed={
+                ((shown === "chat" ||
+                  shown === "people" ||
+                  shown === "admin" ||
+                  shown === "inbox" ||
+                  shown === "cowork") &&
+                  !signingIn) ||
+                // Bots fills the room once it has a bot to show.
+                (shown === "bots" &&
+                  !signingIn &&
+                  (!!org || (!state.blocked && !!state.read?.bots.length)))
+              }
+              wide={
+                (shown === "settings" ||
+                  shown === "store" ||
+                  shown === "chat") &&
+                !signingIn
+              }
+              rail={
+                <Rail
+                  youInitial={youInitial}
+                  orgs={orgs}
+                  space={space}
+                  choose={(id) =>
+                    enter(
+                      { space: id, menu: id === YOU ? "chat" : "cowork" },
+                      { drill: false },
+                    )
                   }
-                  waiting={space === YOU ? 0 : waiting}
-                  pick={(menu) => enter({ space, menu })}
-                />
-              ) : undefined
-            }
-            header={
-              active && (
-                <ColumnHeader
-                  title={wordOf(active)}
-                  back={() => setColumn("menu")}
-                  backLabel={t("shell.backToMenu", {
-                    name: spaceName(space),
-                  })}
-                  action={
-                    active === "chat" ? (
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("chat.new")}
-                        title={t("chat.new")}
-                        aria-expanded={finding}
-                        onClick={() => setFinding(!finding)}
-                      >
-                        <PlusIcon aria-hidden />
-                      </Button>
-                    ) : active === "inbox" ? (
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("inbox.newMessage")}
-                        title={t("inbox.newMessage")}
-                        aria-pressed={composing}
-                        onClick={() => setComposing(!composing)}
-                      >
-                        <PencilIcon aria-hidden />
-                      </Button>
-                    ) : (
-                      active === "bots" && (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={t(org ? "orgBots.offer" : "chat.newBot")}
-                          title={t(org ? "orgBots.offer" : "chat.newBot")}
-                          onClick={org ? () => setOffering(true) : newBot}
-                        >
-                          <PlusIcon aria-hidden />
-                        </Button>
-                      )
+                  join={() =>
+                    enter(
+                      { space, menu: "settings" },
+                      { drill: true, section: "join" },
+                    )
+                  }
+                  openStore={
+                    signedIn ? () => enter({ space, menu: "store" }) : undefined
+                  }
+                  storeCurrent={active === "store"}
+                  settings={() => enter({ space, menu: "settings" })}
+                  settingsCurrent={active === "settings"}
+                  account={
+                    signedIn !== undefined &&
+                    (signedIn || !signingIn) && (
+                      <AccountMenu
+                        signedIn={signedIn}
+                        person={person}
+                        signIn={() => setSigningIn(true)}
+                        signOut={signOut}
+                      />
                     )
                   }
                 />
-              )
-            }
-            tabs={
-              <TabBar
-                tabs={openTabs.map((tab): Tab => ({
-                  key: tabKey(tab),
-                  label:
-                    tab.menu === "settings" ||
-                    tab.menu === "store" ||
-                    tab.space === YOU
-                      ? wordOf(tab.menu)
-                      : `${spaceName(tab.space)} · ${wordOf(tab.menu)}`,
-                  store: tab.menu === "store",
-                  initial:
-                    tab.menu === "store"
-                      ? ""
-                      : tab.space === YOU
-                        ? youInitial
-                        : ([...spaceName(tab.space)][0] ?? ""),
-                  current:
-                    shownTab !== undefined && tabKey(tab) === tabKey(shownTab),
-                  closable: openTabs.length > 1,
-                }))}
-                select={(key) => {
-                  const tab = openTabs.find((one) => tabKey(one) === key);
-                  if (tab) enter(tab);
-                }}
-                close={closeTab}
-                more={more.map((menu) => ({ key: menu, label: wordOf(menu) }))}
-                open={(key) => {
-                  const menu = menus.find((one) => one === key);
-                  if (menu) enter({ space, menu });
-                }}
-                newOpen={newOpen}
-                setNewOpen={setNewOpen}
-              />
-            }
-            dock={
-              <ChatDock
-                core={core}
-                openFull={openChat}
-                shown={!(space !== YOU && shown === "chat")}
-              />
-            }
-          >
-            <UpdateNotice core={core} />
-            {accountFailure && (
-              <p role="alert" className="text-xs text-danger">
-                {accountFailure}
-              </p>
-            )}
-            {personFailure && (
-              <p role="alert" className="text-xs text-danger">
-                {personFailure}
-              </p>
-            )}
-            {undoFailure && (
-              <p role="alert" className="text-xs text-danger">
-                {undoFailure}
-              </p>
-            )}
-            {accessed && (
-              <p role="status" className="text-xs text-muted-foreground">
-                {t("shell.accessNotice", { organization: accessed })}{" "}
-                <button
-                  type="button"
-                  className="underline-offset-4 hover:underline"
-                  onClick={() => setAccessed(undefined)}
+              }
+              menu={
+                column === "menu" || !active ? (
+                  <SpaceMenu
+                    title={spaceName(space)}
+                    items={menuOf(space, admin)}
+                    current={
+                      active === "settings" || active === "store"
+                        ? undefined
+                        : active
+                    }
+                    waiting={space === YOU ? 0 : waiting}
+                    pick={(menu) => enter({ space, menu })}
+                  />
+                ) : undefined
+              }
+              header={
+                active && (
+                  <ColumnHeader
+                    title={wordOf(active)}
+                    back={() => setColumn("menu")}
+                    backLabel={t("shell.backToMenu", {
+                      name: spaceName(space),
+                    })}
+                    action={
+                      active === "chat" ? (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t("chat.new")}
+                          title={t("chat.new")}
+                          aria-expanded={finding}
+                          onClick={() => setFinding(!finding)}
+                        >
+                          <PlusIcon aria-hidden />
+                        </Button>
+                      ) : active === "inbox" ? (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t("inbox.newMessage")}
+                          title={t("inbox.newMessage")}
+                          aria-pressed={composing}
+                          onClick={() => setComposing(!composing)}
+                        >
+                          <PencilIcon aria-hidden />
+                        </Button>
+                      ) : (
+                        active === "bots" && (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t(
+                              org ? "orgBots.offer" : "chat.newBot",
+                            )}
+                            title={t(org ? "orgBots.offer" : "chat.newBot")}
+                            onClick={org ? () => setOffering(true) : newBot}
+                          >
+                            <PlusIcon aria-hidden />
+                          </Button>
+                        )
+                      )
+                    }
+                  />
+                )
+              }
+              tabs={
+                <TabBar
+                  tabs={openTabs.map((tab): Tab => ({
+                    key: tabKey(tab),
+                    label:
+                      tab.menu === "settings" ||
+                      tab.menu === "store" ||
+                      tab.space === YOU
+                        ? wordOf(tab.menu)
+                        : `${spaceName(tab.space)} · ${wordOf(tab.menu)}`,
+                    store: tab.menu === "store",
+                    initial:
+                      tab.menu === "store"
+                        ? ""
+                        : tab.space === YOU
+                          ? youInitial
+                          : ([...spaceName(tab.space)][0] ?? ""),
+                    current:
+                      shownTab !== undefined &&
+                      tabKey(tab) === tabKey(shownTab),
+                    closable: openTabs.length > 1,
+                  }))}
+                  select={(key) => {
+                    const tab = openTabs.find((one) => tabKey(one) === key);
+                    if (tab) enter(tab);
+                  }}
+                  close={closeTab}
+                  more={more.map((menu) => ({
+                    key: menu,
+                    label: wordOf(menu),
+                  }))}
+                  open={(key) => {
+                    const menu = menus.find((one) => one === key);
+                    if (menu) enter({ space, menu });
+                  }}
+                  newOpen={newOpen}
+                  setNewOpen={setNewOpen}
+                />
+              }
+              dock={
+                <ChatDock
+                  core={core}
+                  openFull={openChat}
+                  shown={!(space !== YOU && shown === "chat")}
+                />
+              }
+            >
+              <UpdateNotice core={core} />
+              {accountFailure && (
+                <p role="alert" className="text-xs text-danger">
+                  {accountFailure}
+                </p>
+              )}
+              {personFailure && (
+                <p role="alert" className="text-xs text-danger">
+                  {personFailure}
+                </p>
+              )}
+              {undoFailure && (
+                <p role="alert" className="text-xs text-danger">
+                  {undoFailure}
+                </p>
+              )}
+              {accessed && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {t("shell.accessNotice", { organization: accessed })}{" "}
+                  <button
+                    type="button"
+                    className="underline-offset-4 hover:underline"
+                    onClick={() => setAccessed(undefined)}
+                  >
+                    {t("shell.accessNoticeDismiss")}
+                  </button>
+                </p>
+              )}
+              {troubles.map((trouble) => (
+                <p
+                  key={`${trouble.organization}/${trouble.name}`}
+                  role="alert"
+                  className="text-xs text-danger"
                 >
-                  {t("shell.accessNoticeDismiss")}
-                </button>
-              </p>
-            )}
-            {troubles.map((trouble) => (
-              <p
-                key={`${trouble.organization}/${trouble.name}`}
-                role="alert"
-                className="text-xs text-danger"
-              >
-                {t(
-                  trouble.failures > 0
-                    ? "shell.accessTrouble"
-                    : "shell.accessTroubleFull",
-                  {
-                    organization: trouble.organization,
-                    name: trouble.name,
-                    failures: trouble.failures,
-                    error: trouble.error || "—",
-                  },
-                )}
-              </p>
-            ))}
-            {registrationEnded && (
-              <p role="status" className="text-xs text-muted-foreground">
-                {t("shell.registrationEnded", registrationEnded)}{" "}
-                <button
-                  type="button"
-                  className="underline-offset-4 hover:underline"
-                  onClick={() => setRegistrationEnded(undefined)}
-                >
-                  {t("shell.accessNoticeDismiss")}
-                </button>
-              </p>
-            )}
-            {signingIn ? (
-              <SignIn
-                core={core}
-                done={signedInNow}
-                back={() => setSigningIn(false)}
+                  {t(
+                    trouble.failures > 0
+                      ? "shell.accessTrouble"
+                      : "shell.accessTroubleFull",
+                    {
+                      organization: trouble.organization,
+                      name: trouble.name,
+                      failures: trouble.failures,
+                      error: trouble.error || "—",
+                    },
+                  )}
+                </p>
+              ))}
+              {registrationEnded && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {t("shell.registrationEnded", registrationEnded)}{" "}
+                  <button
+                    type="button"
+                    className="underline-offset-4 hover:underline"
+                    onClick={() => setRegistrationEnded(undefined)}
+                  >
+                    {t("shell.accessNoticeDismiss")}
+                  </button>
+                </p>
+              )}
+              {signingIn ? (
+                <SignIn
+                  core={core}
+                  done={signedInNow}
+                  back={() => setSigningIn(false)}
+                />
+              ) : shown === "first" ? (
+                <NewBotCard core={core} first created={created} />
+              ) : shown === "new" ? (
+                <NewBotCard
+                  core={core}
+                  created={created}
+                  cancel={() => go("bots")}
+                />
+              ) : shown === "chat" ? (
+                <Chat
+                  core={core}
+                  finding={finding}
+                  setFinding={setFinding}
+                  opened={openedChat}
+                  newBot={newBot}
+                  scope={orgChat}
+                  botSettings={(bot) => {
+                    go("bots");
+                    setOpen(bot);
+                  }}
+                />
+              ) : shown === "inbox" ? (
+                <Inbox
+                  core={core}
+                  // Signed out, there is no organization mail to read.
+                  orgMail={signedIn ? orgMailCore.list : undefined}
+                  olderOrgMail={signedIn ? orgMailCore.older : undefined}
+                  organizations={orgNames}
+                  composing={composing}
+                  setComposing={setComposing}
+                  openChat={(participant, message) => {
+                    go("chat");
+                    setOpenedChat({ participant, message });
+                  }}
+                />
+              ) : shown === "cowork" ? (
+                <Cowork
+                  key={space}
+                  core={core}
+                  space={space}
+                  title={spaceName(space)}
+                  subtitle={
+                    space === YOU
+                      ? t("cowork.youSubtitle", {
+                          name: person?.name ?? t("shell.you"),
+                        })
+                      : undefined
+                  }
+                  canvasImages={
+                    space === YOU ? (id) => canvasImagesOf(core, id) : undefined
+                  }
+                />
+              ) : shown === "bots" && org ? (
+                <OrgBots
+                  core={core}
+                  org={org}
+                  offering={offering}
+                  setOffering={setOffering}
+                  bots={state.read?.bots}
+                  botsChanged={retry}
+                  paused={paused}
+                />
+              ) : shown === "people" && org && joined ? (
+                <OrgPeople
+                  core={core}
+                  org={joined}
+                  role={role?.org === org.id ? role.role : ""}
+                  admin={!!admin}
+                  manage={() => {
+                    setAdminSection("members");
+                    go("admin");
+                  }}
+                  changed={readOrganizations}
+                />
+              ) : shown === "admin" && org && joined ? (
+                <OrgAdmin
+                  core={core}
+                  org={joined}
+                  role={role?.org === org.id ? role.role : ""}
+                  section={adminSection}
+                  show={setAdminSection}
+                  products={() => go("store")}
+                  changed={readOrganizations}
+                />
+              ) : shown === "store" && inStore ? (
+                <Store core={core} />
+              ) : shown === "store" && org ? (
+                <OProducts core={core} org={org.id} />
+              ) : shown === "settings" ? (
+                <Settings
+                  core={core}
+                  section={section}
+                  show={showSection}
+                  org={org}
+                  overview={overview}
+                  changed={readOrganizations}
+                  account={{
+                    signedIn,
+                    person,
+                    signIn: () => setSigningIn(true),
+                    signOut,
+                    rename,
+                  }}
+                />
+              ) : shown === undefined && state.read ? (
+                <Loading />
+              ) : (
+                <Content
+                  newBot={newBot}
+                  state={state}
+                  retry={retry}
+                  core={core}
+                  open={open}
+                  setOpen={setOpen}
+                  paused={paused}
+                  admitAsked={admitAsked}
+                />
+              )}
+              <Commands
+                commands={commands}
+                open={commandsOpen}
+                setOpen={setCommandsOpen}
               />
-            ) : shown === "first" ? (
-              <NewBotCard core={core} first created={created} />
-            ) : shown === "new" ? (
-              <NewBotCard
-                core={core}
-                created={created}
-                cancel={() => go("bots")}
-              />
-            ) : shown === "chat" ? (
-              <Chat
-                core={core}
-                finding={finding}
-                setFinding={setFinding}
-                opened={openedChat}
-                newBot={newBot}
-                scope={orgChat}
-                botSettings={(bot) => {
-                  go("bots");
-                  setOpen(bot);
-                }}
-              />
-            ) : shown === "inbox" ? (
-              <Inbox
-                core={core}
-                orgMail={orgMailCore.list}
-                olderOrgMail={orgMailCore.older}
-                organizations={orgNames}
-                composing={composing}
-                setComposing={setComposing}
-                openChat={(participant, message) => {
-                  go("chat");
-                  setOpenedChat({ participant, message });
-                }}
-              />
-            ) : shown === "cowork" ? (
-              <Cowork
-                key={space}
-                core={core}
-                space={space}
-                title={spaceName(space)}
-                subtitle={
-                  space === YOU
-                    ? t("cowork.youSubtitle", {
-                        name: person?.name ?? t("shell.you"),
-                      })
-                    : undefined
-                }
-                canvasImages={
-                  space === YOU ? (id) => canvasImagesOf(core, id) : undefined
-                }
-              />
-            ) : shown === "bots" && org ? (
-              <OrgBots
-                core={core}
-                org={org}
-                offering={offering}
-                setOffering={setOffering}
-                bots={state.read?.bots}
-                botsChanged={retry}
-                paused={paused}
-              />
-            ) : shown === "people" && org && joined ? (
-              <OrgPeople
-                core={core}
-                org={joined}
-                role={role?.org === org.id ? role.role : ""}
-                admin={!!admin}
-                manage={() => {
-                  setAdminSection("members");
-                  go("admin");
-                }}
-                changed={readOrganizations}
-              />
-            ) : shown === "admin" && org && joined ? (
-              <OrgAdmin
-                core={core}
-                org={joined}
-                role={role?.org === org.id ? role.role : ""}
-                section={adminSection}
-                show={setAdminSection}
-                products={() => go("store")}
-                changed={readOrganizations}
-              />
-            ) : shown === "store" && inStore ? (
-              <Store core={core} />
-            ) : shown === "store" && org ? (
-              <OProducts core={core} org={org.id} />
-            ) : shown === "settings" ? (
-              <Settings
-                core={core}
-                section={section}
-                show={showSection}
-                org={org}
-                overview={overview}
-                changed={readOrganizations}
-                account={{
-                  signedIn,
-                  person,
-                  signIn: () => setSigningIn(true),
-                  signOut,
-                  rename,
-                }}
-              />
-            ) : shown === undefined && state.read ? (
-              <Loading />
-            ) : (
-              <Content
-                newBot={newBot}
-                state={state}
-                retry={retry}
-                core={core}
-                open={open}
-                setOpen={setOpen}
-                paused={paused}
-                admitAsked={admitAsked}
-              />
-            )}
-            <Commands
-              commands={commands}
-              open={commandsOpen}
-              setOpen={setCommandsOpen}
-            />
-            {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
-          </Shell>
-        </UpdatesProvider>
+              {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
+            </Shell>
+          </UpdatesProvider>
+        </PlaceStateContext.Provider>
       </LooksContext.Provider>
     </StarsContext.Provider>
   );

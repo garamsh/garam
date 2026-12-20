@@ -231,7 +231,7 @@ export const settingsEn = {
   "claude.none":
     "The garam bot service on this PC keeps no Claude login: it was started without a login folder.",
   "claude.forbidden":
-    "The garam bot service on this PC signs bots in to Claude for another account than this one.",
+    "Only the PC account that runs the garam bot service can sign its bots in to Claude.",
   "claude.busy": "Another sign-in is running. Finish or cancel it first.",
   "claude.notWaiting": "That sign-in no longer takes a code. Start again.",
   "claude.starting": "Starting…",
@@ -264,7 +264,6 @@ export const settingsEn = {
   "claude.signedIn": "Signed in.",
   "claude.missing": "Not signed in.",
   "claude.expired": "The sign-in expired.",
-  "claude.unchecked": "Couldn’t check the sign-in: {reason}",
   "claude.uncheckedPlain": "Couldn’t check the sign-in.",
   "botSignIn.title": "Sign in to Claude for {bot}",
   "botSignIn.about":

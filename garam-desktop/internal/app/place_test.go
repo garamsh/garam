@@ -66,6 +66,8 @@ func listing(t *testing.T) app.Listing {
 	return got
 }
 
+// The detail reaches the page, which is told no socket path
+// (ADR-0202 decision 2).
 func TestBots_AnswersADaemonThatIsNotThereAsDown(t *testing.T) {
 	t.Setenv(v1alpha1.SocketEnv, filepath.Join(t.TempDir(), "none.sock"))
 
@@ -73,6 +75,7 @@ func TestBots_AnswersADaemonThatIsNotThereAsDown(t *testing.T) {
 
 	assert.Equal(t, app.ListingDown, got.State)
 	assert.NotEmpty(t, got.Detail)
+	assert.NotContains(t, got.Detail, "none.sock")
 }
 
 func TestBots_NamesTheAccountTheDaemonDoesNotAdmit(t *testing.T) {

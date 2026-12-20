@@ -1,5 +1,5 @@
 import { Button } from "@garam/design/ui/button";
-import { type ReactNode, useEffect, useState } from "react";
+import { createContext, type ReactNode, useEffect, useState } from "react";
 
 import { Disclosure } from "./Disclosure";
 import { useT } from "./i18n";
@@ -10,11 +10,20 @@ import {
   type Core,
   type DaemonAdmit,
   type DaemonStart,
+  type ListingState,
   StartOutcome,
 } from "./place";
 import type { Say } from "./state";
 
 const START = "systemctl --user enable --now garam-bot-daemon.service";
+
+// How the window last found the PC's daemon, absent before its first
+// answer. A screen that reads the daemon reads it again when this
+// changes, so one that failed while the service was off recovers when
+// it runs.
+export const PlaceStateContext = createContext<ListingState | undefined>(
+  undefined,
+);
 
 // What every screen of a daemon that answers no list takes.
 interface Again {

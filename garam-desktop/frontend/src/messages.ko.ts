@@ -127,6 +127,7 @@ export const ko: Record<Word, string> = {
   "look.languageSystem": "시스템",
   "look.languageFailed": "언어를 바꾸지 못했습니다: {reason}",
   "look.languageKept": "계정에 저장되어 어느 컴퓨터에서나 따라옵니다.",
+  "look.languageHere": "로그인할 때까지 이 PC에 저장됩니다.",
 
   "notifications.tellMe": "알림을 받을 때",
   "notifications.chats": "채팅",
@@ -134,6 +135,8 @@ export const ko: Record<Word, string> = {
   "notifications.faults": "봇 문제",
   "notifications.faultsHint": "봇이 응답하지 않거나 시작하지 못할 때.",
   "notifications.kept": "계정에 저장되어 어느 컴퓨터에서나 따라옵니다.",
+  "notifications.signInFirst":
+    "로그인하면 고를 수 있습니다. 계정에 저장됩니다.",
   "notifications.readFailed": "알림 설정을 읽지 못했습니다: {reason}",
   "notifications.changeFailed": "알림 설정을 바꾸지 못했습니다: {reason}",
   "conversation.activity": "활동",
@@ -150,23 +153,23 @@ export const ko: Record<Word, string> = {
     "garam {latest}을(를) 받을 수 있습니다. 지금은 {current}입니다.",
   "advanced.download": "garam.sh에서 받기",
   "advanced.checkNow": "지금 확인",
-  "advanced.daemon": "데몬",
-  "advanced.daemonReading": "데몬을 읽는 중…",
-  "advanced.daemonVersion": "데몬 릴리스 {version}, {kind} 장소",
+  "advanced.daemon": "garam 봇 서비스",
+  "advanced.daemonReading": "garam 봇 서비스를 읽는 중…",
+  "advanced.daemonVersion": "버전 {version}",
   "advanced.providerReady": "{name}: 준비됨",
   "advanced.providerNotReady": "{name}: 준비되지 않음 ({reason})",
   "advanced.providerNotReadyBare": "{name}: 준비되지 않음",
-  "advanced.noProviders": "데몬에 연결된 작업 공간 제공자가 없습니다.",
-  "advanced.daemonDown": "데몬이 답하지 않습니다: {reason}",
-  "advanced.daemonStart": "데몬 시작",
+  "advanced.noProviders": "서비스에 연결된 작업 공간 제공자가 없습니다.",
+  "advanced.daemonDown": "서비스를 읽지 못했습니다: {reason}",
+  "advanced.daemonStart": "서비스 시작",
   "advanced.daemonStarting": "시작하는 중…",
-  "advanced.daemonStartFailed": "데몬을 시작하지 못했습니다: {reason}",
+  "advanced.daemonStartFailed": "서비스를 시작하지 못했습니다: {reason}",
   "advanced.daemonNotAdmitted":
-    "{user} 계정이 데몬에 허용되어 있지 않습니다. 봇 화면에서 이 계정을 허용하세요.",
+    "{user} 계정은 서비스를 쓸 수 없습니다. 봇 화면에서 이 계정을 허용하세요.",
   "advanced.daemonOlder":
-    "데몬이 이 앱보다 오래되어 앱이 쓰는 릴리스를 제공하지 않습니다.",
+    "서비스가 이 앱보다 오래되었습니다. garam 봇 서비스를 업데이트하세요.",
   "advanced.daemonNewer":
-    "이 앱이 데몬보다 오래되어 데몬이 제공하는 릴리스를 쓰지 못합니다.",
+    "이 앱이 서비스보다 오래되었습니다. garam을 업데이트하세요.",
   "advanced.daemonRefresh": "다시 읽기",
   "advanced.developer": "개발자 모드",
   "advanced.developerOn":
@@ -174,7 +177,7 @@ export const ko: Record<Word, string> = {
   "advanced.developerOff":
     "개발자 모드가 꺼져 있습니다. 봇의 작업이 샌드박스 안에서 실행됩니다.",
   "advanced.developerUnknown":
-    "이 데몬은 개발자 모드가 켜져 있는지 알려 주지 못하는 이전 릴리스입니다.",
+    "이 서비스는 개발자 모드가 켜져 있는지 알려 주지 못하는 이전 릴리스입니다.",
   "advanced.developerTurnOn": "개발자 모드 켜기…",
   "advanced.developerTurnOff": "개발자 모드 끄기…",
   "advanced.developerAskOn": "개발자 모드를 켜시겠습니까?",
@@ -184,7 +187,7 @@ export const ko: Record<Word, string> = {
   "advanced.developerWarnOff":
     "이 PC에서 모든 봇의 작업이 다시 샌드박스 안에서 실행됩니다.",
   "advanced.developerRestart":
-    "데몬이 다시 시작되어 샌드박스에서 진행 중인 작업이 멈췄다가 다시 시작됩니다. 이 PC에서 비밀번호를 요청합니다.",
+    "서비스가 다시 시작되어 샌드박스에서 진행 중인 작업이 멈췄다가 다시 시작됩니다. 이 PC에서 비밀번호를 요청합니다.",
   "advanced.developerConfirmOn": "켜기",
   "advanced.developerConfirmOff": "끄기",
   "advanced.developerCancel": "취소",
@@ -263,7 +266,6 @@ export const ko: Record<Word, string> = {
 
   "join.title": "참여 / 만들기",
   "join.createOnGaram": "garam.sh에서 만들기",
-  "join.createAccount": "계정 만들기",
   "join.signInFirst": "조직에 참여하려면 로그인해야 합니다.",
   "join.none": "참여할 수 있는 조직이 없습니다.",
   "join.list": "참여할 수 있는 조직",

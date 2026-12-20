@@ -79,8 +79,9 @@ type Value = {
   language: Language;
   // The language the words are in.
   spoken: Spoken;
-  // Keeps the choice with the account and puts it on the page.
-  choose: (language: Language) => Promise<void>;
+  // Keeps the choice with the account, or on this PC alone where no
+  // account is signed in, and puts it on the page.
+  choose: (language: Language, withAccount?: boolean) => Promise<void>;
   // Reads the choice from the account again, as after signing in.
   refresh: () => void;
   // Forgets the choice and this PC's copy of it, as after signing out,
@@ -131,8 +132,10 @@ export function LanguageProvider({
     setLanguage("system");
   }, []);
   const choose = useCallback(
-    async (chosen: Language) => {
-      const kept = parseLanguage(await core.setLanguage(chosen));
+    async (chosen: Language, withAccount = true) => {
+      const kept = withAccount
+        ? parseLanguage(await core.setLanguage(chosen))
+        : chosen;
       keepLanguage(kept);
       setLanguage(kept);
     },

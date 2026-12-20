@@ -1,11 +1,11 @@
 import { Button } from "@garam/design/ui/button";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 
 import { useT } from "./i18n";
 import { message } from "./message";
 import { type Core, type DaemonStatus, ListingState } from "./place";
 import { DeveloperMode } from "./DeveloperMode";
-import { whyNot } from "./PlaceState";
+import { PlaceStateContext, whyNot } from "./PlaceState";
 
 const START_READS = 6;
 const START_READ_GAP = 1000;
@@ -18,6 +18,7 @@ export function DaemonSection({
   core: Pick<Core, "daemonStatus" | "startService" | "setDeveloperMode">;
 }) {
   const t = useT();
+  const place = useContext(PlaceStateContext);
   // Absent until the core answers.
   const [status, setStatus] = useState<DaemonStatus>();
   const [failure, setFailure] = useState<string>();
@@ -28,9 +29,9 @@ export function DaemonSection({
     setFailure(undefined);
     core
       .daemonStatus()
-      .then(setStatus, (error: unknown) => setFailure(message(error)));
-  }, [core]);
-  useEffect(read, [read]);
+      .then(setStatus, (error: unknown) => setFailure(message(error, t)));
+  }, [core, t]);
+  useEffect(read, [read, place]);
 
   // A started unit takes a moment to open its socket, so after a start
   // that worked the daemon is read until it answers or the wait ends.
@@ -50,7 +51,7 @@ export function DaemonSection({
         if (answer.state !== ListingState.ListingDown) return;
       }
     } catch (error) {
-      setStartFailure(message(error));
+      setStartFailure(message(error, t));
     } finally {
       setStarting(false);
     }
@@ -111,10 +112,7 @@ function Answer({ status }: { status: DaemonStatus }) {
       return (
         <div className="flex flex-col gap-1 text-sm">
           <p role="status">
-            {t("advanced.daemonVersion", {
-              version: status.status.version,
-              kind: status.status.kind,
-            })}
+            {t("advanced.daemonVersion", { version: status.status.version })}
           </p>
           {providers.length === 0 ? (
             <p className="text-muted-foreground">{t("advanced.noProviders")}</p>
@@ -140,7 +138,7 @@ function Answer({ status }: { status: DaemonStatus }) {
     case ListingState.ListingDown:
       return (
         <p role="alert" className="text-xs text-danger">
-          {t("advanced.daemonDown", { reason: status.detail })}
+          {t("error.place.unreachable")}
         </p>
       );
     case ListingState.ListingNotAdmitted:

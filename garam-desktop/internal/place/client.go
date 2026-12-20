@@ -38,12 +38,32 @@ var ErrUnsupported = errors.New("the daemon serves no release of the local API t
 var ErrDaemonOlder = errors.New("the daemon is older than this client")
 
 // ErrUnreachable is what a call's error wraps when the daemon's socket
-// does not answer.
-var ErrUnreachable = errors.New("reach the daemon")
+// does not answer. Its code lets the page word it.
+var ErrUnreachable = errorx.NewWithCode(errorx.KindUnavailable,
+	"place.unreachable", "reach the daemon", nil)
 
 // ErrNotAdmitted is what a call's error wraps when this account may not
 // use the daemon: the socket refuses it, or the daemon does (T-4).
-var ErrNotAdmitted = errors.New("this account is not admitted to the daemon")
+var ErrNotAdmitted = errorx.NewWithCode(errorx.KindPermissionDenied,
+	"place.not_admitted", "this account is not admitted to the daemon", nil)
+
+// unanswered is a request the socket did not answer, as cause. Its text
+// carries the system's reason alone, without the socket's path or the
+// request's address, since it reaches the page (ADR-0202 decision 2).
+type unanswered struct {
+	cause, err error
+}
+
+func (e unanswered) Error() string {
+	reason := e.err
+	var op *net.OpError
+	if errors.As(e.err, &op) && op.Err != nil {
+		reason = op.Err
+	}
+	return e.cause.Error() + ": " + reason.Error()
+}
+
+func (e unanswered) Unwrap() []error { return []error{e.cause, e.err} }
 
 // The refusals of a write a caller acts on (T-8).
 var (
@@ -167,7 +187,7 @@ func sendBody(ctx context.Context, method, path string, query url.Values, header
 		if errors.Is(err, fs.ErrPermission) {
 			cause = ErrNotAdmitted
 		}
-		return answer{}, fmt.Errorf("%w at %s: %w", cause, socket, err)
+		return answer{}, unanswered{cause: cause, err: err}
 	}
 	defer func() { _ = response.Body.Close() }()
 	read, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))

@@ -1,11 +1,13 @@
 package app_test
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
@@ -58,4 +60,22 @@ func TestEngineAccounts_AnswersNoneForAHarnessWithoutAccounts(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, app.AccountsNone, answer.State)
+}
+
+// Accounts the daemon serves to another account are none of this
+// one's, which the page leaves to the login to explain; the control is
+// another refusal of the same route, which stays an error.
+func TestEngineAccounts_AnswersNoneWhereTheLoginIsAnotherAccounts(t *testing.T) {
+	serveRoutes(t, "/accounts/", refuse(http.StatusForbidden, v1alpha1.ErrLoginForbidden))
+
+	answer, err := app.NewEngineAccountService(place.New(nil)).List(t.Context(), reference.AccountHarness)
+
+	require.NoError(t, err)
+	assert.Equal(t, app.AccountsNone, answer.State)
+
+	serveRoutes(t, "/accounts/", refuse(http.StatusForbidden, v1alpha1.ErrForbiddenPeer))
+
+	_, err = app.NewEngineAccountService(place.New(nil)).List(t.Context(), reference.AccountHarness)
+
+	require.Error(t, err)
 }

@@ -8,6 +8,7 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Kind } from "./hub";
+import { JoinOrg } from "./JoinOrg";
 import type { Joined, Overview } from "./organization";
 import { OrgPeople } from "./OrgPeople";
 import { initialOf, Settings } from "./Settings";
@@ -262,23 +263,39 @@ test("makes an organization on garam.sh", async () => {
   );
 });
 
-test("sends a signed-out person to make an account on garam.sh", async () => {
-  const openLink = vi.fn();
-  show(
-    "join",
-    { openLink, web: async () => "https://garam.example" },
-    overviewOf({ current: "", joined: [], signedIn: false }),
-    undefined,
+// Joining is by invitation, so a signed-out person is offered the
+// sign-in and no account to make; signed in, making one is offered.
+test("offers a signed-out person the sign-in alone", async () => {
+  const signIn = vi.fn();
+  render(
+    <JoinOrg
+      core={stubCore()}
+      overview={overviewOf({ current: "", joined: [], signedIn: false })}
+      changed={vi.fn()}
+      signIn={signIn}
+    />,
   );
 
   expect(
     await screen.findByText("Sign in to join an organization."),
   ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect(screen.queryByRole("button", { name: /^Create/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(signIn).toHaveBeenCalledOnce();
 
-  await vi.waitFor(() =>
-    expect(openLink).toHaveBeenCalledWith("https://garam.example"),
+  cleanup();
+  render(
+    <JoinOrg
+      core={stubCore()}
+      overview={overviewOf({ current: "", joined: [], signedIn: true })}
+      changed={vi.fn()}
+      signIn={signIn}
+    />,
   );
+  expect(
+    screen.getByRole("button", { name: "Create on garam.sh" }),
+  ).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
 });
 
 test("shows the failure of a join", async () => {

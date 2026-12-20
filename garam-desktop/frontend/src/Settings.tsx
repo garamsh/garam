@@ -190,11 +190,24 @@ function Page({
         </section>
       );
     case "notifications":
-      return <Notifications core={core} />;
+      return (
+        <Notifications
+          core={core}
+          signedIn={account.signedIn !== false}
+          signIn={account.signIn}
+        />
+      );
     case "look":
-      return <Look />;
+      return <Look signedIn={account.signedIn !== false} />;
     case "join":
-      return <JoinOrg core={core} overview={overview} changed={changed} />;
+      return (
+        <JoinOrg
+          core={core}
+          overview={overview}
+          changed={changed}
+          signIn={account.signIn}
+        />
+      );
     case "connectors":
       return <Connectors core={core} />;
     case "secrets":

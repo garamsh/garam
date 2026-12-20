@@ -1,11 +1,12 @@
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 
 import { AccountSignIn, NEW_ACCOUNT } from "./AccountSignIn";
 import { useFormat, useT } from "./i18n";
-import { message } from "./message";
+import { codeOf, message } from "./message";
 import type { AccountsAnswer, Core, EngineAccount } from "./place";
+import { PlaceStateContext } from "./PlaceState";
 
 // The engines the panel shows: Claude Code, whose further accounts are
 // folders the person signs in to (ADR 0077), and Codex and opencode,
@@ -15,6 +16,10 @@ const HARNESSES = ["claude-code", "codex", "opencode"];
 // The engine whose accounts the app signs in itself, over the daemon's
 // session; the others are signed in with the engine's own command.
 const SIGNED_IN_HERE = "claude-code";
+
+// The codes of a daemon this account cannot use at all, which the
+// Claude login above the engines already says once.
+const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
 
 // The accounts of every engine the place keeps accounts for, in the
 // place's order, which the person changes here: the order a Bot moves
@@ -59,8 +64,11 @@ function Engine({
   command: string;
 }) {
   const t = useT();
+  const place = useContext(PlaceStateContext);
   const [answer, setAnswer] = useState<AccountsAnswer>();
   const [failure, setFailure] = useState<string>();
+  // The daemon could not be used at all on the last call.
+  const [refused, setRefused] = useState(false);
 
   // Whether a change is on its way: a second one waits for it, so each
   // order is built from the list the daemon last answered.
@@ -77,20 +85,22 @@ function Engine({
           (next) => {
             setAnswer(next);
             setFailure(undefined);
+            setRefused(false);
             return undefined;
           },
           (error: unknown) => {
-            setFailure(message(error));
-            return message(error);
+            setFailure(message(error, t));
+            setRefused(PLACE_REFUSED.includes(codeOf(error)?.code ?? ""));
+            return message(error, t);
           },
         )
         .finally(() => setBusy(false));
     },
-    [],
+    [t],
   );
   useEffect(() => {
     void run(() => core.listAccounts(harness));
-  }, [core, harness, run]);
+  }, [core, harness, run, place]);
 
   const signedIn = useCallback(
     () => void run(() => core.listAccounts(harness)),
@@ -101,7 +111,7 @@ function Engine({
   // A place that keeps none for the engine, or a daemon too old, shows
   // nothing for it.
   if (answer && answer.state !== "read") return null;
-  if (!answer && !failure) return null;
+  if ((!answer && !failure) || refused) return null;
 
   const move = (from: number, by: number) => {
     const ids = accounts.map((a) => a.id);

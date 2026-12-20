@@ -2660,3 +2660,8 @@ ADRs:
   — the connector enables its live channel, plugins and egress path only
   where the cluster announces `node-api`, `plugins` and `egress`, and logs
   why it does not; supersedes the last Consequence of 0356; accepted (#3174)
+- [0359](./adr/0359-the-garam-package-enables-the-daemons-user-service-for-every-account-on-install-and-disables-it-on-removal.md)
+  — the `garam` package enables the daemon's user service for every
+  account on a first install (`systemctl --global enable`) and disables
+  it on removal; supersedes garam-bot ADR 0100's app-enables sentence and
+  part of 0217 decision 5; accepted (garam#3189)

@@ -44,10 +44,14 @@ locally installs as below.
 It replaces any of the separate packages already installed. It makes
 no system account and starts no system service. The daemon is each
 person's own `systemd --user` service (garam-bot ADR 0100): the package
-installs its unit under `/usr/lib/systemd/user/`, makes no account for
-it and starts none; the desktop app enables and starts it for the
-person who opens it. An upgrade restarts the daemon of each person
-signed in, and a removal stops it.
+installs its unit under `/usr/lib/systemd/user/` and makes no account
+for it. A first install enables it for every account with
+`systemctl --global enable` (ADR-0359), so it starts at each person's
+next login and nobody runs a command; it does not start it in a session
+already open. An upgrade leaves the setting as an administrator left it
+and restarts the daemon of each person signed in. A removal disables it
+for every account and stops it. A person who does not want it runs
+`systemctl --user mask garam-bot-daemon.service`.
 
 An upgrade from a release that carried the host connector stops
 `garam-connector.service` and no longer enables it (ADR-0331). It

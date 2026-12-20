@@ -63,6 +63,7 @@ done
 ! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"
 ! getent group docker >/dev/null || fail "the package made a docker group"
 [ -z "$(ls -A /etc/garam-bot/admit.d)" ] || fail "post_install admitted an account"
+[ -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is not enabled for every account (ADR-0359)"
 [ ! -e /usr/lib/systemd/system/garam-bot-daemon.service ] || fail "the package installs a system unit for the daemon"
 
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
@@ -95,5 +96,6 @@ for file in /usr/bin/garam-desktop /usr/bin/garam-bot; do
 	[ ! -e "$file" ] || fail "$file is left after the removal"
 done
 [ ! -e /etc/garam-bot ] || fail "/etc/garam-bot is left after the removal"
+[ ! -e /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] && [ ! -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is still enabled after the removal"
 
 echo "install test: $package passed"

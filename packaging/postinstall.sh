@@ -1,8 +1,8 @@
 #!/bin/sh
 # The `garam` bundle's post_install (ADR-0217): the daemon's. The
-# daemon is each person's own systemd --user service, which the desktop
-# app enables and starts (garam-bot ADR 0100), so the package makes no
-# account for it and starts none.
+# daemon is each person's own systemd --user service (garam-bot ADR
+# 0100), which a first install enables for every account (ADR-0359), so
+# the package makes no account for it and starts none.
 set -eu
 
 # The directories under /etc are systemd-tmpfiles'; the daemon's files
@@ -26,6 +26,14 @@ if [ -z "$first" ]; then
 			systemctl stop garam-connector.service 2>/dev/null || true
 	fi
 	rm -f /etc/systemd/system/multi-user.target.wants/garam-connector.service
+fi
+
+# A first install turns the daemon on for every account, from its next
+# login (ADR-0359). --global writes a link under /etc/systemd/user and
+# needs no running systemd. An upgrade leaves it as an administrator
+# set it.
+if [ -n "$first" ]; then
+	systemctl --global enable garam-bot-daemon.service
 fi
 
 if [ -d /run/systemd/system ]; then

@@ -63,28 +63,29 @@ func (p *Provider) sandboxFor(name v1alpha1.Name, spec v1alpha1.Spec, mode strin
 	if err != nil {
 		return nil, err
 	}
-	claim, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&corev1.PersistentVolumeClaimSpec{
-		AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
-		Resources: corev1.VolumeResourceRequirements{
-			Requests: corev1.ResourceList{corev1.ResourceStorage: *resource.NewQuantity(int64(spec.Resources.DiskBytes), resource.BinarySI)},
-		},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("encode the data volume's claim: %w", err)
-	}
-
 	sandbox := &unstructured.Unstructured{Object: map[string]any{
 		"apiVersion": sandboxes.GroupVersion().String(),
 		"kind":       "Sandbox",
 		"spec": map[string]any{
 			"operatingMode": mode,
 			"podTemplate":   template,
-			"volumeClaimTemplates": []any{map[string]any{
-				"metadata": map[string]any{"name": dataClaim},
-				"spec":     claim,
-			}},
 		},
 	}}
+	if p.cfg.DataVolume == DataVolumeClaim {
+		claim, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&corev1.PersistentVolumeClaimSpec{
+			AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
+			Resources: corev1.VolumeResourceRequirements{
+				Requests: corev1.ResourceList{corev1.ResourceStorage: *resource.NewQuantity(int64(spec.Resources.DiskBytes), resource.BinarySI)},
+			},
+		})
+		if err != nil {
+			return nil, fmt.Errorf("encode the data volume's claim: %w", err)
+		}
+		sandbox.Object["spec"].(map[string]any)["volumeClaimTemplates"] = []any{map[string]any{
+			"metadata": map[string]any{"name": dataClaim},
+			"spec":     claim,
+		}}
+	}
 	sandbox.SetName(string(name))
 	sandbox.SetNamespace(p.cfg.Namespace)
 	sandbox.SetLabels(objectLabels(name, spec))
@@ -94,7 +95,7 @@ func (p *Provider) sandboxFor(name v1alpha1.Name, spec v1alpha1.Spec, mode strin
 }
 
 // podTemplate is the Sandbox's podTemplate for spec: the workspace container under the place's
-// RuntimeClass, the data volume at DataPath and the file helper beside it. It names no probe, which
+// RuntimeClass, the data volume at DataPath when the place keeps one in a claim (else the disk's size as an ephemeral-storage limit), and the file helper beside it. It names no probe, which
 // mvmd's admission refuses on its RuntimeClasses (mvmd ADR 0118 item 2), and no volume of the data
 // claim's, which agent-sandbox adds.
 func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[string]any, error) {
@@ -111,10 +112,22 @@ func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[stri
 		corev1.ResourceCPU:    *resource.NewQuantity(int64(spec.Resources.CPU), resource.DecimalSI),
 		corev1.ResourceMemory: *resource.NewQuantity(int64(spec.Resources.MemoryBytes), resource.BinarySI),
 	}
+	limits := resources
+	if p.cfg.DataVolume == DataVolumeNone {
+		limits = corev1.ResourceList{
+			corev1.ResourceCPU:              resources[corev1.ResourceCPU],
+			corev1.ResourceMemory:           resources[corev1.ResourceMemory],
+			corev1.ResourceEphemeralStorage: *resource.NewQuantity(int64(spec.Resources.DiskBytes), resource.BinarySI),
+		}
+	}
 	locked := &corev1.SecurityContext{
 		RunAsNonRoot:             ptr.To(true),
 		AllowPrivilegeEscalation: ptr.To(false),
 		Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
+	}
+	mounts := []corev1.VolumeMount{{Name: podguest.HelperVolume, MountPath: podguest.HelperDir, ReadOnly: true}}
+	if p.cfg.DataVolume == DataVolumeClaim {
+		mounts = append([]corev1.VolumeMount{{Name: dataClaim, MountPath: v1alpha1.DataPath}}, mounts...)
 	}
 	podSpec := corev1.PodSpec{
 		RuntimeClassName:              ptr.To(p.cfg.RuntimeClass),
@@ -125,15 +138,12 @@ func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[stri
 		SecurityContext:               &corev1.PodSecurityContext{RunAsNonRoot: ptr.To(true), SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault}},
 		InitContainers:                []corev1.Container{podguest.HelperInit(p.cfg.HelperImage, locked)},
 		Containers: []corev1.Container{{
-			Name:      containerName,
-			Image:     spec.Image,
-			Env:       env,
-			Ports:     ports,
-			Resources: corev1.ResourceRequirements{Requests: resources, Limits: resources},
-			VolumeMounts: []corev1.VolumeMount{
-				{Name: dataClaim, MountPath: v1alpha1.DataPath},
-				{Name: podguest.HelperVolume, MountPath: podguest.HelperDir, ReadOnly: true},
-			},
+			Name:            containerName,
+			Image:           spec.Image,
+			Env:             env,
+			Ports:           ports,
+			Resources:       corev1.ResourceRequirements{Requests: resources, Limits: limits},
+			VolumeMounts:    mounts,
 			SecurityContext: locked,
 		}},
 		Volumes: []corev1.Volume{{Name: podguest.HelperVolume, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}}},

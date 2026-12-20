@@ -32,6 +32,7 @@ func TestConformanceOnACluster(t *testing.T) {
 		Namespace:    os.Getenv("SANDBOX_WORKSPACE_NAMESPACE"),
 		HelperImage:  os.Getenv("SANDBOX_WORKSPACE_HELPER_IMAGE"),
 		RuntimeClass: os.Getenv("SANDBOX_WORKSPACE_RUNTIME_CLASS"),
+		DataVolume:   sandboxworkspace.DataVolume(os.Getenv("SANDBOX_WORKSPACE_DATA_VOLUME")),
 	})
 	require.NoError(t, err)
 

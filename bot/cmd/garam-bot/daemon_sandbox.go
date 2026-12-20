@@ -40,6 +40,9 @@ type sandboxConfig struct {
 	runtimeDir string
 	// developerMode runs the host sandbox's workspaces with no sandbox (ADR 0220 decision 4).
 	developerMode bool
+	// claudeCommand is the person's own claude command, which a claude-code workspace runs where the
+	// system's paths hold none (ADR 0099 decision 1); empty, a workspace runs the system's alone.
+	claudeCommand string
 }
 
 // engineHarnesses are the harnesses the host sandbox runs through the ACP adapter, in the order of
@@ -123,15 +126,45 @@ func hostSandboxMissing(sb sandboxConfig) string {
 }
 
 // loginless is why the host sandbox's Bots on the person's own login are refused their sessions at
-// a PC whose daemon names no Claude login, and empty where it names one: their workspaces have no
+// a PC whose daemon has no Claude login, and empty where it has one: their workspaces have no
 // login to find, and the adapter's refusal, which names that, reaches no log line.
 func loginless(cfg daemonConfig) string {
 	if cfg.options.Kind != v1alpha1.PlacePC || cfg.userLoginDir != "" || cfg.claudeAccountsDir != "" {
 		return ""
 	}
 
-	return "no Claude login is named, by --user-login-dir or --claude-accounts-dir: a Bot on the person's own login is refused its session until one is"
+	return "no Claude login is found in the person's home, and none is named by --user-login-dir or --claude-accounts-dir: a Bot on the person's own login is refused its session until the person signs in to Claude Code and the daemon starts again"
 }
+
+// personsOwn fills in what the person's own service leaves unnamed (ADR 0100): a PC's daemon whose
+// socket is its own account's alone. That account is the place owner's, the only one the socket
+// admits, and its Bots run on the person's own Claude login and with their own claude command, as
+// Claude Code keeps them below their home (ADR 0099 decision 1). A uid, a login folder or a folder
+// of accounts that a flag names stays as given, and so does a place that shares its socket.
+func personsOwn(cfg daemonConfig) daemonConfig {
+	if cfg.options.Kind != v1alpha1.PlacePC || cfg.socketGroup >= 0 || cfg.admitDir != "" {
+		return cfg
+	}
+	if own := []int{os.Getuid()}; len(cfg.loginUIDs) == 0 && daemon.RefuseConnectorLoginOwner(own) == nil {
+		cfg.loginUIDs = own
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || !filepath.IsAbs(home) {
+		return cfg
+	}
+	if cfg.userLoginDir == "" && cfg.claudeAccountsDir == "" {
+		login := hostworkspace.Profiles[hostworkspace.ClaudeHarness].HostLogin(home)
+		if info, err := os.Stat(login); err == nil && info.IsDir() {
+			cfg.userLoginDir = login
+		}
+	}
+	cfg.sandbox.claudeCommand = filepath.Join(home, claudeInstalled)
+
+	return cfg
+}
+
+// claudeInstalled is the link Claude Code's installer makes to the person's claude, below their home.
+const claudeInstalled = ".local/bin/claude"
 
 // linkHostSandbox links the host sandbox provider for the place, and the one whose workspaces send
 // nothing out beside it where the place's network is on: a workspace whose spec has no egress rule
@@ -157,6 +190,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			EgressGateway:  egressGatewayOf(cfg),
 			LoginDir:       cfg.userLoginDir,
 			ClaudeAccounts: cfg.claudeAccountsDir,
+			ClaudeCommand:  sb.claudeCommand,
 			Unsandboxed:    sb.developerMode,
 			Logger:         cfg.options.Logger,
 		})

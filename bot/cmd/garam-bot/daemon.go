@@ -103,8 +103,8 @@ func newDaemonCommand() *cobra.Command {
 	flags.BoolVar(&cfg.workspaceNetwork, "workspace-network", false, "give each workspace made from then on the public IPv4 internet, and no private, link-local or host address; off, a workspace has no network")
 	flags.StringVar(&cfg.claudeAccountsDir, "claude-accounts-dir", "", "the folder of the further Claude accounts, one Claude Code configuration folder each that the person signs in to with `claude auth login`; a claude-code workspace of the host sandbox sees the folder of the account the daemon chose, read-write, and a Bot can move between accounts at its next start; the daemon reads, copies and renames no file in them (ADR 0070, ADR 0077); needs no --user-login-dir")
 	flags.StringVar(&cfg.egressGatewayDir, "egress-gateway-dir", "", "the folder of the PC's egress gateway, sluice run by the desktop app: a host sandbox workspace sends each destination the gateway serves for its Bot through the Bot's socket there (bot ADR 0096); at a pc, empty is $XDG_STATE_HOME/garam/egress; only at a pc")
-	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the PC's own Claude Code configuration folder, the default Claude account; a claude-code workspace of the host sandbox that the daemon gave this account sees it read-write, and the daemon reads and writes nothing in it (ADR 0077); only at a pc")
-	flags.IntSliceVar(&cfg.loginUIDs, "login-uid", nil, "a uid the place names as its login's, repeated for each (T-5); a login is served to these uids alone, and the connector's own uid is refused")
+	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the PC's own Claude Code configuration folder, the default Claude account; a claude-code workspace of the host sandbox that the daemon gave this account sees it read-write, and the daemon reads and writes nothing in it (ADR 0077); only at a pc; unset, a daemon whose socket is its account's alone takes the person's own ~/.claude where it is a folder and no --claude-accounts-dir is given (ADR 0099)")
+	flags.IntSliceVar(&cfg.loginUIDs, "login-uid", nil, "a uid the place names as its login's, repeated for each (T-5); a login is served to these uids alone, and the connector's own uid is refused; unset, a daemon whose socket is its account's alone takes its own uid (ADR 0100)")
 
 	return command
 }
@@ -295,6 +295,7 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 // made, so that a client never reaches a socket whose place is not read yet. It returns once the host
 // child has ended too.
 func runDaemon(ctx context.Context, cfg daemonConfig) error {
+	cfg = personsOwn(cfg)
 	on, err := developerModeFromFile(cfg.developerModeFile)
 	if err != nil {
 		return err

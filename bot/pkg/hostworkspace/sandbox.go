@@ -1,6 +1,9 @@
 package hostworkspace
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -119,8 +122,55 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 	if err := p.loginMounts(&s, spec, l); err != nil {
 		s.err = err
 	}
+	if err := p.claudeCommand(&s, spec); err != nil {
+		s.err = err
+	}
 
 	return s
+}
+
+// claudeCommandVariable names the claude command to the claude-code adapter (cmd/claude-adapter).
+const claudeCommandVariable = "CLAUDE_COMMAND"
+
+// claudeCommand gives a claude-code workspace the person's own claude command where the system's
+// paths hold none: the file Config.ClaudeCommand names or links to, bound read-only at its own path
+// and named to the adapter beneath what the spec sets. The link is followed at each start, so a
+// workspace started after Claude Code updated itself runs the new file, and one that runs keeps the
+// file it was bound. Nothing is bound where the person has no such command.
+func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
+	if p.cfg.ClaudeCommand == "" || p.engine(spec) != nil || p.onCommandPath("claude") {
+		return nil
+	}
+	file, err := filepath.EvalSymlinks(p.cfg.ClaudeCommand)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("hostworkspace: the claude command: %w", err)
+	}
+	if info, err := os.Stat(file); err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
+		return fmt.Errorf("hostworkspace: the claude command %s is not an executable file", file)
+	}
+	s.binds = append(s.binds, "--ro-bind", file, file)
+	s.env = slices.Insert(s.env, len(s.env)-1, map[string]string{claudeCommandVariable: file})
+
+	return nil
+}
+
+// onCommandPath reports whether the host's paths a workspace looks its commands up on hold an
+// executable file of that name.
+func (p *Provider) onCommandPath(name string) bool {
+	path := p.commandPath
+	if path == "" {
+		path = workspacePath
+	}
+	for _, dir := range filepath.SplitList(path) {
+		if info, err := os.Stat(filepath.Join(dir, name)); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
+			return true
+		}
+	}
+
+	return false
 }
 
 // loginMounts binds the engine's login folder read-write at its path below the workspace's HOME,

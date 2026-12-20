@@ -43,6 +43,11 @@ type Config struct {
 	ReadOnly []string
 	// Env is the environment every workspace starts with, beneath what its spec sets.
 	Env map[string]string
+	// ClaudeCommand is the person's own claude command on the host, a file or a link to one, such as
+	// the link Claude Code's installer makes below their home. Where the system's paths hold no
+	// claude, a claude-code workspace sees the file it names read-only and runs it (bot ADR 0099
+	// decision 1). Empty, a workspace runs the system's alone.
+	ClaudeCommand string
 	// PublicNetwork lets a workspace whose spec has no egress rule reach public addresses through the
 	// proxy, and nothing private, link-local or of the host (NET-1). Off, such a workspace sends
 	// nothing out.
@@ -82,6 +87,9 @@ type Provider struct {
 	log        *slog.Logger
 	// noLandlock leaves Landlock off in a sandbox, so a test can show what it alone refuses.
 	noLandlock bool
+	// commandPath is where a workspace's commands are looked for on the host, workspacePath where
+	// it is empty: a test names folders of its own.
+	commandPath string
 
 	// mu guards live and every record's file: a call reads and writes a workspace's record and its
 	// processes while it holds mu, and waits for a process with mu released.
@@ -129,6 +137,9 @@ func New(cfg Config) (*Provider, error) {
 		if other, ok := cfg.otherPrincipalsPath(p); ok {
 			return nil, fmt.Errorf("hostworkspace: read-only path %q holds or lies in %q, where other bots' folders are, and no workspace reaches another's by path", p, other)
 		}
+	}
+	if cfg.ClaudeCommand != "" && (!filepath.IsAbs(cfg.ClaudeCommand) || filepath.Clean(cfg.ClaudeCommand) != cfg.ClaudeCommand) {
+		return nil, fmt.Errorf("hostworkspace: the claude command %q is not a clean absolute path", cfg.ClaudeCommand)
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()

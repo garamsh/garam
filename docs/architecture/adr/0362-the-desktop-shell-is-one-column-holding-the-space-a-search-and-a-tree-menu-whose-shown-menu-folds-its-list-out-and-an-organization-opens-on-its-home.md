@@ -1,6 +1,8 @@
 # ADR 0362: The desktop shell is one column holding the space, a search and a tree menu whose shown menu folds its list out, and an organization opens on its home
 
-> Status: accepted
+> Status: accepted; decision 4 and the marking of decision 3
+> superseded by
+> [ADR-0364](./0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
 > Date: 2026-12-21
 
 Drafted for the desktop's menu A and density B (garam#3189's design

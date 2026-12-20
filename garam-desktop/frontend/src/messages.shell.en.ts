@@ -21,7 +21,6 @@ export const shellEn = {
   "shell.tryAgain": "Try again",
   "shell.checkingBots": "Checking the bots on this PC",
   "shell.reading": "Reading",
-  "shell.emptyDetail": "Make one here. It runs on this PC.",
 
   "toast.undo": "Undo",
 

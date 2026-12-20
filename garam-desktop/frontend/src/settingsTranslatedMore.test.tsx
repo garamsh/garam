@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { AutomationForm } from "./AutomationForm";
@@ -105,10 +105,9 @@ test("Automations is in Korean, with its schedule in Korean words", async () => 
   expect(await screen.findByText("매주 월요일 및 금요일 09:00")).toBeTruthy();
   expect(screen.getByRole("button", { name: "끄기" })).toBeTruthy();
   expect(screen.getByText("없음")).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "저장된 곳" }));
   expect(
-    await screen.findByText(
-      "자동화는 하나하나 /자동화 안의 마크다운 파일입니다.",
-    ),
+    screen.getByText("자동화는 하나하나 /자동화 안의 마크다운 파일입니다."),
   ).toBeTruthy();
 });
 

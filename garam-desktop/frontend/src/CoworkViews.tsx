@@ -1,4 +1,5 @@
 import { cn } from "@garam/design/lib/utils";
+import { Button } from "@garam/design/ui/button";
 import {
   ArchiveIcon,
   CalendarIcon,
@@ -16,6 +17,7 @@ import {
 } from "./CoworkItem";
 import { typeWord } from "./CoworkPicker";
 import { TYPE_ICONS } from "./CoworkTree";
+import { EmptyPane } from "./EmptyPane";
 import {
   type CoworkNode,
   type Drawer,
@@ -136,36 +138,26 @@ export function DrawerScreen({
 }) {
   const t = useT();
   const home = path === "";
-  const defaultType = drawer?.defaultType || NodeType.NodePage;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-start justify-between gap-4">
-        <h1 className="min-w-0 truncate text-3xl font-bold tracking-tight">
-          {title}
-        </h1>
+        <h1 className="min-w-0 truncate screen-title">{title}</h1>
         <ViewSwitch view={view} choose={choose} />
       </div>
       {home && agenda && (
         <AgendaCards agenda={agenda} people={people} open={open} />
       )}
       {children.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-12 text-center">
-          <span className="flex size-10 items-center justify-center rounded-lg bg-muted">
-            <ArchiveIcon aria-hidden className="size-5 text-muted-foreground" />
-          </span>
-          <p className="text-sm text-muted-foreground">{t("cowork.empty")}</p>
-          <button
-            type="button"
-            onClick={add}
-            className="flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
-          >
-            <PlusIcon aria-hidden className="size-4" />
-            {t("cowork.createFirst")}
-          </button>
-          <p className="text-xs text-muted-foreground">
-            {t("cowork.emptyHint", { type: t(typeWord(defaultType)) })}
-          </p>
-        </div>
+        <EmptyPane
+          icon={ArchiveIcon}
+          line={t("cowork.empty")}
+          action={
+            <Button onClick={add}>
+              <PlusIcon aria-hidden />
+              {t("cowork.createFirst")}
+            </Button>
+          }
+        />
       ) : view === DrawerView.ViewTable ? (
         <Table
           drawer={drawer}

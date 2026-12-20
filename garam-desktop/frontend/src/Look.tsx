@@ -29,9 +29,7 @@ export function Look({ signedIn = true }: { signedIn?: boolean }) {
       aria-label={t("settings.look")}
       className="flex flex-col gap-4 pt-2"
     >
-      <h1 className="text-2xl font-bold tracking-tight">
-        {t("settings.look")}
-      </h1>
+      <h1 className="screen-title">{t("settings.look")}</h1>
       <fieldset className="flex flex-col gap-2 text-sm">
         <legend className="mb-1 text-sm font-semibold">
           {t("look.theme")}

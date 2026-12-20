@@ -88,6 +88,11 @@ describe("Tabs", () => {
   });
 });
 
+// The attribute an element's opening motion is keyed on, read off its
+// classes; a variant Radix never sets leaves the dialog without one.
+const opensOn = (element: Element | null) =>
+  element?.className.match(/(\S+):animate-in/)?.[1];
+
 describe("Dialog", () => {
   it("is named by its title and closes on Escape", async () => {
     const user = userEvent.setup();
@@ -108,6 +113,27 @@ describe("Dialog", () => {
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("grows in on opening, on the attribute Radix sets", async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog>
+        <DialogTrigger>Edit</DialogTrigger>
+        <DialogContent>
+          <DialogTitle>Rename team</DialogTitle>
+          <DialogDescription>Everyone sees the new name.</DialogDescription>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog");
+    const overlay = document.querySelector('[data-slot="dialog-overlay"]');
+    expect(dialog.getAttribute("data-state")).toBe("open");
+    expect(opensOn(dialog)).toBe("data-[state=open]");
+    expect(opensOn(overlay)).toBe("data-[state=open]");
+    expect(dialog.className).toMatch(/zoom-in-96/);
   });
 });
 
@@ -142,6 +168,28 @@ describe("AlertDialog", () => {
       screen.getAllByRole("button", { name: "Revoke key" }).at(-1)!,
     );
     expect(revoke).toHaveBeenCalledOnce();
+  });
+
+  it("grows in on opening, on the attribute Radix sets", async () => {
+    const user = userEvent.setup();
+    render(
+      <AlertDialog>
+        <AlertDialogTrigger>Revoke key</AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogTitle>Revoke this key?</AlertDialogTitle>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+        </AlertDialogContent>
+      </AlertDialog>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Revoke key" }));
+    const dialog = screen.getByRole("alertdialog");
+    const overlay = document.querySelector(
+      '[data-slot="alert-dialog-overlay"]',
+    );
+    expect(dialog.getAttribute("data-state")).toBe("open");
+    expect(opensOn(dialog)).toBe("data-[state=open]");
+    expect(opensOn(overlay)).toBe("data-[state=open]");
   });
 });
 

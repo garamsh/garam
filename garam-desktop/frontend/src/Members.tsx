@@ -113,9 +113,7 @@ export function Members({
 
   return (
     <section aria-label={t("settings.members")} className="flex flex-col gap-3">
-      <h1 className="pt-2 text-2xl font-bold tracking-tight">
-        {t("settings.members")}
-      </h1>
+      <h1 className="pt-2 screen-title">{t("settings.members")}</h1>
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {failure}

@@ -85,9 +85,7 @@ export function Store({ core }: { core: StoreCore }) {
         aria-label={t("shop.title")}
         className="flex min-w-0 flex-1 flex-col gap-4"
       >
-        <h1 className="pt-2 text-2xl font-bold tracking-tight">
-          {t("shop.title")}
-        </h1>
+        <h1 className="pt-2 screen-title">{t("shop.title")}</h1>
         {view.at === "window" && (
           <Window core={core} open={(id) => setView({ at: "product", id })} />
         )}

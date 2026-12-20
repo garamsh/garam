@@ -149,8 +149,11 @@ export function SpaceMenu({
               shown &&
                 !nests &&
                 "bg-sidebar-accent font-semibold text-sidebar-accent-foreground",
-              shown && nests && !out && "bg-sidebar-accent/60 font-medium",
-              out && "font-medium",
+              // A row whose list folds out is marked a step lighter
+              // than the list's own chosen row, open or folded.
+              shown &&
+                nests &&
+                "bg-sidebar-accent/60 font-semibold text-sidebar-accent-foreground",
             )}
           >
             <Icon

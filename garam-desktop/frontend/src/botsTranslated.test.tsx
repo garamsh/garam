@@ -31,7 +31,6 @@ test("the bots' list says each state in Korean", () => {
       bots={[{ name: "ada", activity: {} } as never]}
       open={vi.fn()}
       newBot={vi.fn()}
-      empty={{ detail: "" }}
     >
       {null}
     </BotList>,

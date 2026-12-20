@@ -41,7 +41,8 @@ test("the inbox is in Korean", async () => {
   expect(await screen.findByRole("tab", { name: "메시지" })).toBeTruthy();
   expect(screen.getByRole("tab", { name: "알림" })).toBeTruthy();
   expect(await screen.findByText("아직 메시지가 없습니다.")).toBeTruthy();
-  expect(screen.getByText("메시지를 고르세요")).toBeTruthy();
+  // With nothing to choose, the pane beside the list stays blank.
+  expect(screen.queryByText("메시지를 고르세요")).toBeNull();
 });
 
 test("a message being written and its failure are in Korean", async () => {

@@ -1,8 +1,9 @@
 import { Button } from "@garam/design/ui/button";
-import { MonitorIcon } from "lucide-react";
+import { BotIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Dot } from "./Dot";
+import { EmptyPane } from "./EmptyPane";
 import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
@@ -17,41 +18,24 @@ export function BotList({
   selected,
   open,
   newBot,
-  empty,
   children,
 }: {
   bots: Bot[];
   selected?: string;
   open: (name: string) => void;
   newBot: () => void;
-  // What follows the title where the PC holds no bot.
-  empty: { detail: string; action?: ReactNode };
   children: ReactNode;
 }) {
   const t = useT();
   const format = useFormat();
   if (!bots.length) {
     return (
-      <>
-        <div className="flex items-center gap-4 pt-2">
-          <span
-            aria-hidden
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
-          >
-            <MonitorIcon className="size-5" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight">
-              {t("botList.none")}
-            </h1>
-            <p className="text-sm text-muted-foreground">{empty.detail}</p>
-          </div>
-        </div>
-        <Button className="self-start" onClick={newBot}>
-          {t("chat.newBot")}
-        </Button>
-        {empty.action}
-      </>
+      <EmptyPane
+        icon={BotIcon}
+        heading
+        line={t("botList.none")}
+        action={<Button onClick={newBot}>{t("chat.newBot")}</Button>}
+      />
     );
   }
   return (

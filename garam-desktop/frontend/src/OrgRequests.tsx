@@ -39,9 +39,7 @@ export function OrgRequests({ core, org }: { core: Core; org: string }) {
       aria-label={t("admin.requests")}
       className="flex max-w-3xl flex-col gap-4"
     >
-      <h1 className="text-2xl font-bold tracking-tight">
-        {t("admin.requests")}
-      </h1>
+      <h1 className="screen-title">{t("admin.requests")}</h1>
       <p className="text-sm text-muted-foreground">{t("requests.desc")}</p>
       {failure && (
         <p role="alert" className="text-xs text-danger">

@@ -56,7 +56,7 @@ test("Your membership is in Korean, with the date in Korean order", () => {
   expect(screen.queryByText("Acme")).toBeNull();
 });
 
-test("Join / Create is in Korean", () => {
+test("joining an organization is in Korean", () => {
   korean(
     <JoinOrg
       core={{} as never}
@@ -66,7 +66,9 @@ test("Join / Create is in Korean", () => {
     />,
   );
 
-  expect(screen.getByRole("heading", { name: "참여 / 만들기" })).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "조직 참여 또는 만들기" }),
+  ).toBeTruthy();
   expect(screen.getByText("조직에 참여하려면 로그인해야 합니다.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "로그인" })).toBeTruthy();
 });

@@ -46,7 +46,7 @@ export function HeldMessage({
 
   return (
     <div className="flex flex-col items-start gap-4">
-      <h1 className="text-2xl font-bold tracking-tight break-words">
+      <h1 className="screen-title break-words">
         {t("held.wants", {
           sender: names(held.sender),
           recipient: names(held.recipient),

@@ -11,11 +11,21 @@ type Chip = (reference: Reference) => ReactNode;
 // A body as Markdown. The text is parsed into tokens and each becomes
 // an element; a body's HTML is shown as the text it is and never
 // becomes markup, so there is nothing to sanitize afterwards. Where chip
-// is given, a link to `node:` or `person:` is drawn by it.
-export function Markdown({ text, chip }: { text: string; chip?: Chip }) {
+// is given, a link to `node:` or `person:` is drawn by it. A page is a
+// document of its own, whose headings stand apart from its text by
+// size; a message's stay the size of its text.
+export function Markdown({
+  text,
+  chip,
+  page,
+}: {
+  text: string;
+  chip?: Chip;
+  page?: boolean;
+}) {
   return (
     <div className="flex flex-col gap-2 break-words">
-      {blocks(Lexer.lex(text, { gfm: true, breaks: true }), chip)}
+      {blocks(Lexer.lex(text, { gfm: true, breaks: true }), chip, page)}
     </div>
   );
 }
@@ -120,6 +130,17 @@ function Code({ text }: { text: string }) {
   );
 }
 
+// A page's headings are told apart by size, a step lighter than the
+// screen's own title (the UI review's choice S9·3).
+const pageHeadings = [
+  "mt-4 text-[1.4375rem] leading-snug font-[550] tracking-tight",
+  "mt-3 text-lg leading-snug font-[550]",
+  "mt-2 text-base font-semibold",
+  "mt-1 text-sm font-semibold",
+  "text-sm font-medium",
+  "text-sm font-medium",
+];
+
 const headings = [
   "text-base font-semibold",
   "text-base font-semibold",
@@ -129,7 +150,7 @@ const headings = [
   "text-sm font-medium",
 ];
 
-function blocks(tokens: Token[], chip?: Chip): ReactNode[] {
+function blocks(tokens: Token[], chip?: Chip, page?: boolean): ReactNode[] {
   return tokens.flatMap((token, index): ReactNode[] => {
     switch (token.type) {
       case "space":
@@ -138,7 +159,10 @@ function blocks(tokens: Token[], chip?: Chip): ReactNode[] {
         const heading = token as Tokens.Heading;
         const Tag = `h${heading.depth}` as "h1";
         return [
-          <Tag key={index} className={headings[heading.depth - 1]}>
+          <Tag
+            key={index}
+            className={(page ? pageHeadings : headings)[heading.depth - 1]}
+          >
             {inline(heading.tokens, chip)}
           </Tag>,
         ];
@@ -159,7 +183,7 @@ function blocks(tokens: Token[], chip?: Chip): ReactNode[] {
             key={index}
             className="flex flex-col gap-2 border-l-2 pl-3 text-muted-foreground"
           >
-            {blocks((token as Tokens.Blockquote).tokens, chip)}
+            {blocks((token as Tokens.Blockquote).tokens, chip, page)}
           </blockquote>,
         ];
       case "hr":
@@ -173,19 +197,25 @@ function blocks(tokens: Token[], chip?: Chip): ReactNode[] {
             start={list.ordered && list.start !== "" ? list.start : undefined}
             className={`flex flex-col gap-1 pl-5 ${list.ordered ? "list-decimal" : "list-disc"}`}
           >
-            {list.items.map((item, at) => (
-              <li key={at}>
-                {item.task && (
+            {list.items.map((item, at) =>
+              // A task's box stands where the bullet would, on the
+              // line of its text.
+              item.task ? (
+                <li key={at} className="-ml-5 flex list-none gap-2">
                   <input
                     type="checkbox"
                     checked={item.checked}
                     disabled
-                    className="mr-1.5"
+                    className="mt-[0.3em] size-3.5 shrink-0"
                   />
-                )}
-                {blocks(item.tokens, chip)}
-              </li>
-            ))}
+                  <div className="flex min-w-0 flex-col gap-1">
+                    {blocks(item.tokens, chip, page)}
+                  </div>
+                </li>
+              ) : (
+                <li key={at}>{blocks(item.tokens, chip, page)}</li>
+              ),
+            )}
           </Tag>,
         ];
       }

@@ -210,6 +210,7 @@ export const settingsEn = {
   "automations.outputTodo": "To-dos",
   "automations.tools": "Other tools",
   "automations.toolsHint": "Tool names, separated by commas",
+  "automations.where": "Where they are kept",
   "automations.folder": "Each automation is a markdown file in {folder}.",
   "automations.failed": "The last firing failed: {reason}",
   "automations.saving": "Saving…",

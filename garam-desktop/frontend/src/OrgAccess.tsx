@@ -51,7 +51,7 @@ export function OrgAccess({
       aria-label={t("admin.access")}
       className="flex max-w-3xl flex-col gap-4"
     >
-      <h1 className="text-2xl font-bold tracking-tight">{t("admin.access")}</h1>
+      <h1 className="screen-title">{t("admin.access")}</h1>
       <p className="text-sm text-muted-foreground">{t("access.desc")}</p>
       {opened.failure && (
         <p role="alert" className="text-xs text-danger">

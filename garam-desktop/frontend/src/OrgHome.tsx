@@ -1,54 +1,53 @@
 import { Button } from "@garam/design/ui/button";
 import { Skeleton } from "@garam/design/ui/skeleton";
-import { PlusIcon, UserPlusIcon } from "lucide-react";
-import { useCallback, useMemo } from "react";
+import {
+  CalendarIcon,
+  type LucideIcon,
+  SparklesIcon,
+  SquareCheckBigIcon,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { sentWhen } from "./ChatList";
-import { MEMORY, NodeType, TRASH, type CoworkCore } from "./cowork";
-import { TYPE_ICONS } from "./CoworkTree";
-import { Dot } from "./Dot";
-import { HubAvatar } from "./HubAvatar";
+import {
+  type CoworkCore,
+  type CoworkNode,
+  MEMORY,
+  NodeType,
+  TRASH,
+} from "./cowork";
+import { useDue } from "./CoworkItem";
 import { useFormat, useT } from "./i18n";
 import type { Joined } from "./organization";
-import type { Bot, Core } from "./place";
+import type { Core } from "./place";
 import { RegistrationState } from "./registeredBots";
-import { clock, stateOf } from "./state";
 import { useRead } from "./useRead";
 
-// How many of the latest pages the home lists.
-const RECENT = 5;
-
-// An organization's home (density B): its name and size, what waits
-// for the person, its bots and the pages changed last. A part with
-// nothing in it is left out whole; with no bot, making one and
-// inviting people take the bots' place.
+// An organization's home (ADR-0364, S3·1): its name and size, what
+// waits for an administrator, and what is the person's today, one line
+// each: the next to-do, the next meeting and the last page a bot
+// changed. With none of them there is nothing to look at, and the
+// home gives way to the organization's Chat.
 export function OrgHome({
   core,
   org,
   admin,
-  bots,
-  newBot,
-  invite,
   review,
-  allBots,
   openNode,
+  nothing,
 }: {
   core: Core & CoworkCore;
   org: Joined;
   admin: boolean;
-  // The bots of this PC, as last read, for how each is doing.
-  bots: Bot[];
-  newBot: () => void;
-  // Opens Admin's members, where people are invited.
-  invite: () => void;
   // Opens Admin's requests.
   review: () => void;
-  // Opens the organization's Bots.
-  allBots: () => void;
   openNode: (id: string) => void;
+  // Told once the home has read that it has nothing to show.
+  nothing: () => void;
 }) {
   const t = useT();
   const format = useFormat();
+  const due = useDue();
   const members = useRead(
     useCallback(() => core.members(org.id), [core, org.id]),
   );
@@ -60,30 +59,89 @@ export function OrgHome({
     ),
   );
   const cowork = useMemo(() => core.coworkSpace(org.id), [core, org.id]);
+  const todos = useRead(cowork.myTodos);
+  const schedule = useRead(cowork.mySchedule);
   const tree = useRead(cowork.tree);
+  const people = useRead(cowork.people);
 
   const ours = (registered.data ?? []).filter(
     (r) =>
       r.organization === org.id && r.state === RegistrationState.StateActive,
   );
   const waiting = (asked.data ?? []).filter((r) => r.state === "requested");
-  const recent = (tree.data ?? [])
+  const now = new Date();
+  const todo = todos.data?.[0];
+  const next = schedule.data?.find(
+    (n) => n.schedule && new Date(n.schedule.start) >= now,
+  );
+  const bots = new Map(
+    (people.data ?? []).filter((p) => p.bot).map((p) => [p.id, p.name]),
+  );
+  const byBot = (tree.data ?? [])
     .filter(
       (n) =>
         n.type !== NodeType.NodeDrawer &&
         !n.path.startsWith(`${TRASH}/`) &&
-        !n.path.startsWith(`${MEMORY}/`),
+        !n.path.startsWith(`${MEMORY}/`) &&
+        bots.has(n.editor),
     )
-    .sort((a, b) => b.changedAt.localeCompare(a.changedAt))
-    .slice(0, RECENT);
-  const now = new Date();
-  const read = registered.data !== undefined;
+    .sort((a, b) => b.changedAt.localeCompare(a.changedAt))[0];
+  // Every read answered, a failed one included: a home that cannot be
+  // read whole still shows what it read.
+  const read = [todos, schedule, tree, people, asked].every(
+    (one) => one.data !== undefined || one.failure !== undefined,
+  );
+  const failed = [todos, schedule, tree, people].some(
+    (one) => one.failure !== undefined,
+  );
+  const empty =
+    read && !failed && !todo && !next && !byBot && waiting.length === 0;
+  // Told once: the screen it gives way to replaces this one.
+  const told = useRef(false);
+  useEffect(() => {
+    if (!empty || told.current) return;
+    told.current = true;
+    nothing();
+  }, [empty, nothing]);
+
+  const rows: Row[] = [];
+  if (todo)
+    rows.push({
+      node: todo,
+      icon: SquareCheckBigIcon,
+      tone: "bg-ok/10 text-ok",
+      line: todo.name,
+      aside: due(todo.todo?.due),
+    });
+  if (next?.schedule)
+    rows.push({
+      node: next,
+      icon: CalendarIcon,
+      tone: "bg-primary/10 text-primary",
+      line: next.name,
+      aside: format.dateTime(next.schedule.start, {
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    });
+  if (byBot)
+    rows.push({
+      node: byBot,
+      icon: SparklesIcon,
+      tone: "bg-warning/10 text-warning",
+      line: t("orgHome.botChanged", {
+        bot: bots.get(byBot.editor) ?? "",
+        page: byBot.name,
+      }),
+      aside: sentWhen(byBot.changedAt, now, format),
+    });
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-1">
-        <h1 className="text-3xl font-bold tracking-tight">{org.name}</h1>
-        {read && members.data && (
+        <h1 className="screen-title">{org.name}</h1>
+        {registered.data && members.data && (
           <p className="text-sm text-muted-foreground">
             {t("orgHome.size", {
               bots: ours.length,
@@ -94,7 +152,11 @@ export function OrgHome({
       </header>
 
       {waiting.length > 0 && (
-        <Part title={t("orgHome.needsYou")} count={waiting.length}>
+        <section
+          aria-label={t("orgHome.needsYou")}
+          className="flex flex-col gap-3"
+        >
+          <h2 className="text-sm font-semibold">{t("orgHome.needsYou")}</h2>
           <ul className="divide-y rounded-xl border">
             {waiting.map((r) => (
               <li key={r.slug} className="flex items-center gap-3 px-4 py-3">
@@ -110,133 +172,66 @@ export function OrgHome({
               </li>
             ))}
           </ul>
-        </Part>
+        </section>
       )}
 
       {!read ? (
-        <div role="status" aria-busy className="grid grid-cols-3 gap-3">
+        <div role="status" aria-busy className="flex flex-col gap-2">
           <span className="sr-only">{t("orgHome.reading")}</span>
-          <Skeleton className="h-18 rounded-xl" />
-          <Skeleton className="h-18 rounded-xl" />
-          <Skeleton className="h-18 rounded-xl" />
+          <Skeleton className="h-14 rounded-xl" />
+          <Skeleton className="h-14 rounded-xl" />
+          <Skeleton className="h-14 rounded-xl" />
         </div>
-      ) : ours.length > 0 ? (
-        <Part
-          title={t("menu.bots")}
-          count={ours.length}
-          more={
-            <Button variant="ghost" size="sm" onClick={allBots}>
-              {t("orgHome.all")}
-            </Button>
-          }
-        >
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
-            {ours.map((r) => {
-              const bot = bots.find((one) => one.name === r.bot);
-              const state =
-                bot && stateOf(bot, t, (at) => clock(at, format.time));
-              return (
-                <li key={r.id}>
-                  <button
-                    type="button"
-                    onClick={allBots}
-                    className="flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-left transition-[background-color,box-shadow] hover:bg-muted/40 hover:shadow-sm"
-                  >
-                    <HubAvatar id={r.bot} size={36} />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-sm font-semibold">
-                        {r.name}
-                      </span>
-                      {state && (
-                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <Dot kind={state.kind} />
-                          {t(`state.${state.kind}`)}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </Part>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={newBot}>
-            <PlusIcon aria-hidden />
-            {t("chat.newBot")}
-          </Button>
-          {admin && (
-            <Button variant="outline" onClick={invite}>
-              <UserPlusIcon aria-hidden />
-              {t("orgHome.invite")}
-            </Button>
-          )}
-        </div>
-      )}
-
-      {recent.length > 0 && (
-        <Part title={t("orgHome.recent")}>
-          <ul className="divide-y rounded-xl border">
-            {recent.map((n) => {
-              const Icon = TYPE_ICONS[n.type];
-              return (
-                <li key={n.id}>
-                  <button
-                    type="button"
-                    onClick={() => openNode(n.id)}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-muted/40"
+        rows.length > 0 && (
+          <ul aria-label={t("orgHome.today")} className="flex flex-col gap-2">
+            {rows.map(({ node, icon: Icon, tone, line, aside }) => (
+              <li key={node.id}>
+                <button
+                  type="button"
+                  onClick={() => openNode(node.id)}
+                  className="flex w-full items-center gap-3.5 rounded-xl border bg-card px-4 py-3 text-left transition-[background-color,box-shadow] hover:bg-muted/40 hover:shadow-sm"
+                >
+                  <span
+                    aria-hidden
+                    className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${tone}`}
                   >
-                    <span
-                      aria-hidden
-                      className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
-                    >
-                      <Icon className="size-4" />
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-sm">
-                      {n.name}
-                    </span>
+                    <Icon className="size-[1.125rem]" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {line}
+                  </span>
+                  {aside && (
                     <span className="shrink-0 text-xs text-muted-foreground">
-                      {[
-                        n.editor || n.author,
-                        sentWhen(n.changedAt, now, format),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {aside}
                     </span>
-                  </button>
-                </li>
-              );
-            })}
+                  )}
+                </button>
+              </li>
+            ))}
           </ul>
-        </Part>
+        )
+      )}
+      {failed && (
+        <p role="alert" className="text-xs text-danger">
+          {t("orgHome.readFailed", {
+            reason: [todos, schedule, tree, people]
+              .map((one) => one.failure)
+              .filter(Boolean)
+              .join("; "),
+          })}
+        </p>
       )}
     </div>
   );
 }
 
-function Part({
-  title,
-  count,
-  more,
-  children,
-}: {
-  title: string;
-  count?: number;
-  more?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-3">
-      <div className="flex h-8 items-center gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {count !== undefined && (
-          <span className="text-sm text-muted-foreground">{count}</span>
-        )}
-        <span className="flex-1" />
-        {more}
-      </div>
-      {children}
-    </section>
-  );
+// One line of the home's today.
+interface Row {
+  node: CoworkNode;
+  icon: LucideIcon;
+  // The icon's colours, by what the line is.
+  tone: string;
+  line: string;
+  aside: string;
 }

@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -159,6 +160,8 @@ test("folds a menu's list out under its row and back, the place marked either wa
   const bots = row("Bots");
   expect(bots.getAttribute("aria-current")).toBe("page");
   expect(bots.getAttribute("aria-expanded")).toBe("true");
+  // Open, the row is marked as well as folded (UI review round 2, D1).
+  expect(bots.className).toContain("bg-sidebar-accent/60");
   // Nothing turns the column into another view to go back from.
   expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();
 
@@ -210,20 +213,20 @@ test("walks the menu by the keys: Up and Down, Right to fold out, Left to fold",
   fireEvent.keyDown(row("Cowork"), { key: "ArrowRight" });
   expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
 });
-test("opens a space on its first screen: Chat for the person, the home for an organization", async () => {
+test("opens a space on its first screen: Chat for the person, the home for an organization, which gives way to Chat with nothing for today", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
   toSpace("Globex");
   await screen.findByRole("navigation", { name: "Globex menu" });
-  expect(tabs().at(-1)).toEqual(["GGlobex", "true"]);
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Globex" }),
-  ).toBeDefined();
+  // Globex has nothing for today, so its home gives way to its chats
+  // (ADR-0364, S3·1).
+  await waitFor(() => expect(tabs().at(-1)?.[0]).toMatch(/Globex · Chat$/));
+  expect(tabs().at(-1)?.[1]).toBe("true");
   expect(
     screen
       .getByRole("button", { name: "Globex home" })
       .getAttribute("aria-current"),
-  ).toBe("page");
+  ).toBeNull();
 
   toSpace("You");
   await screen.findByRole("navigation", { name: "You menu" });
@@ -317,10 +320,10 @@ test("offers joining an organization from the + at the top", async () => {
   click("Join or create an organization");
 
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Advanced" }),
-  ).toBeDefined();
-  expect(
-    screen.getByRole("heading", { level: 2, name: "Join / Create" }),
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Join or create an organization",
+    }),
   ).toBeDefined();
 });
 
@@ -434,6 +437,18 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
   fireEvent.click(within(palette()).getByRole("option", { name: "Cowork" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
+});
+
+test("Ctrl+K finds a group's screens by the start of its name", async () => {
+  await show(searched());
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find a page/ });
+  typeIn("sett");
+  const found = options().map(([text]) => text);
+  expect(found.length).toBeGreaterThan(1);
+  expect(found.every((text) => text?.endsWith("Settings"))).toBe(true);
+  expect(found).toContain("ProfileSettings");
 });
 
 test("Ctrl+K finds pages, people and settings by name and opens one by the keys alone", async () => {
@@ -620,24 +635,14 @@ test("Ctrl+K runs nothing on a key that ends an input method's word", async () =
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("fades a screen in as it changes, and not again for the same one", async () => {
+test("changes a screen on the next frame, with no fade", async () => {
   const animate = vi.fn();
   HTMLElement.prototype.animate = animate;
   try {
     await show();
-    const played = animate.mock.calls.length;
-    expect(played).toBeGreaterThan(0);
-
     toMenu("Cowork");
-    expect(animate).toHaveBeenCalledTimes(played + 1);
-    expect(animate.mock.lastCall?.[0]).toEqual([
-      { opacity: 0 },
-      { opacity: 1 },
-    ]);
-    // Folding the shown menu's list keeps the screen, so nothing plays.
-    fireEvent.click(row("Cowork"));
-    expect(row("Cowork").getAttribute("aria-expanded")).toBe("false");
-    expect(animate).toHaveBeenCalledTimes(played + 1);
+    expect(row("Cowork").getAttribute("aria-current")).toBe("page");
+    expect(animate).not.toHaveBeenCalled();
   } finally {
     // @ts-expect-error jsdom has no animate of its own
     delete HTMLElement.prototype.animate;

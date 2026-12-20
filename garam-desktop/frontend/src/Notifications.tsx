@@ -68,9 +68,7 @@ export function Notifications({
       aria-label={t("settings.notifications")}
       className="flex flex-col gap-4 pt-2"
     >
-      <h1 className="text-2xl font-bold tracking-tight">
-        {t("settings.notifications")}
-      </h1>
+      <h1 className="screen-title">{t("settings.notifications")}</h1>
       {!signedIn ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm text-muted-foreground">

@@ -2682,3 +2682,12 @@ ADRs:
   on its home, which leaves out what is empty; Ctrl+K finds pages, bots,
   people and settings by name; supersedes decisions 1, 3 and 5 of 0261
   and 2 and 4 of 0292; accepted (garam#3189)
+- [0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
+  — the desktop's empty panes say one line under one icon; an
+  organization's home lists the person's to-do, next meeting and the
+  page a bot changed last, or gives way to Chat; screens change at once
+  and dialogs grow in over 120 ms; titles are 28 px and a page's
+  headings 23 and 18 px; the first bot is made from its name alone; a
+  row with a list keeps its mark folded in or out; supersedes decision
+  4 and the marking of decision 3 of 0362; the web's side is
+  garam-server ADR-0358; accepted (UI review round 2)

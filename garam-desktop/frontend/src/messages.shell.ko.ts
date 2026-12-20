@@ -21,7 +21,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.tryAgain": "다시 시도",
   "shell.checkingBots": "이 PC의 봇을 확인하는 중입니다",
   "shell.reading": "읽는 중",
-  "shell.emptyDetail": "여기서 만들면 이 PC에서 실행됩니다.",
 
   "toast.undo": "되돌리기",
 

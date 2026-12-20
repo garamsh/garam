@@ -54,9 +54,7 @@ export function OwnerAsk({
 
   return (
     <div className="flex flex-col items-start gap-4">
-      <h1 className="text-2xl font-bold tracking-tight break-words">
-        {t("ask.title", { name })}
-      </h1>
+      <h1 className="screen-title break-words">{t("ask.title", { name })}</h1>
       {ask.offer ? (
         // An application waits for the owner to read the SOUL the
         // organization would read; nothing is sent before they send it

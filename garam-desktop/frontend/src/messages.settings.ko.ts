@@ -209,6 +209,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "automations.outputTodo": "할 일",
   "automations.tools": "다른 도구",
   "automations.toolsHint": "도구 이름을 쉼표로 나눠 적으세요",
+  "automations.where": "저장된 곳",
   "automations.folder": "자동화는 하나하나 {folder} 안의 마크다운 파일입니다.",
   "automations.failed": "지난번 실행이 실패했습니다: {reason}",
   "automations.saving": "저장하는 중…",

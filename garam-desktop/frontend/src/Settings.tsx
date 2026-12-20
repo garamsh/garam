@@ -13,7 +13,6 @@ import type { Word } from "./messages.en";
 import { Notifications } from "./Notifications";
 import type { Overview } from "./organization";
 import { HubSettings } from "./HubSettings";
-import type { Org } from "./OrgBadge";
 import type { Core } from "./place";
 import { Profile } from "./Profile";
 import { Secrets } from "./Secrets";
@@ -29,7 +28,8 @@ export const SECTIONS = {
   advanced: "settings.advanced",
 } as const satisfies Record<string, Word>;
 
-// A section, or "join": Advanced, opened on joining an organization.
+// A section, or "join": joining or making an organization, which the
+// menu's + opens.
 export type SettingsSection = keyof typeof SECTIONS | "join";
 
 // Settings: its sections at the left and the chosen one beside them.
@@ -37,7 +37,6 @@ export function Settings({
   core,
   section: asked,
   show,
-  org,
   overview,
   changed,
   account,
@@ -45,7 +44,6 @@ export function Settings({
   core: Core;
   section: SettingsSection;
   show: (section: SettingsSection) => void;
-  org?: Org;
   overview?: Overview;
   // The signed-in person, as the app holds them.
   account: {
@@ -59,40 +57,44 @@ export function Settings({
   changed: () => void;
 }) {
   const t = useT();
-  const section = asked === "join" ? "advanced" : asked;
   return (
-    <div className="flex items-start gap-6">
+    // The sections stand in a column of their own against the menu,
+    // and the chosen one beside them, as a list and what it opens do.
+    <div className="flex min-h-0 flex-1">
       <nav
         aria-label={t("settings.nav")}
-        className="flex w-48 shrink-0 flex-col gap-0.5"
+        className="flex w-52 shrink-0 flex-col gap-0.5 overflow-y-auto border-r px-2 pt-6"
       >
         {(Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).map((one) => (
           <button
             key={one}
             type="button"
-            aria-current={one === section ? "page" : undefined}
+            aria-current={one === asked ? "page" : undefined}
             onClick={() => show(one)}
             className={cn(
               "flex h-row-compact items-center rounded-md px-2 text-left text-sm hover:bg-accent",
-              one === section && "bg-accent font-semibold",
+              one === asked && "bg-accent font-semibold",
             )}
           >
             {t(SECTIONS[one])}
           </button>
         ))}
       </nav>
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <Page
-          core={core}
-          section={section}
-          // The organization's own screens are the shell's People and
-          // Admin (ADR-0269); joining one is offered where the person
-          // has none, or asked for it.
-          joins={!org || asked === "join"}
-          overview={overview}
-          changed={changed}
-          account={account}
-        />
+      <div className="min-w-0 flex-1 overflow-y-auto px-10 pt-8 pb-10">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+          {asked === "join" ? (
+            // Joining is a page of its own, opened by the menu's +, so
+            // it is not found under Advanced's other settings.
+            <JoinOrg
+              core={core}
+              overview={overview}
+              changed={changed}
+              signIn={account.signIn}
+            />
+          ) : (
+            <Page core={core} section={asked} account={account} />
+          )}
+        </div>
       </div>
     </div>
   );
@@ -101,16 +103,10 @@ export function Settings({
 function Page({
   core,
   section,
-  joins,
-  overview,
-  changed,
   account,
 }: {
   core: Core;
   section: keyof typeof SECTIONS;
-  joins: boolean;
-  overview?: Overview;
-  changed: () => void;
   account: Parameters<typeof Settings>[0]["account"];
 }) {
   const t = useT();
@@ -123,9 +119,7 @@ function Page({
           aria-label={t("settings.ai")}
           className="flex flex-col gap-4 pt-2"
         >
-          <h1 className="text-2xl font-bold tracking-tight">
-            {t("settings.ai")}
-          </h1>
+          <h1 className="screen-title">{t("settings.ai")}</h1>
           <ClaudeLogin core={core} waiting={false} always />
           <AiAccounts core={core} />
         </section>
@@ -153,17 +147,7 @@ function Page({
           aria-label={t("settings.advanced")}
           className="flex max-w-2xl flex-col gap-8 pt-2 [&>*+*+*]:border-t [&>*+*+*]:pt-6"
         >
-          <h1 className="text-2xl font-bold tracking-tight">
-            {t("settings.advanced")}
-          </h1>
-          {joins && (
-            <JoinOrg
-              core={core}
-              overview={overview}
-              changed={changed}
-              signIn={account.signIn}
-            />
-          )}
+          <h1 className="screen-title">{t("settings.advanced")}</h1>
           <Automations core={core} />
           <WorkspaceDefault core={core} />
           <HubSettings core={core} />

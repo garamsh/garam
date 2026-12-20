@@ -183,7 +183,7 @@ function Overview({
       aria-label={t("admin.overview")}
       className="flex max-w-3xl flex-col gap-4"
     >
-      <h1 className="text-2xl font-bold tracking-tight">{org.name}</h1>
+      <h1 className="screen-title">{org.name}</h1>
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {t("admin.readFailed", { reason: failure })}

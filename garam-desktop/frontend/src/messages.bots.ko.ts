@@ -88,7 +88,9 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botLook.cancel": "취소",
   "botLook.saveFailed": "모습을 저장하지 못했습니다: {reason}",
 
-  "newBot.title": "개인 비서를 만듭니다",
+  "firstBot.title": "첫 봇의 이름을 지어 주세요",
+  "firstBot.signIn": "Claude에 로그인하면 {name} 봇이 일을 시작합니다",
+  "firstBot.later": "나중에",
   "newBot.titleNew": "새 봇",
   "newBot.name": "이름",
   "newBot.purpose": "무엇을 위한 봇인가요?",
@@ -103,7 +105,6 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "newBot.keepFiles": "작업 사이에도 파일과 기억을 유지합니다",
   "newBot.cancel": "취소",
   "newBot.creating": "만드는 중…",
-  "newBot.createFirst": "비서 만들기",
   "newBot.create": "봇 만들기",
   "newBot.failed": "봇을 만들지 못했습니다: {reason}",
   "newBot.needsName": "이름과 무엇을 위한 봇인지 적어 주세요.",
@@ -154,6 +155,9 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
 
   "place.downTitle": "이 PC의 봇 서비스가 꺼져 있습니다",
   "place.downBody": "잃는 것은 없습니다. 켜질 때까지 메시지가 기다립니다.",
+  "place.firstTitle": "봇 서비스를 켜 주세요",
+  "place.firstBody": "봇은 이 PC의 이 서비스 안에서 일합니다.",
+  "place.turnOn": "켜기",
   "place.starting": "시작하는 중…",
   "place.start": "다시 켜기",
   "place.whatHappened": "무슨 일이 있었나요?",

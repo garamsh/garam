@@ -50,9 +50,7 @@ export function Profile({
         aria-label={t("profile.title")}
         className="flex flex-col items-start gap-4 pt-2"
       >
-        <h1 className="text-2xl font-bold tracking-tight">
-          {t("profile.title")}
-        </h1>
+        <h1 className="screen-title">{t("profile.title")}</h1>
         <RowsLoading rows={2} avatar={false} />
       </section>
     );
@@ -63,9 +61,7 @@ export function Profile({
         aria-label={t("profile.title")}
         className="flex flex-col items-start gap-3 pt-2"
       >
-        <h1 className="text-2xl font-bold tracking-tight">
-          {t("profile.title")}
-        </h1>
+        <h1 className="screen-title">{t("profile.title")}</h1>
         <Button onClick={signIn}>{t("profile.signIn")}</Button>
       </section>
     );
@@ -75,9 +71,7 @@ export function Profile({
       aria-label={t("profile.title")}
       className="flex flex-col items-start gap-4 pt-2"
     >
-      <h1 className="text-2xl font-bold tracking-tight">
-        {t("profile.title")}
-      </h1>
+      <h1 className="screen-title">{t("profile.title")}</h1>
       <dl className="flex flex-col gap-3 text-sm">
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs text-muted-foreground">{t("profile.name")}</dt>

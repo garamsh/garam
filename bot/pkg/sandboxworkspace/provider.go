@@ -51,6 +51,9 @@ type Config struct {
 	HelperImage string
 	// RuntimeClass is the RuntimeClass every workspace's Pod names; empty is DefaultRuntimeClass.
 	RuntimeClass string
+	// Nodes, when set, restricts every workspace's Pod to the nodes of these hostnames, beside what
+	// the RuntimeClass selects; empty is any node the RuntimeClass allows.
+	Nodes []string
 	// DataVolume is DataVolumeClaim or DataVolumeNone; empty is DataVolumeClaim.
 	DataVolume DataVolume
 	// StopGrace is the termination grace of a workspace's Pod, which agent-sandbox's suspend ends with;

@@ -129,7 +129,16 @@ func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[stri
 	if p.cfg.DataVolume == DataVolumeClaim {
 		mounts = append([]corev1.VolumeMount{{Name: dataClaim, MountPath: v1alpha1.DataPath}}, mounts...)
 	}
+	var affinity *corev1.Affinity
+	if len(p.cfg.Nodes) > 0 {
+		affinity = &corev1.Affinity{NodeAffinity: &corev1.NodeAffinity{RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{
+			NodeSelectorTerms: []corev1.NodeSelectorTerm{{MatchExpressions: []corev1.NodeSelectorRequirement{
+				{Key: corev1.LabelHostname, Operator: corev1.NodeSelectorOpIn, Values: p.cfg.Nodes},
+			}}},
+		}}}
+	}
 	podSpec := corev1.PodSpec{
+		Affinity:                      affinity,
 		RuntimeClassName:              ptr.To(p.cfg.RuntimeClass),
 		RestartPolicy:                 corev1.RestartPolicyAlways,
 		AutomountServiceAccountToken:  ptr.To(false),

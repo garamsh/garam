@@ -126,6 +126,26 @@ func TestCreate_AWorkspaceWithoutADataClaimHasNoClaimTemplateAndNoDataMount(t *t
 	}
 }
 
+func TestCreate_PinsThePodToTheNodesThePlaceNames(t *testing.T) {
+	affinityOf := func(t *testing.T, nodes []string) *corev1.Affinity {
+		t.Helper()
+		f := newFakeCluster(t)
+		p := newProvider(Config{Namespace: testNamespace, HelperImage: testHelper, Nodes: nodes}, f.dynamic, f)
+		_, _, err := p.Create(t.Context(), "ws", testSpec())
+		require.NoError(t, err)
+
+		return podSpecOf(t, f.sandbox(t, "ws")).Affinity
+	}
+
+	affinity := affinityOf(t, []string{"bot-1", "bot-2"})
+	require.NotNil(t, affinity)
+	terms := affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms
+	require.Len(t, terms, 1)
+	assert.Equal(t, []corev1.NodeSelectorRequirement{{Key: corev1.LabelHostname, Operator: corev1.NodeSelectorOpIn, Values: []string{"bot-1", "bot-2"}}}, terms[0].MatchExpressions)
+
+	assert.Nil(t, affinityOf(t, nil), "a place that names no node leaves the Pod to the RuntimeClass")
+}
+
 func TestCreate_NamesThePlacesRuntimeClass(t *testing.T) {
 	f := newFakeCluster(t)
 	p := newProvider(Config{Namespace: testNamespace, HelperImage: testHelper, RuntimeClass: "mvmd-computer"}, f.dynamic, f)

@@ -5,6 +5,35 @@
 # the package makes no account for it and starts none.
 set -eu
 
+# The copy of bubblewrap the AppArmor profile is attached to (the .deb
+# carries the profile, ADR-0361). AppArmor attaches a profile to a path and
+# follows no link, so Ubuntu's profile of /usr/bin/bwrap stays as it is and
+# the daemon runs this one. A hard link where the folders share a file
+# system, a copy where they do not; it is made again whenever it differs,
+# which dpkg's trigger on /usr/bin/bwrap brings after an upgrade of
+# bubblewrap, and taken away when bubblewrap is.
+refresh_bwrap_copy() {
+	[ -e /etc/apparmor.d/garam-bwrap ] || return 0
+	copy=/usr/lib/garam/bwrap
+	if [ ! -x /usr/bin/bwrap ]; then
+		rm -f "$copy"
+		return 0
+	fi
+	if [ ! -e "$copy" ] || ! cmp -s /usr/bin/bwrap "$copy"; then
+		mkdir -p /usr/lib/garam
+		rm -f "$copy.new"
+		ln -f /usr/bin/bwrap "$copy.new" 2>/dev/null ||
+			cp -p --preserve=all /usr/bin/bwrap "$copy.new"
+		mv -f "$copy.new" "$copy"
+	fi
+}
+
+# dpkg's trigger on /usr/bin/bwrap: nothing else of the install repeats.
+if [ "${1:-}" = triggered ]; then
+	refresh_bwrap_copy
+	exit 0
+fi
+
 # A person's manager is reached with --machine, which needs their session
 # bus (Debian's dbus-user-session); without it, systemctl runs as the person
 # against the manager's own socket under /run/user.
@@ -46,9 +75,10 @@ if [ -n "$first" ]; then
 	systemctl --global enable garam-bot-daemon.service
 fi
 
-# The profile that lets bubblewrap make a user namespace where AppArmor
-# refuses it (the .deb carries it). A load that fails leaves the profile
-# in place for the next boot and the install done.
+# The profile that lets the copy of bubblewrap make a user namespace where
+# AppArmor refuses it (the .deb carries it). A load that fails leaves the
+# profile in place for the next boot and the install done.
+refresh_bwrap_copy
 if [ -e /etc/apparmor.d/garam-bwrap ] && [ -d /sys/kernel/security/apparmor ] &&
 	command -v apparmor_parser >/dev/null 2>&1; then
 	apparmor_parser -r -W /etc/apparmor.d/garam-bwrap || true

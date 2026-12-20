@@ -13,7 +13,13 @@ import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
 import { type HubCore, OWNER, type Participant, type Sent } from "./hub";
 import { message } from "./message";
-import { type Core, LoginState, type OpenedChat, SignInKind } from "./place";
+import {
+  type Core,
+  ListingState,
+  LoginState,
+  type OpenedChat,
+  SignInKind,
+} from "./place";
 import { PlaceStateContext } from "./PlaceState";
 import { clock, stateOf } from "./state";
 import { usePolled } from "./usePolled";
@@ -22,7 +28,7 @@ import { usePolled } from "./usePolled";
 // work, where each runs and on which engine, and whether this PC's
 // bots are signed in to Claude.
 export type ChatCore = HubCore &
-  Pick<Core, "listBots" | "readBot" | "engines" | "login">;
+  Pick<Core, "listBots" | "readBot" | "engines" | "login" | "daemonStatus">;
 
 // The chats of the owner, one with each bot it runs, and the one
 // opened: a person, or a bot another runs, gets a message in the
@@ -159,6 +165,21 @@ export function Chat({
       () => setNoClaude(false),
     );
   }, [core, place, open?.id]);
+  // Whether the service says the host sandbox, which gives a bot its
+  // workspace, is not ready (ADR-0361); read as the Claude login is.
+  const [noSandbox, setNoSandbox] = useState(false);
+  useEffect(() => {
+    core.daemonStatus().then(
+      (answer) =>
+        setNoSandbox(
+          answer.state === ListingState.ListingRead &&
+            (answer.status.providers ?? []).some(
+              (one) => one.name === "host-sandbox" && !one.ready,
+            ),
+        ),
+      () => setNoSandbox(false),
+    );
+  }, [core, place, open?.id]);
   // The latest message of each chat, which the list shows and orders
   // by.
   const last = useMemo(
@@ -242,18 +263,27 @@ export function Chat({
           doing={open.kind === "bot" ? () => botSettings(open.id) : undefined}
           sent={chatsRead.refresh}
           notice={
-            open.kind === "bot" &&
-            noClaude &&
-            signsHere.has(open.harness || "claude-code") && (
+            open.kind === "bot" && noSandbox ? (
               <p
                 role="status"
-                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-muted/50 py-2 pr-2 pl-3 text-sm"
+                className="rounded-lg border bg-muted/50 py-2 px-3 text-sm"
               >
-                <span>{t("chat.noClaude", { name: open.name })}</span>
-                <Button size="sm" onClick={signInToClaude}>
-                  {t("claude.signIn")}
-                </Button>
+                {t("chat.noSandbox", { name: open.name })}
               </p>
+            ) : (
+              open.kind === "bot" &&
+              noClaude &&
+              signsHere.has(open.harness || "claude-code") && (
+                <p
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-muted/50 py-2 pr-2 pl-3 text-sm"
+                >
+                  <span>{t("chat.noClaude", { name: open.name })}</span>
+                  <Button size="sm" onClick={signInToClaude}>
+                    {t("claude.signIn")}
+                  </Button>
+                </p>
+              )
             )
           }
         />

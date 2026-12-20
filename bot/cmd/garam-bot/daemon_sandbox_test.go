@@ -145,3 +145,9 @@ func TestLoginless_SaysAPCNamesNoClaudeLoginWhereNeitherFolderIsGiven(t *testing
 	cfg.options.Kind = "cluster"
 	assert.Empty(t, loginless(cfg), "control: a place that is no PC runs on no login of the person's")
 }
+
+func TestHostSandboxMissing_RunsTheBubblewrapProgramItIsNamed(t *testing.T) {
+	sb := sandboxed(v1alpha1.PlacePC, anAdapter(t)).sandbox
+	sb.bwrap = filepath.Join(t.TempDir(), "no-bwrap")
+	assert.Contains(t, hostSandboxMissing(sb), "no-bwrap", "the program named is the one looked for, not bwrap on PATH")
+}

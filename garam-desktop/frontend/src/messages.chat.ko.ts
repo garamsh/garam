@@ -15,6 +15,8 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.noneTitle": "아직 대화할 봇이 없습니다",
   "chat.noneDetail": "봇을 만들면 여기서 대화가 열립니다.",
   "chat.noClaude": "이 PC가 Claude에 로그인해야 {name} 봇이 답할 수 있습니다.",
+  "chat.noSandbox":
+    "{name} 봇은 작업 공간이 없습니다. 이 PC의 샌드박스가 막혀 있습니다. 고급에서 이유를 확인하세요.",
   "chat.tryAgain": "다시 시도",
   "chat.missing":
     "{name} 봇이 더 이상 없습니다. 목록에서 다른 봇을 선택하세요.",

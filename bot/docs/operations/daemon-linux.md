@@ -66,21 +66,21 @@ It needs three things of the computer, and needs no flag:
    bwrap --unshare-all --die-with-parent --ro-bind / / true && echo works
    ```
 
-   The `garam` `.deb` installs such a profile, `/etc/apparmor.d/garam-bwrap`, and loads it, so on an Ubuntu with it the second line works. The separate `garam-bot-daemon` package and the other formats install none. Where the second line fails with `setting up uid map: Permission denied`, give bubblewrap a profile that allows them, and check again:
+   The `garam` `.deb` installs a profile, `/etc/apparmor.d/garam-bwrap`, for its own copy of bubblewrap, `/usr/lib/garam/bwrap`, and makes the daemon run that copy, so the daemon's Bots get their workspaces while every other program keeps the profile Ubuntu gives it. The second line above runs `/usr/bin/bwrap` and may still fail there; that is Ubuntu's. The separate `garam-bot-daemon` package and the other formats install none. Where the daemon's log says `bwrap: loopback: Failed RTM_NEWADDR` or `setting up uid map: Permission denied`, make such a copy and profile yourself, and name it with `--sandbox-bwrap=/usr/local/lib/garam-bot/bwrap` in `DAEMON_EXTRA_FLAGS`:
 
    ```sh
-   sudo tee /etc/apparmor.d/bwrap <<'PROFILE'
+   sudo install -D -m 0755 /usr/bin/bwrap /usr/local/lib/garam-bot/bwrap
+   sudo tee /etc/apparmor.d/garam-bot-bwrap <<'PROFILE'
    abi <abi/4.0>,
    include <tunables/global>
-   profile bwrap /usr/bin/bwrap flags=(unconfined) {
+   profile garam-bot-bwrap /usr/local/lib/garam-bot/bwrap flags=(unconfined) {
      userns,
-     include if exists <local/bwrap>
    }
    PROFILE
-   sudo apparmor_parser -r /etc/apparmor.d/bwrap
+   sudo apparmor_parser -r /etc/apparmor.d/garam-bot-bwrap
    ```
 
-   The profile lets every account's bubblewrap make user namespaces, which is what bubblewrap is for.
+   Make the copy again after each upgrade of bubblewrap. The profile lets that one copy make user namespaces, which is what bubblewrap is for, and changes no other program's.
 3. **Claude Code where the sandbox sees it.** The adapter runs the `claude` command it finds on `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`, so install Claude Code system-wide, for example with Node.js and `sudo npm install -g @anthropic-ai/claude-code`, which puts it under `/usr/local`. One installed in a home folder is hidden from the sandbox. To use one installed elsewhere, outside `/home`, name its folder with `--sandbox-read-only=PATH` in `DAEMON_EXTRA_FLAGS`, and link it into `/usr/local/bin`.
 
 At its start the daemon also builds one sandbox as a workspace's is, with the same namespaces and a new `/proc`. Where one of these is missing, or the kernel or the unit refuses that sandbox, the daemon starts all the same, logs `the host sandbox is not linked` with the reason, bubblewrap's or the sandbox helper's last line where it was refused, and reports the provider `host-sandbox` not ready with it; a Bot of the class `standard` then waits with no workspace. A user unit can hold only the hardening that needs no privilege, its seccomp filters and `NoNewPrivileges`; the unit sets no `RestrictSUIDSGID`, because systemd's filter for it answers `openat2` with `ENOSYS`, which the sandbox's file helper and the bubblewrap of Debian 13 and Arch (0.12 and 0.13) call ([garam ADR-0360](../../../docs/architecture/adr/0360-the-daemons-user-unit-does-not-restrict-set-user-id-and-set-group-id-files-because-that-filter-stops-openat2.md)), so a drop-in that adds it, or one that narrows `SystemCallFilter` or `RestrictNamespaces`, stops the host sandbox the same way.

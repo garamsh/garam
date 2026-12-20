@@ -120,6 +120,17 @@ func hostSandboxMissing(sb sandboxConfig) string {
 	return ""
 }
 
+// loginless is why the host sandbox's Bots on the person's own login are refused their sessions at
+// a PC whose daemon names no Claude login, and empty where it names one: their workspaces have no
+// login to find, and the adapter's refusal, which names that, reaches no log line.
+func loginless(cfg daemonConfig) string {
+	if cfg.options.Kind != v1alpha1.PlacePC || cfg.userLoginDir != "" || cfg.claudeAccountsDir != "" {
+		return ""
+	}
+
+	return "no Claude login is named, by --user-login-dir or --claude-accounts-dir: a Bot on the person's own login is refused its session until one is"
+}
+
 // linkHostSandbox links the host sandbox provider for the place, and the one whose workspaces send
 // nothing out beside it where the place's network is on: a workspace whose spec has no egress rule
 // reaches every public address where the place's network is on, so a Bot that declares no

@@ -131,3 +131,17 @@ func TestDaemonOptions_ReportsDeveloperModeOnlyWhereTheHostSandboxIsLinked(t *te
 	require.NoError(t, err)
 	assert.True(t, opts.DeveloperMode, "--sandbox-developer-mode reaches the place's answer (PLACE-2)")
 }
+
+func TestLoginless_SaysAPCNamesNoClaudeLoginWhereNeitherFolderIsGiven(t *testing.T) {
+	cfg := daemonConfig{}
+	cfg.options.Kind = v1alpha1.PlacePC
+	assert.Contains(t, loginless(cfg), "--user-login-dir")
+
+	cfg.userLoginDir = "/home/sam/.claude"
+	assert.Empty(t, loginless(cfg), "control: the person's own login is named")
+	cfg.userLoginDir, cfg.claudeAccountsDir = "", "/home/sam/.config/garam/claude"
+	assert.Empty(t, loginless(cfg), "control: the further accounts' folder is named")
+	cfg.claudeAccountsDir = ""
+	cfg.options.Kind = "cluster"
+	assert.Empty(t, loginless(cfg), "control: a place that is no PC runs on no login of the person's")
+}

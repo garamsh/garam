@@ -20,7 +20,7 @@ var generatedTypes = map[string]map[string]TypeInfo{
 		"group":        {Entity: "Iam::Team", Parents: []string{"Iam::Org"}},
 		"user":         {Entity: "Iam::User", Parents: []string{"Iam::OrgMembers", "Iam::Team", "Iam::Project"}},
 	},
-	"mvmd": {},
+	"sandbox": {},
 }
 
 // generatedActions holds each action a manifest declares with what it
@@ -117,14 +117,14 @@ var generatedActions = []ActionInfo{
 	{Name: "iam:work.give", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:work.read", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:work.update", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
-	{Name: "mvmd:sandbox.exec", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
-	{Name: "mvmd:sandbox.file-read", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
-	{Name: "mvmd:sandbox.file-write", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
-	{Name: "mvmd:sandbox.pause", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
-	{Name: "mvmd:sandbox.port-close", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
-	{Name: "mvmd:sandbox.port-expose", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
-	{Name: "mvmd:sandbox.port-list", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
-	{Name: "mvmd:sandbox.restart", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
-	{Name: "mvmd:sandbox.terminal", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
-	{Name: "mvmd:sandbox.wake", Principals: []string{"Mvmd::Caller"}, Resources: []string{"Mvmd::Sandbox"}},
+	{Name: "sandbox:sandbox.exec", Principals: []string{"Sandbox::Caller"}, Resources: []string{"Sandbox::Sandbox"}},
+	{Name: "sandbox:sandbox.file-read", Principals: []string{"Sandbox::Caller"}, Resources: []string{"Sandbox::Sandbox"}},
+	{Name: "sandbox:sandbox.file-write", Principals: []string{"Sandbox::Caller"}, Resources: []string{"Sandbox::Sandbox"}},
+	{Name: "sandbox:sandbox.pause", Principals: []string{"Sandbox::Caller"}, Resources: []string{"Sandbox::Sandbox"}},
+	{Name: "sandbox:sandbox.port-close", Principals: []string{"Sandbox::Caller"}, Resources: []string{"Sandbox::Sandbox"}},
+	{Name: "sandbox:sandbox.port-expose", Principals: []string{"Sandbox::Caller"}, Resources: []string{"Sandbox::Sandbox"}},
+	{Name: "sandbox:sandbox.port-list", Principals: []string{"Sandbox::Caller"}, Resources: []string{"Sandbox::Sandbox"}},
+	{Name: "sandbox:sandbox.restart", Principals: []string{"Sandbox::Caller"}, Resources: []string{"Sandbox::Sandbox"}},
+	{Name: "sandbox:sandbox.terminal", Principals: []string{"Sandbox::Caller"}, Resources: []string{"Sandbox::Sandbox"}},
+	{Name: "sandbox:sandbox.wake", Principals: []string{"Sandbox::Caller"}, Resources: []string{"Sandbox::Sandbox"}},
 }

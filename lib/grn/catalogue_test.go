@@ -17,8 +17,9 @@ func TestEveryDeclaredTypeIsInTheCatalogue(t *testing.T) {
 			assert.NotEmpty(t, info.Entity, "%s/%s names no entity type", service, name)
 		}
 	}
-	// A service of garam names its types in GRNs; mvmd's manifest is an
-	// outside service's, whose entities no GRN names (ADR-0348).
+	// A service of garam names its types in GRNs; the sandbox service's
+	// manifest is an outside service's, whose entities no GRN names
+	// (ADR-0348).
 	for _, service := range []string{"iam", "codehub"} {
 		require.NotEmpty(t, Types(service), service)
 	}
@@ -74,4 +75,25 @@ func TestATypeUnderTwoServicesKeepsEachNamesOwnService(t *testing.T) {
 	assert.Equal(t, "iam", New("acme", "user", "x").Service)
 	_, err := Parse("grn:acme/codehub/user/x")
 	assert.ErrorIs(t, err, ErrUndeclared)
+}
+
+// TestTheSandboxServiceIsTheOnlyNameOfTheSandboxActions holds ADR-0352:
+// the actions of a sandbox executor sit under the service `sandbox`
+// with the Cedar types `Sandbox::Caller` and `Sandbox::Sandbox`, and no
+// action keeps the executor's own name.
+func TestTheSandboxServiceIsTheOnlyNameOfTheSandboxActions(t *testing.T) {
+	assert.Contains(t, Services(), "sandbox")
+	assert.NotContains(t, Services(), "mvmd")
+	var found []string
+	for _, action := range Actions() {
+		assert.False(t, strings.HasPrefix(action.Name, "mvmd:"), action.Name)
+		if !strings.HasPrefix(action.Name, "sandbox:") {
+			continue
+		}
+		found = append(found, action.Name)
+		assert.Equal(t, []string{"Sandbox::Caller"}, action.Principals, action.Name)
+		assert.Equal(t, []string{"Sandbox::Sandbox"}, action.Resources, action.Name)
+	}
+	assert.Contains(t, found, "sandbox:sandbox.exec")
+	assert.Len(t, found, 10)
 }

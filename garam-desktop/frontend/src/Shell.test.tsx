@@ -576,3 +576,46 @@ test("words the column, the menu and the tabs in Korean", async () => {
       .map((one) => one.textContent),
   ).toEqual(["채팅", "받은 편지함", "Cowork", "봇", "제품", "사람", "관리"]);
 });
+
+test("forgets what the search opened once another screen is shown", async () => {
+  await show(searched());
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find a page/ });
+  await vi.waitFor(() => {
+    typeIn("road");
+    expect(options()).toEqual([["RoadmapCowork", "true"]]);
+  });
+  fireEvent.keyDown(within(palette()).getByRole("combobox"), {
+    key: "Enter",
+  });
+  const roadmap = () =>
+    within(spaceMenu()).queryByRole("button", { name: "Roadmap" });
+  await vi.waitFor(() =>
+    expect(roadmap()?.getAttribute("aria-current")).toBe("page"),
+  );
+
+  toMenu("Bots");
+  toMenu("Cowork");
+
+  await vi.waitFor(() => expect(roadmap()).not.toBeNull());
+  expect(roadmap()?.getAttribute("aria-current")).toBeNull();
+});
+
+test("Ctrl+K runs nothing on a key that ends an input method's word", async () => {
+  await show(searched());
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find a page/ });
+  const box = within(palette()).getByRole("combobox");
+  typeIn("pro");
+  fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+  fireEvent.keyDown(box, { key: "Enter", keyCode: 229 });
+  fireEvent.keyDown(box, { key: "ArrowDown", keyCode: 229 });
+
+  expect(screen.getByRole("dialog", { name: /Find a page/ })).toBeDefined();
+  expect(options()[0]?.[1]).toBe("true");
+
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

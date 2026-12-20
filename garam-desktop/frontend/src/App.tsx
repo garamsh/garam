@@ -417,10 +417,13 @@ export function App({ core }: { core: Core }) {
     [onOpenChat],
   );
 
-  // Leaving for another screen forgets what a click had opened.
+  // Leaving for another screen forgets what a click or the search had
+  // opened.
   const go = (to: View) => {
     setSigningIn(false);
     setOpenedChat(undefined);
+    setOpening(undefined);
+    setMember(undefined);
     setInStore(false);
     setView(to);
   };

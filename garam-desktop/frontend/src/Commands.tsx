@@ -89,6 +89,8 @@ export function Commands({
     one.run();
   };
   const keys = (event: React.KeyboardEvent) => {
+    // A key that ends an input method's word is the word's.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step && found.length) {
       event.preventDefault();

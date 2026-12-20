@@ -280,6 +280,24 @@ test("asks for the Claude sign-in only after the bot is made, and only where it 
   expect(await screen.findByLabelText("Message to Loa")).toBeDefined();
 });
 
+test("makes nothing from an Enter that only ends a Hangul composition", async () => {
+  const { core, createBot } = pc({ login: loggedIn });
+  render(<App core={core} />);
+  await heading("Name your first bot");
+
+  const field = screen.getByLabelText("Name");
+  fill("Name", "로");
+  fireEvent.keyDown(field, { key: "Enter", keyCode: 229 });
+  fireEvent.submit(field);
+  fill("Name", "로아");
+  expect(createBot).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(field, { key: "Enter", keyCode: 13 });
+  fireEvent.submit(field);
+  await vi.waitFor(() => expect(createBot).toHaveBeenCalledTimes(1));
+  expect(createBot.mock.calls[0]![0].name).toBe("로아");
+});
+
 test("asks for a name and what it is for before it creates", async () => {
   render(<App core={pc().core} />);
   await card();

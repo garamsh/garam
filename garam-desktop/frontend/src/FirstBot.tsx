@@ -124,8 +124,15 @@ export function FirstBot({
     } else created(bot);
   };
 
+  // Whether the last Enter only ended a Hangul composition: WebKitGTK
+  // sends one as the syllable is committed, before the name holds it.
+  const composing = useRef(false);
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
+    if (composing.current) {
+      composing.current = false;
+      return;
+    }
     if (!name.trim() || busy) return;
     setBusy(true);
     setFailure(undefined);
@@ -188,6 +195,12 @@ export function FirstBot({
               value={name}
               disabled={busy}
               onChange={(event) => setName(event.target.value)}
+              onKeyDown={(event) => {
+                composing.current =
+                  event.key === "Enter" &&
+                  (event.nativeEvent.isComposing || event.keyCode === 229);
+                if (composing.current) event.preventDefault();
+              }}
               className="h-11 pr-20 text-base"
             />
             <span

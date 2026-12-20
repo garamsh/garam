@@ -139,6 +139,7 @@ func TestCreate_HoldsTheHelperAsAnImageVolumeAndNoInitContainer(t *testing.T) {
 	assert.Equal(t, podguest.HelperVolume, spec.Volumes[0].Name)
 	require.NotNil(t, spec.Volumes[0].Image)
 	assert.Equal(t, testHelper, spec.Volumes[0].Image.Reference)
+	assert.Regexp(t, `@sha256:[0-9a-f]{64}$`, spec.Volumes[0].Image.Reference, "the image volume is pinned by digest, never a tag")
 	assert.Len(t, spec.Containers, 1)
 }
 

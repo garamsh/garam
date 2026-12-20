@@ -743,7 +743,7 @@ const limitName = (t: ReturnType<typeof useT>, limit: string) => {
   }
 };
 
-// What a bot used of each model through a model key, as mvmd's LLM
+// What a bot used of each model through a model key, as the LLM
 // gateway reported it: information only, never part of a plan. Nothing
 // shows where no report came.
 function UsageList({ bot, usage }: { bot: string; usage: ModelUsage[] }) {

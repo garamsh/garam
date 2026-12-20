@@ -42,7 +42,7 @@ func TestWorkspacesOf_TakesAClaudeFolderAtAPCAlone(t *testing.T) {
 		workspaceImages: map[string]string{"claude-code": fixtureImage}}
 	cfg.sandbox.off = true
 	cfg.options.Logger = slog.New(slog.DiscardHandler)
-	cfg.options.Kind = "mvmdHost"
+	cfg.options.Kind = "cloud"
 	_, _, _, err := workspacesOf(t.Context(), cfg, "place")
 	assert.ErrorContains(t, err, "pc's alone")
 

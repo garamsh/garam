@@ -211,17 +211,6 @@ func TestAccessServer_EndsACallAtASocketThatNoClientTakesWithAToolError(t *testi
 	assert.Contains(t, answer.Content[0].Text, v1alpha1.ToolErrNoClient)
 }
 
-// Away from a PC the daemon has no model gateway, so the session's tokens wait, controller-mode tools or none.
-func TestAccessServer_WaitsForTheTokensOfASessionAwayFromAPC(t *testing.T) {
-	s, place, _, _ := socketAccess(t, v1alpha1.PlaceMvmdHost, hubBot)
-	key := newKey(t)
-	acquired(t, s, place, key)
-
-	status, body := sessionTokens(t, s, place, key)
-	assert.Equal(t, http.StatusServiceUnavailable, status)
-	assert.Contains(t, string(body), string(access.CodeWaitingForGateway))
-}
-
 // A Bot that declares a tool with a server still waits: the daemon has no tool proxy.
 func TestAccessServer_WaitsForABotThatDeclaresAToolWithAServer(t *testing.T) {
 	s, place, _, _ := socketAccess(t, v1alpha1.PlacePC, `,"permissions":{"tools":[{"name":"hub"},`+

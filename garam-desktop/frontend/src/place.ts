@@ -235,7 +235,7 @@ export const core = {
     await LoginService.Answer(id, code),
   cancelLogin: async () => await LoginService.Cancel(),
   // Signs Claude Code in inside a bot's own workspace (a container or a
-  // mvmd machine), over the harness's one session.
+  // cluster sandbox), over the harness's one session.
   cancelBotLogin: async (bot: string) => await LoginService.CancelBot(bot),
   startBotLogin: async (bot: string) => await LoginService.StartBot(bot),
   // The sign-ins of an engine's accounts: a further account ("new") or

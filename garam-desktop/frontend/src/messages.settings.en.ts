@@ -11,7 +11,7 @@ export const settingsEn = {
     "The keyring is locked. Unlock it when your computer asks, then try again.",
   "secrets.refused": "The keyring refused: {detail}",
   "secrets.gatewayRefused":
-    "Kept in the keyring, but mvmd's egress gateway did not take the change: {detail}. garam tries again when it next starts.",
+    "Kept in the keyring, but the egress gateway did not take the change: {detail}. garam tries again when it next starts.",
   "secrets.sites": "Allowed sites",
   "secrets.addFailed": "Couldn’t add the secret: {reason}",
   "secrets.name": "Name",
@@ -42,7 +42,7 @@ export const settingsEn = {
   "secrets.editOptions": "Edit models and limits",
   "secrets.optionsFailed": "Couldn’t change the models and limits: {reason}",
   "secrets.limitsNote":
-    "These limits are your own, for your own bot, and no part of a plan. The LLM gateway applies them to a bot on mvmd; in normal mode they are not applied.",
+    "These limits are your own, for your own bot, and no part of a plan. The LLM gateway applies them to a bot on a cluster; in normal mode they are not applied.",
   "secrets.usage": "{bot}’s model usage",
   "secrets.usageLine":
     "{requests} requests, {input} tokens in, {output} tokens out, {refused} refused, since {since}",
@@ -51,7 +51,7 @@ export const settingsEn = {
   "secrets.limitName.requests": "requests per minute",
   "secrets.limitName.tokens": "tokens per day",
   "secrets.usageNote":
-    "Model usage is as mvmd’s LLM gateway reports it, for your information. It never counts toward a plan.",
+    "Model usage is as the LLM gateway reports it, for your information. It never counts toward a plan.",
   "secrets.modelKeyNote":
     "Antigravity signs in with a Google login alone and cannot be pointed at a model API, so {bots} cannot be given a model key.",
   "secrets.place": "Where it lives",
@@ -84,7 +84,7 @@ export const settingsEn = {
   "orgKeys.of": "{org}’s keys",
   "orgKeys.on": "{provider} on {cluster}",
   "orgKeys.none":
-    "No keys yet. Your cluster’s administrator registers each one on the cluster, as an mvmd EgressRoute and the Secret it names.",
+    "No keys yet. Your cluster’s administrator registers each one on the cluster, as an EgressRoute and the Secret it names.",
   "orgKeys.KeyMissing": "The cluster holds no key for it",
   "orgKeys.Rejected": "The cluster refused it",
   "orgKeys.Unknown": "The cluster hasn’t said whether it can be used",

@@ -67,11 +67,14 @@ func newFakeCluster(t *testing.T) *fakeCluster {
 	return f
 }
 
+// testRuntimeClass is the RuntimeClass the test providers are configured with.
+const testRuntimeClass = "test-runtime-class"
+
 // newTestProvider returns a provider over a new fake cluster.
 func newTestProvider(t *testing.T) (*Provider, *fakeCluster) {
 	t.Helper()
 	f := newFakeCluster(t)
-	p := newProvider(Config{Namespace: testNamespace, HelperImage: testHelper, SettleTimeout: 2 * time.Second}, f.dynamic, f)
+	p := newProvider(Config{Namespace: testNamespace, HelperImage: testHelper, RuntimeClass: testRuntimeClass, SettleTimeout: 2 * time.Second}, f.dynamic, f)
 	p.pollEvery = 1
 
 	return p, f

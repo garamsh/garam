@@ -37,7 +37,7 @@ The steps below take an empty cluster to one connected to garam. `deploy/charts/
 - **PodSecurity admission**, which Kubernetes runs by default. Every namespace the chart renders enforces `restricted`.
 - **Helm** (the chart's checks run 4.3.1) and **`kubectl`**, as a user who may create CRDs, namespaces, Roles and RoleBindings.
 - **Egress from the cluster to garam on 443**, directly or through an HTTP proxy (`proxy.url`).
-- **For microVM workspaces only:** agent-sandbox's controller and mvmd's RuntimeClass on the cluster (`workspaces.agentSandbox`).
+- **For microVM workspaces only:** agent-sandbox's controller and the RuntimeClass its sandbox executor publishes on the cluster (`workspaces.agentSandbox`).
 
 ### 1. Create the cluster in garam
 

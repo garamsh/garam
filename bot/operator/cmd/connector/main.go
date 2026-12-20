@@ -3,7 +3,7 @@
 // applies garam's declarations to the namespaces it watches, one owner per object, and reports what they
 // hold (ADR 0089). It gives each garam-owned Bot's process the bot's garam token, bound to the key the
 // process holds (ADR 0097). Where the workspaces are on, it serves interface 7 over its places' workspace
-// providers: Pods, and Sandboxes of agent-sandbox on mvmd's RuntimeClass (ADR 0099, bot ADR 0095).
+// providers: Pods, and Sandboxes of agent-sandbox on a RuntimeClass the place names (ADR 0099, bot ADR 0095).
 package main
 
 import (

@@ -20,10 +20,6 @@ import (
 // 0095).
 const Name = "agent-sandbox"
 
-// DefaultRuntimeClass is the RuntimeClass a workspace's Pod runs under when the place names none:
-// mvmd's Firecracker class, a cluster's default (mvmd ADR 0118 item 3).
-const DefaultRuntimeClass = "mvmd-light"
-
 // sandboxes is the resource a workspace is.
 var sandboxes = schema.GroupVersionResource{Group: "agents.x-k8s.io", Version: "v1beta1", Resource: "sandboxes"}
 
@@ -49,7 +45,8 @@ type Config struct {
 	// HelperImage is the workspace file helper's image, repository@sha256:<digest>
 	// (build/workspacefile.Dockerfile). A workspace's image needs no shell and no cat.
 	HelperImage string
-	// RuntimeClass is the RuntimeClass every workspace's Pod names; empty is DefaultRuntimeClass.
+	// RuntimeClass is the RuntimeClass every workspace's Pod names. The place's operator names it: garam
+	// chooses no RuntimeClass, so New refuses an empty one.
 	RuntimeClass string
 	// Nodes, when set, restricts every workspace's Pod to the nodes of these hostnames, beside what
 	// the RuntimeClass selects; empty is any node the RuntimeClass allows.
@@ -85,6 +82,9 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.Rest == nil || cfg.Namespace == "" {
 		return nil, errors.New("sandboxworkspace: a rest config and a namespace are required")
 	}
+	if cfg.RuntimeClass == "" {
+		return nil, errors.New("sandboxworkspace: a RuntimeClass is required")
+	}
 	if !helperImagePattern.MatchString(cfg.HelperImage) {
 		return nil, fmt.Errorf("sandboxworkspace: helper image %q is not repository@sha256:<digest>", cfg.HelperImage)
 	}
@@ -107,9 +107,6 @@ func New(cfg Config) (*Provider, error) {
 }
 
 func newProvider(cfg Config, dyn dynamic.Interface, guest podguest.Guest) *Provider {
-	if cfg.RuntimeClass == "" {
-		cfg.RuntimeClass = DefaultRuntimeClass
-	}
 	if cfg.DataVolume == "" {
 		cfg.DataVolume = DataVolumeClaim
 	}

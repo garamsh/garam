@@ -49,8 +49,7 @@ type Place struct {
 
 // The place kinds. The enumeration is open (VER-5).
 const (
-	PlacePC       = "pc"
-	PlaceMvmdHost = "mvmdHost"
+	PlacePC = "pc"
 )
 
 // Provider is one interface 3 provider of the place.

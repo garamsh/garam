@@ -2638,6 +2638,11 @@ ADRs:
   the node API call table is garamsh/sandbox-capabilities' workspace node
   API v1, its problems `tag:sandbox.garam.sh,2026:node-api/<name>`, the
   routes and trust policy of group `sandbox.garam.sh`; accepted (#3174)
+- [0354](./adr/0354-garam-and-the-vm-executor-are-separate-and-the-first-edition-carries-public-promises-alone-under-executor-neutral-names.md)
+  — garam and the VM executor are separate; the first edition carries
+  public promises alone under executor-neutral names, garam names no
+  RuntimeClass, and the daemon has no `mvmdHost` place kind; accepted
+  (#3174)
 - [0355](./adr/0355-the-provider-and-the-operator-take-the-sandbox-garam-sh-group-annotations-and-placeholder-and-the-chart-names-no-executor-in-its-defaults.md)
   — the provider and the operator take the `sandbox.garam.sh` group,
   annotations and the `{sandbox-route:<name>}` placeholder, and the chart

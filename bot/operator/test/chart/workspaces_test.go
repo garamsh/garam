@@ -46,12 +46,16 @@ var workspaceValues = []string{
 // sandboxWorkspaceValues add the agent-sandbox place to workspaceValues (bot ADR 0095).
 var sandboxWorkspaceValues = append(slices.Clone(workspaceValues),
 	"--set=workspaces.agentSandbox.namespace="+sandboxNamespace,
+	"--set=workspaces.agentSandbox.runtimeClass="+sandboxRuntimeClass,
 	"--set=workspaces.agentSandbox.egressLLMURL=https://gateway.sandbox.example",
 	"--set=workspaces.agentSandbox.toolProxyURL=https://tools.sandbox.example",
 )
 
 // sandboxNamespace is the agent-sandbox place's namespace in sandboxWorkspaceValues.
 const sandboxNamespace = "garam-sandboxes"
+
+// sandboxRuntimeClass is the RuntimeClass sandboxWorkspaceValues name: the chart has no default for it.
+const sandboxRuntimeClass = "test-runtime-class"
 
 // workspaceFlags are the connector's flags of interface 7 (cmd/connector/workspaces.go).
 var workspaceFlags = []string{
@@ -285,7 +289,7 @@ func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAl
 	got := workspaceArgs(t, objects)
 	for _, arg := range []string{
 		"--agent-sandbox-namespace=" + sandboxNamespace,
-		"--agent-sandbox-runtime-class=mvmd-light",
+		"--agent-sandbox-runtime-class=" + sandboxRuntimeClass,
 		"--agent-sandbox-stop-grace=30s",
 		"--agent-sandbox-egress-llm-url=https://gateway.sandbox.example",
 		"--agent-sandbox-tool-proxy-url=https://tools.sandbox.example",

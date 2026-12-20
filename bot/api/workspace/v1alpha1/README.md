@@ -30,7 +30,7 @@ The interface is the Go interface `Provider` in this package, a driver API: an i
 | container | a container engine's API: Docker or Podman, or Apple's container framework | a Linux PC, a Mac | built for Docker and Podman on Linux (`pkg/containerworkspace`), passing the suite against Docker's engine; Apple's container framework is to build (garam-bot#1263) |
 | host sandbox | bubblewrap and Landlock on the host itself, no image (ADR-0220) | a Linux PC | built (`pkg/hostworkspace`), passing the suite against bubblewrap on Linux |
 | mvmd | mvmd's runtime API `v1alpha2` | a Linux PC | removed with mvmd's Machine resource (garam-bot ADR 0095); a microVM on a PC is the next release (garam#3007) |
-| agent-sandbox | `kubernetes-sigs/agent-sandbox`'s `Sandbox`, `agents.x-k8s.io/v1beta1`, on mvmd's RuntimeClass | an organization's cluster that runs agent-sandbox | built (`pkg/sandboxworkspace`), passing the suite against a stand-in API server; the connector's `agent-sandbox` place (ADR 0050 decision 6, ADR 0095) |
+| agent-sandbox | `kubernetes-sigs/agent-sandbox`'s `Sandbox`, `agents.x-k8s.io/v1beta1`, on a RuntimeClass the place names | an organization's cluster that runs agent-sandbox | built (`pkg/sandboxworkspace`), passing the suite against a stand-in API server; the connector's `agent-sandbox` place (ADR 0050 decision 6, ADR 0095) |
 
 The first two implementations the suite runs against are `workspacefake` and the naru Machine provider. The suite drives each through `Provider` alone.
 

@@ -18,8 +18,9 @@ func TestLiveChannel_IsOffWithoutTheNodeAPIsFilesAndRefusesOneAlone(t *testing.T
 	garam, err := garamClient(rootOf(t, node))
 	require.NoError(t, err)
 	env := liveChannelEnv{rest: &rest.Config{Host: "https://127.0.0.1:6443"}, garam: garam, baseURL: node.URL}
-	on := workspaceOptions{sandboxNamespace: "garam-sandboxes", sandboxNodeCredentialFile: "/var/run/token",
-		sandboxNodeCAFile: rootOf(t, node)}
+	on := workspaceOptions{sandboxNamespace: "garam-sandboxes", sandboxRuntimeClass: "test-runtime-class",
+		sandboxNodeCredentialFile: "/var/run/token",
+		sandboxNodeCAFile:         rootOf(t, node)}
 
 	channel, err := liveChannel(on, env)
 	require.NoError(t, err)

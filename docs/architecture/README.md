@@ -2670,6 +2670,11 @@ ADRs:
   makes `openat2` fail with `ENOSYS` and so stops the host sandbox, and
   keeps the rest of its hardening; supersedes the `RestrictSUIDSGID`
   item of garam-bot ADR 0100's Built section; accepted (garam#3197)
+- [0361](./adr/0361-the-deb-loads-an-apparmor-profile-named-bwrap-that-lets-bubblewrap-make-a-user-namespace-and-keep-its-capabilities-where-the-kernel-restricts-them.md)
+  — the `.deb` loads an AppArmor profile named `bwrap`, replacing
+  Ubuntu's own where it exists, so bubblewrap can make a user namespace and
+  bring its loopback up where the kernel restricts them; removal restores
+  Ubuntu's; accepted (garam#3198)
 - [0362](./adr/0362-the-desktop-shell-is-one-column-holding-the-space-a-search-and-a-tree-menu-whose-shown-menu-folds-its-list-out-and-an-organization-opens-on-its-home.md)
   — the desktop shell is one column: the space with its switch and +, a
   search, the space's menu as a tree whose shown menu folds its list

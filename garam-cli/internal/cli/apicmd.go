@@ -109,7 +109,7 @@ func nounCommand(parent *cobra.Command, word string, top bool) *cobra.Command {
 			return c
 		}
 	}
-	c := &cobra.Command{Use: word, Short: "The API's " + word}
+	c := groupCommand(&cobra.Command{Use: word, Short: "The API's " + word})
 	if top {
 		(&userFlags{}).bind(c)
 	}

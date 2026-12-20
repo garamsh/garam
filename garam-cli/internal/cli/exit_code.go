@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/spf13/cobra"
 
@@ -25,6 +26,31 @@ const (
 	ExitUnavailable      = 8
 )
 
+// errUnknownWord marks the refusal of a word a command group does not
+// hold. It is a usage error whichever command raised it, the top level
+// included, which is no user command.
+var errUnknownWord = errors.New("unknown command")
+
+// groupCommand makes cmd a command group: one that only holds
+// subcommands. Run with no word it prints its help; a word it does not
+// hold, or a stray argument, is a usage error naming it, and nothing is
+// sent.
+func groupCommand(cmd *cobra.Command) *cobra.Command {
+	cmd.Args = func(c *cobra.Command, args []string) error {
+		if len(args) == 0 {
+			return nil
+		}
+		return fmt.Errorf("%w %q for %q; run '%s --help'", errUnknownWord, args[0], c.CommandPath(), c.CommandPath())
+	}
+	cmd.RunE = func(c *cobra.Command, args []string) error {
+		if err := c.Args(c, args); err != nil {
+			return err
+		}
+		return c.Help()
+	}
+	return cmd
+}
+
 // markUserCommands annotates cmd and everything under it as a user
 // command.
 func markUserCommands(cmd *cobra.Command) {
@@ -45,6 +71,9 @@ func markUserCommands(cmd *cobra.Command) {
 func ExitCode(cmd *cobra.Command, err error) int {
 	if err == nil {
 		return 0
+	}
+	if errors.Is(err, errUnknownWord) {
+		return ExitUsage
 	}
 	if cmd == nil || cmd.Annotations[userCommandAnnotation] == "" {
 		return ExitFailure

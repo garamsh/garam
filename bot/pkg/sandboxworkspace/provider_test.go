@@ -126,6 +126,22 @@ func TestCreate_AWorkspaceWithoutADataClaimHasNoClaimTemplateAndNoDataMount(t *t
 	}
 }
 
+func TestCreate_HoldsTheHelperAsAnImageVolumeAndNoInitContainer(t *testing.T) {
+	f := newFakeCluster(t)
+	p := newProvider(Config{Namespace: testNamespace, HelperImage: testHelper}, f.dynamic, f)
+	_, _, err := p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+
+	spec := podSpecOf(t, f.sandbox(t, "ws"))
+
+	assert.Empty(t, spec.InitContainers, "a cluster that announces no multi-container refuses an init container")
+	require.Len(t, spec.Volumes, 1)
+	assert.Equal(t, podguest.HelperVolume, spec.Volumes[0].Name)
+	require.NotNil(t, spec.Volumes[0].Image)
+	assert.Equal(t, testHelper, spec.Volumes[0].Image.Reference)
+	assert.Len(t, spec.Containers, 1)
+}
+
 func TestCreate_PinsThePodToTheNodesThePlaceNames(t *testing.T) {
 	affinityOf := func(t *testing.T, nodes []string) *corev1.Affinity {
 		t.Helper()

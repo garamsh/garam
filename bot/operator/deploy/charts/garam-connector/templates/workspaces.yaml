@@ -91,7 +91,7 @@ subjects:
 ---
 # The agent-sandbox provider's one namespace (bot ADR 0095 decision 2), apart from the Pod provider's,
 # so a Sandbox's Pod never meets a Pod workspace of the same name. Its Pods run as PodSecurity
-# restricted admits, the file helper's init container included.
+# restricted admits, the file helper's image volume included (bot ADR 0104).
 apiVersion: v1
 kind: Namespace
 metadata:

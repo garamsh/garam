@@ -12,6 +12,7 @@ import { useFormat, useT } from "./i18n";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
 import { type HubCore, OWNER, type Participant, type Sent } from "./hub";
+import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import {
   type Core,
@@ -287,6 +288,13 @@ export function Chat({
             )
           }
         />
+      );
+    }
+    if (!bots && !failure) {
+      return (
+        <div className="mx-auto w-full max-w-3xl px-7 py-7">
+          <MessagesLoading />
+        </div>
       );
     }
     if (bots?.length === 0 && scope) {

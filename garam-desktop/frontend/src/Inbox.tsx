@@ -302,7 +302,7 @@ export function Inbox({
           {shown === "messages" ? (
             <ul aria-label={t("inbox.messages")} className="flex flex-col">
               {!mails && !failure && (
-                <li>
+                <li className="px-2">
                   <RowsLoading />
                 </li>
               )}
@@ -357,7 +357,7 @@ export function Inbox({
                   chats.data &&
                   orgMails.data
                 ) && (
-                  <li>
+                  <li className="px-2">
                     <RowsLoading />
                   </li>
                 )}

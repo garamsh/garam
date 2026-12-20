@@ -29,8 +29,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
-	"github.com/garamsh/garam/garam-desktop/internal/mvmd"
-	mvmdsqlite "github.com/garamsh/garam/garam-desktop/internal/mvmd/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
@@ -61,9 +59,6 @@ type Hub struct {
 	// moves the organization's products and orders (ADR-0275).
 	Board   bottool.Board
 	Secrets secret.Service
-	// Mvmd is whether this PC runs mvmd for garam, whose egress gateway
-	// the secrets keep their HTTP values in.
-	Mvmd *mvmd.Service
 	// LLMUsage reads the model usage mvmd's LLM gateway reports into
 	// what the secrets show of each bot given a model key (ADR-0304).
 	LLMUsage *LLMUsage
@@ -138,11 +133,6 @@ type HubParts struct {
 	// stands while garam.sh cannot be reached; zero is
 	// orgpolicy.DefaultMaxAge.
 	DecisionMaxAge time.Duration
-	// Setup runs mvmd's setup through pkexec, and mvmd.ExecRunner where
-	// it is nil; Login is the user garam runs as, whose the caller files
-	// become.
-	Setup mvmd.Runner
-	Login string
 	// EgressDir is the folder of the egress gateway the app runs (bot ADR
 	// 0096); empty, the hub keeps no secret in a gateway.
 	EgressDir string
@@ -223,14 +213,6 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	recorder.material = handled
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
-	hostRepository := mvmdsqlite.New(db)
-	setupRunner, now := parts.Setup, parts.Now
-	if setupRunner == nil {
-		setupRunner = mvmd.ExecRunner{}
-	}
-	if now == nil {
-		now = time.Now
-	}
 	// The model usage the egress gateway records is kept in memory, read
 	// from the gateway's records while the app runs (bot ADR 0096).
 	ledger := secret.NewLedger()
@@ -248,7 +230,6 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				answer, err := permissions.Check(ctx, bot, permission.ActionSecretUse, id, permission.About{})
 				return answer == permission.AnswerAllow, err
 			}))...)
-	host := mvmd.NewService(hostRepository, setupRunner, mvmd.Mvmctl, parts.Login, now)
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, parts.Now)
 	if err != nil {
 		return Hub{}, err
@@ -284,7 +265,6 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Documents:     documents,
 		Connectors:    connected,
 		Secrets:       secrets,
-		Mvmd:          host,
 		LLMUsage:      llmUsageOf(gateway, ledger),
 		Apps:          apps,
 		Broker:        broker,

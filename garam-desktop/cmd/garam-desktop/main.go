@@ -106,8 +106,7 @@ func main() {
 			application.NewService(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),
 			application.NewService(app.NewSecretService(hub.Secrets)),
-			application.NewService(app.NewMvmdService(hub.Mvmd)),
-			application.NewService(&mvmdStart{host: hub.Mvmd, secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage}),
+			application.NewService(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage}),
 			application.NewService(app.NewUpdateService(app.Version, updates, nil)),
 			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps}),
@@ -205,7 +204,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	automations := filestore.Dir(path)
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
-		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge, Login: current.Username,
+		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Automations: automations,
 		EgressDir: egresssocket.DefaultDir(),

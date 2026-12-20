@@ -369,19 +369,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   a minute at most, and answers the status, the headers and at most
   128 KiB of the body with the value cut out, raw or URL-escaped,
   wherever the site echoed it.
-- `internal/mvmd/` sets the PC up to run mvmd for garam (ADR-0263).
-  At the app's first start with `/usr/bin/mvmctl` installed it runs
-  `pkexec /usr/bin/mvmctl setup single-host --user <login>` once,
-  after the window is up, and keeps in `hub.db` (`mvmd_host`, `sqlite/`)
-  what it came to: `ready` with the Machine API's URL and the paths of
-  the caller files, `noKvm`, `hostUnfit`, `failed`, `refused` or
-  `noPkexec`, with mvm-proxy's address and authority where the setup
-  names them (migration 0046); a PC without mvmd is `notInstalled` and
-  keeps nothing.
-  No state is asked again at a start; `MvmdService.Enable`, which the
-  owner turns protection on with, runs setup again. The app calls no
-  Machine API and holds no caller certificate to renew any more
-  (garam-bot ADR 0096 decision 7).
+- The app runs no mvmd setup at its start: no `mvmctl`, no `pkexec`
+  for mvmd and no record of one in `hub.db`
+  ([ADR-0349](./adr/0349-the-desktop-runs-no-mvmd-setup-at-its-start-and-asks-the-owner-for-no-admin-rights-there.md),
+  which retires ADR-0263 decision 1; migration 0057 drops
+  `mvmd_host`). The app calls no Machine API and holds no caller
+  certificate to renew (garam-bot ADR 0096 decision 7).
 - `internal/egress/` runs the PC's egress gateway, `sluice`, on its own
   as the owner's process (garam-bot ADR 0096 decision 5), of the
   release whose `egressapi` and `sealed` modules the app links, which
@@ -943,11 +936,13 @@ hub decides is how a bot reaches them:
 - [ADR 0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)
   — a bot's own workspace alone by path, and the isolation value
 - [ADR 0263](./adr/0263-the-desktop-sets-mvmd-up-once-with-one-admin-prompt-and-keeps-each-http-secret-in-its-egress-gateway-as-a-caller-owned-secret.md)
-  — mvmd set up once with one admin prompt, and each HTTP secret kept
-  in its egress gateway as a caller-owned secret
+  — each HTTP secret kept in its egress gateway as a caller-owned
+  secret; its mvmd setup at the first start is retired by 0349
 - [ADR 0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
   — a gateway copy of each HTTP secret for each bot given it, stand-ins
   for bots on mvmd, and the link handed to the daemon
+- [ADR 0349](./adr/0349-the-desktop-runs-no-mvmd-setup-at-its-start-and-asks-the-owner-for-no-admin-rights-there.md)
+  — no mvmd setup at the app's start, no admin prompt for one
 - [ADR 0297](./adr/0297-the-desktop-seals-each-http-secret-to-the-gateway-key-mvmds-setup-gave-it-and-puts-nothing-where-the-machine-api-does-not-list-that-key-as-the-setup-gave-it.md)
   — each HTTP secret sealed to the gateway key mvmd's setup gave the
   hub, from spec release 7

@@ -172,8 +172,11 @@ PM's reservation.
    - **Always editable.** A page opens ready to write, with no view
      mode and no Save. What a person may not change shows read-only,
      labelled with their role. Every change is saved as it is made
-     and the save state is always shown. Ctrl+Z undoes, and the page's
-     versions (decision 1) bring an earlier state back. Concurrent
+     and the save state, a failed save and a lost connection are
+     always shown. Ctrl+Z takes back the person's own latest change to
+     the page shown, never a bot's or another page's; a bot's task goes
+     back by the version named before it, and the page's versions
+     (decision 1) bring any earlier state back. Concurrent
      writers meet in the live document of garam-server's ADR 0338,
      so no page is locked.
    - **Commands where the caret is.** `/` on a line inserts blocks,
@@ -182,7 +185,10 @@ PM's reservation.
      pages, and runs every command with its key.
    - **What is hidden.** A control may wait for a pointer only where
      another path that is always visible does the same. It shows on
-     focus and, where nothing hovers, always, at a 44-pixel target.
+     focus and, where nothing hovers, always, at a 44-pixel target. A
+     line has one handle, at its left under a pointer and at its right
+     on a touch screen, clear of the column. Under 768 pixels the
+     column folds behind one button.
      New page, Share, a page's conversation, adding a property, the
      view switch, the save state and the read-only label are always
      visible. A page keeps every other action in one `⋯` of at most
@@ -210,8 +216,9 @@ PM's reservation.
      and listed in Chat. An Inbox item becomes a page at the top of
      Cowork, its message the conversation's first line.
    - **Type and space.** Titles and headings follow ADR-0364
-     decision 4; the body is 14.5 pixels. Layers are set apart by
-     space and size, not by borders.
+     decision 4; the body is 16 pixels on a 40rem measure, 40 to 45
+     Korean characters a line. Layers are set apart by space and size,
+     not by borders.
 9. **Access is one Share for every object, naming roles, and IAM
    underneath.** People, bots and teams meet the same rules, and no
    screen shows a policy.
@@ -268,7 +275,9 @@ PM's reservation.
       items, and its work notes are written in the item. An item that
       reaches `review` tells the bot's owner once, in the Inbox. Its
       memory is versioned like any page, so the owner can take a line
-      back.
+      back. A bot's home is seen and changed by its owner and the bot
+      alone until the owner shares it with the organization, and its
+      memory pages by them alone even then.
     - **One tool for bots.** A bot changes a page with one edit
       operation that answers `applied` with the version, or `retry`
       with a time where another bot is writing the block, as

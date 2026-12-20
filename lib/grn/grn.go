@@ -66,8 +66,8 @@ type ActionInfo struct {
 
 // catalogue is the one place the types a service owns are read from,
 // keyed by service and then by type: what the manifests declare, which
-// `make -C policy gen` writes into catalogue_gen.go. A service no
-// manifest declares owns no type, and a name under it is refused. A
+// garam-server's `make -C policy gen` writes into catalogue_gen.go. A
+// service no manifest declares owns no type, and a name under it is refused. A
 // type name is a service's own, so two services may each hold one of
 // the same name.
 var catalogue = buildCatalogue()

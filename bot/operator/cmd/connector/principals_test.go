@@ -23,8 +23,8 @@ func (principalSandboxes) SetPrincipal(context.Context, workspace.Name, string) 
 
 func TestPlacesOf_TheAgentSandboxPlaceNamesWhomItsWorkspacesActFor(t *testing.T) {
 	with := workspaceOptions{
-		podModelURL: gatewayURL, podToolProxyURL: toolProxyURL,
-		sandboxModelURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
+		podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL,
+		sandboxEgressLLMURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
 	}
 	places, err := placesOf(with, workspaceEnv{}, nil, nil, principalSandboxes{})
 	require.NoError(t, err)

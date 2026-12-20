@@ -277,7 +277,7 @@ connector:
 workspaces:
   namespace: %[9]s
   pod:
-    modelGatewayURL: http://%[10]s:8080
+    egressLLMURL: http://%[10]s:8080
     toolProxyURL: http://%[10]s:8080
     egress:
       - {cidr: %[10]s/32, protocol: tcp, port: 8080}

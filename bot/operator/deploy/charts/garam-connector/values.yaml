@@ -169,11 +169,11 @@ workspaces:
     # enforcesNetworkPolicy says the cluster's network plugin enforces NetworkPolicy egress. Where it
     # is false, a workspace with egress rules is refused, and so every Pod workspace is.
     enforcesNetworkPolicy: true
-    # modelGatewayURL is the LLM listener of the egress gateway a Pod workspace reaches its model at,
+    # egressLLMURL is the LLM listener of the egress gateway a Pod workspace reaches its model at,
     # and toolProxyURL the tool proxy it reaches. garam runs no model gateway: the egress gateway puts
     # the key of the model route its place binds by name in a model request (bot ADR 0096). Both are
     # required, except toolProxyURL where toolProxy is enabled, which then is unset.
-    modelGatewayURL: ""
+    egressLLMURL: ""
     toolProxyURL: ""
     # egress are the addresses a Pod workspace reaches: a list of {cidr, protocol, port, endPort},
     # protocol tcp or udp, endPort optional. They name Pod or host addresses after DNAT, never a
@@ -198,11 +198,11 @@ workspaces:
     runtimeClass: mvmd-light
     # stopGrace is the termination grace of a Sandbox's Pod, which a stop ends it with.
     stopGrace: 30s
-    # modelGatewayURL is the LLM listener of the egress gateway its workspaces reach their model at, and
+    # egressLLMURL is the LLM listener of the egress gateway its workspaces reach their model at, and
     # toolProxyURL the tool proxy they reach, both required where namespace is set. A workspace reaches its
-    # model at modelGatewayURL's /llm/<route>/ with the route's placeholder as its key, and its Sandbox's
+    # model at egressLLMURL's /llm/<route>/ with the route's placeholder as its key, and its Sandbox's
     # EgressPolicy names the routes its Bot uses, which connector.readRoutes lets the connector read.
-    modelGatewayURL: ""
+    egressLLMURL: ""
     toolProxyURL: ""
     # nodeAPI is mvmd's node API, which the connector passes the calls of garam's live channel to: a
     # person's terminal, files, port preview, wake and pause on a workspace of a Bot garam declared here

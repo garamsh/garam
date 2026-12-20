@@ -10,7 +10,7 @@
 # IMMUTABLE, so a tag outside these forms is refused here rather than
 # published under a name nothing can take back.
 #
-# With `--marks` it prints instead how the GitHub release is marked, as
+# With `--marks` it prints instead how the release is marked, as
 # two `name=value` lines the workflow appends to its step outputs: a
 # `-dev.N` or `-rc.N` release is a pre-release and not latest, and
 # `v0.1.0` is not a pre-release and is latest. The one pattern below

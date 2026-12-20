@@ -37,7 +37,7 @@ var workspaceValues = []string{
 	"--set=workspaces.namespace=" + workspaceNamespace,
 	"--set=images.workspaceHelper=" + helperImage,
 	"--set=images.agents.claude-code=" + agentImage,
-	"--set=workspaces.pod.modelGatewayURL=https://gateway.example",
+	"--set=workspaces.pod.egressLLMURL=https://gateway.example",
 	"--set=workspaces.pod.toolProxyURL=https://tools.example",
 	`--set-json=workspaces.pod.egress=[{"cidr":"10.96.0.10/32","protocol":"udp","port":53},` +
 		`{"cidr":"10.30.0.0/24","protocol":"tcp","port":8443,"endPort":8444}]`,
@@ -46,7 +46,7 @@ var workspaceValues = []string{
 // sandboxWorkspaceValues add the agent-sandbox place to workspaceValues (bot ADR 0095).
 var sandboxWorkspaceValues = append(slices.Clone(workspaceValues),
 	"--set=workspaces.agentSandbox.namespace="+sandboxNamespace,
-	"--set=workspaces.agentSandbox.modelGatewayURL=https://gateway.sandbox.example",
+	"--set=workspaces.agentSandbox.egressLLMURL=https://gateway.sandbox.example",
 	"--set=workspaces.agentSandbox.toolProxyURL=https://tools.sandbox.example",
 )
 
@@ -124,7 +124,7 @@ func TestChart_ServesTheBotsWorkspacesOnlyWhereANamespaceIsSet(t *testing.T) {
 		"--workspace-helper-image=" + helperImage,
 		"--max-dials=256",
 		"--pod-workspace-enforces-egress=true",
-		"--pod-model-gateway-url=https://gateway.example",
+		"--pod-egress-llm-url=https://gateway.example",
 		"--pod-tool-proxy-url=https://tools.example",
 		"--pod-workspace-egress=10.96.0.10/32/udp/53,10.30.0.0/24/tcp/8443-8444",
 	}
@@ -248,7 +248,7 @@ func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAl
 		"--agent-sandbox-namespace=" + sandboxNamespace,
 		"--agent-sandbox-runtime-class=mvmd-light",
 		"--agent-sandbox-stop-grace=30s",
-		"--agent-sandbox-model-gateway-url=https://gateway.sandbox.example",
+		"--agent-sandbox-egress-llm-url=https://gateway.sandbox.example",
 		"--agent-sandbox-tool-proxy-url=https://tools.sandbox.example",
 	} {
 		if !slices.Contains(got, arg) {
@@ -307,8 +307,8 @@ func TestChart_RefusesAWorkspaceConfigurationTheConnectorWouldRefuse(t *testing.
 			"images.workspaceHelper must be"},
 		"an agent image not by digest": {workspaceValues, []string{"--set=images.agents.claude-code=example.com/a:1"},
 			"images.agents.claude-code must be"},
-		"no model gateway": {workspaceValues, []string{"--set=workspaces.pod.modelGatewayURL="},
-			"workspaces.pod.modelGatewayURL is required"},
+		"no egress LLM URL": {workspaceValues, []string{"--set=workspaces.pod.egressLLMURL="},
+			"workspaces.pod.egressLLMURL is required"},
 		"no tool proxy": {workspaceValues, []string{"--set=workspaces.pod.toolProxyURL="},
 			"workspaces.pod.toolProxyURL is required"},
 		"no egress": {workspaceValues, []string{"--set-json=workspaces.pod.egress=[]"},
@@ -329,8 +329,8 @@ func TestChart_RefusesAWorkspaceConfigurationTheConnectorWouldRefuse(t *testing.
 			[]string{"--set=workspaces.agentSandbox.namespace=" + watched[0]},
 			"is the release namespace, a watched one or workspaces.namespace"},
 		"agent-sandbox with no model gateway": {sandboxWorkspaceValues,
-			[]string{"--set=workspaces.agentSandbox.modelGatewayURL="},
-			"workspaces.agentSandbox.modelGatewayURL is required"},
+			[]string{"--set=workspaces.agentSandbox.egressLLMURL="},
+			"workspaces.agentSandbox.egressLLMURL is required"},
 		"agent-sandbox with no tool proxy": {sandboxWorkspaceValues,
 			[]string{"--set=workspaces.agentSandbox.toolProxyURL="},
 			"workspaces.agentSandbox.toolProxyURL is required"},

@@ -167,11 +167,11 @@ configuration as the connector does, so a render does not ship one it would refu
 {{- if has $sandbox.namespace (concat $watched (list .Release.Namespace $w.namespace)) -}}
 {{- fail (printf "workspaces.agentSandbox.namespace %s is the release namespace, a watched one or workspaces.namespace" $sandbox.namespace) -}}
 {{- end -}}
-{{- else if or $sandbox.modelGatewayURL $sandbox.toolProxyURL -}}
+{{- else if or $sandbox.egressLLMURL $sandbox.toolProxyURL -}}
 {{- fail "workspaces.agentSandbox is set without workspaces.agentSandbox.namespace" -}}
 {{- end -}}
 true
-{{- else if and .Values.connector.enabled (or .Values.images.workspaceHelper .Values.images.agents $w.pod.modelGatewayURL $w.pod.toolProxyURL $w.pod.egress $w.agentSandbox.namespace $w.agentSandbox.modelGatewayURL $w.agentSandbox.toolProxyURL) -}}
+{{- else if and .Values.connector.enabled (or .Values.images.workspaceHelper .Values.images.agents $w.pod.egressLLMURL $w.pod.toolProxyURL $w.pod.egress $w.agentSandbox.namespace $w.agentSandbox.egressLLMURL $w.agentSandbox.toolProxyURL) -}}
 {{- fail "images.workspaceHelper, images.agents, workspaces.pod or workspaces.agentSandbox is set without workspaces.namespace" -}}
 {{- end -}}
 {{- end -}}

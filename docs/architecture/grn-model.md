@@ -145,7 +145,7 @@ illustrative.
 makes a service's Cedar schema file its manifest, and a type's GRN
 type its `@grn` annotation there. Built: `policy/schema/iam.cedarschema`
 and `codehub.cedarschema` are the manifests, and the catalogue in
-`lib/grn` is `catalogue_gen.go`, written by `make -C policy gen` from
+`lib/grn` is `catalogue_gen.go`, written by garam-server's `make -C policy gen` from
 them with each type's qualified entity type, its parents and each
 action with the types it applies to, and held to them by `make -C
 policy check-gen`. A type is therefore added in a manifest, and this

@@ -306,9 +306,10 @@ workflows that build and test them (ADR-0334).
   per-address limit (#1337), and ECR Public caps anonymous callers at a
   monthly data limit hosted runners share (#1532).
 - **No run here reaches a deployment.** `release.yml` publishes the
-  `garam` package to the release storage and a GitHub release on a
-  `v*` tag, and no other workflow of this repository publishes
-  anything garam-server deploys. What a running garam-server serves is
+  `garam` package to the release storage on a `v*` tag and writes the
+  release's notes to its run's summary and its `release-notes`
+  artifact, creating no GitHub release, and no other workflow of this
+  repository publishes anything garam-server deploys. What a running garam-server serves is
   fixed by the version of `api/` it takes and the image its deployment
   set, which are garam-server's record rather than this repository's.
 - **The after-merge run is not taken.** A `push: branches: [main]`

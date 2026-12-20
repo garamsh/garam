@@ -126,7 +126,10 @@ func TestSandbox_HidesTheHostsSession(t *testing.T) {
 			t.Errorf("the workspace's environment names %s:\n%s", name, env)
 		}
 	}
-	hidden := []string{agent, cfg.StateDir, cfg.RuntimeDir, "/var"}
+	// The host's /var is named by what is in it, not by itself: where TMPDIR is under /var, as on a
+	// machine that keeps heavy jobs' scratch in /var/tmp, the folders the workspace is given put an
+	// empty /var in its tree as their parent.
+	hidden := []string{agent, cfg.StateDir, cfg.RuntimeDir, "/var/lib", "/var/log"}
 	if home, err := os.UserHomeDir(); err == nil && !strings.HasPrefix(home, "/usr/") && !strings.HasPrefix(home, "/etc/") {
 		hidden = append(hidden, home)
 	}

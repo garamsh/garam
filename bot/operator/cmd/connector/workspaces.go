@@ -40,18 +40,18 @@ type workspaceOptions struct {
 	agentImages       stringList
 	helperImage       string
 	podEnforcesEgress bool
-	podModelURL       string
+	podEgressLLMURL   string
 	podToolProxyURL   string
 	podEgress         string
 	maxDials          int
 	// sandboxNamespace is the agent-sandbox place's one namespace, apart from namespace, its Sandboxes
-	// running under sandboxRuntimeClass and ending with sandboxStopGrace; sandboxModelURL and
+	// running under sandboxRuntimeClass and ending with sandboxStopGrace; sandboxEgressLLMURL and
 	// sandboxToolProxyURL are its workspaces' model gateway and tool proxy (bot ADR 0095). With
 	// sandboxNamespace empty the place is off, and its other options must be too.
 	sandboxNamespace    string
 	sandboxRuntimeClass string
 	sandboxStopGrace    time.Duration
-	sandboxModelURL     string
+	sandboxEgressLLMURL string
 	sandboxToolProxyURL string
 	// sandboxNodeCredentialFile is the connector's projected ServiceAccount token for mvmd's node API,
 	// and sandboxNodeCAFile the roots its node agents are verified against: given together, the live
@@ -89,7 +89,7 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 	fs.BoolVar(&o.podEnforcesEgress, "pod-workspace-enforces-egress", true,
 		"Whether the cluster's network plugin enforces NetworkPolicy egress. "+
 			"False, a Pod workspace with egress rules is refused.")
-	fs.StringVar(&o.podModelURL, "pod-model-gateway-url", "",
+	fs.StringVar(&o.podEgressLLMURL, "pod-egress-llm-url", "",
 		"The LLM listener of the egress gateway a Pod workspace reaches its model at (bot ADR 0096).")
 	fs.StringVar(&o.podToolProxyURL, "pod-tool-proxy-url", "", "The tool proxy a Pod workspace reaches.")
 	fs.StringVar(&o.podEgress, "pod-workspace-egress", "",
@@ -101,7 +101,7 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 		"The RuntimeClass every Sandbox's Pod names.")
 	fs.DurationVar(&o.sandboxStopGrace, "agent-sandbox-stop-grace", 30*time.Second,
 		"The termination grace of a Sandbox's Pod, which a stop ends it with.")
-	fs.StringVar(&o.sandboxModelURL, "agent-sandbox-model-gateway-url", "",
+	fs.StringVar(&o.sandboxEgressLLMURL, "agent-sandbox-egress-llm-url", "",
 		"The LLM listener of the egress gateway an agent-sandbox workspace reaches its model at (bot ADR 0096).")
 	fs.StringVar(&o.sandboxToolProxyURL, "agent-sandbox-tool-proxy-url", "",
 		"The tool proxy an agent-sandbox workspace reaches.")
@@ -183,8 +183,8 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	if slices.Contains(append([]string{env.release.Namespace}, env.namespaces...), o.namespace) {
 		return nil, fmt.Errorf("--workspace-namespace %s is the release namespace or a watched one", o.namespace)
 	}
-	if o.helperImage == "" || o.podModelURL == "" || o.podToolProxyURL == "" {
-		return nil, errors.New("with --workspace-namespace, --workspace-helper-image, --pod-model-gateway-url and " +
+	if o.helperImage == "" || o.podEgressLLMURL == "" || o.podToolProxyURL == "" {
+		return nil, errors.New("with --workspace-namespace, --workspace-helper-image, --pod-egress-llm-url and " +
 			"--pod-tool-proxy-url are all required")
 	}
 	images, err := agentImages(o.agentImages)
@@ -264,7 +264,7 @@ func placesOf(
 	sandboxes workspace.Provider,
 ) (map[string]workspaceaccess.Place, error) {
 	podPlace := workspaceaccess.Place{
-		Provider: pod, ModelURL: o.podModelURL, ToolProxyURL: o.podToolProxyURL, Egress: podEgress,
+		Provider: pod, ModelURL: o.podEgressLLMURL, ToolProxyURL: o.podToolProxyURL, Egress: podEgress,
 	}
 	if stubModelIssuer != nil {
 		podPlace.Model = stubModelIssuer()
@@ -278,17 +278,17 @@ func placesOf(
 	}
 	places := map[string]workspaceaccess.Place{"pod": podPlace}
 	if sandboxes == nil {
-		if o.sandboxModelURL != "" || o.sandboxToolProxyURL != "" {
+		if o.sandboxEgressLLMURL != "" || o.sandboxToolProxyURL != "" {
 			return nil, errors.New("an --agent-sandbox-*-url option is set without --agent-sandbox-namespace")
 		}
 		return places, nil
 	}
-	if o.sandboxModelURL == "" || o.sandboxToolProxyURL == "" {
-		return nil, errors.New("with --agent-sandbox-namespace, --agent-sandbox-model-gateway-url and " +
+	if o.sandboxEgressLLMURL == "" || o.sandboxToolProxyURL == "" {
+		return nil, errors.New("with --agent-sandbox-namespace, --agent-sandbox-egress-llm-url and " +
 			"--agent-sandbox-tool-proxy-url are required")
 	}
 	sandboxPlace := workspaceaccess.Place{
-		Provider: sandboxes, ModelURL: o.sandboxModelURL, ToolProxyURL: o.sandboxToolProxyURL,
+		Provider: sandboxes, ModelURL: o.sandboxEgressLLMURL, ToolProxyURL: o.sandboxToolProxyURL,
 		Model: egressroute.Issuer{Routes: env.routes},
 	}
 	// mvmd carries a Bot's plugins on its Sandboxes (bot ADR 0098).

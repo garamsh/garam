@@ -106,7 +106,7 @@ spec:
             - --workspace-helper-image={{ include "garam-connector.image" (dict "name" "workspaceHelper" "ref" $.Values.images.workspaceHelper) }}
             - --max-dials={{ .maxDials | int }}
             - --pod-workspace-enforces-egress={{ .pod.enforcesNetworkPolicy }}
-            - --pod-model-gateway-url={{ required "workspaces.pod.modelGatewayURL is required where workspaces.namespace is set" .pod.modelGatewayURL }}
+            - --pod-egress-llm-url={{ required "workspaces.pod.egressLLMURL is required where workspaces.namespace is set" .pod.egressLLMURL }}
             {{- if $tools }}
             {{- $host := printf "%s.%s.svc" (include "garam-connector.toolProxyService" $) $.Values.toolProxy.namespace }}
             - --pod-tool-proxy-url=https://{{ $host }}
@@ -126,7 +126,7 @@ spec:
             - --agent-sandbox-namespace={{ .namespace }}
             - --agent-sandbox-runtime-class={{ required "workspaces.agentSandbox.runtimeClass is required where workspaces.agentSandbox.namespace is set" .runtimeClass }}
             - --agent-sandbox-stop-grace={{ required "workspaces.agentSandbox.stopGrace is required where workspaces.agentSandbox.namespace is set" .stopGrace }}
-            - --agent-sandbox-model-gateway-url={{ required "workspaces.agentSandbox.modelGatewayURL is required where workspaces.agentSandbox.namespace is set" .modelGatewayURL }}
+            - --agent-sandbox-egress-llm-url={{ required "workspaces.agentSandbox.egressLLMURL is required where workspaces.agentSandbox.namespace is set" .egressLLMURL }}
             - --agent-sandbox-tool-proxy-url={{ required "workspaces.agentSandbox.toolProxyURL is required where workspaces.agentSandbox.namespace is set" .toolProxyURL }}
             {{- if $node }}
             - --agent-sandbox-node-api-credential-file=/var/run/secrets/mvmd-node-api/token

@@ -11,18 +11,18 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-// The annotations by which a Sandbox carries its plugins under mvmd (mvmd ADR 0122 items 9 to 11, bot
-// ADR 0098). The caller writes the list and the restart's word; mvmd's node agent writes the rest.
+// The annotations by which a Sandbox carries its plugins (garamsh/sandbox-capabilities, bot
+// ADR 0098). The caller writes the list and the restart's word; the sandbox implementation writes the rest.
 const (
 	// annotationPlugins is the whole list of plugins the Sandbox wants now, which replaces its
 	// template's.
-	annotationPlugins = "mvmd.garam.sh/plugins"
+	annotationPlugins = "sandbox.garam.sh/plugins"
 	// annotationPluginsStatus is each plugin's state, as the node agent last wrote it.
-	annotationPluginsStatus = "mvmd.garam.sh/plugins-status"
+	annotationPluginsStatus = "sandbox.garam.sh/plugins-status"
 	// annotationRestartRequested is the caller's word to restart the workspace, a new value each time.
-	annotationRestartRequested = "mvmd.garam.sh/restart-requested"
+	annotationRestartRequested = "sandbox.garam.sh/restart-requested"
 	// annotationRestartObserved is the value of annotationRestartRequested the node agent last acted on.
-	annotationRestartObserved = "mvmd.garam.sh/restart-observed"
+	annotationRestartObserved = "sandbox.garam.sh/restart-observed"
 )
 
 // Plugin is one entry of a Sandbox's plugin list: a built plugin's Feature id, its digest-pinned OCI
@@ -34,7 +34,7 @@ type Plugin struct {
 	Enabled bool              `json:"enabled"`
 }
 
-// PluginState is one plugin's state in a Sandbox, as mvmd's node agent writes it: State is one of
+// PluginState is one plugin's state in a Sandbox, as the sandbox implementation writes it: State is one of
 // Pulling, Applied, Disabled, RestartRequired and Failed, or a later release's.
 type PluginState struct {
 	Name    string    `json:"name"`
@@ -115,8 +115,8 @@ func (p *Provider) Plugins(ctx context.Context, name v1alpha1.Name) (Plugins, er
 }
 
 // RequestRestart writes value as the workspace's restart word, where the Sandbox does not already
-// hold it: the node agent restarts the workspace once for each value, keeping its root disk (mvmd ADR
-// 0122 item 11). It is called only on the word of someone answerable for the workspace (PLUG-3).
+// hold it: the node agent restarts the workspace once for each value, keeping its root disk
+// (garamsh/sandbox-capabilities). It is called only on the word of someone answerable for the workspace (PLUG-3).
 func (p *Provider) RequestRestart(ctx context.Context, name v1alpha1.Name, value string) error {
 	if value == "" {
 		return fmt.Errorf("%w: a restart's word is not empty", v1alpha1.ErrInvalid)

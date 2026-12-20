@@ -17,9 +17,9 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-// mvmdGroup is the API group of mvmd's kinds, and policyVerbs the agent-sandbox provider's verbs on a
+// sandboxGroup is the API group of the sandbox kinds, and policyVerbs the agent-sandbox provider's verbs on a
 // Sandbox's EgressPolicy (operator ADR 0120).
-const mvmdGroup = "mvmd.garam.sh"
+const sandboxGroup = "sandbox.garam.sh"
 
 var policyVerbs = []string{verbGet, verbCreate, verbUpdate, verbDelete}
 
@@ -264,7 +264,7 @@ func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAl
 		{APIGroups: []string{"agents.x-k8s.io"}, Resources: []string{"sandboxes"},
 			Verbs: []string{verbGet, verbList, verbWatch, verbCreate, "patch", verbDelete}},
 		{APIGroups: []string{""}, Resources: []string{"pods/exec", "pods/portforward"}, Verbs: []string{verbCreate}},
-		{APIGroups: []string{mvmdGroup}, Resources: []string{"egresspolicies"}, Verbs: policyVerbs},
+		{APIGroups: []string{sandboxGroup}, Resources: []string{"egresspolicies"}, Verbs: policyVerbs},
 	}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the agent-sandbox Role grants %+v, want %+v", role.Rules, want)
@@ -415,7 +415,7 @@ func TestChart_GivesTheConnectorTheNodeAPIWhereItsRootsAreNamed(t *testing.T) {
 	objects := render(t, nodeAPIValues...)
 	got := workspaceArgs(t, objects)
 	for _, arg := range []string{
-		"--agent-sandbox-node-api-credential-file=/var/run/secrets/mvmd-node-api/token",
+		"--agent-sandbox-node-api-credential-file=/var/run/secrets/sandbox-node-api/token",
 		"--agent-sandbox-node-api-ca-file=/etc/garam-connector/node-api-roots/ca.crt",
 	} {
 		if !slices.Contains(got, arg) {
@@ -429,13 +429,13 @@ func TestChart_GivesTheConnectorTheNodeAPIWhereItsRootsAreNamed(t *testing.T) {
 			audience = volume.Projected.Sources[0].ServiceAccountToken.Audience
 		}
 	}
-	if audience != "mvmd-node-api" {
-		t.Errorf("the node API credential is projected for %q, want mvmd-node-api", audience)
+	if audience != "sandbox-node-api" {
+		t.Errorf("the node API credential is projected for %q, want sandbox-node-api", audience)
 	}
 	binding := named[rbacv1.RoleBinding](t, objects, "RoleBinding", sandboxNamespace, releaseName+"-connector-node-api")
-	if binding.RoleRef.Kind != "ClusterRole" || binding.RoleRef.Name != "mvmd-node-api" || len(binding.Subjects) != 1 ||
+	if binding.RoleRef.Kind != "ClusterRole" || binding.RoleRef.Name != "sandbox-node-api" || len(binding.Subjects) != 1 ||
 		binding.Subjects[0].Name != releaseName+"-connector" || binding.Subjects[0].Namespace != releaseNamespace {
-		t.Errorf("the node API RoleBinding binds %s %s to %+v, want mvmd-node-api to the connector alone",
+		t.Errorf("the node API RoleBinding binds %s %s to %+v, want sandbox-node-api to the connector alone",
 			binding.RoleRef.Kind, binding.RoleRef.Name, binding.Subjects)
 	}
 	if _, err := template(t, slices.DeleteFunc(slices.Clone(nodeAPIValues), func(arg string) bool {

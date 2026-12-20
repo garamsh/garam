@@ -1,8 +1,8 @@
-// Package egressroute reads the cluster's model and API routes, mvmd's cluster-scoped EgressRoute
-// (mvmd.garam.sh/v1alpha1, mvmd ADR 0175), by name and never their key: the connector reports them to
+// Package egressroute reads the cluster's model and API routes, the cluster-scoped EgressRoute
+// (sandbox.garam.sh/v1alpha1, garamsh/sandbox-capabilities), by name and never their key: the connector reports them to
 // garam (cluster-connection REP-15) and the agent-sandbox place binds the ones a Bot names (operator
 // ADR 0120). It reads them as unstructured objects, by the CRD's field names, so the connector pins no
-// module of mvmd's, and never reads a route's secretRef or connection.
+// module of an implementation's, and never reads a route's secretRef or connection.
 package egressroute
 
 import (
@@ -22,10 +22,10 @@ import (
 	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 )
 
-// list is the list kind of mvmd's EgressRoute.
-var list = schema.GroupVersionKind{Group: "mvmd.garam.sh", Version: "v1alpha1", Kind: "EgressRouteList"}
+// list is the list kind of the EgressRoute.
+var list = schema.GroupVersionKind{Group: "sandbox.garam.sh", Version: "v1alpha1", Kind: "EgressRouteList"}
 
-// conditionReady is an EgressRoute's condition the node agents write (mvmd ADR 0175 item 6).
+// conditionReady is an EgressRoute's condition the sandbox implementation writes (garamsh/sandbox-capabilities).
 const conditionReady = "Ready"
 
 // ErrUnreadable is a cluster whose routes the connector may not list, or that holds no EgressRoute
@@ -33,9 +33,8 @@ const conditionReady = "Ready"
 var ErrUnreadable = errors.New("the cluster's EgressRoutes cannot be listed")
 
 // Placeholder is what a workspace sends in place of the route's credential, which the egress gateway
-// replaces with the route's own key: mvmd's RoutePlaceholder (lib/workspaceapi, mvmd commit
-// 2e7abdb4a74397057ef7a7decb37340b7a9c8e35). It is no secret.
-func Placeholder(route string) string { return "{mvmd-route:" + route + "}" }
+// replaces with the route's own key, in the form garamsh/sandbox-capabilities gives it. It is no secret.
+func Placeholder(route string) string { return "{sandbox-route:" + route + "}" }
 
 // List reads every route of the cluster from reader, ordered by name, as a report carries it.
 func List(ctx context.Context, reader client.Reader) ([]connection.Route, error) {

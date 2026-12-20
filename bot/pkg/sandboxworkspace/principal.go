@@ -7,10 +7,9 @@ import (
 )
 
 // annotationPrincipal is the Sandbox annotation that names whom the workspace acts for, an opaque
-// string mvmd's node agent passes to the egress gateway and the gateway to its token broker, which
-// compares it with its own record; mvmd binds no broker secret for a Sandbox without it (mvmd's
-// workspaceapi.AnnotationPrincipal, mvmd ADR 0174 item 2, garamsh/mvmd#1228).
-const annotationPrincipal = "mvmd.garam.sh/principal"
+// string the sandbox implementation passes to the egress gateway and the gateway to its token broker,
+// which compares it with its own record; no broker secret is bound for a Sandbox without it (garamsh/sandbox-capabilities).
+const annotationPrincipal = "sandbox.garam.sh/principal"
 
 // SetPrincipal writes principal on the workspace's Sandbox, and writes nothing where the Sandbox
 // already carries it. An empty principal removes the annotation, so the Sandbox gets no broker secret.

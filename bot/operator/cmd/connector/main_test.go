@@ -216,10 +216,10 @@ func TestRun_TakesTokenBrokerCANamespacesOfItsSendersAlone(t *testing.T) {
 	on.workspaces.sandboxNamespace = brokerSandboxNamespace
 	require.ErrorContains(t, run(context.Background(), on, log), "where no --token-broker-senders gateway is")
 	unnamed := on
-	unnamed.tokenBrokerCANamespaces, unnamed.tokenBrokerCAConfigMap = "mvmd-gateway", ""
+	unnamed.tokenBrokerCANamespaces, unnamed.tokenBrokerCAConfigMap = "egress-gateway", ""
 	require.ErrorContains(t, run(context.Background(), unnamed, log), "without --token-broker-ca-configmap")
 
-	on.tokenBrokerCANamespaces = "mvmd-gateway"
+	on.tokenBrokerCANamespaces = "egress-gateway"
 	err := run(context.Background(), on, log)
 	require.Error(t, err, "control: the absent root file still stops it")
 	assert.NotContains(t, err.Error(), "--token-broker-ca", "control: the copies are taken")

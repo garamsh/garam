@@ -171,22 +171,22 @@ func firstEnvTestBinaryDir() string {
 	return ""
 }
 
-// mvmdGroup is the API group of mvmd's kinds, objectType a schema's object type and statusKey an
+// sandboxGroup is the API group of the sandbox kinds, objectType a schema's object type and statusKey an
 // object's status.
 const (
-	mvmdGroup  = "mvmd.garam.sh"
-	objectType = "object"
-	statusKey  = "status"
+	sandboxGroup = "sandbox.garam.sh"
+	objectType   = "object"
+	statusKey    = "status"
 )
 
-// trustPolicyDefinition is a stand-in for mvmd's TrustPolicy CustomResourceDefinition (mvmd ADR 0149):
+// trustPolicyDefinition is a stand-in for the TrustPolicy CustomResourceDefinition of garamsh/sandbox-capabilities:
 // its group, kind and scope, with a spec whose fields are kept as written.
 func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
 	preserve := true
 	return &apiextv1.CustomResourceDefinition{
-		Name: "trustpolicies.mvmd.garam.sh",
+		Name: "trustpolicies.sandbox.garam.sh",
 		Spec: apiextv1.CustomResourceDefinitionSpec{
-			Group: mvmdGroup,
+			Group: sandboxGroup,
 			Scope: apiextv1.ClusterScoped,
 			Names: apiextv1.CustomResourceDefinitionNames{Kind: "TrustPolicy", ListKind: "TrustPolicyList",
 				Plural: "trustpolicies", Singular: "trustpolicy"},
@@ -201,14 +201,14 @@ func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
 	}
 }
 
-// egressRouteDefinition is a stand-in for mvmd's EgressRoute CustomResourceDefinition (mvmd ADR 0175):
+// egressRouteDefinition is a stand-in for the EgressRoute CustomResourceDefinition of garamsh/sandbox-capabilities:
 // its group, kind and scope, with a spec and a status subresource whose fields are kept as written.
 func egressRouteDefinition() *apiextv1.CustomResourceDefinition {
 	preserve := true
 	return &apiextv1.CustomResourceDefinition{
-		Name: "egressroutes.mvmd.garam.sh",
+		Name: "egressroutes.sandbox.garam.sh",
 		Spec: apiextv1.CustomResourceDefinitionSpec{
-			Group: mvmdGroup,
+			Group: sandboxGroup,
 			Scope: apiextv1.ClusterScoped,
 			Names: apiextv1.CustomResourceDefinitionNames{Kind: "EgressRoute", ListKind: "EgressRouteList",
 				Plural: "egressroutes", Singular: "egressroute"},

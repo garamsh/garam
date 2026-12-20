@@ -26,7 +26,7 @@ rules:
     resources: ["pods/exec", "pods/portforward"]
     verbs: ["create"]
   # The EgressPolicy that names the routes a workspace's bindings bind (GATE-2).
-  - apiGroups: ["mvmd.garam.sh"]
+  - apiGroups: ["sandbox.garam.sh"]
     resources: ["egresspolicies"]
     verbs: ["get", "create", "update", "delete"]
 ---

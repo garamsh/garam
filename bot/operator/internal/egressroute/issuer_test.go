@@ -23,7 +23,7 @@ import (
 // anthropic is the model route most cases bind.
 const anthropic = "anthropic"
 
-var routeKind = schema.GroupVersionKind{Group: "mvmd.garam.sh", Version: "v1alpha1", Kind: "EgressRoute"}
+var routeKind = schema.GroupVersionKind{Group: "sandbox.garam.sh", Version: "v1alpha1", Kind: "EgressRoute"}
 
 // route is an EgressRoute named name, a model route where llm is set, with its Ready condition where
 // ready is not empty.
@@ -56,7 +56,7 @@ func cluster(t *testing.T, err error, routes ...client.Object) egressroute.Issue
 }
 
 func binding(name string) workspace.SecretBinding {
-	return workspace.SecretBinding{Placeholder: "{mvmd-route:" + name + "}", Secret: name}
+	return workspace.SecretBinding{Placeholder: "{sandbox-route:" + name + "}", Secret: name}
 }
 
 func TestIssuer_BindsTheModelRoutesABotNamesAndTakesTheFirstReadyOne(t *testing.T) {
@@ -82,7 +82,7 @@ func TestIssuer_BindsTheModelRoutesABotNamesAndTakesTheFirstReadyOne(t *testing.
 }
 
 func TestIssuer_BindsNoneWhereTheRoutesCannotBeListed(t *testing.T) {
-	forbidden := apierrors.NewForbidden(schema.GroupResource{Group: "mvmd.garam.sh", Resource: "egressroutes"}, "", nil)
+	forbidden := apierrors.NewForbidden(schema.GroupResource{Group: "sandbox.garam.sh", Resource: "egressroutes"}, "", nil)
 	bindings, ready, err := cluster(t, forbidden, route(anthropic, true, "True")).ModelRoutes(t.Context(), nil)
 
 	require.NoError(t, err, "a chart that grants no read binds no route, and the Bot waits")
@@ -97,6 +97,6 @@ func TestIssuer_AnswersTheRoutesPlaceholderAsItsKey(t *testing.T) {
 	token, err := cluster(t, nil).ModelKey(t.Context(), workspaceaccess.Bot{Namespace: "bots", Name: "mira"}, "uid", anthropic)
 
 	require.NoError(t, err)
-	assert.Equal(t, "{mvmd-route:anthropic}", token.Token, "mvmd's RoutePlaceholder, which the gateway replaces")
+	assert.Equal(t, "{sandbox-route:anthropic}", token.Token, "mvmd's RoutePlaceholder, which the gateway replaces")
 	assert.Equal(t, int64(3600), token.ExpiresIn, "TOK-1: an hour at most")
 }

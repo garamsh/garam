@@ -2638,3 +2638,7 @@ ADRs:
   the node API call table is garamsh/sandbox-capabilities' workspace node
   API v1, its problems `tag:sandbox.garam.sh,2026:node-api/<name>`, the
   routes and trust policy of group `sandbox.garam.sh`; accepted (#3174)
+- [0354](./adr/0354-the-provider-and-the-operator-take-the-sandbox-garam-sh-group-annotations-and-placeholder-and-the-chart-names-no-executor-in-its-defaults.md)
+  — the provider and the operator take the `sandbox.garam.sh` group,
+  annotations and the `{sandbox-route:<name>}` placeholder, and the chart
+  names no executor in its defaults; accepted (#3174)

@@ -129,7 +129,7 @@ spec:
             - --agent-sandbox-egress-llm-url={{ required "workspaces.agentSandbox.egressLLMURL is required where workspaces.agentSandbox.namespace is set" .egressLLMURL }}
             - --agent-sandbox-tool-proxy-url={{ required "workspaces.agentSandbox.toolProxyURL is required where workspaces.agentSandbox.namespace is set" .toolProxyURL }}
             {{- if $node }}
-            - --agent-sandbox-node-api-credential-file=/var/run/secrets/mvmd-node-api/token
+            - --agent-sandbox-node-api-credential-file=/var/run/secrets/sandbox-node-api/token
             - --agent-sandbox-node-api-ca-file=/etc/garam-connector/node-api-roots/{{ required "workspaces.agentSandbox.nodeAPI.caConfigMap.key is required where the node API is on" .nodeAPI.caConfigMap.key }}
             {{- end }}
             {{- end }}
@@ -168,7 +168,7 @@ spec:
             {{- end }}
             {{- if $node }}
             - name: node-api-credential
-              mountPath: /var/run/secrets/mvmd-node-api
+              mountPath: /var/run/secrets/sandbox-node-api
               readOnly: true
             - name: node-api-roots
               mountPath: /etc/garam-connector/node-api-roots
@@ -200,7 +200,7 @@ spec:
                   path: token
         {{- end }}
         {{- if $node }}
-        # The credential the live channel calls mvmd's node API with (operator ADR 0117): a projected
+        # The credential the live channel calls the node API with (operator ADR 0117): a projected
         # token of the connector's ServiceAccount, of the node API's audience, bound to this Pod, which
         # kubelet replaces before it ends. The roots the node agents are verified against are yours.
         - name: node-api-credential
@@ -234,8 +234,8 @@ spec:
       targetPort: bot-token
 {{- with $c.tokenBroker.senders }}
 ---
-# Where an egress gateway asks for app connection tokens: mvmd's tokenBroker.address takes token-broker
-# and tokenBroker.audience takes audience (garam root ADR-0344, mvmd ADR 0174 item 8). The gateway
+# Where an egress gateway asks for app connection tokens: the gateway's token broker address takes token-broker
+# and its audience takes audience (garam root ADR-0344). The gateway
 # verifies the connector's serving certificate against ca.crt of the trust ConfigMap.
 apiVersion: v1
 kind: ConfigMap
@@ -251,7 +251,7 @@ data:
 {{- range include "garam-connector.tokenBrokerCANamespaces" $ | fromJsonArray }}
 ---
 # The same in a gateway's namespace, where the gateway mounts it (garam#3131): the connector writes ca.crt,
-# its serving certificates, which mvmd's tokenBroker.ca takes, and keeps it in step with them.
+# its serving certificates, which the gateway's token broker CA setting takes, and keeps it in step with them.
 apiVersion: v1
 kind: ConfigMap
 metadata:

@@ -196,7 +196,7 @@ metadata:
   labels:
     {{- include "garam-connector.labels" . | nindent 4 }}
 rules:
-  - apiGroups: [mvmd.garam.sh]
+  - apiGroups: [sandbox.garam.sh]
     resources: [egressroutes]
     verbs: [get, list, watch]
 ---
@@ -228,7 +228,7 @@ metadata:
   labels:
     {{- include "garam-connector.labels" . | nindent 4 }}
 rules:
-  - apiGroups: [mvmd.garam.sh]
+  - apiGroups: [sandbox.garam.sh]
     resources: [trustpolicies]
     verbs: {{ if eq $trustPolicy "write" }}[get, list, watch, create, update]{{ else }}[get, list, watch]{{ end }}
 ---

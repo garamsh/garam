@@ -12,9 +12,9 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
-// AnnotationNodeEndpoint is the Sandbox annotation mvmd's node agent writes its node API's base URL
-// in (mvmd ADR 0118 item 4).
-const AnnotationNodeEndpoint = "mvmd.garam.sh/node-endpoint"
+// AnnotationNodeEndpoint is the Sandbox annotation the sandbox implementation writes its node API's base
+// URL in (garamsh/sandbox-capabilities).
+const AnnotationNodeEndpoint = "sandbox.garam.sh/node-endpoint"
 
 // AppliedBot is a Bot this record applied from a declaration it still holds.
 type AppliedBot struct {

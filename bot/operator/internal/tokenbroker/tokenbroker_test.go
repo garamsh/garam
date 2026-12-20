@@ -32,7 +32,7 @@ import (
 const (
 	// gatewayToken is the gateway's projected ServiceAccount token, and gatewayUser whom it authenticates.
 	gatewayToken = "gateway-sa-token"
-	gatewayUser  = "system:serviceaccount:mvmd-gateway:sluice"
+	gatewayUser  = "system:serviceaccount:egress-gateway:sluice"
 	// recordToken is the record's own token garam is asked under.
 	recordToken = "record-token"
 	// accessToken is the token garam issues, which no log may hold.
@@ -163,7 +163,7 @@ func newHarness(t *testing.T) *harness {
 	h := &harness{garam: g, log: &bytes.Buffer{}, logMu: &sync.Mutex{},
 		reviews: &reviewer{tokens: map[string]string{gatewayToken: gatewayUser, "other-token": "system:serviceaccount:team-a:default"}}}
 	broker := tokenbroker.New(tokenbroker.Config{
-		Senders: []string{"mvmd-gateway/sluice"},
+		Senders: []string{"egress-gateway/sluice"},
 		Reviews: h.reviews,
 		Workspace: func(_ context.Context, namespace, name string) (tokenbroker.Workspace, bool, error) {
 			if namespace != sandboxNamespace || name != "ws" {

@@ -594,6 +594,17 @@ test("a to-do given to a bot keeps the bot accountable, shows its runs and is ma
   expect(space.nodes.find((n) => n.name === "Ship")?.todo?.accountable).toBe(
     "loa",
   );
+  expect(
+    (await screen.findByRole("status")).textContent,
+    "a save says it was saved",
+  ).toBe("Saved");
+  fireEvent.change(screen.getByLabelText("Assignee"), {
+    target: { value: "" },
+  });
+  expect(screen.queryByRole("status"), "a change takes it back").toBeNull();
+  fireEvent.change(screen.getByLabelText("Assignee"), {
+    target: { value: "loa" },
+  });
 
   fireEvent.click(await screen.findByRole("button", { name: "Mark done" }));
   await waitFor(() =>
@@ -779,4 +790,66 @@ test("an organization's refusal to hand its page to a bot is said and nothing is
     "The organization does not allow this bot to be handed this page.",
   );
   expect(space.asked).toEqual([]);
+});
+
+test("a page's unsaved writing outlasts leaving the screen, and Cancel asks before dropping it", async () => {
+  const space = sample();
+  const first = show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  fireEvent.change(await screen.findByRole("combobox", { name: "Body" }), {
+    target: { value: "# Hello\n\nHalf a thought" },
+  });
+  first.unmount();
+
+  show(space);
+  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
+  const box = await screen.findByRole("combobox", { name: "Body" });
+  expect((box as HTMLTextAreaElement).value).toBe("# Hello\n\nHalf a thought");
+
+  button("Cancel");
+  const ask = await screen.findByRole("alertdialog", {
+    name: "Discard what you wrote?",
+  });
+  fireEvent.click(within(ask).getByRole("button", { name: "Keep writing" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(
+    (screen.getByRole("combobox", { name: "Body" }) as HTMLTextAreaElement)
+      .value,
+  ).toBe("# Hello\n\nHalf a thought");
+
+  button("Cancel");
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Discard",
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("combobox", { name: "Body" })).toBeNull(),
+  );
+  expect(screen.getByText("There.")).toBeTruthy();
+  expect(space.nodes.find((n) => n.name === "Readme")?.body).toBe(
+    "# Hello\n\nThere.",
+  );
+});
+
+test("Ctrl+Enter saves a page where it is written", async () => {
+  const space = sample();
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const box = await screen.findByRole("combobox", { name: "Body" });
+  fireEvent.change(box, { target: { value: "# Hello\n\n- [x] Done it" } });
+  fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.name === "Readme")?.body).toBe(
+      "# Hello\n\n- [x] Done it",
+    ),
+  );
+  const done = await screen.findByRole("checkbox");
+  expect((done as HTMLInputElement).checked).toBe(true);
+  expect(done.closest("li")?.textContent).toBe("Done it");
 });

@@ -190,6 +190,15 @@
   mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.85), transparent 65%);
 }
 
+/* A screen's own title: bold, a step over a page's first heading,
+   which is told apart from text by size alone (ADR-0364, S9·3). */
+@utility screen-title {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

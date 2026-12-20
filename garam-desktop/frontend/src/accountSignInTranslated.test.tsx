@@ -95,7 +95,7 @@ test("the accounts' sign-in says its buttons and states in Korean", async () => 
   ).toBeTruthy();
 });
 
-test("the first-run card tells a command engine's login in Korean", async () => {
+test("the new-bot card tells a command engine's login in Korean", async () => {
   const codex = {
     ...catalog.find((each) => each.id === "codex")!,
     installed: true,
@@ -104,7 +104,6 @@ test("the first-run card tells a command engine's login in Korean", async () => 
   korean(
     <NewBotCard
       core={stubCore({ engines: async () => [codex] })}
-      first
       created={vi.fn()}
     />,
   );

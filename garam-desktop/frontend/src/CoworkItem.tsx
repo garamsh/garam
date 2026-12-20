@@ -1,6 +1,6 @@
 import { Button } from "@garam/design/ui/button";
-import { XIcon } from "lucide-react";
-import { useState } from "react";
+import { CheckIcon, XIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import {
   type CoworkNode,
@@ -95,6 +95,50 @@ export function useDue() {
       : "";
 }
 
+// The items whose fields were just saved. A save draws the page anew,
+// so what it says is kept here rather than in the fields' state, and
+// for a few seconds or until a field changes.
+const savedItems = new Set<string>();
+const SAVED_SHOWN_MS = 4000;
+
+// Whether the item's fields were just saved, said beside Save, and
+// what a save and a change tell it.
+function useSaved(id: string) {
+  const [saved, setSaved] = useState(() => savedItems.has(id));
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => {
+      savedItems.delete(id);
+      setSaved(false);
+    }, SAVED_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [id, saved]);
+  return {
+    saved,
+    done: () => {
+      savedItems.add(id);
+      setSaved(true);
+    },
+    changed: () => {
+      savedItems.delete(id);
+      setSaved(false);
+    },
+  };
+}
+
+function Saved() {
+  const t = useT();
+  return (
+    <span
+      role="status"
+      className="flex items-center gap-1 self-center text-xs text-muted-foreground"
+    >
+      <CheckIcon aria-hidden className="size-3.5 text-ok" />
+      {t("cowork.saved")}
+    </span>
+  );
+}
+
 // The fields of a schedule or a to-do, changed whole on Save; a to-do
 // is also marked done in one press. Anything else has none.
 export function ItemFields({
@@ -112,6 +156,7 @@ export function ItemFields({
   if (node.type === NodeType.NodeSchedule && node.schedule)
     return (
       <ScheduleFields
+        id={node.id}
         schedule={node.schedule}
         people={people}
         rooms={rooms}
@@ -121,6 +166,7 @@ export function ItemFields({
   if (node.type === NodeType.NodeTodo && node.todo)
     return (
       <TodoFields
+        id={node.id}
         todo={node.todo}
         people={people}
         save={(todo) => change({ todo })}
@@ -134,11 +180,13 @@ const input =
   "h-8 rounded-md border bg-background px-2 text-sm disabled:opacity-50";
 
 function ScheduleFields({
+  id,
   schedule,
   people,
   rooms,
   save,
 }: {
+  id: string;
   schedule: Schedule;
   people: Person[];
   rooms: CoworkNode[];
@@ -151,11 +199,13 @@ function ScheduleFields({
   const [attendees, setAttendees] = useState(schedule.attendees ?? []);
   const [room, setRoom] = useState(schedule.room ?? "");
   const [saving, setSaving] = useState(false);
+  const saved = useSaved(id);
   const others = people.filter((p) => !attendees.includes(p.id));
   return (
     <form
       aria-label={t("cowork.type.schedule")}
       className="grid grid-cols-[10rem_1fr] items-center gap-x-4 gap-y-2 text-sm"
+      onChange={saved.changed}
       onSubmit={(e) => {
         e.preventDefault();
         if (!start) return;
@@ -166,7 +216,7 @@ function ScheduleFields({
           attendees,
           room,
         })
-          .catch(() => undefined)
+          .then(saved.done, () => undefined)
           .finally(() => setSaving(false));
       }}
     >
@@ -246,20 +296,23 @@ function ScheduleFields({
         ))}
       </select>
       <span />
-      <div>
+      <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={saving}>
           {t("cowork.save")}
         </Button>
+        {saved.saved && <Saved />}
       </div>
     </form>
   );
 }
 
 function TodoFields({
+  id,
   todo,
   people,
   save,
 }: {
+  id: string;
   todo: Todo;
   people: Person[];
   save: (todo: Todo) => Promise<unknown>;
@@ -271,6 +324,7 @@ function TodoFields({
   const [status, setStatus] = useState(todo.status);
   const [due, setDue] = useState(todo.due ?? "");
   const [saving, setSaving] = useState(false);
+  const saved = useSaved(id);
   // The one it is assigned to answers for it, a person or a bot alike
   // (ADR-0336). A write names no accountable, so the store fills that
   // default, as each store's own rule has it.
@@ -286,7 +340,7 @@ function TodoFields({
       runs: null,
       ...next,
     })
-      .catch(() => undefined)
+      .then(saved.done, () => undefined)
       .finally(() => setSaving(false));
   };
   const runs = todo.runs ?? [];
@@ -295,6 +349,7 @@ function TodoFields({
       <form
         aria-label={t("cowork.type.todo")}
         className="grid grid-cols-[10rem_1fr] items-center gap-x-4 gap-y-2 text-sm"
+        onChange={saved.changed}
         onSubmit={(e) => {
           e.preventDefault();
           write({});
@@ -361,6 +416,7 @@ function TodoFields({
               {t("cowork.complete")}
             </Button>
           )}
+          {saved.saved && <Saved />}
         </div>
       </form>
       <section className="flex flex-col gap-1 text-sm">

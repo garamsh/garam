@@ -123,7 +123,7 @@ export function BotWorkspaceSignIn({
       aria-label={t("botSignIn.title", { bot: bot.name })}
       className="flex flex-col gap-3 pt-2"
     >
-      <h1 className="text-2xl font-bold tracking-tight">
+      <h1 className="screen-title">
         {t("botSignIn.title", { bot: bot.name })}
       </h1>
       <p className="text-sm text-muted-foreground">

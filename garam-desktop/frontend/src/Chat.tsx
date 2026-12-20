@@ -1,4 +1,5 @@
 import { Button } from "@garam/design/ui/button";
+import { BotMessageSquareIcon } from "lucide-react";
 import {
   useCallback,
   useContext,
@@ -11,6 +12,7 @@ import {
 import { useFormat, useT } from "./i18n";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
+import { EmptyPane } from "./EmptyPane";
 import { type HubCore, OWNER, type Participant, type Sent } from "./hub";
 import { MessagesLoading } from "./Loading";
 import { message } from "./message";
@@ -299,17 +301,20 @@ export function Chat({
     }
     if (bots?.length === 0 && scope) {
       return (
-        <p className="p-7 text-sm text-muted-foreground">
-          {t("chat.orgNone", { organization: scope.name })}
-        </p>
+        <EmptyPane
+          icon={BotMessageSquareIcon}
+          line={t("chat.orgNone", { organization: scope.name })}
+        />
       );
     }
     if (bots?.length === 0) {
       return (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-7 text-center">
-          <h1 className="text-lg font-semibold">{t("chat.noneTitle")}</h1>
-          <Button onClick={newBot}>{t("chat.newBot")}</Button>
-        </div>
+        <EmptyPane
+          icon={BotMessageSquareIcon}
+          heading
+          line={t("chat.noneTitle")}
+          action={<Button onClick={newBot}>{t("chat.newBot")}</Button>}
+        />
       );
     }
     return null;

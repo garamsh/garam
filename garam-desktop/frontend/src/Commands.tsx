@@ -59,17 +59,22 @@ export function Commands({
   const list = useRef<HTMLUListElement>(null);
   const asked = query.trim().toLowerCase();
   // Before a word is typed only the ways to go and the commands show.
+  // A word that begins a group's name, as "sett" does Settings, finds
+  // the whole group.
   const found = (Object.keys(GROUPS) as (keyof typeof GROUPS)[]).flatMap(
-    (group) =>
-      commands
+    (group) => {
+      const named =
+        asked !== "" && t(GROUPS[group]).toLowerCase().startsWith(asked);
+      return commands
         .filter(
           (one) =>
             one.group === group &&
             (asked
-              ? one.label.toLowerCase().includes(asked)
+              ? named || one.label.toLowerCase().includes(asked)
               : group === "go" || group === "commands"),
         )
-        .slice(0, asked ? EACH : undefined),
+        .slice(0, asked ? EACH : undefined);
+    },
   );
   const at = Math.min(chosen, Math.max(found.length - 1, 0));
   useEffect(() => {

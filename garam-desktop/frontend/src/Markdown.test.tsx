@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Markdown } from "./Markdown";
@@ -94,4 +100,25 @@ test("a copy that throws at once leaves the button as it was and raises nothing"
   await Promise.resolve();
   expect(writeText).toHaveBeenCalledWith("x");
   expect(screen.getByRole("button", { name: "Copy code" })).toBeDefined();
+});
+
+test("a page's headings stand apart by size and a message's stay its text's", () => {
+  render(<Markdown text={"# On a page\n\n## Below it"} page />);
+  render(<Markdown text={"# In a message"} />);
+  const page = screen.getByRole("heading", { name: "On a page" });
+  const below = screen.getByRole("heading", { name: "Below it" });
+  const message = screen.getByRole("heading", { name: "In a message" });
+  expect(page.className).toContain("text-[1.4375rem]");
+  expect(below.className).toContain("text-lg");
+  expect(message.className).toContain("text-base");
+});
+
+test("a task's box stands in its bullet's place", () => {
+  render(<Markdown text={"- [ ] Open\n- [x] Shut"} />);
+  const [open, shut] = screen.getAllByRole("listitem");
+  expect(open.className).toContain("list-none");
+  expect(within(open).getByRole("checkbox")).toBeDefined();
+  expect((within(shut).getByRole("checkbox") as HTMLInputElement).checked).toBe(
+    true,
+  );
 });

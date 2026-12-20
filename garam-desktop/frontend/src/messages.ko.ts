@@ -251,7 +251,6 @@ export const ko: Record<Word, string> = {
   "here.cancel": "취소",
   "here.leave": "제거",
 
-  "join.title": "참여 / 만들기",
   "join.createOnGaram": "garam.sh에서 만들기",
   "join.signInFirst": "조직에 참여하려면 로그인해야 합니다.",
   "join.none": "참여할 수 있는 조직이 없습니다.",

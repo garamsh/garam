@@ -15,9 +15,7 @@ export function Membership({ org, role }: { org: Joined; role: string }) {
   const known = ROLES[role as keyof typeof ROLES];
   return (
     <section aria-label={t("membership.title")} className="flex flex-col gap-3">
-      <h1 className="pt-2 text-2xl font-bold tracking-tight">
-        {t("membership.title")}
-      </h1>
+      <h1 className="pt-2 screen-title">{t("membership.title")}</h1>
       <dl className="divide-y rounded-xl border bg-card text-sm">
         {known && (
           <div className="flex justify-between gap-3 px-4 py-3">

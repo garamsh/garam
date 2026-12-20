@@ -10,6 +10,7 @@ import { Button } from "@garam/design/ui/button";
 import { useState } from "react";
 
 import { AutomationForm } from "./AutomationForm";
+import { Disclosure } from "./Disclosure";
 import type { Automation, AutomationDraft, HubCore } from "./hub";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
@@ -100,9 +101,11 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
         )}
       </div>
       {bot === undefined && folder && (
-        <p className="text-sm wrap-anywhere text-muted-foreground">
+        // Where the files are is there for the one who looks for it,
+        // not a path spelled out in the list's first line.
+        <Disclosure label={t("automations.where")}>
           {t("automations.folder", { folder })}
-        </p>
+        </Disclosure>
       )}
       {bot === undefined && bots?.length === 0 && (
         <p className="text-sm text-muted-foreground">

@@ -39,7 +39,16 @@ interface Again {
 // the core starts nothing and the person chooses first whether to move
 // that state, which asks for an administrator's password, or to start
 // without it.
-export function ServiceDown({ core, retry }: Again & { core: Core }) {
+export function ServiceDown({
+  core,
+  retry,
+  first,
+}: Again & {
+  core: Core;
+  // The service has not run on this PC yet, so it is turned on, not
+  // back on (the UI review's D2).
+  first?: boolean;
+}) {
   const t = useT();
   const [starting, setStarting] = useState(false);
   const [start, setStart] = useState<DaemonStart>();
@@ -90,9 +99,16 @@ export function ServiceDown({ core, retry }: Again & { core: Core }) {
       </Screen>
     );
   return (
-    <Screen title={t("place.downTitle")} body={t("place.downBody")}>
+    <Screen
+      title={first ? t("place.firstTitle") : t("place.downTitle")}
+      body={first ? t("place.firstBody") : t("place.downBody")}
+    >
       <Button onClick={ask(core.startService)} disabled={starting}>
-        {starting ? t("place.starting") : t("place.start")}
+        {starting
+          ? t("place.starting")
+          : first
+            ? t("place.turnOn")
+            : t("place.start")}
       </Button>
       {reason && (
         <div className="flex flex-col gap-2">
@@ -254,7 +270,7 @@ function Screen({
   return (
     <div className="flex flex-col items-start gap-4 pt-8">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <h1 className="screen-title">{title}</h1>
         <p className="text-sm text-muted-foreground">{body}</p>
       </div>
       {children}

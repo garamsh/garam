@@ -87,7 +87,9 @@ export const botsEn = {
   "botLook.cancel": "Cancel",
   "botLook.saveFailed": "Couldn’t save the look: {reason}",
 
-  "newBot.title": "Make your personal assistant",
+  "firstBot.title": "Name your first bot",
+  "firstBot.signIn": "Sign in to Claude, and {name} can start",
+  "firstBot.later": "Later",
   "newBot.titleNew": "New bot",
   "newBot.name": "Name",
   "newBot.purpose": "What is it for?",
@@ -102,7 +104,6 @@ export const botsEn = {
   "newBot.keepFiles": "Keep its files and memory between tasks",
   "newBot.cancel": "Cancel",
   "newBot.creating": "Creating…",
-  "newBot.createFirst": "Create assistant",
   "newBot.create": "Create bot",
   "newBot.failed": "Couldn’t create the bot: {reason}",
   "newBot.needsName": "Give it a name and say what it is for.",
@@ -153,6 +154,9 @@ export const botsEn = {
 
   "place.downTitle": "The bot service on this PC is off",
   "place.downBody": "Nothing is lost: messages wait until it is on.",
+  "place.firstTitle": "Turn on the bot service",
+  "place.firstBody": "Your bots run in it, on this PC.",
+  "place.turnOn": "Turn on",
   "place.starting": "Starting…",
   "place.start": "Turn it back on",
   "place.whatHappened": "What happened?",

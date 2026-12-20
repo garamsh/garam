@@ -7,10 +7,12 @@ import {
 } from "@garam/design/ui/alert-dialog";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
+import { BotIcon } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
 
 import { BotScreen } from "./BotScreen";
 import { BotUsage } from "./BotUsage";
+import { EmptyPane } from "./EmptyPane";
 import { HubAvatar } from "./HubAvatar";
 import { WorkspaceKindChoice } from "./WorkspaceKindChoice";
 import { useT } from "./i18n";
@@ -165,7 +167,7 @@ export function OrgBots({
               changed={done}
             />
           ) : (
-            <p className="text-sm text-muted-foreground">{t("orgBots.none")}</p>
+            <EmptyPane icon={BotIcon} line={t("orgBots.none")} />
           )}
         </div>
       )}

@@ -209,8 +209,14 @@ test("shows an automation's last firing and its next one, and the folder of its 
   expect(within(row).getByText("Every day at 09:00")).toBeTruthy();
   expect(within(row).getByText(/Fri, Dec 11,? 09:00/)).toBeTruthy();
   expect(within(row).getByText(/Sat, Dec 12,? 09:00/)).toBeTruthy();
+  // The folder is behind a button, not spelled out on the list's first
+  // line (UI review round 2, D6).
+  expect(screen.queryByText(/Each automation is a markdown file/)).toBeNull();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Where they are kept" }),
+  );
   expect(
-    await screen.findByText(
+    screen.getByText(
       "Each automation is a markdown file in /home/sam/.local/share/garam/automations.",
     ),
   ).toBeTruthy();

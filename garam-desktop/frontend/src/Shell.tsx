@@ -1,5 +1,5 @@
 import { cn } from "@garam/design/lib/utils";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { ListSlot, SlotTarget } from "./ListColumn";
 import { SCREEN, SHOWN_TAB } from "./TabBar";
@@ -8,7 +8,6 @@ import { SCREEN, SHOWN_TAB } from "./TabBar";
 // menu, a list folding out under the menu shown, and the tab bar above
 // the screen.
 export function Shell({
-  screen,
   column,
   nests,
   tabs,
@@ -16,8 +15,6 @@ export function Shell({
   bleed,
   children,
 }: {
-  // Names the screen shown; the screen fades in as it changes.
-  screen: string;
   column: React.ReactNode;
   // The screen shown keeps a list, which goes under its menu's row.
   nests: boolean;
@@ -31,19 +28,6 @@ export function Shell({
 }) {
   // The element a screen's list goes into, once the menu has it.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  // A screen comes in with a short fade rather than at once, and with
-  // none where the person asks for less motion. It is played on the
-  // panel and not by a key, so what a screen holds is not drawn anew.
-  const panel = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
-    panel.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 150,
-      easing: "ease-out",
-    });
-  }, [screen]);
   return (
     // The window never scrolls as a whole: what is placed out of the
     // flow is held by the screen that scrolls it, and clipped here.
@@ -59,8 +43,9 @@ export function Shell({
             !bleed && "overflow-y-auto px-10 pt-8 pb-10",
           )}
         >
+          {/* A screen changes on the next frame, with no fade (the UI
+              review's choice S8·2, ADR-0364). */}
           <div
-            ref={panel}
             id={SCREEN}
             role="tabpanel"
             aria-labelledby={SHOWN_TAB}

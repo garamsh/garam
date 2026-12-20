@@ -208,7 +208,9 @@ test("says how to get a first bot where the place holds none", async () => {
   const verdict = await show([]);
 
   expect(verdict.textContent).toBe("No bots on this PC yet");
-  expect(screen.getByText("Make one here. It runs on this PC.")).toBeDefined();
+  expect(
+    within(screen.getByRole("main")).getByRole("button", { name: "New bot" }),
+  ).toBeDefined();
   expect(screen.queryByRole("button", { name: "Connect this PC" })).toBeNull();
   const main = within(screen.getByRole("main"));
   expect(main.queryByRole("heading", { level: 2 })).toBeNull();
@@ -300,7 +302,7 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
   );
 
   // The first bot is made here: it needs no account.
-  await screen.findByText("Make your personal assistant");
+  await screen.findByText("Name your first bot");
   toMenu("Chat");
 
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();

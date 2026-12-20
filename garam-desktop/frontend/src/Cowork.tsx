@@ -1,8 +1,11 @@
 import {
   AlertDialog,
+  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
   AlertDialogTitle,
 } from "@garam/design/ui/alert-dialog";
 import type { LiveEditor } from "./liveEditor";
@@ -426,7 +429,7 @@ function Trash({
   const [working, setWorking] = useState(false);
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-3xl font-bold tracking-tight">{t("cowork.trash")}</h1>
+      <h1 className="screen-title">{t("cowork.trash")}</h1>
       {trashed.failure && (
         <p role="alert" className="text-xs text-danger">
           {t("cowork.readFailed", { reason: trashed.failure })}
@@ -538,9 +541,7 @@ function Memory({
   const kept = useRead(read);
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-3xl font-bold tracking-tight">
-        {t("cowork.memory")}
-      </h1>
+      <h1 className="screen-title">{t("cowork.memory")}</h1>
       {cowork.storage === "server" ? (
         <p className="text-sm text-muted-foreground">{t("cowork.memoryOrg")}</p>
       ) : kept.failure ? (
@@ -579,6 +580,11 @@ function Memory({
 
 // Whether the person can write a node's body: not a file's, and not
 // one in Memory or the Trash.
+// What the person wrote in a body and has not saved, by node, kept for
+// the run: another screen and coming back opens the writing again, so
+// leaving it loses nothing. Saving or discarding it forgets it.
+const drafts = new Map<string, string>();
+
 function writableOf(n: CoworkNode): boolean {
   return (
     n.type !== NodeType.NodeFile &&
@@ -680,11 +686,27 @@ function NodeScreen({
   };
   const edit = (next: string) => {
     setEditing(next);
-    live?.replace(next);
+    // A live body is sent as it is written; only a body saved whole
+    // waits to be lost.
+    if (live) live.replace(next);
+    else drafts.set(id, next);
   };
+  const stopEditing = () => {
+    drafts.delete(id);
+    setDiscarding(false);
+    setEditing(undefined);
+  };
+  // Asked before Cancel drops what was written and not saved.
+  const [discarding, setDiscarding] = useState(false);
   const loaded = node.data;
   useEffect(() => {
-    if (!opensWriting || !loaded) return;
+    if (!loaded || editing !== undefined) return;
+    const kept = drafts.get(id);
+    if (kept !== undefined && writableOf(loaded)) {
+      setEditing(kept);
+      return;
+    }
+    if (!opensWriting) return;
     opened?.();
     if (writableOf(loaded)) startEditing(loaded.body ?? "");
     // startEditing is drawn anew each render and reads only the id.
@@ -710,7 +732,7 @@ function NodeScreen({
             <Icon aria-hidden className="size-4" />
             {t(typeWord(n.type))}
           </p>
-          <h1 className="text-3xl font-bold tracking-tight">{n.name}</h1>
+          <h1 className="screen-title">{n.name}</h1>
           <p className="text-xs text-muted-foreground">
             {t("cowork.column.changed")}{" "}
             {format.dateTime(n.changedAt, {
@@ -784,11 +806,18 @@ function NodeScreen({
         (n.type === NodeType.NodeCanvas ? (
           <CanvasRead content={n.body} images={images} />
         ) : (
-          <Markdown text={n.body} chip={refs.chip} />
+          <Markdown text={n.body} chip={refs.chip} page />
         ))
       ) : (
         <form
           className="flex flex-col gap-2 border-t pt-4"
+          onKeyDown={(e) => {
+            // Ctrl+Enter saves where it is written, as Save does.
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              if (!saving) e.currentTarget.requestSubmit();
+            }
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             setSaving(true);
@@ -802,10 +831,15 @@ function NodeScreen({
                   schedule: null,
                   todo: null,
                 });
+            // A saved body draws this screen anew, which must not find
+            // the draft again; one that fails keeps it.
+            drafts.delete(id);
             write(done)
               .then(
                 () => setEditing(undefined),
-                () => undefined,
+                () => {
+                  if (!live && editing !== undefined) drafts.set(id, editing);
+                },
               )
               .finally(() => setSaving(false));
           }}
@@ -837,9 +871,12 @@ function NodeScreen({
                 variant="ghost"
                 disabled={saving}
                 onClick={() => {
-                  void live?.leave();
-                  setLive(undefined);
-                  setEditing(undefined);
+                  if (live) {
+                    void live.leave();
+                    setLive(undefined);
+                    stopEditing();
+                  } else if (editing !== (n.body ?? "")) setDiscarding(true);
+                  else stopEditing();
                 }}
               >
                 {live ? t("cowork.liveLeave") : t("cowork.cancel")}
@@ -854,6 +891,19 @@ function NodeScreen({
               {live ? t("cowork.liveDone") : t("cowork.save")}
             </Button>
           </div>
+          <AlertDialog open={discarding} onOpenChange={setDiscarding}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("cowork.discardTitle")}</AlertDialogTitle>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("cowork.keepWriting")}</AlertDialogCancel>
+                <AlertDialogAction variant="destructive" onClick={stopEditing}>
+                  {t("cowork.discard")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </form>
       )}
       {shareable(n) && pageSharing && (

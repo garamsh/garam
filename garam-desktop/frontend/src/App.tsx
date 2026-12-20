@@ -33,6 +33,7 @@ import { type Participant, Kind } from "./hub";
 import { HubAvatar, LooksContext } from "./HubAvatar";
 import { MEMORY, NodeType, TRASH } from "./cowork";
 import { administers, type Overview } from "./organization";
+import { FirstBot } from "./FirstBot";
 import { NewBotCard } from "./NewBotCard";
 import {
   type AccessTrouble,
@@ -113,7 +114,15 @@ export function App({ core }: { core: Core }) {
   const t = useT();
   const { listBots, participants } = core;
   // Absent until the first reads say which screen to open on.
-  const [view, setView] = useState<View>();
+  const [view, setViewState] = useState<View>();
+  // The view last asked for, set as it is asked: a screen that tells
+  // something late reads whether it is still the one asked for, ahead
+  // of the render that shows another.
+  const askedView = useRef<View>(undefined);
+  const setView = useCallback((to: View) => {
+    askedView.current = to;
+    setViewState(to);
+  }, []);
   // The hub's participants as last read: null where they could not be,
   // absent until the core answers.
   const [hub, setHub] = useState<Participant[] | null>();
@@ -296,11 +305,19 @@ export function App({ core }: { core: Core }) {
   // first bot where there is none. Until the daemon answers, its own
   // screen says why.
   useEffect(() => {
-    if (view !== undefined || !state.read || hub === undefined) return;
+    if (view !== undefined || hub === undefined) return;
+    if (!state.read) {
+      // A PC whose service is off and whose hub knows no bot has not
+      // made one yet: its first screen starts the service itself
+      // (ADR-0364, S10·1).
+      if (state.blocked?.state === "down" && hub && !looks.size)
+        setView("first");
+      return;
+    }
     if (state.read.bots.length || looks.size) setView(org ? "home" : "chat");
     // Unread participants leave no telling that there is no bot.
     else setView(hub ? "first" : "bots");
-  }, [view, state.read, hub, looks, org]);
+  }, [view, state.read, state.blocked, hub, looks, org]);
 
   useEffect(() => {
     core.signedIn().then(setSignedIn, (error: unknown) => {
@@ -697,9 +714,9 @@ export function App({ core }: { core: Core }) {
         >
           <UpdatesProvider core={core}>
             <Shell
-              screen={`${space}/${shown}`}
               bleed={
                 ((shown === "chat" ||
+                  shown === "settings" ||
                   shown === "people" ||
                   shown === "admin" ||
                   shown === "inbox" ||
@@ -711,10 +728,7 @@ export function App({ core }: { core: Core }) {
                   (!!org || (!state.blocked && !!state.read?.bots.length)))
               }
               wide={
-                (shown === "settings" ||
-                  shown === "home" ||
-                  shown === "store" ||
-                  shown === "chat") &&
+                (shown === "home" || shown === "store" || shown === "chat") &&
                 !signingIn
               }
               nests={!!active && NESTS.has(active as MenuKey)}
@@ -920,7 +934,7 @@ export function App({ core }: { core: Core }) {
                   back={() => setSigningIn(false)}
                 />
               ) : shown === "first" ? (
-                <NewBotCard core={core} first created={created} />
+                <FirstBot core={core} created={created} />
               ) : shown === "new" ? (
                 <NewBotCard
                   core={core}
@@ -976,20 +990,21 @@ export function App({ core }: { core: Core }) {
                   core={core}
                   org={joined}
                   admin={!!admin}
-                  bots={state.read?.bots ?? []}
-                  newBot={newBot}
-                  invite={() => {
-                    setAdminSection("members");
-                    enter({ space, menu: "admin" });
-                  }}
                   review={() => {
                     setAdminSection("requests");
                     enter({ space, menu: "admin" });
                   }}
-                  allBots={() => enter({ space, menu: "bots" })}
                   openNode={(id) => {
                     enter({ space, menu: "cowork" }, { drill: true });
                     setOpening({ id });
+                  }}
+                  // With nothing for today the organization opens
+                  // on its chats (ADR-0364, S3·1), unless the
+                  // person has left the home by the time that is
+                  // read.
+                  nothing={() => {
+                    if (askedView.current === "home")
+                      enter({ space, menu: "chat" });
                   }}
                 />
               ) : shown === "bots" && org ? (
@@ -1033,7 +1048,6 @@ export function App({ core }: { core: Core }) {
                   core={core}
                   section={section}
                   show={showSection}
-                  org={org}
                   overview={overview}
                   changed={readOrganizations}
                   account={{
@@ -1110,9 +1124,7 @@ function Content({
     if (!failure) return <Loading />;
     return (
       <div className="flex flex-col items-start gap-3 pt-8">
-        <h1 className="text-2xl font-bold tracking-tight">
-          {t("shell.checkFailedTitle")}
-        </h1>
+        <h1 className="screen-title">{t("shell.checkFailedTitle")}</h1>
         <p role="alert" className="text-sm text-muted-foreground">
           {failure}
         </p>
@@ -1123,7 +1135,6 @@ function Content({
     );
   }
   const selected = open ?? read.bots[0]?.name;
-  const empty = { detail: t("shell.emptyDetail") };
   return (
     <>
       {failure && (
@@ -1139,7 +1150,6 @@ function Content({
         selected={selected}
         open={setOpen}
         newBot={newBot}
-        empty={empty}
       >
         {selected !== undefined && (
           <BotScreen

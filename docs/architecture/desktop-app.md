@@ -70,12 +70,14 @@ ADR-0362 decision 2): every space starts with the desktop's four, Chat,
 Inbox, Cowork and Bots; an organization adds, under a rule, Products
 and People for every member, and Admin for an owner or admin (`menuOf`
 in `shellMenu.ts`). The person's own space opens on Chat and an
-organization on its home (`OrgHome.tsx`): its name and size, the bots
-members asked to register for an administrator, its bots as cards with
-their state, and the five items of its Cowork changed last; a part with
-nothing in it is left out, and with no bot a New bot button, and Invite
-people for an administrator, stand in the bots' place. Documents is no
-menu and no screen: the hub's documents moved into the personal Cowork
+organization on its home (`OrgHome.tsx`,
+[ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
+decision 2): its name and size, the person's first to-do, next meeting
+and the page a bot changed last, a line each, and the bots members
+asked to register for an administrator. Where none of these holds
+anything once all is read, the space opens on Chat in its place.
+Documents is no menu and no screen: the hub's documents moved into the
+personal Cowork
 ([ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)).
 Every icon is Lucide's, as mockup 14's icon board names it (ADR-0292
 decision 5). People
@@ -94,13 +96,19 @@ folds its screen's list out under its own row (Chat, Cowork, Bots,
 People and Admin, `NESTS`), placed there through a slot of the shell,
 and a click on that row folds it in or out; Inbox and the Store draw
 their list as a pane of the screen. A row's chevron shows on hover and
-on the row folded out; folded in, the row shown keeps a faint mark.
+on the row folded out; the row shown keeps a mark whether its list is
+folded in or out (ADR-0364 decision 6).
 Up and Down walk the rows, Right folds out and Left folds in. The
 palette finds the space's pages, the person's bots, an organization's
 people and the settings by name, and lists the menus and the tab
 commands; the keys alone choose and open one. Each screen opened keeps
 a tab in the tab bar, named by its space and menu, and closing the one
 shown opens its neighbour.
+A screen changes at once, and a dialog grows in over 120 ms unless the
+person asks for less motion; a screen's title is `lib/design`'s
+`screen-title`, and a pane with nothing in it says one line under one
+icon (`EmptyPane.tsx`), or nothing where there is nothing to choose
+(ADR-0364 decisions 1, 3 and 4).
 The tabs are a tab list: the arrows, Home and End move between them and
 open the one reached, Delete closes the one focused, and the screen is
 their tab panel. The tabs are kept in the page; none of the shell is
@@ -227,17 +235,23 @@ items on its products' boards, read from the platform; the hub's own
 product and order screens are gone.
 
 The app opens on Chat where the PC has a bot, in the hub or at the
-daemon. Where it has none, it opens on the card that makes the first
-one, a personal assistant. The card asks for a name, what the bot is
-for, an optional note, the Claude login and the bot's look; behind "More
-settings" are the sites it may reach and whether it keeps its files and
-memory. What it is for is the bot's role and, with the note, its SOUL.
-Creating it opens its chat. Where the hub cannot be read, the app opens
-on Bots.
+daemon. Where it has none, or the bot service is off and the hub holds
+none, it opens on one field that names the first bot (`FirstBot.tsx`,
+ADR-0364 decision 5): the bot is made from the name alone, on the
+first engine installed and the default workspace, with a look drawn at
+random. Where the service is off, the same press turns it on first,
+and where it cannot, the screen says to turn it on and offers the
+button again. The Claude sign-in is asked after the bot is made, with
+Later, and its chat opens either way. Where the hub cannot be read, the
+app opens on Bots.
 
 Bots holds the dashboard of this PC's Bots, and its "New bot" opens the
-same card. The dashboard is one sentence on how they are doing, the ones
-that need the person (not responding, or failed to start) and the
+card that makes one: a name, what the bot is for, an optional note,
+the Claude login and the bot's look; behind "More settings" are the
+sites it may reach and whether it keeps its files and memory. What it
+is for is the bot's role and, with the note, its SOUL. Creating it
+opens its chat. The dashboard is one sentence on how they are doing,
+the ones that need the person (not responding, or failed to start) and the
 others.
 Each Bot shows one state, which `frontend/src/state.ts` picks from its
 stop flags, its activity and the daemon's `Available` condition. The
@@ -779,6 +793,10 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
+  — empty panes of one line, the organization's home of today giving
+  way to Chat, screens changing at once and dialogs growing in, the
+  title and heading sizes, and the first bot made from its name
 - [ADR-0362](./adr/0362-the-desktop-shell-is-one-column-holding-the-space-a-search-and-a-tree-menu-whose-shown-menu-folds-its-list-out-and-an-organization-opens-on-its-home.md)
   — the one column, the tree menu folding the shown menu's list out,
   the desktop's four menus on top, the organization's home and the

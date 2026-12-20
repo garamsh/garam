@@ -62,9 +62,7 @@ export function Connectors({ core }: { core: ConnectorsCore }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="pt-2 text-2xl font-bold tracking-tight">
-        {t("connectors.title")}
-      </h1>
+      <h1 className="pt-2 screen-title">{t("connectors.title")}</h1>
       <p className="text-sm text-muted-foreground">{t("connectors.about")}</p>
       {failure && (
         <p role="alert" className="text-xs text-danger">

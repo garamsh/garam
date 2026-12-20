@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
+import { Kind } from "./hub";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubSettings } from "./stubSettings";
@@ -59,6 +60,11 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     ...stubOrganization,
     ...stubCowork,
     ...stubRegisteredBots,
+    // A PC that has made a bot: one with none opens on naming its first
+    // and starts the service itself (FirstRun.test.tsx).
+    participants: async () => [
+      { id: "loa", kind: Kind.KindBot, name: "Loa", role: "", look: "" },
+    ],
     listBots: async () => listing,
     daemonStatus: async () => ({
       state: listing.state,
@@ -135,8 +141,10 @@ test("starts the service and reads the place again", async () => {
 
   await press("Turn it back on");
 
-  // With the place read and no bot in it, the first run begins.
-  expect(await screen.findByText("Make your personal assistant")).toBeDefined();
+  // With the place read, the PC's bot's chat opens.
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Loa" }),
+  ).toBeDefined();
 });
 
 test.each<[DaemonStart, string]>([
@@ -201,7 +209,9 @@ test("asks before moving an earlier install's bots, and moves them", async () =>
 
   await press("Move them");
 
-  expect(await screen.findByText("Make your personal assistant")).toBeDefined();
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Loa" }),
+  ).toBeDefined();
   expect(moveSystemState).toHaveBeenCalledOnce();
   expect(startLeavingSystemState).not.toHaveBeenCalled();
 });
@@ -262,8 +272,10 @@ test("asks once to allow the account and reads the place again", async () => {
     />,
   );
 
-  // With the place read and no bot in it, the first run begins.
-  expect(await screen.findByText("Make your personal assistant")).toBeDefined();
+  // With the place read, the PC's bot's chat opens.
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Loa" }),
+  ).toBeDefined();
   expect(admit).toHaveBeenCalledTimes(1);
 });
 
@@ -399,6 +411,7 @@ test("opens the screen of the bot a notification names", async () => {
       ],
     }),
     {
+      participants: async () => [],
       onOpenBot: (callback) => {
         open = callback;
         return () => {};

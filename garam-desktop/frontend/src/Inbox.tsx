@@ -17,6 +17,7 @@ import {
   type Participant,
   type Sent,
 } from "./hub";
+import { EmptyPane } from "./EmptyPane";
 import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import {
@@ -243,6 +244,18 @@ export function Inbox({
         orgMails.failure)
       : undefined);
   const shown: Tab = mine ? tab : "messages";
+  // With nothing in the list shown there is nothing to choose, and the
+  // list's own line says so; the pane beside it stays blank.
+  const nothing =
+    shown === "messages"
+      ? !!mails && threads.length === 0
+      : !!(
+          asks.data &&
+          grants.data &&
+          held.data &&
+          chats.data &&
+          orgMails.data
+        ) && notices.length === 0;
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -606,11 +619,8 @@ export function Inbox({
               />
             )}
           </div>
-        ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-            <MailIcon aria-hidden className="size-8 opacity-40" />
-            {t("inbox.choose")}
-          </div>
+        ) : nothing ? null : (
+          <EmptyPane icon={MailIcon} line={t("inbox.choose")} />
         )}
       </section>
     </div>
@@ -709,9 +719,7 @@ function NewMessage({
   const chosen = to === undefined ? undefined : counterpart(to);
   return (
     <div className="flex max-w-2xl flex-col gap-4 overflow-y-auto px-7 py-7">
-      <h1 className="text-2xl font-bold tracking-tight">
-        {t("inbox.newMessage")}
-      </h1>
+      <h1 className="screen-title">{t("inbox.newMessage")}</h1>
       <fieldset className="flex flex-col gap-1">
         <legend className="mb-1 text-sm font-semibold">{t("inbox.to")}</legend>
         {bots.length === 0 && (
@@ -772,9 +780,7 @@ function OrgMailRead({ mail }: { mail: OrgMail }) {
         })}{" "}
         · {format.dateTime(mail.sentAt)}
       </p>
-      <h1 className="text-2xl font-bold tracking-tight break-words">
-        {mail.subject}
-      </h1>
+      <h1 className="screen-title break-words">{mail.subject}</h1>
       <div className="w-full rounded-xl border bg-card px-4 py-3 text-[15px] leading-relaxed">
         <Markdown text={mail.body} />
       </div>
@@ -803,7 +809,7 @@ function Answer({
       <p className="text-xs text-muted-foreground">
         {name} · {format.dateTime(last.sentAt)}
       </p>
-      <h1 className="text-2xl font-bold tracking-tight break-words">
+      <h1 className="screen-title break-words">
         {t("inbox.answered", { name })}
       </h1>
       <div className="w-full rounded-xl border bg-card px-4 py-3 text-[15px] leading-relaxed">

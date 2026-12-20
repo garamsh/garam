@@ -178,7 +178,7 @@ test("asks again while the bot's workspace is not running yet", async () => {
 
   expect(startBotLogin).toHaveBeenCalledTimes(2);
   expect(screen.getByLabelText("Code from Claude")).toBeDefined();
-  expect(screen.getByRole("button", { name: "Skip for now" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Later" })).toBeDefined();
 });
 
 test("words the step in Korean", async () => {
@@ -196,7 +196,7 @@ test("words the step in Korean", async () => {
   expect(
     await screen.findByRole("heading", { name: "Scout의 Claude 로그인" }),
   ).toBeDefined();
-  expect(screen.getByRole("button", { name: "나중에 하기" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "나중에" })).toBeDefined();
 });
 
 test("follows a bot made in a container with its sign-in before the card ends", async () => {
@@ -223,6 +223,6 @@ test("follows a bot made in a container with its sign-in before the card ends", 
     await screen.findByRole("heading", { name: "Sign in to Claude for Scout" }),
   ).toBeDefined();
   expect(created).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+  fireEvent.click(screen.getByRole("button", { name: "Later" }));
   await waitFor(() => expect(created).toHaveBeenCalledWith(made));
 });

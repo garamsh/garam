@@ -253,7 +253,6 @@ export const en = {
   "here.cancel": "Cancel",
   "here.leave": "Remove",
 
-  "join.title": "Join / Create",
   "join.createOnGaram": "Create on garam.sh",
   "join.signInFirst": "Sign in to join an organization.",
   "join.none": "No organization to join.",

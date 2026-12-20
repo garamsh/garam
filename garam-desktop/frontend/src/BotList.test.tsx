@@ -35,7 +35,6 @@ test("names each bot's state in Korean where the account speaks it", async () =>
         ]}
         open={() => {}}
         newBot={() => {}}
-        empty={{ detail: "" }}
       >
         {null}
       </BotList>

@@ -46,9 +46,9 @@ export function JoinOrg({
     );
 
   return (
-    <section aria-label={t("join.title")} className="flex flex-col gap-3">
+    <section aria-label={t("shell.joinOrg")} className="flex flex-col gap-3">
       <div className="flex items-center gap-3 pt-2">
-        <h2 className="text-lg font-semibold">{t("join.title")}</h2>
+        <h1 className="screen-title">{t("shell.joinOrg")}</h1>
         {overview?.signedIn && (
           <Button
             variant="outline"

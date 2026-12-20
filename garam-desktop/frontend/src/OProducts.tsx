@@ -2,9 +2,11 @@ import { Badge } from "@garam/design/ui/badge";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
+import { StoreIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { useT } from "./i18n";
+import { EmptyPane } from "./EmptyPane";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
@@ -75,16 +77,14 @@ export function OProducts({ core, org }: { core: OProductsCore; org: string }) {
     setProducts((all) => all?.map((one) => (one.id === next.id ? next : one)));
   return (
     <section aria-label={t("maker.title")} className="flex flex-col gap-4">
-      <h1 className="pt-2 text-2xl font-bold tracking-tight">
-        {t("maker.title")}
-      </h1>
+      <h1 className="pt-2 screen-title">{t("maker.title")}</h1>
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {failure}
         </p>
       )}
       {products && products.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("maker.empty")}</p>
+        <EmptyPane icon={StoreIcon} line={t("maker.empty")} />
       )}
       {products && products.length > 0 && (
         <ul aria-label={t("maker.title")} className="flex flex-wrap gap-2">

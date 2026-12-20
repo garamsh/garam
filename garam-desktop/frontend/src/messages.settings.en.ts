@@ -210,6 +210,7 @@ export const settingsEn = {
   "automations.outputTodo": "To-dos",
   "automations.tools": "Other tools",
   "automations.toolsHint": "Tool names, separated by commas",
+  "automations.where": "Where they are kept",
   "automations.folder": "Each automation is a markdown file in {folder}.",
   "automations.failed": "The last firing failed: {reason}",
   "automations.saving": "Saving…",
@@ -269,7 +270,7 @@ export const settingsEn = {
   "botSignIn.waiting": "Waiting for {bot}’s workspace to start…",
   "botSignIn.signedIn": "{bot} is signed in to Claude.",
   "botSignIn.continue": "Done",
-  "botSignIn.later": "Skip for now",
+  "botSignIn.later": "Later",
   "botSignIn.after":
     "This bot works in its own workspace. After it is made, you’ll sign in to Claude for it.",
   "model.unreadable": "Couldn’t read the model: {reason}",

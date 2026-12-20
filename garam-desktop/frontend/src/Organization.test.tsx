@@ -47,7 +47,6 @@ function show(
   section: Parameters<typeof Settings>[0]["section"],
   over: Parameters<typeof stubCore>[0] = {},
   overview: Overview | undefined = overviewOf(),
-  org: typeof acme | undefined = acme,
 ) {
   const changed = vi.fn();
   const shown = vi.fn();
@@ -65,7 +64,6 @@ function show(
         core={core}
         section={section}
         show={shown}
-        org={org}
         overview={overview}
         changed={changed}
         account={{
@@ -253,7 +251,7 @@ test("says it left but could not forget it here, and a retry only forgets", asyn
   expect(leaveOrganization).toHaveBeenCalledTimes(2);
 });
 
-test("joins an organization of the account from Join / Create", async () => {
+test("joins an organization of the account from its page", async () => {
   const joinOrganization = vi.fn(async (id: string) => joined({ id }));
   const { changed } = show(
     "join",
@@ -263,7 +261,6 @@ test("joins an organization of the account from Join / Create", async () => {
       joined: [],
       joinable: [{ id: "o2", name: "Globex" }],
     }),
-    undefined,
   );
 
   fireEvent.click(await screen.findByRole("button", { name: "Join" }));
@@ -278,7 +275,6 @@ test("makes an organization on garam.sh", async () => {
     "join",
     { openLink, web: async () => "https://garam.example" },
     overviewOf({ current: "", joined: [] }),
-    undefined,
   );
 
   expect(await screen.findByText("No organization to join.")).toBeDefined();
@@ -339,7 +335,6 @@ test("shows the failure of a join", async () => {
       joined: [],
       joinable: [{ id: "o2", name: "Globex" }],
     }),
-    undefined,
   );
 
   fireEvent.click(await screen.findByRole("button", { name: "Join" }));
@@ -347,7 +342,7 @@ test("shows the failure of a join", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe("not a member");
 });
 
-test("opens joining an organization, in Advanced, from the list of organizations", async () => {
+test("opens joining an organization, on a page of its own, from the list of organizations", async () => {
   const { App } = await import("./App");
   render(<App core={stubCore({ ...organizationsOf([acme], "o1") })} />);
   await screen.findByRole("button", { name: "Account" });
@@ -359,12 +354,15 @@ test("opens joining an organization, in Advanced, from the list of organizations
     screen.getByRole("button", { name: "Join or create an organization" }),
   );
 
+  // Joining is a page of its own, not the top of Advanced (UI review
+  // round 2, D6).
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Advanced" }),
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Join or create an organization",
+    }),
   ).toBeDefined();
-  expect(
-    screen.getByRole("heading", { level: 2, name: "Join / Create" }),
-  ).toBeDefined();
+  expect(screen.queryByRole("heading", { name: "Advanced" })).toBeNull();
 });
 
 test("lists six sections, the rest under Advanced, and opens AI accounts with the Claude login", async () => {

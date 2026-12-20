@@ -24,17 +24,15 @@ const draft = { name: "", purpose: "", note: "" };
 const forgetDraft = () =>
   Object.assign(draft, { name: "", purpose: "", note: "" });
 
-// The short card a bot is made with: the first one on a PC, and every
-// later one. cancel is absent where there is nothing to go back to.
+// The card a bot is made with, past a PC's first (FirstBot): its
+// name, what it is for and the rest. cancel is absent where there is
+// nothing to go back to.
 export function NewBotCard({
   core,
-  first,
   created,
   cancel,
 }: {
   core: Core;
-  // The personal assistant of a PC that has no bot yet.
-  first?: boolean;
   created: (bot: Participant) => void;
   cancel?: () => void;
 }) {
@@ -140,9 +138,7 @@ export function NewBotCard({
   const Chevron = more ? ChevronDownIcon : ChevronRightIcon;
   return (
     <div className="flex flex-col gap-4 pt-2">
-      <h1 className="text-2xl font-bold tracking-tight">
-        {first ? t("newBot.title") : t("newBot.titleNew")}
-      </h1>
+      <h1 className="screen-title">{t("newBot.titleNew")}</h1>
       <form id={form} onSubmit={submit} />
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t("newBot.name")}
@@ -302,11 +298,7 @@ export function NewBotCard({
           </Button>
         )}
         <Button type="submit" form={form} disabled={busy || !ready}>
-          {busy
-            ? t("newBot.creating")
-            : first
-              ? t("newBot.createFirst")
-              : t("newBot.create")}
+          {busy ? t("newBot.creating") : t("newBot.create")}
         </Button>
       </div>
     </div>

@@ -110,7 +110,7 @@ export function AutomationForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 pt-2">
-      <h1 className="text-2xl font-bold tracking-tight">
+      <h1 className="screen-title">
         {editing ? t("automations.formChange") : t("automations.new")}
       </h1>
       {/* Nothing changes under a save on its way. */}

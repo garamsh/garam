@@ -24,61 +24,71 @@ const members = async () =>
 
 function home(over: Parameters<typeof stubCore>[0], admin = true) {
   const did = {
-    newBot: vi.fn(),
-    invite: vi.fn(),
     review: vi.fn(),
-    allBots: vi.fn(),
     openNode: vi.fn(),
+    nothing: vi.fn(),
   };
   render(
     <OrgHome
       core={stubCore({ members, ...over })}
       org={acme}
       admin={admin}
-      bots={[]}
       {...did}
     />,
   );
   return did;
 }
 
-test("leaves out what is empty, and with no bot offers making one and inviting people", async () => {
+test("gives way to the chats where there is nothing for today", async () => {
   const did = home({});
 
-  expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
-  expect(await screen.findByText("0 bots · 2 people")).toBeDefined();
-  // No part stands empty: not what needs the person, not the bots,
-  // not the pages changed last.
-  expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
-  expect(screen.queryByRole("region", { name: "Bots" })).toBeNull();
-  expect(screen.queryByRole("region", { name: "Recent" })).toBeNull();
-
-  fireEvent.click(screen.getByRole("button", { name: "Invite people" }));
-  expect(did.invite).toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "New bot" }));
-  expect(did.newBot).toHaveBeenCalled();
+  await vi.waitFor(() => expect(did.nothing).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole("list", { name: "Today" })).toBeNull();
 });
 
-test("offers inviting people to an administrator only", async () => {
-  home({}, false);
+test("lists the next to-do, the next meeting and the last page a bot changed, one line each", async () => {
+  const did = home({
+    coworkSpace: () =>
+      fakeCowork([
+        coworkNode("Read the notes", NodeType.NodeTodo),
+        coworkNode("Past review", NodeType.NodeSchedule, {
+          schedule: { start: "2020-01-01T09:00:00Z", attendees: ["owner"] },
+        }),
+        coworkNode("Release meeting", NodeType.NodeSchedule, {
+          schedule: { start: "2099-01-01T05:00:00Z", attendees: ["owner"] },
+        }),
+        coworkNode("Release notes", NodeType.NodePage, {
+          editor: "loa",
+          changedAt: "2026-12-20T09:00:00Z",
+        }),
+        // Changed later, by the person: not a bot's work.
+        coworkNode("Own draft", NodeType.NodePage, {
+          changedAt: "2026-12-21T09:00:00Z",
+        }),
+      ]),
+  });
 
-  await screen.findByRole("button", { name: "New bot" });
-  expect(screen.queryByRole("button", { name: "Invite people" })).toBeNull();
+  const today = await screen.findByRole("list", { name: "Today" });
+  const lines = [...today.querySelectorAll("li .truncate")].map(
+    (one) => one.textContent,
+  );
+  expect(lines).toEqual([
+    "Read the notes",
+    "Release meeting",
+    "Loa changed Release notes",
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: /^Release meeting/ }));
+  expect(did.openNode).toHaveBeenCalledWith("n-Release_meeting");
+  expect(did.nothing).not.toHaveBeenCalled();
 });
 
-test("lists what needs the person, the organization's bots and the pages changed last", async () => {
+test("lists what needs an administrator, and stays while it does", async () => {
   const did = home({
     registrations: async () => [
       registrationOf({
         id: "r1",
         name: "Reviewer",
         bot: "reviewer",
-        state: RegistrationState.StateActive,
-      }),
-      registrationOf({
-        id: "r2",
-        name: "Elsewhere",
-        organization: "o2",
         state: RegistrationState.StateActive,
       }),
     ],
@@ -93,35 +103,13 @@ test("lists what needs the person, the organization's bots and the pages changed
         },
         { slug: "old", name: "Old", state: "active", owner: "", ownerName: "" },
       ] as never,
-    coworkSpace: () =>
-      fakeCowork([
-        coworkNode("Plans", NodeType.NodeDrawer),
-        coworkNode("Roadmap", NodeType.NodePage, {
-          changedAt: "2026-12-20T09:00:00Z",
-        }),
-        coworkNode("Plans/Notes", NodeType.NodePage, {
-          changedAt: "2026-12-21T09:00:00Z",
-        }),
-      ]),
   });
 
   const needs = await screen.findByRole("region", { name: "Needs you" });
   expect(needs.textContent).toContain("Rowan asks to register Ops");
   expect(needs.textContent).not.toContain("Old");
+  expect(await screen.findByText("1 bots · 2 people")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Review" }));
   expect(did.review).toHaveBeenCalled();
-
-  const bots = await screen.findByRole("region", { name: "Bots" });
-  expect(bots.textContent).toContain("Reviewer");
-  expect(bots.textContent).not.toContain("Elsewhere");
-  expect(screen.queryByRole("button", { name: "New bot" })).toBeNull();
-
-  const recent = await screen.findByRole("region", { name: "Recent" });
-  expect(
-    [...recent.querySelectorAll("li")].map(
-      (one) => one.querySelector(".truncate")?.textContent,
-    ),
-  ).toEqual(["Notes", "Roadmap"]);
-  fireEvent.click(screen.getByRole("button", { name: /^Roadmap/ }));
-  expect(did.openNode).toHaveBeenCalledWith("n-Roadmap");
+  expect(did.nothing).not.toHaveBeenCalled();
 });

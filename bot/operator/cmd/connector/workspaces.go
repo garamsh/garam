@@ -95,10 +95,11 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.podEgress, "pod-workspace-egress", "",
 		"Comma-separated egress rules of every Pod workspace, each <cidr>/<protocol>/<port>[-<port>].")
 	fs.StringVar(&o.sandboxNamespace, "agent-sandbox-namespace", "",
-		"The one namespace every workspace of the agent-sandbox place lives in, as a Sandbox on mvmd's RuntimeClass, "+
-			"apart from --workspace-namespace and never a watched one. Empty, the place is off.")
-	fs.StringVar(&o.sandboxRuntimeClass, "agent-sandbox-runtime-class", sandboxworkspace.DefaultRuntimeClass,
-		"The RuntimeClass every Sandbox's Pod names.")
+		"The one namespace every workspace of the agent-sandbox place lives in, as a Sandbox on "+
+			"--agent-sandbox-runtime-class, apart from --workspace-namespace and never a watched one. Empty, the place is off.")
+	fs.StringVar(&o.sandboxRuntimeClass, "agent-sandbox-runtime-class", "",
+		"The RuntimeClass every Sandbox's Pod names. Required where --agent-sandbox-namespace is set: "+
+			"garam names none.")
 	fs.DurationVar(&o.sandboxStopGrace, "agent-sandbox-stop-grace", 30*time.Second,
 		"The termination grace of a Sandbox's Pod, which a stop ends it with.")
 	fs.StringVar(&o.sandboxEgressLLMURL, "agent-sandbox-egress-llm-url", "",

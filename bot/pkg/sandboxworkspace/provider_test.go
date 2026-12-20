@@ -69,7 +69,7 @@ func TestCreate_TheSandboxAsksForWhatTheSpecSays(t *testing.T) {
 	assert.Equal(t, map[string]string{"bot.garam.sh/owner": "u1", labelWorkspace: "ws"}, sandbox.GetLabels())
 	pod := podSpecOf(t, sandbox)
 	require.NotNil(t, pod.RuntimeClassName)
-	assert.Equal(t, DefaultRuntimeClass, *pod.RuntimeClassName, "a place that names no class runs mvmd-light")
+	assert.Equal(t, testRuntimeClass, *pod.RuntimeClassName)
 	require.Len(t, pod.Containers, 1)
 	c := pod.Containers[0]
 	assert.Equal(t, testImage, c.Image)
@@ -93,7 +93,7 @@ func TestCreate_AWorkspaceWithoutADataClaimHasNoClaimTemplateAndNoDataMount(t *t
 	sandboxOf := func(t *testing.T, volume DataVolume) *unstructured.Unstructured {
 		t.Helper()
 		f := newFakeCluster(t)
-		p := newProvider(Config{Namespace: testNamespace, HelperImage: testHelper, DataVolume: volume}, f.dynamic, f)
+		p := newProvider(Config{Namespace: testNamespace, HelperImage: testHelper, RuntimeClass: testRuntimeClass, DataVolume: volume}, f.dynamic, f)
 		_, _, err := p.Create(t.Context(), "ws", testSpec())
 		require.NoError(t, err)
 
@@ -165,11 +165,11 @@ func TestCreate_PinsThePodToTheNodesThePlaceNames(t *testing.T) {
 
 func TestCreate_NamesThePlacesRuntimeClass(t *testing.T) {
 	f := newFakeCluster(t)
-	p := newProvider(Config{Namespace: testNamespace, HelperImage: testHelper, RuntimeClass: "mvmd-computer"}, f.dynamic, f)
+	p := newProvider(Config{Namespace: testNamespace, HelperImage: testHelper, RuntimeClass: "other-class"}, f.dynamic, f)
 
 	_, _, err := p.Create(t.Context(), "ws", testSpec())
 	require.NoError(t, err)
-	assert.Equal(t, "mvmd-computer", *podSpecOf(t, f.sandbox(t, "ws")).RuntimeClassName)
+	assert.Equal(t, "other-class", *podSpecOf(t, f.sandbox(t, "ws")).RuntimeClassName)
 }
 
 func TestCreate_RefusesWhatTheProviderDoesNotServe(t *testing.T) {
@@ -426,6 +426,8 @@ func TestNew_RefusesAConfigWithoutWhatItNeeds(t *testing.T) {
 	assert.Error(t, err, "no rest config")
 	_, err = New(Config{Namespace: testNamespace, HelperImage: "helper:latest"})
 	assert.Error(t, err, "a helper by tag")
-	_, err = New(Config{Rest: &rest.Config{}, Namespace: testNamespace, HelperImage: testHelper, DataVolume: "pvc"})
+	_, err = New(Config{Rest: &rest.Config{}, Namespace: testNamespace, HelperImage: testHelper, RuntimeClass: testRuntimeClass, DataVolume: "pvc"})
 	assert.ErrorContains(t, err, "data volume")
+	_, err = New(Config{Rest: &rest.Config{}, Namespace: testNamespace, HelperImage: testHelper})
+	assert.ErrorContains(t, err, "RuntimeClass is required", "garam names no RuntimeClass of its own")
 }

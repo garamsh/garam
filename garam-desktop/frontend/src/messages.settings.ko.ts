@@ -13,7 +13,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
     "키링이 잠겨 있습니다. PC가 요청하면 잠금을 해제한 뒤 다시 시도해 주세요.",
   "secrets.refused": "키링이 거부했습니다: {detail}",
   "secrets.gatewayRefused":
-    "키링에는 보관했지만 mvmd 출구 게이트웨이가 변경을 받지 않았습니다: {detail}. garam이 다음에 시작할 때 다시 시도합니다.",
+    "키링에는 보관했지만 출구 게이트웨이가 변경을 받지 않았습니다: {detail}. garam이 다음에 시작할 때 다시 시도합니다.",
   "secrets.sites": "허용된 사이트",
   "secrets.addFailed": "비밀 값을 추가하지 못했습니다: {reason}",
   "secrets.name": "이름",
@@ -44,7 +44,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.editOptions": "모델·한도 편집",
   "secrets.optionsFailed": "모델과 한도를 바꾸지 못했습니다: {reason}",
   "secrets.limitsNote":
-    "이 한도는 내 봇에 직접 거는 것이며 요금제와는 관계가 없습니다. mvmd 위의 봇에는 LLM 게이트웨이가 적용하고, 일반 모드에서는 적용되지 않습니다.",
+    "이 한도는 내 봇에 직접 거는 것이며 요금제와는 관계가 없습니다. 클러스터 위의 봇에는 LLM 게이트웨이가 적용하고, 일반 모드에서는 적용되지 않습니다.",
   "secrets.usage": "{bot}의 모델 사용량",
   "secrets.usageLine":
     "요청 {requests}개, 입력 토큰 {input}개, 출력 토큰 {output}개, 거절 {refused}개 ({since}부터)",
@@ -53,7 +53,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.limitName.requests": "분당 요청",
   "secrets.limitName.tokens": "하루 토큰",
   "secrets.usageNote":
-    "모델 사용량은 mvmd의 LLM 게이트웨이가 알려 준 그대로이며 참고용입니다. 요금제 한도에는 세지 않습니다.",
+    "모델 사용량은 LLM 게이트웨이가 알려 준 그대로이며 참고용입니다. 요금제 한도에는 세지 않습니다.",
   "secrets.modelKeyNote":
     "Antigravity는 Google 로그인만으로 로그인하고 모델 API를 가리킬 수 없으므로 {bots}에게 모델 키를 줄 수 없습니다.",
   "secrets.place": "값이 있는 곳",
@@ -86,7 +86,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "orgKeys.of": "{org}의 키",
   "orgKeys.on": "{cluster}의 {provider}",
   "orgKeys.none":
-    "아직 키가 없습니다. 클러스터 관리자가 mvmd EgressRoute와 그것이 가리키는 Secret으로 클러스터에 키를 등록합니다.",
+    "아직 키가 없습니다. 클러스터 관리자가 EgressRoute와 그것이 가리키는 Secret으로 클러스터에 키를 등록합니다.",
   "orgKeys.KeyMissing": "클러스터에 이 키가 없습니다",
   "orgKeys.Rejected": "클러스터가 이 경로를 거부했습니다",
   "orgKeys.Unknown": "클러스터가 아직 쓸 수 있는지 알리지 않았습니다",

@@ -34,15 +34,10 @@ func TestHostSandboxOf_RefusesDeveloperModeWithNoSandboxToRunItsWorkspaces(t *te
 	_, _, err := hostSandboxOf(cfg)
 	assert.ErrorContains(t, err, "--no-host-sandbox turns off")
 
-	cfg = sandboxed(v1alpha1.PlaceMvmdHost, anAdapter(t))
-	cfg.sandbox.developerMode = true
-	_, _, err = hostSandboxOf(cfg)
-	assert.ErrorContains(t, err, "a pc's alone")
 }
 
-func TestHostSandboxOf_LinksNoneAtAMvmdHostOrWhereItIsTurnedOff(t *testing.T) {
+func TestHostSandboxOf_LinksNoneWhereItIsTurnedOff(t *testing.T) {
 	for name, cfg := range map[string]daemonConfig{
-		"a mvmd host": sandboxed(v1alpha1.PlaceMvmdHost, anAdapter(t)),
 		"turned off": func() daemonConfig {
 			cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
 			cfg.sandbox.off = true

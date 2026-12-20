@@ -186,6 +186,10 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 			*o = withSandboxes(*o)
 			o.sandboxEgressLLMURL = ""
 		}},
+		{"agent-sandbox without its RuntimeClass", func(o *workspaceOptions) {
+			*o = withSandboxes(*o)
+			o.sandboxRuntimeClass = ""
+		}},
 		{"agent-sandbox without its tool proxy", func(o *workspaceOptions) {
 			*o = withSandboxes(*o)
 			o.sandboxToolProxyURL = ""
@@ -242,7 +246,7 @@ const (
 
 // withSandboxes is o with the agent-sandbox place on, in a namespace of its own.
 func withSandboxes(o workspaceOptions) workspaceOptions {
-	o.sandboxNamespace = "garam-sandboxes"
+	o.sandboxNamespace, o.sandboxRuntimeClass = "garam-sandboxes", "test-runtime-class"
 	o.sandboxEgressLLMURL, o.sandboxToolProxyURL = sandboxGatewayURL, sandboxToolsURL
 	return o
 }

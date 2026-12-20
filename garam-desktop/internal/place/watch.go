@@ -432,7 +432,7 @@ func keyOf(e v1alpha1.Entry) (string, bool) {
 // rather than as a value it does (VER-5).
 func normalise(p v1alpha1.Place) v1alpha1.Place {
 	switch p.Kind {
-	case v1alpha1.PlacePC, v1alpha1.PlaceMvmdHost:
+	case v1alpha1.PlacePC:
 	default:
 		p.Kind = unknown
 	}

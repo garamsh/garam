@@ -194,8 +194,9 @@ workspaces:
   # or workspaces.namespace. helm uninstall deletes it, and every Sandbox in it.
   agentSandbox:
     namespace: ""
-    # runtimeClass is the RuntimeClass every Sandbox's Pod names.
-    runtimeClass: mvmd-light
+    # runtimeClass is the RuntimeClass every Sandbox's Pod names, required where namespace is set. garam
+    # names none: it is the cluster's, the one its sandbox executor publishes.
+    runtimeClass: ""
     # stopGrace is the termination grace of a Sandbox's Pod, which a stop ends it with.
     stopGrace: 30s
     # egressLLMURL is the LLM listener of the egress gateway its workspaces reach their model at, and

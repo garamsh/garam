@@ -6173,6 +6173,7 @@ paths:
   /v1/orgs/{org}/cowork/nodes:
     get:
       operationId: listCoworkNodes
+      deprecated: true
       tags: [cowork]
       security:
         - sessionCookie: []
@@ -6180,6 +6181,7 @@ paths:
         - registeredBotCredential: []
       summary: List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
       description: >-
+        Deprecated: `listCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363).
         The nodes in the drawer at `parent`, the top where absent, by name and
         without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and
         `.memory`; nothing under `.memory` is listed here, since a bot's memory
@@ -6214,6 +6216,7 @@ paths:
           $ref: '#/components/responses/Error'
     post:
       operationId: createCoworkNode
+      deprecated: true
       tags: [cowork]
       security:
         - sessionCookie: []
@@ -6221,6 +6224,7 @@ paths:
         - registeredBotCredential: []
       summary: Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
       description: >-
+        Deprecated: `createCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363).
         The caller is its author. A node without a type takes its drawer's
         default type, and without a body its drawer's template where the types
         match. Its properties are the drawer's fields; a new drawer says what
@@ -6259,6 +6263,7 @@ paths:
   /v1/orgs/{org}/cowork/nodes/{node}:
     get:
       operationId: getCoworkNode
+      deprecated: true
       tags: [cowork]
       security:
         - sessionCookie: []
@@ -6266,6 +6271,7 @@ paths:
         - registeredBotCredential: []
       summary: Read a node of the organization's Cowork. Requires `iam:document.read`.
       description: >-
+        Deprecated: `getCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363).
         The node with its body. A node of another organization, or under
         `.memory`, is answered as one that does not exist (ADR-0287).
       parameters:
@@ -6288,6 +6294,7 @@ paths:
           $ref: '#/components/responses/Error'
     patch:
       operationId: changeCoworkNode
+      deprecated: true
       tags: [cowork]
       security:
         - sessionCookie: []
@@ -6295,6 +6302,7 @@ paths:
         - registeredBotCredential: []
       summary: Change a node's body, properties or drawer. Requires `iam:document.write`.
       description: >-
+        Deprecated: `changeCoworkPage`, `setCoworkPageProperties` and `changeCoworkPageSheet` replace it, and it goes when the node shapes do (ADR-0363).
         Each field that is present is changed, and every change is a version. A
         body written over `version` is merged into what others wrote since:
         where they changed the same place the answer is 409. Properties are
@@ -6334,9 +6342,11 @@ paths:
           $ref: '#/components/responses/Error'
     delete:
       operationId: trashCoworkNode
+      deprecated: true
       tags: [cowork]
       summary: Move a node and what it holds to the trash. Requires `iam:document.write`.
       description: >-
+        Deprecated: `trashCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363).
         The node goes into `.trash` with what it holds, under its own name or
         its name with the lowest free ` (n)`, and remembers the drawer it was
         in. The reserved drawers are not trashed (ADR-0287).
@@ -6395,6 +6405,7 @@ paths:
   /v1/orgs/{org}/cowork/nodes/{node}/live/updates:
     post:
       operationId: pushCoworkLive
+      deprecated: true
       tags: [cowork]
       security:
         - sessionCookie: []
@@ -6402,6 +6413,7 @@ paths:
         - registeredBotCredential: []
       summary: Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
       description: >-
+        Deprecated: `pushCoworkPageLive` replaces it, and it goes when the node shapes do (ADR-0363).
         Merges one Yjs update into the node's state, so edits made at the
         same place at once are both kept, and makes the resulting text the
         node's body as a version of the editor's. It answers the node and
@@ -6533,9 +6545,11 @@ paths:
   /v1/orgs/{org}/cowork/nodes/{node}/move:
     post:
       operationId: moveCoworkNode
+      deprecated: true
       tags: [cowork]
       summary: Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
       description: >-
+        Deprecated: `moveCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363).
         The node and what it holds go to `name` in the drawer at `parent`; the
         node keeps its name where `name` is absent. A drawer does not move into
         itself, drawers stay at most three deep, and the node keeps the
@@ -6572,9 +6586,11 @@ paths:
   /v1/orgs/{org}/cowork/nodes/{node}/restore:
     post:
       operationId: restoreCoworkNode
+      deprecated: true
       tags: [cowork]
       summary: Bring a node back from the trash. Requires `iam:document.write`.
       description: >-
+        Deprecated: `restoreCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363).
         A node that was moved to `.trash` goes back with what it holds to the
         drawer it was in, or to the top where that drawer is gone or would be
         too deep, under its name or the lowest free ` (n)` (ADR-0287).
@@ -6626,9 +6642,11 @@ paths:
   /v1/orgs/{org}/cowork/nodes/{node}/versions:
     get:
       operationId: listCoworkNodeVersions
+      deprecated: true
       tags: [cowork]
       summary: List a node's versions. Requires `iam:document.read`.
       description: >-
+        Deprecated: `listCoworkPageVersions` replaces it, and it goes when the node shapes do (ADR-0363).
         Every version of the node, the latest first, without their bodies: what
         kind of change made it, where the node stood, who made it and when
         (ADR-0287).
@@ -6653,9 +6671,12 @@ paths:
   /v1/orgs/{org}/cowork/nodes/{node}/versions/{version}:
     get:
       operationId: getCoworkNodeVersion
+      deprecated: true
       tags: [cowork]
       summary: Read one version of a node. Requires `iam:document.read`.
-      description: The version with its body, properties and drawer (ADR-0287).
+      description: >-
+        Deprecated: `getCoworkPageVersion` replaces it, and it goes when the node shapes do (ADR-0363).
+        The version with its body, properties and drawer (ADR-0287).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkNode'
@@ -6709,9 +6730,11 @@ paths:
           $ref: '#/components/responses/Error'
     put:
       operationId: putCoworkFile
+      deprecated: true
       tags: [cowork]
       summary: Keep a file in a file node. Requires `iam:document.write`.
       description: >-
+        Deprecated: `putCoworkPageFile` replaces it, and it goes when the node shapes do (ADR-0363).
         The body is the file's bytes, at most 8 MiB (413 above it); it replaces
         the file the node held and is a version. Its media type is read from
         the node's name (ADR-0287).
@@ -6747,6 +6770,7 @@ paths:
   /v1/orgs/{org}/cowork/search:
     get:
       operationId: searchCowork
+      deprecated: true
       tags: [cowork]
       security:
         - sessionCookie: []
@@ -6754,6 +6778,7 @@ paths:
         - registeredBotCredential: []
       summary: Search the organization's Cowork. Requires `iam:document.read`.
       description: >-
+        Deprecated: `searchCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363).
         The nodes whose name or body holds `q`, the latest change first, at most
         50, without their bodies. `under` scopes it to a drawer or a subtree;
         the whole space where absent. `.memory` is never searched, and
@@ -6815,6 +6840,7 @@ paths:
   /v1/orgs/{org}/cowork/nodes/{node}/backlinks:
     get:
       operationId: listCoworkBacklinks
+      deprecated: true
       tags: [cowork]
       security:
         - sessionCookie: []
@@ -6822,6 +6848,7 @@ paths:
         - registeredBotCredential: []
       summary: The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
       description: >-
+        Deprecated: `listCoworkPageBacklinks` replaces it, and it goes when the node shapes do (ADR-0363).
         The nodes outside `.trash` and `.memory` whose body links the node as
         `[name](node:<id>)`, by path and without their bodies, at most 200,
         read by the index of the IDs a body links (ADR-0295, ADR-0298).
@@ -6846,6 +6873,7 @@ paths:
   /v1/orgs/{org}/cowork/memory/{bot}:
     get:
       operationId: listCoworkMemory
+      deprecated: true
       tags: [cowork]
       security:
         - sessionCookie: []
@@ -6853,6 +6881,7 @@ paths:
         - registeredBotCredential: []
       summary: List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
       description: >-
+        Deprecated: `listCoworkMemoryPages` replaces it, and it goes when the node shapes do (ADR-0363).
         The nodes in the drawer at `parent` of the bot's own drawer in
         `.memory`, by name and without their bodies; with `q`, the nodes under
         it whose name or body holds `q`, the latest change first, at most 50.
@@ -6894,6 +6923,7 @@ paths:
           $ref: '#/components/responses/Error'
     post:
       operationId: rememberCowork
+      deprecated: true
       tags: [cowork]
       security:
         - sessionCookie: []
@@ -6901,6 +6931,7 @@ paths:
         - registeredBotCredential: []
       summary: Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
       description: >-
+        Deprecated: `rememberCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363).
         The bot is its author, and `parent` is a path in the bot's own drawer
         in `.memory`, the drawer itself where absent. The node follows the rules
         of every node, counts against the organization's Cowork limit and wakes
@@ -6938,6 +6969,7 @@ paths:
   /v1/orgs/{org}/cowork/memory/{bot}/{node}:
     get:
       operationId: getCoworkMemory
+      deprecated: true
       tags: [cowork]
       security:
         - sessionCookie: []
@@ -6945,6 +6977,7 @@ paths:
         - registeredBotCredential: []
       summary: Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
       description: >-
+        Deprecated: `getCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363).
         The node with its body. A node outside the bot's own drawer is
         answered as one that does not exist (ADR-0295).
       parameters:
@@ -6968,6 +7001,7 @@ paths:
           $ref: '#/components/responses/Error'
     patch:
       operationId: changeCoworkMemory
+      deprecated: true
       tags: [cowork]
       security:
         - sessionCookie: []
@@ -6975,6 +7009,7 @@ paths:
         - registeredBotCredential: []
       summary: Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
       description: >-
+        Deprecated: `changeCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363).
         As `changeCoworkNode`, inside the bot's own drawer; the drawer itself
         is not changed (ADR-0295).
       parameters:
@@ -7038,6 +7073,7 @@ paths:
   /v1/orgs/{org}/cowork/tree:
     get:
       operationId: getCoworkTree
+      deprecated: true
       tags: [cowork]
       security:
         - sessionCookie: []
@@ -7045,6 +7081,7 @@ paths:
         - registeredBotCredential: []
       summary: Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
       description: >-
+        Deprecated: `getCoworkPageTree` replaces it, and it goes when the node shapes do (ADR-0363).
         The nodes by path, the trash and the memory drawers included and what
         they hold left out, at most 2000 (ADR-0288).
       parameters:
@@ -7065,9 +7102,11 @@ paths:
   /v1/orgs/{org}/cowork/pins:
     get:
       operationId: listCoworkPins
+      deprecated: true
       tags: [cowork]
       summary: The organization's pinned nodes. Requires `iam:document.read`.
       description: >-
+        Deprecated: `listPinnedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363).
         The pinned nodes outside the trash, without bodies, first pinned first
         (ADR-0288).
       parameters:
@@ -7269,9 +7308,11 @@ paths:
   /v1/orgs/{org}/cowork/nodes/{node}/room/meetings:
     post:
       operationId: startCoworkMeeting
+      deprecated: true
       tags: [cowork]
       summary: Start a meeting in a chat room. Requires `iam:document.write`.
       description: >-
+        Deprecated: `startCoworkPageMeeting` replaces it, and it goes when the node shapes do (ADR-0363).
         Makes the meeting page, a page node whose body is the notes, in the
         room's drawer or the one `parent` names, and starts the meeting. A
         note taker is a member or bot of the organization asked to take
@@ -7339,9 +7380,11 @@ paths:
   /v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos:
     post:
       operationId: addCoworkMeetingTodo
+      deprecated: true
       tags: [cowork]
       summary: Add an action item of a meeting. Requires `iam:document.write`.
       description: >-
+        Deprecated: `addCoworkPageActionItem` replaces it, and it goes when the node shapes do (ADR-0363).
         Makes a to-do node in the meeting page's drawer or the one `parent`
         names, and adds the line `- [ ] [[path]]` linking it at the end of
         the meeting's notes, as a version of the page (ADR-0293).
@@ -7449,9 +7492,11 @@ paths:
   /v1/orgs/{org}/cowork/my-schedule:
     get:
       operationId: listMyCoworkSchedule
+      deprecated: true
       tags: [cowork]
       summary: The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
       description: >-
+        Deprecated: `listMyScheduledCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363).
         The schedule nodes of the whole Cowork, outside the trash and the bots'
         memory, that the caller attends, or made naming no attendee, and that
         are not over yet, the earliest start first, at most 50, without their
@@ -7474,9 +7519,11 @@ paths:
   /v1/orgs/{org}/cowork/my-todos:
     get:
       operationId: listMyCoworkTodos
+      deprecated: true
       tags: [cowork]
       summary: The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
       description: >-
+        Deprecated: `listMyAssignedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363).
         The to-do nodes of the whole Cowork, outside the trash and the bots'
         memory, that are not done and are assigned to the caller or that the
         caller is accountable for, the earliest due first and the undated
@@ -7499,9 +7546,11 @@ paths:
   /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs:
     post:
       operationId: recordCoworkTodoRun
+      deprecated: true
       tags: [cowork]
       summary: Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
       description: >-
+        Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363).
         Appends the run to the to-do's runs as a version of kind `run`, the
         bot its editor; a to-do keeps its last 50 runs. Only the bot the
         to-do is assigned to records one, and a to-do in the trash takes
@@ -7816,6 +7865,1086 @@ paths:
               schema:
                 $ref: '#/components/schemas/CoworkPublishedPage'
         '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages:
+    get:
+      operationId: listCoworkPages
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: List the children of a page of the organization's Cowork, or its trash. Requires `iam:document.read`.
+      description: >-
+        The children of the page `parent` names, the top pages where absent,
+        in their order and without their bodies, 200 to a page. A page in the
+        trash is not listed under its parent; with `trashed`, the pages in the
+        trash whose parent is not are listed instead, the latest trashed
+        first. Only what the caller may read is listed, and nothing of the
+        bots' memory (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: parent
+          in: query
+          required: false
+          description: The ID of the page whose children are listed.
+          schema:
+            type: string
+            maxLength: 64
+        - name: trashed
+          in: query
+          required: false
+          description: List the trash rather than a page's children.
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createCoworkPage
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
+      description: >-
+        The caller is its author. It goes under `parent`, the top where absent,
+        after the sibling `after` names, first where absent. A page without a
+        body starts with its parent's template. Its values follow the
+        properties its parent's sheet defines beside the built-in ones, each
+        checked by its kind (400 `cowork.property`); its own sheet starts
+        with no properties and a table, a board and a calendar. A page holds
+        at most 5,000 children (409 `cowork.page_full`), nothing is made in
+        the bots' memory here, and the organization's Cowork holds at most
+        1 GiB (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkPageDraft'
+      responses:
+        '201':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}:
+    get:
+      operationId: getCoworkPage
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Read a page of the organization's Cowork. Requires `iam:document.read`.
+      description: >-
+        The page with its body, its values and its sheet. A page of another
+        organization, or of the bots' memory, is answered as one that does
+        not exist (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: changeCoworkPage
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Change a page's title or body. Requires `iam:document.write`.
+      description: >-
+        Each field that is present is changed over `version`, and the change
+        is a version. A body is merged into what others wrote since: where
+        they changed the same place the answer is 409. A title written over
+        a version that is not the latest is 409. A page's values are set by
+        `setCoworkPageProperties` and its sheet by `changeCoworkPageSheet`. A
+        change that changes nothing is 400, and a page in the trash is
+        restored before it is changed (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkPageChange'
+      responses:
+        '200':
+          description: The page as it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: trashCoworkPage
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Put a page and its children in the trash. Requires `iam:document.write`.
+      description: >-
+        Marks the page trashed, keeping its parent and its place, so who may
+        read it does not change; its children go with it. It leaves its
+        parent's lists and views, and `purgeCoworkNode` deletes it for good
+        (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '200':
+          description: The page in the trash.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/restore:
+    post:
+      operationId: restoreCoworkPage
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Bring a page back from the trash. Requires `iam:document.write`.
+      description: >-
+        Clears the page's trashed mark, so it returns with its children under
+        the parent it kept, at its place. A page whose parent is still in the
+        trash is refused with 400 `cowork.parent_trashed` (ADR-0356,
+        ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/move:
+    post:
+      operationId: moveCoworkPage
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
+      description: >-
+        The page and its children go under `parent`, the top where absent,
+        after the sibling `after` names, first where absent. Depth has no
+        limit; a move into the page itself or one of its descendants is
+        refused with 400 `cowork.into_itself`, and into a page holding 5,000
+        children with 409 `cowork.page_full`. The page keeps its built-in
+        values and those whose property its new parent defines; the version
+        before the move keeps the rest (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkPageMove'
+      responses:
+        '200':
+          description: The page where it stands now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/properties:
+    patch:
+      operationId: setCoworkPageProperties
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Set or clear some of a page's values. Requires `iam:document.write`.
+      description: >-
+        Sets each value the write names and clears each it names as null,
+        over the page's latest version and leaving the rest as they are; a
+        value is replaced whole, so no version is named. Each names a
+        built-in property or one the page's parent defines and holds what
+        its kind holds (400 `cowork.property`). An editor's writes within a
+        minute make one version (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkPropertyPatch'
+      responses:
+        '200':
+          description: The page as it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/sheet:
+    put:
+      operationId: changeCoworkPageSheet
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Replace the sheet a page's children follow. Requires `iam:document.write`.
+      description: >-
+        Replaces the page's sheet whole, written over `version` (409 where it
+        is not the latest): the properties its children have beside the
+        built-in ones, its views and its template. A property keeps its ID
+        and its kind, so a rename rewrites no child and a change of kind is
+        refused with 400 `cowork.kind_changed`; a new property without an ID
+        is given one. A child's value for a property that is gone, or for a
+        select option that is gone, is no longer read. A sheet that does not
+        hold is refused with 400 `cowork.sheet`, and a view that does not fit
+        it with 400 `cowork.view` (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkSheetChange'
+      responses:
+        '200':
+          description: The page as it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/views/{view}/query:
+    post:
+      operationId: queryCoworkView
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Read a view of a page's children, filtered and sorted. Requires `iam:document.read`.
+      description: >-
+        The children of the page outside the trash that the caller may read,
+        filtered and sorted by the server: by the view's filter and sort, or
+        by the ones the query gives in their place, then by their order among
+        their siblings and their ID. A board answers its rows column after
+        column, in the order of its status or select property, with the size
+        of each column; a calendar answers the rows its date property places
+        between `from` and `to`. A day is read in `timeZone`, and a person
+        condition may name `me`, the caller. At most 200 rows are answered
+        at a time, without their bodies, and `pageToken` reads on after the
+        last row answered even where it has since changed. A condition or a
+        sort its kind does not allow is refused with 400 `cowork.filter` or
+        `cowork.sort`, and a token no page of this query answered with 400
+        `cowork.cursor` (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+        - $ref: '#/components/parameters/coworkView'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkViewQuery'
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkViewAnswer'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/versions:
+    get:
+      operationId: listCoworkPageVersions
+      tags: [cowork]
+      summary: List a page's versions. Requires `iam:document.read`.
+      description: >-
+        Every version of the page, the latest first, without their bodies:
+        what kind of change made it, the parent it stood under, who made it
+        and when (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '200':
+          description: The versions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageVersionList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/versions/{version}:
+    get:
+      operationId: getCoworkPageVersion
+      tags: [cowork]
+      summary: Read one version of a page. Requires `iam:document.read`.
+      description: >-
+        The version with its title, body, values and sheet (ADR-0356,
+        ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageVersion'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/live/updates:
+    post:
+      operationId: pushCoworkPageLive
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+      description: >-
+        As `pushCoworkLive`, answering the page rather than the node: the
+        update is merged into the page's state, the resulting text becomes
+        its body as a version of the editor's, and every editor reading the
+        stream is sent it with the revision it was kept at. An update Yjs
+        cannot read, or one that builds on edits the page does not hold, is
+        refused with 400 `cowork.live_update`, and a page whose kind is not
+        `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkLiveUpdate'
+      responses:
+        '200':
+          description: The page and the revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageLivePush'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/file:
+    put:
+      operationId: putCoworkPageFile
+      tags: [cowork]
+      summary: Keep a file in a page of kind file. Requires `iam:document.write`.
+      description: >-
+        The body is the file's bytes, at most 8 MiB (413 above it); it
+        replaces the file the page held and is a version. Its media type is
+        read from the page's title. A page of another kind is refused with
+        400 `cowork.not_file` (ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/backlinks:
+    get:
+      operationId: listCoworkPageBacklinks
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: The pages that link a page of the organization's Cowork. Requires `iam:document.read`.
+      description: >-
+        The pages outside the trash and the bots' memory, that the caller
+        may read, whose body links the page as `[title](node:<id>)` or one of
+        its views as `[title](view:<id>/<view>)`, without their bodies, at
+        most 200 (ADR-0298, ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/room/meetings:
+    post:
+      operationId: startCoworkPageMeeting
+      tags: [cowork]
+      summary: Start a meeting in a chat room page. Requires `iam:document.write`.
+      description: >-
+        As `startCoworkMeeting`, with the meeting page made under the page
+        `parent` names, the room page itself where absent: its `when` starts
+        now, its `room` is the room page and its attendees are the caller
+        and the note taker. A room holds one meeting at a time (ADR-0293,
+        ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkPageMeetingDraft'
+      responses:
+        '201':
+          description: The meeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkMeeting'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items:
+    post:
+      operationId: addCoworkPageActionItem
+      tags: [cowork]
+      summary: Add an action item of a meeting as a page. Requires `iam:document.write`.
+      description: >-
+        Makes a page under the meeting page, or under the page `parent`
+        names, with the values the item gives, and adds the line
+        `- [ ] [title](node:<id>)` linking it at the end of the meeting's
+        notes, as a version of the meeting page (ADR-0293, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+        - $ref: '#/components/parameters/coworkMeeting'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkPageActionItem'
+      responses:
+        '201':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/page-search:
+    get:
+      operationId: searchCoworkPages
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Search the pages of the organization's Cowork. Requires `iam:document.read`.
+      description: >-
+        The pages the caller may read whose title starts with a word of `q`
+        or whose body holds it, the latest change first, at most 50, without
+        their bodies. `under` keeps the descendants of one page; the whole
+        Cowork where absent. The bots' memory is never searched, and the
+        trash only when `under` is a page in it (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - name: under
+          in: query
+          required: false
+          description: The ID of the page whose descendants are searched.
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/page-tree:
+    get:
+      operationId: getCoworkPageTree
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: The pages of the organization's Cowork as a tree, without bodies. Requires `iam:document.read`.
+      description: >-
+        The pages outside the trash and the bots' memory that the caller may
+        read, each with its parent and its place among its siblings, at most
+        2,000, a parent before its children; a page past that bound is read
+        with `listCoworkPages` (ADR-0288, ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pinned-pages:
+    get:
+      operationId: listPinnedCoworkPages
+      tags: [cowork]
+      summary: The organization's pinned pages. Requires `iam:document.read`.
+      description: >-
+        The pinned pages outside the trash that the caller may read, without
+        bodies, first pinned first (ADR-0288, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/agenda/assigned:
+    get:
+      operationId: listMyAssignedCoworkPages
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: The pages of the organization's Cowork the caller is to do. Requires `iam:document.read`.
+      description: >-
+        The pages of the whole Cowork, outside the trash and the bots' memory,
+        whose `assignee` or `accountable` is the caller and whose `status` is
+        not `done`, filtered and ordered by the server: the earliest `due`
+        first, the undated last, then the latest change. At most 200 at a
+        time, without their bodies, each with the ways it names the caller
+        (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkAgenda'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/agenda/scheduled:
+    get:
+      operationId: listMyScheduledCoworkPages
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: The pages of the organization's Cowork the caller is to attend, by time. Requires `iam:document.read`.
+      description: >-
+        The pages of the whole Cowork, outside the trash and the bots' memory,
+        whose `when` meets the span from `from` to `to` and whose
+        `attendees` or `assignee` name the caller, filtered and ordered by
+        the server: the earliest start first. At most 200 at a time, without
+        their bodies, each with the ways it names the caller. A span longer
+        than 92 days is refused with 400 (ADR-0356, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          description: Not before `from`.
+          schema:
+            type: string
+            format: date-time
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkAgenda'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/memory-pages/{bot}:
+    get:
+      operationId: listCoworkMemoryPages
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
+      description: >-
+        The children of the page `parent` names in the bot's own memory page,
+        of the bot's page itself where absent, in their order and without
+        their bodies; with `q`, the pages under it whose title or body holds
+        `q`, the latest change first, at most 50. The bot's page is made the
+        first time it is reached. Anyone but the bot and its owner finds
+        nothing: 404 (ADR-0295, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - name: parent
+          in: query
+          required: false
+          description: The ID of a page in the bot's memory.
+          schema:
+            type: string
+            maxLength: 64
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: rememberCoworkPage
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Make a page in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+      description: >-
+        The bot is its author, and `parent` is a page in the bot's own memory
+        page, that page itself where absent. The page follows the rules of
+        every page, counts against the organization's Cowork limit and wakes
+        nobody (ADR-0295, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkPageDraft'
+      responses:
+        '201':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/memory-pages/{bot}/{page}:
+    get:
+      operationId: getCoworkMemoryPage
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Read a page of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+      description: >-
+        The page with its body. A page outside the bot's own memory page is
+        answered as one that does not exist (ADR-0295, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: changeCoworkMemoryPage
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Change a page of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+      description: >-
+        As `changeCoworkPage`, inside the bot's own memory page; that page
+        itself is not changed (ADR-0295, ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/coworkPage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkPageChange'
+      responses:
+        '200':
+          description: The page as it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs:
+    post:
+      operationId: recordCoworkPageRun
+      tags: [cowork]
+      summary: Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+      description: >-
+        Appends the run to the page's runs as a version of kind `run`, the
+        bot its editor; a page keeps its last 50 runs. Only the bot the
+        page's `assignee` names records one, and a page in the trash takes
+        none. The page's `accountable` stays as it is (ADR-0294, ADR-0336,
+        ADR-0363).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/coworkPage'
+      security:
+        - registeredBotCredential: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkRunReport'
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -9495,6 +10624,24 @@ components:
       schema:
         type: string
         maxLength: 64
+    coworkPage:
+      name: page
+      in: path
+      required: true
+      description: A Cowork page's identifier.
+      x-go-name: CoworkPageID
+      schema:
+        type: string
+        maxLength: 64
+    coworkView:
+      name: view
+      in: path
+      required: true
+      description: The identifier of a view on a page's sheet.
+      x-go-name: CoworkViewID
+      schema:
+        type: string
+        maxLength: 40
     coworkMeeting:
       name: meeting
       in: path
@@ -13928,18 +15075,22 @@ components:
           items:
             $ref: '#/components/schemas/ChatBot'
     CoworkNodeType:
+      deprecated: true
       type: string
       enum: [drawer, page, chat_room, schedule, todo, file, canvas]
       x-enum-varnames: [CoworkDrawerNode, CoworkPageNode, CoworkChatRoomNode, CoworkScheduleNode, CoworkTodoNode, CoworkFileNode, CoworkCanvasNode]
     CoworkFieldKind:
+      deprecated: true
       type: string
       enum: [text, number, date, person, select, checkbox]
       x-enum-varnames: [CoworkFieldText, CoworkFieldNumber, CoworkFieldDate, CoworkFieldPerson, CoworkFieldSelect, CoworkFieldCheckbox]
     CoworkView:
+      deprecated: true
       type: string
       enum: [list, table, board, calendar]
       x-enum-varnames: [CoworkViewList, CoworkViewTable, CoworkViewBoard, CoworkViewCalendar]
     CoworkField:
+      deprecated: true
       type: object
       required: [name, kind]
       properties:
@@ -13958,6 +15109,7 @@ components:
             minLength: 1
             maxLength: 50
     CoworkDrawer:
+      deprecated: true
       type: object
       description: What a drawer says of its children.
       properties:
@@ -13975,6 +15127,7 @@ components:
         view:
           $ref: '#/components/schemas/CoworkView'
     CoworkProperties:
+      deprecated: true
       type: object
       additionalProperties: true
       description: >-
@@ -13991,6 +15144,7 @@ components:
           type: integer
           minimum: 0
     CoworkSchedule:
+      deprecated: true
       type: object
       required: [start, attendees]
       description: >-
@@ -14014,6 +15168,7 @@ components:
           type: string
           description: The ID of the chat room node of the same Cowork it is held in.
     CoworkTodoStatus:
+      deprecated: true
       type: string
       enum: [planned, doing, waiting, done]
       x-enum-varnames: [CoworkTodoPlanned, CoworkTodoDoing, CoworkTodoWaiting, CoworkTodoDone]
@@ -14022,6 +15177,7 @@ components:
       enum: [done, failed]
       x-enum-varnames: [CoworkRunDone, CoworkRunFailed]
     CoworkTodoRun:
+      deprecated: true
       type: object
       required: [bot, at, outcome]
       properties:
@@ -14036,6 +15192,7 @@ components:
         note:
           type: string
     CoworkTodoDraft:
+      deprecated: true
       type: object
       description: >-
         A to-do's own fields as a member writes them, replacing them whole;
@@ -14055,6 +15212,7 @@ components:
           pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
           description: The day it is due, `YYYY-MM-DD`.
     CoworkTodo:
+      deprecated: true
       type: object
       required: [accountable, status, runs]
       description: What a to-do node says of itself, beside its drawer's properties (ADR-0294).
@@ -14078,6 +15236,7 @@ components:
           items:
             $ref: '#/components/schemas/CoworkTodoRun'
     CoworkTodoRunReport:
+      deprecated: true
       type: object
       required: [outcome]
       properties:
@@ -14087,6 +15246,7 @@ components:
           type: string
           maxLength: 1000
     CoworkNode:
+      deprecated: true
       type: object
       required: [id, path, parent, name, type, properties, author, editor, version, size, createdAt, changedAt]
       properties:
@@ -14175,6 +15335,7 @@ components:
           maxLength: 262144
           description: The editor's Yjs state vector, base64.
     CoworkLivePush:
+      deprecated: true
       type: object
       required: [node, revision]
       properties:
@@ -14199,6 +15360,7 @@ components:
           minimum: 1
           description: The revision the update was kept at.
     CoworkNodeList:
+      deprecated: true
       type: object
       required: [nodes]
       properties:
@@ -14210,6 +15372,7 @@ components:
           type: string
           description: Reads the next page; absent at the end.
     CoworkNodeDraft:
+      deprecated: true
       type: object
       required: [name]
       properties:
@@ -14235,6 +15398,7 @@ components:
         todo:
           $ref: '#/components/schemas/CoworkTodoDraft'
     CoworkNodeChange:
+      deprecated: true
       type: object
       properties:
         body:
@@ -14253,6 +15417,7 @@ components:
         todo:
           $ref: '#/components/schemas/CoworkTodoDraft'
     CoworkNodeMove:
+      deprecated: true
       type: object
       properties:
         parent:
@@ -14367,6 +15532,7 @@ components:
           minLength: 1
           maxLength: 32768
     CoworkMeetingDraft:
+      deprecated: true
       type: object
       required: [name]
       properties:
@@ -14390,6 +15556,7 @@ components:
           maxLength: 512
           description: A member or bot of the organization asked to take the notes.
     CoworkActionItem:
+      deprecated: true
       type: object
       required: [name]
       properties:
@@ -14408,6 +15575,7 @@ components:
         properties:
           $ref: '#/components/schemas/CoworkProperties'
     CoworkNodeVersion:
+      deprecated: true
       type: object
       required: [version, kind, path, properties, editor, at]
       properties:
@@ -14437,6 +15605,7 @@ components:
           type: string
           format: date-time
     CoworkNodeVersionList:
+      deprecated: true
       type: object
       required: [versions]
       properties:
@@ -14763,6 +15932,543 @@ components:
         manager:
           type: string
           description: The GRN of a member, a group or a bot of the organization.
+    CoworkPageKind:
+      type: string
+      enum: [page, canvas, file, chat_room]
+      x-enum-varnames: [CoworkPageKindPage, CoworkPageKindCanvas, CoworkPageKindFile, CoworkPageKindChatRoom]
+      description: >-
+        What a page's body is. Any kind holds children, values and a sheet
+        (ADR-0356).
+    CoworkPropertyKind:
+      type: string
+      enum: [status, person, people, date, select, text, number, checkbox, relation]
+      x-enum-varnames: [CoworkPropertyStatus, CoworkPropertyPerson, CoworkPropertyPeople, CoworkPropertyDate, CoworkPropertySelect, CoworkPropertyText, CoworkPropertyNumber, CoworkPropertyCheckbox, CoworkPropertyRelation]
+      description: >-
+        What a property holds. The list grows by ADR; `relation` is the
+        built-in `room` alone and no sheet defines one (ADR-0356, ADR-0363).
+    CoworkStatus:
+      type: string
+      enum: [planned, doing, waiting, done]
+      x-enum-varnames: [CoworkStatusPlanned, CoworkStatusDoing, CoworkStatusWaiting, CoworkStatusDone]
+      description: The value of a status property, in the order it sorts and groups.
+    CoworkOptionColor:
+      type: string
+      enum: [gray, brown, orange, yellow, green, blue, purple, pink, red]
+      x-enum-varnames: [CoworkOptionGray, CoworkOptionBrown, CoworkOptionOrange, CoworkOptionYellow, CoworkOptionGreen, CoworkOptionBlue, CoworkOptionPurple, CoworkOptionPink, CoworkOptionRed]
+    CoworkOption:
+      type: object
+      required: [id, name, color]
+      description: One value a select property takes.
+      properties:
+        id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,40}$'
+          description: Never changes, so a rename rewrites no value.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        color:
+          $ref: '#/components/schemas/CoworkOptionColor'
+    CoworkPropertyDefinition:
+      type: object
+      required: [name, kind]
+      description: >-
+        One property a page's children have beside the built-in ones. The
+        built-in ones are `title`, `status` (status), `assignee` and
+        `accountable` (person), `due` (date, a day), `when` (date),
+        `attendees` (people) and `room` (relation), and no sheet defines
+        them (ADR-0356).
+      properties:
+        id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,40}$'
+          description: >-
+            Never changes, and names no built-in property. A definition a
+            sheet change sends without one is given one.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        kind:
+          $ref: '#/components/schemas/CoworkPropertyKind'
+        options:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: A select's values, in the order it sorts and groups them; only a select has them.
+          items:
+            $ref: '#/components/schemas/CoworkOption'
+        day:
+          type: boolean
+          description: Makes a date a day or a range of days, never a time; only a date has it.
+    CoworkPropertyValues:
+      type: object
+      additionalProperties: true
+      description: >-
+        A page's values by property ID, each of its property's kind: a
+        string for a text, a person's GRN for a person, a list of GRNs for
+        people, a `CoworkStatus` for a status, an option's ID for a select
+        and a page's ID for a relation, a number, a boolean for a checkbox,
+        and a `CoworkDateValue` for a date. A property the page holds no
+        value for is absent (ADR-0363).
+    CoworkDateValue:
+      type: object
+      required: [start]
+      description: >-
+        A date: a day as `YYYY-MM-DD` or a time in RFC 3339, and an end of
+        the same form not before it.
+      properties:
+        start:
+          type: string
+        end:
+          type: string
+    CoworkFilterOperator:
+      type: string
+      enum: [is, is_not, contains, does_not_contain, less_than, less_or_equal, greater_than, greater_or_equal, before, after, on_or_before, on_or_after, is_empty, is_not_empty]
+      x-enum-varnames: [CoworkFilterIs, CoworkFilterIsNot, CoworkFilterContains, CoworkFilterDoesNotContain, CoworkFilterLessThan, CoworkFilterLessOrEqual, CoworkFilterGreaterThan, CoworkFilterGreaterOrEqual, CoworkFilterBefore, CoworkFilterAfter, CoworkFilterOnOrBefore, CoworkFilterOnOrAfter, CoworkFilterIsEmpty, CoworkFilterIsNotEmpty]
+      description: >-
+        How a condition compares. A text takes `is`, `is_not`, `contains`
+        and `does_not_contain`, ignoring case; a number `is`, `is_not` and
+        the four comparisons; a checkbox `is`; a date `is`, `before`,
+        `after`, `on_or_before` and `on_or_after`, by the time it covers in
+        the query's time zone; a person, a status and a select `is` and
+        `is_not`; people `contains` and `does_not_contain`. Every kind but a
+        checkbox takes `is_empty` and `is_not_empty`, which carry no value
+        (ADR-0363).
+    CoworkCondition:
+      type: object
+      required: [property, operator]
+      description: >-
+        One test of a filter. `value` is of the property's kind, one person
+        for people, and `me` stands for whoever queries where a person is
+        named.
+      properties:
+        property:
+          type: string
+          maxLength: 40
+        operator:
+          $ref: '#/components/schemas/CoworkFilterOperator'
+        value: {}
+    CoworkSortDirection:
+      type: string
+      enum: [ascending, descending]
+      x-enum-varnames: [CoworkSortAscending, CoworkSortDescending]
+    CoworkSortKey:
+      type: object
+      required: [property, direction]
+      description: >-
+        One property a sort orders by: a status and a select in their order,
+        the rest by value. A page without a value comes last either way;
+        people and a relation do not order.
+      properties:
+        property:
+          type: string
+          maxLength: 40
+        direction:
+          $ref: '#/components/schemas/CoworkSortDirection'
+    CoworkViewLayout:
+      type: string
+      enum: [table, board, calendar]
+      x-enum-varnames: [CoworkLayoutTable, CoworkLayoutBoard, CoworkLayoutCalendar]
+    CoworkPageView:
+      type: object
+      required: [id, name, layout, filter, sort]
+      description: >-
+        One way a page shows its children. A board groups by a status or
+        select property and a calendar places by a date property; a table
+        does neither (ADR-0356 decision 4).
+      properties:
+        id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,40}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        layout:
+          $ref: '#/components/schemas/CoworkViewLayout'
+        filter:
+          type: array
+          maxItems: 20
+          description: Conditions every child shown passes.
+          items:
+            $ref: '#/components/schemas/CoworkCondition'
+        sort:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/CoworkSortKey'
+        groupBy:
+          type: string
+          maxLength: 40
+        dateBy:
+          type: string
+          maxLength: 40
+        hidden:
+          type: array
+          maxItems: 40
+          description: The properties the view does not show.
+          items:
+            type: string
+            maxLength: 40
+    CoworkSheet:
+      type: object
+      required: [properties, views]
+      description: What a page says of its children (ADR-0356 decision 2).
+      properties:
+        properties:
+          type: array
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/CoworkPropertyDefinition'
+        views:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/CoworkPageView'
+        template:
+          type: string
+          maxLength: 131072
+          description: The body a new child starts with.
+    CoworkRun:
+      type: object
+      required: [bot, at, outcome]
+      description: A registered bot's run on a page assigned to it.
+      properties:
+        bot:
+          type: string
+          description: The GRN of the bot that ran.
+        at:
+          type: string
+          format: date-time
+        outcome:
+          $ref: '#/components/schemas/CoworkRunOutcome'
+        note:
+          type: string
+    CoworkRunReport:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          $ref: '#/components/schemas/CoworkRunOutcome'
+        note:
+          type: string
+          maxLength: 1000
+    CoworkPage:
+      type: object
+      required: [id, position, kind, title, properties, sheet, author, editor, version, size, createdAt, changedAt]
+      description: A page of an organization's Cowork (ADR-0356, ADR-0363).
+      properties:
+        id:
+          type: string
+        parent:
+          type: string
+          description: The ID of the page it is under; absent at the top.
+        position:
+          type: string
+          description: Orders it among its siblings, compared as text.
+        kind:
+          $ref: '#/components/schemas/CoworkPageKind'
+        title:
+          type: string
+          maxLength: 100
+          description: May be empty, and need not be unique among its siblings.
+        reserved:
+          type: string
+          enum: [memory]
+          x-enum-varnames: [CoworkPageReservedMemory]
+          description: Set on the top page garam keeps for the bots' memory.
+        body:
+          type: string
+          description: Its markdown body, or a canvas; absent in a list.
+        properties:
+          $ref: '#/components/schemas/CoworkPropertyValues'
+        sheet:
+          $ref: '#/components/schemas/CoworkSheet'
+        trashedAt:
+          type: string
+          format: date-time
+          description: Set on a page in the trash.
+        file:
+          $ref: '#/components/schemas/CoworkFile'
+        runs:
+          type: array
+          maxItems: 50
+          description: The runs of the bots it was assigned to, the oldest first; absent where none ran.
+          items:
+            $ref: '#/components/schemas/CoworkRun'
+        author:
+          type: string
+          description: The GRN of whoever made it.
+        editor:
+          type: string
+          description: The GRN of whoever last changed it.
+        version:
+          type: integer
+          minimum: 1
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The bytes it keeps, its file included, its versions not.
+        createdAt:
+          type: string
+          format: date-time
+        changedAt:
+          type: string
+          format: date-time
+    CoworkPageList:
+      type: object
+      required: [pages]
+      properties:
+        pages:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkPage'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    CoworkPageDraft:
+      type: object
+      description: A new page; every field may be left out.
+      properties:
+        parent:
+          type: string
+          maxLength: 64
+          description: The ID of the page it goes under, the top where absent.
+        after:
+          type: string
+          maxLength: 64
+          description: The ID of the sibling it follows, first where absent.
+        kind:
+          $ref: '#/components/schemas/CoworkPageKind'
+        title:
+          type: string
+          maxLength: 100
+        body:
+          type: string
+          maxLength: 131072
+        properties:
+          $ref: '#/components/schemas/CoworkPropertyValues'
+    CoworkPageChange:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version the change was written over.
+        title:
+          type: string
+          maxLength: 100
+        body:
+          type: string
+          maxLength: 131072
+    CoworkPropertyPatch:
+      type: object
+      required: [properties]
+      properties:
+        properties:
+          type: object
+          minProperties: 1
+          additionalProperties: true
+          description: >-
+            The values to set by property ID, each as `CoworkPropertyValues`
+            has it, and null for one to clear.
+    CoworkSheetChange:
+      type: object
+      required: [version, sheet]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version the sheet was written over.
+        sheet:
+          $ref: '#/components/schemas/CoworkSheet'
+    CoworkPageMove:
+      type: object
+      properties:
+        parent:
+          type: string
+          maxLength: 64
+          description: The ID of the page it goes under, the top where absent.
+        after:
+          type: string
+          maxLength: 64
+          description: The ID of the sibling it follows, first where absent.
+    CoworkViewQuery:
+      type: object
+      required: [timeZone]
+      properties:
+        filter:
+          type: array
+          maxItems: 20
+          description: Used in place of the view's filter where present, without changing the view.
+          items:
+            $ref: '#/components/schemas/CoworkCondition'
+        sort:
+          type: array
+          maxItems: 5
+          description: Used in place of the view's sort where present, without changing the view.
+          items:
+            $ref: '#/components/schemas/CoworkSortKey'
+        from:
+          type: string
+          format: date-time
+          description: Where a calendar's span starts; a calendar requires it.
+        to:
+          type: string
+          format: date-time
+          description: Where a calendar's span ends, at most 92 days after `from`.
+        timeZone:
+          type: string
+          maxLength: 64
+          description: The IANA time zone a day is read in, such as `Asia/Seoul`.
+        pageToken:
+          type: string
+          maxLength: 1024
+          description: The previous answer's `nextPageToken`.
+    CoworkViewGroup:
+      type: object
+      required: [count]
+      description: One column of a board.
+      properties:
+        key:
+          type: string
+          description: The status or option ID of the column; absent for the pages holding none.
+        count:
+          type: integer
+          minimum: 0
+          description: How many rows the column holds in all.
+    CoworkViewAnswer:
+      type: object
+      required: [pages]
+      properties:
+        pages:
+          type: array
+          maxItems: 200
+          description: The rows, without their bodies.
+          items:
+            $ref: '#/components/schemas/CoworkPage'
+        groups:
+          type: array
+          description: A board's columns in order, each present even where empty; absent for another layout.
+          items:
+            $ref: '#/components/schemas/CoworkViewGroup'
+        nextPageToken:
+          type: string
+          description: Reads the next rows; absent after the last.
+    CoworkAgendaRole:
+      type: string
+      enum: [assignee, accountable, attendee]
+      x-enum-varnames: [CoworkAgendaAssignee, CoworkAgendaAccountable, CoworkAgendaAttendee]
+    CoworkAgendaEntry:
+      type: object
+      required: [page, roles]
+      properties:
+        page:
+          $ref: '#/components/schemas/CoworkPage'
+        roles:
+          type: array
+          minItems: 1
+          description: The ways the page names the caller.
+          items:
+            $ref: '#/components/schemas/CoworkAgendaRole'
+    CoworkAgenda:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkAgendaEntry'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    CoworkPageVersion:
+      type: object
+      required: [version, kind, title, properties, editor, at]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        kind:
+          type: string
+          enum: [create, edit, properties, sheet, move, trash, restore, file, run]
+          x-enum-varnames: [CoworkPageVersionCreate, CoworkPageVersionEdit, CoworkPageVersionProperties, CoworkPageVersionSheet, CoworkPageVersionMove, CoworkPageVersionTrash, CoworkPageVersionRestore, CoworkPageVersionFile, CoworkPageVersionRun]
+        parent:
+          type: string
+          description: The ID of the page it stood under; absent at the top.
+        title:
+          type: string
+        body:
+          type: string
+          description: Absent in a list.
+        properties:
+          $ref: '#/components/schemas/CoworkPropertyValues'
+        sheet:
+          $ref: '#/components/schemas/CoworkSheet'
+        editor:
+          type: string
+        at:
+          type: string
+          format: date-time
+    CoworkPageVersionList:
+      type: object
+      required: [versions]
+      properties:
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkPageVersion'
+    CoworkPageLivePush:
+      type: object
+      required: [page, revision]
+      properties:
+        page:
+          $ref: '#/components/schemas/CoworkPage'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The revision the update was kept at.
+    CoworkPageMeetingDraft:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 100
+          description: The meeting page's title.
+        parent:
+          type: string
+          maxLength: 64
+          description: The ID of the page the meeting page goes under, the room page where absent.
+        body:
+          type: string
+          maxLength: 131072
+          description: The notes it starts with, its parent's template where absent.
+        properties:
+          $ref: '#/components/schemas/CoworkPropertyValues'
+        noteTaker:
+          type: string
+          maxLength: 512
+          description: A member or bot of the organization asked to take the notes.
+    CoworkPageActionItem:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 100
+        parent:
+          type: string
+          maxLength: 64
+          description: The ID of the page it goes under, the meeting page where absent.
+        body:
+          type: string
+          maxLength: 131072
+        properties:
+          $ref: '#/components/schemas/CoworkPropertyValues'
     Product:
       type: object
       required: [id, org, name, manager, promotion, published, processes, openItems, createdAt]

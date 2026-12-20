@@ -2232,6 +2232,378 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listCoworkPages", Method: "GET", Path: "/v1/orgs/{org}/cowork/pages",
+		Words: []string{"cowork", "pages"}, Verb: "list", Short: "List the children of a page of the organization's Cowork, or its trash. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "parent", In: "query", Kind: "string", Required: false, Help: "The ID of the page whose children are listed."},
+			{Name: "trashed", In: "query", Kind: "boolean", Required: false, Help: "List the trash rather than a page's children."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "pages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkPagesRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "createCoworkPage", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages",
+		Words: []string{"cowork", "pages"}, Verb: "create", Short: "Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The ID of the page it goes under, the top where absent."},
+			{Name: "after", In: "body", Kind: "string", Required: false, Help: "The ID of the sibling it follows, first where absent."},
+			{Name: "kind", In: "body", Kind: "string", Required: false, Help: "What a page's body is."},
+			{Name: "title", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"bot", "at", "outcome", "note"},
+		Rows:     "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateCoworkPageRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "getCoworkPage", Method: "GET", Path: "/v1/orgs/{org}/cowork/pages/{page}",
+		Words: []string{"cowork", "pages"}, Verb: "get", Short: "Read a page of the organization's Cowork. Requires `iam:document.read`.",
+		Args: []string{"page"}, FromOrg: true,
+		Columns: []string{"bot", "at", "outcome", "note"},
+		Rows:    "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkPageRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "changeCoworkPage", Method: "PATCH", Path: "/v1/orgs/{org}/cowork/pages/{page}",
+		Words: []string{"cowork", "pages"}, Verb: "change", Short: "Change a page's title or body. Requires `iam:document.write`.",
+		Args: []string{"page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version the change was written over."},
+			{Name: "title", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"bot", "at", "outcome", "note"},
+		Rows:     "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeCoworkPageRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "trashCoworkPage", Method: "DELETE", Path: "/v1/orgs/{org}/cowork/pages/{page}",
+		Words: []string{"cowork", "pages"}, Verb: "trash", Short: "Put a page and its children in the trash. Requires `iam:document.write`.",
+		Args: []string{"page"}, FromOrg: true,
+		Columns: []string{"bot", "at", "outcome", "note"},
+		Rows:    "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewTrashCoworkPageRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "restoreCoworkPage", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages/{page}/restore",
+		Words: []string{"cowork", "pages"}, Verb: "restore", Short: "Bring a page back from the trash. Requires `iam:document.write`.",
+		Args: []string{"page"}, FromOrg: true,
+		Columns: []string{"bot", "at", "outcome", "note"},
+		Rows:    "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRestoreCoworkPageRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "moveCoworkPage", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages/{page}/move",
+		Words: []string{"cowork", "pages"}, Verb: "move", Short: "Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.",
+		Args: []string{"page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The ID of the page it goes under, the top where absent."},
+			{Name: "after", In: "body", Kind: "string", Required: false, Help: "The ID of the sibling it follows, first where absent."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"bot", "at", "outcome", "note"},
+		Rows:     "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewMoveCoworkPageRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "setCoworkPageProperties", Method: "PATCH", Path: "/v1/orgs/{org}/cowork/pages/{page}/properties",
+		Words: []string{"cowork", "pages", "properties"}, Verb: "set", Short: "Set or clear some of a page's values. Requires `iam:document.write`.",
+		Args: []string{"page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "properties", In: "body", Kind: "json", Required: true, Help: "The values to set by property ID, each as `CoworkPropertyValues` has it, and null for one to clear."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"bot", "at", "outcome", "note"},
+		Rows:     "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetCoworkPagePropertiesRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "changeCoworkPageSheet", Method: "PUT", Path: "/v1/orgs/{org}/cowork/pages/{page}/sheet",
+		Words: []string{"cowork", "pages", "sheet"}, Verb: "change", Short: "Replace the sheet a page's children follow. Requires `iam:document.write`.",
+		Args: []string{"page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version the sheet was written over."},
+			{Name: "sheet", In: "body", Kind: "json", Required: true, Help: "What a page says of its children (ADR-0356 decision 2)."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"bot", "at", "outcome", "note"},
+		Rows:     "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeCoworkPageSheetRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "queryCoworkView", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages/{page}/views/{view}/query",
+		Words: []string{"cowork", "pages", "views"}, Verb: "query", Short: "Read a view of a page's children, filtered and sorted. Requires `iam:document.read`.",
+		Args: []string{"page", "view"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "filter", In: "body", Kind: "json", Required: false, Help: "Used in place of the view's filter where present, without changing the view."},
+			{Name: "sort", In: "body", Kind: "json", Required: false, Help: "Used in place of the view's sort where present, without changing the view."},
+			{Name: "from", In: "body", Kind: "string", Required: false, Help: "Where a calendar's span starts; a calendar requires it."},
+			{Name: "to", In: "body", Kind: "string", Required: false, Help: "Where a calendar's span ends, at most 92 days after `from`."},
+			{Name: "timeZone", In: "body", Kind: "string", Required: true, Help: "The IANA time zone a day is read in, such as `Asia/Seoul`."},
+			{Name: "pageToken", In: "body", Kind: "string", Required: false, Help: "The previous answer's `nextPageToken`."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"nextPageToken"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewQueryCoworkViewRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
+		ID: "listCoworkPageVersions", Method: "GET", Path: "/v1/orgs/{org}/cowork/pages/{page}/versions",
+		Words: []string{"cowork", "pages", "versions"}, Verb: "list", Short: "List a page's versions. Requires `iam:document.read`.",
+		Args: []string{"page"}, FromOrg: true,
+		Columns: []string{"version", "kind", "parent", "title", "body", "sheet.template", "editor", "at"},
+		Rows:    "versions",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkPageVersionsRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "getCoworkPageVersion", Method: "GET", Path: "/v1/orgs/{org}/cowork/pages/{page}/versions/{version}",
+		Words: []string{"cowork", "pages", "versions"}, Verb: "get", Short: "Read one version of a page. Requires `iam:document.read`.",
+		Args: []string{"page", "version"}, FromOrg: true,
+		Columns: []string{"version", "kind", "parent", "title", "body", "sheet.template", "editor", "at"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			p2, err := strconv.Atoi(path[2])
+			if err != nil {
+				return nil, err
+			}
+			return sdk.NewGetCoworkPageVersionRequest(server, path[0], path[1], p2)
+		},
+	},
+	{
+		ID: "pushCoworkPageLive", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages/{page}/live/updates",
+		Words: []string{"cowork", "pages", "live", "updates"}, Verb: "push", Short: "Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.",
+		Args: []string{"page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "update", In: "body", Kind: "string", Required: true, Help: "One Yjs update, base64."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"page.id", "page.parent", "page.position", "page.kind", "page.title", "page.reserved", "page.body", "page.trashedAt", "page.author", "page.editor", "page.version", "page.size", "page.createdAt", "page.changedAt", "revision"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPushCoworkPageLiveRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "putCoworkPageFile", Method: "PUT", Path: "/v1/orgs/{org}/cowork/pages/{page}/file",
+		Words: []string{"cowork", "pages", "file"}, Verb: "put", Short: "Keep a file in a page of kind file. Requires `iam:document.write`.",
+		Args: []string{"page"}, FromOrg: true,
+		BodyType: "application/octet-stream",
+		Columns:  []string{"bot", "at", "outcome", "note"},
+		Rows:     "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPutCoworkPageFileRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "listCoworkPageBacklinks", Method: "GET", Path: "/v1/orgs/{org}/cowork/pages/{page}/backlinks",
+		Words: []string{"cowork", "pages", "backlinks"}, Verb: "list", Short: "The pages that link a page of the organization's Cowork. Requires `iam:document.read`.",
+		Args: []string{"page"}, FromOrg: true,
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "pages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkPageBacklinksRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "startCoworkPageMeeting", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages/{page}/room/meetings",
+		Words: []string{"cowork", "pages", "room", "meetings"}, Verb: "start", Short: "Start a meeting in a chat room page. Requires `iam:document.write`.",
+		Args: []string{"page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "title", In: "body", Kind: "string", Required: false, Help: "The meeting page's title."},
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The ID of the page the meeting page goes under, the room page where absent."},
+			{Name: "body", In: "body", Kind: "string", Required: false, Help: "The notes it starts with, its parent's template where absent."},
+			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date."},
+			{Name: "noteTaker", In: "body", Kind: "string", Required: false, Help: "A member or bot of the organization asked to take the notes."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "room", "page", "pagePath", "name", "noteTaker", "startedBy", "startedAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewStartCoworkPageMeetingRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "addCoworkPageActionItem", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items",
+		Words: []string{"cowork", "pages", "room", "meetings", "action-items"}, Verb: "add", Short: "Add an action item of a meeting as a page. Requires `iam:document.write`.",
+		Args: []string{"page", "meeting"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "title", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The ID of the page it goes under, the meeting page where absent."},
+			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"bot", "at", "outcome", "note"},
+		Rows:     "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAddCoworkPageActionItemRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
+		ID: "searchCoworkPages", Method: "GET", Path: "/v1/orgs/{org}/cowork/page-search",
+		Words: []string{"cowork", "page-search"}, Verb: "search", Short: "Search the pages of the organization's Cowork. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "q", In: "query", Kind: "string", Required: true, Help: ""},
+			{Name: "under", In: "query", Kind: "string", Required: false, Help: "The ID of the page whose descendants are searched."},
+		},
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "pages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSearchCoworkPagesRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "getCoworkPageTree", Method: "GET", Path: "/v1/orgs/{org}/cowork/page-tree",
+		Words: []string{"cowork", "page-tree"}, Verb: "get", Short: "The pages of the organization's Cowork as a tree, without bodies. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "pages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkPageTreeRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listPinnedCoworkPages", Method: "GET", Path: "/v1/orgs/{org}/cowork/pinned-pages",
+		Words: []string{"cowork", "pinned-pages"}, Verb: "list", Short: "The organization's pinned pages. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "pages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListPinnedCoworkPagesRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listMyAssignedCoworkPages", Method: "GET", Path: "/v1/orgs/{org}/cowork/agenda/assigned",
+		Words: []string{"cowork", "agenda", "assigned"}, Verb: "list", Short: "The pages of the organization's Cowork the caller is to do. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"page.id", "page.parent", "page.position", "page.kind", "page.title", "page.reserved", "page.body", "page.trashedAt", "page.author", "page.editor", "page.version", "page.size", "page.createdAt", "page.changedAt"},
+		Rows:    "entries",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyAssignedCoworkPagesRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "listMyScheduledCoworkPages", Method: "GET", Path: "/v1/orgs/{org}/cowork/agenda/scheduled",
+		Words: []string{"cowork", "agenda", "scheduled"}, Verb: "list", Short: "The pages of the organization's Cowork the caller is to attend, by time. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "from", In: "query", Kind: "string", Required: true, Help: ""},
+			{Name: "to", In: "query", Kind: "string", Required: true, Help: "Not before `from`."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"page.id", "page.parent", "page.position", "page.kind", "page.title", "page.reserved", "page.body", "page.trashedAt", "page.author", "page.editor", "page.version", "page.size", "page.createdAt", "page.changedAt"},
+		Rows:    "entries",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyScheduledCoworkPagesRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "listCoworkMemoryPages", Method: "GET", Path: "/v1/orgs/{org}/cowork/memory-pages/{bot}",
+		Words: []string{"cowork", "memory-pages"}, Verb: "list", Short: "List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "parent", In: "query", Kind: "string", Required: false, Help: "The ID of a page in the bot's memory."},
+			{Name: "q", In: "query", Kind: "string", Required: false, Help: ""},
+		},
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "pages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkMemoryPagesRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "rememberCoworkPage", Method: "POST", Path: "/v1/orgs/{org}/cowork/memory-pages/{bot}",
+		Words: []string{"cowork", "memory-pages"}, Verb: "remember", Short: "Make a page in a registered bot's own memory. Requires being the bot, and `iam:document.write`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The ID of the page it goes under, the top where absent."},
+			{Name: "after", In: "body", Kind: "string", Required: false, Help: "The ID of the sibling it follows, first where absent."},
+			{Name: "kind", In: "body", Kind: "string", Required: false, Help: "What a page's body is."},
+			{Name: "title", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"bot", "at", "outcome", "note"},
+		Rows:     "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRememberCoworkPageRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "getCoworkMemoryPage", Method: "GET", Path: "/v1/orgs/{org}/cowork/memory-pages/{bot}/{page}",
+		Words: []string{"cowork", "memory-pages"}, Verb: "get", Short: "Read a page of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.",
+		Args: []string{"bot", "page"}, FromOrg: true,
+		Columns: []string{"bot", "at", "outcome", "note"},
+		Rows:    "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkMemoryPageRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "changeCoworkMemoryPage", Method: "PATCH", Path: "/v1/orgs/{org}/cowork/memory-pages/{bot}/{page}",
+		Words: []string{"cowork", "memory-pages"}, Verb: "change", Short: "Change a page of a registered bot's own memory. Requires being the bot, and `iam:document.write`.",
+		Args: []string{"bot", "page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version the change was written over."},
+			{Name: "title", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"bot", "at", "outcome", "note"},
+		Rows:     "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeCoworkMemoryPageRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
+		ID: "recordCoworkPageRun", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs",
+		Words: []string{"registered-bots", "cowork", "pages", "runs"}, Verb: "record", Short: "Record a registered bot's run on a page assigned to it. Presents the bot's credential.",
+		Args: []string{"bot", "page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "outcome", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "note", In: "body", Kind: "string", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"bot", "at", "outcome", "note"},
+		Rows:     "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRecordCoworkPageRunRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
 		ID: "listCoworkCopies", Method: "GET", Path: "/v1/me/cowork/copies",
 		Words: []string{"me", "cowork", "copies"}, Verb: "list", Short: "The caller's shared personal pages.",
 		Args: []string(nil), FromOrg: false,

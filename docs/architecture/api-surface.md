@@ -845,9 +845,15 @@ The browser listener's contract is versioned by its paths
 - **A path is deprecated before it is removed, and answers at least
   ninety days after.** From the change that marks its operation
   `deprecated: true`, every answer carries `Deprecation: @<unix
-  seconds>` (RFC 9745) and `Sunset: <HTTP-date>` (RFC 8594). Nothing
-  under `/v1` is deprecated; where garam-server keeps the list is its
-  `api-surface.md`.
+  seconds>` (RFC 9745) and `Sunset: <HTTP-date>` (RFC 8594). Where
+  garam-server keeps the list is its `api-surface.md`.
+- **Cowork's node operations are deprecated, and the page family
+  replaces them**
+  ([ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)).
+  Neither is built yet: garam-server serves the page family, and the
+  deprecated operations' headers, once it pins the revision that
+  carries them. Each deprecated operation's description names what
+  replaces it, and the ADR names what removes it at the sunset.
 - **A refusal is an RFC 9457 problem**, `application/problem+json`:
   `type` `about:blank`, `title` the reason phrase, `status`, `detail`
   for a person and `instance` the request's path, with `kind`,

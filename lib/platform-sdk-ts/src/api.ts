@@ -7216,7 +7216,7 @@ export interface components {
             botHoursPerMonth?: number;
             /** @description The orders the products received in the period. */
             received: number;
-            /** @description The whole minutes the organization's bots spent on orders in the period */
+            /** @description The whole minutes the organization's bots spent on orders in the period, counted from an order's item reaching a process a bot owns to its leaving it. */
             botMinutes: number;
             /** Format: date-time */
             since: string;

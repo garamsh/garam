@@ -240,7 +240,10 @@ func TestChart_GrantsTheConnectorTheStorageClassesReadAloneWhereGrowDiskIsOn(t *
 // and nothing else cluster-wide, bound to its ServiceAccount alone, which it reports the annotation of
 // (cluster-connection REP-16). With the place off, or garam off, the chart renders none.
 func TestChart_GrantsTheConnectorTheRuntimeClassReadAloneWhereTheAgentSandboxPlaceIsOn(t *testing.T) {
-	objects := render(t, append(slices.Clone(sandboxWorkspaceValues), "--set=workspaces.agentSandbox.runtimeClass=sandbox-class")...)
+	withClass := func(class string) []string {
+		return append(slices.Clone(sandboxWorkspaceValues), "--set=workspaces.agentSandbox.runtimeClass="+class)
+	}
+	objects := render(t, withClass("sandbox-class")...)
 	name := releaseName + "-connector-runtime-class"
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{{
@@ -256,7 +259,7 @@ func TestChart_GrantsTheConnectorTheRuntimeClassReadAloneWhereTheAgentSandboxPla
 		t.Errorf("the ClusterRoleBinding binds %s to %+v, want %s to the connector's ServiceAccount alone",
 			binding.RoleRef.Name, binding.Subjects, name)
 	}
-	renamed := render(t, append(slices.Clone(sandboxWorkspaceValues), "--set=workspaces.agentSandbox.runtimeClass=other")...)
+	renamed := render(t, withClass("other")...)
 	if got := named[rbacv1.ClusterRole](t, renamed, "ClusterRole", "", name).Rules; len(got) != 1 ||
 		!slices.Equal(got[0].ResourceNames, []string{"other"}) {
 		t.Errorf("with runtimeClass other the ClusterRole's rules = %+v, want the one class named", got)

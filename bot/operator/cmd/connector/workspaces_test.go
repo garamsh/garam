@@ -397,6 +397,7 @@ func TestPlaceAudiences_AreTheSharedSetOfInterface7sTheBotTokenServersAndTheAPIS
 }
 
 func TestAnnouncedRuntimeClass_IsTheSandboxPlacesAndNoneWhereThePlaceIsOff(t *testing.T) {
-	assert.Equal(t, "sandbox-class", workspaceOptions{sandboxNamespace: "sandboxes", sandboxRuntimeClass: "sandbox-class"}.announcedRuntimeClass())
+	on := workspaceOptions{sandboxNamespace: "sandboxes", sandboxRuntimeClass: "sandbox-class"}
+	assert.Equal(t, "sandbox-class", on.announcedRuntimeClass())
 	assert.Empty(t, workspaceOptions{sandboxRuntimeClass: "sandbox-class"}.announcedRuntimeClass(), "the place is off")
 }

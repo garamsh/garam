@@ -7,7 +7,10 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-const sandboxClass = "sandbox-class"
+const (
+	sandboxClass = "sandbox-class"
+	nodeAPIV1    = "node-api/v1"
+)
 
 // capabilitiesOf is a report's capabilities, and whether it carries the member at all.
 func capabilitiesOf(r map[string]any) ([]any, bool) {
@@ -18,7 +21,7 @@ func capabilitiesOf(r map[string]any) ([]any, bool) {
 func TestRun_ReportsTheCapabilitiesTheRuntimeClassAnnouncesAndNoneWhereItCannotBeRead(t *testing.T) {
 	h := newHarness(t)
 	h.declare(poolA, pool(watched, "a", 1))
-	h.objects.setCapabilities(sandboxClass, []string{"node-api/v1", "grow-disk/v1", "grow-disk/v2"}, nil)
+	h.objects.setCapabilities([]string{nodeAPIV1, "grow-disk/v1", "grow-disk/v2"}, nil)
 	cfg, _ := pacedReports(h.config())
 	cfg.RuntimeClass = sandboxClass
 
@@ -29,15 +32,15 @@ func TestRun_ReportsTheCapabilitiesTheRuntimeClassAnnouncesAndNoneWhereItCannotB
 		return ok && len(capabilities) == 3
 	})
 	capabilities, _ := capabilitiesOf(report)
-	assert.Equal(t, []any{"node-api/v1", "grow-disk/v1", "grow-disk/v2"}, capabilities, "REP-16: the entries as announced")
+	assert.Equal(t, []any{nodeAPIV1, "grow-disk/v1", "grow-disk/v2"}, capabilities, "REP-16: the entries as announced")
 
-	h.objects.setCapabilities(sandboxClass, []string{}, nil)
+	h.objects.setCapabilities([]string{}, nil)
 	h.lastReport(func(r map[string]any) bool {
 		capabilities, ok := capabilitiesOf(r)
 		return ok && len(capabilities) == 0
 	})
 
-	h.objects.setCapabilities(sandboxClass, nil, errors.New("the RuntimeClass is not found"))
+	h.objects.setCapabilities(nil, errors.New("the RuntimeClass is not found"))
 	h.lastReport(func(r map[string]any) bool {
 		_, ok := capabilitiesOf(r)
 		return !ok && carries("a")(r)
@@ -47,7 +50,7 @@ func TestRun_ReportsTheCapabilitiesTheRuntimeClassAnnouncesAndNoneWhereItCannotB
 func TestRun_ReportsNoCapabilitiesWithoutARuntimeClass(t *testing.T) {
 	h := newHarness(t)
 	h.declare(poolA, pool(watched, "a", 1))
-	h.objects.setCapabilities(sandboxClass, []string{"node-api/v1"}, nil)
+	h.objects.setCapabilities([]string{nodeAPIV1}, nil)
 	cfg, _ := pacedReports(h.config())
 
 	h.run(cfg)

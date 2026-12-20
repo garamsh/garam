@@ -66,7 +66,7 @@ export const settingsEn = {
     "The value is on this PC as it is, where the bot’s code runs. A bot that is tricked could send it out.",
   "secrets.login": "Claude login",
   "secrets.loginAbout":
-    "garam never keeps, passes or swaps a Claude login. This shows where each bot’s login lives, not its value.",
+    "Where each bot’s Claude login lives. garam never keeps one.",
   "secrets.removeAsk": "Remove {name}?",
   "secrets.removeWarn":
     "Remove {name}? Every bot loses it, and its value leaves the keyring.",
@@ -74,8 +74,7 @@ export const settingsEn = {
   "secrets.removeNamed": "Remove {name}",
   "secrets.editSites": "Edit sites",
   "secrets.remove": "Remove",
-  "secrets.kept":
-    "Values stay in your computer’s keyring and are never shown again. A bot holds a stand-in, never a value.",
+  "secrets.kept": "Kept in this PC’s keyring. Bots never see a value.",
   "secrets.noRoute":
     "No bot can use a secret of this kind. Add it again as an HTTP secret with its sites, or as a model key, then remove this one.",
   "orgKeys.title": "Organization keys",

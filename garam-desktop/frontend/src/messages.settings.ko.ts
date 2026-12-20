@@ -68,7 +68,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
     "값은 봇의 코드가 실행되는 이 PC에 그대로 있습니다. 속은 봇은 값을 밖으로 보낼 수 있습니다.",
   "secrets.login": "Claude 로그인",
   "secrets.loginAbout":
-    "garam은 Claude 로그인을 보관하거나 전달하거나 바꿔 끼우지 않습니다. 여기에는 각 봇의 로그인이 어디에 있는지만 표시하며 값은 보이지 않습니다.",
+    "각 봇의 Claude 로그인이 있는 곳입니다. garam은 로그인을 보관하지 않습니다.",
   "secrets.removeAsk": "{name}을(를) 삭제할까요?",
   "secrets.removeWarn":
     "{name}을(를) 삭제할까요? 모든 봇이 이 값을 잃고, 값은 키링에서 지워집니다.",
@@ -76,8 +76,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.removeNamed": "{name} 삭제",
   "secrets.editSites": "사이트 편집",
   "secrets.remove": "삭제",
-  "secrets.kept":
-    "값은 이 컴퓨터의 키링에만 보관되며 다시 표시되지 않습니다. 봇은 값이 아닌 대역 값만 가집니다.",
+  "secrets.kept": "이 PC의 키링에 보관합니다. 봇은 값을 보지 못합니다.",
   "secrets.noRoute":
     "이 종류의 비밀 값은 어떤 봇도 쓸 수 없습니다. 사이트를 지정한 HTTP 비밀 값이나 모델 키로 다시 추가한 뒤 이것을 삭제하세요.",
   "orgKeys.title": "조직 키",

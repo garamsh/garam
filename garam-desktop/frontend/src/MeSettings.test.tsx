@@ -41,13 +41,29 @@ test("the profile of a PC with no account offers signing in", () => {
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(signIn).toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  expect(screen.queryByText("Not signed in.")).toBeNull();
 });
 
-test("the profile shows nothing before the core says whether it is signed in", () => {
-  const { container } = render(
-    <Profile signIn={() => {}} signOut={() => {}} />,
+test("the profile holds its place before the core says whether it is signed in", () => {
+  render(<Profile signIn={() => {}} signOut={() => {}} />);
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Profile" }),
+  ).toBeDefined();
+  expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("the profile of a person in no organization leaves the line out", () => {
+  render(
+    <Profile
+      signedIn
+      person={{ name: "Sam", orgs: [] }}
+      signIn={() => {}}
+      signOut={() => {}}
+    />,
   );
-  expect(container.textContent).toBe("");
+  expect(screen.queryByText("Organizations")).toBeNull();
+  expect(screen.queryByText("None")).toBeNull();
 });
 
 test("the profile says so when the person could not be read", () => {

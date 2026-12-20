@@ -151,7 +151,6 @@ export const en = {
   "advanced.providerReady": "{name}: ready",
   "advanced.providerNotReady": "{name}: not ready ({reason})",
   "advanced.providerNotReadyBare": "{name}: not ready",
-  "advanced.noProviders": "The service links no workspace provider.",
   "advanced.daemonDown": "Couldn’t read the service: {reason}",
   "advanced.daemonStart": "Start the service",
   "advanced.daemonStarting": "Starting…",
@@ -228,7 +227,6 @@ export const en = {
   "computers.unknown": "No report yet",
 
   "profile.title": "Profile",
-  "profile.notSignedIn": "Not signed in.",
   "profile.signIn": "Sign in",
   "profile.name": "Name",
   "profile.nameUnreadable": "Couldn’t read the name.",
@@ -236,7 +234,6 @@ export const en = {
   "profile.save": "Save",
   "profile.cancel": "Cancel",
   "profile.organizations": "Organizations",
-  "profile.none": "None",
   "profile.signOut": "Sign out",
   "profile.renameFailed": "Couldn’t change the name: {reason}",
 

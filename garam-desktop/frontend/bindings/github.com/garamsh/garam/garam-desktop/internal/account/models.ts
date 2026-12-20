@@ -86,12 +86,6 @@ export interface ChatBot {
      */
     "instance": string;
     "instanceName": string;
-
-    /**
-     * DefaultCluster says it runs on the organization's default cluster,
-     * which garam runs.
-     */
-    "defaultCluster": boolean;
 }
 
 /**

@@ -5,7 +5,6 @@ use (
 	./bot
 	./bot/api
 	./bot/operator
-	./connector
 	./garam-cli
 	./garam-desktop
 	./lib/errorx

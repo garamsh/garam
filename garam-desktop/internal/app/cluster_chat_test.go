@@ -28,7 +28,7 @@ func (p *platformChat) ChatBots(_ context.Context, org string) ([]account.ChatBo
 	if org != "acme" {
 		return nil, nil
 	}
-	return []account.ChatBot{{GRN: clusterHelper, Org: "acme", Name: "helper", InstanceName: "default", DefaultCluster: true}}, nil
+	return []account.ChatBot{{GRN: clusterHelper, Org: "acme", Name: "helper", InstanceName: "default"}}, nil
 }
 
 func (p *platformChat) PostChat(_ context.Context, org, to, body string) (account.ChatMessage, error) {
@@ -68,7 +68,7 @@ func TestMessageService_ListsTheOrganizationsClusterBotsToChatWith(t *testing.T)
 	require.NoError(t, err)
 	require.Len(t, bots, 1)
 	assert.Equal(t, clusterHelper, bots[0].GRN)
-	assert.True(t, bots[0].DefaultCluster, "each bot names where it runs")
+	assert.Equal(t, "default", bots[0].InstanceName, "each bot names where it runs")
 }
 
 func TestMessageService_ChatsWithAClusterBotOnThePlatformAndNotInTheHub(t *testing.T) {

@@ -66,13 +66,6 @@ edges no workspace file declares.
   `bot/operator/vX.Y.Z`). It keeps its own `AGENTS.md`, its own `docs/`
   and its own workflows, imports no garam package outside `bot/`, and
   is imported by garam through `bot/api` alone.
-- **`connector/`**, built in part: garam's connectors, one module,
-  `github.com/garamsh/garam/connector`. It holds the default cluster's
-  (`cmd/default`); garam ships no PC connector
-  ([ADR-0331](./adr/0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md)),
-  and the cluster's (`cmd/cluster`) is not built (#2133). It requires
-  `bot/api` and no other `bot/` module
-  ([ADR-0196](./adr/0196-garams-connectors-are-the-module-connector-tagged-and-released-on-their-own-and-interface-4-is-garams-lib-cluster-connection.md)).
 - **`lib/`**, the code libraries:
   - `lib/errorx/` and `lib/grn/`, a library module each
     ([grn-model.md](./grn-model.md));
@@ -104,7 +97,7 @@ The rules the tree keeps:
 
 - **A top-level folder is one responsibility**, of one of two kinds
   here (ADR-0132): an executable unit (`garam-desktop/`, `garam-cli/`,
-  `bot/`, `connector/`), or a supporting responsibility (`api/`,
+  `bot/`), or a supporting responsibility (`api/`,
   `lib/`, `packaging/`, `tooling/`, `docs/`).
 - **`lib/` holds code libraries, and no binary.** Each package in it is
   named for what it is. A Go library is a module of its own, its
@@ -184,7 +177,6 @@ reach the site, and then a package `main.go` calls
 - **`garam-cli/`**: `garam-cli/internal/cli`, whose tree
   `garam-cli/cmd/garam/main.go` executes.
 - **`garam-desktop/`**: `garam-desktop/cmd/garam-desktop/main.go`.
-- **`connector/`**: `connector/cmd/default/main.go`.
 - **`bot/`**: each binary under `bot/cmd/`, and the operator's under
   `bot/operator/cmd/`, as garam-bot's own documents state.
 

@@ -46,7 +46,6 @@ describe("hubCore cluster bots", () => {
       namespace: "org-acme",
       instance: "grn:acme/iam/instance/default",
       instanceName: "default",
-      defaultCluster: true,
     };
     service.ChatBots.mockResolvedValueOnce([bot]).mockResolvedValueOnce(null);
     expect(await hubCore.chatBots("acme")).toEqual([bot]);

@@ -9,7 +9,7 @@ else: where neither `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` nor
 or `OTEL_TRACES_EXPORTER` is `none`, no span is exported and no
 connection is opened for one.
 
-- **Imported by** `connector/` and garam-server's `platform/`, by
+- **Imported by** garam-server's `platform/`, by
   version. Code under `bot/` keeps its own copy,
   `bot/pkg/tracing`, since it imports nothing of garam outside `bot/`
   (ADR-0218).

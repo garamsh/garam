@@ -2687,6 +2687,14 @@ ADRs:
   on its home, which leaves out what is empty; Ctrl+K finds pages, bots,
   people and settings by name; supersedes decisions 1, 3 and 5 of 0261
   and 2 and 4 of 0292; accepted (garam#3189)
+- [0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)
+  — Cowork's pages are a family of operations of their own beside the
+  node family, which stays deprecated until its sunset, with a list of
+  what removes it and who; values travel in their kind's form, and
+  `queryCoworkView` and the agenda lists filter and order on the
+  server without naming an index; `lib/cowork` holds the kinds, their
+  checks and the view rules the platform and the desktop share;
+  accepted (garam-server ADR 0356, bundle 1)
 - [0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
   — the desktop's empty panes say one line under one icon; an
   organization's home lists the person's to-do, next meeting and the

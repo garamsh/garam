@@ -1,0 +1,493 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@garam/design/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@garam/design/ui/dropdown-menu";
+import { cn } from "@garam/design/lib/utils";
+import {
+  CalendarDaysIcon,
+  FileTextIcon,
+  KanbanSquareIcon,
+  MoreHorizontalIcon,
+  TableIcon,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { type AppApi, AppContext } from "./app-context";
+import { type Design, loadDesign, saveDesign } from "./design";
+import { type Lang, LangContext, translator, useT } from "./i18n";
+import { childrenOf, PEOPLE, type Role, ROLES, type ViewType } from "./model";
+import { FormatBubble } from "./FormatBubble";
+import { PageView } from "./PageView";
+import { Palette, type PaletteCommand } from "./Palette";
+import { useName } from "./People";
+import { askBot } from "./BotBlock";
+import { BotsScreen } from "./Bots";
+import { ChatScreen, Thread } from "./Chat";
+import { InboxScreen } from "./Inbox";
+import { type Screen, Sidebar } from "./Sidebar";
+import { StoreProvider, useStore } from "./store";
+
+const pageFromHash = () => location.hash.match(/^#\/p\/(.+)$/)?.[1] ?? null;
+const screenFromHash = (): Screen => {
+  const named = location.hash.match(/^#\/(chat|inbox|bots)$/)?.[1];
+  return (named as Screen | undefined) ?? "cowork";
+};
+
+// The role the whole screen is shown with when the address names one
+// (`?role=view`), to try what a reader sees without signing in as one.
+const forcedRoleOf = (): Role | null => {
+  const asked = new URLSearchParams(location.search).get("role");
+  return (ROLES as readonly string[]).includes(asked ?? "")
+    ? (asked as Role)
+    : null;
+};
+
+export function App({
+  lang,
+  setLang,
+}: {
+  lang: Lang;
+  setLang: (l: Lang) => void;
+}) {
+  const t = useMemo(() => translator(lang), [lang]);
+  const value = useMemo(() => ({ lang, t }), [lang, t]);
+  return (
+    <LangContext.Provider value={value}>
+      <StoreProvider t={t} lang={lang}>
+        <Shell setLang={setLang} />
+      </StoreProvider>
+    </LangContext.Provider>
+  );
+}
+
+interface Toast {
+  id: number;
+  text: string;
+  undo?: () => void;
+}
+
+function Shell({ setLang }: { setLang: (l: Lang) => void }) {
+  const { t, lang } = useT();
+  const { state, act, reset, undo, redo } = useStore();
+  const name = useName();
+  const [design, setDesignState] = useState<Design>(loadDesign);
+  const [current, setCurrent] = useState<string | null>(pageFromHash);
+  const [screen, setScreen] = useState<Screen>(screenFromHash);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [palette, setPalette] = useState<{
+    picking?: (p: string | { title: string }) => void;
+  } | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [choosing, setChoosing] = useState<{
+    parent: string | null;
+    title?: string;
+  } | null>(null);
+  const [viewer, setViewer] = useState("me");
+  const forcedRole = useMemo(forcedRoleOf, []);
+  const titleRef = useRef<HTMLDivElement | null>(null);
+
+  const setDesign = (next: Design) => {
+    setDesignState(next);
+    saveDesign(next);
+  };
+
+  useEffect(() => {
+    const follow = () => {
+      setScreen(screenFromHash());
+      const id = pageFromHash();
+      if (id) setCurrent(id);
+    };
+    addEventListener("hashchange", follow);
+    return () => removeEventListener("hashchange", follow);
+  }, []);
+
+  const roots = childrenOf(state, null);
+  const page =
+    current && state.pages[current] && !state.pages[current].trashed
+      ? state.pages[current]
+      : roots[0];
+
+  const go = useCallback((id: string) => {
+    location.hash = id ? `/p/${id}` : "";
+    setCurrent(id || null);
+    setScreen("cowork");
+  }, []);
+  const goScreen = useCallback(
+    (to: Screen) => {
+      if (to === "cowork") go(page?.id ?? "");
+      else {
+        location.hash = `/${to}`;
+        setScreen(to);
+      }
+    },
+    [go, page?.id],
+  );
+
+  const toast = useCallback((text: string, undoIt?: () => void) => {
+    const id = Date.now() + Math.random();
+    setToasts((all) => [...all, { id, text, undo: undoIt }]);
+    setTimeout(() => setToasts((all) => all.filter((x) => x.id !== id)), 6000);
+  }, []);
+
+  // A page made where it is asked for: at once, and opened with the
+  // caret in its title. Where the design asks for a kind first, the
+  // chooser comes between.
+  const make = useCallback(
+    (parent: string | null, title = "", view?: ViewType) => {
+      const id = act.createPage(
+        parent,
+        view ? { title, view, collection: true } : { title },
+      );
+      go(id);
+      requestAnimationFrame(() => titleRef.current?.focus());
+    },
+    [act, go],
+  );
+  const newPage = useCallback(
+    (parent: string | null, title?: string) => {
+      if (design.create === "typed") setChoosing({ parent, title });
+      else make(parent, title);
+    },
+    [design.create, make],
+  );
+
+  const api: AppApi = useMemo(
+    () => ({
+      design,
+      go,
+      focusTitle: () => titleRef.current?.focus(),
+      newPage,
+      pickPage: (then) => setPalette({ picking: then }),
+      toast,
+      viewer,
+      askBot: (pageId, who, ask) => askBot(act, pageId, who, ask, lang),
+      openChat: () => setChatOpen(true),
+    }),
+    [design, go, newPage, toast, viewer, act, lang],
+  );
+
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette((p) => (p ? null : {}));
+        return;
+      }
+      const field = (e.target as HTMLElement).closest?.("input, textarea");
+      if (!mod || field) return;
+      const z = e.key.toLowerCase() === "z";
+      if ((z && e.shiftKey) || e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      } else if (z) {
+        e.preventDefault();
+        undo();
+      }
+    };
+    addEventListener("keydown", keys, true);
+    return () => removeEventListener("keydown", keys, true);
+  }, [undo, redo]);
+
+  const commands: PaletteCommand[] = [
+    ...(page
+      ? (["list", "table", "board", "calendar"] as ViewType[]).map((v) => ({
+          id: `view-${v}`,
+          label: t("viewAs", { view: t(`view.${v}`) }),
+          run: () => act.setView(page.id, v),
+        }))
+      : []),
+    ...(page
+      ? [
+          {
+            id: "bot",
+            label: t("block.bot"),
+            run: () =>
+              act.setBlocks(page.id, [
+                ...page.blocks,
+                {
+                  id: `b-${Date.now()}`,
+                  type: "bot" as const,
+                  text: "",
+                  by: "me",
+                  bot: { who: "loa", ask: "", state: "asking" as const },
+                },
+              ]),
+          },
+          {
+            id: "template",
+            label: t("saveTemplate"),
+            run: () => {
+              act.saveTemplate(page.id);
+              toast(t("savedTemplate"));
+            },
+          },
+        ]
+      : []),
+    ...state.templates.map((tpl) => ({
+      id: `tpl-${tpl.id}`,
+      label: `${t("fromTemplate")}: ${typeof tpl.name === "string" ? tpl.name : tpl.name[lang]}`,
+      run: () => {
+        const id = act.createPage(page?.parent ?? null);
+        act.applyTemplate(id, tpl);
+        go(id);
+      },
+    })),
+    { id: "undo", label: t("undo"), shortcut: "Ctrl Z", run: () => undo() },
+    {
+      id: "lang",
+      label: t("language"),
+      run: () => setLang(lang === "ko" ? "en" : "ko"),
+    },
+  ];
+
+  return (
+    <AppContext.Provider value={api}>
+      <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+        <Sidebar
+          screen={screen}
+          goScreen={goScreen}
+          current={screen === "cowork" ? (page?.id ?? null) : null}
+          openPalette={() => setPalette({})}
+          footer={
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={t("more")}
+                className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent/60 [@media(pointer:coarse)]:size-11"
+              >
+                <MoreHorizontalIcon className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                side="top"
+                className="w-auto min-w-64"
+              >
+                <DropdownMenuItem
+                  onSelect={() => setLang(lang === "ko" ? "en" : "ko")}
+                >
+                  {t("language")}
+                </DropdownMenuItem>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    {t("viewAsPerson")}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {PEOPLE.map((p) => (
+                      <DropdownMenuCheckboxItem
+                        key={p.id}
+                        checked={viewer === p.id}
+                        onSelect={() => setViewer(p.id)}
+                      >
+                        {name(p.id)}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    {t("designChoices")}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="min-w-64">
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">
+                      {t("designChoicesAbout")}
+                    </DropdownMenuLabel>
+                    {(
+                      [
+                        ["chrome", "hover", "always"],
+                        ["menu", "one", "inline"],
+                        ["create", "one", "typed"],
+                      ] as const
+                    ).map(([key, a, b]) => (
+                      <div key={key}>
+                        {[a, b].map((v) => (
+                          <DropdownMenuCheckboxItem
+                            key={v}
+                            checked={design[key] === v}
+                            onSelect={(e) => {
+                              e.preventDefault();
+                              setDesign({ ...design, [key]: v });
+                            }}
+                          >
+                            {t(`design.${key}.${v}` as "design.chrome.hover")}
+                          </DropdownMenuCheckboxItem>
+                        ))}
+                      </div>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={reset}>
+                  {t("resetSample")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          }
+        />
+        <main className="@container min-w-0 flex-1 overflow-y-auto">
+          {viewer !== "me" && (
+            <p className="bg-amber-500/12 px-4 py-1.5 text-center text-sm">
+              {t("viewingAs", { who: name(viewer) })}{" "}
+              <button
+                type="button"
+                onClick={() => setViewer("me")}
+                className="underline underline-offset-2"
+              >
+                {t("viewAsMe")}
+              </button>
+            </p>
+          )}
+          {screen === "chat" ? (
+            <ChatScreen />
+          ) : screen === "inbox" ? (
+            <InboxScreen />
+          ) : screen === "bots" ? (
+            <BotsScreen />
+          ) : page ? (
+            <PageView
+              key={page.id}
+              page={page}
+              titleRef={titleRef}
+              forcedRole={forcedRole}
+              chatOpen={chatOpen}
+              toggleChat={() => setChatOpen((o) => !o)}
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center">
+              <button
+                type="button"
+                onClick={() => newPage(null)}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                + {t("newPage")}
+              </button>
+            </div>
+          )}
+        </main>
+        {screen === "cowork" && page && chatOpen && (
+          <aside className="w-80 shrink-0 animate-in border-l duration-150 fade-in-0 max-lg:hidden">
+            <Thread pageId={page.id} close={() => setChatOpen(false)} />
+          </aside>
+        )}
+      </div>
+
+      {palette && (
+        <Palette
+          open
+          picking={!!palette.picking}
+          close={() => setPalette(null)}
+          go={go}
+          pick={(p) => palette.picking?.(p)}
+          make={(title) => newPage(page?.parent ?? null, title)}
+          commands={commands}
+        />
+      )}
+
+      <FormatBubble />
+
+      <KindChooser
+        open={!!choosing}
+        close={() => setChoosing(null)}
+        choose={(view) => {
+          const asked = choosing;
+          setChoosing(null);
+          if (asked) make(asked.parent, asked.title, view);
+        }}
+      />
+
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex flex-col items-center gap-2"
+      >
+        {toasts.map((x) => (
+          <div
+            key={x.id}
+            className="pointer-events-auto flex animate-in items-center gap-3 rounded-lg bg-foreground px-4 py-2 text-sm text-background shadow-lg duration-150 fade-in-0 slide-in-from-bottom-2"
+          >
+            {x.text}
+            {x.undo && (
+              <button
+                type="button"
+                onClick={() => {
+                  x.undo?.();
+                  setToasts((all) => all.filter((y) => y.id !== x.id));
+                }}
+                className="font-semibold underline-offset-2 hover:underline"
+              >
+                {t("undo")}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </AppContext.Provider>
+  );
+}
+
+// The "kind first" choice, offered only where the design asks for it:
+// a page, or a page shown as a table, a board or a calendar. The kinds
+// that are not pages say where they are made instead.
+function KindChooser({
+  open,
+  close,
+  choose,
+}: {
+  open: boolean;
+  close: () => void;
+  choose: (view?: ViewType) => void;
+}) {
+  const { t } = useT();
+  const kinds: [ViewType | undefined, typeof FileTextIcon, string][] = [
+    [undefined, FileTextIcon, t("newPage")],
+    ["table", TableIcon, t("view.table")],
+    ["board", KanbanSquareIcon, t("view.board")],
+    ["calendar", CalendarDaysIcon, t("view.calendar")],
+  ];
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{t("chooseKind")}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {t("chooseKind")}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col">
+          {kinds.map(([view, Icon, label], i) => (
+            <button
+              key={label}
+              type="button"
+              autoFocus={i === 0}
+              onClick={() => choose(view)}
+              className={cn(
+                "flex h-10 items-center gap-3 rounded-md px-2 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none",
+              )}
+            >
+              <Icon className="size-4 text-muted-foreground" />
+              {label}
+            </button>
+          ))}
+        </div>
+        <ul className="border-t pt-3 text-sm text-muted-foreground">
+          <li>{t("elsewhere.room")}</li>
+          <li>{t("elsewhere.file")}</li>
+          <li>{t("elsewhere.canvas")}</li>
+        </ul>
+      </DialogContent>
+    </Dialog>
+  );
+}

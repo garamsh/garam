@@ -1,0 +1,550 @@
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import { escapeHtml } from "./caret";
+import type { Lang, T } from "./i18n";
+import {
+  block,
+  type Block,
+  childrenOf,
+  emptyPage,
+  type Kind,
+  kindFromName,
+  ME,
+  newId,
+  type Page,
+  type PropDef,
+  type State,
+  type Grant,
+  type InboxItem,
+  type Role,
+  type Template,
+  type Value,
+  type Version,
+  type ViewType,
+} from "./model";
+import { sample } from "./seed";
+
+const KEY = "garam-cowork-proto-state-v2";
+
+function load(t: T, lang: Lang): State {
+  try {
+    const stored = localStorage.getItem(KEY);
+    if (stored) {
+      const read = JSON.parse(stored) as State;
+      return {
+        ...read,
+        versions: read.versions ?? {},
+        orgDefault: read.orgDefault ?? "edit",
+        chats: read.chats ?? {},
+        inbox: read.inbox ?? [],
+      };
+    }
+  } catch {
+    localStorage.removeItem(KEY);
+  }
+  return sample(t, lang);
+}
+
+// The sheet a page's properties are defined in: its parent's, or the
+// top's.
+const sheetOwner = (s: State, owner: string | null): PropDef[] =>
+  owner ? s.pages[owner].sheet : s.rootSheet;
+
+const setSheet = (s: State, owner: string | null, sheet: PropDef[]) => {
+  if (owner) s.pages[owner].sheet = sheet;
+  else s.rootSheet = sheet;
+};
+
+// A change marks the page with who made it and keeps its state in the
+// page's history: a new version when a minute has passed or someone
+// else writes, otherwise the latest version follows the change.
+const VERSION_GAP_MS = 60_000;
+
+let versionsOf: (p: Page) => Version[] = () => [];
+
+const touch = (p: Page, by: string) => {
+  p.at = Date.now();
+  p.by = by;
+  const list = versionsOf(p);
+  const last = list.at(-1);
+  const now: Version = {
+    at: p.at,
+    by,
+    title: p.title,
+    blocks: structuredClone(p.blocks),
+    values: structuredClone(p.values),
+  };
+  if (last && last.by === by && p.at - last.at < VERSION_GAP_MS)
+    list[list.length - 1] = { ...now, at: last.at };
+  else list.push(now);
+  if (list.length > 30) list.splice(0, list.length - 30);
+};
+
+// Every change the screens make. Each takes who makes it, so a bot's
+// edit is told apart from the person's.
+function actions(
+  update: (fn: (s: State) => void, merge?: string) => void,
+  get: () => State,
+) {
+  // Every change runs on a copy of the state; its versions are that
+  // copy's.
+  const edit = (fn: (s: State) => void, merge?: string) =>
+    update((s) => {
+      versionsOf = (p) => (s.versions[p.id] ??= []);
+      fn(s);
+    }, merge);
+  return {
+    peek: get,
+    createPage(
+      parent: string | null,
+      fields: Partial<
+        Pick<Page, "title" | "values" | "view" | "collection">
+      > = {},
+      by = ME,
+    ): string {
+      const siblings = childrenOf(get(), parent);
+      const made = {
+        ...emptyPage(parent, (siblings.at(-1)?.order ?? -1) + 1, by),
+        ...fields,
+      };
+      made.valueBy = Object.fromEntries(
+        Object.keys(made.values).map((k) => [k, by]),
+      );
+      edit((s) => {
+        s.pages[made.id] = made;
+        if (parent) s.pages[parent].collection = true;
+      });
+      return made.id;
+    },
+    setTitle(id: string, title: string, by = ME) {
+      edit((s) => {
+        s.pages[id].title = title;
+        touch(s.pages[id], by);
+      }, `title:${id}`);
+    },
+    setBlocks(id: string, blocks: Block[], by = ME) {
+      edit((s) => {
+        s.pages[id].blocks = blocks;
+        touch(s.pages[id], by);
+      }, `blocks:${id}:${blocks.length}`);
+    },
+    // A block placed after another, or in its place where that one is
+    // an empty line.
+    insertBlock(id: string, after: string, made: Block, replaceEmpty: boolean) {
+      edit((s) => {
+        const p = s.pages[id];
+        const at = p.blocks.findIndex((b) => b.id === after);
+        const empty = replaceEmpty && at >= 0 && p.blocks[at].text === "";
+        p.blocks.splice(
+          at < 0 ? p.blocks.length : at + (empty ? 0 : 1),
+          empty ? 1 : 0,
+          made,
+        );
+        touch(p, made.by);
+      });
+    },
+    patchBlock(id: string, blockId: string, patch: Partial<Block>, by = ME) {
+      edit(
+        (s) => {
+          const p = s.pages[id];
+          p.blocks = p.blocks.map((b) =>
+            b.id === blockId ? { ...b, ...patch, by } : b,
+          );
+          touch(p, by);
+        },
+        by === ME ? `block:${blockId}` : `bot:${id}`,
+      );
+    },
+    setValue(id: string, prop: string, value: Value, by = ME) {
+      edit((s) => {
+        const p = s.pages[id];
+        if (value === null || value === "") delete p.values[prop];
+        else p.values[prop] = value;
+        p.valueBy[prop] = by;
+        touch(p, by);
+      });
+    },
+    // A property named and nothing else: its kind is guessed from the
+    // name and can be changed afterwards.
+    addProp(owner: string | null, name: string, kind?: Kind): PropDef {
+      const def: PropDef = {
+        id: newId("prop"),
+        name,
+        kind: kind ?? kindFromName(name),
+      };
+      if (def.kind === "select") def.options = [];
+      edit((s) => setSheet(s, owner, [...sheetOwner(s, owner), def]));
+      return def;
+    },
+    renameProp(owner: string | null, prop: string, name: string) {
+      edit((s) =>
+        setSheet(
+          s,
+          owner,
+          sheetOwner(s, owner).map((d) => (d.id === prop ? { ...d, name } : d)),
+        ),
+      );
+    },
+    removeProp(owner: string | null, prop: string) {
+      edit((s) => {
+        setSheet(
+          s,
+          owner,
+          sheetOwner(s, owner).filter((d) => d.id !== prop),
+        );
+        for (const p of Object.values(s.pages))
+          if (p.parent === owner) delete p.values[prop];
+      });
+    },
+    moveProp(owner: string | null, prop: string, to: number) {
+      edit((s) => {
+        const sheet = [...sheetOwner(s, owner)];
+        const from = sheet.findIndex((d) => d.id === prop);
+        if (from < 0) return;
+        const [moved] = sheet.splice(from, 1);
+        sheet.splice(from < to ? to - 1 : to, 0, moved);
+        setSheet(s, owner, sheet);
+      });
+    },
+    addOption(owner: string | null, prop: string, name: string): string {
+      const id = newId("opt");
+      edit((s) =>
+        setSheet(
+          s,
+          owner,
+          sheetOwner(s, owner).map((d) =>
+            d.id === prop
+              ? { ...d, options: [...(d.options ?? []), { id, name }] }
+              : d,
+          ),
+        ),
+      );
+      return id;
+    },
+    setView(id: string, view: ViewType) {
+      edit((s) => {
+        const p = s.pages[id];
+        p.view = view;
+        p.collection = true;
+      });
+    },
+    setGroup(id: string, prop: string) {
+      edit((s) => {
+        s.pages[id].group = prop;
+        s.pages[id].columns = undefined;
+      });
+    },
+    setDateProp(id: string, prop: string) {
+      edit((s) => {
+        s.pages[id].dateProp = prop;
+      });
+    },
+    setColumns(id: string, columns: string[]) {
+      edit((s) => {
+        s.pages[id].columns = columns;
+      });
+    },
+    // Moves a page under a parent, before a sibling or at the end.
+    movePage(id: string, parent: string | null, before: string | null) {
+      edit((s) => {
+        const moving = s.pages[id];
+        const siblings = childrenOf(s, parent).filter((p) => p.id !== id);
+        const at = before
+          ? siblings.findIndex((p) => p.id === before)
+          : siblings.length;
+        siblings.splice(at < 0 ? siblings.length : at, 0, moving);
+        siblings.forEach((p, i) => (s.pages[p.id].order = i));
+        if (moving.parent !== parent) {
+          moving.values = {};
+          moving.valueBy = {};
+        }
+        moving.parent = parent;
+        if (parent) s.pages[parent].collection = true;
+      });
+    },
+    trash(id: string) {
+      edit((s) => {
+        s.pages[id].trashed = true;
+      });
+    },
+    restore(id: string) {
+      edit((s) => {
+        s.pages[id].trashed = false;
+      });
+    },
+    duplicate(id: string): string {
+      const from = get().pages[id];
+      const copy: Page = {
+        ...structuredClone(from),
+        id: newId("p"),
+        order: from.order + 0.5,
+        at: Date.now(),
+        by: ME,
+      };
+      copy.blocks = copy.blocks.map((b) => ({ ...b, id: newId("b") }));
+      edit((s) => {
+        s.pages[copy.id] = copy;
+        childrenOf(s, from.parent).forEach((p, i) => (s.pages[p.id].order = i));
+      });
+      return copy.id;
+    },
+    // A page made from a template: its blocks, its children's sheet and
+    // view, and the children it starts with, each with fresh IDs.
+    applyTemplate(id: string, template: Template) {
+      const ids = new Map<string, string>();
+      const remap = (old: string) => {
+        if (!ids.has(old)) ids.set(old, newId("prop"));
+        return ids.get(old)!;
+      };
+      const sheet = template.page.sheet.map((d) => ({
+        ...d,
+        id: remap(d.id),
+      }));
+      edit((s) => {
+        const p = s.pages[id];
+        p.blocks = template.page.blocks.map((b) => ({
+          ...b,
+          id: newId("b"),
+          by: ME,
+        }));
+        p.sheet = sheet;
+        p.view = template.page.view;
+        p.collection = template.page.collection;
+        p.group = template.page.group && remap(template.page.group);
+        p.dateProp = template.page.dateProp && remap(template.page.dateProp);
+        if (!p.title) {
+          const name = template.name;
+          p.title = typeof name === "string" ? name : "";
+        }
+        template.children.forEach((c, i) => {
+          const child = emptyPage(id, i);
+          child.title = c.title;
+          child.values = Object.fromEntries(
+            Object.entries(c.values).map(([k, v]) => [remap(k), v]),
+          );
+          child.valueBy = Object.fromEntries(
+            Object.keys(child.values).map((k) => [k, ME]),
+          );
+          s.pages[child.id] = child;
+        });
+        touch(p, ME);
+      });
+    },
+    // Grants of this page's own, or none to take its parent's again.
+    setShare(id: string, grants: Grant[] | undefined, restricted = false) {
+      edit((s) => {
+        s.pages[id].share = grants;
+        s.pages[id].restricted = grants ? restricted : undefined;
+      });
+    },
+    setPublicLink(id: string, on: boolean) {
+      edit((s) => {
+        s.pages[id].publicLink = on;
+      });
+    },
+    setOrgDefault(role: Role) {
+      edit((s) => {
+        s.orgDefault = role;
+      });
+    },
+    say(pageId: string, who: string, text: string) {
+      edit((s) => {
+        (s.chats[pageId] ??= []).push({
+          id: newId("msg"),
+          who,
+          text,
+          at: Date.now(),
+        });
+      });
+    },
+    dismiss(itemId: string) {
+      edit((s) => {
+        s.inbox = s.inbox.filter((i) => i.id !== itemId);
+      });
+    },
+    restoreInbox(item: InboxItem) {
+      edit((s) => {
+        s.inbox = [item, ...s.inbox.filter((i) => i.id !== item.id)].sort(
+          (a, b) => b.at - a.at,
+        );
+      });
+    },
+    // An item of the Inbox made a page at the top, its words the
+    // title and who sent it the first line; the item leaves the Inbox
+    // and the conversation of the new page starts with it.
+    inboxToPage(itemId: string, intro: string): string {
+      const id = newId("page");
+      edit((s) => {
+        const item = s.inbox.find((i) => i.id === itemId);
+        if (!item) return;
+        const siblings = childrenOf(s, null);
+        const made = {
+          ...emptyPage(null, (siblings.at(-1)?.order ?? -1) + 1, ME),
+          id,
+          title: item.text,
+        };
+        made.blocks = [block("p", escapeHtml(intro), ME)];
+        s.pages[id] = made;
+        s.chats[id] = [
+          { id: newId("msg"), who: item.from, text: item.text, at: item.at },
+        ];
+        s.inbox = s.inbox.filter((i) => i.id !== itemId);
+      });
+      return id;
+    },
+    restoreVersion(id: string, version: Version) {
+      edit((s) => {
+        const p = s.pages[id];
+        p.title = version.title;
+        p.blocks = structuredClone(version.blocks);
+        p.values = structuredClone(version.values);
+        touch(p, ME);
+      });
+    },
+    saveTemplate(id: string) {
+      const s = get();
+      const p = s.pages[id];
+      const template: Template = {
+        id: newId("tpl"),
+        name: p.title || "—",
+        page: {
+          blocks: structuredClone(p.blocks),
+          sheet: structuredClone(p.sheet),
+          view: p.view,
+          collection: p.collection,
+          group: p.group,
+          dateProp: p.dateProp,
+        },
+        children: childrenOf(s, id).map((c) => ({
+          title: c.title,
+          values: structuredClone(c.values),
+        })),
+      };
+      edit((st) => {
+        st.templates = [...st.templates, template];
+      });
+    },
+  };
+}
+
+export type Actions = ReturnType<typeof actions>;
+
+interface Store {
+  state: State;
+  act: Actions;
+  reset: () => void;
+  undo: () => boolean;
+  redo: () => boolean;
+  // Whether the latest change has reached storage.
+  saved: boolean;
+}
+
+const StoreContext = createContext<Store | null>(null);
+
+// Typing in one line within this long is one step to undo.
+const MERGE_MS = 1200;
+
+export function StoreProvider({
+  t,
+  lang,
+  children,
+}: {
+  t: T;
+  lang: Lang;
+  children: ReactNode;
+}) {
+  const [state, setState] = useState(() => load(t, lang));
+  const latest = useRef(state);
+  latest.current = state;
+
+  const past = useRef<State[]>([]);
+  const future = useRef<State[]>([]);
+  const lastMerge = useRef<{ key: string; at: number } | null>(null);
+
+  // Changes are applied to a copy of the latest state, so several in
+  // one event build on each other. Each change is a step Ctrl+Z takes
+  // back, except that typing in one place is one step.
+  const update = useCallback((fn: (s: State) => void, merge?: string) => {
+    const before = latest.current;
+    const next = structuredClone(before);
+    fn(next);
+    const now = Date.now();
+    const same =
+      merge &&
+      lastMerge.current?.key === merge &&
+      now - lastMerge.current.at < MERGE_MS;
+    if (!same) {
+      past.current.push(before);
+      if (past.current.length > 200) past.current.shift();
+    }
+    future.current = [];
+    lastMerge.current = merge ? { key: merge, at: now } : null;
+    latest.current = next;
+    setState(next);
+  }, []);
+  const undo = useCallback(() => {
+    const prev = past.current.pop();
+    if (!prev) return false;
+    future.current.push(latest.current);
+    lastMerge.current = null;
+    latest.current = prev;
+    setState(prev);
+    return true;
+  }, []);
+  const redo = useCallback(() => {
+    const next = future.current.pop();
+    if (!next) return false;
+    past.current.push(latest.current);
+    latest.current = next;
+    setState(next);
+    return true;
+  }, []);
+  const act = useMemo(() => actions(update, () => latest.current), [update]);
+
+  const [saved, setSaved] = useState(true);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    setSaved(false);
+    const timer = setTimeout(() => {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      setSaved(true);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [state]);
+
+  const reset = useCallback(() => {
+    const fresh = sample(t, lang);
+    past.current = [];
+    future.current = [];
+    latest.current = fresh;
+    setState(fresh);
+    location.hash = "";
+  }, [t, lang]);
+
+  const value = useMemo(
+    () => ({ state, act, reset, undo, redo, saved }),
+    [state, act, reset, undo, redo, saved],
+  );
+  return (
+    <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
+  );
+}
+
+export function useStore() {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error("useStore outside StoreProvider");
+  return store;
+}

@@ -6,6 +6,7 @@ packages:
   - garam-desktop/frontend
   - lib/design
   - lib/platform-sdk-ts
+  - proto/cowork-writing
 # sharp backs Next.js image optimisation; unrs-resolver backs the ESLint
 # import resolver; esbuild bundles
 # garam-desktop/engine. Each ships a native binary through an install

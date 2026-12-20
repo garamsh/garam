@@ -1,0 +1,18 @@
+@import "@garam/design/styles/globals.css";
+
+/* The prototype's own sources, which Tailwind scans beside the design
+   package's. */
+@source "./";
+
+/* A screen's title (ADR-0364 decision 4). lib/design on dev carries
+   the same utility; this branch was cut before it landed. */
+@utility screen-title {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+body {
+  font-feature-settings: "ss06";
+}

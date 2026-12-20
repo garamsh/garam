@@ -114,7 +114,8 @@ PM's reservation.
 4. **A value travels in the form its kind gives it.** `CoworkPage`
    carries `properties` (values by property ID) and `sheet`.
    - **Forms.** A text is a string, a person a GRN, people a list of
-     GRNs, a status one of `planned`, `doing`, `waiting` and `done`, a
+     GRNs, a status one of `planned`, `doing`, `waiting`, `review`
+     (waiting on a person) and `done`, a
      select an option's ID and a relation a page's ID. A number and a
      checkbox are JSON's own. A date is `{start, end}`, each a
      `YYYY-MM-DD` day or an RFC 3339 time.
@@ -244,6 +245,35 @@ PM's reservation.
    - **One default.** The role a new member has where no page says
      otherwise is one setting of the organization.
 
+10. **Every edit lands at once, and versions take mistakes back.**
+    sauce decided this on 2026-12-21.
+    - **One original.** Everyone who may edit a page changes the page
+      itself, block by block, through the live document. There is no
+      draft copy and no suggestion mode, and the roles stay the four
+      of decision 9.
+    - **Versions.** An automatic version closes five minutes after it
+      opened or once 50 blocks have changed in it, whichever comes
+      first. A person or a bot may name a version, and a bot names one
+      before and after each task it runs.
+    - **Taking back.** A page, or a page and every page under it, goes
+      back to any version or moment, and taking back is a new change
+      with versions of its own. One person's or one bot's changes since
+      a version can be taken back alone, leaving the others' standing.
+    - **Who and why.** Every change records who made it and the work it
+      was for: the item a bot is working on, or a restore.
+    - **A bot's place.** A bot keeps no notes or task list of its own.
+      It has one home page in Cowork: what it is, what it does, its
+      memory (short core lines on the page, the detail in pages under
+      it) and a view of the items handed to it. Its work is ordinary
+      items, and its work notes are written in the item. An item that
+      reaches `review` tells the bot's owner once, in the Inbox. Its
+      memory is versioned like any page, so the owner can take a line
+      back.
+    - **One tool for bots.** A bot changes a page with one edit
+      operation that answers `applied` with the version, or `retry`
+      with a time where another bot is writing the block, as
+      garam-server's ADR 0356 decision 13 marks it.
+
 ## Consequences
 
 - garam-server can implement the page family against a pinned
@@ -268,7 +298,9 @@ PM's reservation.
   prototype's way of writing. Decision 9 asks `api/openapi.yaml` for
   `CoworkPage.access`, the four share roles and `document.manage` on
   the sharing operations, and garam-server's ADR 0356 for the forbid
-  and the team principal.
+  and the team principal. Decision 10 asks the spec and `lib/cowork`
+  for the `review` status, the edit operation for bots and a
+  version's name, cause and authors.
 
 ## Signs the decision was wrong
 

@@ -1097,6 +1097,27 @@ func (e InstanceTrustPolicyAccess) Valid() bool {
 	}
 }
 
+// Defines values for InvitationMail.
+const (
+	InvitationMailFailed     InvitationMail = "failed"
+	InvitationMailSent       InvitationMail = "sent"
+	InvitationMailSuppressed InvitationMail = "suppressed"
+)
+
+// Valid indicates whether the value is a known member of the InvitationMail enum.
+func (e InvitationMail) Valid() bool {
+	switch e {
+	case InvitationMailFailed:
+		return true
+	case InvitationMailSent:
+		return true
+	case InvitationMailSuppressed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InvitationCreateRole.
 const (
 	InvitationCreateRoleAdmin  InvitationCreateRole = "admin"
@@ -3777,7 +3798,7 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address another account is bound to; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -4190,15 +4211,24 @@ type InstanceTrustPolicyAccess string
 // Invitation defines model for Invitation.
 type Invitation struct {
 	ExpiresAt time.Time `json:"expiresAt"`
-	OrgGrn    string    `json:"orgGrn"`
-	Role      Role      `json:"role"`
+
+	// Mail Present where `email` was given. `sent`: the mail service took the mail. `suppressed`: the address bounced or reported garam's mail as spam before, so none was sent. `failed`: the mail service refused it or could not be reached. In the last two the invitation stands and its link is the way to hand it over.
+	Mail   *InvitationMail `json:"mail,omitempty"`
+	OrgGrn string          `json:"orgGrn"`
+	Role   Role            `json:"role"`
 
 	// Token Bearer token; presented to the accept endpoint.
 	Token string `json:"token"`
 }
 
+// InvitationMail Present where `email` was given. `sent`: the mail service took the mail. `suppressed`: the address bounced or reported garam's mail as spam before, so none was sent. `failed`: the mail service refused it or could not be reached. In the last two the invitation stands and its link is the way to hand it over.
+type InvitationMail string
+
 // InvitationCreate defines model for InvitationCreate.
 type InvitationCreate struct {
+	// Email The address the invitation is mailed to. garam keeps a hash of it and never the address, and only the account that first accepts by it, or that already did, joins by it (garam-server ADR-0359).
+	Email *openapi_types.Email `json:"email,omitempty"`
+
 	// ExpiresInHours Token lifetime in hours. The server applies 168 (seven days) when the field is omitted.
 	ExpiresInHours *int `json:"expiresInHours,omitempty"`
 
@@ -4899,8 +4929,11 @@ type PendingInvitation struct {
 	CreatedAt time.Time `json:"createdAt"`
 
 	// CreatedByGrn Who issued it, who may since have left the organization.
-	CreatedByGrn string    `json:"createdByGrn"`
-	ExpiresAt    time.Time `json:"expiresAt"`
+	CreatedByGrn string `json:"createdByGrn"`
+
+	// Emailed Whether it was issued to an address, which is not answered (garam-server ADR-0359).
+	Emailed   bool      `json:"emailed"`
+	ExpiresAt time.Time `json:"expiresAt"`
 
 	// Id Names the invitation to `revokeInvitation`; it admits no one.
 	Id   openapi_types.UUID `json:"id"`
@@ -4910,6 +4943,9 @@ type PendingInvitation struct {
 // PendingInvitationPage defines model for PendingInvitationPage.
 type PendingInvitationPage struct {
 	Invitations []PendingInvitation `json:"invitations"`
+
+	// Mails Whether this garam sends mail, so `createInvitation` takes an `email` (garam-server ADR-0359).
+	Mails bool `json:"mails"`
 
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
@@ -7058,7 +7094,7 @@ type ClientInterface interface {
 
 	// RegisterPasswordWithBody Create a password account and sign in.
 	//
-	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider. An invitation mailed to an address another account already joined by is refused 403 `invitation_other_account`: that account signs in and accepts it (garam-server ADR-0359).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7067,7 +7103,7 @@ type ClientInterface interface {
 
 	// RegisterPassword Create a password account and sign in.
 	//
-	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider. An invitation mailed to an address another account already joined by is refused 403 `invitation_other_account`: that account signs in and accepts it (garam-server ADR-0359).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7097,7 +7133,7 @@ type ClientInterface interface {
 
 	// AcceptInvitation Accept an invitation.
 	//
-	// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is.
+	// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address binds that address to the account that accepts it, and one mailed to an address another account is bound to is refused 403 `invitation_other_account` (garam-server ADR-0359).
 	//
 	// Corresponds with POST /v1/invitations/{token}/accept (the `AcceptInvitation` operationId).
 	AcceptInvitation(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8614,7 +8650,7 @@ type ClientInterface interface {
 
 	// CreateInvitationWithBody Create an invitation. Requires the `admin` role.
 	//
-	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here.
+	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is also mailed to that address, and `mail` says what became of the mail; where this garam sends no mail, `email` is refused 409 `mail_unconfigured` and nothing is created (garam-server ADR-0359).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8623,7 +8659,7 @@ type ClientInterface interface {
 
 	// CreateInvitation Create an invitation. Requires the `admin` role.
 	//
-	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here.
+	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is also mailed to that address, and `mail` says what became of the mail; where this garam sends no mail, `email` is refused 409 `mail_unconfigured` and nothing is created (garam-server ADR-0359).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10413,7 +10449,7 @@ func (c *Client) LoginPassword(ctx context.Context, body LoginPasswordJSONReques
 
 // RegisterPasswordWithBody Create a password account and sign in.
 //
-// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider. An invitation mailed to an address another account already joined by is refused 403 `invitation_other_account`: that account signs in and accepts it (garam-server ADR-0359).
 //
 // Takes any type of body and a specified content type.
 //
@@ -10432,7 +10468,7 @@ func (c *Client) RegisterPasswordWithBody(ctx context.Context, contentType strin
 
 // RegisterPassword Create a password account and sign in.
 //
-// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider. An invitation mailed to an address another account already joined by is refused 403 `invitation_other_account`: that account signs in and accepts it (garam-server ADR-0359).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -10502,7 +10538,7 @@ func (c *Client) GetInvitation(ctx context.Context, token string, reqEditors ...
 
 // AcceptInvitation Accept an invitation.
 //
-// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is.
+// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address binds that address to the account that accepts it, and one mailed to an address another account is bound to is refused 403 `invitation_other_account` (garam-server ADR-0359).
 //
 // Corresponds with POST /v1/invitations/{token}/accept (the `AcceptInvitation` operationId).
 func (c *Client) AcceptInvitation(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13969,7 +14005,7 @@ func (c *Client) ListInvitations(ctx context.Context, org Org, params *ListInvit
 
 // CreateInvitationWithBody Create an invitation. Requires the `admin` role.
 //
-// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here.
+// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is also mailed to that address, and `mail` says what became of the mail; where this garam sends no mail, `email` is refused 409 `mail_unconfigured` and nothing is created (garam-server ADR-0359).
 //
 // Takes any type of body and a specified content type.
 //
@@ -13988,7 +14024,7 @@ func (c *Client) CreateInvitationWithBody(ctx context.Context, org Org, contentT
 
 // CreateInvitation Create an invitation. Requires the `admin` role.
 //
-// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here.
+// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is also mailed to that address, and `mail` says what became of the mail; where this garam sends no mail, `email` is refused 409 `mail_unconfigured` and nothing is created (garam-server ADR-0359).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -31248,7 +31284,7 @@ type ClientWithResponsesInterface interface {
 
 	// RegisterPasswordWithBodyWithResponse Create a password account and sign in.
 	//
-	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider. An invitation mailed to an address another account already joined by is refused 403 `invitation_other_account`: that account signs in and accepts it (garam-server ADR-0359).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -31257,7 +31293,7 @@ type ClientWithResponsesInterface interface {
 
 	// RegisterPasswordWithResponse Create a password account and sign in.
 	//
-	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider. An invitation mailed to an address another account already joined by is refused 403 `invitation_other_account`: that account signs in and accepts it (garam-server ADR-0359).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -31293,7 +31329,7 @@ type ClientWithResponsesInterface interface {
 
 	// AcceptInvitationWithResponse Accept an invitation.
 	//
-	// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is.
+	// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address binds that address to the account that accepts it, and one mailed to an address another account is bound to is refused 403 `invitation_other_account` (garam-server ADR-0359).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33018,7 +33054,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInvitationWithBodyWithResponse Create an invitation. Requires the `admin` role.
 	//
-	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here.
+	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is also mailed to that address, and `mail` says what became of the mail; where this garam sends no mail, `email` is refused 409 `mail_unconfigured` and nothing is created (garam-server ADR-0359).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33027,7 +33063,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInvitationWithResponse Create an invitation. Requires the `admin` role.
 	//
-	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here.
+	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is also mailed to that address, and `mail` says what became of the mail; where this garam sends no mail, `email` is refused 409 `mail_unconfigured` and nothing is created (garam-server ADR-0359).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -35331,6 +35367,8 @@ type RegisterPasswordResponse struct {
 	JSON201 *PasswordRegistrationResult
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
@@ -35347,6 +35385,11 @@ func (r RegisterPasswordResponse) GetJSON201() *PasswordRegistrationResult {
 // GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
 func (r RegisterPasswordResponse) GetApplicationproblemJSON400() *Error {
 	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RegisterPasswordResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
 }
 
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
@@ -35544,6 +35587,8 @@ type AcceptInvitationResponse struct {
 	JSON200 *Member
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
@@ -35558,6 +35603,11 @@ func (r AcceptInvitationResponse) GetJSON200() *Member {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r AcceptInvitationResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AcceptInvitationResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
 }
 
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
@@ -46082,6 +46132,8 @@ type CreateInvitationResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -46107,6 +46159,11 @@ func (r CreateInvitationResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r CreateInvitationResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateInvitationResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -54896,7 +54953,7 @@ func (c *ClientWithResponses) LoginPasswordWithResponse(ctx context.Context, bod
 
 // RegisterPasswordWithBodyWithResponse Create a password account and sign in.
 //
-// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider. An invitation mailed to an address another account already joined by is refused 403 `invitation_other_account`: that account signs in and accepts it (garam-server ADR-0359).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -54911,7 +54968,7 @@ func (c *ClientWithResponses) RegisterPasswordWithBodyWithResponse(ctx context.C
 
 // RegisterPasswordWithResponse Create a password account and sign in.
 //
-// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider. An invitation mailed to an address another account already joined by is refused 403 `invitation_other_account`: that account signs in and accepts it (garam-server ADR-0359).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -54971,7 +55028,7 @@ func (c *ClientWithResponses) GetInvitationWithResponse(ctx context.Context, tok
 
 // AcceptInvitationWithResponse Accept an invitation.
 //
-// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is.
+// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address binds that address to the account that accepts it, and one mailed to an address another account is bound to is refused 403 `invitation_other_account` (garam-server ADR-0359).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -57866,7 +57923,7 @@ func (c *ClientWithResponses) ListInvitationsWithResponse(ctx context.Context, o
 
 // CreateInvitationWithBodyWithResponse Create an invitation. Requires the `admin` role.
 //
-// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here.
+// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is also mailed to that address, and `mail` says what became of the mail; where this garam sends no mail, `email` is refused 409 `mail_unconfigured` and nothing is created (garam-server ADR-0359).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -57881,7 +57938,7 @@ func (c *ClientWithResponses) CreateInvitationWithBodyWithResponse(ctx context.C
 
 // CreateInvitationWithResponse Create an invitation. Requires the `admin` role.
 //
-// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here.
+// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is also mailed to that address, and `mail` says what became of the mail; where this garam sends no mail, `email` is refused 409 `mail_unconfigured` and nothing is created (garam-server ADR-0359).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -61081,6 +61138,13 @@ func ParseRegisterPasswordResponse(rsp *http.Response) (*RegisterPasswordRespons
 		}
 		response.ApplicationproblemJSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -61242,6 +61306,13 @@ func ParseAcceptInvitationResponse(rsp *http.Response) (*AcceptInvitationRespons
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error
@@ -69635,6 +69706,13 @@ func ParseCreateInvitationResponse(rsp *http.Response) (*CreateInvitationRespons
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	}
 

@@ -1549,7 +1549,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "role", "createdByGrn", "createdAt", "expiresAt"},
+		Columns: []string{"id", "role", "createdByGrn", "createdAt", "expiresAt", "emailed"},
 		Rows:    "invitations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListInvitationsRequest(server, path[0], nil)
@@ -1562,9 +1562,10 @@ var apiOperations = []apiOperation{
 		Fields: []apiField{
 			{Name: "role", In: "body", Kind: "string", Required: true, Help: "Owners are not transferable by invitation."},
 			{Name: "expiresInHours", In: "body", Kind: "integer", Required: false, Help: "Token lifetime in hours."},
+			{Name: "email", In: "body", Kind: "string", Required: false, Help: "The address the invitation is mailed to."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"orgGrn", "role", "expiresAt"},
+		Columns:  []string{"orgGrn", "role", "expiresAt", "mail"},
 		Secrets:  []string{"token"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateInvitationRequestWithBody(server, path[0], contentType, body)

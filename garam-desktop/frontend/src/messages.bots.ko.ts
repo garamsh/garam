@@ -213,6 +213,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "여러 조직의 자료를 다뤘는지 읽지 못했습니다: {reason}",
   "work.tab": "작업",
   "settings.tab": "설정",
+  "work.none": "맡은 일이 없습니다.",
   "work.inProgress": "진행 중",
   "work.upNext": "다음",
   "work.done": "완료",

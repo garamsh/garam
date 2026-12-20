@@ -210,6 +210,7 @@ export const botsEn = {
     "Couldn’t tell whether it has handled several organizations’ material: {reason}",
   "work.tab": "Work",
   "settings.tab": "Settings",
+  "work.none": "Nothing in hand.",
   "work.inProgress": "In progress",
   "work.upNext": "Up next",
   "work.done": "Done",

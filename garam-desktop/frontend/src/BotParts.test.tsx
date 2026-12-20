@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -71,6 +72,27 @@ function work(over: Partial<HubCore>, current = bot) {
   );
   return quote;
 }
+
+test("holds the work's place while it is read, then says in one line that nothing is in hand", async () => {
+  let answer = (_: never[]) => {};
+  work(
+    {
+      waiting: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    },
+    { ...bot, activity: { finished: [] } },
+  );
+
+  expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
+  await act(async () => answer([]));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByText("Nothing in hand.")).toBeDefined();
+  expect(screen.queryByRole("region", { name: "In progress" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Up next" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Done" })).toBeNull();
+});
 
 test("unfolds the steps of the task in hand, only those since it began", async () => {
   work({
@@ -172,10 +194,7 @@ test("lists an ended subagent in Done with the finished tasks, newest first", as
   expect(lines[0]).toContain("Subagent Explore");
   expect(lines[0]).toContain("Failed");
   expect(lines[1]).toContain("Reviewed PR #411");
-  const progress = screen.getByRole("region", { name: "In progress" });
-  expect(
-    within(progress).queryByRole("button", { name: /Subagent/ }),
-  ).toBeNull();
+  expect(screen.queryByRole("region", { name: "In progress" })).toBeNull();
 });
 
 test("lists what an automation does next, and quotes an item", async () => {
@@ -211,17 +230,6 @@ test("lists what an automation does next, and quotes an item", async () => {
   );
 
   expect(quote).toHaveBeenCalledWith("Summarise the mail");
-});
-
-test("says nothing is in progress and leaves Up next out", async () => {
-  work({}, { ...bot, activity: { finished: [] } });
-
-  expect(
-    await screen.findByRole("region", { name: "In progress" }),
-  ).toBeDefined();
-  expect(screen.queryByRole("button", { name: /Reviewing/ })).toBeNull();
-  expect(screen.queryByRole("region", { name: "Up next" })).toBeNull();
-  expect(screen.queryByRole("region", { name: "Done" })).toBeNull();
 });
 
 test("says where the work could not be read", async () => {

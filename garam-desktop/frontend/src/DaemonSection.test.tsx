@@ -68,14 +68,14 @@ it("does not print an empty reason for a provider that gave none", async () => {
     status: {
       version: "0.1.0",
       kind: "pc",
-      providers: [{ name: "mvmd", ready: false }],
+      providers: [{ name: "container", ready: false }],
       developerModeKnown: true,
       developerMode: false,
     },
   });
   render(<DaemonSection core={core(async () => status)} />);
 
-  expect(await screen.findByText("mvmd: not ready")).toBeDefined();
+  expect(await screen.findByText("container: not ready")).toBeDefined();
 });
 
 it("shows starting, not down, while a started daemon opens its socket", async () => {

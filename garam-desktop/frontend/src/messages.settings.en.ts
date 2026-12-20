@@ -58,13 +58,12 @@ export const settingsEn = {
   "place.outside": "Kept outside the bot",
   "place.inside": "Inside the isolated bot",
   "place.pc": "On this PC as is",
-  "place.pcHint": "Turn on mvmd to isolate it",
   "place.outsideAbout":
     "The bot only holds a stand-in value. The real value is put in outside the bot, as a request leaves it, so a bot that is tricked cannot send it out.",
   "place.insideAbout":
     "The value is inside the isolated bot and not visible outside it. A bot that is tricked could still send it out.",
   "place.pcAbout":
-    "The value is on this PC as it is, where the bot’s code runs. A bot that is tricked could send it out. Turn on mvmd to isolate it.",
+    "The value is on this PC as it is, where the bot’s code runs. A bot that is tricked could send it out.",
   "secrets.login": "Claude login",
   "secrets.loginAbout":
     "garam never keeps, passes or swaps a Claude login. This shows where each bot’s login lives, not its value.",
@@ -305,7 +304,6 @@ export const settingsEn = {
   "engine.onThisPc": " on this PC.",
   "workspace.hostSandbox": "This PC, sandboxed",
   "workspace.container": "Container",
-  "workspace.mvmd": "MicroVM (mvmd)",
   "workspace.cannotRun": "{kind} (this PC can’t run it)",
   "workspace.cannotRunWhy": "{kind} (this PC can’t run it: {reason})",
   "workspace.defaultUnreadable": "Couldn’t read the default: {reason}",

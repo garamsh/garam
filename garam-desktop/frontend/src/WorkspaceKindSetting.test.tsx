@@ -89,7 +89,6 @@ test("marks the kinds this PC cannot run and does not offer them", async () => {
         ready: false,
         message: "no container engine answers",
       },
-      { kind: WorkspaceKind.KindMvmd, ready: false, message: "no KVM" },
     ],
   });
 
@@ -97,13 +96,12 @@ test("marks the kinds this PC cannot run and does not offer them", async () => {
     "PC default (This PC, sandboxed)",
     "This PC, sandboxed",
     "Container (this PC can’t run it: no container engine answers)",
-    "MicroVM (mvmd) (this PC can’t run it: no KVM)",
   ]);
   const disabled = screen
     .getAllByRole<HTMLOptionElement>("option")
     .filter((option) => option.disabled)
     .map((option) => option.value);
-  expect(disabled).toEqual(["container", "mvmd"]);
+  expect(disabled).toEqual(["container"]);
 });
 
 test("asks first, says the change waits for the task, and changes through the core", async () => {
@@ -128,9 +126,9 @@ test("asks first, says the change waits for the task, and changes through the co
 
 test("follows the default again by an empty kind", async () => {
   const setWorkspaceKind = await open({
-    participants: async () => [member(WorkspaceKind.KindMvmd)],
+    participants: async () => [member(WorkspaceKind.KindContainer)],
   });
-  expect(select().value).toBe("mvmd");
+  expect(select().value).toBe("container");
 
   await act(async () => {
     fireEvent.change(select(), { target: { value: "follow" } });
@@ -150,7 +148,7 @@ test("keeps the dialog and says why where the core refuses", async () => {
   });
 
   await act(async () => {
-    fireEvent.change(select(), { target: { value: "mvmd" } });
+    fireEvent.change(select(), { target: { value: "container" } });
   });
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Change workspace" }));

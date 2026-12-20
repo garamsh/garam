@@ -52,11 +52,9 @@ func TestBotStatusIsolation_ReadsTheKindTheBotNamesOrTheDefault(t *testing.T) {
 		kinds         []participant.KindStatus
 		want          IsolationState
 	}{
-		{"a microVM is isolated", participant.KindMvmd, participant.KindHostSandbox, []participant.KindStatus{{Kind: participant.KindMvmd, Ready: true}}, IsolationIsolated},
-		{"the default decides where the bot names none", "", participant.KindMvmd, []participant.KindStatus{{Kind: participant.KindMvmd, Ready: true}}, IsolationIsolated},
-		{"a container shares the kernel", participant.KindContainer, participant.KindMvmd, nil, IsolationAsIs},
-		{"a host sandbox of an unread daemon is unknown", participant.KindHostSandbox, participant.KindMvmd, nil, IsolationUnknown},
-		{"a microVM the PC cannot run is not vouched for", participant.KindMvmd, participant.KindHostSandbox, []participant.KindStatus{{Kind: participant.KindMvmd}}, IsolationUnknown},
+		{"the default decides where the bot names none", "", participant.KindContainer, nil, IsolationAsIs},
+		{"a container shares the kernel", participant.KindContainer, participant.KindHostSandbox, nil, IsolationAsIs},
+		{"a host sandbox of an unread daemon is unknown", participant.KindHostSandbox, participant.KindContainer, nil, IsolationUnknown},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

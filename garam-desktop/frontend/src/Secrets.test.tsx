@@ -291,7 +291,6 @@ test("keeps a secret the locked keyring did not remove", async () => {
 });
 
 const LABELS = /Kept outside the bot|Inside the isolated bot|On this PC as is/;
-const LABELS_ON_PC = /On this PC as is|Turn on mvmd to isolate it/;
 
 const CLAUDE_KEY: Secret = {
   id: "claude",
@@ -309,7 +308,6 @@ test("keeps a model key and an HTTP secret outside the bot, and gives another se
   expect(placeOf(SecretKind.KindHTTP)).toBe("outside");
   expect(placeOf(SecretKind.KindOther)).toBeUndefined();
   expect(loginPlaceOf(undefined)).toBeUndefined();
-  expect(loginPlaceOf(WorkspaceKind.KindMvmd)).toBe("inside");
   expect(loginPlaceOf(WorkspaceKind.KindContainer)).toBe("inside");
   expect(loginPlaceOf(WorkspaceKind.KindHostSandbox)).toBe("pc");
 });
@@ -321,7 +319,7 @@ test("labels each use as kept outside the bot wherever it works, and explains th
         ...stubHub,
         ...stubWorkspace,
         participants: async () => [
-          { ...PEOPLE[0], workspaceKind: WorkspaceKind.KindMvmd },
+          { ...PEOPLE[0], workspaceKind: WorkspaceKind.KindContainer },
           PEOPLE[1],
         ],
         secrets: async () => [
@@ -346,7 +344,7 @@ test("labels each use as kept outside the bot wherever it works, and explains th
 
   const stripe = screen.getByRole("article", { name: "Stripe" });
   await within(stripe).findByRole("button", { name: "Kept outside the bot" });
-  expect(within(stripe).queryByText(LABELS_ON_PC)).toBeNull();
+  expect(within(stripe).queryByText("On this PC as is")).toBeNull();
 });
 
 test("says no bot can use a secret of another kind, and gives it no place", async () => {
@@ -378,14 +376,8 @@ test("shows where each Claude bot's login lives, and no value", async () => {
         ...stubHub,
         ...stubWorkspace,
         participants: async () => [
-          { ...PEOPLE[0], workspaceKind: WorkspaceKind.KindMvmd },
+          { ...PEOPLE[0], workspaceKind: WorkspaceKind.KindContainer },
           PEOPLE[1],
-          {
-            ...PEOPLE[0],
-            id: "kit",
-            name: "Kit",
-            workspaceKind: WorkspaceKind.KindContainer,
-          },
           { ...PEOPLE[2], harness: "other-engine" },
           { ...PEOPLE[2], id: "cy", name: "Cy", harness: "other-engine" },
         ],
@@ -396,11 +388,10 @@ test("shows where each Claude bot's login lives, and no value", async () => {
   const login = await screen.findByRole("region", { name: "Claude login" });
   const rows = await within(login).findAllByRole("listitem");
   expect(rows.map((row) => row.textContent)).toEqual([
+    // A container bot signs in inside its own workspace (bot ADR 0077
+    // decision 5), not on the PC.
     "AdaInside the isolated bot",
-    "BoOn this PC as isTurn on mvmd to isolate it",
-    // A container bot signs in inside its own workspace too (bot ADR
-    // 0077 decision 5), not on the PC.
-    "KitInside the isolated bot",
+    "BoOn this PC as is",
   ]);
 });
 
@@ -572,7 +563,7 @@ test("shows no login place until the PC's default is known", async () => {
   await within(login).findByText("Ada");
   expect(within(login).queryByRole("button", { name: LABELS })).toBeNull();
 
-  answer(WorkspaceKind.KindMvmd);
+  answer(WorkspaceKind.KindContainer);
   await within(login).findByRole("button", { name: "Inside the isolated bot" });
 });
 

@@ -17,7 +17,6 @@ func TestIsolationOf(t *testing.T) {
 		own      bool
 		gaps     []Gap
 	}{
-		{"mvmd", KindMvmd, known, true, true, []Gap{}},
 		{"container", KindContainer, known, false, true, []Gap{GapSharedKernel}},
 		{"host sandbox", KindHostSandbox, known, false, true, []Gap{GapSharedKernel, GapShellReadsLogin}},
 		{"host sandbox in developer mode", KindHostSandbox, dev, false, false, []Gap{GapSharedKernel, GapShellReadsLogin, GapDeveloperMode}},

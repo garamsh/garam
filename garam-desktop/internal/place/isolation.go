@@ -46,8 +46,6 @@ type Isolation struct {
 func IsolationOf(k WorkspaceKind, d DaemonStatus) Isolation {
 	is := Isolation{Kind: k, Gaps: []Gap{}, OwnWorkspaceOnly: true}
 	switch k {
-	case KindMvmd:
-		is.Isolated = true
 	case KindContainer:
 		is.Gaps = append(is.Gaps, GapSharedKernel)
 	default:

@@ -48,12 +48,12 @@ func TestSetWorkspaceDefault_MovesTheBotsThatFollowItAndNotThoseThatChose(t *tes
 }
 
 func TestSetWorkspaceDefault_RefusesAKindThisPCCannotRunAndChangesNothing(t *testing.T) {
-	daemon := &bots{held: map[string]bool{}, unready: map[participant.WorkspaceKind]bool{participant.KindMvmd: true}}
+	daemon := &bots{held: map[string]bool{}, unready: map[participant.WorkspaceKind]bool{participant.KindContainer: true}}
 	s := serviceOver(t, daemon)
 	_, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
 	require.NoError(t, err)
 
-	_, err = s.SetWorkspaceDefault(t.Context(), participant.KindMvmd)
+	_, err = s.SetWorkspaceDefault(t.Context(), participant.KindContainer)
 	require.ErrorIs(t, err, participant.ErrKindNotReady)
 	_, err = s.SetWorkspaceDefault(t.Context(), "bare-metal")
 	require.ErrorIs(t, err, participant.ErrNoKind)
@@ -99,14 +99,14 @@ func TestSetWorkspaceKind_ChoosesAKindAndClearsItToFollowTheDefault(t *testing.T
 	require.NoError(t, err)
 	daemon.moved = nil
 
-	chosen, err := s.SetWorkspaceKind(t.Context(), mira.ID, participant.KindMvmd)
+	chosen, err := s.SetWorkspaceKind(t.Context(), mira.ID, participant.KindHostSandbox)
 	require.NoError(t, err)
-	assert.Equal(t, participant.KindMvmd, chosen.WorkspaceKind)
+	assert.Equal(t, participant.KindHostSandbox, chosen.WorkspaceKind)
 	cleared, err := s.SetWorkspaceKind(t.Context(), mira.ID, "")
 	require.NoError(t, err)
 	assert.Equal(t, participant.WorkspaceKind(""), cleared.WorkspaceKind)
 
-	assert.Equal(t, []kindSet{{"mira", participant.KindMvmd}, {"mira", participant.KindContainer}}, daemon.moved,
+	assert.Equal(t, []kindSet{{"mira", participant.KindHostSandbox}, {"mira", participant.KindContainer}}, daemon.moved,
 		"clearing it moves the bot to the default")
 	all, err := s.List(t.Context())
 	require.NoError(t, err)
@@ -123,9 +123,9 @@ func TestSetWorkspaceKind_RefusesWhatThePCCannotRunAPersonAndAnUnknownBot(t *tes
 	require.ErrorIs(t, err, participant.ErrKindNotReady)
 	_, err = s.SetWorkspaceKind(t.Context(), mira.ID, "bare-metal")
 	require.ErrorIs(t, err, participant.ErrNoKind)
-	_, err = s.SetWorkspaceKind(t.Context(), participant.OwnerID, participant.KindMvmd)
+	_, err = s.SetWorkspaceKind(t.Context(), participant.OwnerID, participant.KindHostSandbox)
 	require.ErrorIs(t, err, participant.ErrNotBot)
-	_, err = s.SetWorkspaceKind(t.Context(), "nobody", participant.KindMvmd)
+	_, err = s.SetWorkspaceKind(t.Context(), "nobody", participant.KindHostSandbox)
 	require.ErrorIs(t, err, participant.ErrUnknown)
 
 	assert.Empty(t, daemon.moved)
@@ -141,7 +141,7 @@ func TestSetWorkspaceKind_KeepsNoChoiceTheDaemonDidNotTake(t *testing.T) {
 	mira, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
 	require.NoError(t, err)
 
-	_, err = s.SetWorkspaceKind(t.Context(), mira.ID, participant.KindMvmd)
+	_, err = s.SetWorkspaceKind(t.Context(), mira.ID, participant.KindContainer)
 
 	require.ErrorIs(t, err, down)
 	all, err := s.List(t.Context())
@@ -150,7 +150,7 @@ func TestSetWorkspaceKind_KeepsNoChoiceTheDaemonDidNotTake(t *testing.T) {
 }
 
 func TestCreateBot_DeclaresTheKindItAsksForOrTheDefaultsAndRefusesOneThePCCannotRun(t *testing.T) {
-	daemon := &bots{held: map[string]bool{}, unready: map[participant.WorkspaceKind]bool{participant.KindMvmd: true}}
+	daemon := &bots{held: map[string]bool{}, unready: map[participant.WorkspaceKind]bool{}}
 	s := serviceOver(t, daemon)
 	_, err := s.SetWorkspaceDefault(t.Context(), participant.KindContainer)
 	require.NoError(t, err)
@@ -159,7 +159,8 @@ func TestCreateBot_DeclaresTheKindItAsksForOrTheDefaultsAndRefusesOneThePCCannot
 	require.NoError(t, err)
 	following, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Kai"})
 	require.NoError(t, err)
-	_, err = s.CreateBot(t.Context(), participant.NewBot{Name: "Zed", WorkspaceKind: participant.KindMvmd})
+	daemon.unready[participant.KindContainer] = true
+	_, err = s.CreateBot(t.Context(), participant.NewBot{Name: "Zed", WorkspaceKind: participant.KindContainer})
 
 	require.ErrorIs(t, err, participant.ErrKindNotReady)
 	assert.Equal(t, participant.KindHostSandbox, own.WorkspaceKind)

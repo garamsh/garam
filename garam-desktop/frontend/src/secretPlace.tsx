@@ -17,16 +17,15 @@ export type Place = "outside" | "inside" | "pc";
 export const placeOf = (kind: Secret["kind"]): Place | undefined =>
   kind === SecretKind.KindOther ? undefined : "outside";
 
-// The place of a bot's Claude login (bot ADR 0077): an mvmd microVM
-// bot and a container bot sign in inside their own workspace, where
-// neither the daemon nor the PC reads the token; a host-sandbox bot
+// The place of a bot's Claude login (bot ADR 0077): a container bot
+// signs in inside its own workspace, where neither the daemon nor the
+// PC reads the token; a host-sandbox bot
 // signs in on this PC as it is, where the bot's code can read the
 // account folder. Unknown until the kind is known.
 export const loginPlaceOf = (
   kind: WorkspaceKind | undefined,
 ): Place | undefined => {
   switch (kind) {
-    case WorkspaceKind.KindMvmd:
     case WorkspaceKind.KindContainer:
       return "inside";
     case WorkspaceKind.KindHostSandbox:
@@ -67,11 +66,6 @@ export function PlaceLabel({ place }: { place: Place | undefined }) {
             {t(LABELS[place])}
           </Badge>
         </button>
-        {place === "pc" && (
-          <span className="text-xs text-muted-foreground">
-            {t("place.pcHint")}
-          </span>
-        )}
       </span>
       {open && (
         <span role="note" className="text-xs text-muted-foreground">

@@ -1,4 +1,5 @@
 import {
+  AccountService,
   AutomationService,
   BotPermissionService,
   ConnectorService,
@@ -40,6 +41,7 @@ export {
   TaskState,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 export { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
+export { Status as AvailabilityStatus } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/account";
 export type Participant = participant.Participant;
 export type NewBot = participant.NewBot;
 export type Entry = message.Entry;
@@ -83,6 +85,8 @@ export type SecretUse = secret.Use;
 // A bot an organization placed on a cluster that the person may chat
 // with, and where it runs (ADR-0303). Its grn is what a chat names.
 export type ChatBot = account.ChatBot;
+// Whether such a bot can take a message, as garam judges it (ADR-0197).
+export type Availability = account.Availability;
 export type Group = participant.Group;
 export type NewGroup = participant.NewGroup;
 
@@ -121,6 +125,25 @@ export const hubCore = {
   // The bots org placed on its clusters that the person may chat with,
   // each with where it runs. This PC's bots are participants instead.
   chatBots: async (org: string) => (await MessageService.ChatBots(org)) ?? [],
+  // Whether a bot placed on a cluster can take a message, garam's
+  // judgement read at once. The route names the bot by its declaration
+  // and the organization of the place it runs on.
+  chatBotAvailability: async (bot: ChatBot) =>
+    await AccountService.Availability(
+      {
+        id: lastSegment(bot.grn),
+        name: bot.name,
+        namespace: bot.namespace,
+        place: {
+          grn: bot.instance,
+          name: bot.instanceName,
+          org: bot.org,
+          installation: "",
+          instance: lastSegment(bot.instance),
+        },
+      },
+      null,
+    ),
   // Sends the chat with files attached; the core keeps each file's bytes
   // and lists its name, type and size on the entry.
   sendWithFiles: async (bot: string, body: string, files: Upload[]) => {
@@ -267,3 +290,8 @@ export type OrgKeys = Awaited<ReturnType<HubCore["orgKeys"]>>[number];
 export type OrganizationDecisions = Awaited<
   ReturnType<HubCore["organizationDecisions"]>
 >;
+
+// The last segment of a GRN: a bot's declaration, an instance's id.
+function lastSegment(grn: string): string {
+  return grn.slice(grn.lastIndexOf("/") + 1);
+}

@@ -49,4 +49,6 @@ answers for it — a bot record's two reports, or a declared bot's
 availability and its place's report (`api/openapi.yaml`, tag `bot`).
 The console's derivation, the one sentence it shows under the state
 and the states only it derives ("Place offline", "Stopped", "No report
-yet") are garam-server's.
+yet") are garam-server's; the desktop's organization Bots derives the
+same states for a bot on a cluster from its availability as the
+console does, and says them in `BOT_STATUS`'s words (ADR-0303).

@@ -7,6 +7,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { BOT_STATUS } from "@garam/design/lib/bot-status";
+
+import { AvailabilityStatus } from "./hub";
+import { orgEn } from "./messages.org.en";
 import { OrgBots } from "./OrgBots";
 import type { Bot } from "./place";
 import { RegistrationState } from "./registeredBots";
@@ -293,4 +297,125 @@ test("says so where this PC no longer holds the bot of an active registration", 
   );
 
   expect(await screen.findByText(/no longer/i)).toBeTruthy();
+});
+
+// A bot the organization placed on a cluster, as the platform lists it.
+const placed = (id: string, name: string) => ({
+  grn: `grn:o1/iam/bot/${id}`,
+  org: "o1",
+  name,
+  namespace: "team",
+  instance: "grn:o1/iam/instance/9f",
+  instanceName: "lab-1",
+});
+
+test("lists the bots on the organization's clusters with their place and state in the console's words", async () => {
+  const chatBotAvailability = vi.fn(async (bot: { name: string }) => {
+    if (bot.name === "Dot") throw new Error("refused");
+    return {
+      status:
+        bot.name === "Cleo"
+          ? AvailabilityStatus.StatusTrue
+          : AvailabilityStatus.StatusUnknown,
+      reason: bot.name === "Cleo" ? "Ready" : "PlaceUnreachable",
+      version: 1,
+      since: "",
+      lastContactAt: null,
+    };
+  });
+  const core = stubCore({
+    chatBots: async (org: string) =>
+      org === "o1"
+        ? [placed("c", "Cleo"), placed("e", "Eli"), placed("d", "Dot")]
+        : [],
+    chatBotAvailability,
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
+    />,
+  );
+
+  expect(await screen.findByText("On clusters")).toBeTruthy();
+  expect(
+    (await screen.findByRole("button", { name: /^Cleo/ })).textContent,
+  ).toBe("Cleolab-1Working");
+  expect(screen.getByRole("button", { name: /^Eli/ }).textContent).toBe(
+    "Elilab-1Place offline",
+  );
+  expect(screen.getByRole("button", { name: /^Dot/ }).textContent).toBe(
+    "Dotlab-1Not checked",
+  );
+  expect(screen.queryByText("No bots yet.")).toBeNull();
+});
+
+test("opens the chat with a bot on a cluster, named by its place and with no files", async () => {
+  const send = vi.fn(async () => {});
+  const core = stubCore({
+    chatBots: async () => [placed("c", "Cleo"), placed("e", "Eli")],
+    chatBotAvailability: async () => ({
+      status: AvailabilityStatus.StatusTrue,
+      reason: "Ready",
+      version: 1,
+      since: "",
+      lastContactAt: null,
+    }),
+    send,
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
+    />,
+  );
+  // The first shows with nothing chosen.
+  await screen.findByRole("heading", { level: 1, name: "Cleo" });
+
+  fireEvent.click(await screen.findByRole("button", { name: /^Eli/ }));
+  await screen.findByRole("heading", { level: 1, name: "Eli" });
+  expect(screen.queryByRole("button", { name: "Attach files" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Message to Eli"), {
+    target: { value: "Hi" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledWith("grn:o1/iam/bot/e", "Hi"),
+  );
+});
+
+test("says so when the bots on the clusters could not be read", async () => {
+  const core = stubCore({
+    chatBots: async () => {
+      throw new Error("offline");
+    },
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
+    />,
+  );
+
+  expect(
+    await screen.findByText("Couldn’t read the bots on the clusters: offline"),
+  ).toBeTruthy();
+});
+
+test("says each state of a bot on a cluster in the word the console shows it with", () => {
+  for (const [state, { label }] of Object.entries(BOT_STATUS)) {
+    expect(orgEn[`orgBots.state.${state}` as keyof typeof orgEn]).toBe(label);
+  }
 });

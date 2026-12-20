@@ -131,7 +131,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   where each runs, read from the platform's `listChatBots`; given such a
   bot's GRN, `SendMessage` and `Conversation` post to and read the
   organization's chat through the account rather than the hub, carry no
-  files, and answer no events or waiting tasks
+  files, and answer no events or waiting tasks; `hubCore.chatBotAvailability`
+  asks `AccountService.Availability` of such a bot by its declaration's
+  id and its place
   ([ADR 0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)). It creates a bot
   from a name and a SOUL, and shows a conversation, which it reads
   again 2 seconds after each answer. A bot's conversation leads to its

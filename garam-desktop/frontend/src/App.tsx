@@ -210,6 +210,7 @@ export function App({ core }: { core: Core }) {
   const orgChat = useMemo(
     () =>
       org && {
+        id: org.id,
         name: org.name,
         bots: new Set((org.registered ?? []).filter((one) => one !== "")),
       },

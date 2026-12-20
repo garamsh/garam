@@ -16,6 +16,8 @@ export const chatEn = {
     "{name} has no workspace: this PC’s sandbox is blocked. Open Advanced to see why.",
   "chat.tryAgain": "Try again",
   "chat.missing": "{name} is no longer here.",
+  "chat.clusterFailed":
+    "Couldn’t read the bots on the organization’s clusters: {reason}",
   "chat.whereFailed": "Couldn’t read where the bots run: {reason}",
   "chat.enginesFailed": "Couldn’t read which engines there are: {reason}",
   "chat.workingFailed": "Couldn’t read which bots are working: {reason}",

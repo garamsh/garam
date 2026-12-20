@@ -13,7 +13,14 @@ import { useFormat, useT } from "./i18n";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
 import { EmptyPane } from "./EmptyPane";
-import { type HubCore, OWNER, type Participant, type Sent } from "./hub";
+import {
+  type ChatBot,
+  type HubCore,
+  Kind,
+  OWNER,
+  type Participant,
+  type Sent,
+} from "./hub";
 import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import {
@@ -39,7 +46,9 @@ export type ChatCore = HubCore &
 // notification asks, a new object each click. botSettings opens a bot's
 // screen. finding shows the list of everyone to start a chat with.
 // scope narrows the chats to an organization's bots, one chat with each
-// (ADR-0270).
+// (ADR-0270), and adds the bots it placed on its clusters that the
+// person may chat with (ADR-0303), each named by the place it runs on
+// as the console names it.
 export function Chat({
   core,
   opened,
@@ -51,8 +60,9 @@ export function Chat({
   scope,
 }: {
   core: ChatCore;
-  // The bots an organization's chat shows, by id, and its name.
-  scope?: { name: string; bots: ReadonlySet<string> };
+  // The organization whose chat this is: its id, its name and the bots
+  // of this PC it chats with, by id.
+  scope?: { id: string; name: string; bots: ReadonlySet<string> };
   opened?: OpenedChat;
   botSettings: (bot: string) => void;
   // Asks for the card a bot is made with.
@@ -96,14 +106,51 @@ export function Chat({
     core.participants().then(setAll, (error) => setFailure(message(error)));
   }, [core]);
   useEffect(read, [read]);
+  // The bots the organization placed on its clusters, undefined until
+  // the platform says; none outside an organization.
+  const org = scope?.id;
+  const [cluster, setCluster] = useState<readonly ChatBot[]>();
+  const [clusterFailure, setClusterFailure] = useState<string>();
+  useEffect(() => {
+    setCluster(org ? undefined : []);
+    setClusterFailure(undefined);
+    if (!org) return;
+    let current = true;
+    core.chatBots(org).then(
+      (list) => current && setCluster(list),
+      (error) => {
+        if (!current) return;
+        setCluster([]);
+        setClusterFailure(message(error));
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [core, org]);
+  // A cluster's bot by its grn, which is the id it is chatted with by.
+  const onCluster = useMemo(
+    () => new Map((cluster ?? []).map((one) => [one.grn, one] as const)),
+    [cluster],
+  );
   // Everyone the owner can chat with: the bots it runs, on this PC or
   // a cluster.
   const bots = useMemo(
     () =>
-      all?.filter(
-        (one) => one.kind === "bot" && (!scope || scope.bots.has(one.id)),
-      ),
-    [all, scope],
+      all &&
+      cluster && [
+        ...all.filter(
+          (one) => one.kind === "bot" && (!scope || scope.bots.has(one.id)),
+        ),
+        ...cluster.map((one): Participant => ({
+          id: one.grn,
+          kind: Kind.KindBot,
+          name: one.name,
+          role: "",
+          look: "",
+        })),
+      ],
+    [all, scope, cluster],
   );
   // What the core could not say about where the bots run or which
   // engines there are.
@@ -113,21 +160,27 @@ export function Chat({
     if (!bots) return;
     let current = true;
     void Promise.allSettled(
-      bots.map(async (bot) => {
-        const read = await core.readBot(bot.id);
-        return [
-          bot.id,
-          read.settings.environment.runtime || t("settings.thisPc"),
-        ] as const;
-      }),
+      // A cluster's bot is no bot of this PC: its place is its own.
+      bots
+        .filter((bot) => !onCluster.has(bot.id))
+        .map(async (bot) => {
+          const read = await core.readBot(bot.id);
+          return [
+            bot.id,
+            read.settings.environment.runtime || t("settings.thisPc"),
+          ] as const;
+        }),
     ).then((results) => {
       if (!current) return;
       setWhere(
-        new Map(
-          results.flatMap((one) =>
+        new Map([
+          ...results.flatMap((one) =>
             one.status === "fulfilled" ? [one.value] : [],
           ),
-        ),
+          ...[...onCluster.values()].map(
+            (one) => [one.grn, one.instanceName] as const,
+          ),
+        ]),
       );
       const failed = results.find((one) => one.status === "rejected");
       setWhereFailure(failed && message(failed.reason));
@@ -135,7 +188,7 @@ export function Chat({
     return () => {
       current = false;
     };
-  }, [core, bots, t]);
+  }, [core, bots, onCluster, t]);
   useEffect(() => {
     core.engines().then(
       (list) => {
@@ -241,6 +294,9 @@ export function Chat({
 
   const pane = () => {
     if (open) {
+      // A bot on a cluster: this PC neither runs it nor knows its task,
+      // its settings or its engine, and its chat carries no files.
+      const placed = onCluster.has(open.id);
       return (
         <Conversation
           key={open.id}
@@ -249,10 +305,11 @@ export function Chat({
           shown={shown}
           // Unknown until the place has answered once.
           working={
-            open.kind !== "bot" || !listing.data
+            open.kind !== "bot" || !listing.data || placed
               ? undefined
               : working.has(open.id)
           }
+          files={!placed}
           draft={drafts[open.id] ?? ""}
           setDraft={(next) =>
             setDrafts((now) => ({
@@ -263,10 +320,14 @@ export function Chat({
           }
           where={where.get(open.id)}
           engine={open.harness ? engines.get(open.harness) : undefined}
-          doing={open.kind === "bot" ? () => botSettings(open.id) : undefined}
+          doing={
+            open.kind === "bot" && !placed
+              ? () => botSettings(open.id)
+              : undefined
+          }
           sent={chatsRead.refresh}
           notice={
-            open.kind === "bot" && noSandbox ? (
+            placed ? undefined : open.kind === "bot" && noSandbox ? (
               <p
                 role="status"
                 className="rounded-lg border bg-muted/50 py-2 px-3 text-sm"
@@ -347,6 +408,7 @@ export function Chat({
         {[
           whereFailure && t("chat.whereFailed", { reason: whereFailure }),
           enginesFailure && t("chat.enginesFailed", { reason: enginesFailure }),
+          clusterFailure && t("chat.clusterFailed", { reason: clusterFailure }),
           listing.failure &&
             t("chat.workingFailed", { reason: listing.failure }),
           chatsRead.failure &&

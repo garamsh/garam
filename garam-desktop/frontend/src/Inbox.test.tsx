@@ -209,6 +209,20 @@ test("marks each message as the message server did and folds one from outside", 
   expect(within(outside).getByText("Show the message")).toBeTruthy();
 });
 
+test("asks for a message while none is open, in one line", async () => {
+  render(
+    <Inbox core={chatOf({ exchanged: async () => [mail({ read: true })] })} />,
+  );
+  const pane = screen.getByRole("region", { name: "Opened" });
+  expect(pane.textContent).toBe("Choose a message");
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: /The report is ready/ }),
+  );
+
+  expect(within(pane).queryByText("Choose a message")).toBeNull();
+});
+
 test("opens a bot's chat from its thread", async () => {
   const openChat = vi.fn();
   render(

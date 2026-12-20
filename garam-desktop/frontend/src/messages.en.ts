@@ -238,19 +238,20 @@ export const en = {
   "profile.renameFailed": "Couldn’t change the name: {reason}",
 
   "here.title": "This PC here",
-  "here.leaveOrg": "Leave {name}",
-  "here.leaveAsk": "Leave {name}?",
-  "here.leaveStays": "This PC’s bots and documents stay.",
-  "here.leaveMembership": "Leave {name} as a member",
-  "here.leaveMembershipAsk": "Leave {name} as a member?",
+  "here.leaveOrg": "Remove from this PC",
+  "here.leaveAsk": "Remove {name} from this PC?",
+  "here.leaveStays": "You stay a member. This PC’s bots and documents stay.",
+  "here.leaveMembership": "Leave {name}",
+  "here.leaveMembershipAsk": "Leave {name}?",
   "here.leaveMembershipLoses":
     "You lose access to {name} on every PC and are out of its groups and projects. Someone there has to invite you again. This PC’s bots and documents stay.",
   "here.leaveMembershipConfirm": "Leave the organization",
   "here.leaveMembershipFailed": "Could not leave {name}: {reason}",
   "here.leftNotForgotten":
-    "You left {name}, but this PC could not forget it: {reason}. Use “Leave {name}” to forget it here.",
+    "You left {name}, but this PC could not forget it: {reason}. Use ⋯ › “Remove from this PC” to forget it here.",
+  "here.more": "More for {name}",
   "here.cancel": "Cancel",
-  "here.leave": "Leave",
+  "here.leave": "Remove",
 
   "join.title": "Join / Create",
   "join.createOnGaram": "Create on garam.sh",

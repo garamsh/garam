@@ -97,6 +97,6 @@ test("This PC here is in Korean, with the leaving question", async () => {
   );
 
   expect(screen.getByRole("heading", { name: "이 PC" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Acme 나가기" }));
-  expect(await screen.findByText("Acme에서 나가시겠습니까?")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Acme에서 탈퇴" }));
+  expect(await screen.findByText("Acme에서 탈퇴하시겠습니까?")).toBeTruthy();
 });

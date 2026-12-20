@@ -103,31 +103,66 @@ function leave(over: Parameters<typeof stubCore>[0] = {}) {
   return { core, changed };
 }
 
-test("leaves only once confirmed", async () => {
-  const leaveOrganization = vi.fn(async () => {});
-  const { changed } = leave({ leaveOrganization });
-  fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
+// Opens ⋯ and picks the one thing in it.
+async function removeFromPC() {
+  fireEvent.pointerDown(
+    await screen.findByRole("button", { name: "More for Acme" }),
+    { button: 0, ctrlKey: false },
+  );
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Remove from this PC" }),
+  );
+}
 
+test("leaving is one red button, and ⋯ holds only Remove from this PC", async () => {
+  leave();
+
+  const leaveButton = await screen.findByRole("button", {
+    name: "Leave Acme",
+  });
+  expect(leaveButton.dataset.variant).toBe("destructive");
+  fireEvent.pointerDown(screen.getByRole("button", { name: "More for Acme" }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  const items = within(await screen.findByRole("menu")).getAllByRole(
+    "menuitem",
+  );
+  expect(items.map((item) => item.textContent)).toEqual([
+    "Remove from this PC",
+  ]);
+});
+
+test("removes it from this PC only once confirmed", async () => {
+  const leaveOrganization = vi.fn(async () => {});
+  const leaveMembership = vi.fn(async () => {});
+  const { changed } = leave({ leaveOrganization, leaveMembership });
+  await removeFromPC();
+
+  expect(
+    within(await screen.findByRole("alertdialog")).getByText(
+      "You stay a member. This PC’s bots and documents stay.",
+    ),
+  ).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(leaveOrganization).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Leave Acme" }));
+  await removeFromPC();
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Leave",
+      name: "Remove",
     }),
   );
 
   await vi.waitFor(() => expect(leaveOrganization).toHaveBeenCalledWith("o1"));
   await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+  expect(leaveMembership).not.toHaveBeenCalled();
 });
 
 test("leaves the membership only once confirmed, then this PC forgets it", async () => {
   const leaveMembership = vi.fn(async () => {});
   const leaveOrganization = vi.fn(async () => {});
   const { changed } = leave({ leaveMembership, leaveOrganization });
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Leave Acme as a member" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
 
   expect(
     within(await screen.findByRole("alertdialog")).getByText(
@@ -136,9 +171,7 @@ test("leaves the membership only once confirmed, then this PC forgets it", async
   ).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(leaveMembership).not.toHaveBeenCalled();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Leave Acme as a member" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Leave Acme" }));
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
       name: "Leave the organization",
@@ -158,9 +191,7 @@ test("tells the last owner what the platform refused and stays in the organizati
   });
   const leaveOrganization = vi.fn(async () => {});
   const { changed } = leave({ leaveMembership, leaveOrganization });
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Leave Acme as a member" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
       name: "Leave the organization",
@@ -177,9 +208,7 @@ test("tells the last owner what the platform refused and stays in the organizati
 test("leaves the membership once however often confirm is clicked", async () => {
   const leaveMembership = vi.fn(() => new Promise<void>(() => {}));
   leave({ leaveMembership });
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Leave Acme as a member" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
   const confirm = within(await screen.findByRole("alertdialog")).getByRole(
     "button",
     { name: "Leave the organization" },
@@ -199,9 +228,7 @@ test("says it left but could not forget it here, and a retry only forgets", asyn
     .mockRejectedValueOnce(new Error("disk is full"))
     .mockResolvedValue(undefined);
   const { changed } = leave({ leaveMembership, leaveOrganization });
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Leave Acme as a member" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
       name: "Leave the organization",
@@ -209,17 +236,15 @@ test("says it left but could not forget it here, and a retry only forgets", asyn
   );
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "You left Acme, but this PC could not forget it: disk is full. Use “Leave Acme” to forget it here.",
+    "You left Acme, but this PC could not forget it: disk is full. Use ⋯ › “Remove from this PC” to forget it here.",
   );
   expect(changed).not.toHaveBeenCalled();
-  expect(
-    screen.queryByRole("button", { name: "Leave Acme as a member" }),
-  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Leave Acme" })).toBeNull();
 
-  fireEvent.click(screen.getByRole("button", { name: "Leave Acme" }));
+  await removeFromPC();
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Leave",
+      name: "Remove",
     }),
   );
 

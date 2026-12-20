@@ -10,6 +10,7 @@ export const inboxEn = {
   "inbox.noMessages": "No messages yet.",
   "inbox.noNotifications": "Nothing needs you.",
   "inbox.opened": "Opened",
+  "inbox.choose": "Choose a message",
   "inbox.thread": "Messages with {name}",
   "inbox.yourBot": "Your bot · this PC",
   "inbox.you": "You",

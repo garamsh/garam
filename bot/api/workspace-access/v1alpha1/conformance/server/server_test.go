@@ -88,6 +88,7 @@ func TestServer(t *testing.T) {
 		{"WS-1/a tool the place holds unavailable is absent, and session tokens wait on none", unavailableAbsent},
 		{"WS-1/a bot whose tools the place holds no view of yet waits, its workspace and its session tokens alike", toolsNotKnown},
 		{"WS-1/a controller-mode tool the place serves at a socket names its socket, and no url, trust or audience", socketToolAnswered},
+		{"WS-1/tools are answered in order of name, at the tool proxy and at a socket alike", toolsInNameOrder},
 		{"TOK-1/session tokens name the model and every tool", tokensAnswered},
 		{"TOK-1/where the harness reaches its model by the place owner's login, session tokens name no model, and a socket tool's token", tokensAtUserLogin},
 		{"TOK-1/a federated tool's token is answered for its subject, and waits without one", tokensForSubject},
@@ -929,6 +930,19 @@ func socketToolAnswered(t *testing.T) {
 	read := b.call(t, http.MethodGet, ws("main"), nil)
 	require.Equal(t, http.StatusOK, read.status, read.raw)
 	assert.Equal(t, tools, workspaceOf(t, read).Tools, "a read answers other tools than the acquire before it")
+}
+
+// toolsInNameOrder places a bot whose tools are declared out of order, once as tools at the place's
+// tool proxy and once as controller-mode tools at a socket, so a place that serves either mode is held
+// to the same answer: the cluster's connector serves the first, the daemon the second (bot ADR 0099
+// decision 6).
+func toolsInNameOrder(t *testing.T) {
+	for _, flag := range []string{"--tool", "--socket-tool"} {
+		t.Run(flag, func(t *testing.T) {
+			b := newBot(t, flag, "search", flag, "github", flag, "hub")
+			assert.Equal(t, []string{"github", "hub", "search"}, toolNames(t, b.acquire(t, "main")))
+		})
+	}
 }
 
 func tokensAtUserLogin(t *testing.T) {

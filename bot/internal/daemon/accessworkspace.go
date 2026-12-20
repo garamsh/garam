@@ -322,8 +322,10 @@ func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target,
 
 // toolsOf is the tools the Bot reaches in ws: its controller-mode entries, each at its socket, where the
 // daemon serves tool sockets and ws binds their directory, and none otherwise, as tools the place
-// holds unavailable (WS-1). A Bot that declares a tool with a server waits: the daemon has no tool
-// proxy, and so no view of which it holds available.
+// holds unavailable (WS-1). They are in order of name, as the cluster's connector answers them, so a
+// Bot's harness is given its MCP servers in the same order at a PC and at a cluster (bot ADR 0099
+// decision 6). A Bot that declares a tool with a server waits: the daemon has no tool proxy, and so no
+// view of which it holds available.
 func (s *accessServer) toolsOf(c caller, ws workspace.Workspace) ([]access.Tool, error) {
 	if c.bot.ServerTools {
 		return nil, waiting("the place holds no view of the bot's tools")
@@ -331,7 +333,7 @@ func (s *accessServer) toolsOf(c caller, ws workspace.Workspace) ([]access.Tool,
 	if len(c.bot.ControllerTools) == 0 || s.tools == nil || !s.tools.served(ws) {
 		return []access.Tool{}, nil
 	}
-	return s.tools.serve(c, ws.Name, c.bot.ControllerTools)
+	return s.tools.serve(c, ws.Name, slices.Sorted(slices.Values(c.bot.ControllerTools)))
 }
 
 func waiting(why string) error {

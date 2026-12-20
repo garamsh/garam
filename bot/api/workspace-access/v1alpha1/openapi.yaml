@@ -202,7 +202,7 @@ components:
         tools:
           type: array
           items: { $ref: "#/components/schemas/Tool" }
-          description: One per tool the bot may use. A tool the place holds unavailable is absent.
+          description: One per tool the bot may use, in order of name. A tool the place holds unavailable is absent.
     Model:
       type: object
       required: [baseUrl]

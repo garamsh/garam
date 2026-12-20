@@ -45,6 +45,8 @@ Decided by sauce on 2026-12-16 for garam#2481. It narrows garam ADR-0220 (the ho
   bot's isolation's `shell-reads-login` gap. Codex was not checked,
   because it was not on the test PC; it is checked before the release.
 
+- **MCP servers reach the engine as interface 7 names them, at a PC and at a cluster alike** (garam#3042): the bot's process gives the engine each tool of WS-1's answer in its order, which the daemon and the cluster's connector both answer in order of name (interface 7 release 0.13.0), and the server suite's `WS-1/tools are answered in order of name, at the tool proxy and at a socket alike` holds the two servers to one answer. Which tools a place holds available still differs by mode: the daemon serves controller-mode tools at sockets and has no tool proxy, so a Bot that declares a tool with a server waits there, and a cluster serves `secretRef` and `federated` tools at its tool proxy and holds a controller-mode tool unavailable until B6.
+
 ## Consequences
 
 - The shell the engine starts shares the engine's sandbox, so a tricked bot can read the login files and the hosts of decision 5 are a way out for them. Where an engine can put its shell children behind a further read denial, garam configures it; where it cannot, the bot's screen shows the "on this PC as it is" label of ADR 0077 decision 6.

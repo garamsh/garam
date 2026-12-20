@@ -124,6 +124,19 @@ func rpc(t *testing.T, socket, token, method string, params any) (int, json.RawM
 	return response.StatusCode, answer.Result
 }
 
+// A Bot's controller-mode entries are answered in order of name, whatever order it declares them in,
+// as the cluster's connector answers its tools, so the harness is given the same MCP servers in the
+// same order at a PC and at a cluster (bot ADR 0099 decision 6, interface 7 release 0.13.0).
+func TestAccessServer_AnswersControllerModeEntriesInOrderOfName(t *testing.T) {
+	s, place, _, _ := socketAccess(t, v1alpha1.PlacePC, `,"permissions":{"tools":[{"name":"search"},{"name":"github"},{"name":"hub"}]}`)
+	ws := acquired(t, s, place, newKey(t))
+	assert.Equal(t, []access.Tool{
+		{Name: "github", Socket: "/run/garam-tools/github"},
+		{Name: "hub", Socket: "/run/garam-tools/hub"},
+		{Name: "search", Socket: "/run/garam-tools/search"},
+	}, ws.Tools)
+}
+
 // A Bot's controller-mode entry is answered at its socket in the workspace, the workspace binds the
 // socket's directory there, and the socket serves the entry to a harness holding its token: a Bot
 // with no network reaches the client's tools (ADR 0063).

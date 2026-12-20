@@ -48,6 +48,7 @@ var generatedActions = []ActionInfo{
 	{Name: "iam:bot.create", Principals: []string{"Iam::User", "Iam::Bot", "Iam::Operator"}, Resources: []string{"Iam::Org", "Iam::Bot"}},
 	{Name: "iam:bot.execution-read", Principals: []string{"Iam::User", "Iam::Bot", "Iam::Operator"}, Resources: []string{"Iam::Org", "Iam::Bot"}},
 	{Name: "iam:bot.host", Principals: []string{"Iam::Installation"}, Resources: []string{"Iam::Installation"}},
+	{Name: "iam:bot.pc-host", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org", "Iam::Bot"}},
 	{Name: "iam:bot.place", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Instance"}},
 	{Name: "iam:bot.read", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Bot"}},
 	{Name: "iam:bot.recover", Principals: []string{"Iam::User", "Iam::Bot", "Iam::Operator"}, Resources: []string{"Iam::Org", "Iam::Bot"}},

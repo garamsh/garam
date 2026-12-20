@@ -6,6 +6,13 @@ import {
   AlertDialogTitle,
 } from "@garam/design/ui/alert-dialog";
 import { Button } from "@garam/design/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@garam/design/ui/dropdown-menu";
+import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useT } from "./i18n";
@@ -87,19 +94,34 @@ export function OrgHere({
           {failure}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={() => setLeaving(true)}>
-          {t("here.leaveOrg", { name: org.name })}
-        </Button>
+      {/* Leaving is the one button; this PC forgetting the organization
+          while the person stays a member waits behind ⋯. */}
+      <div className="flex items-center gap-2">
         {!left && (
           <Button
-            variant="outline"
+            variant="destructive"
             size="sm"
             onClick={() => setLeavingMembership(true)}
           >
             {t("here.leaveMembership", { name: org.name })}
           </Button>
         )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label={t("here.more", { name: org.name })}
+            >
+              <EllipsisIcon aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-max">
+            <DropdownMenuItem onSelect={() => setLeaving(true)}>
+              {t("here.leaveOrg")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       {leavingMembership && (
         <AlertDialog

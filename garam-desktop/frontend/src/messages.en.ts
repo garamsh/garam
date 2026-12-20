@@ -260,7 +260,6 @@ export const en = {
   "join.join": "Join",
 
   "membership.title": "Your membership",
-  "membership.organization": "Organization",
   "membership.role": "Role",
   "membership.joined": "This PC joined",
   "membership.owner": "Owner",

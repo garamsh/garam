@@ -79,9 +79,9 @@ export function OrgHere({
 
   return (
     <section aria-label={t("here.title")} className="flex flex-col gap-4">
-      <h1 className="pt-2 text-2xl font-bold tracking-tight">
+      <h2 className="pt-2 text-sm font-semibold text-muted-foreground">
         {t("here.title")}
-      </h1>
+      </h2>
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {failure}

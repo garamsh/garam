@@ -52,6 +52,8 @@ test("Your membership is in Korean, with the date in Korean order", () => {
   expect(screen.getByRole("heading", { name: "내 멤버십" })).toBeTruthy();
   expect(screen.getByText("관리자")).toBeTruthy();
   expect(screen.getByText(/2026\. 3\. 4\./)).toBeTruthy();
+  // The organization is the space shown, so its name is not said again.
+  expect(screen.queryByText("Acme")).toBeNull();
 });
 
 test("Join / Create is in Korean", () => {

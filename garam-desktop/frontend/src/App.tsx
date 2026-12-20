@@ -1021,7 +1021,6 @@ export function App({ core }: { core: Core }) {
                   role={role?.org === org.id ? role.role : ""}
                   section={adminSection}
                   show={setAdminSection}
-                  products={() => go("store")}
                   changed={readOrganizations}
                 />
               ) : shown === "store" && inStore ? (

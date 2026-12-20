@@ -19,10 +19,6 @@ export function Membership({ org, role }: { org: Joined; role: string }) {
         {t("membership.title")}
       </h1>
       <dl className="divide-y rounded-xl border bg-card text-sm">
-        <div className="flex justify-between gap-3 px-4 py-3">
-          <dt className="font-semibold">{t("membership.organization")}</dt>
-          <dd>{org.name}</dd>
-        </div>
         {known && (
           <div className="flex justify-between gap-3 px-4 py-3">
             <dt className="font-semibold">{t("membership.role")}</dt>

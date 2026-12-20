@@ -29,7 +29,6 @@ function show(
       role={role}
       section={SECTIONS[section]}
       show={() => {}}
-      products={() => {}}
       changed={() => {}}
     />,
   );
@@ -182,7 +181,6 @@ test("Admin opens the sections an administrator manages", async () => {
       role="admin"
       section="overview"
       show={() => {}}
-      products={() => {}}
       changed={() => {}}
     />,
   );
@@ -190,9 +188,12 @@ test("Admin opens the sections an administrator manages", async () => {
   expect(
     await screen.findByRole("heading", { level: 1, name: "Acme" }),
   ).toBeDefined();
-  expect(screen.getByRole("button", { name: "Members ›" })).toBeDefined();
+  expect(screen.getByRole("button", { name: /^People/ })).toBeDefined();
   expect(
-    screen.getByRole("button", { name: "Bots and clusters ›" }),
+    screen.getByRole("button", { name: /^Bots and clusters./ }),
   ).toBeDefined();
   expect(await screen.findByText("0 on this PC")).toBeDefined();
+  // Nothing waits and nothing happened, so neither part shows.
+  expect(screen.queryByText("Needs you")).toBeNull();
+  expect(screen.queryByText("Recent")).toBeNull();
 });

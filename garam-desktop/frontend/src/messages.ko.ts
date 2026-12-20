@@ -258,7 +258,6 @@ export const ko: Record<Word, string> = {
   "join.join": "참여",
 
   "membership.title": "내 멤버십",
-  "membership.organization": "조직",
   "membership.role": "역할",
   "membership.joined": "이 PC가 참여한 날",
   "membership.owner": "소유자",

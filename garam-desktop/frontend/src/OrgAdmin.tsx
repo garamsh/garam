@@ -1,4 +1,5 @@
 import { Button } from "@garam/design/ui/button";
+import { Skeleton } from "@garam/design/ui/skeleton";
 import { useCallback } from "react";
 
 import { BotUsage } from "./BotUsage";
@@ -38,14 +39,13 @@ export const ADMIN_SECTIONS = Object.keys(SECTIONS) as AdminSection[];
 // What an organization's owner or administrator sees of it: an
 // overview, its members and groups, the bots and clusters it holds, and
 // the rules and settings of the organization (ADR-0269). Products are
-// the Products screen's; the overview links there.
+// the Products screen's, which the menu opens.
 export function OrgAdmin({
   core,
   org,
   role,
   section,
   show,
-  products,
   changed,
 }: {
   core: Core;
@@ -53,8 +53,6 @@ export function OrgAdmin({
   role: string;
   section: AdminSection;
   show: (section: AdminSection) => void;
-  // Opens the organization's Products.
-  products: () => void;
   changed: () => void;
 }) {
   const t = useT();
@@ -89,13 +87,7 @@ export function OrgAdmin({
       </InColumn>
       <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
         {section === "overview" && (
-          <Overview
-            core={core}
-            org={org}
-            show={show}
-            products={products}
-            opened={opened}
-          />
+          <Overview core={core} org={org} show={show} opened={opened} />
         )}
         {section === "members" && (
           <>
@@ -124,13 +116,11 @@ function Overview({
   core,
   org,
   show,
-  products,
   opened,
 }: {
   core: Core;
   org: Joined;
   show: (section: AdminSection) => void;
-  products: () => void;
   opened: AccessRead;
 }) {
   const t = useT();
@@ -164,26 +154,29 @@ function Overview({
     offers.failure ??
     invites.failure ??
     opened.failure;
+  // A card opens its section as a whole; its count holds its place
+  // while it is read.
   const card = (
     title: string,
-    value: string,
+    value: number | undefined,
     open: () => void,
-    label: string,
     line = "",
   ) => (
-    <div className="flex flex-col gap-1 rounded-xl border bg-card p-4">
-      <h2 className="text-xs font-semibold text-muted-foreground">{title}</h2>
-      {value && <p className="text-2xl font-bold">{value}</p>}
-      {line && <p className="text-xs text-muted-foreground">{line}</p>}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="self-start px-0"
-        onClick={open}
-      >
-        {label}
-      </Button>
-    </div>
+    <button
+      type="button"
+      onClick={open}
+      className="flex flex-col items-start gap-1 rounded-xl border bg-card p-4 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <span className="text-xs font-semibold text-muted-foreground">
+        {title}
+      </span>
+      {value === undefined ? (
+        <Skeleton className="my-1 h-6 w-8" />
+      ) : (
+        <span className="text-2xl font-bold">{value}</span>
+      )}
+      {line && <span className="text-xs text-muted-foreground">{line}</span>}
+    </button>
   );
   return (
     <section
@@ -199,85 +192,80 @@ function Overview({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {card(
           t("admin.people"),
-          people.data ? String(people.data.length) : "–",
+          people.data?.length,
           () => show("members"),
-          t("admin.openMembers"),
           waiting ? t("admin.invitesWaiting", { count: String(waiting) }) : "",
         )}
         {card(
           t("admin.bots"),
-          held.data ? String(held.data.bots?.length ?? 0) : "–",
+          held.data && (held.data.bots?.length ?? 0),
           () => show("bots"),
-          t("admin.openBots"),
           registered.data ? t("admin.botsHere", { count: String(here) }) : "",
         )}
-        {card(
-          t("admin.requests"),
-          offers.data ? String(applications.length) : "–",
-          () => show("requests"),
-          t("admin.openRequests"),
+        {card(t("admin.requests"), offers.data && applications.length, () =>
+          show("requests"),
         )}
-        {card(t("menu.products"), "", products, t("admin.openProducts"))}
       </div>
-      <section className="flex flex-col gap-1">
-        <h2 className="text-xs font-semibold text-muted-foreground">
-          {t("admin.needs")}
-        </h2>
-        {!applications.length && !waiting && (
-          <p className="text-sm text-muted-foreground">
-            {t("admin.nothingWaits")}
-          </p>
-        )}
-        <ul className="flex flex-col gap-1">
-          {applications.map((r) => (
-            <li key={r.slug} className="flex items-center gap-3 text-sm">
-              <span className="min-w-0 flex-1">
-                {t("admin.needsApplied", { owner: r.ownerName, name: r.name })}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => show("requests")}
-              >
-                {t("admin.review")}
-              </Button>
-            </li>
-          ))}
-          {!!waiting && (
-            <li className="flex items-center gap-3 text-sm">
-              <span className="min-w-0 flex-1">
-                {t("admin.needsInvites", { count: String(waiting) })}
-              </span>
-              <Button variant="ghost" size="sm" onClick={() => show("members")}>
-                {t("admin.openMembers")}
-              </Button>
-            </li>
-          )}
-        </ul>
-      </section>
-      <section className="flex flex-col gap-1">
-        <h2 className="text-xs font-semibold text-muted-foreground">
-          {t("admin.recent")}
-        </h2>
-        {opened.data && !opened.data.entries.length && (
-          <p className="text-sm text-muted-foreground">
-            {t("admin.nothingRecent")}
-          </p>
-        )}
-        <ul className="flex flex-col gap-1">
-          {(opened.data?.entries ?? []).slice(0, RECENT).map((e) => (
-            <li key={e.id} className="flex items-center gap-3 text-sm">
-              <span className="min-w-0 flex-1">{accessLine(t, e)}</span>
-              <time
-                dateTime={e.openedAt}
-                className="text-xs text-muted-foreground"
-              >
-                {dateTime(e.openedAt)}
-              </time>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {(applications.length > 0 || waiting > 0) && (
+        <section className="flex flex-col gap-1">
+          <h2 className="text-xs font-semibold text-muted-foreground">
+            {t("admin.needs")}
+          </h2>
+          <ul className="flex flex-col gap-1">
+            {applications.map((r) => (
+              <li key={r.slug} className="flex items-center gap-3 text-sm">
+                <span className="min-w-0 flex-1">
+                  {t("admin.needsApplied", {
+                    owner: r.ownerName,
+                    name: r.name,
+                  })}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => show("requests")}
+                >
+                  {t("admin.review")}
+                </Button>
+              </li>
+            ))}
+            {!!waiting && (
+              <li className="flex items-center gap-3 text-sm">
+                <span className="min-w-0 flex-1">
+                  {t("admin.needsInvites", { count: String(waiting) })}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => show("members")}
+                >
+                  {t("admin.openMembers")}
+                </Button>
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
+      {opened.data && opened.data.entries.length > 0 && (
+        <section className="flex flex-col gap-1">
+          <h2 className="text-xs font-semibold text-muted-foreground">
+            {t("admin.recent")}
+          </h2>
+          <ul className="flex flex-col gap-1">
+            {(opened.data?.entries ?? []).slice(0, RECENT).map((e) => (
+              <li key={e.id} className="flex items-center gap-3 text-sm">
+                <span className="min-w-0 flex-1">{accessLine(t, e)}</span>
+                <time
+                  dateTime={e.openedAt}
+                  className="text-xs text-muted-foreground"
+                >
+                  {dateTime(e.openedAt)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <BotUsage core={core} org={org.id} />
     </section>
   );

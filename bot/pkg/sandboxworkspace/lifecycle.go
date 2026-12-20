@@ -120,6 +120,10 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 		return v1alpha1.Workspace{}, false, err
 	}
 	if v1alpha1.SameSpec(held, spec) {
+		// A snapshot the node took of the old images after a replace ended is dropped by the next Create.
+		if err := p.dropSnapshotIfStale(ctx, existing); err != nil {
+			return v1alpha1.Workspace{}, false, err
+		}
 		ws, err := p.Get(ctx, name)
 		return ws, false, err
 	}
@@ -163,8 +167,80 @@ func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, spec v1alpha
 	if err := p.awaitSuspended(ctx, name); err != nil {
 		return err
 	}
+	// The node snapshots the old Pod as it ends, which can be after the patch above ran, so what it
+	// recorded is read again here.
+	if err := p.dropStaleSnapshot(ctx, name); err != nil {
+		return err
+	}
 
 	return p.setMode(ctx, name, modeRunning)
+}
+
+// dropStaleSnapshot removes the Sandbox's suspend snapshot where it was taken of images other than its
+// template's now, since the node refuses to make a Pod from it. The snapshot names the image of each
+// container and image volume it holds under its name; a record that does not name them is kept, as the
+// node's to judge.
+func (p *Provider) dropStaleSnapshot(ctx context.Context, name v1alpha1.Name) error {
+	sandbox, err := p.resource().Get(ctx, string(name), metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		return fmt.Errorf("%w: %s", v1alpha1.ErrNotFound, name)
+	}
+	if err != nil {
+		return fmt.Errorf("get sandbox %s: %w", name, err)
+	}
+
+	return p.dropSnapshotIfStale(ctx, sandbox)
+}
+
+func (p *Provider) dropSnapshotIfStale(ctx context.Context, sandbox *unstructured.Unstructured) error {
+	if !snapshotIsStale(sandbox) {
+		return nil
+	}
+	err := p.mergePatch(ctx, v1alpha1.Name(sandbox.GetName()), map[string]any{"metadata": map[string]any{"annotations": map[string]any{annotationSuspendSnapshot: nil}}})
+	if err != nil {
+		return fmt.Errorf("drop the stale suspend snapshot of %s: %w", sandbox.GetName(), err)
+	}
+
+	return nil
+}
+
+// snapshotIsStale says whether the Sandbox holds a suspend snapshot that names an image its template
+// does not hold under that name.
+func snapshotIsStale(sandbox *unstructured.Unstructured) bool {
+	raw, held := sandbox.GetAnnotations()[annotationSuspendSnapshot]
+	if !held {
+		return false
+	}
+	var snapshot struct {
+		Images map[string]string `json:"images"`
+	}
+	if json.Unmarshal([]byte(raw), &snapshot) != nil {
+		return false
+	}
+	template := map[string]string{}
+	containers, _, _ := unstructured.NestedSlice(sandbox.Object, "spec", "podTemplate", "spec", "containers")
+	for _, c := range containers {
+		m, _ := c.(map[string]any)
+		name, _, _ := unstructured.NestedString(m, "name")
+		image, _, _ := unstructured.NestedString(m, "image")
+		template[name] = image
+	}
+	volumes, _, _ := unstructured.NestedSlice(sandbox.Object, "spec", "podTemplate", "spec", "volumes")
+	for _, v := range volumes {
+		m, _ := v.(map[string]any)
+		name, _, _ := unstructured.NestedString(m, "name")
+		if image, ok, _ := unstructured.NestedString(m, "image", "reference"); ok {
+			template[name] = image
+		}
+	}
+	// The node records an image by its digest alone, the template by its whole reference.
+	for name, image := range snapshot.Images {
+		if got, ok := template[name]; !ok || got != image && !strings.HasSuffix(got, "@"+image) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // templateImages are the images of a Sandbox's Pod template, its containers' and its image volumes', in
@@ -351,6 +427,9 @@ func (p *Provider) Start(ctx context.Context, name v1alpha1.Name) (v1alpha1.Work
 		return v1alpha1.Workspace{}, fmt.Errorf("%w: %s", v1alpha1.ErrDeleting, name)
 	}
 	if modeOf(sandbox) != modeRunning {
+		if err := p.dropSnapshotIfStale(ctx, sandbox); err != nil {
+			return v1alpha1.Workspace{}, err
+		}
 		if err := p.setMode(ctx, name, modeRunning); err != nil {
 			return v1alpha1.Workspace{}, err
 		}

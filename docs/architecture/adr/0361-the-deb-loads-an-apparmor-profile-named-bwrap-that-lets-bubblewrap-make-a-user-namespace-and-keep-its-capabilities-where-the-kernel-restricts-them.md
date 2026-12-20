@@ -28,10 +28,13 @@ issue.
 - A profile of another name (`garam-bwrap`) for the same executable, loaded
   beside Ubuntu's, was tried on 26.04: `dmesg` still showed
   `profile="unprivileged_userns"` denying `setpcap` and `net_admin`, and
-  bwrap failed as before. A profile named `bwrap`, in
-  `/etc/apparmor.d/bwrap`, loaded with `apparmor_parser -r`, made
-  `bwrap --unshare-all --die-with-parent --ro-bind / / true` succeed, and
-  still did after a reboot.
+  bwrap failed as before.
+- A profile named `bwrap`, in `/etc/apparmor.d/bwrap` and loaded with
+  `apparmor_parser -r`, replaced Ubuntu's. On the 26.04 cloud image a
+  declared Bot logged `workspace":true` with it, also after a reboot, and
+  `the host sandbox is not linked` with Ubuntu's profile alone. A bare
+  `bwrap --unshare-all --ro-bind / / true` succeeds under both, so the
+  Bot's workspace is the check, not that command.
 
 ## Decision
 
@@ -59,8 +62,8 @@ issue.
 - What a Bot's process may touch is still the host sandbox's own: the
   bubblewrap mounts and Landlock (ADR 0220), not AppArmor.
 - A removal gives Ubuntu's profile back; the check of the package reads
-  the file's name, mode and `userns,`, and a VM check reads that bwrap
-  fails again after the removal.
+  the file's name, mode and `userns,`, and a VM check reads that the
+  Bot's workspace is refused again after the removal.
 
 ## Rejected
 

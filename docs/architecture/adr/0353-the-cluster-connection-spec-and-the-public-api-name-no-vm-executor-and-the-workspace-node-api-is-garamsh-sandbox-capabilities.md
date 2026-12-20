@@ -40,8 +40,8 @@ pull request when this is written, so this takes 0353.
 5. The generated SDKs (`lib/platform-sdk-go`, `lib/platform-sdk-ts`) are
    generated again from `api/openapi.yaml`.
 
-The pages link the specification at its tag `v1.0.0-rc.1`:
-[garamsh/sandbox-capabilities](https://github.com/garamsh/sandbox-capabilities/releases/tag/v1.0.0-rc.1).
+The pages link the specification at its tag `v1.0.0-rc.2`:
+[garamsh/sandbox-capabilities](https://github.com/garamsh/sandbox-capabilities/releases/tag/v1.0.0-rc.2).
 
 ## Consequences
 

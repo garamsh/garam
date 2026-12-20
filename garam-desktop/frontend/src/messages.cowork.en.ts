@@ -101,10 +101,8 @@ export const coworkEn = {
   "cowork.about.canvas": "Draw and build together",
   "cowork.ref.linkPage": "Link a page · #",
   "cowork.ref.mention": "Mention · @",
-  "cowork.ref.hint":
-    "Type # to link a page, @ to mention a person or bot. “# ” at the start of a line is still a heading.",
+  "cowork.ref.hint": "# links a page, @ mentions a person or bot.",
   "cowork.backlinks": "Referenced in",
-  "cowork.noBacklinks": "No page links here yet.",
   "cowork.liveLeave": "Leave without sending",
   "cowork.liveOffline":
     "Your edits are kept here and sent when the connection is back.",
@@ -125,8 +123,7 @@ export const coworkEn = {
   "cowork.room.live": "Meeting on now · {name} · {minutes} min",
   "cowork.room.notesRight": "Notes on the right",
   "cowork.room.meeting": "Meeting",
-  "cowork.room.noMeeting":
-    "No meeting is on. A meeting's notes are kept in its page, beside this room.",
+  "cowork.room.noMeeting": "No meeting is on.",
   "cowork.room.start": "Start a meeting",
   "cowork.room.startDetail":
     "The meeting's page is made beside this room, and its body is the notes.",

@@ -80,7 +80,7 @@ export const settingsEn = {
     "No bot can use a secret of this kind. Add it again as an HTTP secret with its sites, or as a model key, then remove this one.",
   "orgKeys.title": "Organization keys",
   "orgKeys.about":
-    "Your organizations register these keys on their own clusters. garam knows only their names, and no key value passes through this PC.",
+    "Keys of your organizations’ clusters. No value passes through this PC.",
   "orgKeys.of": "{org}’s keys",
   "orgKeys.on": "{provider} on {cluster}",
   "orgKeys.none":
@@ -94,7 +94,7 @@ export const settingsEn = {
   "secrets.takeBackFailed": "Couldn’t take the secret back: {reason}",
   "connectors.title": "Connectors",
   "connectors.about":
-    "A connector lets the bots you give it use a service’s tools. The app calls the service itself, so its token never reaches a bot.",
+    "Give bots a service’s tools. Its token never reaches a bot.",
   "connectors.unreadable": "Couldn’t read the connectors: {reason}",
   "connectors.none": "No connectors yet.",
   "connectors.noKeyring":
@@ -166,8 +166,7 @@ export const settingsEn = {
   "schedule.week": "Every {days} at {at}",
   "automations.title": "Automations",
   "automations.new": "New automation",
-  "automations.needBot":
-    "An automation is for a bot. Create one in Chat first.",
+  "automations.needBot": "An automation runs a bot. Make a bot first.",
   "automations.unreadable": "Couldn’t read the automations: {reason}",
   "automations.turnOnFailed": "Couldn’t turn the automation on: {reason}",
   "automations.turnOffFailed": "Couldn’t turn the automation off: {reason}",

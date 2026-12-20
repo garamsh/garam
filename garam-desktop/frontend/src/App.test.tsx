@@ -309,7 +309,7 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
   expect(await screen.findByRole("list", { name: "Messages" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-  fireEvent.click(screen.getByRole("button", { name: "Bot-to-bot limits" }));
+  fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
   expect(
     await screen.findByLabelText("Messages a sender may send in an hour"),
   ).toBeDefined();

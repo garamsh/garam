@@ -81,8 +81,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.noRoute":
     "이 종류의 비밀 값은 어떤 봇도 쓸 수 없습니다. 사이트를 지정한 HTTP 비밀 값이나 모델 키로 다시 추가한 뒤 이것을 삭제하세요.",
   "orgKeys.title": "조직 키",
-  "orgKeys.about":
-    "조직이 자신의 클러스터에 등록한 키입니다. garam은 이름만 알고, 키 값은 이 PC를 거치지 않습니다.",
+  "orgKeys.about": "조직 클러스터의 키입니다. 값은 이 PC를 거치지 않습니다.",
   "orgKeys.of": "{org}의 키",
   "orgKeys.on": "{cluster}의 {provider}",
   "orgKeys.none":
@@ -96,7 +95,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.takeBackFailed": "비밀 값을 회수하지 못했습니다: {reason}",
   "connectors.title": "커넥터",
   "connectors.about":
-    "커넥터를 받은 봇은 서비스의 도구를 사용할 수 있습니다. 앱이 서비스를 직접 호출하므로 토큰은 봇에게 전달되지 않습니다.",
+    "봇에게 서비스의 도구를 줍니다. 토큰은 봇에게 가지 않습니다.",
   "connectors.unreadable": "커넥터를 읽지 못했습니다: {reason}",
   "connectors.none": "아직 커넥터가 없습니다.",
   "connectors.noKeyring":
@@ -168,8 +167,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "schedule.week": "매주 {days} {at}",
   "automations.title": "자동화",
   "automations.new": "새 자동화",
-  "automations.needBot":
-    "자동화는 봇을 위한 것입니다. 먼저 채팅에서 봇을 만들어 주세요.",
+  "automations.needBot": "자동화는 봇이 실행합니다. 먼저 봇을 만드세요.",
   "automations.unreadable": "자동화를 읽지 못했습니다: {reason}",
   "automations.turnOnFailed": "자동화를 켜지 못했습니다: {reason}",
   "automations.turnOffFailed": "자동화를 끄지 못했습니다: {reason}",

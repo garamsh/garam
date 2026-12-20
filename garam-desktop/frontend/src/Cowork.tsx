@@ -81,6 +81,8 @@ export function Cowork({
   const [failure, setFailure] = useState<string>();
   // Counts the writes, so what was read before is read again.
   const [written, setWritten] = useState(0);
+  // The page just made, which opens to writing.
+  const [fresh, setFresh] = useState<string>();
 
   const nodes = tree.data ?? [];
   const byPath = useMemo(() => new Map(nodes.map((n) => [n.path, n])), [nodes]);
@@ -146,6 +148,7 @@ export function Cowork({
     if (!made) return;
     setAdding(undefined);
     reveal(into);
+    if (type === NodeType.NodePage) setFresh(made.id);
     setPlace(placeOf(made));
   };
   const rename = async (n: CoworkNode, name: string) => {
@@ -259,6 +262,8 @@ export function Cowork({
                 open={(n) => select(placeOf(n))}
                 write={write}
                 canvasImages={canvasImages}
+                opensWriting={place.id === fresh}
+                opened={() => setFresh(undefined)}
               />
             ) : (
               tree.data && (
@@ -565,6 +570,17 @@ function Memory({
   );
 }
 
+// Whether the person can write a node's body: not a file's, and not
+// one in Memory or the Trash.
+function writableOf(n: CoworkNode): boolean {
+  return (
+    n.type !== NodeType.NodeFile &&
+    n.path !== MEMORY &&
+    !n.path.startsWith(`${MEMORY}/`) &&
+    !n.path.startsWith(`${TRASH}/`)
+  );
+}
+
 // A node that is not a drawer: its properties, a schedule's or a
 // to-do's own fields, what links it, and its body, which the person
 // edits with `#` and `@` references (ADR-0298). A canvas is drawn page
@@ -578,6 +594,8 @@ function NodeScreen({
   open,
   write,
   canvasImages,
+  opensWriting = false,
+  opened,
 }: {
   cowork: CoworkSpace;
   id: string;
@@ -587,6 +605,10 @@ function NodeScreen({
   open: (n: CoworkNode) => void;
   write: <T>(work: Promise<T>) => Promise<T>;
   canvasImages?: (id: string) => CanvasImages;
+  // Whether the node opens with its body being written, and what is
+  // told once it has.
+  opensWriting?: boolean;
+  opened?: () => void;
 }) {
   const t = useT();
   const format = useFormat();
@@ -653,6 +675,13 @@ function NodeScreen({
     setEditing(next);
     live?.replace(next);
   };
+  const loaded = node.data;
+  useEffect(() => {
+    if (!opensWriting || !loaded) return;
+    opened?.();
+    if (writableOf(loaded)) startEditing(loaded.body ?? "");
+    // startEditing is drawn anew each render and reads only the id.
+  }, [opensWriting, loaded]);
   if (node.failure)
     return (
       <p role="alert" className="text-xs text-danger">
@@ -665,11 +694,7 @@ function NodeScreen({
   const properties = Object.entries(n.properties ?? {}).filter(
     ([, v]) => v !== undefined && v !== null && v !== "",
   );
-  const writable =
-    n.type !== NodeType.NodeFile &&
-    n.path !== MEMORY &&
-    !n.path.startsWith(`${MEMORY}/`) &&
-    !n.path.startsWith(`${TRASH}/`);
+  const writable = writableOf(n);
   return (
     <article className="flex max-w-3xl flex-col gap-4">
       <div className="flex items-start gap-4">
@@ -784,6 +809,7 @@ function NodeScreen({
             <>
               <ReferenceTextarea
                 aria-label={t("cowork.body")}
+                autoFocus
                 value={editing}
                 onChange={edit}
                 pages={pagesOf(nodes, n.id)}

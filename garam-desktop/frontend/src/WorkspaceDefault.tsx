@@ -76,9 +76,7 @@ export function WorkspaceDefault({
   const pending = picked !== undefined && picked !== kept;
   return (
     <section className="flex flex-col gap-4 pt-2">
-      <h1 className="text-2xl font-bold tracking-tight">
-        {t("workspace.where")}
-      </h1>
+      <h2 className="text-lg font-semibold">{t("workspace.where")}</h2>
       {offered.length < 2 ? (
         <p className="max-w-prose text-sm">{t("workspace.only")}</p>
       ) : (

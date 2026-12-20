@@ -22,7 +22,14 @@ import {
   type Participant,
   TaskState,
 } from "./hub";
-import { type Bot, type Core, Fault, ListingState, SignInKind } from "./place";
+import {
+  type Bot,
+  type Core,
+  Fault,
+  ListingState,
+  LoginState,
+  SignInKind,
+} from "./place";
 import { stubCore } from "./stubCore";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
@@ -127,6 +134,7 @@ test("lists the bots by name, a green dot on the one working, and opens the firs
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({
         participants: async () => [ada, bo, owner],
         conversations: said("ada", "bo"),
@@ -165,6 +173,7 @@ test("says where the open bot runs and whether it works", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({
         readBot: async () => ({
           ...(await stubCore().readBot("ada")),
@@ -201,6 +210,7 @@ test("opens the bot's settings from the header", async () => {
       finding={false}
       setFinding={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       botSettings={botSettings}
       core={hubOf({})}
     />,
@@ -222,6 +232,7 @@ test("sends the draft as a chat, with no other way, and names the engine", async
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({
         send,
         sendMail,
@@ -259,6 +270,7 @@ test("lists the tools the bot used and the answers of other bots", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({
         conversationEvents: async () => [
           {
@@ -317,6 +329,7 @@ test("sends a message, waits and shows the reply as it arrives", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({ send, conversation: async () => said })}
     />,
   );
@@ -354,6 +367,7 @@ test("says which message got no answer", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({ conversation })}
     />,
   );
@@ -373,6 +387,7 @@ test("keeps the draft of a message that was not sent", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({ send })}
     />,
   );
@@ -397,6 +412,7 @@ test("keeps what was typed while a message was being sent", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({ send })}
     />,
   );
@@ -418,6 +434,7 @@ test("offers no list of a bot's chats: a bot has one chat", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({})}
     />,
   );
@@ -448,6 +465,7 @@ test("opens the chat a click names at its message, and at the end once another a
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({ conversation: async () => said })}
       opened={{ participant: "ada", message: "2" }}
     />,
@@ -481,6 +499,7 @@ test("says so and lists everybody where a click names a bot not here", async () 
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({})}
       opened={{ participant: "gone", message: "9" }}
     />,
@@ -509,6 +528,7 @@ test("says what could not be read about one bot and keeps the others", async () 
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({ ...two, readBot })}
     />,
   );
@@ -527,6 +547,7 @@ test("says the engines could not be read", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({
         engines: async () => {
           throw new Error("no catalog");
@@ -547,6 +568,7 @@ test("shows no Idle where the place could not say which bots work", async () => 
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({
         listBots: async () => {
           throw new Error("service down");
@@ -570,6 +592,7 @@ test("lists only the bots the owner runs, and no person", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({
         participants: async () => [ada, owner, outside],
         conversations: async () => [
@@ -606,6 +629,7 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({
         ...two,
         listBots: async () => ({
@@ -647,6 +671,7 @@ test("says no bot matches what finding was asked for", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({})}
     />,
   );
@@ -667,6 +692,7 @@ test("starts a chat with the bot finding names, and offers no person", async () 
       setFinding={setFinding}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({
         participants: async () => [
           owner,
@@ -697,6 +723,7 @@ test("sends a file with the message", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({ sendWithFiles })}
     />,
   );
@@ -734,6 +761,7 @@ test("has no topics to open, rename or close", async () => {
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       core={hubOf({})}
     />,
   );
@@ -750,6 +778,7 @@ test("an organization's chat lists its bots alone, one chat with each", async ()
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       scope={{ name: "Acme", bots: new Set(["bo"]) }}
       core={hubOf({
         participants: async () => [ada, bo, owner],
@@ -771,6 +800,7 @@ test("an organization with no bot registered here says so in place of a chat", a
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
+      signInToClaude={() => {}}
       scope={{ name: "Acme", bots: new Set() }}
       core={hubOf({
         participants: async () => [ada, owner],
@@ -780,9 +810,7 @@ test("an organization with no bot registered here says so in place of a chat", a
   );
 
   expect(
-    await screen.findByText(
-      "No bot is registered in Acme on this PC, so it has no chat here.",
-    ),
+    await screen.findByText("No bot of Acme on this PC yet."),
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "New bot" })).toBeNull();
 });
@@ -795,6 +823,7 @@ test("a PC with no bot says so, as Bots does, and offers making one", async () =
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={newBot}
+      signInToClaude={() => {}}
       core={hubOf({
         participants: async () => [owner],
         conversations: said(),
@@ -808,4 +837,39 @@ test("a PC with no bot says so, as Bots does, and offers making one", async () =
   expect(screen.getByText("Make one, and its chat opens here.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "New bot" }));
   expect(newBot).toHaveBeenCalledOnce();
+});
+
+test("says in a bot's chat that it cannot answer until this PC signs in to Claude, and opens the sign-in", async () => {
+  const signInToClaude = vi.fn();
+  const chat = (login: Core["login"]) =>
+    render(
+      <Chat
+        finding={false}
+        setFinding={() => {}}
+        botSettings={() => {}}
+        newBot={() => {}}
+        signInToClaude={signInToClaude}
+        core={hubOf({ login })}
+      />,
+    );
+  const said = "Ada can’t answer until this PC is signed in to Claude.";
+
+  // Control: signed in, the chat says nothing of it.
+  chat(stubCore().login);
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  await act(async () => {});
+  expect(screen.queryByText(said)).toBeNull();
+  cleanup();
+
+  chat(async () => ({
+    state: LoginState.LoginRead,
+    login: { harness: "claude-code", state: "missing" },
+    detail: "",
+  }));
+  fireEvent.click(
+    within((await screen.findByText(said)).parentElement!).getByRole("button", {
+      name: "Sign in to Claude",
+    }),
+  );
+  expect(signInToClaude).toHaveBeenCalledOnce();
 });

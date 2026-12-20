@@ -179,6 +179,14 @@ test("Cowork's column opens no Documents: its documents are pages there", async 
   expect(screen.queryByRole("button", { name: "Documents" })).toBeNull();
 });
 
+// Opens a screen in a tab of its own, from the + of the tabs.
+function openInNewTab(name: string) {
+  fireEvent.keyDown(screen.getByRole("button", { name: "New tab" }), {
+    key: "Enter",
+  });
+  fireEvent.click(screen.getByRole("menuitem", { name }));
+}
+
 test("opens Products, People and Admin on their screens", async () => {
   await show(
     stubCore({
@@ -253,8 +261,25 @@ test("offers joining an organization from the + of the rail", async () => {
   click("Join or create an organization");
 
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Join / Create" }),
+    await screen.findByRole("heading", { level: 1, name: "Advanced" }),
   ).toBeDefined();
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Join / Create" }),
+  ).toBeDefined();
+});
+
+test("opens a menu's screen in the tab shown, and a new tab only where asked", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  expect(tabs()).toEqual([["AAcme · Bots", "true"]]);
+
+  toMenu("Cowork");
+  expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
+
+  openInNewTab("Bots");
+  expect(tabs()).toEqual([
+    ["AAcme · Cowork", "false"],
+    ["AAcme · Bots", "true"],
+  ]);
 });
 
 test("keeps each screen opened in a tab, and closes it", async () => {
@@ -330,10 +355,7 @@ test("Ctrl+K lists the commands with the keys of the tabs, and runs one", async 
 
   fireEvent.click(list.getByRole("button", { name: "Open Cowork" }));
   expect(screen.queryByRole("dialog", { name: "Commands" })).toBeNull();
-  expect(tabs()).toEqual([
-    ["AAcme · Bots", "false"],
-    ["AAcme · Cowork", "true"],
-  ]);
+  expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
 });
 
 test("keeps the chats collapsed at first, opens them as a list and then a chat", async () => {
@@ -376,7 +398,7 @@ test("opens the dock's chat on the Chat screen", async () => {
     }),
   );
   click("Join or create an organization");
-  await screen.findByRole("heading", { level: 1, name: "Join / Create" });
+  await screen.findByRole("heading", { level: 2, name: "Join / Create" });
 
   click("Chats");
   fireEvent.click(await screen.findByRole("button", { name: /Ada/ }));
@@ -418,8 +440,8 @@ test("hides the chats on an organization's Chat screen and shows them elsewhere"
 
 test("moves between the tabs by the arrows, Home and End, with only the shown one in the tab order", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
-  toMenu("Cowork");
-  toMenu("Products");
+  openInNewTab("Cowork");
+  openInNewTab("Products");
   await screen.findByRole("heading", { level: 1, name: "Products" });
 
   const tab = (name: RegExp) => screen.getByRole("tab", { name });

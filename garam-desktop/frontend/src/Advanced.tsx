@@ -5,7 +5,7 @@ import { useT } from "./i18n";
 import type { Core } from "./place";
 import { useUpdates } from "./updates";
 
-// Settings › This PC › Advanced: whether the app looks for a newer
+// Settings › Advanced, its updates: whether the app looks for a newer
 // release, and what it found.
 export function Advanced({
   core,
@@ -20,9 +20,7 @@ export function Advanced({
   const found = checked?.state === "found" ? checked.update : undefined;
   return (
     <section className="flex flex-col gap-4 pt-2">
-      <h1 className="text-2xl font-bold tracking-tight">
-        {t("advanced.title")}
-      </h1>
+      <h2 className="text-lg font-semibold">{t("advanced.updates")}</h2>
       <label className="flex items-center gap-2 text-sm font-medium">
         <input
           type="checkbox"

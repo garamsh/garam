@@ -107,7 +107,7 @@ export const botsEn = {
   "newBot.failed": "Couldn’t create the bot: {reason}",
   "newBot.needsName": "Give it a name and say what it is for.",
   "newBot.needsSignIn": "Sign in to Claude above first.",
-  "newBot.needsService": "Start the garam bot service first, from Bots.",
+  "newBot.needsService": "Turn the bot service back on first, from Bots.",
   "newBot.workerModel": "Model for its tasks",
   "newBot.workerModelSame": "Same as its model",
 
@@ -151,11 +151,10 @@ export const botsEn = {
   "botScreen.cancelled": "Cancelled",
   "botScreen.ended": "Ended",
 
-  "place.downTitle": "Bots on this PC aren’t running",
-  "place.downBody":
-    "The garam bot service on this PC isn’t running. Your bots elsewhere are not affected, and no work is lost: messages wait until it runs.",
+  "place.downTitle": "The bot service on this PC is off",
+  "place.downBody": "Nothing is lost: messages wait until it is on.",
   "place.starting": "Starting…",
-  "place.start": "Start the service",
+  "place.start": "Turn it back on",
   "place.whatHappened": "What happened?",
   "place.passwordOnce": "Asks for your password once.",
   "place.systemStateBody":

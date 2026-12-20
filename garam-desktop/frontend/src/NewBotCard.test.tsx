@@ -151,7 +151,7 @@ test("says the service must run first, where it does not", async () => {
   card(stubCore(), ListingState.ListingDown);
 
   expect(
-    await screen.findByText("Start the garam bot service first, from Bots."),
+    await screen.findByText("Turn the bot service back on first, from Bots."),
   ).toBeDefined();
 });
 

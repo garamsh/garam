@@ -3,6 +3,7 @@ import { Textarea } from "@garam/design/ui/textarea";
 import { ArrowUpIcon, PaperclipIcon, XIcon } from "lucide-react";
 import {
   type Dispatch,
+  type ReactNode,
   type SetStateAction,
   useCallback,
   useEffect,
@@ -51,6 +52,7 @@ export function Conversation({
   engine,
   doing,
   sent,
+  notice,
 }: {
   core: HubCore;
   other: Participant;
@@ -67,6 +69,8 @@ export function Conversation({
   doing?: () => void;
   // Told when a message went, for the list to show it.
   sent: () => void;
+  // What stops the other from answering, said above the message box.
+  notice?: ReactNode;
 }) {
   const t = useT();
   const format = useFormat();
@@ -234,6 +238,7 @@ export function Conversation({
         </div>
       </div>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-7 pb-6">
+        {notice}
         {sendFailure && (
           <p role="alert" className="text-xs text-danger">
             {sendFailure}

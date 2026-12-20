@@ -90,13 +90,14 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
         className={`flex items-center gap-4 ${bot === undefined ? "justify-between pt-2" : "justify-end"}`}
       >
         {bot === undefined && (
-          <h1 className="text-2xl font-bold tracking-tight">
-            {t("automations.title")}
-          </h1>
+          <h2 className="text-lg font-semibold">{t("automations.title")}</h2>
         )}
-        <Button onClick={() => setEditing("new")} disabled={!bots?.length}>
-          {t("automations.new")}
-        </Button>
+        {/* With no bot, the line below says what comes first. */}
+        {bots?.length !== 0 && (
+          <Button onClick={() => setEditing("new")} disabled={!bots}>
+            {t("automations.new")}
+          </Button>
+        )}
       </div>
       {bot === undefined && folder && (
         <p className="text-sm wrap-anywhere text-muted-foreground">
@@ -118,7 +119,7 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
           {turnFailure}
         </p>
       )}
-      {all?.length === 0 && (
+      {all?.length === 0 && bots?.length !== 0 && (
         <p className="text-sm text-muted-foreground">{t("automations.none")}</p>
       )}
       {all && all.length > 0 && (

@@ -157,7 +157,7 @@ test("Computers says so where the organization holds none, and what failed", asy
   show("computers", "admin");
   expect(
     await screen.findByText(
-      "No cluster is registered in the organization, so its bots have nowhere to run. Register one on the organization's Places page in garam's web console.",
+      "No cluster yet. Register one on the organization’s Places page on garam.sh.",
     ),
   ).toBeDefined();
   expect(screen.getByText("The organization has no bot.")).toBeDefined();

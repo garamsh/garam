@@ -118,14 +118,12 @@ const press = (name: string) =>
     fireEvent.click(screen.getByRole("button", { name }));
   });
 
-test("says the service is down and that no work is lost", async () => {
-  expect(await show(coreOf(DOWN))).toBe("Bots on this PC aren’t running");
-  expect(screen.getByText(/no work is lost/)).toBeDefined();
-  expect(screen.queryByText(/connect: no such file/)).toBeNull();
-
-  await press("What happened?");
-
-  expect(screen.getByText("connect: no such file")).toBeDefined();
+test("says plainly the service is off and that nothing is lost, offering only turning it on", async () => {
+  expect(await show(coreOf(DOWN))).toBe("The bot service on this PC is off");
+  expect(screen.getByText(/Nothing is lost/)).toBeDefined();
+  expect(screen.getByRole("button", { name: "Turn it back on" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "What happened?" })).toBeNull();
+  expect(document.body.textContent).not.toContain("no such file");
 });
 
 test("starts the service and reads the place again", async () => {
@@ -135,7 +133,7 @@ test("starts the service and reads the place again", async () => {
     .mockResolvedValue(listing({}));
   await show(coreOf(DOWN, { listBots }));
 
-  await press("Start the service");
+  await press("Turn it back on");
 
   // With the place read and no bot in it, the first run begins.
   expect(await screen.findByText("Make your personal assistant")).toBeDefined();
@@ -158,7 +156,7 @@ test.each<[DaemonStart, string]>([
   const copy = vi.fn(async () => {});
   await show(coreOf(DOWN, { startService: async () => answer, copy }));
 
-  await press("Start the service");
+  await press("Turn it back on");
   await press("Copy");
 
   expect(screen.getByRole("alert").textContent).toBe(
@@ -196,7 +194,7 @@ test("asks before moving an earlier install's bots, and moves them", async () =>
     }),
   );
 
-  await press("Start the service");
+  await press("Turn it back on");
 
   expect(screen.getByText(/bots from an earlier install/)).toBeDefined();
   expect(moveSystemState).not.toHaveBeenCalled();
@@ -224,7 +222,7 @@ test("says why the bots were not moved, and starts without them", async () => {
     }),
   );
 
-  await press("Start the service");
+  await press("Turn it back on");
   await press("Move them");
 
   expect(screen.getByRole("alert").textContent).toBe(
@@ -356,7 +354,7 @@ test("says where a command could not be copied", async () => {
     }),
   );
 
-  await press("Start the service");
+  await press("Turn it back on");
   await press("Copy");
 
   expect(screen.getByRole("button", { name: "Couldn’t copy" })).toBeDefined();
@@ -437,10 +435,10 @@ test("says the service is down, and why it did not start, in Korean", async () =
 
   expect(
     await screen.findByRole("heading", {
-      name: "이 PC의 봇이 실행되고 있지 않습니다",
+      name: "이 PC의 봇 서비스가 꺼져 있습니다",
     }),
   ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "서비스 시작" }));
+  fireEvent.click(screen.getByRole("button", { name: "다시 켜기" }));
   expect((await screen.findByRole("alert")).textContent).toBe(
     "비밀번호가 받아들여지지 않았습니다. 터미널에서 직접 시작할 수 있습니다:",
   );

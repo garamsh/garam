@@ -186,6 +186,9 @@ func workspacesOf(ctx context.Context, cfg daemonConfig, place string) (linked [
 		return errors.Join(errs...)
 	}
 	if sandbox {
+		if why := loginless(cfg); why != "" {
+			cfg.options.Logger.Warn(why)
+		}
 		host, closeHost, err := linkHostSandbox(cfg, place)
 		if err != nil {
 			why = err.Error()

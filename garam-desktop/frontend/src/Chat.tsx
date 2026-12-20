@@ -1,18 +1,28 @@
 import { Button } from "@garam/design/ui/button";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { useFormat, useT } from "./i18n";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
 import { type HubCore, OWNER, type Participant, type Sent } from "./hub";
 import { message } from "./message";
-import type { Core, OpenedChat } from "./place";
+import { type Core, LoginState, type OpenedChat, SignInKind } from "./place";
+import { PlaceStateContext } from "./PlaceState";
 import { clock, stateOf } from "./state";
 import { usePolled } from "./usePolled";
 
 // What the chat screen asks of the core besides the hub: which bots
-// work, where each runs and on which engine.
-export type ChatCore = HubCore & Pick<Core, "listBots" | "readBot" | "engines">;
+// work, where each runs and on which engine, and whether this PC's
+// bots are signed in to Claude.
+export type ChatCore = HubCore &
+  Pick<Core, "listBots" | "readBot" | "engines" | "login">;
 
 // The chats of the owner, one with each bot it runs, and the one
 // opened: a person, or a bot another runs, gets a message in the
@@ -26,6 +36,7 @@ export function Chat({
   opened,
   botSettings,
   newBot,
+  signInToClaude,
   finding,
   setFinding,
   scope,
@@ -37,6 +48,8 @@ export function Chat({
   botSettings: (bot: string) => void;
   // Asks for the card a bot is made with.
   newBot: () => void;
+  // Opens where this PC's bots are signed in to Claude.
+  signInToClaude: () => void;
   finding: boolean;
   setFinding: (finding: boolean) => void;
 }) {
@@ -62,6 +75,8 @@ export function Chat({
   const [engines, setEngines] = useState<ReadonlyMap<string, string>>(
     new Map(),
   );
+  // The engines whose bots use this PC's login, once the core says.
+  const [signsHere, setSignsHere] = useState<ReadonlySet<string>>(new Set());
   const listing = usePolled(core.listBots);
   const chatsRead = usePolled(
     useCallback(() => core.conversations(OWNER), [core]),
@@ -116,11 +131,34 @@ export function Chat({
     core.engines().then(
       (list) => {
         setEngines(new Map(list.map((one) => [one.id, one.name])));
+        setSignsHere(
+          new Set(
+            list
+              .filter((one) => one.signIn.kind === SignInKind.SignInPlace)
+              .map((one) => one.id),
+          ),
+        );
         setEnginesFailure(undefined);
       },
       (error) => setEnginesFailure(message(error)),
     );
   }, [core]);
+  // Whether this PC holds no Claude login its bots can answer with,
+  // read again as a chat opens and as the service comes and goes.
+  const place = useContext(PlaceStateContext);
+  const [noClaude, setNoClaude] = useState(false);
+  useEffect(() => {
+    core.login().then(
+      (answer) =>
+        setNoClaude(
+          answer.state === LoginState.LoginRead
+            ? answer.login?.state === "missing" ||
+                answer.login?.state === "expired"
+            : answer.state === LoginState.LoginNone,
+        ),
+      () => setNoClaude(false),
+    );
+  }, [core, place, open?.id]);
   // The latest message of each chat, which the list shows and orders
   // by.
   const last = useMemo(
@@ -203,6 +241,21 @@ export function Chat({
           engine={open.harness ? engines.get(open.harness) : undefined}
           doing={open.kind === "bot" ? () => botSettings(open.id) : undefined}
           sent={chatsRead.refresh}
+          notice={
+            open.kind === "bot" &&
+            noClaude &&
+            signsHere.has(open.harness || "claude-code") && (
+              <p
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-muted/50 py-2 pr-2 pl-3 text-sm"
+              >
+                <span>{t("chat.noClaude", { name: open.name })}</span>
+                <Button size="sm" onClick={signInToClaude}>
+                  {t("claude.signIn")}
+                </Button>
+              </p>
+            )
+          }
         />
       );
     }

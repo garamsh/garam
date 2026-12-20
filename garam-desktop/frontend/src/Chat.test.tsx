@@ -870,7 +870,7 @@ test("an organization's chat lists its bots alone, one chat with each", async ()
       botSettings={() => {}}
       newBot={() => {}}
       signInToClaude={() => {}}
-      scope={{ name: "Acme", bots: new Set(["bo"]) }}
+      scope={{ id: "acme", name: "Acme", bots: new Set(["bo"]) }}
       core={hubOf({
         participants: async () => [ada, bo, owner],
         conversations: said("ada", "bo"),
@@ -884,6 +884,100 @@ test("an organization's chat lists its bots alone, one chat with each", async ()
   expect(list.children[0].textContent).toMatch(/^Bo.*Hi from bo$/);
 });
 
+// A bot the organization placed on a cluster, as the platform lists it.
+const placed = {
+  grn: "grn:acme/iam/bot/cb",
+  org: "acme",
+  name: "Cleo",
+  namespace: "team",
+  instance: "grn:acme/iam/instance/9f",
+  instanceName: "lab-1",
+};
+
+test("an organization's chat offers the bots on its clusters by name and place, and chats with one without files", async () => {
+  const send = vi.fn(async () => {});
+  const chatBots = vi.fn(async () => [placed]);
+  render(
+    <Chat
+      finding={true}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      scope={{ id: "acme", name: "Acme", bots: new Set() }}
+      core={hubOf({
+        participants: async () => [ada, owner],
+        conversations: said(),
+        chatBots,
+        send,
+      })}
+    />,
+  );
+
+  const everyone = await screen.findByRole("list", { name: "Bots" });
+  const row = await within(everyone).findByRole("button", { name: /^Cleo/ });
+  expect(chatBots).toHaveBeenCalledWith("acme");
+  expect(row.textContent).toBe("Cleolab-1");
+  expect(within(everyone).queryByRole("button", { name: /Ada/ })).toBeNull();
+
+  fireEvent.click(row);
+  await screen.findByRole("heading", { level: 1, name: "Cleo" });
+  expect(screen.queryByRole("button", { name: "Attach files" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Message to Cleo"), {
+    target: { value: "Hi" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledWith("grn:acme/iam/bot/cb", "Hi"),
+  );
+});
+
+test("an organization's chat says it could not read the bots on its clusters, and keeps the ones here", async () => {
+  const bo = who("bo", Kind.KindBot, "Bo");
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      scope={{ id: "acme", name: "Acme", bots: new Set(["bo"]) }}
+      core={hubOf({
+        participants: async () => [bo, owner],
+        conversations: said("bo"),
+        chatBots: async () => {
+          throw new Error("offline");
+        },
+      })}
+    />,
+  );
+
+  expect(
+    await screen.findByText(
+      "Couldn’t read the bots on the organization’s clusters: offline",
+    ),
+  ).toBeTruthy();
+  await screen.findByRole("heading", { level: 1, name: "Bo" });
+});
+
+test("a PC's own chat asks for no cluster's bots", async () => {
+  const chatBots = vi.fn(async () => [placed]);
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({ chatBots })}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+
+  expect(chatBots).not.toHaveBeenCalled();
+  expect(screen.queryByText("Cleo")).toBeNull();
+});
+
 test("an organization with no bot registered here says so in place of a chat", async () => {
   render(
     <Chat
@@ -892,7 +986,7 @@ test("an organization with no bot registered here says so in place of a chat", a
       botSettings={() => {}}
       newBot={() => {}}
       signInToClaude={() => {}}
-      scope={{ name: "Acme", bots: new Set() }}
+      scope={{ id: "acme", name: "Acme", bots: new Set() }}
       core={hubOf({
         participants: async () => [ada, owner],
         conversations: said("ada"),

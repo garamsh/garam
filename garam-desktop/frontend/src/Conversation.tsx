@@ -54,6 +54,7 @@ export function Conversation({
   doing,
   sent,
   notice,
+  files: attaches = true,
 }: {
   core: HubCore;
   other: Participant;
@@ -72,6 +73,9 @@ export function Conversation({
   sent: () => void;
   // What stops the other from answering, said above the message box.
   notice?: ReactNode;
+  // Whether a message to the other may carry files; a bot on a cluster
+  // takes none (ADR-0303).
+  files?: boolean;
 }) {
   const t = useT();
   const format = useFormat();
@@ -300,28 +304,32 @@ export function Conversation({
             className="max-h-40 min-h-10 border-0 shadow-none focus-visible:ring-0"
           />
           <div className="flex items-center gap-2">
-            <input
-              ref={picker}
-              type="file"
-              multiple
-              hidden
-              aria-label={t("conversation.attach")}
-              onChange={(event) => {
-                const chosen = [...(event.target.files ?? [])];
-                event.target.value = "";
-                setFiles((now) => [...now, ...chosen]);
-              }}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label={t("conversation.attach")}
-              title={t("conversation.attach")}
-              onClick={() => picker.current?.click()}
-            >
-              <PaperclipIcon aria-hidden />
-            </Button>
+            {attaches && (
+              <>
+                <input
+                  ref={picker}
+                  type="file"
+                  multiple
+                  hidden
+                  aria-label={t("conversation.attach")}
+                  onChange={(event) => {
+                    const chosen = [...(event.target.files ?? [])];
+                    event.target.value = "";
+                    setFiles((now) => [...now, ...chosen]);
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label={t("conversation.attach")}
+                  title={t("conversation.attach")}
+                  onClick={() => picker.current?.click()}
+                >
+                  <PaperclipIcon aria-hidden />
+                </Button>
+              </>
+            )}
             {engine && (
               <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
                 {engine}

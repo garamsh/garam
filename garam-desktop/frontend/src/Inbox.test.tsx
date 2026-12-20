@@ -257,6 +257,38 @@ test("puts a new message away on Escape", async () => {
   expect(setComposing).toHaveBeenCalledWith(false);
 });
 
+test("keeps a new message on an Escape that cancels an input method's composition", async () => {
+  const setComposing = vi.fn();
+  render(<Inbox core={chatOf({})} composing setComposing={setComposing} />);
+  await screen.findByText("New message");
+
+  fireEvent.keyDown(screen.getByRole("textbox"), {
+    key: "Escape",
+    isComposing: true,
+  });
+  fireEvent.keyDown(screen.getByRole("textbox"), {
+    key: "Escape",
+    keyCode: 229,
+  });
+  expect(setComposing).not.toHaveBeenCalled();
+});
+
+test("keeps a new message on an Escape a popup inside it already took", async () => {
+  const setComposing = vi.fn();
+  render(<Inbox core={chatOf({})} composing setComposing={setComposing} />);
+  await screen.findByText("New message");
+
+  // A popup, a portalled one too, takes its Escape by preventing it.
+  const taken = new KeyboardEvent("keydown", {
+    key: "Escape",
+    bubbles: true,
+    cancelable: true,
+  });
+  taken.preventDefault();
+  screen.getByRole("textbox").dispatchEvent(taken);
+  expect(setComposing).not.toHaveBeenCalled();
+});
+
 test("says why a message was not sent and keeps it", async () => {
   render(
     <Inbox

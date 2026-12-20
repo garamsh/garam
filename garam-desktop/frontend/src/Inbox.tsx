@@ -509,9 +509,20 @@ export function Inbox({
         tabIndex={-1}
         aria-label={t("inbox.opened")}
         className="flex min-h-0 flex-1 flex-col outline-none"
-        // Escape puts a new message away, as a dialog's would.
+        // Escape puts a new message away, as a dialog's would; not one
+        // that cancels an input method's composition, nor one a popup
+        // inside already took.
         onKeyDown={(event) => {
-          if (event.key === "Escape" && composing) setComposing(false);
+          if (
+            event.key !== "Escape" ||
+            !composing ||
+            event.defaultPrevented ||
+            event.nativeEvent.isComposing ||
+            event.keyCode === 229
+          ) {
+            return;
+          }
+          setComposing(false);
         }}
       >
         {markFailure && (

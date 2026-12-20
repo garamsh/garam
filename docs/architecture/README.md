@@ -2629,3 +2629,7 @@ ADRs:
   choosing device stays and the page shows no choice while one kind is
   all there is; supersedes 0220 decision 2 in its container choice;
   accepted (#3161)
+- [0352](./adr/0352-the-grn-service-for-a-sandbox-executor-is-sandbox-and-its-cedar-types-are-sandbox-caller-and-sandbox-sandbox.md)
+  — the GRN service of a sandbox executor is `sandbox` and its Cedar
+  types are `Sandbox::Caller` and `Sandbox::Sandbox`, its actions
+  `sandbox:sandbox.<verb>`, with no alias for `mvmd`; accepted (#3174)

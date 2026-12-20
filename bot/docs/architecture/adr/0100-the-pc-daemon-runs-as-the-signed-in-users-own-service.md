@@ -1,6 +1,6 @@
 # ADR 0100: The PC daemon runs as the signed-in user's own service
 
-> Status: accepted; built (garam#3006); the sentence of decision 1 that has the app enable the service and the package enable it for nobody superseded, for the `garam` package, by garam ADR-0359
+> Status: accepted; built (garam#3006); the sentence of decision 1 that has the app enable the service and the package enable it for nobody superseded, for the `garam` package, by garam ADR-0359; `RestrictSUIDSGID` in the hardening of Built superseded by garam ADR-0360
 > Date: 2026-12-16
 
 Decided for garam#3006, which ADR 0099 needs first.

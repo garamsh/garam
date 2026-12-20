@@ -34,7 +34,8 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 # workspace (ADR 0220).
 RestrictNamespaces=user mnt pid net ipc uts cgroup
 RestrictRealtime=yes
-RestrictSUIDSGID=yes
+# No RestrictSUIDSGID: its seccomp filter answers openat2 with ENOSYS, which the host sandbox's
+# file helper and bubblewrap 0.12 and 0.13 need (garam ADR-0360).
 LockPersonality=yes
 # No MemoryDenyWriteExecute: the host sandbox's workspaces inherit it, and the Claude Code CLI, a
 # Node.js program, compiles code at run time.

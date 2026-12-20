@@ -118,6 +118,10 @@ export async function runBot(
   const status = sheet.find((d) => d.kind === "status");
   const assignee = sheet.find((d) => d.kind === "person");
   const ko = lang === "ko";
+  // A task is one cause, named before and after, so a person can take
+  // back the whole of it.
+  act.setCause(who, ask);
+  act.tagVersion(pageId, who, ko ? `작업 전: ${ask}` : `Before: ${ask}`);
   act.patchBlock(pageId, blockId, { bot: { who, ask, state: "working" } }, who);
   act.say(
     pageId,
@@ -133,7 +137,7 @@ export async function runBot(
   let after = blockId;
   const lines = draft(ask, page, lang);
   for (const line of lines) {
-    const made = block(line.type, "", who);
+    const made = { ...block(line.type, "", who), writing: who };
     act.insertBlock(pageId, after, made, false);
     after = made.id;
     for (let i = 2; i <= line.text.length + 1; i += 2) {
@@ -145,10 +149,24 @@ export async function runBot(
       );
       await sleep(22);
     }
+    act.patchBlock(pageId, made.id, { writing: undefined }, who);
     await sleep(120);
   }
-  if (status) act.setValue(pageId, status.id, "done", who);
+  // A bot's item ends waiting on a person, who hears of it once in
+  // the Inbox.
+  if (status) {
+    act.setValue(pageId, status.id, "review", who);
+    act.notify(
+      who,
+      ko
+        ? `“${page.title}” 확인해 주세요.`
+        : `Please look over “${page.title}”.`,
+      pageId,
+    );
+  }
   act.patchBlock(pageId, blockId, { bot: { who, ask, state: "done" } }, who);
+  act.tagVersion(pageId, who, ko ? `작업 후: ${ask}` : `After: ${ask}`);
+  act.setCause(who, undefined);
   act.say(
     pageId,
     who,

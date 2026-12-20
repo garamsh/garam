@@ -345,6 +345,92 @@ export function sample(t: T, lang: Lang): State {
     ),
   );
 
+  // Each bot's place is a page like any other, at the top of Cowork:
+  // who it is, what it does and what it remembers, the core lines
+  // here and the rest in a page inside. Its work is ordinary items.
+  const homes = add(
+    page(null, 4, ko ? "봇 홈" : "Bot homes", {
+      blocks: blocks(
+        block(
+          "p",
+          ko
+            ? "봇마다 홈 페이지 하나. 봇의 기억도 페이지라서 판 기록으로 되돌릴 수 있습니다."
+            : "One home page per bot. A bot's memory is a page too, so its history brings any of it back.",
+        ),
+      ),
+    }),
+  );
+  const home = (
+    bot: string,
+    order: number,
+    title: string,
+    about: string,
+    role: string,
+    memory: string[],
+    detail: string,
+  ) => {
+    const made = add(
+      page(homes.id, order, title, {
+        home: bot,
+        by: bot,
+        blocks: [],
+      }),
+    );
+    const more = add(
+      page(
+        made.id,
+        0,
+        ko ? `${title}의 자세한 기억` : `${title}'s longer memory`,
+        {
+          by: bot,
+          blocks: blocks(block("p", detail, bot)),
+        },
+      ),
+    );
+    made.blocks = blocks(
+      block("p", about, bot),
+      block("h2", ko ? "맡는 일" : "What it does", bot),
+      block("p", role, bot),
+      block("h2", ko ? "기억" : "Memory", bot),
+      ...memory.map((m) => block("bullet", m, bot)),
+      block("page", "", bot, { ref: more.id }),
+    );
+    return made;
+  };
+  home(
+    "loa",
+    0,
+    ko ? "로아" : "Loa",
+    ko ? "글을 쓰고 다듬는 봇입니다." : "A bot that drafts and edits.",
+    ko
+      ? "릴리스 노트, 안내서, 회의록 초안. 끝나면 '사람 확인 필요'로 넘깁니다."
+      : "Release notes, guides and meeting drafts, handed back as 'Needs a person'.",
+    ko
+      ? ["문장은 짧게, 한 줄에 한 가지.", "민지는 초안에 표보다 목록을 좋아함."]
+      : [
+          "Short sentences, one point a line.",
+          "Minji prefers lists to tables in drafts.",
+        ],
+    ko
+      ? "0.1 릴리스 노트는 사용자에게 보이는 변화만 적기로 했다(12월 18일)."
+      : "The 0.1 release notes list only what users see (Dec 18).",
+  );
+  home(
+    "scout",
+    1,
+    ko ? "스카우트" : "Scout",
+    ko ? "찾고 점검하는 봇입니다." : "A bot that looks things up and checks.",
+    ko
+      ? "서버와 공급사 점검, 사용자 의견 묶기."
+      : "Server and vendor checks, grouping user notes.",
+    ko
+      ? ["공급사 답은 보통 이틀 걸림."]
+      : ["The vendor usually answers in two days."],
+    ko
+      ? "서버 이전은 DNS 바꾸기 전에 백업 복원을 한 번 해 본다."
+      : "Before the DNS switch, try one restore from backup.",
+  );
+
   const msg = (who: string, minutesAgo: number, text: string) => ({
     id: newId("msg"),
     who,

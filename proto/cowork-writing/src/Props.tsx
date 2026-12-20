@@ -31,6 +31,7 @@ export const STATUS_DOT: Record<string, string> = {
   planned: "bg-muted-foreground/40",
   doing: "bg-sky-500",
   waiting: "bg-amber-500",
+  review: "bg-violet-500",
   done: "bg-emerald-500",
 };
 

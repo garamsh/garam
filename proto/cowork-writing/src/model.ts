@@ -16,7 +16,13 @@ export const KINDS: Kind[] = [
   "checkbox",
 ];
 
-export const STATUSES = ["planned", "doing", "waiting", "done"] as const;
+export const STATUSES = [
+  "planned",
+  "doing",
+  "waiting",
+  "review",
+  "done",
+] as const;
 export type Status = (typeof STATUSES)[number];
 
 export interface Option {
@@ -73,6 +79,9 @@ export interface Block {
   // A bot block: who was asked, what, and whether it is done.
   bot?: { who: string; ask: string; state: "asking" | "working" | "done" };
   by: string;
+  // The bot writing this line now: the server's few-minute mark that
+  // keeps a second bot off it. A person sees it and is not stopped.
+  writing?: string;
 }
 
 export type ViewType = "list" | "table" | "board" | "calendar";
@@ -102,9 +111,18 @@ export const TEAMS: Team[] = [
   },
 ];
 
+// A page as it stood. One is kept after every five minutes of
+// changes or every 50 changed lines, whichever comes first, and one
+// whenever someone names it.
 export interface Version {
   at: number;
+  // Who changed the page since the version before, the last first.
   by: string;
+  authors: string[];
+  // The work the change was for: a bot's task, or a restore.
+  cause?: string;
+  // A name someone gave this version.
+  tag?: string;
   title: string;
   blocks: Block[];
   values: Record<string, Value>;
@@ -138,6 +156,9 @@ export interface Page {
   restricted?: boolean;
   // Anyone with the link may read it.
   publicLink?: boolean;
+  // The bot whose home page this is: who it is, what it does, what it
+  // remembers.
+  home?: string;
 }
 
 export interface Person {

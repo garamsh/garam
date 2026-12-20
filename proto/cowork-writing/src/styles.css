@@ -13,6 +13,15 @@
   letter-spacing: -0.025em;
 }
 
+/* A page's text and headings (ADR-0364 decision 4 and garam-server
+   ADR-0358 decision 7). */
+@theme {
+  --text-page: 0.90625rem;
+  --text-page--line-height: 1.65;
+  --text-heading-1: 1.4375rem;
+  --text-heading-2: 1.125rem;
+}
+
 body {
   font-feature-settings: "ss06";
 }

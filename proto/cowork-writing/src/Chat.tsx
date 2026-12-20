@@ -105,7 +105,7 @@ export function Thread({
                   {" · "}
                   {ago(t, m.at)}
                 </p>
-                <p className="text-[0.90625rem] leading-[1.6] break-words whitespace-pre-wrap">
+                <p className="text-page break-words whitespace-pre-wrap">
                   {m.text}
                 </p>
               </div>
@@ -122,7 +122,7 @@ export function Thread({
           onKeyDown={keys}
           placeholder={t("chat.placeholder", { bot: name(BOTS[0].id) })}
           aria-label={t("chat.aboutPage")}
-          className="w-full resize-none rounded-lg border bg-transparent px-3 py-2 text-[0.90625rem] placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+          className="w-full resize-none rounded-lg border bg-transparent px-3 py-2 text-page placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
         />
       </div>
     </div>

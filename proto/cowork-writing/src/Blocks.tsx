@@ -70,14 +70,14 @@ const SHORTCUTS: [RegExp, BlockType][] = [
 ];
 
 const STYLE: Partial<Record<BlockType, string>> = {
-  p: "text-[0.90625rem] leading-[1.65]",
-  h1: "mt-6 text-[1.4375rem] leading-snug font-[550] tracking-tight",
-  h2: "mt-4 text-[1.125rem] leading-snug font-[550]",
-  h3: "mt-3 text-[0.90625rem] leading-snug font-semibold",
-  bullet: "text-[0.90625rem] leading-[1.65]",
-  number: "text-[0.90625rem] leading-[1.65]",
-  todo: "text-[0.90625rem] leading-[1.65]",
-  quote: "text-[0.90625rem] leading-[1.65]",
+  p: "text-page",
+  h1: "mt-6 text-heading-1 leading-snug font-[550] tracking-tight",
+  h2: "mt-4 text-heading-2 leading-snug font-[550]",
+  h3: "mt-3 text-page leading-snug font-semibold",
+  bullet: "text-page",
+  number: "text-page",
+  todo: "text-page",
+  quote: "text-page",
 };
 
 interface Slash {
@@ -496,6 +496,7 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
             )}
             {line}
             <AuthorMark by={b.by} />
+            {b.writing && <WritingMark who={b.writing} />}
           </div>
         );
       })}
@@ -612,6 +613,20 @@ function AuthorMark({ by }: { by: string }) {
   );
 }
 
+// A bot writing a line shows like a cursor of its own: its colour at
+// the line's edge and its name, never a lock.
+function WritingMark({ who }: { who: string }) {
+  const name = useName();
+  return (
+    <span className="pointer-events-none absolute top-0 -left-2 flex h-full items-start">
+      <span className="h-full w-0.5 animate-pulse rounded bg-violet-500/70" />
+      <span className="ml-1 -translate-y-3 rounded bg-violet-500/80 px-1 text-[0.6875rem] leading-4 text-white">
+        {name(who)}
+      </span>
+    </span>
+  );
+}
+
 function BlockLine({
   b,
   number,
@@ -645,7 +660,7 @@ function BlockLine({
       <button
         type="button"
         onClick={() => target && app.go(target.id)}
-        className="flex w-full items-center gap-2 rounded py-1 text-left text-[0.90625rem] leading-[1.65] underline decoration-border underline-offset-4 hover:bg-muted/60"
+        className="flex w-full items-center gap-2 rounded py-1 text-left text-page underline decoration-border underline-offset-4 hover:bg-muted/60"
       >
         <FileTextIcon className="size-4 text-muted-foreground" />
         {target?.title || t("untitled")}

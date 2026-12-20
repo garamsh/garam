@@ -394,10 +394,28 @@ function History({
 }) {
   const { t } = useT();
   const { state, act } = useStore();
+  const app = useApp();
   const name = useName();
   const versions = [...(state.versions[page.id] ?? [])].reverse();
   const [chosen, setChosen] = useState<Version | null>(null);
+  const [naming, setNaming] = useState("");
   const shown = chosen ?? versions[0] ?? null;
+  const latest = shown === versions[0];
+  // Who changed the page after the version shown, whose changes alone
+  // can be taken back.
+  const since = shown
+    ? [
+        ...new Set(
+          versions.slice(0, versions.indexOf(shown)).flatMap((v) => v.authors),
+        ),
+      ]
+    : [];
+  const hasChildren = childrenOf(state, page.id).length > 0;
+  const done = (text: string) => {
+    setChosen(null);
+    close();
+    app.toast(text);
+  };
   return (
     <Sheet open={open} onOpenChange={(o) => !o && close()}>
       <SheetContent className="w-[26rem] sm:max-w-md">
@@ -409,19 +427,34 @@ function History({
           {versions.length === 0 && (
             <p className="text-sm text-muted-foreground">{t("historyNone")}</p>
           )}
-          <ul className="flex max-h-56 flex-col overflow-y-auto">
+          <ul className="flex max-h-64 flex-col overflow-y-auto">
             {versions.map((v, i) => (
               <li key={`${v.at}-${i}`}>
                 <button
                   type="button"
                   onClick={() => setChosen(v)}
                   className={cn(
-                    "flex h-9 w-full items-center gap-2 rounded px-2 text-left text-sm hover:bg-muted",
+                    "flex min-h-9 w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted",
                     shown === v && "bg-muted",
                   )}
                 >
-                  <Face id={v.by} size={18} />
-                  <span className="flex-1">{name(v.by)}</span>
+                  <span className="flex -space-x-1">
+                    {v.authors.slice(0, 3).map((a) => (
+                      <Face key={a} id={a} size={18} />
+                    ))}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">
+                      {v.tag ?? v.authors.map(name).join(", ")}
+                    </span>
+                    {v.cause && !v.tag && (
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {v.cause === "restore"
+                          ? t("history.restored")
+                          : t("history.for", { cause: v.cause })}
+                      </span>
+                    )}
+                  </span>
                   <span className="text-xs text-muted-foreground">
                     {ago(t, v.at)}
                   </span>
@@ -440,16 +473,61 @@ function History({
                   .filter(Boolean)
                   .join("\n")}
               </div>
-              {shown !== versions[0] && (
-                <Button
-                  onClick={() => {
-                    act.restoreVersion(page.id, shown);
-                    setChosen(null);
-                    close();
+              {latest ? (
+                <form
+                  className="flex gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!naming.trim()) return;
+                    act.tagVersion(page.id, app.viewer, naming.trim());
+                    setNaming("");
                   }}
                 >
-                  {t("restoreVersion")}
-                </Button>
+                  <input
+                    value={naming}
+                    onChange={(e) => setNaming(e.target.value)}
+                    placeholder={t("history.namePlaceholder")}
+                    aria-label={t("history.name")}
+                    className="h-9 min-w-0 flex-1 rounded-md border bg-transparent px-2 text-sm"
+                  />
+                  <Button type="submit" variant="secondary">
+                    {t("history.name")}
+                  </Button>
+                </form>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  <Button
+                    onClick={() => {
+                      act.restoreVersion(page.id, shown);
+                      done(t("history.restoredToast"));
+                    }}
+                  >
+                    {t("restoreVersion")}
+                  </Button>
+                  {hasChildren && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        act.restoreTree(page.id, shown.at);
+                        done(t("history.restoredToast"));
+                      }}
+                    >
+                      {t("history.restoreTree")}
+                    </Button>
+                  )}
+                  {since.map((who) => (
+                    <Button
+                      key={who}
+                      variant="ghost"
+                      onClick={() => {
+                        act.revertAuthor(page.id, who, shown);
+                        done(t("history.revertedToast", { who: name(who) }));
+                      }}
+                    >
+                      {t("history.revertAuthor", { who: name(who) })}
+                    </Button>
+                  ))}
+                </div>
               )}
             </>
           )}

@@ -29,7 +29,7 @@ export function InboxScreen() {
             >
               <Face id={item.from} size={28} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[0.90625rem]">{item.text}</p>
+                <p className="truncate text-page">{item.text}</p>
                 <p className="text-xs text-muted-foreground">
                   {name(item.from)} · {ago(t, item.at)}
                 </p>

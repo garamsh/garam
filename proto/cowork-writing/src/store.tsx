@@ -33,7 +33,7 @@ import {
 } from "./model";
 import { sample } from "./seed";
 
-const KEY = "garam-cowork-proto-state-v2";
+const KEY = "garam-cowork-proto-state-v3";
 
 function load(t: T, lang: Lang): State {
   try {
@@ -42,7 +42,12 @@ function load(t: T, lang: Lang): State {
       const read = JSON.parse(stored) as State;
       return {
         ...read,
-        versions: read.versions ?? {},
+        versions: Object.fromEntries(
+          Object.entries(read.versions ?? {}).map(([k, list]) => [
+            k,
+            list.map((v) => ({ ...v, authors: v.authors ?? [v.by] })),
+          ]),
+        ),
         orgDefault: read.orgDefault ?? "edit",
         chats: read.chats ?? {},
         inbox: read.inbox ?? [],
@@ -67,26 +72,54 @@ const setSheet = (s: State, owner: string | null, sheet: PropDef[]) => {
 // A change marks the page with who made it and keeps its state in the
 // page's history: a new version when a minute has passed or someone
 // else writes, otherwise the latest version follows the change.
-const VERSION_GAP_MS = 60_000;
+// An automatic version closes after this long or this many changed
+// lines, whichever comes first (ADR-0363 decision 10).
+const VERSION_GAP_MS = 5 * 60_000;
+const VERSION_LINES = 50;
 
 let versionsOf: (p: Page) => Version[] = () => [];
+
+// The work each writer is doing now, which every version it changes
+// records; a bot sets it for the length of a task.
+const causeOf: Record<string, string | undefined> = {};
+
+const changedLines = (a: Block[], b: Block[]) => {
+  const before = new Map(a.map((x) => [x.id, x.text]));
+  let n = Math.abs(a.length - b.length);
+  for (const x of b) if (before.has(x.id) && before.get(x.id) !== x.text) n++;
+  return n;
+};
 
 const touch = (p: Page, by: string) => {
   p.at = Date.now();
   p.by = by;
   const list = versionsOf(p);
   const last = list.at(-1);
+  const cause = causeOf[by];
   const now: Version = {
     at: p.at,
     by,
+    authors: [by],
+    cause,
     title: p.title,
     blocks: structuredClone(p.blocks),
     values: structuredClone(p.values),
   };
-  if (last && last.by === by && p.at - last.at < VERSION_GAP_MS)
-    list[list.length - 1] = { ...now, at: last.at };
+  const before = list.at(-2);
+  const open =
+    last &&
+    !last.tag &&
+    last.cause === cause &&
+    p.at - last.at < VERSION_GAP_MS &&
+    changedLines(before?.blocks ?? [], p.blocks) < VERSION_LINES;
+  if (open)
+    list[list.length - 1] = {
+      ...now,
+      at: last.at,
+      authors: [by, ...last.authors.filter((a) => a !== by)],
+    };
   else list.push(now);
-  if (list.length > 30) list.splice(0, list.length - 30);
+  if (list.length > 40) list.splice(0, list.length - 40);
 };
 
 // Every change the screens make. Each takes who makes it, so a bot's
@@ -401,13 +434,87 @@ function actions(
       });
       return id;
     },
+    // Bringing a version back is one more change, kept as a version
+    // of its own, so it can be undone the same way.
     restoreVersion(id: string, version: Version) {
+      causeOf[ME] = "restore";
       edit((s) => {
         const p = s.pages[id];
         p.title = version.title;
         p.blocks = structuredClone(version.blocks);
         p.values = structuredClone(version.values);
         touch(p, ME);
+      });
+      causeOf[ME] = undefined;
+    },
+    // A page and every page under it as they stood at a moment.
+    restoreTree(id: string, at: number) {
+      causeOf[ME] = "restore";
+      edit((s) => {
+        const walk = (pageId: string) => {
+          const p = s.pages[pageId];
+          const then = (s.versions[pageId] ?? [])
+            .filter((v) => v.at <= at)
+            .at(-1);
+          if (then) {
+            p.title = then.title;
+            p.blocks = structuredClone(then.blocks);
+            p.values = structuredClone(then.values);
+            touch(p, ME);
+          }
+          for (const c of childrenOf(s, pageId)) walk(c.id);
+        };
+        walk(id);
+      });
+      causeOf[ME] = undefined;
+    },
+    // Takes back what one person or bot changed since a version and
+    // leaves everyone else's changes standing.
+    revertAuthor(id: string, who: string, since: Version) {
+      causeOf[ME] = "restore";
+      edit((s) => {
+        const p = s.pages[id];
+        const then = new Map(since.blocks.map((b) => [b.id, b]));
+        p.blocks = p.blocks
+          .filter((b) => b.by !== who || then.has(b.id))
+          .map((b) => (b.by === who ? structuredClone(then.get(b.id)!) : b));
+        for (const [prop, by] of Object.entries(p.valueBy))
+          if (by === who) {
+            const old = since.values[prop];
+            if (old === undefined) delete p.values[prop];
+            else p.values[prop] = structuredClone(old);
+          }
+        touch(p, ME);
+      });
+      causeOf[ME] = undefined;
+    },
+    // Names the page as it stands now.
+    tagVersion(id: string, who: string, tag: string) {
+      edit((s) => {
+        const p = s.pages[id];
+        (s.versions[id] ??= []).push({
+          at: Date.now(),
+          by: who,
+          authors: [who],
+          cause: causeOf[who],
+          tag,
+          title: p.title,
+          blocks: structuredClone(p.blocks),
+          values: structuredClone(p.values),
+        });
+      });
+    },
+    setCause(who: string, cause: string | undefined) {
+      causeOf[who] = cause;
+    },
+    // A bot's word to the person, one per page: a second word about
+    // the same page replaces the first instead of piling up.
+    notify(from: string, text: string, page: string) {
+      edit((s) => {
+        s.inbox = [
+          { id: newId("in"), from, text, at: Date.now(), page },
+          ...s.inbox.filter((i) => !(i.from === from && i.page === page)),
+        ];
       });
     },
     saveTemplate(id: string) {

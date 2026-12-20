@@ -4876,8 +4876,8 @@ type PasswordLogin struct {
 
 // PasswordRegistration defines model for PasswordRegistration.
 type PasswordRegistration struct {
-	// InvitationToken The invitation being accepted. It names the organization and the role the new account joins with.
-	InvitationToken string `json:"invitationToken"`
+	// InvitationToken The invitation being accepted, where the person registers from one. It names the organization and the role the new account joins with. Absent, the account joins nothing.
+	InvitationToken *string `json:"invitationToken,omitempty"`
 
 	// Password At least 15 characters, at most 128 bytes. Handled as the login password is: never returned, logged, or echoed.
 	Password string `json:"password"`
@@ -4886,6 +4886,12 @@ type PasswordRegistration struct {
 	//
 	// Example: alice
 	Username string `json:"username"`
+}
+
+// PasswordRegistrationResult The account a registration created, and the membership its invitation created where one was presented; `membership` is absent when none was.
+type PasswordRegistrationResult struct {
+	Membership *Member `json:"membership,omitempty"`
+	User       User    `json:"user"`
 }
 
 // PendingInvitation An invitation that can still be accepted, without its token.
@@ -7050,18 +7056,18 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/auth/password/login (the `LoginPassword` operationId).
 	LoginPassword(ctx context.Context, body LoginPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RegisterPasswordWithBody Create an account from an invitation and sign in.
+	// RegisterPasswordWithBody Create a password account and sign in.
 	//
-	// Creates the user, its password credential, and the membership the invitation names, then sets the `garam_session` cookie. There is no registration without an invitation: organizations grow by invitation rather than open signup (ADR-0006), and the token is the possession proof that authorizes the account (ADR-0041). The account is a local one, distinct from any account the same person holds through a provider. A revoked token is answered 404, as an unknown one is.
+	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/auth/password/register (the `RegisterPassword` operationId).
 	RegisterPasswordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RegisterPassword Create an account from an invitation and sign in.
+	// RegisterPassword Create a password account and sign in.
 	//
-	// Creates the user, its password credential, and the membership the invitation names, then sets the `garam_session` cookie. There is no registration without an invitation: organizations grow by invitation rather than open signup (ADR-0006), and the token is the possession proof that authorizes the account (ADR-0041). The account is a local one, distinct from any account the same person holds through a provider. A revoked token is answered 404, as an unknown one is.
+	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10405,9 +10411,9 @@ func (c *Client) LoginPassword(ctx context.Context, body LoginPasswordJSONReques
 	return c.Client.Do(req)
 }
 
-// RegisterPasswordWithBody Create an account from an invitation and sign in.
+// RegisterPasswordWithBody Create a password account and sign in.
 //
-// Creates the user, its password credential, and the membership the invitation names, then sets the `garam_session` cookie. There is no registration without an invitation: organizations grow by invitation rather than open signup (ADR-0006), and the token is the possession proof that authorizes the account (ADR-0041). The account is a local one, distinct from any account the same person holds through a provider. A revoked token is answered 404, as an unknown one is.
+// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10424,9 +10430,9 @@ func (c *Client) RegisterPasswordWithBody(ctx context.Context, contentType strin
 	return c.Client.Do(req)
 }
 
-// RegisterPassword Create an account from an invitation and sign in.
+// RegisterPassword Create a password account and sign in.
 //
-// Creates the user, its password credential, and the membership the invitation names, then sets the `garam_session` cookie. There is no registration without an invitation: organizations grow by invitation rather than open signup (ADR-0006), and the token is the possession proof that authorizes the account (ADR-0041). The account is a local one, distinct from any account the same person holds through a provider. A revoked token is answered 404, as an unknown one is.
+// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -31240,18 +31246,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/auth/password/login (the `LoginPassword` operationId).
 	LoginPasswordWithResponse(ctx context.Context, body LoginPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*LoginPasswordResponse, error)
 
-	// RegisterPasswordWithBodyWithResponse Create an account from an invitation and sign in.
+	// RegisterPasswordWithBodyWithResponse Create a password account and sign in.
 	//
-	// Creates the user, its password credential, and the membership the invitation names, then sets the `garam_session` cookie. There is no registration without an invitation: organizations grow by invitation rather than open signup (ADR-0006), and the token is the possession proof that authorizes the account (ADR-0041). The account is a local one, distinct from any account the same person holds through a provider. A revoked token is answered 404, as an unknown one is.
+	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/auth/password/register (the `RegisterPassword` operationId).
 	RegisterPasswordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterPasswordResponse, error)
 
-	// RegisterPasswordWithResponse Create an account from an invitation and sign in.
+	// RegisterPasswordWithResponse Create a password account and sign in.
 	//
-	// Creates the user, its password credential, and the membership the invitation names, then sets the `garam_session` cookie. There is no registration without an invitation: organizations grow by invitation rather than open signup (ADR-0006), and the token is the possession proof that authorizes the account (ADR-0041). The account is a local one, distinct from any account the same person holds through a provider. A revoked token is answered 404, as an unknown one is.
+	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -35322,17 +35328,19 @@ type RegisterPasswordResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *Member
+	JSON201 *PasswordRegistrationResult
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
 	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r RegisterPasswordResponse) GetJSON201() *Member {
+func (r RegisterPasswordResponse) GetJSON201() *PasswordRegistrationResult {
 	return r.JSON201
 }
 
@@ -35349,6 +35357,11 @@ func (r RegisterPasswordResponse) GetApplicationproblemJSON404() *Error {
 // GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
 func (r RegisterPasswordResponse) GetApplicationproblemJSON409() *Error {
 	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r RegisterPasswordResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
 }
 
 // GetBody returns the raw response body bytes
@@ -54881,9 +54894,9 @@ func (c *ClientWithResponses) LoginPasswordWithResponse(ctx context.Context, bod
 	return ParseLoginPasswordResponse(rsp)
 }
 
-// RegisterPasswordWithBodyWithResponse Create an account from an invitation and sign in.
+// RegisterPasswordWithBodyWithResponse Create a password account and sign in.
 //
-// Creates the user, its password credential, and the membership the invitation names, then sets the `garam_session` cookie. There is no registration without an invitation: organizations grow by invitation rather than open signup (ADR-0006), and the token is the possession proof that authorizes the account (ADR-0041). The account is a local one, distinct from any account the same person holds through a provider. A revoked token is answered 404, as an unknown one is.
+// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -54896,9 +54909,9 @@ func (c *ClientWithResponses) RegisterPasswordWithBodyWithResponse(ctx context.C
 	return ParseRegisterPasswordResponse(rsp)
 }
 
-// RegisterPasswordWithResponse Create an account from an invitation and sign in.
+// RegisterPasswordWithResponse Create a password account and sign in.
 //
-// Creates the user, its password credential, and the membership the invitation names, then sets the `garam_session` cookie. There is no registration without an invitation: organizations grow by invitation rather than open signup (ADR-0006), and the token is the possession proof that authorizes the account (ADR-0041). The account is a local one, distinct from any account the same person holds through a provider. A revoked token is answered 404, as an unknown one is.
+// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -61055,7 +61068,7 @@ func ParseRegisterPasswordResponse(rsp *http.Response) (*RegisterPasswordRespons
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Member
+		var dest PasswordRegistrationResult
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -61081,6 +61094,13 @@ func ParseRegisterPasswordResponse(rsp *http.Response) (*RegisterPasswordRespons
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	}
 

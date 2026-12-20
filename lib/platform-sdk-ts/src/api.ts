@@ -99,8 +99,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create an account from an invitation and sign in.
-         * @description Creates the user, its password credential, and the membership the invitation names, then sets the `garam_session` cookie. There is no registration without an invitation: organizations grow by invitation rather than open signup (ADR-0006), and the token is the possession proof that authorizes the account (ADR-0041). The account is a local one, distinct from any account the same person holds through a provider. A revoked token is answered 404, as an unknown one is.
+         * Create a password account and sign in.
+         * @description Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
          */
         post: operations["registerPassword"];
         delete?: never;
@@ -4777,8 +4777,8 @@ export interface components {
             password: string;
         };
         PasswordRegistration: {
-            /** @description The invitation being accepted. It names the organization and the role the new account joins with. */
-            invitationToken: string;
+            /** @description The invitation being accepted, where the person registers from one. It names the organization and the role the new account joins with. Absent, the account joins nothing. */
+            invitationToken?: string;
             /**
              * @description Lowercase letters, digits and `-`. It becomes the account's GRN identifier under the reserved `local-` prefix, which no provider subject may claim, so a local account and a provider account can never resolve to one user row (ADR-0041).
              * @example alice
@@ -4789,6 +4789,11 @@ export interface components {
              * @description At least 15 characters, at most 128 bytes. Handled as the login password is: never returned, logged, or echoed.
              */
             password: string;
+        };
+        /** @description The account a registration created, and the membership its invitation created where one was presented; `membership` is absent when none was. */
+        PasswordRegistrationResult: {
+            user: components["schemas"]["User"];
+            membership?: components["schemas"]["Member"];
         };
         Organization: {
             /** @example grn:garam/iam/org/acme */
@@ -7540,18 +7545,19 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The resulting membership, with the session cookie set. */
+            /** @description The new user, and the membership its invitation created where one was presented, with the session cookie set. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Member"];
+                    "application/json": components["schemas"]["PasswordRegistrationResult"];
                 };
             };
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     loginPassword: {

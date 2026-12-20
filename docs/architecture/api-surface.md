@@ -119,7 +119,7 @@ rather than a provider
 ([ADR-0041](./adr/0041-a-password-is-garams-own-credential-verified-by-argon2id.md)).
 Starting a login, by `GET` or by the `POST` that names where it lands,
 its callback, the provider list, reading an invitation, registering
-an account from one, signing in with a password, and the device
+an account, signing in with a password, and the device
 grant's code and token requests carry no credential, as do the probes
 and metrics this process serves from the same router. Which operations
 those are is read from `api/openapi.yaml` rather than
@@ -127,6 +127,13 @@ remembered: an operation carrying `security: []` opts out of the session
 requirement, cookie or bearer, the file applies to every other one. The
 login write rate is bounded at the store
 ([ADR-0030](./adr/0030-the-login-write-rate-is-bounded-at-the-store.md)).
+Anyone may register a password account, and joining an organization
+stays by invitation: a registration presenting one also creates the
+membership it names and answers it beside the user, and one presenting
+none joins nothing and takes a slot in the bound password sign-ins
+share, so it answers 429 under load (garam-server's ADR-0353, which
+supersedes [ADR-0041](./adr/0041-a-password-is-garams-own-credential-verified-by-argon2id.md)'s
+invitation-only registration).
 The same session is accepted as `Authorization: Bearer <token>` wherever
 the cookie is, which is how the CLI presents its own, and a request
 carrying an `Authorization` header is read by that header alone. The CLI

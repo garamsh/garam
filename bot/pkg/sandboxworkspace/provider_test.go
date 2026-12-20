@@ -3,6 +3,7 @@ package sandboxworkspace
 import (
 	"errors"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -365,6 +366,31 @@ func TestCreate_AReplaceToOtherImagesDropsTheSuspendSnapshotAndOneToTheSameKeeps
 	require.NoError(t, err)
 	assert.NotContains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "other images drop it, or the node refuses to make the Pod")
 	assert.Equal(t, next.Image, f.pods["ws"].image)
+}
+
+func TestCreate_ASnapshotTheNodeTookOfOtherImagesAfterTheReplaceIsDroppedByTheNextCreateAndOneOfTheSameIsKept(t *testing.T) {
+	p, f := newTestProvider(t)
+	spec := testSpec()
+	_, _, err := p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	hold := func(snapshot string) {
+		t.Helper()
+		sandbox := f.sandbox(t, "ws")
+		sandbox.SetAnnotations(map[string]string{annotationSpec: sandbox.GetAnnotations()[annotationSpec], annotationSuspendSnapshot: snapshot})
+		_, err := f.dynamic.Resource(sandboxes).Namespace(testNamespace).Update(t.Context(), sandbox, metav1.UpdateOptions{})
+		require.NoError(t, err)
+	}
+	digest := spec.Image[strings.LastIndex(spec.Image, "sha256:"):]
+
+	hold(`{"snapshotId":"s","images":{"` + containerName + `":"` + digest + `"}}`)
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.Contains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "a snapshot of the template's images stays")
+
+	hold(`{"snapshotId":"s","images":{"` + containerName + `":"sha256:4444444444444444444444444444444444444444444444444444444444444444"}}`)
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.NotContains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "one of other images is dropped though the spec is the same")
 }
 
 func TestCreate_AReplaceWhosePodDoesNotEndFailsWithinItsTimeout(t *testing.T) {

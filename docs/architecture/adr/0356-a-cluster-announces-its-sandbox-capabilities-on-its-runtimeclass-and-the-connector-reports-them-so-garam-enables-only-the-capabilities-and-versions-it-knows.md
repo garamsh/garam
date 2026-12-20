@@ -13,7 +13,7 @@ this takes 0356.
   implementation of the workspace node API serves a cluster, and it does
   not serve every function the first does: growing a disk, pausing with
   memory, a snapshot, a plugin.
-- garamsh/sandbox-capabilities v1.0.0-rc.1 names what a cluster says of
+- garamsh/sandbox-capabilities v1.0.0-rc.2 names what a cluster says of
   itself: the annotation `sandbox.garam.sh/capabilities` of its
   RuntimeClass, comma-separated `<name>/v<N>` entries (ANN-1 to ANN-4),
   with lower-case kebab-case names, and several versions of one name

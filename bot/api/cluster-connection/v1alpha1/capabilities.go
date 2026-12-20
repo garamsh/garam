@@ -31,7 +31,7 @@ type Capability struct {
 func (c Capability) String() string { return c.Name + "/v" + strconv.Itoa(c.Version) }
 
 // known is what garam understands of each capability it names: the versions of garamsh/sandbox-capabilities
-// v1.0.0-rc.1, and multi-container of rc.2. A capability or a version not here is not turned on.
+// v1.0.0-rc.2. A capability or a version not here is not turned on.
 var known = map[string][]int{
 	"node-api":         {1},
 	"suspend-memory":   {1},

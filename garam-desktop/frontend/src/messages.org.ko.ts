@@ -2,6 +2,15 @@ import type { orgEn } from "./messages.org.en";
 
 // 조직 공간의 봇, 사람, 관리 화면의 말입니다. messages.ko.ts에서 `ko`에 합칩니다.
 export const orgKo: Record<keyof typeof orgEn, string> = {
+  "orgHome.title": "홈",
+  "orgHome.size": "봇 {bots} · 사람 {people}",
+  "orgHome.needsYou": "확인할 것",
+  "orgHome.asksToRegister": "{owner} 님이 {name} 등록을 요청했어요",
+  "orgHome.review": "보기",
+  "orgHome.reading": "조직을 읽는 중",
+  "orgHome.all": "모두",
+  "orgHome.invite": "사람 초대",
+  "orgHome.recent": "최근",
   "orgBots.active": "{name} 봇",
   "orgBots.waiting": "참여 대기",
   "orgBots.none": "아직 봇이 없습니다.",

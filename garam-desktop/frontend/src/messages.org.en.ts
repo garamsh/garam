@@ -1,6 +1,15 @@
 // The words of an organization's space — its Bots, People and Admin —
 // in English. Merged into `en` in messages.en.ts.
 export const orgEn = {
+  "orgHome.title": "Home",
+  "orgHome.size": "{bots} bots · {people} people",
+  "orgHome.needsYou": "Needs you",
+  "orgHome.asksToRegister": "{owner} asks to register {name}",
+  "orgHome.review": "Review",
+  "orgHome.reading": "Reading the organization",
+  "orgHome.all": "All",
+  "orgHome.invite": "Invite people",
+  "orgHome.recent": "Recent",
   "orgBots.active": "{name} bots",
   "orgBots.waiting": "Waiting to join",
   "orgBots.none": "No bots yet.",

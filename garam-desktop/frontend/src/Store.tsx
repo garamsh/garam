@@ -56,8 +56,8 @@ export function Store({ core }: { core: StoreCore }) {
   const [view, setView] = useState<View>({ at: "window" });
   const browsing = view.at !== "order";
   return (
-    <div className="flex min-h-0 flex-1">
-      <InColumn>
+    <div className="flex min-h-0 flex-1 gap-8">
+      <InColumn pane="w-52 shrink-0">
         <nav
           aria-label={t("shop.title")}
           className="flex shrink-0 flex-col gap-1"
@@ -66,7 +66,7 @@ export function Store({ core }: { core: StoreCore }) {
             type="button"
             aria-current={browsing || undefined}
             onClick={() => setView({ at: "window" })}
-            className={`flex w-full items-center rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-muted/50 ${browsing ? "bg-muted" : ""}`}
+            className={`flex w-full items-center min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${browsing ? "bg-sidebar-accent font-medium" : ""}`}
           >
             {t("shop.browse")}
           </button>

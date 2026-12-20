@@ -212,12 +212,10 @@ function Group({
               type="button"
               onClick={() => choose(r.id)}
               aria-current={r.id === chosen || undefined}
-              className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${r.id === chosen ? "bg-muted" : ""}`}
+              className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${r.id === chosen ? "bg-sidebar-accent font-medium" : ""}`}
             >
-              <HubAvatar id={r.avatar} size={28} />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                {r.name}
-              </span>
+              <HubAvatar id={r.avatar} size={20} />
+              <span className="min-w-0 flex-1 truncate">{r.name}</span>
               <span className="text-xs text-muted-foreground">{t(r.word)}</span>
             </button>
           </li>

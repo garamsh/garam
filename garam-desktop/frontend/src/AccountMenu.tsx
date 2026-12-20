@@ -1,4 +1,3 @@
-import { Button } from "@garam/design/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,12 +6,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
-import { LogInIcon, UserIcon } from "lucide-react";
+import { LogInIcon } from "lucide-react";
 
 import type { Person } from "./account";
 import { useT } from "./i18n";
 
-// The rail's last entry: the account's menu, or the way to sign in.
+// The column's foot: the account's menu, or the way to sign in.
 export function AccountMenu({
   signedIn,
   person,
@@ -28,28 +27,33 @@ export function AccountMenu({
   const t = useT();
   if (!signedIn) {
     return (
-      <Button
-        variant="outline"
-        size="icon"
-        aria-label={t("account.signIn")}
-        title={t("account.signIn")}
+      <button
+        type="button"
         onClick={signIn}
+        className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-sm font-medium transition-colors hover:bg-sidebar-accent"
       >
-        <LogInIcon aria-hidden />
-      </Button>
+        <LogInIcon aria-hidden className="size-4 text-muted-foreground" />
+        {t("account.signIn")}
+      </button>
     );
   }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={t("account.account")}
-        className="flex size-9 items-center justify-center rounded-md hover:bg-sidebar-accent"
+        className="flex h-9 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left transition-colors hover:bg-sidebar-accent"
       >
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full border bg-muted text-muted-foreground">
-          <UserIcon aria-hidden className="size-3.5" />
+        <span
+          aria-hidden
+          className="flex size-6 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-semibold uppercase"
+        >
+          {[...(person?.name ?? "")][0]}
+        </span>
+        <span aria-hidden className="min-w-0 flex-1 truncate text-sm">
+          {person?.name}
         </span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="right" className="w-56">
+      <DropdownMenuContent align="start" side="top" className="w-56">
         {person && (
           <>
             <DropdownMenuLabel className="max-w-64">

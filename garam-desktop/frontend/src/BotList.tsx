@@ -70,12 +70,10 @@ export function BotList({
                     type="button"
                     onClick={() => open(bot.name)}
                     aria-current={bot.name === selected || undefined}
-                    className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${bot.name === selected ? "bg-muted" : ""}`}
+                    className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${bot.name === selected ? "bg-sidebar-accent font-medium" : ""}`}
                   >
-                    <HubAvatar id={bot.name} size={28} />
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                      {bot.name}
-                    </span>
+                    <HubAvatar id={bot.name} size={20} />
+                    <span className="min-w-0 flex-1 truncate">{bot.name}</span>
                     <Dot kind={state.kind} />
                     <span className="sr-only">{t(`state.${state.kind}`)}</span>
                   </button>

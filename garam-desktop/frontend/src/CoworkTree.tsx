@@ -161,7 +161,7 @@ export function CoworkTree({
                     aria-current={
                       samePlace(selected, placeOf(n)) ? "page" : undefined
                     }
-                    className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-sidebar-accent aria-[current]:bg-sidebar-accent aria-[current]:font-semibold"
+                    className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-sidebar-accent aria-[current]:bg-sidebar-accent aria-[current]:font-semibold"
                   >
                     <Icon aria-hidden className="size-4 shrink-0" />
                     <span className="truncate">{n.name}</span>
@@ -182,14 +182,11 @@ export function CoworkTree({
         </section>
       )}
       <nav aria-label={title}>
-        <h3 className="px-2 pt-2 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          {title}
-        </h3>
         <ul aria-label={t("cowork.tree")}>{level("", 0)}</ul>
         <button
           type="button"
           onClick={() => add("")}
-          className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-sidebar-accent"
+          className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-sidebar-accent"
         >
           <PlusIcon aria-hidden className="size-4" />
           {t("cowork.new")}
@@ -207,7 +204,7 @@ export function CoworkTree({
             type="button"
             onClick={() => select({ at })}
             aria-current={selected.at === at ? "page" : undefined}
-            className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-sidebar-accent aria-[current]:bg-sidebar-accent aria-[current]:font-semibold"
+            className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-sidebar-accent aria-[current]:bg-sidebar-accent aria-[current]:font-semibold"
           >
             <Icon aria-hidden className="size-4" />
             {label}
@@ -259,7 +256,7 @@ function Row({
   return (
     <div
       className={cn(
-        "group flex h-9 items-center rounded-lg pr-1 text-sm",
+        "group flex h-8 items-center rounded-lg pr-1 text-sm",
         active
           ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
           : "hover:bg-sidebar-accent/60",

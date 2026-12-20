@@ -20,7 +20,7 @@ import { Secrets } from "./Secrets";
 import { WorkspaceDefault } from "./WorkspaceDefault";
 
 // Every section of Settings, in its words and in its order.
-const SECTIONS = {
+export const SECTIONS = {
   profile: "settings.profile",
   ai: "settings.ai",
   notifications: "settings.notifications",

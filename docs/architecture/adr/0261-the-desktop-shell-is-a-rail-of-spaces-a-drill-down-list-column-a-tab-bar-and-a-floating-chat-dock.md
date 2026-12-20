@@ -1,6 +1,7 @@
 # ADR 0261: The desktop shell is a rail of spaces, a drill-down list column, a tab bar and a floating chat dock
 
-> Status: accepted
+> Status: accepted; decisions 1, 3 and 5 superseded by
+> [ADR-0362](./0362-the-desktop-shell-is-one-column-holding-the-space-a-search-and-a-tree-menu-whose-shown-menu-folds-its-list-out-and-an-organization-opens-on-its-home.md)
 > Date: 2026-12-13
 
 Drafted for #2805. The number is taken for #2814 by the PM's reservation

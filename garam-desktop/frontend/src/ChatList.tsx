@@ -113,9 +113,9 @@ export function ChatList({
                   type="button"
                   aria-current={one.id === open || undefined}
                   onClick={() => choose(one)}
-                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted aria-[current]:bg-muted"
+                  className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-sidebar-accent aria-[current]:bg-sidebar-accent"
                 >
-                  <HubAvatar id={one.id} size={32} />
+                  <HubAvatar id={one.id} size={28} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex items-baseline gap-1.5">
                       <span className="min-w-0 truncate text-sm font-semibold">

@@ -244,8 +244,8 @@ export function Inbox({
   const shown: Tab = mine ? tab : "messages";
 
   return (
-    <>
-      <InColumn>
+    <div className="flex min-h-0 flex-1">
+      <InColumn pane="flex w-80 shrink-0 flex-col overflow-y-auto border-r">
         <div className="flex min-h-full flex-col">
           <div className="flex flex-col gap-2 p-2">
             {!mine && (
@@ -575,7 +575,7 @@ export function Inbox({
           </div>
         ) : null}
       </section>
-    </>
+    </div>
   );
 }
 

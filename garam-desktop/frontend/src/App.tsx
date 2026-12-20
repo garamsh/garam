@@ -697,6 +697,7 @@ export function App({ core }: { core: Core }) {
         >
           <UpdatesProvider core={core}>
             <Shell
+              screen={`${space}/${shown}`}
               bleed={
                 ((shown === "chat" ||
                   shown === "people" ||

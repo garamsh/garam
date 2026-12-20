@@ -31,6 +31,9 @@ type Config struct {
 	Bots     Bots
 	Pods     Pods
 	Trust    TrustStore
+	// Certificates keeps the serving certificate across a restart. Nil keeps none: a restart makes a new
+	// certificate and publishes it alone.
+	Certificates Certificates
 	// HTTP reaches garam's token endpoint, TokenURL, trusting the configured root alone and presenting
 	// nothing. TokenURL is read for each exchange, as a rotation may change it. Actor answers the
 	// cluster's own token, the exchange's actor_token, and Invalidate drops one garam answered 401 to.

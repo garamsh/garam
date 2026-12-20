@@ -37,7 +37,7 @@ How this project's binaries are configured, and which repository owns each value
 ### The connector
 
 - **The connector is configured by flags, and by nothing else.** `cmd/connector/main.go` declares every flag and its default. The connector chart sets them from its release and values (#1253).
-- **No secret value is a flag.** The registration token is read from the file `--registration-token-file` names, and only while the cluster is not registered. The key is generated in the connector and kept in the Secret `--identity-secret` names, and never in a file (ADR 0093). The serving key of the bot token server exists in the connector's process alone (ADR 0097).
+- **No secret value is a flag.** The registration token is read from the file `--registration-token-file` names, and only while the cluster is not registered. The key is generated in the connector and kept in the Secret `--identity-secret` names, and never in a file (ADR 0093). The serving key of the bot token server is kept in the Secret `--bot-token-certificate-secret` names, and in no file (ADR 0124).
 
 | Flag | What it names | Default |
 |---|---|---|
@@ -54,6 +54,7 @@ How this project's binaries are configured, and which repository owns each value
 | `--bot-token-service` | The Service in the release namespace the bots' processes reach that server by. The serving certificate names `<service>.<release-namespace>.svc` and `<service>.<release-namespace>.svc.cluster.local` | `garam-connector` |
 | `--bot-token-audience` | The audience a Bot's projected ServiceAccount token names for that server | `garam-connector` |
 | `--trust-configmap` | The ConfigMap in the release namespace the serving certificates are published to, under `ca.crt`. It must exist: the chart creates it empty, and the connector never creates it | `garam-connector-trust` |
+| `--bot-token-certificate-secret` | The Secret in the release namespace the serving certificate and its key are kept in, under `tls.crt` and `tls.key`, so a restart serves the certificate it had (ADR 0124). It must exist: the chart creates it empty, and the connector never creates it. Empty, a restart makes a new certificate | none; the chart sets `garam-connector-bot-token` |
 
 ### The tool proxy
 

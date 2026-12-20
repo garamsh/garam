@@ -28,6 +28,18 @@ metadata:
 type: Opaque
 {{- end }}
 ---
+# The serving certificate the connector serves and its key, which it writes and nothing else does. The chart
+# creates it empty and never writes its data, so an upgrade keeps them and a restart serves them again
+# (ADR 0124).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "garam-connector.certificateSecret" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+type: Opaque
+---
 # The connector's serving certificates, which it publishes under ca.crt and the manager copies to each
 # Bot. The chart creates it empty (ADR 0097).
 apiVersion: v1
@@ -84,6 +96,7 @@ spec:
             - --bot-token-service={{ include "garam-connector.serviceName" . }}
             - --bot-token-audience={{ include "garam-connector.audience" . }}
             - --trust-configmap={{ include "garam-connector.trustConfigMap" . }}
+            - --bot-token-certificate-secret={{ include "garam-connector.certificateSecret" . }}
             {{- with $c.usage.senders }}
             - --usage-senders={{ include "garam-connector.usageSenders" $ }}
             - --usage-audience={{ required "connector.usage.audience is required where connector.usage.senders is set" $c.usage.audience }}

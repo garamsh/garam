@@ -61,22 +61,23 @@ const requestTimeout = 30 * time.Second
 const flushTimeout = 5 * time.Second
 
 type options struct {
-	garamURL         string
-	rootFile         string
-	tokenFile        string
-	releaseNamespace string
-	releaseName      string
-	identitySecret   string
-	watchNamespaces  string
-	reportOnly       bool
-	trustPolicy      string
-	rotationPeriod   time.Duration
-	botTokenAddress  string
-	botTokenService  string
-	botTokenAudience string
-	trustConfigMap   string
-	usageSenders     string
-	usageAudience    string
+	garamURL          string
+	rootFile          string
+	tokenFile         string
+	releaseNamespace  string
+	releaseName       string
+	identitySecret    string
+	watchNamespaces   string
+	reportOnly        bool
+	trustPolicy       string
+	rotationPeriod    time.Duration
+	botTokenAddress   string
+	botTokenService   string
+	botTokenAudience  string
+	trustConfigMap    string
+	certificateSecret string
+	usageSenders      string
+	usageAudience     string
 	// tokenBrokerSenders and tokenBrokerAudience admit the egress gateways to the token broker (garam
 	// root ADR-0344).
 	tokenBrokerSenders  string
@@ -121,6 +122,9 @@ func main() {
 			"The serving certificate names it.")
 	flag.StringVar(&o.botTokenAudience, "bot-token-audience", bottoken.DefaultAudience,
 		"The audience a Bot's projected ServiceAccount token names for the bot token server.")
+	flag.StringVar(&o.certificateSecret, "bot-token-certificate-secret", "",
+		"The Secret in the release namespace the serving certificate and its key are kept in, so a restart serves "+
+			"the certificate it had (ADR 0124). Empty, a restart makes a new certificate.")
 	flag.StringVar(&o.trustConfigMap, "trust-configmap", "garam-connector-trust",
 		"The ConfigMap in the release namespace the serving certificates are published to, under "+trustKey+
 			". The chart creates it empty.")
@@ -252,15 +256,20 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	// The serving certificates are published to the trust ConfigMap and its copy in each gateway's namespace.
 	trust := gatewayTrust.Stores(
 		botkube.TrustStore{Kube: kube, Namespace: o.releaseNamespace, Name: o.trustConfigMap, Key: trustKey})
+	var certificates bottoken.Certificates
+	if o.certificateSecret != "" {
+		certificates = botkube.Certificates{Kube: kube, Namespace: o.releaseNamespace, Name: o.certificateSecret}
+	}
 	tokenConfig := bottoken.Config{
-		Namespaces: namespaces,
-		Audience:   o.botTokenAudience,
-		Keys:       botkube.Keys{Kube: kube},
-		Pods:       botkube.Pods{Kube: kube},
-		Trust:      trust,
-		DNSNames:   dnsNames,
-		Beside:     beside,
-		Log:        log,
+		Namespaces:   namespaces,
+		Audience:     o.botTokenAudience,
+		Keys:         botkube.Keys{Kube: kube},
+		Pods:         botkube.Pods{Kube: kube},
+		Trust:        trust,
+		DNSNames:     dnsNames,
+		Certificates: certificates,
+		Beside:       beside,
+		Log:          log,
 	}
 	group, ctx := errgroup.WithContext(ctx)
 	if garam != nil {

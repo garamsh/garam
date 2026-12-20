@@ -52,8 +52,8 @@ subjects:
     namespace: {{ .Release.Namespace }}
 {{- if .Values.connector.enabled }}
 ---
-# The connector, in the release namespace: its identity Secret where garam is on, its trust
-# ConfigMap, each by name.
+# The connector, in the release namespace: its identity Secret where garam is on, its serving certificate's
+# Secret, its trust ConfigMap, each by name.
 # It creates neither, because RBAC cannot narrow create by name.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -69,6 +69,10 @@ rules:
     resourceNames: [{{ include "garam-connector.identitySecret" . }}]
     verbs: [get, update]
   {{- end }}
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [{{ include "garam-connector.certificateSecret" . }}]
+    verbs: [get, update]
   - apiGroups: [""]
     resources: [configmaps]
     resourceNames: [{{ include "garam-connector.trustConfigMap" . }}]

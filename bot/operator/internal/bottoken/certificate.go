@@ -34,7 +34,7 @@ func (s *serving) set(cert *tls.Certificate) {
 }
 
 func (s *service) Serve(ctx context.Context, listener net.Listener) error {
-	current, err := s.issue()
+	current, err := s.begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -89,6 +89,9 @@ func (s *service) renew(ctx context.Context, served *serving, current *tls.Certi
 			return nil
 		}
 		served.set(next)
+		// Kept once it is served, not before: a restart in the propagation delay serves the current
+		// certificate, which every bot's process trusts, and publishes it alone.
+		s.keep(ctx, next)
 		s.cfg.Log.Info("serving certificate replaced", "notAfter", next.Leaf.NotAfter)
 		current = next
 	}
@@ -115,6 +118,54 @@ func (s *service) publish(ctx context.Context, bundle []byte) error {
 			return err
 		}
 		wait = min(2*wait, lastPublishBackoff)
+	}
+}
+
+// begin answers the certificate to serve first: the one the Certificates kept, while it names the
+// DNSNames and is more than a third of its validity from expiring, else a new one, which it keeps. A restart
+// serving the certificate it had keeps every bot's process, and the gateways, trusting the server (ADR 0124).
+func (s *service) begin(ctx context.Context) (*tls.Certificate, error) {
+	if s.cfg.Certificates != nil {
+		kept, err := s.cfg.Certificates.Load(ctx)
+		switch {
+		case err != nil:
+			s.cfg.Log.Warn("the kept serving certificate was not read; a new one is made", "error", err)
+		case kept == nil:
+		case s.usable(kept):
+			s.cfg.Log.Info("serving the kept certificate again", "notAfter", kept.Leaf.NotAfter)
+			return kept, nil
+		default:
+			s.cfg.Log.Info("the kept serving certificate is not used again; a new one is made",
+				"notAfter", kept.Leaf.NotAfter)
+		}
+	}
+	current, err := s.issue()
+	if err != nil {
+		return nil, err
+	}
+	s.keep(ctx, current)
+	return current, nil
+}
+
+// usable answers whether a kept certificate is served again: it names every one of DNSNames and its
+// renewal is not yet due.
+func (s *service) usable(kept *tls.Certificate) bool {
+	for _, name := range s.cfg.DNSNames {
+		if kept.Leaf.VerifyHostname(name) != nil {
+			return false
+		}
+	}
+	return kept.Leaf.NotAfter.Add(-s.cfg.Validity / 3).After(s.cfg.Now())
+}
+
+// keep writes the certificate to the Certificates. A failure is logged and no more: the certificate is
+// served all the same, and a restart then makes a new one, as it does where nothing is kept.
+func (s *service) keep(ctx context.Context, cert *tls.Certificate) {
+	if s.cfg.Certificates == nil {
+		return
+	}
+	if err := s.cfg.Certificates.Save(ctx, cert); err != nil && ctx.Err() == nil {
+		s.cfg.Log.Warn("the serving certificate was not kept", "error", err)
 	}
 }
 

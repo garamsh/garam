@@ -536,3 +536,46 @@ func (r *recorded) all() []string {
 	defer r.mu.Unlock()
 	return append([]string(nil), r.seen...)
 }
+
+// certificates stands in for the Secret the serving certificate is kept in.
+type certificates struct {
+	mu   sync.Mutex
+	kept *tls.Certificate
+	// loadErr and saveErr are what the next calls answer, while set.
+	loadErr, saveErr error
+	saved            int
+}
+
+func (c *certificates) Load(context.Context) (*tls.Certificate, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.kept, c.loadErr
+}
+
+func (c *certificates) Save(_ context.Context, cert *tls.Certificate) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.saveErr != nil {
+		return c.saveErr
+	}
+	c.kept = cert
+	c.saved++
+	return nil
+}
+
+func (c *certificates) current() *tls.Certificate {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.kept
+}
+
+func (c *certificates) saves() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.saved
+}
+
+// keeping is the option that keeps the server's certificate in kept.
+func keeping(kept *certificates) options {
+	return func(c *bottoken.Config) { c.Certificates = kept }
+}

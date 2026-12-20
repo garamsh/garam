@@ -697,6 +697,7 @@ export function App({ core }: { core: Core }) {
         >
           <UpdatesProvider core={core}>
             <Shell
+              screen={`${space}/${shown}`}
               bleed={
                 ((shown === "chat" ||
                   shown === "people" ||
@@ -965,13 +966,6 @@ export function App({ core }: { core: Core }) {
                   core={core}
                   space={space}
                   title={spaceName(space)}
-                  subtitle={
-                    space === YOU
-                      ? t("cowork.youSubtitle", {
-                          name: person?.name ?? t("shell.you"),
-                        })
-                      : undefined
-                  }
                   canvasImages={
                     space === YOU ? (id) => canvasImagesOf(core, id) : undefined
                   }
@@ -1028,7 +1022,6 @@ export function App({ core }: { core: Core }) {
                   role={role?.org === org.id ? role.role : ""}
                   section={adminSection}
                   show={setAdminSection}
-                  products={() => go("store")}
                   changed={readOrganizations}
                 />
               ) : shown === "store" && inStore ? (

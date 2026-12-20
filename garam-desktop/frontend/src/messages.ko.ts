@@ -148,7 +148,6 @@ export const ko: Record<Word, string> = {
   "advanced.providerReady": "{name}: 준비됨",
   "advanced.providerNotReady": "{name}: 준비되지 않음 ({reason})",
   "advanced.providerNotReadyBare": "{name}: 준비되지 않음",
-  "advanced.noProviders": "서비스에 연결된 작업 공간 제공자가 없습니다.",
   "advanced.daemonDown": "서비스를 읽지 못했습니다: {reason}",
   "advanced.daemonStart": "서비스 시작",
   "advanced.daemonStarting": "시작하는 중…",
@@ -226,7 +225,6 @@ export const ko: Record<Word, string> = {
   "computers.unknown": "아직 보고 없음",
 
   "profile.title": "프로필",
-  "profile.notSignedIn": "로그인하지 않았습니다.",
   "profile.signIn": "로그인",
   "profile.name": "이름",
   "profile.nameUnreadable": "이름을 읽지 못했습니다.",
@@ -234,7 +232,6 @@ export const ko: Record<Word, string> = {
   "profile.save": "저장",
   "profile.cancel": "취소",
   "profile.organizations": "조직",
-  "profile.none": "없음",
   "profile.signOut": "로그아웃",
   "profile.renameFailed": "이름을 변경하지 못했습니다: {reason}",
 
@@ -261,7 +258,6 @@ export const ko: Record<Word, string> = {
   "join.join": "참여",
 
   "membership.title": "내 멤버십",
-  "membership.organization": "조직",
   "membership.role": "역할",
   "membership.joined": "이 PC가 참여한 날",
   "membership.owner": "소유자",

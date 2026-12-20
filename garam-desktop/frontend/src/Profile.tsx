@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import type { Person } from "./account";
 import { useT } from "./i18n";
+import { RowsLoading } from "./Loading";
 import { message } from "./message";
 
 // Who is signed in, and the way out of it or in.
@@ -43,7 +44,19 @@ export function Profile({
       },
     );
   };
-  if (signedIn === undefined) return null;
+  if (signedIn === undefined) {
+    return (
+      <section
+        aria-label={t("profile.title")}
+        className="flex flex-col items-start gap-4 pt-2"
+      >
+        <h1 className="text-2xl font-bold tracking-tight">
+          {t("profile.title")}
+        </h1>
+        <RowsLoading rows={2} avatar={false} />
+      </section>
+    );
+  }
   if (!signedIn) {
     return (
       <section
@@ -53,9 +66,6 @@ export function Profile({
         <h1 className="text-2xl font-bold tracking-tight">
           {t("profile.title")}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {t("profile.notSignedIn")}
-        </p>
         <Button onClick={signIn}>{t("profile.signIn")}</Button>
       </section>
     );
@@ -130,15 +140,14 @@ export function Profile({
             </dd>
           )}
         </div>
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-xs text-muted-foreground">
-            {t("profile.organizations")}
-          </dt>
-          <dd>
-            {person?.orgs?.map((org) => org.name).join(", ") ||
-              t("profile.none")}
-          </dd>
-        </div>
+        {person?.orgs?.length ? (
+          <div className="flex flex-col gap-0.5">
+            <dt className="text-xs text-muted-foreground">
+              {t("profile.organizations")}
+            </dt>
+            <dd>{person.orgs.map((org) => org.name).join(", ")}</dd>
+          </div>
+        ) : null}
       </dl>
       <Button variant="outline" onClick={signOut}>
         {t("profile.signOut")}

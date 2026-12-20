@@ -5,6 +5,7 @@ import type { Participant, Sent } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { InColumn } from "./ListColumn";
 import { useFormat, useT } from "./i18n";
+import { RowsLoading } from "./Loading";
 
 // How long ago a message is written as a time, a weekday or a date: the
 // time within the day, the weekday within the week.
@@ -36,7 +37,9 @@ export function ChatList({
   finding,
   query,
   setQuery,
+  stopFinding,
   choose,
+  reading,
 }: {
   // Those with a chat, in the order shown.
   chats: Participant[];
@@ -52,7 +55,11 @@ export function ChatList({
   finding: boolean;
   query: string;
   setQuery: (query: string) => void;
+  // Puts the finding away, as Escape in its box does.
+  stopFinding: () => void;
   choose: (one: Participant) => void;
+  // Whether the chats are still being read.
+  reading: boolean;
 }) {
   const t = useT();
   const format = useFormat();
@@ -61,6 +68,8 @@ export function ChatList({
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
+  // With no chat yet, the fold under the menu stays closed.
+  if (!reading && !finding && chats.length === 0) return null;
   return (
     <InColumn>
       <nav aria-label={t("chat.list")} className="flex flex-col gap-0.5">
@@ -78,6 +87,18 @@ export function ChatList({
                 className="pl-8"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  // An Escape that cancels an input method's
+                  // composition is the input method's.
+                  if (
+                    event.key !== "Escape" ||
+                    event.nativeEvent.isComposing ||
+                    event.keyCode === 229
+                  ) {
+                    return;
+                  }
+                  stopFinding();
+                }}
               />
             </div>
             {found.length === 0 && (
@@ -104,6 +125,7 @@ export function ChatList({
             </ul>
           </div>
         )}
+        {reading && <RowsLoading />}
         <ul aria-label={t("chat.chats")} className="flex flex-col gap-0.5">
           {chats.map((one) => {
             const latest = last.get(one.id);

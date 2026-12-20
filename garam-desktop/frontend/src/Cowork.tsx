@@ -51,7 +51,6 @@ export function Cowork({
   core,
   space,
   title,
-  subtitle,
   canvasImages,
   opening,
 }: {
@@ -60,7 +59,6 @@ export function Cowork({
   space: string;
   // The space's name.
   title: string;
-  subtitle?: string;
   // The images of a canvas node, which the hub keeps for a canvas that
   // was a document of this PC (ADR-0300); absent where none is kept.
   canvasImages?: (id: string) => CanvasImages;
@@ -277,7 +275,6 @@ export function Cowork({
               tree.data && (
                 <DrawerScreen
                   title={drawerNode?.name ?? title}
-                  subtitle={subtitle}
                   path={place.path}
                   drawer={drawerNode?.drawer}
                   agenda={
@@ -372,6 +369,8 @@ function Breadcrumb({
         ? [{ label: t("cowork.memory"), to: place }]
         : []),
   ];
+  // At the top the page's own title already says where it is.
+  if (crumbs.length === 1) return null;
   return (
     <nav
       aria-label={t("cowork.where")}

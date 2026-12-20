@@ -13,13 +13,11 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.orgNone": "이 PC에는 아직 {organization}의 봇이 없습니다.",
   "chat.newBot": "새 봇",
   "chat.noneTitle": "아직 대화할 봇이 없습니다",
-  "chat.noneDetail": "봇을 만들면 여기서 대화가 열립니다.",
   "chat.noClaude": "이 PC가 Claude에 로그인해야 {name} 봇이 답할 수 있습니다.",
   "chat.noSandbox":
     "{name} 봇은 작업 공간이 없습니다. 이 PC의 샌드박스가 막혀 있습니다. 고급에서 이유를 확인하세요.",
   "chat.tryAgain": "다시 시도",
-  "chat.missing":
-    "{name} 봇이 더 이상 없습니다. 목록에서 다른 봇을 선택하세요.",
+  "chat.missing": "{name} 봇이 더 이상 없습니다.",
   "chat.whereFailed": "봇이 실행되는 위치를 읽지 못했습니다: {reason}",
   "chat.enginesFailed": "사용할 수 있는 엔진을 읽지 못했습니다: {reason}",
   "chat.workingFailed": "작업 중인 봇을 읽지 못했습니다: {reason}",

@@ -9,6 +9,7 @@ import { useCallback, useState } from "react";
 import { Dot } from "./Dot";
 import { EventKind, type HubCore } from "./hub";
 import { useFormat, useT } from "./i18n";
+import { RowsLoading } from "./Loading";
 import type { Bot, FinishedTask, WorkItem } from "./place";
 import { clock, stateOf } from "./state";
 import { TaskSummary } from "./TaskSummary";
@@ -115,74 +116,89 @@ export function BotWork({
           {t("work.readFailed", { reason: failure })}
         </p>
       )}
-      <section
-        aria-label={t("work.inProgress")}
-        className="flex flex-col gap-0.5"
-      >
-        <h3 className="px-4 pb-1 text-[13px] font-semibold text-muted-foreground">
-          {t("work.inProgress")}
-        </h3>
-        {current ? (
-          <>
-            <div className="group mx-2 flex items-center gap-1 rounded-lg hover:bg-muted/50">
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-                className="flex min-w-0 flex-1 items-center gap-2.5 p-2 text-left text-sm"
-              >
-                <Dot kind={state.kind} />
-                <span className="min-w-0 flex-1 truncate">
-                  {current.summary}
-                </span>
-                {open ? (
-                  <ChevronDownIcon
-                    aria-hidden
-                    className="size-3.5 shrink-0 text-muted-foreground"
-                  />
-                ) : (
-                  <ChevronRightIcon
-                    aria-hidden
-                    className="size-3.5 shrink-0 text-muted-foreground"
-                  />
-                )}
-              </button>
-              <QuoteButton words={current.summary} quote={quote} />
-            </div>
-            {open && steps.length > 0 && (
-              <ol
-                aria-label={t("work.steps", { count: steps.length })}
-                className="flex flex-col gap-2 py-1 pr-4 pl-9"
-              >
-                {steps.map((event) => (
-                  <li
-                    key={event.id}
-                    className="flex items-start gap-2 text-[13px]"
-                  >
-                    <CheckIcon
+      {!failure && (waiting === undefined || automations === undefined) && (
+        <div className="px-2">
+          <RowsLoading avatar={false} />
+        </div>
+      )}
+      {waiting !== undefined &&
+        automations !== undefined &&
+        !current &&
+        running.length === 0 &&
+        next.length === 0 &&
+        done.length === 0 && (
+          <p className="px-4 text-sm text-muted-foreground">{t("work.none")}</p>
+        )}
+      {(current || running.length > 0) && (
+        <section
+          aria-label={t("work.inProgress")}
+          className="flex flex-col gap-0.5"
+        >
+          <h3 className="px-4 pb-1 text-[13px] font-semibold text-muted-foreground">
+            {t("work.inProgress")}
+          </h3>
+          {current ? (
+            <>
+              <div className="group mx-2 flex items-center gap-1 rounded-lg hover:bg-muted/50">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setOpen(!open)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 p-2 text-left text-sm"
+                >
+                  <Dot kind={state.kind} />
+                  <span className="min-w-0 flex-1 truncate">
+                    {current.summary}
+                  </span>
+                  {open ? (
+                    <ChevronDownIcon
                       aria-hidden
-                      className="mt-0.5 size-3.5 shrink-0 text-ok"
+                      className="size-3.5 shrink-0 text-muted-foreground"
                     />
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                      {event.kind === EventKind.EventToolUse
-                        ? t("work.stepTool", { tool: event.tool ?? "" })
-                        : event.kind === EventKind.EventWorkerStart
-                          ? t("work.stepStart")
-                          : t("work.stepAnswer", {
-                              name: event.sender,
-                              body: event.body ?? "",
-                            })}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </>
-        ) : null}
-        {running.map((item) => (
-          <ItemRow key={item.id} item={item} quote={quote} />
-        ))}
-      </section>
+                  ) : (
+                    <ChevronRightIcon
+                      aria-hidden
+                      className="size-3.5 shrink-0 text-muted-foreground"
+                    />
+                  )}
+                </button>
+                <QuoteButton words={current.summary} quote={quote} />
+              </div>
+              {open && steps.length > 0 && (
+                <ol
+                  aria-label={t("work.steps", { count: steps.length })}
+                  className="flex flex-col gap-2 py-1 pr-4 pl-9"
+                >
+                  {steps.map((event) => (
+                    <li
+                      key={event.id}
+                      className="flex items-start gap-2 text-[13px]"
+                    >
+                      <CheckIcon
+                        aria-hidden
+                        className="mt-0.5 size-3.5 shrink-0 text-ok"
+                      />
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                        {event.kind === EventKind.EventToolUse
+                          ? t("work.stepTool", { tool: event.tool ?? "" })
+                          : event.kind === EventKind.EventWorkerStart
+                            ? t("work.stepStart")
+                            : t("work.stepAnswer", {
+                                name: event.sender,
+                                body: event.body ?? "",
+                              })}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
+          ) : null}
+          {running.map((item) => (
+            <ItemRow key={item.id} item={item} quote={quote} />
+          ))}
+        </section>
+      )}
       {next.length > 0 && (
         <section
           aria-label={t("work.upNext")}

@@ -12,6 +12,7 @@ import { useFormat, useT } from "./i18n";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
 import { type HubCore, OWNER, type Participant, type Sent } from "./hub";
+import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import {
   type Core,
@@ -289,6 +290,13 @@ export function Chat({
         />
       );
     }
+    if (!bots && !failure) {
+      return (
+        <div className="mx-auto w-full max-w-3xl px-7 py-7">
+          <MessagesLoading />
+        </div>
+      );
+    }
     if (bots?.length === 0 && scope) {
       return (
         <p className="p-7 text-sm text-muted-foreground">
@@ -298,15 +306,8 @@ export function Chat({
     }
     if (bots?.length === 0) {
       return (
-        <div className="flex flex-col items-start gap-3 p-7">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-bold tracking-tight">
-              {t("chat.noneTitle")}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {t("chat.noneDetail")}
-            </p>
-          </div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-7 text-center">
+          <h1 className="text-lg font-semibold">{t("chat.noneTitle")}</h1>
           <Button onClick={newBot}>{t("chat.newBot")}</Button>
         </div>
       );
@@ -325,7 +326,12 @@ export function Chat({
         finding={finding}
         query={query}
         setQuery={setQuery}
+        stopFinding={() => {
+          setFinding(false);
+          setQuery("");
+        }}
         choose={choose}
+        reading={!failure && (!bots || !chatsRead.data)}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {missing && (

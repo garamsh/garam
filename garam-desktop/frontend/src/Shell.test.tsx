@@ -619,3 +619,27 @@ test("Ctrl+K runs nothing on a key that ends an input method's word", async () =
   fireEvent.keyDown(box, { key: "Enter" });
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+test("fades a screen in as it changes, and not again for the same one", async () => {
+  const animate = vi.fn();
+  HTMLElement.prototype.animate = animate;
+  try {
+    await show();
+    const played = animate.mock.calls.length;
+    expect(played).toBeGreaterThan(0);
+
+    toMenu("Cowork");
+    expect(animate).toHaveBeenCalledTimes(played + 1);
+    expect(animate.mock.lastCall?.[0]).toEqual([
+      { opacity: 0 },
+      { opacity: 1 },
+    ]);
+    // Folding the shown menu's list keeps the screen, so nothing plays.
+    fireEvent.click(row("Cowork"));
+    expect(row("Cowork").getAttribute("aria-expanded")).toBe("false");
+    expect(animate).toHaveBeenCalledTimes(played + 1);
+  } finally {
+    // @ts-expect-error jsdom has no animate of its own
+    delete HTMLElement.prototype.animate;
+  }
+});

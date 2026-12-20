@@ -25,7 +25,6 @@ const admin = (core: ReturnType<typeof stubCore>, section: AdminSection) => (
     role="admin"
     section={section}
     show={() => {}}
-    products={() => {}}
     changed={() => {}}
   />
 );
@@ -238,7 +237,6 @@ test("the overview says what waits and what happened last, from one read of the 
       role="admin"
       section="overview"
       show={show}
-      products={() => {}}
       changed={() => {}}
     />,
   );

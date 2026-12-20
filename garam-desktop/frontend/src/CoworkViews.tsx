@@ -22,11 +22,9 @@ import {
   DrawerView,
   type Field,
   FieldKind,
-  MAX_DEPTH,
   NodeType,
   type Person,
   TodoStatus,
-  depthOf,
 } from "./cowork";
 import { useFormat, useT } from "./i18n";
 import type { Word } from "./messages.en";
@@ -108,7 +106,6 @@ export interface Agenda {
 // shows the person's schedule and to-dos above.
 export function DrawerScreen({
   title,
-  subtitle,
   path,
   drawer,
   agenda,
@@ -121,8 +118,6 @@ export function DrawerScreen({
   add,
 }: {
   title: string;
-  // Under the home's title.
-  subtitle?: string;
   // The drawer's path, empty at the top.
   path: string;
   // What the drawer says of what it holds; absent at the top.
@@ -145,25 +140,9 @@ export function DrawerScreen({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="truncate text-3xl font-bold tracking-tight">
-            {title}
-          </h1>
-          {home ? (
-            subtitle && (
-              <p className="text-sm text-muted-foreground">{subtitle}</p>
-            )
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {t("cowork.items", { count: children.length })} ·{" "}
-              {t("cowork.newItemsAre")}{" "}
-              <strong className="font-semibold text-foreground">
-                {t(typeWord(defaultType))}
-              </strong>{" "}
-              · {t("cowork.depth", { depth: depthOf(path), max: MAX_DEPTH })}
-            </p>
-          )}
-        </div>
+        <h1 className="min-w-0 truncate text-3xl font-bold tracking-tight">
+          {title}
+        </h1>
         <ViewSwitch view={view} choose={choose} />
       </div>
       {home && agenda && (
@@ -233,39 +212,45 @@ function AgendaCards({
     none: Word,
     when: (n: CoworkNode) => string,
     aside: (n: CoworkNode) => string,
-  ) => (
-    <section className="flex flex-col gap-2 rounded-xl border p-4">
-      <h2 className="flex items-center gap-2 text-sm font-semibold">
-        <Icon aria-hidden className="size-4" />
-        {t(title)}
-      </h2>
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t(none)}</p>
-      ) : (
-        <ul className="flex flex-col gap-1">
-          {rows.slice(0, 3).map((n) => (
-            <li key={n.id}>
-              <button
-                type="button"
-                onClick={() => open(n)}
-                className="flex w-full items-baseline gap-3 text-left text-sm hover:underline"
-              >
-                <span className="w-28 shrink-0 text-muted-foreground">
-                  {when(n)}
-                </span>
-                <span className="min-w-0 flex-1 truncate font-semibold">
-                  {n.name}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {aside(n)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+  ) => {
+    // A card whose rows have no time keeps no column for one.
+    const timed = rows.some((n) => when(n) !== "");
+    return (
+      <section className="flex flex-col gap-2 rounded-xl border p-4">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <Icon aria-hidden className="size-4" />
+          {t(title)}
+        </h2>
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t(none)}</p>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {rows.slice(0, 3).map((n) => (
+              <li key={n.id}>
+                <button
+                  type="button"
+                  onClick={() => open(n)}
+                  className="flex w-full items-baseline gap-3 text-left text-sm hover:underline"
+                >
+                  {timed && (
+                    <span className="w-28 shrink-0 text-muted-foreground">
+                      {when(n)}
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1 truncate font-semibold">
+                    {n.name}
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {aside(n)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    );
+  };
   return (
     <div className="grid grid-cols-2 gap-3">
       {card(

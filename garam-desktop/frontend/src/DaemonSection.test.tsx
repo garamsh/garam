@@ -76,6 +76,22 @@ it("does not print an empty reason for a provider that gave none", async () => {
   expect(await screen.findByText("container: not ready")).toBeDefined();
 });
 
+it("says nothing of providers where the service links none", async () => {
+  const status = answer({
+    status: {
+      version: "0.1.0",
+      kind: "pc",
+      providers: [],
+      developerModeKnown: true,
+      developerMode: false,
+    },
+  });
+  render(<DaemonSection core={core(async () => status)} />);
+
+  const version = await screen.findByText("Version 0.1.0");
+  expect(version.parentElement?.children).toHaveLength(1);
+});
+
 it("shows starting, not down, while a started daemon opens its socket", async () => {
   const down = answer({ state: ListingState.ListingDown, detail: "x" });
   const c = core(async () => down);

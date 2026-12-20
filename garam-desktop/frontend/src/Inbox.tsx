@@ -28,6 +28,7 @@ import {
   StandingBadge,
 } from "./InboxThread";
 import { InColumn } from "./ListColumn";
+import { RowsLoading } from "./Loading";
 import { Markdown } from "./Markdown";
 import { message } from "./message";
 import { nameOf } from "./names";
@@ -300,6 +301,11 @@ export function Inbox({
           </div>
           {shown === "messages" ? (
             <ul aria-label={t("inbox.messages")} className="flex flex-col">
+              {!mails && !failure && (
+                <li className="px-2">
+                  <RowsLoading />
+                </li>
+              )}
               {mails && threads.length === 0 && (
                 <li className="px-4 py-2 text-sm text-muted-foreground">
                   {t("inbox.noMessages")}
@@ -343,6 +349,18 @@ export function Inbox({
             </ul>
           ) : (
             <ul aria-label={t("inbox.notifications")} className="flex flex-col">
+              {!readFailure &&
+                !(
+                  asks.data &&
+                  grants.data &&
+                  held.data &&
+                  chats.data &&
+                  orgMails.data
+                ) && (
+                  <li className="px-2">
+                    <RowsLoading />
+                  </li>
+                )}
               {asks.data &&
                 grants.data &&
                 held.data &&
@@ -491,6 +509,21 @@ export function Inbox({
         tabIndex={-1}
         aria-label={t("inbox.opened")}
         className="flex min-h-0 flex-1 flex-col outline-none"
+        // Escape puts a new message away, as a dialog's would; not one
+        // that cancels an input method's composition, nor one a popup
+        // inside already took.
+        onKeyDown={(event) => {
+          if (
+            event.key !== "Escape" ||
+            !composing ||
+            event.defaultPrevented ||
+            event.nativeEvent.isComposing ||
+            event.keyCode === 229
+          ) {
+            return;
+          }
+          setComposing(false);
+        }}
       >
         {markFailure && (
           <p role="alert" className="px-7 pt-3 text-xs text-danger">

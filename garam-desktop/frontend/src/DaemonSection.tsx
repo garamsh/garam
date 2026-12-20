@@ -114,9 +114,7 @@ function Answer({ status }: { status: DaemonStatus }) {
           <p role="status">
             {t("advanced.daemonVersion", { version: status.status.version })}
           </p>
-          {providers.length === 0 ? (
-            <p className="text-muted-foreground">{t("advanced.noProviders")}</p>
-          ) : (
+          {providers.length > 0 && (
             <ul>
               {providers.map((one) => (
                 <li key={one.name}>

@@ -20,6 +20,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.checking": "확인하는 중…",
   "shell.tryAgain": "다시 시도",
   "shell.checkingBots": "이 PC의 봇을 확인하는 중입니다",
+  "shell.reading": "읽는 중",
   "shell.emptyDetail": "여기서 만들면 이 PC에서 실행됩니다.",
 
   "toast.undo": "되돌리기",
@@ -63,7 +64,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "conversation.doing": "하는 일",
   "conversation.sendFailed": "보내지 못했습니다: {reason}",
   "conversation.readFailed": "대화를 읽지 못했습니다: {reason}",
-  "conversation.empty": "아직 나눈 말이 없습니다. 아래에 {name}에게 써 보세요.",
+  "conversation.empty": "아직 나눈 말이 없습니다.",
   "conversation.waiting": "{name}의 답을 기다리는 중…",
   "conversation.attach": "파일 붙이기",
   "conversation.files": "보낼 파일",

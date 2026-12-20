@@ -45,6 +45,9 @@ type report struct {
 	// Routes is REP-15's: every route of the cluster, absent where the pass could not list them and
 	// empty where the cluster has none. The degraded form keeps it.
 	Routes []connection.Route `json:"routes,omitzero"`
+	// Capabilities is REP-16's: the capabilities the cluster's RuntimeClass announces, absent where the
+	// pass could not read them and empty where it announces none. The degraded form keeps it.
+	Capabilities []string `json:"capabilities,omitzero"`
 }
 
 // Usage hands the reports the egress gateway's events the connector took (REP-14).
@@ -268,6 +271,7 @@ func (s *service) reportOf(status Status) report {
 	}
 	out.Connector.TrustPolicyAccess, out.Connector.TrustPolicy = status.TrustPolicyAccess, status.TrustPolicy
 	out.Routes = status.Routes
+	out.Capabilities = status.Capabilities
 	if status.DefinitionsRelease != "" {
 		out.Connector.Definitions = &reportDefinitions{Release: status.DefinitionsRelease}
 	}

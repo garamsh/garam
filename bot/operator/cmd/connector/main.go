@@ -366,6 +366,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		Namespaces:        env.namespaces,
 		ReportOnly:        o.reportOnly,
 		TrustPolicyAccess: o.trustPolicy,
+		RuntimeClass:      o.workspaces.announcedRuntimeClass(),
 		Version:           version,
 		Objects:           env.objects,
 		Usage:             reported,

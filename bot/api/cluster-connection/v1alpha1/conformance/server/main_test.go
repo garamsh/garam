@@ -90,6 +90,8 @@ var tests = []suite.Test{
 	{Name: "server/reports/ignores-usage-of-foreign-declaration", Run: ignoresUsageOfForeignDeclaration},
 	{Name: "server/reports/keeps-routes", Run: keepsRoutes},
 	{Name: "server/reports/refuses-malformed-routes", Run: refusesMalformedRoutes},
+	{Name: "server/reports/keeps-capabilities", Run: keepsCapabilities},
+	{Name: "server/reports/refuses-malformed-capabilities", Run: refusesMalformedCapabilities},
 	{Name: "server/declarations/carries-organizations-trust-policy", Run: carriesOrganizationsTrustPolicy},
 	{Name: "server/declarations/carries-writing-requests-traceparent", Run: carriesWritingRequestsTraceparent},
 	{Name: "server/connection-tokens/issues-for-allowed-bot", Run: issuesForAllowedBot},

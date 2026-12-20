@@ -2642,3 +2642,8 @@ ADRs:
   — the provider and the operator take the `sandbox.garam.sh` group,
   annotations and the `{sandbox-route:<name>}` placeholder, and the chart
   names no executor in its defaults; accepted (#3174)
+- [0356](./adr/0356-a-cluster-announces-its-sandbox-capabilities-on-its-runtimeclass-and-the-connector-reports-them-so-garam-enables-only-the-capabilities-and-versions-it-knows.md)
+  — a cluster announces its sandbox capabilities on its RuntimeClass
+  (`sandbox.garam.sh/capabilities`); the connector reports them
+  (REP-16, release 0.16.0), and garam enables only the names and versions
+  it knows; accepted (#3174)

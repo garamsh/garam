@@ -236,6 +236,45 @@ func TestChart_GrantsTheConnectorTheStorageClassesReadAloneWhereGrowDiskIsOn(t *
 	}
 }
 
+// With the agent-sandbox place on the connector reads, by name, the RuntimeClass its Sandboxes run under
+// and nothing else cluster-wide, bound to its ServiceAccount alone, which it reports the annotation of
+// (cluster-connection REP-16). With the place off, or garam off, the chart renders none.
+func TestChart_GrantsTheConnectorTheRuntimeClassReadAloneWhereTheAgentSandboxPlaceIsOn(t *testing.T) {
+	withClass := func(class string) []string {
+		return append(slices.Clone(sandboxWorkspaceValues), "--set=workspaces.agentSandbox.runtimeClass="+class)
+	}
+	objects := render(t, withClass("sandbox-class")...)
+	name := releaseName + "-connector-runtime-class"
+	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
+	want := []rbacv1.PolicyRule{{
+		APIGroups: []string{"node.k8s.io"}, Resources: []string{"runtimeclasses"},
+		ResourceNames: []string{"sandbox-class"}, Verbs: []string{verbGet},
+	}}
+	if !reflect.DeepEqual(role.Rules, want) {
+		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
+	}
+	binding := named[rbacv1.ClusterRoleBinding](t, objects, "ClusterRoleBinding", "", name)
+	if binding.RoleRef.Name != name || len(binding.Subjects) != 1 ||
+		binding.Subjects[0].Name != releaseName+"-connector" || binding.Subjects[0].Namespace != releaseNamespace {
+		t.Errorf("the ClusterRoleBinding binds %s to %+v, want %s to the connector's ServiceAccount alone",
+			binding.RoleRef.Name, binding.Subjects, name)
+	}
+	renamed := render(t, withClass("other")...)
+	if got := named[rbacv1.ClusterRole](t, renamed, "ClusterRole", "", name).Rules; len(got) != 1 ||
+		!slices.Equal(got[0].ResourceNames, []string{"other"}) {
+		t.Errorf("with runtimeClass other the ClusterRole's rules = %+v, want the one class named", got)
+	}
+	for label, args := range map[string][]string{
+		"the place off": workspaceValues, "garam off": append(slices.Clone(garamOffValues), sandboxWorkspaceValues...),
+	} {
+		for _, found := range forbidden(render(t, args...)) {
+			if slices.Contains(runtimeClassRead, found) {
+				t.Errorf("with %s the chart renders %s", label, found)
+			}
+		}
+	}
+}
+
 func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAlone(t *testing.T) {
 	if args := workspaceArgs(t, render(t, workspaceValues...)); slices.ContainsFunc(args, func(arg string) bool {
 		return strings.HasPrefix(arg, "--agent-sandbox-")

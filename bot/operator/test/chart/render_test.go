@@ -183,10 +183,19 @@ var definitionsRead = []string{
 	"ClusterRoleBinding " + releaseName + "-connector-definitions",
 }
 
-// beyondDefinitionsRead names what forbidden names in objects other than definitionsRead.
+// runtimeClassRead is the connector's read of the RuntimeClass its agent-sandbox workspaces run on, its
+// ClusterRole and its binding, which a render with garam on and the agent-sandbox place on holds
+// (operator ADR 0121's reading, cluster-connection REP-16).
+var runtimeClassRead = []string{
+	"ClusterRole " + releaseName + "-connector-runtime-class",
+	"ClusterRoleBinding " + releaseName + "-connector-runtime-class",
+}
+
+// beyondDefinitionsRead names what forbidden names in objects other than definitionsRead and
+// runtimeClassRead.
 func beyondDefinitionsRead(objects []unstructured.Unstructured) []string {
 	return slices.DeleteFunc(forbidden(objects), func(found string) bool {
-		return slices.Contains(definitionsRead, found)
+		return slices.Contains(definitionsRead, found) || slices.Contains(runtimeClassRead, found)
 	})
 }
 
@@ -241,7 +250,7 @@ metadata: {name: allowed}
 	}
 }
 
-func TestBeyondDefinitionsRead_LeavesOutTheDefinitionsReadAlone(t *testing.T) {
+func TestBeyondDefinitionsRead_LeavesOutTheDefinitionsReadAndTheRuntimeClassReadAlone(t *testing.T) {
 	objects, err := decode([]byte(`
 kind: ClusterRole
 metadata: {name: garam-connector-definitions}
@@ -254,6 +263,12 @@ metadata: {name: other-connector-definitions}
 ---
 kind: ClusterRoleBinding
 metadata: {name: garam-connector-routes}
+---
+kind: ClusterRole
+metadata: {name: garam-connector-runtime-class}
+---
+kind: ClusterRoleBinding
+metadata: {name: garam-connector-runtime-class}
 `))
 	if err != nil {
 		t.Fatal(err)

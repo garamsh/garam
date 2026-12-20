@@ -113,6 +113,8 @@ The suites are built under `conformance/` beside this file, as Go tests behind t
 | `server/reports/ignores-usage-of-foreign-declaration` | REP-14, REP-8 |
 | `server/reports/keeps-routes` | REP-15, REP-1 |
 | `server/reports/refuses-malformed-routes` | REP-15 |
+| `server/reports/keeps-capabilities` | REP-16, REP-1 |
+| `server/reports/refuses-malformed-capabilities` | REP-16 |
 | `server/reports/refuses-secret-kind` | REP-7 |
 | `server/reports/refuses-undeclared-kind` | REP-7 |
 | `server/reports/accepts-refused-outcome` | DECL-12 |

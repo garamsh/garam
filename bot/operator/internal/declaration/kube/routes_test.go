@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	nodev1 "k8s.io/api/node/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/rest"
@@ -110,4 +111,40 @@ func TestRoutes_ReadsEachRouteByNameAndNeverWhereItsKeyIsKept(t *testing.T) {
 
 	_, err = getter.Routes(ctx)
 	assert.ErrorIs(t, err, egressroute.ErrUnreadable, "without list, the routes are not known")
+}
+
+// The connector reads the capabilities its RuntimeClass announces in the annotation
+// sandbox.garam.sh/capabilities and reports the valid entries as announced (cluster-connection REP-16);
+// it holds the right on that class alone, so another class is unreadable.
+func TestCapabilities_ReadsTheValidEntriesTheRuntimeClassAnnouncesWhereItsRightNamesTheClass(t *testing.T) {
+	ctx := context.Background()
+	for name, announced := range map[string]string{
+		"capabilities-announced": "node-api/v1, Bad/v1, grow-disk/v1,grow-disk/v2,node-api/v1,future-thing/v9,no-version",
+		"capabilities-none":      "",
+	} {
+		class := &nodev1.RuntimeClass{Handler: "runc"}
+		class.SetName(name)
+		class.SetAnnotations(map[string]string{connection.AnnotationCapabilities: announced})
+		require.NoError(t, k8sClient.Create(ctx, class))
+		t.Cleanup(func() { _ = k8sClient.Delete(context.Background(), class) })
+	}
+	reader := objectsAs(t, "capabilities-read", []rbacv1.PolicyRule{{APIGroups: []string{"node.k8s.io"},
+		Resources: []string{"runtimeclasses"}, ResourceNames: []string{"capabilities-announced", "capabilities-none"},
+		Verbs: []string{verbGet}}})
+
+	var got []string
+	require.Eventually(t, func() bool {
+		var err error
+		got, err = reader.Capabilities(ctx, "capabilities-announced")
+		return err == nil
+	}, eventually, tick, "the binding reaches the authorizer")
+	assert.Equal(t, []string{"node-api/v1", "grow-disk/v1", "grow-disk/v2", "future-thing/v9"}, got,
+		"the valid entries once, as announced, a name garam does not know among them")
+
+	none, err := reader.Capabilities(ctx, "capabilities-none")
+	require.NoError(t, err)
+	assert.Equal(t, []string{}, none, "a class announcing none answers none, not an error")
+
+	_, err = reader.Capabilities(ctx, "another-class")
+	assert.Error(t, err, "a class the right does not name cannot be read")
 }

@@ -303,6 +303,9 @@ type memObjects struct {
 	// routes are the cluster's routes Routes answers, and routesErr its error.
 	routes    []connection.Route
 	routesErr error
+	// capabilities are what Capabilities answers for the class asked, and capabilitiesErr its error.
+	capabilities    []string
+	capabilitiesErr error
 	// trustPolicy is the cluster's TrustPolicy, nil where it holds none, and trustPolicyWrites the specs
 	// WriteTrustPolicy was given, in order.
 	trustPolicy       *connection.TrustPolicySpec
@@ -362,6 +365,24 @@ func (m *memObjects) Routes(context.Context) ([]connection.Route, error) {
 func (m *memObjects) setRoutes(routes []connection.Route, err error) {
 	m.mu.Lock()
 	m.routes, m.routesErr = routes, err
+	m.mu.Unlock()
+	m.signal()
+}
+
+func (m *memObjects) Capabilities(context.Context, string) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.capabilitiesErr != nil {
+		return nil, m.capabilitiesErr
+	}
+	return slices.Clone(m.capabilities), nil
+}
+
+// setCapabilities has the RuntimeClass announce capabilities, or answer err when it is read, from
+// now on, and signals Changed so a pass reads them.
+func (m *memObjects) setCapabilities(capabilities []string, err error) {
+	m.mu.Lock()
+	m.capabilities, m.capabilitiesErr = capabilities, err
 	m.mu.Unlock()
 	m.signal()
 }

@@ -1,7 +1,4 @@
 import { cn } from "@garam/design/lib/utils";
-import { Separator } from "@garam/design/ui/separator";
-import { MonitorIcon, UserIcon } from "lucide-react";
-import { Fragment } from "react";
 
 import { Advanced } from "./Advanced";
 import type { Person } from "./account";
@@ -16,47 +13,26 @@ import type { Word } from "./messages.en";
 import { Notifications } from "./Notifications";
 import type { Overview } from "./organization";
 import { HubSettings } from "./HubSettings";
-import { type Org, OrgBadge } from "./OrgBadge";
+import type { Org } from "./OrgBadge";
 import type { Core } from "./place";
 import { Profile } from "./Profile";
 import { Secrets } from "./Secrets";
 import { WorkspaceDefault } from "./WorkspaceDefault";
 
-// Every section of Settings, in its words.
+// Every section of Settings, in its words and in its order.
 const SECTIONS = {
   profile: "settings.profile",
   ai: "settings.ai",
   notifications: "settings.notifications",
   look: "settings.look",
-  join: "settings.join",
   connectors: "settings.connectors",
-  secrets: "settings.secrets",
-  automations: "settings.automations",
-  workspaces: "settings.workspaces",
-  limits: "settings.limits",
   advanced: "settings.advanced",
 } as const satisfies Record<string, Word>;
 
-export type SettingsSection = keyof typeof SECTIONS;
+// A section, or "join": Advanced, opened on joining an organization.
+export type SettingsSection = keyof typeof SECTIONS | "join";
 
-const OF_THE_PERSON: SettingsSection[] = [
-  "profile",
-  "ai",
-  "notifications",
-  "look",
-];
-const OF_NO_ORG: SettingsSection[] = ["join"];
-const OF_THIS_PC: SettingsSection[] = [
-  "connectors",
-  "secrets",
-  "automations",
-  "workspaces",
-  "limits",
-  "advanced",
-];
-
-// Settings: its sections at the left, the current organization's apart
-// from this PC's, and the chosen one beside them.
+// Settings: its sections at the left and the chosen one beside them.
 export function Settings({
   core,
   section: asked,
@@ -83,91 +59,56 @@ export function Settings({
   changed: () => void;
 }) {
   const t = useT();
-  // The organization's own screens are the shell's People and Admin
-  // (ADR-0269); Settings holds the person's, this PC's, and joining,
-  // which is listed where the person has no organization or asked for it.
-  const ofTheOrg = !org || asked === "join" ? OF_NO_ORG : [];
-  const listed = [...OF_THE_PERSON, ...ofTheOrg, ...OF_THIS_PC];
-  const section = listed.includes(asked) ? asked : OF_THE_PERSON[0];
-  const thisPc = {
-    label: t("settings.thisPc"),
-    mark: <PcMark />,
-    sections: OF_THIS_PC,
-  };
-  const me = {
-    label: t("settings.me"),
-    mark: <PersonMark name={account.person?.name} />,
-    sections: OF_THE_PERSON,
-  };
-  const groups = [
-    me,
-    {
-      label: t("settings.organization"),
-      mark: <OrgBadge />,
-      sections: ofTheOrg,
-    },
-    thisPc,
-  ].filter((group) => group.sections.length > 0);
-  const location = groups.find((one) => one.sections.includes(section))?.label;
-
+  const section = asked === "join" ? "advanced" : asked;
   return (
-    <>
-      <p className="self-end text-xs text-muted-foreground">{location}</p>
-      <div className="flex items-start gap-6">
-        <nav
-          aria-label={t("settings.nav")}
-          className="flex w-48 shrink-0 flex-col"
-        >
-          {groups.map((group, at) => (
-            <Fragment key={group.label}>
-              {at > 0 && <Separator className="my-2" />}
-              <div
-                role="group"
-                aria-label={group.label}
-                className="flex flex-col gap-0.5"
-              >
-                <div className="px-2 py-1">{group.mark}</div>
-                {group.sections.map((one) => (
-                  <button
-                    key={one}
-                    type="button"
-                    aria-current={one === section ? "page" : undefined}
-                    onClick={() => show(one)}
-                    className={cn(
-                      "flex h-row-compact items-center rounded-md px-2 text-left text-sm hover:bg-accent",
-                      one === section && "bg-accent font-semibold",
-                    )}
-                  >
-                    {t(SECTIONS[one])}
-                  </button>
-                ))}
-              </div>
-            </Fragment>
-          ))}
-        </nav>
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <Page
-            core={core}
-            section={section}
-            overview={overview}
-            changed={changed}
-            account={account}
-          />
-        </div>
+    <div className="flex items-start gap-6">
+      <nav
+        aria-label={t("settings.nav")}
+        className="flex w-48 shrink-0 flex-col gap-0.5"
+      >
+        {(Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).map((one) => (
+          <button
+            key={one}
+            type="button"
+            aria-current={one === section ? "page" : undefined}
+            onClick={() => show(one)}
+            className={cn(
+              "flex h-row-compact items-center rounded-md px-2 text-left text-sm hover:bg-accent",
+              one === section && "bg-accent font-semibold",
+            )}
+          >
+            {t(SECTIONS[one])}
+          </button>
+        ))}
+      </nav>
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <Page
+          core={core}
+          section={section}
+          // The organization's own screens are the shell's People and
+          // Admin (ADR-0269); joining one is offered where the person
+          // has none, or asked for it.
+          joins={!org || asked === "join"}
+          overview={overview}
+          changed={changed}
+          account={account}
+        />
       </div>
-    </>
+    </div>
   );
 }
 
 function Page({
   core,
   section,
+  joins,
   overview,
   changed,
   account,
 }: {
   core: Core;
-  section: SettingsSection;
+  section: keyof typeof SECTIONS;
+  joins: boolean;
   overview?: Overview;
   changed: () => void;
   account: Parameters<typeof Settings>[0]["account"];
@@ -199,55 +140,35 @@ function Page({
       );
     case "look":
       return <Look signedIn={account.signedIn !== false} />;
-    case "join":
-      return (
-        <JoinOrg
-          core={core}
-          overview={overview}
-          changed={changed}
-          signIn={account.signIn}
-        />
-      );
     case "connectors":
-      return <Connectors core={core} />;
-    case "secrets":
-      return <Secrets core={core} />;
-    case "automations":
-      return <Automations core={core} />;
-    case "workspaces":
-      return <WorkspaceDefault core={core} />;
-    case "limits":
-      return <HubSettings core={core} />;
+      return (
+        <div className="flex flex-col gap-8 [&>*+*]:border-t [&>*+*]:pt-6">
+          <Connectors core={core} />
+          <Secrets core={core} />
+        </div>
+      );
     case "advanced":
-      return <Advanced core={core} />;
+      return (
+        <section
+          aria-label={t("settings.advanced")}
+          className="flex max-w-2xl flex-col gap-8 pt-2 [&>*+*+*]:border-t [&>*+*+*]:pt-6"
+        >
+          <h1 className="text-2xl font-bold tracking-tight">
+            {t("settings.advanced")}
+          </h1>
+          {joins && (
+            <JoinOrg
+              core={core}
+              overview={overview}
+              changed={changed}
+              signIn={account.signIn}
+            />
+          )}
+          <Automations core={core} />
+          <WorkspaceDefault core={core} />
+          <HubSettings core={core} />
+          <Advanced core={core} />
+        </section>
+      );
   }
-}
-
-// The first character the person sees in name, upper-cased.
-export function initialOf(name?: string): string | undefined {
-  return name
-    ? [...new Intl.Segmenter().segment(name.trim())][0]?.segment.toUpperCase()
-    : undefined;
-}
-
-// The mark of "Me": the first letter of the person's name, or a person's
-// outline until the core has told it.
-function PersonMark({ name }: { name?: string }) {
-  const initial = initialOf(name);
-  return (
-    <span
-      aria-hidden
-      className="flex size-6 items-center justify-center rounded-full border bg-muted text-xs font-semibold"
-    >
-      {initial || <UserIcon className="size-3.5 text-muted-foreground" />}
-    </span>
-  );
-}
-
-function PcMark() {
-  return (
-    <span aria-hidden className="flex size-6 items-center justify-center">
-      <MonitorIcon className="size-4 text-muted-foreground" />
-    </span>
-  );
 }

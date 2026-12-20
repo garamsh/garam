@@ -88,6 +88,8 @@ export function Backlinks({
   const t = useT();
   const read = useCallback(() => cowork.backlinks(id), [cowork, id]);
   const back = useRead(read);
+  // Nothing linking here is nothing to show.
+  if (!back.failure && !back.data?.length) return null;
   return (
     <section
       aria-label={t("cowork.backlinks")}
@@ -98,10 +100,6 @@ export function Backlinks({
         {back.failure ? (
           <span role="alert" className="text-xs text-danger">
             {t("cowork.readFailed", { reason: back.failure })}
-          </span>
-        ) : back.data?.length === 0 ? (
-          <span className="text-muted-foreground">
-            {t("cowork.noBacklinks")}
           </span>
         ) : (
           (back.data ?? []).map((n) => (

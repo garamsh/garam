@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { AiAccounts } from "./AiAccounts";
@@ -154,7 +154,7 @@ test("Look and language is in Korean", async () => {
   expect(screen.getByText("언어")).toBeTruthy();
 });
 
-test("the Me group of Settings is named and marked in Korean", () => {
+test("the six sections of Settings are named in Korean", () => {
   korean(
     <Settings
       core={stubCore()}
@@ -171,9 +171,10 @@ test("the Me group of Settings is named and marked in Korean", () => {
     />,
   );
 
-  const me = screen.getByRole("group", { name: "나" });
-  expect(me.textContent).toContain("새");
-  for (const name of ["프로필", "AI 계정", "알림", "화면과 언어"]) {
-    expect(screen.getAllByRole("button", { name }).length).toBeGreaterThan(0);
-  }
+  const nav = screen.getByRole("navigation", { name: "설정" });
+  expect(
+    within(nav)
+      .getAllByRole("button")
+      .map((one) => one.textContent),
+  ).toEqual(["프로필", "AI 계정", "알림", "화면과 언어", "커넥터", "고급"]);
 });

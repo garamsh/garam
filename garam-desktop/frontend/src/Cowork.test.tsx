@@ -155,6 +155,34 @@ test("+ asks the name and the type in one step, the drawer's default chosen", as
   ).toBeTruthy();
 });
 
+test("a new page opens with its body being written, where a new to-do opens to read", async () => {
+  const space = sample();
+  show(space);
+
+  // Control: the to-do made opens with no editor.
+  fireEvent.click(await screen.findByRole("button", { name: "Add to Tasks" }));
+  let dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), {
+    target: { value: "Renew passport" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Create" }));
+  await screen.findByRole("heading", { level: 1, name: "Renew passport" });
+  expect(screen.queryByRole("combobox", { name: "Body" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Add to Tasks" }));
+  dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), {
+    target: { value: "Notes" },
+  });
+  fireEvent.click(dialog.getByRole("radio", { name: /^Page/ }));
+  fireEvent.click(dialog.getByRole("button", { name: "Create" }));
+
+  await screen.findByRole("heading", { level: 1, name: "Notes" });
+  expect(await screen.findByRole("combobox", { name: "Body" })).toBeTruthy();
+  // Nothing links a page just made, and nothing says so.
+  expect(screen.queryByRole("region", { name: "Referenced in" })).toBeNull();
+});
+
 test("a drawer nested as deep as drawers go offers no new drawer", async () => {
   show(
     fakeCowork([

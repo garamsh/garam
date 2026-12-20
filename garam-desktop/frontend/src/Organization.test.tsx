@@ -11,8 +11,9 @@ import { Kind } from "./hub";
 import { JoinOrg } from "./JoinOrg";
 import type { Joined, Overview } from "./organization";
 import { OrgPeople } from "./OrgPeople";
-import { initialOf, Settings } from "./Settings";
+import { Settings } from "./Settings";
 import { stubCore } from "./stubCore";
+import { UpdatesProvider } from "./updates";
 import { organizationsOf } from "./stubOrganization";
 
 afterEach(cleanup);
@@ -59,27 +60,29 @@ function show(
     ...over,
   });
   render(
-    <Settings
-      core={core}
-      section={section}
-      show={shown}
-      org={org}
-      overview={overview}
-      changed={changed}
-      account={{
-        signedIn: true,
-        person: { name: "Sam", orgs: [] },
-        signIn: () => {},
-        signOut: () => {},
-        rename: async () => {},
-      }}
-    />,
+    <UpdatesProvider core={core}>
+      <Settings
+        core={core}
+        section={section}
+        show={shown}
+        org={org}
+        overview={overview}
+        changed={changed}
+        account={{
+          signedIn: true,
+          person: { name: "Sam", orgs: [] },
+          signIn: () => {},
+          signOut: () => {},
+          rename: async () => {},
+        }}
+      />
+    </UpdatesProvider>,
   );
   return { core, changed, shown };
 }
 
-const navItems = (group: string) =>
-  within(screen.getByRole("group", { name: group }))
+const navItems = () =>
+  within(screen.getByRole("navigation", { name: "Settings" }))
     .getAllByRole("button")
     .map((button) => button.textContent);
 
@@ -319,7 +322,7 @@ test("shows the failure of a join", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe("not a member");
 });
 
-test("opens Join / Create from the list of organizations", async () => {
+test("opens joining an organization, in Advanced, from the list of organizations", async () => {
   const { App } = await import("./App");
   render(<App core={stubCore({ ...organizationsOf([acme], "o1") })} />);
   await screen.findByRole("button", { name: "Account" });
@@ -332,11 +335,14 @@ test("opens Join / Create from the list of organizations", async () => {
   );
 
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Join / Create" }),
+    await screen.findByRole("heading", { level: 1, name: "Advanced" }),
+  ).toBeDefined();
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Join / Create" }),
   ).toBeDefined();
 });
 
-test("lists the person's sections first and opens AI accounts with the Claude login", async () => {
+test("lists six sections, the rest under Advanced, and opens AI accounts with the Claude login", async () => {
   show("ai", {
     login: async () =>
       ({
@@ -348,27 +354,16 @@ test("lists the person's sections first and opens AI accounts with the Claude lo
   expect(
     await screen.findByRole("heading", { level: 1, name: "AI accounts" }),
   ).toBeDefined();
-  expect(navItems("Me")).toEqual([
+  expect(navItems()).toEqual([
     "Profile",
     "AI accounts",
     "Notifications",
     "Look and language",
+    "Connectors",
+    "Advanced",
   ]);
   expect(
     await screen.findByText("Signed in as sam@example.com."),
   ).toBeDefined();
   expect(screen.getByRole("button", { name: "Sign in again" })).toBeDefined();
-});
-
-test("the mark of Me is the first letter of the person's name", () => {
-  show("profile");
-
-  const group = screen.getByRole("group", { name: "Me" });
-  expect(group.textContent).toContain("S");
-});
-
-test("the mark of Me keeps a whole character, not half of one", () => {
-  expect(initialOf("👩‍💻 Ada")).toBe("👩‍💻");
-  expect(initialOf("  ada")).toBe("A");
-  expect(initialOf("")).toBeUndefined();
 });

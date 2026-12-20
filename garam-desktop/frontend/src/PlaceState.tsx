@@ -32,12 +32,14 @@ interface Again {
   busy: boolean;
 }
 
-// The daemon's socket does not answer. Starting it needs no password:
-// it is the person's own service. Where an earlier install's system
-// service left its state, the core starts nothing and the person
-// chooses first whether to move that state, which asks for an
-// administrator's password, or to start without it.
-export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
+// The daemon's socket does not answer: the service the install turned
+// on is off, and the screen offers turning it back on, in plain words
+// alone. Starting it needs no password: it is the person's own
+// service. Where an earlier install's system service left its state,
+// the core starts nothing and the person chooses first whether to move
+// that state, which asks for an administrator's password, or to start
+// without it.
+export function ServiceDown({ core, retry }: Again & { core: Core }) {
   const t = useT();
   const [starting, setStarting] = useState(false);
   const [start, setStart] = useState<DaemonStart>();
@@ -89,12 +91,9 @@ export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
     );
   return (
     <Screen title={t("place.downTitle")} body={t("place.downBody")}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={ask(core.startService)} disabled={starting}>
-          {starting ? t("place.starting") : t("place.start")}
-        </Button>
-        <Disclosure label={t("place.whatHappened")}>{detail}</Disclosure>
-      </div>
+      <Button onClick={ask(core.startService)} disabled={starting}>
+        {starting ? t("place.starting") : t("place.start")}
+      </Button>
       {reason && (
         <div className="flex flex-col gap-2">
           <p role="alert" className="text-sm text-danger">

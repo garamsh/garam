@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { BOT_CHARACTERS } from "@garam/design/lib/bot-look";
 import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
@@ -31,6 +32,7 @@ stubLocalStorage();
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.restoreAllMocks();
 });
 
 const owner: Participant = {
@@ -140,15 +142,16 @@ test("opens on the chats where the daemon holds a bot the hub does not", async (
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
 });
 
-test("makes the assistant with its look and opens its chat", async () => {
+test("makes the assistant with a look drawn at random, offering no picker, and opens its chat", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0.99);
   const { core, createBot } = pc({ login: loggedIn });
   render(<App core={core} />);
   await heading("Make your personal assistant");
+  expect(screen.queryByRole("radio", { name: "Researcher" })).toBeNull();
 
   fill("Name", "Loa");
   fill("What is it for?", "Plans my week");
   fill("Anything else? (optional)", "Answer in Korean.");
-  fireEvent.click(screen.getByRole("radio", { name: "Researcher" }));
   click("Create assistant");
 
   expect(await screen.findByLabelText("Message to Loa")).toBeDefined();
@@ -163,12 +166,7 @@ test("makes the assistant with its look and opens its chat", async () => {
     model: "",
     workerModel: "",
     workspaceKind: "",
-    look: JSON.stringify({
-      color: "teal",
-      head: "antenna",
-      face: null,
-      tool: "magnifier",
-    }),
+    look: JSON.stringify(BOT_CHARACTERS[BOT_CHARACTERS.length - 1]!.look),
   });
 });
 

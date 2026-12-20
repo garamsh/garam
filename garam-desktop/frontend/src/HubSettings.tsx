@@ -68,7 +68,7 @@ export function HubSettings({ core }: { core: HubCore }) {
 
   return (
     <form onSubmit={save} className="flex flex-col gap-4 pt-2">
-      <h1 className="text-2xl font-bold tracking-tight">{t("hub.title")}</h1>
+      <h2 className="text-lg font-semibold">{t("hub.title")}</h2>
       {readFailure && (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className="text-xs text-danger">

@@ -1,4 +1,3 @@
-import { BotLookPicker } from "@garam/design/components/bot-look-picker";
 import { BOT_CHARACTERS } from "@garam/design/lib/bot-look";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
@@ -42,7 +41,8 @@ export function NewBotCard({
   const [name, setName] = useState(draft.name);
   const [purpose, setPurpose] = useState(draft.purpose);
   const [note, setNote] = useState(draft.note);
-  const [look, setLook] = useState(
+  // A look drawn at random; the bot's screen changes it.
+  const [look] = useState(
     () =>
       BOT_CHARACTERS[Math.floor(Math.random() * BOT_CHARACTERS.length)]!.look,
   );
@@ -187,11 +187,10 @@ export function NewBotCard({
           })}
         </p>
       )}
-      <BotLookPicker value={look} onChange={setLook} />
       <Button
         type="button"
         variant="ghost"
-        className="self-start"
+        className="-ml-2.5 self-start"
         aria-expanded={more}
         onClick={() => setMore(!more)}
       >

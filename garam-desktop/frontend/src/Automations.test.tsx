@@ -96,6 +96,26 @@ function hubWith(first: Automation[], over: Partial<HubCore> = {}) {
   return core;
 }
 
+test("with no bot, says once that a bot comes first and offers no automation to make", async () => {
+  // Control: with a bot, the empty list says so and offers making one.
+  render(<Automations core={hubWith([])} />);
+  await screen.findByText("No automations yet.");
+  expect(screen.getByRole("button", { name: "New automation" })).toBeDefined();
+  cleanup();
+
+  render(
+    <Automations
+      core={hubWith([], {
+        participants: async () => [who("owner", Kind.KindPerson, "Sam")],
+      })}
+    />,
+  );
+
+  await screen.findByText("An automation runs a bot. Make a bot first.");
+  expect(screen.queryByText("No automations yet.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "New automation" })).toBeNull();
+});
+
 test("creates a weekly automation for the chosen bot and lists it", async () => {
   const core = hubWith([]);
   render(<Automations core={core} />);

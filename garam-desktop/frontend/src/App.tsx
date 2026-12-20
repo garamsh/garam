@@ -450,16 +450,29 @@ export function App({ core }: { core: Core }) {
           : MENU_WORDS[menu],
     );
 
-  // Opens a screen in the space it is of, switching to the space first,
-  // and keeps it in the tab bar. The column then shows its list, or the
-  // space's menu where it is not to drill down.
+  // Opens a screen in the space it is of, switching to the space first.
+  // A screen already in a tab is shown there; any other takes the place
+  // of the tab shown, or a tab of its own where newTab asks for one.
+  // The column then shows its list, or the space's menu where it is not
+  // to drill down.
   const enter = (
     to: OpenTab,
-    how: { drill: boolean; section?: SettingsSection } = { drill: true },
+    how: {
+      drill: boolean;
+      section?: SettingsSection;
+      newTab?: boolean;
+    } = { drill: true },
     kept = openTabs,
   ) => {
+    const here = kept.findIndex(
+      (tab) => shownTab !== undefined && tabKey(tab) === tabKey(shownTab),
+    );
     setTabs(
-      kept.some((tab) => tabKey(tab) === tabKey(to)) ? kept : [...kept, to],
+      kept.some((tab) => tabKey(tab) === tabKey(to))
+        ? kept
+        : how.newTab || here < 0
+          ? [...kept, to]
+          : kept.map((tab, at) => (at === here ? to : tab)),
     );
     const open = () => {
       setColumn(how.drill ? "list" : "menu");
@@ -716,7 +729,8 @@ export function App({ core }: { core: Core }) {
                   }))}
                   open={(key) => {
                     const menu = menus.find((one) => one === key);
-                    if (menu) enter({ space, menu });
+                    if (menu)
+                      enter({ space, menu }, { drill: true, newTab: true });
                   }}
                   newOpen={newOpen}
                   setNewOpen={setNewOpen}
@@ -810,6 +824,12 @@ export function App({ core }: { core: Core }) {
                   setFinding={setFinding}
                   opened={openedChat}
                   newBot={newBot}
+                  signInToClaude={() =>
+                    enter(
+                      { space, menu: "settings" },
+                      { drill: true, section: "ai" },
+                    )
+                  }
                   scope={orgChat}
                   botSettings={(bot) => {
                     go("bots");

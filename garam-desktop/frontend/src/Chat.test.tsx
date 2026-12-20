@@ -753,6 +753,28 @@ test("puts finding away on Escape and forgets what was typed", async () => {
   expect(find.value).toBe("");
 });
 
+test("leaves finding open on an Escape that cancels an input method's composition", async () => {
+  const setFinding = vi.fn();
+  render(
+    <Chat
+      finding={true}
+      setFinding={setFinding}
+      botSettings={() => {}}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({})}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  const find = screen.getByLabelText<HTMLInputElement>("Find a bot");
+  fireEvent.change(find, { target: { value: "에" } });
+
+  fireEvent.keyDown(find, { key: "Escape", isComposing: true });
+  fireEvent.keyDown(find, { key: "Escape", keyCode: 229 });
+  expect(setFinding).not.toHaveBeenCalled();
+  expect(find.value).toBe("에");
+});
+
 test("starts a chat with the bot finding names, and offers no person", async () => {
   const setFinding = vi.fn();
   render(

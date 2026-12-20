@@ -88,7 +88,16 @@ export function ChatList({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape") stopFinding();
+                  // An Escape that cancels an input method's
+                  // composition is the input method's.
+                  if (
+                    event.key !== "Escape" ||
+                    event.nativeEvent.isComposing ||
+                    event.keyCode === 229
+                  ) {
+                    return;
+                  }
+                  stopFinding();
                 }}
               />
             </div>

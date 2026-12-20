@@ -41,6 +41,21 @@ PM's reservation.
   differently on the PC and on the platform is the same view answering
   two ways.
 
+- **Writing a page was still awkward.** The owner's word on the
+  Cowork of ADR-0291 was that it asks too much before anything is
+  written: a type to pick, a form to fill, a mode to enter. A
+  prototype (`proto/cowork-writing`, a static web app on
+  `lib/design`) was built to try the other way, and checked twice
+  against general interface criteria.
+- **Access had seven gaps between the documents.** garam-server's
+  ADR 0356 decision 9 maps a share to `document.read`, the new
+  `document.comment` and `document.write`, and garam#3186 puts every
+  decision in one IAM, per drawer and per document. Neither says
+  what a chat room's membership is beside a share, which roles a
+  share names, how a team counts, how a page narrows what it
+  inherits, how a client learns its own role, what sharing itself
+  requires, or what a move does to access.
+
 ## Decision
 
 1. **The page model is a family of operations of its own,** under
@@ -141,6 +156,92 @@ PM's reservation.
      which drawers already hold. `relation` exists for the built-in
      `room` alone, and no sheet defines it.
 
+8. **A page is written where it is read, and made before it is
+   anything.** The desktop's Cowork, and the console's where it
+   follows it, write a page this way.
+   - **One way to make.** "New page" makes a blank page and puts the
+     caret in its title; nothing asks for a type first. A page is an
+     item by having values, and a collection by having children. A
+     blank page offers at most four templates in one faint line, gone
+     at its first character; any page can be saved as a template. A
+     chat room is made in Chat, a file by dropping it on a page and a
+     canvas by `/` in a page.
+   - **Always editable.** A page opens ready to write, with no view
+     mode and no Save. What a person may not change shows read-only,
+     labelled with their role. Every change is saved as it is made
+     and the save state is always shown. Ctrl+Z undoes, and the page's
+     versions (decision 1) bring an earlier state back. Concurrent
+     writers meet in the live document of garam-server's ADR 0338,
+     so no page is locked.
+   - **Commands where the caret is.** `/` on a line inserts blocks,
+     a view of the children, a link, a page inside and a bot's task.
+     Selected words take marks. Ctrl+K finds, goes to and makes
+     pages, and runs every command with its key.
+   - **What is hidden.** A control may wait for a pointer only where
+     another path that is always visible does the same. It shows on
+     focus and, where nothing hovers, always, at a 44-pixel target.
+     New page, Share, a page's conversation, adding a property, the
+     view switch, the save state and the read-only label are always
+     visible. A page keeps every other action in one `⋯` of at most
+     seven entries, Move to trash last and apart.
+   - **Moving.** Lines, blocks, cards, board columns and tree rows
+     are dragged; Alt+Up and Alt+Down, and a line's menu, move a line
+     without a pointer. Removing a property says "Remove property",
+     never a word the trash uses.
+   - **Properties.** A property is added by its name; its kind is
+     guessed from the name and can be changed before it exists, never
+     after (decision 4). A value is changed in place, in one click.
+   - **Views.** A page's children show as a list, a table, a board or
+     a calendar, at any depth. Dropping a card in a column sets its
+     value, and a calendar draws a `{start, end}` date as a span.
+   - **Links and checkboxes.** A click on a page link opens it, and
+     Ctrl+click opens it in a tab; a click on a checkbox toggles it
+     for whoever may edit the page.
+   - **Bots are colleagues on the page.** A bot writes and sets values
+     through the same live document as a person, and what it wrote or
+     changed carries its face, faintly. A bot is handed work by `/`
+     Bot, by its name in the page's conversation, or by being made a
+     card's person value, and reports in that conversation.
+   - **Every page has one conversation beside it,** its `room`
+     (garam-server's ADR 0356 decision 3), made at its first message
+     and listed in Chat. An Inbox item becomes a page at the top of
+     Cowork, its message the conversation's first line.
+   - **Type and space.** Titles and headings follow ADR-0364
+     decision 4; the body is 14.5 pixels. Layers are set apart by
+     space and size, not by borders.
+9. **Access is one Share for every object, naming roles, and IAM
+   underneath.** People, bots and teams meet the same rules, and no
+   screen shows a policy.
+   - **Roles.** A page's Share names view, comment, edit or manage:
+     `document.read`, with `document.comment`, with `document.write`,
+     with `document.manage`. A chat room's names join and manage. A
+     share's role takes all four on a page, and edit is the default.
+   - **Teams.** A team is shared to as one principal and counts as
+     one entry of the 50 a share holds.
+   - **Inheritance.** A page takes the access of the page above it.
+     Sharing it adds permits on its document, and the tree marks the
+     pages that hold their own. "Only those listed" narrows: it writes
+     a forbid for the organization's role on the page and the pages
+     under it, unless a listed principal's permit applies. The person
+     who turns it on stays listed as manage, and no change leaves a
+     page with no manager.
+   - **The caller's role.** `CoworkPage` carries `access`, the
+     caller's role on the page and whether the page holds policy of
+     its own, so a client draws read-only and the tree's mark from
+     the answer and asks no second question.
+   - **A page's conversation follows the page.** Whoever may comment
+     on the page speaks in its `room`, and whoever may view it reads
+     it; that room keeps no membership of its own. A room made in
+     Chat keeps its own, set by the same Share.
+   - **Sharing and publishing need manage.** `setCoworkShares`,
+     `publishCoworkNode` and `unpublishCoworkNode` ask for
+     `document.manage`, not `document.write`.
+   - **A move can change access.** A page that holds no policy of its
+     own takes the new parent's. After a move that changes who can
+     see a page, the desktop says so with Undo.
+   - **One default.** The role a new member has where no page says
+     otherwise is one setting of the organization.
+
 ## Consequences
 
 - garam-server can implement the page family against a pinned
@@ -161,6 +262,12 @@ PM's reservation.
   their sunset, so the desktop released first keeps working through
   it.
 
+- Decisions 8 and 9 hold the desktop's next Cowork to the
+  prototype's way of writing. Decision 9 asks `api/openapi.yaml` for
+  `CoworkPage.access`, the four share roles and `document.manage` on
+  the sharing operations, and garam-server's ADR 0356 for the forbid
+  and the team principal.
+
 ## Signs the decision was wrong
 
 - The page family and the node family drift: a fix lands in one and
@@ -173,3 +280,9 @@ PM's reservation.
   its tests.
 - The sunset passes with a desktop caller of a node operation still
   released.
+- People still pick a template or a type before writing, or ask for
+  a mode that keeps them from changing a page by accident.
+- A control hidden until hover is the only way to do something, or
+  a page's `⋯` outgrows seven entries.
+- A share made in the conversation and the page's access disagree on
+  who may read the page.

@@ -659,7 +659,12 @@ function BlockLine({
     return (
       <button
         type="button"
-        onClick={() => target && app.go(target.id)}
+        onClick={(e) => {
+          if (!target) return;
+          // Ctrl or Cmd keeps this page and opens the link in a tab.
+          if (e.ctrlKey || e.metaKey) open(`#/p/${target.id}`, "_blank");
+          else app.go(target.id);
+        }}
         className="flex w-full items-center gap-2 rounded py-1 text-left text-page underline decoration-border underline-offset-4 hover:bg-muted/60"
       >
         <FileTextIcon className="size-4 text-muted-foreground" />

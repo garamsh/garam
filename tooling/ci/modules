@@ -15,6 +15,9 @@
 api
 # The repository's Go tools, which go.work makes every module's.
 tooling
+# The rules of a Cowork page the platform and the desktop share
+# (ADR-0363).
+lib/cowork
 lib/errorx
 lib/grn
 # A workspace plugin's versions read from its OCI registry (#3055).

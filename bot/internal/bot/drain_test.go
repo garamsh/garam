@@ -32,7 +32,13 @@ type fakeMailbox struct {
 func newFakeMailbox() *fakeMailbox { return &fakeMailbox{posted: make(chan bot.Message, 8)} }
 
 func (f *fakeMailbox) post(id, from, body string) {
-	f.posted <- bot.Message{ID: id, Input: []agent.Input{{From: from, Text: body}}}
+	f.posted <- bot.Message{ID: id, Content: bot.Received{Sender: from, Standing: bot.StandingInOrg, Body: body}}
+}
+
+// order gives the owner's instruction text, as an inbox does: the fake harness reads agentfake's texts
+// in a task's instruction, and a received message is only quoted after a fixed one.
+func (f *fakeMailbox) order(id, text string) {
+	f.posted <- bot.Message{ID: id, Content: bot.Instruction(text)}
 }
 
 func (f *fakeMailbox) Next(ctx context.Context) (bot.Message, error) {
@@ -151,11 +157,11 @@ func TestDriver_ReportsASubagentAsAnItemOfItsTaskNamedByItsKindWithTheToolsItCal
 	mailbox, told := newFakeMailbox(), &taskReports{}
 	startReporting(t, p, mailbox, told, nil)
 
-	mailbox.post("1", "Ada", agentfake.SubagentText)
+	mailbox.order("1", agentfake.SubagentText)
 
 	require.Eventually(t, func() bool { return len(told.all()) == 5 }, 5*time.Second, time.Millisecond)
 	assert.Equal(t, []string{
-		"started Message from Ada",
+		"started Message",
 		"item Subagent Explore",
 		"item Subagent Explore  Grep",
 		"item Subagent Explore done Grep",
@@ -167,17 +173,17 @@ func TestDriver_ReportsATaskStoppedOrCutShortByTheProcessEndingAsCancelled(t *te
 	p := startAdapter(t)
 	mailbox, told := newFakeMailbox(), &taskReports{}
 	stop := startReporting(t, p, mailbox, told, nil)
-	mailbox.post("1", "Ada", agentfake.HoldText)
+	mailbox.order("1", agentfake.HoldText)
 	require.Eventually(t, taskRunning(p, "1"), 5*time.Second, time.Millisecond)
 	stopTask(t, p, "1")
 	require.Eventually(t, func() bool { return len(told.all()) == 2 }, 5*time.Second, time.Millisecond)
-	mailbox.post("2", "Ada", agentfake.HoldText)
+	mailbox.order("2", agentfake.HoldText)
 	require.Eventually(t, taskRunning(p, "2"), 5*time.Second, time.Millisecond)
 	stop()
 
 	assert.Equal(t, []string{
-		"started Message from Ada", "ended cancelled",
-		"started Message from Ada", "ended cancelled",
+		"started Message", "ended cancelled",
+		"started Message", "ended cancelled",
 	}, told.all())
 }
 
@@ -185,12 +191,12 @@ func TestDriver_FinishesTheTaskInHandWhileDrainedTakesNoOtherAndResumes(t *testi
 	p := startAdapter(t)
 	mailbox, told, drain := newFakeMailbox(), &taskReports{}, &bot.Drain{}
 	startReporting(t, p, mailbox, told, drain)
-	mailbox.post("1", "Ada", agentfake.HoldText)
+	mailbox.order("1", agentfake.HoldText)
 	require.Eventually(t, taskRunning(p, "1"), 5*time.Second, time.Millisecond)
 
 	drain.Set(true)
 	mailbox.post("2", "Grace", "waits")
-	assert.Equal(t, []string{"started Message from Ada"}, told.all(), "the task in hand is not ended by the drain")
+	assert.Equal(t, []string{"started Message"}, told.all(), "the task in hand is not ended by the drain")
 	stopTask(t, p, "1")
 	require.Eventually(t, func() bool { return len(told.all()) == 2 }, 5*time.Second, time.Millisecond)
 	assert.Never(t, func() bool { return mailbox.polled() || len(told.all()) > 2 }, 200*time.Millisecond, time.Millisecond,

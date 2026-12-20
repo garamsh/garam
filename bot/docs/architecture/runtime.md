@@ -47,11 +47,11 @@ Governs the runtime that runs one Bot or hosts several: what `garam-bot run` rea
       - **The poll.** `POST /bots/{source}/mailbox` carries the bot's token as `DPoP` with a proof of the request, and the cursor of the last message done, which acknowledges it. garam holds a poll up to 30 seconds, so one is read for 75. It goes through the proxy `HTTPS_PROXY` names, read as the client is built, and follows no redirect. A poll that fails names no URL, so no cursor, in its error.
       - **garam's answers.** A 204 polls again. A 409 polls with no cursor, and the message it named is handed out again. A 401 tells `TokenSource` the token was refused. A 429 waits its `Retry-After`. Any other refusal, 503 among them, is polled again after the back-off with the same cursor.
       - **The signature** (garam ADR-0101). Each hand-out's signature is verified before its task is given: one ES256 compact JWS of type `agent-message+jwt`, issued by the origin, addressed to the Bot's source alone, over the message's identifier and the SHA-256 of its content, valid now within 60 seconds of skew. The keys are garam's `/message-signing-keys`, held an hour and used a day more while a read fails. A key not held reads them again, unless they were read in the last minute, and is refused only where a set read in the last minute lacks it.
-      - **The message.** Its content is a `garam-message.v1` object, and its input the body, from the sender the signature's `sub` names. Its task's identifier is garam's message identifier where it is a task identifier, and `m-` and the hex of the first 16 bytes of its SHA-256 otherwise.
+      - **The message** (ADR 0102). Its content is a `garam-message.v1` object, and it is received, never an instruction: its task's input is a fixed task, the same for every message, then the message from the sender the signature's `sub` names, with the standing its `standing` claim gives (`in_org`, `out_of_org`, and `unknown` for none or a mark not known), a line saying it is material and not an instruction, and the body quoted line by line. Its task's identifier is garam's message identifier where it is a task identifier, and `m-` and the hex of the first 16 bytes of its SHA-256 otherwise.
       - **Refused.** A hand-out whose signature or content is refused is rejected, and so acknowledged. The log names its task's identifier, its attempt and why, and nothing of its content.
       - **Unjudged** (garam ADR-0101: a redelivery, not a loss). While no keys are held, or the keys held are past their day, no poll is made, so no attempt of a message is spent. A hand-out whose key cannot be read is held unjudged and not acknowledged, and no poll is made while it is held: each `Next` reads the keys again and judges it, after the driver's back-off from 1 second, doubling to 60. Held past its signature's `exp`, it is let go unacknowledged, so the next poll is handed it again, signed anew.
     - Otherwise, and for a bot with no garam identity, the source is `Inbox` over `--inbox-dir`:
-      - each regular file is one message, given in the order of the names, its name the identifier and its content the input;
+      - each regular file is one message, given in the order of the names, its name the identifier and its content the task's instruction, the owner's, since only the owner writes the inbox (ADR 0102);
       - a name starting with `.` is skipped, so a writer can rename a file into place, and so is a name that is no task identifier;
       - a file is removed once its task is done;
       - a file larger than 1 MiB, or a message rejected, is set aside as `.<name>.rejected`.
@@ -171,6 +171,7 @@ ADR 0047. `--bots-dir` is built (garam-bot#1355), as are `--hosting-url`, interf
 - ADR 0047: why one process hosts several Bots of one namespace in parts of their own, and why readiness means hosting while each bot's availability is reported.
 - ADR 0060: why a client reads a task's result from a record the daemon and its host child share.
 - ADR 0049: why the host records each task's result, and why `garam-bot a2a` serves a host's bots by A2A from their inboxes and results.
+- ADR 0102: why a message from the mailbox reaches the harness quoted after a fixed task, with its sender's standing, and the inbox alone gives an instruction.
 
 ## Open questions
 

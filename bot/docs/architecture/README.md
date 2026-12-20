@@ -140,6 +140,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0099` — A desktop Bot's engine runs unmodified on the PC's own login, with the whole process in an OS sandbox
 - `0100` — The PC daemon runs as the signed-in user's own service
 - `0101` — A Bot's controller is named by a binding, and the marker and the specifications name no garam
+- `0102` — A message a bot receives is material quoted after a fixed task, and only the owner's inbox gives an instruction
 
 ### Modules
 

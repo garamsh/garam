@@ -26,7 +26,7 @@ const MaxMessage = 1 << 20
 const rejectedSuffix = ".rejected"
 
 // Inbox is a MessageSource over a directory until G4: each regular file is one message, given in the
-// order of the names, its name the message's identifier and its content the input. A name starting
+// order of the names, its name the message's identifier and its content the owner's Instruction. A name starting
 // with "." is skipped, so a writer can rename a file into place, and so is a name that is no task
 // identifier. Done removes a message's file, and sets a rejected one aside as .<name>.rejected. A file
 // that cannot be removed is not given again while the process runs.
@@ -89,7 +89,7 @@ func (b *Inbox) first() (Message, bool, error) {
 		if err != nil {
 			return Message{}, false, err
 		}
-		return Message{ID: name, Input: []agent.Input{{Text: string(content)}}}, true, nil
+		return Message{ID: name, Content: Instruction(content)}, true, nil
 	}
 	return Message{}, false, nil
 }

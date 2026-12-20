@@ -439,7 +439,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 			message = m.ID
 		}
 		d.cfg.Tasks.TaskStarted(summaryOf(m), message)
-		if !taskID.MatchString(m.ID) || len(m.Input) == 0 {
+		if !taskID.MatchString(m.ID) || m.Content == nil {
 			d.cfg.Logger.Warn("message is no task; rejected", "task", m.ID)
 			return d.finish(ctx, OutcomeRejected)
 		}
@@ -594,7 +594,7 @@ func filesNote(files []hosting.MessageFile) string {
 // A Bot that names a worker model has it given with each task (WMODEL-1), and an adapter before 0.8.0
 // rejects the message likewise, rather than run the task on another model.
 func (d *Driver) give(ctx context.Context) error {
-	task := agent.TaskRequest{ID: d.run, Input: d.current.Input}
+	task := agent.TaskRequest{ID: d.run, Input: d.current.Content.input()}
 	if releaseAtLeast(d.release, 0, 9) {
 		// Under a home the identifier is also the task's worktree and branch (HOME-3), so one that
 		// is no safe name is rejected as one TASK-1 does not admit is.

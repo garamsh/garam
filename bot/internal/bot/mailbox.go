@@ -206,10 +206,11 @@ func (m *Mailbox) take(ctx context.Context, body []byte) (Message, bool, error) 
 	return m.judge(ctx, d)
 }
 
-// judge verifies d. One whose signature or content garam's contract refuses is answered as a message of
-// no input, which the driver rejects, so it is acknowledged. One that cannot be judged is held, and
-// answered as a failure the driver backs off on; held past its signature's exp, it is let go
-// unacknowledged, so the next poll is handed it again, signed anew.
+// judge verifies d, and answers a message it verifies as Received. One whose signature or content
+// garam's contract refuses is answered as a message of no content, which the driver rejects, so it is
+// acknowledged. One that cannot be judged is held, and answered as a failure the driver backs off on;
+// held past its signature's exp, it is let go unacknowledged, so the next poll is handed it again,
+// signed anew.
 func (m *Mailbox) judge(ctx context.Context, d delivery) (Message, bool, error) {
 	id := messageTaskID(d.Message.ID)
 	signed, err := m.keys.verify(ctx, d.Signature, d.Content, d.Message.ID, m.cfg.Address)
@@ -234,7 +235,7 @@ func (m *Mailbox) judge(ctx context.Context, d delivery) (Message, bool, error) 
 		m.cfg.Logger.Warn("message refused; rejected", "task", id, "attempt", d.Attempt, "error", err)
 		return Message{ID: id, Trace: d.Message.Traceparent}, true, nil
 	}
-	return Message{ID: id, Input: []agent.Input{{Text: c.Body, From: signed.Sender}}, Trace: d.Message.Traceparent}, true, nil
+	return Message{ID: id, Content: Received{Sender: signed.Sender, Standing: signed.Standing, Body: c.Body}, Trace: d.Message.Traceparent}, true, nil
 }
 
 // Done acknowledges msg on the next poll, which names its cursor, whatever its outcome.

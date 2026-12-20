@@ -14,6 +14,7 @@ import {
 import { EventKind, type HubCore, type Participant, type Upload } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
+import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
 import { Transcript } from "./Transcript";
@@ -180,9 +181,10 @@ export function Conversation({
               {t("conversation.readFailed", { reason: readFailure })}
             </p>
           )}
+          {!entries && !readFailure && <MessagesLoading />}
           {entries?.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              {t("conversation.empty", { name: other.name })}
+              {t("conversation.empty")}
             </p>
           )}
           {entries && (

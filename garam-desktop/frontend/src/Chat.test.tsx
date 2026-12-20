@@ -166,6 +166,55 @@ test("lists the bots by name, a green dot on the one working, and opens the firs
   );
 });
 
+test("holds the place of the chats and the conversation while they are read, and says once that nothing was said", async () => {
+  let answer = (_: Entry[]) => {};
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({
+        conversations: () => new Promise(() => {}),
+        conversation: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      })}
+    />,
+  );
+
+  const list = screen.getByRole("navigation", { name: "Chat list" });
+  expect(within(list).getByRole("status").getAttribute("aria-busy")).toBe(
+    "true",
+  );
+  cleanup();
+
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({
+        conversations: said(),
+        conversation: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      })}
+    />,
+  );
+  await screen.findByRole("heading", { name: "Ada" });
+  expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
+  await act(async () => answer([]));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByText("Nothing said yet.")).toBeTruthy();
+  expect(screen.queryByText(/Write to Ada/)).toBeNull();
+});
+
 test("says where the open bot runs and whether it works", async () => {
   render(
     <Chat
@@ -492,7 +541,7 @@ test("opens the chat a click names at its message, and at the end once another a
   );
 });
 
-test("says so and lists everybody where a click names a bot not here", async () => {
+test("says so where a click names a bot not here", async () => {
   render(
     <Chat
       finding={false}
@@ -506,9 +555,8 @@ test("says so and lists everybody where a click names a bot not here", async () 
   );
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "gone is no longer here. Choose another bot from the list.",
+    "gone is no longer here.",
   );
-  expect(screen.getByRole("list", { name: "Chats" })).toBeDefined();
 });
 
 const bo = who("bo", Kind.KindBot, "Bo");
@@ -834,7 +882,7 @@ test("a PC with no bot says so, as Bots does, and offers making one", async () =
   expect(
     await screen.findByRole("heading", { name: "No bot to chat with yet" }),
   ).toBeTruthy();
-  expect(screen.getByText("Make one, and its chat opens here.")).toBeTruthy();
+  expect(screen.queryByText("Make one, and its chat opens here.")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "New bot" }));
   expect(newBot).toHaveBeenCalledOnce();
 });

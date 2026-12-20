@@ -201,7 +201,7 @@ export function SpaceMenu({
             )}
           >
             <div className="min-h-0 overflow-hidden">
-              <div ref={setSlot} className="pt-0.5 pb-1 pl-4" />
+              <div ref={setSlot} className="pt-0.5 pb-1 pl-4 empty:p-0" />
             </div>
           </div>
         )}

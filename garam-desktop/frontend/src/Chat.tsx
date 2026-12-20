@@ -298,15 +298,8 @@ export function Chat({
     }
     if (bots?.length === 0) {
       return (
-        <div className="flex flex-col items-start gap-3 p-7">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-bold tracking-tight">
-              {t("chat.noneTitle")}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {t("chat.noneDetail")}
-            </p>
-          </div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-7 text-center">
+          <h1 className="text-lg font-semibold">{t("chat.noneTitle")}</h1>
           <Button onClick={newBot}>{t("chat.newBot")}</Button>
         </div>
       );
@@ -326,6 +319,7 @@ export function Chat({
         query={query}
         setQuery={setQuery}
         choose={choose}
+        reading={!failure && (!bots || !chatsRead.data)}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {missing && (

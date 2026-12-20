@@ -20,6 +20,7 @@ export const shellEn = {
   "shell.checking": "Checking…",
   "shell.tryAgain": "Try again",
   "shell.checkingBots": "Checking the bots on this PC",
+  "shell.reading": "Reading",
   "shell.emptyDetail": "Make one here. It runs on this PC.",
 
   "toast.undo": "Undo",
@@ -64,7 +65,7 @@ export const shellEn = {
   "conversation.doing": "What it is doing",
   "conversation.sendFailed": "Couldn’t send: {reason}",
   "conversation.readFailed": "Couldn’t read the conversation: {reason}",
-  "conversation.empty": "Nothing said yet. Write to {name} below.",
+  "conversation.empty": "Nothing said yet.",
   "conversation.waiting": "Waiting for {name}…",
   "conversation.attach": "Attach files",
   "conversation.files": "Files to send",

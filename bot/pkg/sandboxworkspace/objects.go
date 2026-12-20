@@ -31,6 +31,8 @@ const (
 	// dataClaim is the name of the Sandbox's one volume claim template, the data volume; agent-sandbox
 	// names its claim data-<sandbox> and its Pod volume data.
 	dataClaim = "data"
+	// scratchVolume is the name of the emptyDir that holds /workspace where the place keeps no claim.
+	scratchVolume = "workspace"
 
 	modeRunning   = "Running"
 	modeSuspended = "Suspended"
@@ -95,7 +97,7 @@ func (p *Provider) sandboxFor(name v1alpha1.Name, spec v1alpha1.Spec, mode strin
 }
 
 // podTemplate is the Sandbox's podTemplate for spec: the workspace container under the place's
-// RuntimeClass, the data volume at DataPath when the place keeps one in a claim (else the disk's size as an ephemeral-storage limit), and the file helper beside it. It names no probe, which
+// RuntimeClass, the data volume at DataPath, a claim or else an emptyDir of the disk's size beside the same size as an ephemeral-storage limit, and the file helper beside it. It names no probe, which
 // mvmd's admission refuses on its RuntimeClasses (mvmd ADR 0118 item 2), and no volume of the data
 // claim's, which agent-sandbox adds.
 func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[string]any, error) {
@@ -129,6 +131,16 @@ func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[stri
 	if p.cfg.DataVolume == DataVolumeClaim {
 		mounts = append([]corev1.VolumeMount{{Name: dataClaim, MountPath: v1alpha1.DataPath}}, mounts...)
 	}
+	volumes := []corev1.Volume{podguest.HelperImageVolume(p.cfg.HelperImage)}
+	if p.cfg.DataVolume == DataVolumeNone {
+		// An emptyDir is a directory of the VM's root disk that the runtime makes open to every uid,
+		// and it is mounted whether or not the image has /workspace, so the non-root helper and agent
+		// write there whatever the image holds (ADR 0126).
+		mounts = append([]corev1.VolumeMount{{Name: scratchVolume, MountPath: v1alpha1.DataPath}}, mounts...)
+		volumes = append(volumes, corev1.Volume{Name: scratchVolume, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{
+			SizeLimit: resource.NewQuantity(int64(spec.Resources.DiskBytes), resource.BinarySI),
+		}}})
+	}
 	var affinity *corev1.Affinity
 	if len(p.cfg.Nodes) > 0 {
 		affinity = &corev1.Affinity{NodeAffinity: &corev1.NodeAffinity{RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{
@@ -154,7 +166,7 @@ func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[stri
 			VolumeMounts:    mounts,
 			SecurityContext: locked,
 		}},
-		Volumes: []corev1.Volume{podguest.HelperImageVolume(p.cfg.HelperImage)},
+		Volumes: volumes,
 	}
 	encoded, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&podSpec)
 	if err != nil {

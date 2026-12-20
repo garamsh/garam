@@ -89,7 +89,7 @@ func TestCreate_TheSandboxAsksForWhatTheSpecSays(t *testing.T) {
 	assert.Equal(t, dataClaim, templates[0].(map[string]any)["metadata"].(map[string]any)["name"])
 }
 
-func TestCreate_AWorkspaceWithoutADataClaimHasNoClaimTemplateAndNoDataMount(t *testing.T) {
+func TestCreate_AWorkspaceWithoutADataClaimHasNoClaimTemplateAndAnEmptyDirAtTheDataPath(t *testing.T) {
 	sandboxOf := func(t *testing.T, volume DataVolume) *unstructured.Unstructured {
 		t.Helper()
 		f := newFakeCluster(t)
@@ -112,13 +112,34 @@ func TestCreate_AWorkspaceWithoutADataClaimHasNoClaimTemplateAndNoDataMount(t *t
 	none := sandboxOf(t, DataVolumeNone)
 	_, found, _ := unstructured.NestedSlice(none.Object, "spec", "volumeClaimTemplates")
 	assert.False(t, found, "a claim a node cannot provision holds the Pod back")
-	assert.Equal(t, []string{podguest.HelperVolume}, mountNames(t, none))
+	assert.Equal(t, []string{scratchVolume, podguest.HelperVolume}, mountNames(t, none))
+	assert.Contains(t, podSpecOf(t, none).Containers[0].VolumeMounts, corev1.VolumeMount{Name: scratchVolume, MountPath: v1alpha1.DataPath},
+		"an image with no /workspace, or a root-owned one, leaves the non-root helper nowhere to write")
+	var scratch *corev1.Volume
+	for i, v := range podSpecOf(t, none).Volumes {
+		if v.Name == scratchVolume {
+			scratch = &podSpecOf(t, none).Volumes[i]
+		}
+	}
+	require.NotNil(t, scratch)
+	require.NotNil(t, scratch.EmptyDir)
+	assert.Empty(t, scratch.EmptyDir.Medium, "the data is the VM's disk, not its memory")
+	require.NotNil(t, scratch.EmptyDir.SizeLimit)
+	assert.Equal(t, int64(1<<30), scratch.EmptyDir.SizeLimit.Value(), "the volume holds the WorkspaceClass disk")
+	assert.Nil(t, podSpecOf(t, none).SecurityContext.FSGroup, "the runtime opens the volume to every uid; no group is asked for")
+	container := podSpecOf(t, none).Containers[0].SecurityContext
+	assert.True(t, *container.RunAsNonRoot)
+	assert.False(t, *container.AllowPrivilegeEscalation)
+	assert.Equal(t, []corev1.Capability{"ALL"}, container.Capabilities.Drop)
 	noneLimits := podSpecOf(t, none).Containers[0].Resources
 	assert.Equal(t, int64(1<<30), noneLimits.Limits.StorageEphemeral().Value(), "the runtime reads the root disk's size from the limit")
 	assert.True(t, noneLimits.Requests.StorageEphemeral().IsZero(), "a request would be held against the node's capacity")
 
 	for _, volume := range []DataVolume{"", DataVolumeClaim} {
 		claimed := sandboxOf(t, volume)
+		for _, v := range podSpecOf(t, claimed).Volumes {
+			assert.Nil(t, v.EmptyDir, "volume %q: the claim holds the data, no emptyDir", volume)
+		}
 		templates, _, _ := unstructured.NestedSlice(claimed.Object, "spec", "volumeClaimTemplates")
 		assert.Len(t, templates, 1, "volume %q", volume)
 		assert.Equal(t, []string{dataClaim, podguest.HelperVolume}, mountNames(t, claimed), "volume %q", volume)

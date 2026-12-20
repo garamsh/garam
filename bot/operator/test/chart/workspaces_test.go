@@ -490,11 +490,25 @@ func TestChart_GivesTheConnectorTheNodeAPIWhereItsRootsAreNamed(t *testing.T) {
 }
 
 // workspaces.agentSandbox.dataVolume reaches the connector as the flag, "none" included: a cluster whose
-// RuntimeClass takes no claim sets it (bot ADR 0103).
+// RuntimeClass takes no claim sets it, and the Sandbox's /workspace is then an emptyDir the provider adds
+// (bot ADR 0103, operator ADR 0126), so the chart adds no fsGroup or volume of its own.
 func TestChart_GivesTheAgentSandboxPlaceItsDataVolume(t *testing.T) {
 	got := workspaceArgs(t, render(t, append(slices.Clone(sandboxWorkspaceValues),
 		"--set=workspaces.agentSandbox.dataVolume=none")...))
 	if !slices.Contains(got, "--agent-sandbox-data-volume=none") {
 		t.Errorf("the connector's workspace arguments %v lack --agent-sandbox-data-volume=none", got)
+	}
+	for _, arg := range got {
+		if strings.Contains(strings.ToLower(arg), "fsgroup") {
+			t.Errorf("the connector is given %q, but the emptyDir is open to every uid and needs no group", arg)
+		}
+	}
+}
+
+// Without the value the place keeps a claim, so the provider adds no emptyDir (operator ADR 0126).
+func TestChart_KeepsTheAgentSandboxPlacesClaimByDefault(t *testing.T) {
+	got := workspaceArgs(t, render(t, slices.Clone(sandboxWorkspaceValues)...))
+	if slices.Contains(got, "--agent-sandbox-data-volume=none") {
+		t.Errorf("the connector's workspace arguments %v name none with no dataVolume set", got)
 	}
 }

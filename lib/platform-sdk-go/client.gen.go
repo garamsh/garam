@@ -2643,7 +2643,7 @@ type BotPluginWrite struct {
 type BotPlugins struct {
 	Plugins []BotPlugin `json:"plugins"`
 
-	// PluginsSupported Whether the cluster of the bot's place is known to carry interface 1 release 0.15.0, whose definitions name `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098): its latest report's `connector.definitions.release` (cluster-connection REP-12) is that or later, or, for the platform's default cluster where the report names no release, the deployment says so. A cluster with older definitions refuses a Bot naming either (SCH-3), so where this is false garam writes neither: setting a plugin, asking a restart, and saving a declaration that names either are refused 409 `plugins_unsupported`, and a screen turns installing off. Setting an empty list, which names no plugin, is still taken.
+	// PluginsSupported Whether the cluster of the bot's place is known to carry interface 1 release 0.15.0, whose definitions name `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098): its latest report's `connector.definitions.release` (cluster-connection REP-12) is that or later. A cluster with older definitions refuses a Bot naming either (SCH-3), so where this is false garam writes neither: setting a plugin, asking a restart, and saving a declaration that names either are refused 409 `plugins_unsupported`, and a screen turns installing off. Setting an empty list, which names no plugin, is still taken.
 	PluginsSupported bool `json:"pluginsSupported"`
 
 	// PluginsUnsupportedReason Why the cluster is not known to carry 0.15.0, display text: its definitions are of an earlier release, or it reported none. Absent where `pluginsSupported` is true.
@@ -2745,9 +2745,6 @@ type ChangeEventPage struct {
 
 // ChatBot defines model for ChatBot.
 type ChatBot struct {
-	// DefaultCluster True where the instance is the organization's default cluster, which garam runs.
-	DefaultCluster bool `json:"defaultCluster"`
-
 	// Grn The bot's GRN, `grn:<org>/iam/bot/<declaration id>`, which a chat names as `to` or `with`.
 	//
 	// Example: grn:acme/iam/bot/decl-0123456789abcdef
@@ -4033,9 +4030,6 @@ type Instance struct {
 
 	// CreatedBy The member that created the record.
 	CreatedBy string `json:"createdBy"`
-
-	// DefaultCluster Whether it is the organization's default cluster, the instance of the `garam-default-cluster` installation. The organization places bots on it and cannot update, delete, re-register or issue or revoke keys of it (ADR-0246 decision 2).
-	DefaultCluster bool `json:"defaultCluster"`
 
 	// Description What the organization says the instance is for, empty where it says nothing.
 	Description string `json:"description"`
@@ -7586,7 +7580,7 @@ type ClientInterface interface {
 
 	// StartBotWorkspace Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
 	//
-	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a default-cluster Machine stopped because it filled its disk, which the manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
 	//
 	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/start (the `StartBotWorkspace` operationId).
 	StartBotWorkspace(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7646,7 +7640,7 @@ type ClientInterface interface {
 
 	// ListChatBots List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
 	//
-	// Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance, its name and whether it is the organization's default cluster. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name.
+	// Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance and its name. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name.
 	//
 	// Corresponds with GET /v1/orgs/{org}/chat/bots (the `ListChatBots` operationId).
 	ListChatBots(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8451,7 +8445,7 @@ type ClientInterface interface {
 
 	// WithdrawInstallationBotHosting Withdraw an installation's bot hosting. Requires the `owner` role.
 	//
-	// The default-cluster installation's hosting is garam's, and withdrawing it is answered 403; an organization stops the cluster by forbidding `iam:bot.host` (ADR-0246 decision 2). Deletes the `permit` the grant wrote, so its instances are refused as a declaration's target and as a bot token exchange's actor. Withdrawing what was never granted is answered as a withdrawal. Authorized as `iam:installation.update` on the installation.
+	// Deletes the `permit` the grant wrote, so its instances are refused as a declaration's target and as a bot token exchange's actor. Withdrawing what was never granted is answered as a withdrawal. Authorized as `iam:installation.update` on the installation.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/installations/{installation}/bot-hosting (the `WithdrawInstallationBotHosting` operationId).
 	WithdrawInstallationBotHosting(ctx context.Context, org Org, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8490,7 +8484,7 @@ type ClientInterface interface {
 
 	// DeleteInstance Delete an instance's record. Requires the `admin` role.
 	//
-	// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Removes the organization's record of the instance, and with it what the instance authenticates as (ADR-0184 decision 7). Nothing in the instance is touched: garam never dials it. Authorized as `iam:instance.delete` on the installation.
+	// Removes the organization's record of the instance, and with it what the instance authenticates as (ADR-0184 decision 7). Nothing in the instance is touched: garam never dials it. Authorized as `iam:instance.delete` on the installation.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/installations/{installation}/instances/{instance} (the `DeleteInstance` operationId).
 	DeleteInstance(ctx context.Context, org Org, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8504,7 +8498,7 @@ type ClientInterface interface {
 
 	// UpdateInstanceWithBody Rename or describe an instance. Requires the `admin` role.
 	//
-	// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
+	// Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8513,7 +8507,7 @@ type ClientInterface interface {
 
 	// UpdateInstance Rename or describe an instance. Requires the `admin` role.
 	//
-	// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
+	// Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8586,14 +8580,14 @@ type ClientInterface interface {
 
 	// RevokeInstanceKey Withdraw an instance's key and every token exchanged under it. Requires the `admin` role.
 	//
-	// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Withdraws the key (ADR-0184 decision 7): the next request presenting a token exchanged under it is refused, on a connection already open too. The key's record stays, listed as `revoked`, and a rotation to it is refused. Withdrawing a key already withdrawn answers 204 again. Authorized as `iam:instance.reissue` on the installation, as withdrawing an operator's key is `iam:operator.reissue`.
+	// Withdraws the key (ADR-0184 decision 7): the next request presenting a token exchanged under it is refused, on a connection already open too. The key's record stays, listed as `revoked`, and a rotation to it is refused. Withdrawing a key already withdrawn answers 204 again. Authorized as `iam:instance.reissue` on the installation, as withdrawing an operator's key is `iam:operator.reissue`.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/installations/{installation}/instances/{instance}/keys/{kid} (the `RevokeInstanceKey` operationId).
 	RevokeInstanceKey(ctx context.Context, org Org, installationSlug InstallationSlug, instanceSlug InstanceSlug, keyID KeyID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReissueInstanceRegistrationToken Answer a new registration token for an instance. Requires the `admin` role.
 	//
-	// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Answers a new one-time registration token, once, and spends any the instance held before (ADR-0184 decision 3). The connector that registers with it binds the key it generated, and every key the instance held before is withdrawn then: this is how a lost key is recovered (decision 7). Until then the keys stand. Authorized as `iam:instance.reissue` on the installation.
+	// Answers a new one-time registration token, once, and spends any the instance held before (ADR-0184 decision 3). The connector that registers with it binds the key it generated, and every key the instance held before is withdrawn then: this is how a lost key is recovered (decision 7). Until then the keys stand. Authorized as `iam:instance.reissue` on the installation.
 	//
 	// Corresponds with POST /v1/orgs/{org}/installations/{installation}/instances/{instance}/registration-token (the `ReissueInstanceRegistrationToken` operationId).
 	ReissueInstanceRegistrationToken(ctx context.Context, org Org, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11631,7 +11625,7 @@ func (c *Client) RestartBotWorkspaces(ctx context.Context, org Org, botDeclarati
 
 // StartBotWorkspace Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
 //
-// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a default-cluster Machine stopped because it filled its disk, which the manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
 //
 // Corresponds with POST /v1/orgs/{org}/bots/{bot}/start (the `StartBotWorkspace` operationId).
 func (c *Client) StartBotWorkspace(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11771,7 +11765,7 @@ func (c *Client) ListChats(ctx context.Context, org Org, params *ListChatsParams
 
 // ListChatBots List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
 //
-// Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance, its name and whether it is the organization's default cluster. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name.
+// Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance and its name. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name.
 //
 // Corresponds with GET /v1/orgs/{org}/chat/bots (the `ListChatBots` operationId).
 func (c *Client) ListChatBots(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13596,7 +13590,7 @@ func (c *Client) AcceptInstallationActions(ctx context.Context, org Org, install
 
 // WithdrawInstallationBotHosting Withdraw an installation's bot hosting. Requires the `owner` role.
 //
-// The default-cluster installation's hosting is garam's, and withdrawing it is answered 403; an organization stops the cluster by forbidding `iam:bot.host` (ADR-0246 decision 2). Deletes the `permit` the grant wrote, so its instances are refused as a declaration's target and as a bot token exchange's actor. Withdrawing what was never granted is answered as a withdrawal. Authorized as `iam:installation.update` on the installation.
+// Deletes the `permit` the grant wrote, so its instances are refused as a declaration's target and as a bot token exchange's actor. Withdrawing what was never granted is answered as a withdrawal. Authorized as `iam:installation.update` on the installation.
 //
 // Corresponds with DELETE /v1/orgs/{org}/installations/{installation}/bot-hosting (the `WithdrawInstallationBotHosting` operationId).
 func (c *Client) WithdrawInstallationBotHosting(ctx context.Context, org Org, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13685,7 +13679,7 @@ func (c *Client) CreateInstance(ctx context.Context, org Org, installationSlug I
 
 // DeleteInstance Delete an instance's record. Requires the `admin` role.
 //
-// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Removes the organization's record of the instance, and with it what the instance authenticates as (ADR-0184 decision 7). Nothing in the instance is touched: garam never dials it. Authorized as `iam:instance.delete` on the installation.
+// Removes the organization's record of the instance, and with it what the instance authenticates as (ADR-0184 decision 7). Nothing in the instance is touched: garam never dials it. Authorized as `iam:instance.delete` on the installation.
 //
 // Corresponds with DELETE /v1/orgs/{org}/installations/{installation}/instances/{instance} (the `DeleteInstance` operationId).
 func (c *Client) DeleteInstance(ctx context.Context, org Org, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13719,7 +13713,7 @@ func (c *Client) GetInstance(ctx context.Context, org Org, installationSlug Inst
 
 // UpdateInstanceWithBody Rename or describe an instance. Requires the `admin` role.
 //
-// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
+// Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
 //
 // Takes any type of body and a specified content type.
 //
@@ -13738,7 +13732,7 @@ func (c *Client) UpdateInstanceWithBody(ctx context.Context, org Org, installati
 
 // UpdateInstance Rename or describe an instance. Requires the `admin` role.
 //
-// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
+// Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -13901,7 +13895,7 @@ func (c *Client) ListInstanceKeys(ctx context.Context, org Org, installationSlug
 
 // RevokeInstanceKey Withdraw an instance's key and every token exchanged under it. Requires the `admin` role.
 //
-// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Withdraws the key (ADR-0184 decision 7): the next request presenting a token exchanged under it is refused, on a connection already open too. The key's record stays, listed as `revoked`, and a rotation to it is refused. Withdrawing a key already withdrawn answers 204 again. Authorized as `iam:instance.reissue` on the installation, as withdrawing an operator's key is `iam:operator.reissue`.
+// Withdraws the key (ADR-0184 decision 7): the next request presenting a token exchanged under it is refused, on a connection already open too. The key's record stays, listed as `revoked`, and a rotation to it is refused. Withdrawing a key already withdrawn answers 204 again. Authorized as `iam:instance.reissue` on the installation, as withdrawing an operator's key is `iam:operator.reissue`.
 //
 // Corresponds with DELETE /v1/orgs/{org}/installations/{installation}/instances/{instance}/keys/{kid} (the `RevokeInstanceKey` operationId).
 func (c *Client) RevokeInstanceKey(ctx context.Context, org Org, installationSlug InstallationSlug, instanceSlug InstanceSlug, keyID KeyID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13918,7 +13912,7 @@ func (c *Client) RevokeInstanceKey(ctx context.Context, org Org, installationSlu
 
 // ReissueInstanceRegistrationToken Answer a new registration token for an instance. Requires the `admin` role.
 //
-// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Answers a new one-time registration token, once, and spends any the instance held before (ADR-0184 decision 3). The connector that registers with it binds the key it generated, and every key the instance held before is withdrawn then: this is how a lost key is recovered (decision 7). Until then the keys stand. Authorized as `iam:instance.reissue` on the installation.
+// Answers a new one-time registration token, once, and spends any the instance held before (ADR-0184 decision 3). The connector that registers with it binds the key it generated, and every key the instance held before is withdrawn then: this is how a lost key is recovered (decision 7). Until then the keys stand. Authorized as `iam:instance.reissue` on the installation.
 //
 // Corresponds with POST /v1/orgs/{org}/installations/{installation}/instances/{instance}/registration-token (the `ReissueInstanceRegistrationToken` operationId).
 func (c *Client) ReissueInstanceRegistrationToken(ctx context.Context, org Org, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -31846,7 +31840,7 @@ type ClientWithResponsesInterface interface {
 
 	// StartBotWorkspaceWithResponse Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
 	//
-	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a default-cluster Machine stopped because it filled its disk, which the manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -31922,7 +31916,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListChatBotsWithResponse List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
 	//
-	// Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance, its name and whether it is the organization's default cluster. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name.
+	// Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance and its name. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32829,7 +32823,7 @@ type ClientWithResponsesInterface interface {
 
 	// WithdrawInstallationBotHostingWithResponse Withdraw an installation's bot hosting. Requires the `owner` role.
 	//
-	// The default-cluster installation's hosting is garam's, and withdrawing it is answered 403; an organization stops the cluster by forbidding `iam:bot.host` (ADR-0246 decision 2). Deletes the `permit` the grant wrote, so its instances are refused as a declaration's target and as a bot token exchange's actor. Withdrawing what was never granted is answered as a withdrawal. Authorized as `iam:installation.update` on the installation.
+	// Deletes the `permit` the grant wrote, so its instances are refused as a declaration's target and as a bot token exchange's actor. Withdrawing what was never granted is answered as a withdrawal. Authorized as `iam:installation.update` on the installation.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32874,7 +32868,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteInstanceWithResponse Delete an instance's record. Requires the `admin` role.
 	//
-	// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Removes the organization's record of the instance, and with it what the instance authenticates as (ADR-0184 decision 7). Nothing in the instance is touched: garam never dials it. Authorized as `iam:instance.delete` on the installation.
+	// Removes the organization's record of the instance, and with it what the instance authenticates as (ADR-0184 decision 7). Nothing in the instance is touched: garam never dials it. Authorized as `iam:instance.delete` on the installation.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32892,7 +32886,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateInstanceWithBodyWithResponse Rename or describe an instance. Requires the `admin` role.
 	//
-	// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
+	// Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -32901,7 +32895,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateInstanceWithResponse Rename or describe an instance. Requires the `admin` role.
 	//
-	// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
+	// Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -32982,7 +32976,7 @@ type ClientWithResponsesInterface interface {
 
 	// RevokeInstanceKeyWithResponse Withdraw an instance's key and every token exchanged under it. Requires the `admin` role.
 	//
-	// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Withdraws the key (ADR-0184 decision 7): the next request presenting a token exchanged under it is refused, on a connection already open too. The key's record stays, listed as `revoked`, and a rotation to it is refused. Withdrawing a key already withdrawn answers 204 again. Authorized as `iam:instance.reissue` on the installation, as withdrawing an operator's key is `iam:operator.reissue`.
+	// Withdraws the key (ADR-0184 decision 7): the next request presenting a token exchanged under it is refused, on a connection already open too. The key's record stays, listed as `revoked`, and a rotation to it is refused. Withdrawing a key already withdrawn answers 204 again. Authorized as `iam:instance.reissue` on the installation, as withdrawing an operator's key is `iam:operator.reissue`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32991,7 +32985,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReissueInstanceRegistrationTokenWithResponse Answer a new registration token for an instance. Requires the `admin` role.
 	//
-	// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Answers a new one-time registration token, once, and spends any the instance held before (ADR-0184 decision 3). The connector that registers with it binds the key it generated, and every key the instance held before is withdrawn then: this is how a lost key is recovered (decision 7). Until then the keys stand. Authorized as `iam:instance.reissue` on the installation.
+	// Answers a new one-time registration token, once, and spends any the instance held before (ADR-0184 decision 3). The connector that registers with it binds the key it generated, and every key the instance held before is withdrawn then: this is how a lost key is recovered (decision 7). Until then the keys stand. Authorized as `iam:instance.reissue` on the installation.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -55901,7 +55895,7 @@ func (c *ClientWithResponses) RestartBotWorkspacesWithResponse(ctx context.Conte
 
 // StartBotWorkspaceWithResponse Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
 //
-// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a default-cluster Machine stopped because it filled its disk, which the manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -56025,7 +56019,7 @@ func (c *ClientWithResponses) ListChatsWithResponse(ctx context.Context, org Org
 
 // ListChatBotsWithResponse List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
 //
-// Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance, its name and whether it is the organization's default cluster. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name.
+// Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance and its name. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -57544,7 +57538,7 @@ func (c *ClientWithResponses) AcceptInstallationActionsWithResponse(ctx context.
 
 // WithdrawInstallationBotHostingWithResponse Withdraw an installation's bot hosting. Requires the `owner` role.
 //
-// The default-cluster installation's hosting is garam's, and withdrawing it is answered 403; an organization stops the cluster by forbidding `iam:bot.host` (ADR-0246 decision 2). Deletes the `permit` the grant wrote, so its instances are refused as a declaration's target and as a bot token exchange's actor. Withdrawing what was never granted is answered as a withdrawal. Authorized as `iam:installation.update` on the installation.
+// Deletes the `permit` the grant wrote, so its instances are refused as a declaration's target and as a bot token exchange's actor. Withdrawing what was never granted is answered as a withdrawal. Authorized as `iam:installation.update` on the installation.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -57619,7 +57613,7 @@ func (c *ClientWithResponses) CreateInstanceWithResponse(ctx context.Context, or
 
 // DeleteInstanceWithResponse Delete an instance's record. Requires the `admin` role.
 //
-// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Removes the organization's record of the instance, and with it what the instance authenticates as (ADR-0184 decision 7). Nothing in the instance is touched: garam never dials it. Authorized as `iam:instance.delete` on the installation.
+// Removes the organization's record of the instance, and with it what the instance authenticates as (ADR-0184 decision 7). Nothing in the instance is touched: garam never dials it. Authorized as `iam:instance.delete` on the installation.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -57649,7 +57643,7 @@ func (c *ClientWithResponses) GetInstanceWithResponse(ctx context.Context, org O
 
 // UpdateInstanceWithBodyWithResponse Rename or describe an instance. Requires the `admin` role.
 //
-// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
+// Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -57664,7 +57658,7 @@ func (c *ClientWithResponses) UpdateInstanceWithBodyWithResponse(ctx context.Con
 
 // UpdateInstanceWithResponse Rename or describe an instance. Requires the `admin` role.
 //
-// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
+// Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -57799,7 +57793,7 @@ func (c *ClientWithResponses) ListInstanceKeysWithResponse(ctx context.Context, 
 
 // RevokeInstanceKeyWithResponse Withdraw an instance's key and every token exchanged under it. Requires the `admin` role.
 //
-// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Withdraws the key (ADR-0184 decision 7): the next request presenting a token exchanged under it is refused, on a connection already open too. The key's record stays, listed as `revoked`, and a rotation to it is refused. Withdrawing a key already withdrawn answers 204 again. Authorized as `iam:instance.reissue` on the installation, as withdrawing an operator's key is `iam:operator.reissue`.
+// Withdraws the key (ADR-0184 decision 7): the next request presenting a token exchanged under it is refused, on a connection already open too. The key's record stays, listed as `revoked`, and a rotation to it is refused. Withdrawing a key already withdrawn answers 204 again. Authorized as `iam:instance.reissue` on the installation, as withdrawing an operator's key is `iam:operator.reissue`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -57814,7 +57808,7 @@ func (c *ClientWithResponses) RevokeInstanceKeyWithResponse(ctx context.Context,
 
 // ReissueInstanceRegistrationTokenWithResponse Answer a new registration token for an instance. Requires the `admin` role.
 //
-// An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Answers a new one-time registration token, once, and spends any the instance held before (ADR-0184 decision 3). The connector that registers with it binds the key it generated, and every key the instance held before is withdrawn then: this is how a lost key is recovered (decision 7). Until then the keys stand. Authorized as `iam:instance.reissue` on the installation.
+// Answers a new one-time registration token, once, and spends any the instance held before (ADR-0184 decision 3). The connector that registers with it binds the key it generated, and every key the instance held before is withdrawn then: this is how a lost key is recovered (decision 7). Until then the keys stand. Authorized as `iam:instance.reissue` on the installation.
 //
 // Returns a wrapper object for the known response body format(s).
 //

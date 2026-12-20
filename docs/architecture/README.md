@@ -2619,3 +2619,7 @@ ADRs:
 - [0349](./adr/0349-the-desktop-runs-no-mvmd-setup-at-its-start-and-asks-the-owner-for-no-admin-rights-there.md)
   — the desktop runs no mvmd setup at its start and keeps no record of
   one; retires 0263 decision 1; accepted
+- [0350](./adr/0350-garam-ships-no-default-bot-cluster-and-no-connector-module.md)
+  — garam ships no default bot cluster and no `connector/` module, and the
+  default cluster's fields, routes, app and operator leave the contract;
+  supersedes 0196 and 0246 in what 0325 left; accepted

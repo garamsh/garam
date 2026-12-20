@@ -44,12 +44,10 @@ here by version.
   ([ADR-0218](./adr/0218-garam-absorbs-garam-bot-under-bot-and-the-daemon-boundary-becomes-a-module-boundary.md),
   [ADR-0179](./adr/0179-garam-renames-agent-to-bot-and-agent-means-the-harness.md),
   `bot/README.md`).
-- **Placing an organization's bots.** The default cluster's connector
-  under `connector/` applies what garam-server declares for each
-  organization's default-cluster instance and reports back
-  ([ADR-0196](./adr/0196-garams-connectors-are-the-module-connector-tagged-and-released-on-their-own-and-interface-4-is-garams-lib-cluster-connection.md),
-  [ADR-0246](./adr/0246-every-organization-has-a-default-cluster-instance-of-a-platform-app-of-its-own-that-one-connector-run-by-garam-serves.md),
-  [adapter.md](./adapter.md), [bots.md](./bots.md)).
+- **Placing an organization's bots.** An organization's bots run on a
+  cluster it registered, by garam-bot's connector
+  `bot/operator/cmd/connector`; garam runs no cluster for it
+  ([ADR-0350](./adr/0350-garam-ships-no-default-bot-cluster-and-no-connector-module.md), [adapter.md](./adapter.md), [bots.md](./bots.md)).
 - **The API contract.** `api/openapi.yaml` and `api/machine.yaml` are
   the source of truth for every operation garam-server serves, and the
   clients here generate from them
@@ -76,9 +74,8 @@ here by version.
 - **A PC connector.** garam ships none: a PC is not a place garam
   places an organization's bots on
   ([ADR-0331](./adr/0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md)).
-- **The cluster's connector** under `connector/cmd/cluster`, which is
-  not built (#2133); the cluster's connector that runs is garam-bot's,
-  `bot/operator/cmd/connector`.
+- **The cluster's connector** is garam-bot's,
+  `bot/operator/cmd/connector`; garam has none of its own.
 
 ## Units
 
@@ -91,7 +88,6 @@ unit is responsible for.
 - `garam-cli/` — the `garam` binary.
 - `bot/` — garam-bot: the runtime and `garam-bot daemon`, its published
   interfaces under `bot/api`, and its operator under `bot/operator`.
-- `connector/` — the default cluster's connector.
 - `lib/platform-sdk-go/` and `lib/platform-sdk-ts/` — the clients
   generated from `api/`.
 - `lib/session/` — the person's session the CLI and the desktop app
@@ -126,7 +122,7 @@ names the ones it rests on.
 | One `garam` package carries the desktop app and the daemon | [ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md) |
 | garam-bot is merged under `bot/` | [ADR-0218](./adr/0218-garam-absorbs-garam-bot-under-bot-and-the-daemon-boundary-becomes-a-module-boundary.md) |
 | The first release is a local hub in the desktop core | [ADR-0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md) |
-| garam's connectors are the module `connector/` | [ADR-0196](./adr/0196-garams-connectors-are-the-module-connector-tagged-and-released-on-their-own-and-interface-4-is-garams-lib-cluster-connection.md) |
+| garam ships no default cluster and no `connector/` module | [ADR-0350](./adr/0350-garam-ships-no-default-bot-cluster-and-no-connector-module.md) |
 | A PC is not a place, and garam ships no host connector | [ADR-0331](./adr/0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md) |
 
 ## Non-functional goals

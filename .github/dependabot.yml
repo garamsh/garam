@@ -116,13 +116,12 @@ updates:
       - dependency-name: "golang.org/x/tools"
       - dependency-name: "mvdan.cc/sh/v3"
 
-  # The requirements of the Go libraries under lib/, of connector, of garam-cli
+  # The requirements of the Go libraries under lib/, of garam-cli
   # (ADR-0132, ADR-0133): the tests' assertion library, the generated
   # clients' runtime, and the client CLI's command, YAML and MCP
   # libraries.
   - package-ecosystem: "gomod"
     directories:
-      - "/connector"
       - "/lib/errorx"
       - "/lib/grn"
       - "/lib/pluginregistry"

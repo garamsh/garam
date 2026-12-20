@@ -16,8 +16,6 @@ api
 # The repository's Go tools, which go.work makes every module's.
 tooling
 lib/errorx
-# garam's connectors (ADR-0196, ADR-0210).
-connector
 lib/grn
 # A workspace plugin's versions read from its OCI registry (#3055).
 lib/pluginregistry
@@ -25,7 +23,7 @@ lib/pluginregistry
 lib/platform-sdk-go api
 # The sign-in the CLI and the desktop app share (ADR-0202).
 lib/session
-# The trace setup of connector/ and garam-server (#2961).
+# The trace setup of garam-server (#2961).
 lib/tracing
 # The client CLI derives its commands from api/openapi.yaml, and its
 # coverage test reads it.

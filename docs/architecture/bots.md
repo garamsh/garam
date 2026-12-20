@@ -76,11 +76,6 @@ How garam-server stores, wakes and judges these is garam-server's
   `<secret-name>/<key>` (DECL-8) are refused, as are an object with no
   namespace and one over 64 KiB; the refusal is 422 naming the field.
   Only DECL-7's members are kept.
-  - On an organization's default-cluster instance the namespace must
-    be the one `grn.NamespaceOf` in `lib/grn` gives its owner
-    (`grn:acme` is `org-acme`), the rule the default-cluster connector
-    under `connector/` applies too; another is answered 422 naming the
-    namespace expected.
   - Two live declarations of an instance never name one object, and a
     declaration of a kind, namespace and name the instance's kept
     report shows held by a cluster-owned object is refused 409. That
@@ -135,9 +130,8 @@ How garam-server stores, wakes and judges these is garam-server's
   declaration's `spec.workspaceStart` as its next generation, for a
   person who reads the bot with `iam:bot.read` and may place it with
   `iam:bot.place` on its instance, and only while the bot is judged
-  for a stop its place made (`EgressLimit`), or for a default-cluster
-  Machine its manager stopped because it filled its disk (`DiskFull`,
-  #2941); any other judgement is answered 409. A write of the same Bot
+  for a stop its place made (`EgressLimit`), or for a Machine its
+  manager stopped because it filled its disk (`DiskFull`, #2941); any other judgement is answered 409. A write of the same Bot
   that names no `workspaceStart` keeps the one it held, so a client
   that writes the Bot whole does not undo the word. The place starts
   the workspace once, where the word is later than the stop (bot ADR
@@ -174,12 +168,8 @@ How garam-server stores, wakes and judges these is garam-server's
   organization.** A bot whose `Available` condition turns `EgressLimit`
   (interface 1 STA-2, release 0.11.0) or `DiskFull` (release 0.12.0)
   is noted once for each change into it (#2902, #2747), and
-  `getBotUsage` answers the month's notices. The default cluster is
-  each organization's one instance of its `garam-default-cluster`
-  installation, which the organization sees with
-  `defaultCluster: true`, places bots on and cannot change (#2711,
-  #2722,
-  [ADR-0246](./adr/0246-every-organization-has-a-default-cluster-instance-of-a-platform-app-of-its-own-that-one-connector-run-by-garam-serves.md)).
+  `getBotUsage` answers the month's notices. No default cluster
+  exists to stop one ([ADR-0350](./adr/0350-garam-ships-no-default-bot-cluster-and-no-connector-module.md)).
 - **A bot works in Cowork through fifteen hub tools**, a bot of the
   owner's in the personal Cowork on its PC as a participant, a bot
   registered with an organization in that organization's Cowork as

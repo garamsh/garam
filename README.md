@@ -45,7 +45,6 @@ Each root folder is an executable unit or what supports one
   ([ADR-0133](./docs/architecture/adr/0133-garam-is-the-one-client-cli-and-carries-every-services-commands-from-garam-cli.md));
 - `bot/` — garam-bot, the daemon that runs bots, with the operator under
   `bot/operator/` ([bot/README.md](./bot/README.md));
-- `connector/` — garam's connectors ([connector/README.md](./connector/README.md));
 - `lib/` — the code libraries more than one of them links, and the API
   clients `lib/platform-sdk-go` and `lib/platform-sdk-ts`;
 - `packaging/`, `tooling/` and `docs/` — what supports the rest.

@@ -592,7 +592,7 @@ var apiOperations = []apiOperation{
 		ID: "listInstances", Method: "GET", Path: "/v1/orgs/{org}/installations/{installation}/instances",
 		Words: []string{"installations", "instances"}, Verb: "list", Short: "List an installation's instances. Requires the `member` role.",
 		Args: []string{"installation"}, FromOrg: true,
-		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt", "defaultCluster"},
+		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListInstancesRequest(server, path[0], path[1])
 		},
@@ -607,7 +607,7 @@ var apiOperations = []apiOperation{
 			{Name: "kind", In: "body", Kind: "string", Required: false, Help: "At most 64 characters once surrounding space is trimmed."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"instance.grn", "instance.installationGrn", "instance.name", "instance.description", "instance.kind", "instance.orgGrn", "instance.createdBy", "instance.createdAt", "instance.defaultCluster", "registration.registrationToken", "registration.expiresAt"},
+		Columns:  []string{"instance.grn", "instance.installationGrn", "instance.name", "instance.description", "instance.kind", "instance.orgGrn", "instance.createdBy", "instance.createdAt", "registration.registrationToken", "registration.expiresAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateInstanceRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -616,7 +616,7 @@ var apiOperations = []apiOperation{
 		ID: "getInstance", Method: "GET", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}",
 		Words: []string{"installations", "instances"}, Verb: "get", Short: "Read one of an organization's instances. Requires the `member` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
-		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt", "defaultCluster"},
+		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetInstanceRequest(server, path[0], path[1], path[2])
 		},
@@ -631,7 +631,7 @@ var apiOperations = []apiOperation{
 			{Name: "kind", In: "body", Kind: "string", Required: false, Help: "At most 64 characters once surrounding space is trimmed."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt", "defaultCluster"},
+		Columns:  []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUpdateInstanceRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},
@@ -1661,7 +1661,7 @@ var apiOperations = []apiOperation{
 		ID: "listChatBots", Method: "GET", Path: "/v1/orgs/{org}/chat/bots",
 		Words: []string{"chat", "bots"}, Verb: "list", Short: "List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"grn", "name", "namespace", "instance", "instanceName", "defaultCluster"},
+		Columns: []string{"grn", "name", "namespace", "instance", "instanceName"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListChatBotsRequest(server, path[0])

@@ -21,9 +21,6 @@ type ChatBot struct {
 	// what the organization calls it.
 	Instance     string `json:"instance"`
 	InstanceName string `json:"instanceName"`
-	// DefaultCluster says it runs on the organization's default cluster,
-	// which garam runs.
-	DefaultCluster bool `json:"defaultCluster"`
 }
 
 // ChatMessage is one message of an organization's chat.
@@ -64,7 +61,7 @@ func (c *Client) ChatBots(ctx context.Context, org string) ([]ChatBot, error) {
 	for _, b := range resp.JSON200.Bots {
 		bots = append(bots, ChatBot{
 			GRN: b.Grn, Org: org, Name: b.Name, Namespace: b.Namespace,
-			Instance: b.Instance, InstanceName: b.InstanceName, DefaultCluster: b.DefaultCluster,
+			Instance: b.Instance, InstanceName: b.InstanceName,
 		})
 	}
 	return bots, nil

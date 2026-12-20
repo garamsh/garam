@@ -25,7 +25,7 @@ func chatPlatform(f *fake) *[]map[string]any {
 		case path == "/v1/orgs/acme/chat/bots" && r.Method == http.MethodGet:
 			send(w, map[string]any{"bots": []map[string]any{{
 				"grn": helperBot, "name": "helper", "namespace": "org-acme",
-				"instance": "grn:acme/iam/instance/default", "instanceName": "default", "defaultCluster": true,
+				"instance": "grn:acme/iam/instance/default", "instanceName": "default",
 			}}})
 		case path == "/v1/orgs/acme/chat/messages" && r.Method == http.MethodPost:
 			var draft struct {
@@ -70,7 +70,7 @@ func TestChatBots_ListsTheBotsTheOrganizationLetsThePersonChatWithAndWhereEachRu
 	require.NoError(t, err)
 	assert.Equal(t, []account.ChatBot{{
 		GRN: helperBot, Org: "acme", Name: "helper", Namespace: "org-acme",
-		Instance: "grn:acme/iam/instance/default", InstanceName: "default", DefaultCluster: true,
+		Instance: "grn:acme/iam/instance/default", InstanceName: "default",
 	}}, bots)
 }
 

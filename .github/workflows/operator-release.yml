@@ -77,6 +77,16 @@ jobs:
       # writes nothing back to the repository (ci.md §Security baseline).
       contents: read
     environment: releases
+    # A registry on the runner that the push step stages each image in. `docker push` sends a layer
+    # in one request, and the proxy in front of the release registry refuses a request body over
+    # 100 MB (413), which a layer of the Claude Code image passes (bot/operator/v0.1.0-dev.14, run
+    # 50593768821). Pushed here first, the image keeps the manifest and digest `docker push` makes,
+    # and regctl copies it on in chunks below that limit.
+    services:
+      stage:
+        image: mirror.gcr.io/library/registry:3@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
+        ports:
+          - 5000:5000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -151,6 +161,12 @@ jobs:
           username: ${{ secrets.OCI_REGISTRY_USERNAME }}
           password: ${{ secrets.OCI_REGISTRY_PASSWORD }}
 
+      # regctl copies the staged images to the release registry, reading the login above from
+      # Docker's configuration.
+      - uses: regclient/actions/regctl-installer@dd58ad94f76adb73d8ac1bf75ed25f01545d5b32 # v0.2.0
+        with:
+          release: v0.12.0
+
       # Still reversible: before the first push, each repository, the chart's
       # included, is asked for the version's tag, and only the answer "no such
       # tag" lets the run go on (ADR 0232 decision 3). A version a repository
@@ -178,29 +194,38 @@ jobs:
           done
 
       # The irreversible steps. Every reference passes the rule every push here
-      # passes (#325) and every image is renamed first, so a reference that cannot
-      # be formed or is refused fails before any upload begins. The local names are
-      # the ones the two build-images targets write; a rename there leaves `docker
-      # tag` with no such image, which fails here rather than pushing something
-      # else.
+      # passes (#325) and every image is renamed and staged first, so a reference
+      # that cannot be formed or is refused fails before any upload to the release
+      # registry begins. The local names are the ones the two build-images targets
+      # write; a rename there leaves `docker tag` with no such image, which fails
+      # here rather than pushing something else. regctl sends a blob over 50 MiB as
+      # PATCH requests of 50 MiB, under the proxy's 100 MB limit, and copies the
+      # staged manifest unchanged, so the digest is the one `docker push` made.
       - id: push
         env:
           REGISTRY: ${{ steps.registry.outputs.registry }}
+          HOST: ${{ steps.registry.outputs.host }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
+          stage=localhost:5000
+          repositories=""
           for image in $OPERATOR_IMAGES; do
             make verify-image-ref IMAGE_REF="$REGISTRY/garam/bot/operator-$image:$VERSION"
-            docker tag "garam-bot/operator-$image:$GITHUB_SHA" "$REGISTRY/garam/bot/operator-$image:$VERSION"
+            docker tag "garam-bot/operator-$image:$GITHUB_SHA" "$stage/garam/bot/operator-$image:$VERSION"
+            repositories="$repositories garam/bot/operator-$image"
           done
           for image in $BOT_IMAGES; do
-            docker tag "garam-bot-$image:$GITHUB_SHA" "$REGISTRY/garam/bot/$image:$VERSION"
+            docker tag "garam-bot-$image:$GITHUB_SHA" "$stage/garam/bot/$image:$VERSION"
+            repositories="$repositories garam/bot/$image"
           done
-          for image in $OPERATOR_IMAGES; do
-            docker push "$REGISTRY/garam/bot/operator-$image:$VERSION"
+          for repository in $repositories; do
+            docker push "$stage/$repository:$VERSION"
           done
-          for image in $BOT_IMAGES; do
-            docker push "$REGISTRY/garam/bot/$image:$VERSION"
+          regctl registry set "$stage" --tls disabled
+          regctl registry set "$HOST" --blob-max 52428800 --blob-chunk 52428800
+          for repository in $repositories; do
+            regctl image copy "$stage/$repository:$VERSION" "$REGISTRY/$repository:$VERSION"
           done
 
       # The chart goes last, once every image it is installed with is in the

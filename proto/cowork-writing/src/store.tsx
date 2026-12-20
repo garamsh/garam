@@ -28,13 +28,14 @@ import {
   type Role,
   type Template,
   type Value,
+  type Room,
   type Version,
   type ViewType,
 } from "./model";
 import { sample } from "./seed";
 import { applyStep, changedPages, type Step } from "./undo";
 
-const KEY = "garam-cowork-proto-state-v4";
+const KEY = "garam-cowork-proto-state-v5";
 
 function load(t: T, lang: Lang): State {
   try {
@@ -51,6 +52,7 @@ function load(t: T, lang: Lang): State {
         ),
         orgDefault: read.orgDefault ?? "edit",
         chats: read.chats ?? {},
+        rooms: read.rooms ?? {},
         inbox: read.inbox ?? [],
       };
     }
@@ -145,7 +147,7 @@ function actions(
     createPage(
       parent: string | null,
       fields: Partial<
-        Pick<Page, "title" | "values" | "view" | "collection">
+        Pick<Page, "title" | "values" | "view" | "collection" | "blocks">
       > = {},
       by = ME,
     ): string {
@@ -430,6 +432,18 @@ function actions(
           text,
           at: Date.now(),
         });
+      });
+    },
+    makeRoom(title: string): string {
+      const id = newId("room");
+      edit((s) => {
+        s.rooms[id] = { id, title, members: [ME], at: Date.now() };
+      });
+      return id;
+    },
+    setRoom(id: string, change: Partial<Pick<Room, "title" | "members">>) {
+      edit((s) => {
+        Object.assign(s.rooms[id], change);
       });
     },
     dismiss(itemId: string) {

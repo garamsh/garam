@@ -201,7 +201,7 @@ export function PropValue({
             setEditing(false);
           }}
           onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
             if (e.key === "Enter") e.currentTarget.blur();
             if (e.key === "Escape") {
               setDraft("");
@@ -300,7 +300,12 @@ function SelectOptions({
         onChange={(e) => setTyped(e.target.value)}
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) make();
+          if (
+            e.key === "Enter" &&
+            !e.nativeEvent.isComposing &&
+            e.keyCode !== 229
+          )
+            make();
         }}
         className="mb-1 h-8 w-full rounded-md bg-muted/60 px-2 text-sm outline-none"
       />
@@ -347,7 +352,7 @@ export function PropName({
           setRenaming(false);
         }}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === "Enter") e.currentTarget.blur();
           if (e.key === "Escape") setRenaming(false);
         }}

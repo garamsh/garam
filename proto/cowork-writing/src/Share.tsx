@@ -43,7 +43,10 @@ export function useShareSummary(page: Page) {
   const { t } = useT();
   const { state } = useStore();
   const { grants, from } = grantsOf(state, page);
-  if (!from || !from.restricted) return t("share.everyone");
+  if (!from || !from.restricted)
+    return grants.length
+      ? t("share.everyonePlus", { n: grants.length })
+      : t("share.everyone");
   return t("share.count", { n: grants.length + 1 });
 }
 

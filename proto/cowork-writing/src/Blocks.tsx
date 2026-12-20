@@ -3,6 +3,7 @@ import { FileTextIcon, GripVerticalIcon } from "lucide-react";
 import {
   type DragEvent,
   type KeyboardEvent,
+  type MouseEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -27,11 +28,13 @@ import {
   collapsed,
   placeCaret,
   rangeOf,
+  safeHref,
   splitAtCaret,
   textLength,
 } from "./caret";
 import { reveal } from "./design";
 import { Editable } from "./Editable";
+import { Canvas, FileLine, fileBlock } from "./Media";
 import { useT } from "./i18n";
 import {
   type Block,
@@ -209,13 +212,20 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
     };
     switch (choice.kind) {
       case "block": {
-        if (choice.type === "divider") {
+        if (choice.type === "divider" || choice.type === "canvas") {
+          // A line that holds no text is followed by one that does, so
+          // writing goes on below it.
           const line = block("p");
           const next = [...base];
           next.splice(
             emptyLine ? index : index + 1,
             emptyLine ? 1 : 0,
-            block("divider"),
+            block(
+              choice.type,
+              "",
+              ME,
+              choice.type === "canvas" ? { strokes: [] } : {},
+            ),
             line,
           );
           set(next);
@@ -399,7 +409,8 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
       setDrag({ ...drag, over: b.id, after });
   };
   const drop = () => {
-    if (!drag?.over) return setDrag(null);
+    if (!drag) return;
+    if (!drag.over) return setDrag(null);
     const moving = blocks.find((x) => x.id === drag.id)!;
     const rest = blocks.filter((x) => x.id !== drag.id);
     const at = rest.findIndex((x) => x.id === drag.over) + (drag.after ? 1 : 0);
@@ -408,9 +419,36 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
     setDrag(null);
   };
 
+  // Files dropped or pasted become file lines after the line they land
+  // on, or at the end.
+  const addFiles = async (files: File[], after?: string) => {
+    if (readOnly || !files.length) return;
+    const made = await Promise.all(files.map(fileBlock));
+    const next = [...page.blocks];
+    const at = after ? next.findIndex((x) => x.id === after) + 1 : next.length;
+    next.splice(at || next.length, 0, ...made);
+    set(next);
+  };
+  const filesOver = (e: DragEvent) => {
+    if (readOnly || !e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  };
+  const dropFiles = (e: DragEvent) => {
+    if (readOnly || !e.dataTransfer.files.length) return;
+    e.preventDefault();
+    const row = (e.target as HTMLElement).closest<HTMLElement>("[data-block]");
+    void addFiles([...e.dataTransfer.files], row?.dataset.block);
+  };
+
   let number = 0;
   return (
-    <div className="flex flex-col gap-0.5" onDragEnd={() => setDrag(null)}>
+    <div
+      className="flex flex-col gap-0.5"
+      onDragEnd={() => setDrag(null)}
+      onDragOver={filesOver}
+      onDrop={dropFiles}
+    >
       {blocks.map((b, index) => {
         number = b.type === "number" ? number + 1 : 0;
         const line = (
@@ -422,6 +460,8 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
             onInput={(html) => onInput(b, html)}
             onKey={(e) => onKey(b, index, e)}
             onPasteLines={(lines) => pasteLines(index, lines)}
+            onPasteFiles={(files) => void addFiles(files, b.id)}
+            patch={(change) => replace(b.id, change)}
             toggle={() => replace(b.id, { checked: !b.checked })}
             placeholder={
               blocks.length === 1 && index === 0
@@ -611,6 +651,8 @@ function BlockLine({
   onInput,
   onKey,
   onPasteLines,
+  onPasteFiles,
+  patch,
   toggle,
   placeholder,
   alwaysHint,
@@ -622,6 +664,8 @@ function BlockLine({
   onInput: (html: string) => void;
   onKey: (e: KeyboardEvent<HTMLDivElement>) => void;
   onPasteLines: (lines: string[]) => void;
+  onPasteFiles: (files: File[]) => void;
+  patch: (change: Partial<Block>) => void;
   toggle: () => void;
   placeholder: string;
   alwaysHint: boolean;
@@ -649,14 +693,36 @@ function BlockLine({
     );
   }
   if (b.type === "bot") return <BotBlock b={b} />;
+  if (b.type === "canvas")
+    return (
+      <Canvas
+        strokes={b.strokes ?? []}
+        readOnly={readOnly}
+        set={(strokes) => patch({ strokes })}
+      />
+    );
+  if (b.type === "file" && b.file) return <FileLine file={b.file} />;
+  // A link in a line opens on a click, and in a tab on Ctrl+click; the
+  // words of a link are changed from the keyboard.
+  const follow = (e: MouseEvent) => {
+    const a = (e.target as HTMLElement).closest("a");
+    const href = a?.getAttribute("href");
+    if (!href || !safeHref(href)) return;
+    e.preventDefault();
+    const page = href.match(/^#\/p\/(.+)$/)?.[1];
+    if (e.ctrlKey || e.metaKey || !page) open(href, "_blank", "noopener");
+    else app.go(page);
+  };
   const text = (
     <Editable
+      onClick={follow}
       ref={setRef}
       readOnly={readOnly}
       html={b.text}
       onChange={onInput}
       onKeyDown={onKey}
       onPasteLines={onPasteLines}
+      onPasteFiles={onPasteFiles}
       placeholder={placeholder}
       label={t(`block.${b.type}` as "block.p")}
       className={cn(

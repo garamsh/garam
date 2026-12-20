@@ -32,7 +32,10 @@ import { type AppApi, AppContext } from "./app-context";
 import { type Design, loadDesign, saveDesign } from "./design";
 import { type Lang, LangContext, translator, useT } from "./i18n";
 import {
+  block,
+  canEdit,
   childrenOf,
+  ME,
   PEOPLE,
   type Role,
   roleOf,
@@ -41,6 +44,7 @@ import {
 } from "./model";
 import { FormatBubble } from "./FormatBubble";
 import { PageView } from "./PageView";
+import { fileBlock } from "./Media";
 import { Palette, type PaletteCommand } from "./Palette";
 import { useName } from "./People";
 import { askBot } from "./BotBlock";
@@ -109,6 +113,7 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
   const [viewer, setViewer] = useState("me");
   const forcedRole = useMemo(forcedRoleOf, []);
   const titleRef = useRef<HTMLDivElement | null>(null);
+  const fileInput = useRef<HTMLInputElement | null>(null);
 
   const setDesign = (next: Design) => {
     setDesignState(next);
@@ -243,6 +248,25 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
                 },
               ]),
           },
+          ...(canEdit(api.roleOn(page))
+            ? [
+                {
+                  id: "canvas",
+                  label: t("cmd.canvas"),
+                  run: () =>
+                    act.setBlocks(page.id, [
+                      ...page.blocks,
+                      block("canvas", "", ME, { strokes: [] }),
+                      block("p"),
+                    ]),
+                },
+                {
+                  id: "file",
+                  label: t("cmd.file"),
+                  run: () => fileInput.current?.click(),
+                },
+              ]
+            : []),
           {
             id: "template",
             label: t("saveTemplate"),
@@ -273,6 +297,14 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
         ]
       : []),
     {
+      id: "room",
+      label: t("chat.newRoom"),
+      run: () => {
+        act.makeRoom(t("chat.newRoomName"));
+        goScreen("chat");
+      },
+    },
+    {
       id: "lang",
       label: t("language"),
       run: () => setLang(lang === "ko" ? "en" : "ko"),
@@ -281,7 +313,34 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
 
   return (
     <AppContext.Provider value={api}>
+      <input
+        ref={fileInput}
+        type="file"
+        multiple
+        hidden
+        onChange={async (e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (!page || !files.length) return;
+          const made = await Promise.all(files.map(fileBlock));
+          act.setBlocks(page.id, [...page.blocks, ...made]);
+        }}
+      />
       <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+        {/* The first Tab goes past the column straight to the writing. */}
+        <a
+          href="#content"
+          onClick={(e) => {
+            e.preventDefault();
+            const to =
+              titleRef.current ??
+              document.querySelector<HTMLElement>("main h1, main [tabindex]");
+            to?.focus();
+          }}
+          className="fixed top-2 left-2 z-50 -translate-y-20 rounded-md bg-popover px-3 py-2 text-sm shadow-md focus-visible:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {t("skipToContent")}
+        </a>
         {/* Under 768 pixels the column folds away behind one button and
             slides over the screen when opened. */}
         <button

@@ -94,3 +94,8 @@ export function caretRect(): DOMRect | null {
 
 export const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// Where a link in a line may point: a page of this Cowork, or the web
+// and mail. Anything else, a script above all, is refused.
+export const safeHref = (href: string) =>
+  /^(#\/p\/[\w-]+|https?:\/\/\S+|mailto:\S+)$/.test(href);

@@ -1,4 +1,4 @@
-import { escapeHtml } from "./caret";
+import { escapeHtml, safeHref } from "./caret";
 import { type Block, type BlockType, block, ME } from "./model";
 
 // A page's body as the server keeps it: one Markdown text (garam-server
@@ -25,7 +25,7 @@ const INLINE_OUT: [RegExp, string][] = [
 const inlineOut = (html: string) =>
   INLINE_OUT.reduce(
     (text, [pattern, mark]) => text.replace(pattern, mark),
-    html,
+    html.replace(/<a href="([^"]*)"[^>]*>(.*?)<\/a>/g, "[$2]($1)"),
   ).replace(/<[^>]+>/g, "");
 
 const inlineIn = (text: string) =>
@@ -33,6 +33,9 @@ const inlineIn = (text: string) =>
     .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
     .replace(/~~(.+?)~~/g, "<s>$1</s>")
     .replace(/`(.+?)`/g, "<code>$1</code>")
+    .replace(/\[(.+?)\]\(([^)\s]+)\)/g, (all, text: string, href: string) =>
+      safeHref(href) ? `<a href="${href}">${text}</a>` : all,
+    )
     .replace(/(^|[^\w])_(.+?)_(?!\w)/g, "$1<i>$2</i>");
 
 export function toMarkdown(
@@ -65,6 +68,10 @@ export function toMarkdown(
           return `[${title(b.ref ?? "")}](node:${b.ref})`;
         case "bot":
           return `<!-- bot ${b.bot?.who}: ${b.bot?.ask} -->`;
+        case "canvas":
+          return `<!-- canvas ${b.strokes?.length ?? 0} strokes -->`;
+        case "file":
+          return `[${b.file?.name ?? ""}](file:${b.id})`;
         default:
           return text;
       }

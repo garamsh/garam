@@ -319,7 +319,9 @@ export function Sidebar({
             aria-label={t("pages")}
             className="animate-in pb-1 duration-200 fade-in-0"
           >
-            {childrenOf(state, null).map((p) => row(p, 1))}
+            {childrenOf(state, null)
+              .filter((p) => !p.botHomes)
+              .map((p) => row(p, 1))}
           </ul>
         )}
         {menuRow("bots", BotIcon, t("menu.bots"))}

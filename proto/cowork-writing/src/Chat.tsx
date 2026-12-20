@@ -1,10 +1,23 @@
 import { cn } from "@garam/design/lib/utils";
-import { ArrowUpRightIcon, XIcon } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@garam/design/ui/dropdown-menu";
+import {
+  ArrowUpRightIcon,
+  FileTextIcon,
+  HashIcon,
+  PlusIcon,
+  XIcon,
+} from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { useApp } from "./app-context";
 import { ago, useT } from "./i18n";
-import { BOTS } from "./model";
+import { BOTS, ME, PEOPLE } from "./model";
 import { Face, useName } from "./People";
 import { useStore } from "./store";
 
@@ -17,13 +30,15 @@ function calledBot(text: string): string | null {
   return null;
 }
 
-// One page's conversation: what people and bots said about it. Calling
-// a bot by name hands it the line as work on this page.
+// One conversation: a page's, about it, or a room's made in Chat.
+// Calling a bot by name in a page's hands it the line as work on the
+// page.
 export function Thread({
   pageId,
   close,
   showPage,
 }: {
+  // A page's ID, or a room's.
   pageId: string;
   close?: () => void;
   showPage?: boolean;
@@ -35,6 +50,7 @@ export function Thread({
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const page = state.pages[pageId];
+  const room = state.rooms[pageId];
   const lines = state.chats[pageId] ?? [];
 
   useEffect(
@@ -42,14 +58,14 @@ export function Thread({
     [lines.length],
   );
 
-  if (!page) return null;
+  if (!page && !room) return null;
 
   const send = () => {
     const said = text.trim();
     if (!said) return;
     act.say(pageId, app.viewer, said);
     setText("");
-    const bot = calledBot(said);
+    const bot = page && calledBot(said);
     if (bot) app.askBot(pageId, bot, said);
   };
   const keys = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -63,10 +79,14 @@ export function Thread({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-12 shrink-0 items-center gap-2 px-4">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">
-          {showPage ? page.title || t("untitled") : t("chat.aboutPage")}
-        </span>
-        {showPage && (
+        {room ? (
+          <RoomHead id={room.id} />
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+            {showPage ? page.title || t("untitled") : t("chat.aboutPage")}
+          </span>
+        )}
+        {showPage && page && (
           <button
             type="button"
             onClick={() => app.go(pageId)}
@@ -90,7 +110,7 @@ export function Thread({
       <div className="min-h-0 flex-1 overflow-y-auto px-4">
         {lines.length === 0 && (
           <p className="pt-6 text-sm text-muted-foreground">
-            {t("chat.empty")}
+            {room ? t("chat.emptyRoom") : t("chat.empty")}
           </p>
         )}
         <ul className="flex flex-col gap-3 py-2">
@@ -120,8 +140,12 @@ export function Thread({
           rows={2}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={keys}
-          placeholder={t("chat.placeholder", { bot: name(BOTS[0].id) })}
-          aria-label={t("chat.aboutPage")}
+          placeholder={
+            room
+              ? t("chat.roomPlaceholder")
+              : t("chat.placeholder", { bot: name(BOTS[0].id) })
+          }
+          aria-label={room ? room.title : t("chat.aboutPage")}
           className="w-full resize-none rounded-lg border bg-transparent px-3 py-2 text-page placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
         />
       </div>
@@ -129,47 +153,133 @@ export function Thread({
   );
 }
 
-// Chat, as far as Cowork reaches into it: every page someone talked
-// about, newest first, with its conversation beside the list.
+// A room's name, changed in place, and who is in it, changed from the
+// same list a page's Share picks from.
+function RoomHead({ id }: { id: string }) {
+  const { t } = useT();
+  const { state, act } = useStore();
+  const name = useName();
+  const room = state.rooms[id];
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <input
+        value={room.title}
+        onChange={(e) => act.setRoom(id, { title: e.target.value })}
+        aria-label={t("chat.roomName")}
+        className="h-8 min-w-0 flex-1 truncate rounded-md bg-transparent px-1 text-sm font-medium outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/40"
+      />
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={t("chat.members")}
+          className="flex h-8 items-center gap-1 rounded-md px-1.5 hover:bg-muted touch:h-11"
+        >
+          <span className="flex -space-x-1">
+            {room.members.slice(0, 4).map((m) => (
+              <Face key={m} id={m} size={20} />
+            ))}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {room.members.length}
+          </span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuLabel>{t("chat.members")}</DropdownMenuLabel>
+          {PEOPLE.map((p) => (
+            <DropdownMenuCheckboxItem
+              key={p.id}
+              checked={room.members.includes(p.id)}
+              disabled={p.id === ME}
+              onSelect={(e) => e.preventDefault()}
+              onCheckedChange={(on) =>
+                act.setRoom(id, {
+                  members: on
+                    ? [...room.members, p.id]
+                    : room.members.filter((m) => m !== p.id),
+                })
+              }
+            >
+              <Face id={p.id} />
+              {name(p.id)}
+            </DropdownMenuCheckboxItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+// Chat, as far as Cowork reaches into it: the rooms made here and every
+// page someone talked about, newest first, with the conversation beside
+// the list.
 export function ChatScreen() {
   const { t } = useT();
-  const { state } = useStore();
+  const { state, act } = useStore();
   const name = useName();
-  const talked = Object.entries(state.chats)
-    .filter(
-      ([id, lines]) =>
-        lines.length && state.pages[id] && !state.pages[id].trashed,
-    )
-    .sort((a, b) => (b[1].at(-1)?.at ?? 0) - (a[1].at(-1)?.at ?? 0));
-  const [open, setOpen] = useState<string | null>(talked[0]?.[0] ?? null);
+  const last = (id: string) => state.chats[id]?.at(-1);
+  const talked = [
+    ...Object.values(state.rooms).map((r) => ({
+      id: r.id,
+      title: r.title,
+      room: true,
+      at: last(r.id)?.at ?? r.at,
+    })),
+    ...Object.keys(state.chats)
+      .filter(
+        (id) =>
+          state.chats[id].length && state.pages[id] && !state.pages[id].trashed,
+      )
+      .map((id) => ({
+        id,
+        title: state.pages[id].title || t("untitled"),
+        room: false,
+        at: last(id)!.at,
+      })),
+  ].sort((a, b) => b.at - a.at);
+  const [open, setOpen] = useState<string | null>(talked[0]?.id ?? null);
+  const make = () => setOpen(act.makeRoom(t("chat.newRoomName")));
 
   return (
     <div className="flex h-full max-md:flex-col">
       <div className="flex w-72 shrink-0 flex-col border-r max-md:max-h-60 max-md:w-full max-md:border-r-0 max-md:border-b">
-        <h1 className="screen-title px-4 pt-6 pb-4 max-md:pt-14">
-          {t("menu.chat")}
-        </h1>
+        <div className="flex items-center gap-2 px-4 pt-6 pb-4 max-md:pt-14">
+          <h1 className="screen-title flex-1">{t("menu.chat")}</h1>
+          <button
+            type="button"
+            onClick={make}
+            className="flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground touch:h-11"
+          >
+            <PlusIcon className="size-4" />
+            {t("chat.newRoom")}
+          </button>
+        </div>
         {talked.length === 0 && (
           <p className="px-4 text-sm text-muted-foreground">{t("chat.none")}</p>
         )}
         <ul className="min-h-0 flex-1 overflow-y-auto px-2">
-          {talked.map(([id, lines]) => {
-            const last = lines.at(-1)!;
+          {talked.map((x) => {
+            const said = last(x.id);
             return (
-              <li key={id}>
+              <li key={x.id}>
                 <button
                   type="button"
-                  onClick={() => setOpen(id)}
+                  onClick={() => setOpen(x.id)}
                   className={cn(
                     "flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-2 text-left hover:bg-muted",
-                    open === id && "bg-muted",
+                    open === x.id && "bg-muted",
                   )}
                 >
-                  <span className="w-full truncate text-sm font-medium">
-                    {state.pages[id].title || t("untitled")}
+                  <span className="flex w-full items-center gap-1.5 text-sm font-medium">
+                    {x.room ? (
+                      <HashIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                    )}
+                    <span className="truncate">{x.title}</span>
                   </span>
                   <span className="w-full truncate text-xs text-muted-foreground">
-                    {name(last.who)}: {last.text}
+                    {said
+                      ? `${name(said.who)}: ${said.text}`
+                      : t("chat.noLines")}
                   </span>
                 </button>
               </li>
@@ -178,7 +288,7 @@ export function ChatScreen() {
         </ul>
       </div>
       <div className="min-h-0 min-w-0 flex-1">
-        {open && <Thread pageId={open} showPage />}
+        {open && <Thread key={open} pageId={open} showPage />}
       </div>
     </div>
   );

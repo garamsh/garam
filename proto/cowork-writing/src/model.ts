@@ -66,7 +66,9 @@ export type BlockType =
   | "quote"
   | "divider"
   | "page"
-  | "bot";
+  | "bot"
+  | "canvas"
+  | "file";
 
 export interface Block {
   id: string;
@@ -79,6 +81,11 @@ export interface Block {
   // A bot block: who was asked, what, and whether it is done.
   bot?: { who: string; ask: string; state: "asking" | "working" | "done" };
   by: string;
+  // A canvas: what was drawn on it, one SVG path a stroke.
+  strokes?: string[];
+  // A file dropped on the page. An image small enough keeps its
+  // picture here; the platform keeps a file's bytes as the file node.
+  file?: { name: string; size: number; type: string; data?: string };
   // The bot writing this line now: the server's few-minute mark that
   // keeps a second bot off it. A person sees it and is not stopped.
   writing?: string;
@@ -162,6 +169,9 @@ export interface Page {
   // The bot whose home page this is: who it is, what it does, what it
   // remembers.
   home?: string;
+  // The page that holds the bots' homes: opened from Bots, and kept out
+  // of the tree so bots do not crowd the people's pages.
+  botHomes?: boolean;
 }
 
 export interface Person {
@@ -202,6 +212,15 @@ export interface Message {
   at: number;
 }
 
+// A chat room made in Chat: it has no page, and its own members, set
+// by the same Share as a page's.
+export interface Room {
+  id: string;
+  title: string;
+  members: string[];
+  at: number;
+}
+
 // Something that came to the person: a request, a bot's report. It
 // can point at a page already, or become one.
 export interface InboxItem {
@@ -225,8 +244,9 @@ export interface State {
   // Who else has a page open now, by page; the sample fakes it, since
   // the prototype has no second person.
   presence?: Record<string, string[]>;
-  // Each page's conversation, by page.
+  // Each page's conversation, by page, and each room's, by room.
   chats: Record<string, Message[]>;
+  rooms: Record<string, Room>;
   inbox: InboxItem[];
 }
 

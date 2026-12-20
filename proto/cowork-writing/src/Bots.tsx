@@ -1,6 +1,8 @@
+import { BotIcon } from "lucide-react";
+
 import { useApp } from "./app-context";
 import { ago, useT } from "./i18n";
-import { BOTS, type Page, sheetFor, type State } from "./model";
+import { block, BOTS, ME, type Page, sheetFor, type State } from "./model";
 import { Face, useName } from "./People";
 import { useStore } from "./store";
 
@@ -31,7 +33,7 @@ function assignedTo(state: State, bot: string): Page[] {
 // worked on last, each a click away.
 export function BotsScreen() {
   const { t } = useT();
-  const { state } = useStore();
+  const { state, act } = useStore();
   const app = useApp();
   const name = useName();
   const line = (p: Page, right: React.ReactNode) => (
@@ -79,6 +81,25 @@ export function BotsScreen() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline gap-2">
                   <p className="font-medium">{name(bot.id)}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // A new page that opens on the bot's ask, as / Bot
+                      // on a blank page would.
+                      const id = act.createPage(null, {
+                        blocks: [
+                          block("bot", "", ME, {
+                            bot: { who: bot.id, ask: "", state: "asking" },
+                          }),
+                        ],
+                      });
+                      app.go(id);
+                    }}
+                    className="ml-auto flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground touch:h-11"
+                  >
+                    <BotIcon className="size-4" />
+                    {t("bots.hand")}
+                  </button>
                   {home && (
                     <button
                       type="button"

@@ -13,6 +13,7 @@ import {
   ListOrderedIcon,
   type LucideIcon,
   MinusIcon,
+  PencilLineIcon,
   QuoteIcon,
   RowsIcon,
   TableIcon,
@@ -111,6 +112,13 @@ const ITEMS: Item[] = [
     icon: MinusIcon,
     also: "hr --- line 줄",
     choice: { kind: "block", type: "divider" },
+  },
+  {
+    group: "slash.blocks",
+    word: "block.canvas",
+    icon: PencilLineIcon,
+    also: "canvas draw sketch 캔버스 그림 그리기",
+    choice: { kind: "block", type: "canvas" },
   },
   {
     group: "slash.collections",

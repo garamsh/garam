@@ -138,7 +138,7 @@ export function sample(t: T, lang: Lang): State {
     return p;
   };
 
-  add(
+  const start = add(
     page(null, 0, ko ? "시작하기" : "Getting started", {
       blocks: blocks(
         block(
@@ -156,8 +156,8 @@ export function sample(t: T, lang: Lang): State {
         block(
           "todo",
           ko
-            ? "줄에 손을 올리고 ⋮⋮ 를 끌어 순서를 바꿔 보세요"
-            : "Hover a line and drag ⋮⋮ to move it",
+            ? "줄을 옮겨 보세요: ⋮⋮ 를 끌거나 눌러 위·아래로, 키보드로는 Alt ↑↓"
+            : "Move a line: drag ⋮⋮ or press it for up and down, or Alt ↑↓ on the keyboard",
         ),
         block(
           "todo",
@@ -168,8 +168,14 @@ export function sample(t: T, lang: Lang): State {
         block(
           "todo",
           ko
-            ? "글을 골라 굵게, 기울임, 코드로 바꿔 보세요"
-            : "Select some text to make it bold, italic or code",
+            ? '글을 골라 굵게, 기울임, 코드, 링크로 바꿔 보세요. <a href="#/p/{board}">링크</a>는 누르면 열리고 Ctrl+클릭은 새 탭입니다'
+            : 'Select some text to make it bold, italic, code or a link. A <a href="#/p/{board}">link</a> opens on a click, and in a tab on Ctrl+click',
+        ),
+        block(
+          "todo",
+          ko
+            ? "파일은 페이지에 끌어 놓고, 그림은 <b>/캔버스</b>, 채팅방은 Chat에서 만듭니다"
+            : "Drop a file on the page, draw with <b>/Canvas</b>, and make a chat room in Chat",
         ),
         block(
           "p",
@@ -350,6 +356,7 @@ export function sample(t: T, lang: Lang): State {
   // here and the rest in a page inside. Its work is ordinary items.
   const homes = add(
     page(null, 4, ko ? "봇 홈" : "Bot homes", {
+      botHomes: true,
       blocks: blocks(
         block(
           "p",
@@ -446,6 +453,8 @@ export function sample(t: T, lang: Lang): State {
     at: Date.now() - minutesAgo * 60000,
   });
 
+  for (const b of start.blocks) b.text = b.text.replace("{board}", project.id);
+  const lunch = newId("room");
   return {
     pages: Object.fromEntries(pages.map((p) => [p.id, p])),
     rootSheet: [],
@@ -453,7 +462,22 @@ export function sample(t: T, lang: Lang): State {
     versions: {},
     orgDefault: "edit",
     presence: { [project.id]: ["minji"] },
+    rooms: {
+      [lunch]: {
+        id: lunch,
+        title: ko ? "점심 메뉴" : "Lunch",
+        members: [ME, "minji", "loa"],
+        at: Date.now() - 30 * 60000,
+      },
+    },
     chats: {
+      [lunch]: [
+        msg(
+          "minji",
+          30,
+          ko ? "오늘 점심 어디로 갈까요?" : "Where shall we eat today?",
+        ),
+      ],
       [project.id]: [
         msg(
           "minji",

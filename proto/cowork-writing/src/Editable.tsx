@@ -2,6 +2,7 @@ import { cn } from "@garam/design/lib/utils";
 import {
   type ClipboardEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type Ref,
   useImperativeHandle,
   useLayoutEffect,
@@ -18,6 +19,8 @@ export function Editable({
   onChange,
   onKeyDown,
   onPasteLines,
+  onPasteFiles,
+  onClick,
   placeholder,
   className,
   plain,
@@ -31,6 +34,9 @@ export function Editable({
   // Text of several lines pasted here: the first joins this line and
   // the rest become lines of their own.
   onPasteLines?: (lines: string[]) => void;
+  // Files pasted here: they become lines of their own after this one.
+  onPasteFiles?: (files: File[]) => void;
+  onClick?: (event: MouseEvent<HTMLDivElement>) => void;
   placeholder?: string;
   className?: string;
   // A title: no marks.
@@ -57,6 +63,8 @@ export function Editable({
 
   const paste = (event: ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
+    const files = [...event.clipboardData.files];
+    if (files.length && onPasteFiles) return onPasteFiles(files);
     const text = event.clipboardData.getData("text/plain");
     const lines = text.replace(/\r/g, "").split("\n");
     if (lines.length > 1 && onPasteLines) {
@@ -86,10 +94,12 @@ export function Editable({
         onChange(plain ? (node.textContent ?? "") : clean(node.innerHTML));
       }}
       onKeyDown={onKeyDown}
+      onClick={onClick}
       onPaste={paste}
       className={cn(
         "min-w-0 flex-1 cursor-text break-words whitespace-pre-wrap outline-none",
         "data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:focus:before:content-[attr(data-placeholder)]",
+        "[&_a]:cursor-pointer [&_a]:underline [&_a]:decoration-muted-foreground [&_a]:underline-offset-4 hover:[&_a]:decoration-foreground",
         "[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.875em]",
         className,
       )}

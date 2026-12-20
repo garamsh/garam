@@ -282,10 +282,16 @@ export function PageView({
           className="screen-title data-[empty=true]:before:content-[attr(data-placeholder)]"
         />
         <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
+          {/* Who changed it last opens what changed: the versions. */}
+          <button
+            type="button"
+            onClick={() => setHistory(true)}
+            title={t("history")}
+            className="-mx-1 inline-flex h-7 items-center gap-1.5 rounded px-1 hover:bg-muted hover:text-foreground touch:h-11"
+          >
             <Face id={page.by} size={16} />
             {t("editedBy", { who: name(page.by), when: ago(t, page.at) })}
-          </span>
+          </button>
           {readOnly && (
             <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-px text-xs text-foreground/80">
               <EyeIcon className="size-3.5" />

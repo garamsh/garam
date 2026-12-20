@@ -1,0 +1,82 @@
+import { cn } from "@garam/design/lib/utils";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+
+import { useT } from "./i18n";
+
+// A row wider than the page: the edge that has more beyond it fades
+// and carries a button that scrolls on, so a cut column reads as more
+// to see and not as the end.
+export function ScrollRow({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  const { t } = useT();
+  const row = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const measure = () =>
+      setMore({
+        left: el.scrollLeft > 1,
+        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+      });
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    for (const child of el.children) seen.observe(child);
+    return () => {
+      el.removeEventListener("scroll", measure);
+      seen.disconnect();
+    };
+  });
+
+  const scroll = (by: 1 | -1) =>
+    row.current?.scrollBy({
+      left: by * row.current.clientWidth * 0.8,
+      behavior: "smooth",
+    });
+
+  return (
+    <div className="relative">
+      <div ref={row} className={cn("overflow-x-auto", className)}>
+        {children}
+      </div>
+      {(["left", "right"] as const).map(
+        (side) =>
+          more[side] && (
+            <div
+              key={side}
+              className={cn(
+                "pointer-events-none absolute top-0 bottom-3 flex w-14 items-center",
+                side === "left"
+                  ? "left-0 justify-start bg-linear-to-r"
+                  : "right-0 justify-end bg-linear-to-l",
+                "from-background to-transparent",
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => scroll(side === "left" ? -1 : 1)}
+                aria-label={t(side === "left" ? "scroll.back" : "scroll.more")}
+                title={t(side === "left" ? "scroll.back" : "scroll.more")}
+                className="pointer-events-auto flex size-8 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm hover:text-foreground touch:size-11"
+              >
+                {side === "left" ? (
+                  <ChevronLeftIcon className="size-4" />
+                ) : (
+                  <ChevronRightIcon className="size-4" />
+                )}
+              </button>
+            </div>
+          ),
+      )}
+    </div>
+  );
+}

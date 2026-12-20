@@ -33,6 +33,7 @@ import {
   STATUS_DOT,
   ValueText,
 } from "./Props";
+import { ScrollRow } from "./ScrollRow";
 import { useStore } from "./store";
 
 const VIEWS: ViewType[] = ["list", "table", "board", "calendar"];
@@ -332,7 +333,7 @@ function TableView({
     setDrag(null);
   };
   return (
-    <div className="-mx-1 overflow-x-auto pb-2">
+    <ScrollRow className="-mx-1 pb-2">
       <table className="w-full min-w-max border-collapse text-sm">
         <thead>
           <tr className="group/item border-b border-border/70 text-left">
@@ -438,7 +439,7 @@ function TableView({
         </tbody>
       </table>
       {!readOnly && <NewRow onClick={() => create()} />}
-    </div>
+    </ScrollRow>
   );
 }
 
@@ -550,7 +551,7 @@ function BoardView({
   };
 
   return (
-    <div className="-mx-1 flex gap-3 overflow-x-auto pb-3">
+    <ScrollRow className="-mx-1 flex gap-3 pb-3">
       {keys.map((key) => {
         const cards = children.filter((c) => valueOf(c) === key);
         if (!cards.length && key === "") return null;
@@ -637,7 +638,7 @@ function BoardView({
           </div>
         );
       })}
-    </div>
+    </ScrollRow>
   );
 }
 

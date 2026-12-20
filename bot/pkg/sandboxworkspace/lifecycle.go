@@ -123,7 +123,7 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 		ws, err := p.Get(ctx, name)
 		return ws, false, err
 	}
-	if err := p.replace(ctx, name, spec); err != nil {
+	if err := p.replace(ctx, name, spec, existing); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
 	ws, err := p.Get(ctx, name)
@@ -133,8 +133,10 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 
 // replace gives the workspace a workload of spec and keeps its data volume (LIFE-7). agent-sandbox
 // makes a Pod from the template only when the Sandbox has none, so the Sandbox is suspended with the
-// new template, which ends its Pod and keeps its claim, and set running once the Pod is gone.
-func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec) error {
+// new template, which ends its Pod and keeps its claim, and set running once the Pod is gone. A
+// suspend snapshot the node took for the old images is dropped where the images change, since the node
+// refuses to make a Pod whose images are not the snapshot's.
+func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, existing *unstructured.Unstructured) error {
 	next, err := p.sandboxFor(name, spec, modeSuspended)
 	if err != nil {
 		return err
@@ -148,6 +150,9 @@ func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, spec v1alpha
 		{Op: "add", Path: "/spec/podTemplate", Value: template},
 		{Op: "add", Path: "/spec/operatingMode", Value: modeSuspended},
 	}
+	if _, held := existing.GetAnnotations()[annotationSuspendSnapshot]; held && !slices.Equal(templateImages(existing.Object), templateImages(next.Object)) {
+		patch = append(patch, jsonPatchOp{Op: "remove", Path: "/metadata/annotations/" + jsonPointerToken(annotationSuspendSnapshot)})
+	}
 	raw, err := json.Marshal(patch)
 	if err != nil {
 		return fmt.Errorf("encode patch: %w", err)
@@ -160,6 +165,24 @@ func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, spec v1alpha
 	}
 
 	return p.setMode(ctx, name, modeRunning)
+}
+
+// templateImages are the images of a Sandbox's Pod template, its containers' and its image volumes', in
+// the order the template names them.
+func templateImages(sandbox map[string]any) []string {
+	var images []string
+	containers, _, _ := unstructured.NestedSlice(sandbox, "spec", "podTemplate", "spec", "containers")
+	for _, c := range containers {
+		image, _, _ := unstructured.NestedString(c.(map[string]any), "image")
+		images = append(images, image)
+	}
+	volumes, _, _ := unstructured.NestedSlice(sandbox, "spec", "podTemplate", "spec", "volumes")
+	for _, v := range volumes {
+		image, _, _ := unstructured.NestedString(v.(map[string]any), "image", "reference")
+		images = append(images, image)
+	}
+
+	return images
 }
 
 // awaitSuspended waits until agent-sandbox reports the Sandbox's Pod gone, within SettleTimeout.

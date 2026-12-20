@@ -250,11 +250,15 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if parts.Cowork != nil {
 		coworks.Personal = bottool.PersonalCowork{Nodes: parts.Cowork}
 	}
+	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
+		registeredBots{registered}.Registered, toolOptions...)},
+		participants, parts.Daemon, parts.Sleep)
+	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
 		Board:         board,
 		Organizations: organizations,
 		Decisions:     decisions,
-		Participants:  participants,
+		Participants:  published,
 		Permissions:   permissions,
 		Messages:      gated,
 		Registered:    registered,
@@ -268,9 +272,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		LLMUsage:      llmUsageOf(gateway, ledger),
 		Apps:          apps,
 		Broker:        broker,
-		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
-			registeredBots{registered}.Registered, toolOptions...)},
-			participants, parts.Daemon, parts.Sleep),
+		Tools:         tools,
 	}, nil
 }
 

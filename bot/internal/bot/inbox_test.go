@@ -37,13 +37,13 @@ func TestInbox_AnswersTheFirstMessageByNameSettingAsideOneTooLargeAndARejectedOn
 	m, err := inbox.Next(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "002-limit", m.ID, "a message of MaxMessage is taken, and the larger one before it is not")
-	assert.Len(t, m.Input[0].Text, bot.MaxMessage)
+	assert.Len(t, m.Content, bot.MaxMessage)
 	assert.Equal(t, []string{".000-partial", ".001-large.rejected", "002-limit", "003-next"}, names(t, dir))
 
 	require.NoError(t, inbox.Done(t.Context(), m, bot.OutcomeRejected))
 	m, err = inbox.Next(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, bot.Message{ID: "003-next", Input: []agent.Input{{Text: "write the release notes"}}}, m)
+	assert.Equal(t, bot.Message{ID: "003-next", Content: bot.Instruction("write the release notes")}, m)
 	require.NoError(t, inbox.Done(t.Context(), m, agent.OutcomeFailed))
 	assert.Equal(t, []string{".000-partial", ".001-large.rejected", ".002-limit.rejected"}, names(t, dir),
 		"a rejected message is set aside, and one whose task ended is removed")
@@ -61,7 +61,7 @@ func TestPutMessage_GivesTheInboxOneWholeMessageAndRefusesWhatItCannotTake(t *te
 	assert.Equal(t, []string{"task-1"}, names(t, dir), "the staging file is gone once the message is in place")
 	m, err := bot.NewInbox(dir, time.Millisecond, nil, nil).Next(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, bot.Message{ID: "task-1", Input: []agent.Input{{Text: "write the release notes"}}}, m)
+	assert.Equal(t, bot.Message{ID: "task-1", Content: bot.Instruction("write the release notes")}, m)
 
 	assert.Error(t, bot.PutMessage(dir, "task-1", strings.NewReader("again")), "an id the inbox holds")
 	assert.Error(t, bot.PutMessage(dir, ".hidden", strings.NewReader("x")), "a name an Inbox skips")

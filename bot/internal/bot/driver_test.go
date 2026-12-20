@@ -786,14 +786,13 @@ func (s *script) record() (done []string, mostAsk, early int) {
 
 func TestDriver_PollsItsSourceOneMessageAtATimeAndNoSoonerThanItsRetryAfter(t *testing.T) {
 	p := startAdapter(t)
-	input := func(text string) []agent.Input { return []agent.Input{{Text: text}} }
 	source := &script{steps: []step{
 		{err: &bot.RetryLater{After: 7 * time.Second}},
 		{err: &bot.RetryLater{After: 90 * time.Second}},
-		{message: bot.Message{ID: "m-1", Input: input("write the release notes")}},
+		{message: bot.Message{ID: "m-1", Content: bot.Instruction("write the release notes")}},
 		{err: errors.New("the mailbox is unreachable")},
-		{message: bot.Message{ID: "not a task id", Input: input("skipped")}},
-		{message: bot.Message{ID: "m-2", Input: input("and the patch notes")}},
+		{message: bot.Message{ID: "not a task id", Content: bot.Instruction("skipped")}},
+		{message: bot.Message{ID: "m-2", Content: bot.Instruction("and the patch notes")}},
 	}}
 	waits := &sleeps{}
 	driver := runDriverOn(t, p, driverBot(agentfake.Harness), source, waits, &logs{})

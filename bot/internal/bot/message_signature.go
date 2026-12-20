@@ -56,6 +56,8 @@ type messageKeys struct {
 type signedMessage struct {
 	// Sender is the GRN garam vouches for as the message's sender, its sub.
 	Sender string
+	// Standing is where garam marks the sender stands to the bot's organization, its standing claim.
+	Standing Standing
 }
 
 // verify checks signature over content, of the message id addressed to audience, as ADR-0101's steps
@@ -94,6 +96,7 @@ func (k *messageKeys) verify(ctx context.Context, signature, content, id, audien
 		ContentSHA256 string `json:"content_sha256"`
 		IssuedAt      *int64 `json:"iat"`
 		Expires       *int64 `json:"exp"`
+		Standing      string `json:"standing"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	if err := decoder.Decode(&claims); err != nil || claims.Issuer != k.issuer || claims.Subject == "" ||
@@ -114,7 +117,7 @@ func (k *messageKeys) verify(ctx context.Context, signature, content, id, audien
 	if claims.ContentSHA256 != base64.RawURLEncoding.EncodeToString(digest[:]) || claims.MessageID != id {
 		return signedMessage{}, fmt.Errorf("%w: another content or message", errSignature)
 	}
-	return signedMessage{Sender: claims.Subject}, nil
+	return signedMessage{Sender: claims.Subject, Standing: standingOf(claims.Standing)}, nil
 }
 
 // lapsed reports whether signature's exp, read unverified, is past by more than the skew allowance, so

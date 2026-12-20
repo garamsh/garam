@@ -75,6 +75,11 @@ garam-cli gen` runs and `make -C garam-cli check-gen` holds current.
 - **Output.** `-o json` is the API's own answer. A table shows the
   answer's scalar properties in declared order, and an answer with none
   prints as JSON.
+- **Unknown words.** A word a noun does not hold, or a stray argument
+  after it, is a usage error naming the word: exit 2, and no request is
+  sent. It holds for every noun, derived or hand-written, and for the
+  top level. A noun given no word prints its help and exits 0, since
+  that asks what the noun holds and refuses nothing.
 - **Exit codes.** 0 success, 2 usage, 3 not signed in, 4 permission
   denied, 5 not found, 6 conflict, 7 invalid argument, 8 unavailable,
   and 1 for anything else. The server binary ends with 1 on any

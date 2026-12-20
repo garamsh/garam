@@ -14,7 +14,7 @@ import (
 // commands sit beside it (ADR-0122).
 func newOrgsCommand() *cobra.Command {
 	flags := &userFlags{}
-	orgs := &cobra.Command{Use: "orgs", Short: "Organizations you are a member of"}
+	orgs := groupCommand(&cobra.Command{Use: "orgs", Short: "Organizations you are a member of"})
 	flags.bind(orgs)
 	orgs.AddCommand(&cobra.Command{
 		Use:   "use <org>",
@@ -52,7 +52,7 @@ func newOrgsCommand() *cobra.Command {
 // newBotsCommand lists, reads and renames an organization's bots.
 func newBotsCommand() *cobra.Command {
 	flags := &userFlags{}
-	bots := &cobra.Command{Use: "bots", Short: "An organization's bots"}
+	bots := groupCommand(&cobra.Command{Use: "bots", Short: "An organization's bots"})
 	flags.bind(bots)
 	header := []string{"BOT", "NAME", "PROVISIONING", "RUNTIME", "CREATED"}
 	row := func(a apigen.Bot) []string {

@@ -22,7 +22,7 @@ import (
 
 // NewRootCommand constructs the garam client's command tree.
 func NewRootCommand() *cobra.Command {
-	root := &cobra.Command{
+	root := groupCommand(&cobra.Command{
 		Use:   "garam",
 		Short: "garam is the workflow management core: identity, orgs, authorization, and the services on it",
 		// cmd/garam prints what Execute returns, so cobra printing it
@@ -30,7 +30,7 @@ func NewRootCommand() *cobra.Command {
 		// because it goes through the logger the process already writes
 		// its other lines with.
 		SilenceErrors: true,
-	}
+	})
 	for _, user := range []*cobra.Command{
 		newLoginCommand(), newLogoutCommand(), newWhoamiCommand(),
 		newOrgsCommand(), newBotsCommand(),

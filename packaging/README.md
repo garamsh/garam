@@ -41,6 +41,15 @@ locally installs as below.
 - Fedora: `sudo dnf install ./packaging/out/dist/*.rpm`
 - Arch: `sudo pacman -U ./packaging/out/dist/*.pkg.tar.zst`
 
+The RHEL 10 family (Rocky Linux, AlmaLinux) needs EPEL for the app's
+WebKitGTK 6 library, which its own repositories do not carry: where
+`dnf install` ends with `nothing provides webkitgtk6.0`, run
+`sudo dnf install epel-release` and
+`sudo dnf config-manager --set-enabled crb`, and install again. dnf
+resolves the dependencies before any script of the package runs, so the
+package cannot say this itself; the download page and this file are
+where it is said.
+
 It replaces any of the separate packages already installed. It makes
 no system account and starts no system service. The daemon is each
 person's own `systemd --user` service (garam-bot ADR 0100): the package

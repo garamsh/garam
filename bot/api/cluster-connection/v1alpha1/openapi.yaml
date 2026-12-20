@@ -251,7 +251,7 @@ components:
     TrustPolicySpec:
       type: object
       description: >-
-        The spec of mvmd's cluster-scoped TrustPolicy (mvmd.garam.sh/v1alpha1), named default: the trusted signers of
+        The spec of the cluster-scoped TrustPolicy (sandbox.garam.sh/v1alpha1), named default: the trusted signers of
         workspace plugins and images, and whether a signature is required. Keys, certificates and identities are
         public; it holds no secret.
       properties:
@@ -381,7 +381,7 @@ components:
           type: array
           maxItems: 1000
           description: >-
-            Every model or API route of the client's cluster, mvmd's EgressRoute, by name and never its key (REP-15,
+            Every model or API route of the client's cluster, its EgressRoute, by name and never its key (REP-15,
             release 0.13.0). Absent where the client could not list them; a server then does not know the cluster's
             routes. Empty where the cluster has none.
           items: { $ref: "#/components/schemas/Route" }
@@ -443,7 +443,7 @@ components:
           required: [status]
           properties:
             status: { enum: ["True", "False", Unknown], description: "Unknown where no node agent wrote it yet." }
-            reason: { type: string, description: "Accepted, KeyMissing or Rejected as mvmd names them. Display data (REP-9)." }
+            reason: { type: string, description: "Accepted, KeyMissing or Rejected as the cluster's EgressRoute reports them. Display data (REP-9)." }
             message: { type: string, description: "The cause, never a key or a part of one. Display data (REP-9)." }
     ConnectionTokenRequest:
       type: object
@@ -458,7 +458,7 @@ components:
             namespace: { type: string, minLength: 1, maxLength: 63 }
             name: { type: string, minLength: 1, maxLength: 253 }
             uid: { type: string, minLength: 1 }
-        principal: { type: string, minLength: 1, maxLength: 1024, description: "The Sandbox's mvmd.garam.sh/principal as the gateway passed it; compared with the Bot's GRN alone (CTOK-3)." }
+        principal: { type: string, minLength: 1, maxLength: 1024, description: "The Sandbox's sandbox.garam.sh/principal as the gateway passed it; compared with the Bot's GRN alone (CTOK-3)." }
     ConnectionToken:
       type: object
       required: [accessToken, expiresAt, hosts, header]

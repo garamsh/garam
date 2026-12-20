@@ -17,11 +17,11 @@ const (
 // MaxRoutesPerReport bounds the items of one report's routes (REP-15).
 const MaxRoutesPerReport = 1000
 
-// routeName is REP-15's form of a route's name: a DNS label of at most 63 characters, as mvmd names an
+// routeName is REP-15's form of a route's name: a DNS label of at most 63 characters, as a cluster names an
 // EgressRoute an EgressPolicy names.
 var routeName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 
-// Route is Route of openapi.yaml: one model or API route of the cluster, mvmd's cluster-scoped
+// Route is Route of openapi.yaml: one model or API route of the cluster, the cluster-scoped
 // EgressRoute, by its name and never its key (REP-15).
 type Route struct {
 	Name  string     `json:"name"`

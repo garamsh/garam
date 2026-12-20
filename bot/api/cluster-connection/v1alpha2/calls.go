@@ -41,14 +41,14 @@ type Call struct {
 	Socket bool
 }
 
-// The node API's query parameters a call names (mvmd's lib/nodeapi).
+// The node API's query parameters a call names (garamsh/sandbox-capabilities).
 const (
 	queryPath    = "path"
 	queryPattern = "pattern"
 	queryOwner   = "owner"
 )
 
-// The calls of this release, each mvmd node API v1's call of the same name (CH-6). Exec and restart
+// The calls of this release, each workspace node API v1 call of the same name (CH-6). Exec and restart
 // are not among them.
 var (
 	CallWake       = Call{Method: http.MethodPost, Pattern: "wake", NodeSuffix: "wake"}

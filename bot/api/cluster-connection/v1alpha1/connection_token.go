@@ -50,7 +50,7 @@ type ConnectionTokenRequest struct {
 	// asks.
 	Bot     string  `json:"bot"`
 	Sandbox Sandbox `json:"sandbox"`
-	// Principal is the Sandbox's mvmd.garam.sh/principal as the gateway passed it, which the server
+	// Principal is the Sandbox's sandbox.garam.sh/principal as the gateway passed it, which the server
 	// compares with the Bot's GRN and acts on for nothing else (CTOK-3).
 	Principal string `json:"principal"`
 }

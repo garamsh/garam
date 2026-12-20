@@ -100,8 +100,11 @@ tags:
       record (ADR-0192). garam never dials it.
   - name: bot
     description: >-
-      The bots an organization declares, and whether each can take a
-      message (ADR-0197).
+      The bots an organization declares and holds, and whether each can
+      take a message (ADR-0197). Nothing on this listener assigns a bot
+      or issues a certificate. One of them can also be watched working,
+      which is a subscription rather than a read and is granted
+      separately (ADR-0022).
   - name: presence
     description: >-
       Whether an organization's members and bots are online, and the work
@@ -124,12 +127,6 @@ tags:
       The personal bots a member registers with an organization by their
       SOUL, the handshake that accepts them and the mail the organization's
       members send them (ADR-0251).
-  - name: bot
-    description: >-
-      The bots an organization holds. Nothing on this listener
-      assigns a bot or issues a certificate. One of them can also be
-      watched working, which is a subscription rather than a read and is
-      granted separately (ADR-0022).
   - name: connection
     description: >-
       The apps an organization connects by OAuth, whose tokens garam
@@ -15029,7 +15026,7 @@ components:
         ordersPerPersonPerDay: {type: integer, description: The most orders one person places against the products in 24 hours; absent when the organization set none.}
         botHoursPerMonth: {type: integer, description: The most hours the organization's bots spend on orders in the period; absent when the organization set none.}
         received: {type: integer, description: The orders the products received in the period.}
-        botMinutes: {type: integer, description: The whole minutes the organization's bots spent on orders in the period, counted from an order's item reaching a process a bot owns to its leaving it.}
+        botMinutes: {type: integer, description: "The whole minutes the organization's bots spent on orders in the period, counted from an order's item reaching a process a bot owns to its leaving it."}
         since: {type: string, format: date-time}
         until: {type: string, format: date-time}
     ProductLimitsInput:

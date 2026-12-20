@@ -35,7 +35,9 @@ export function Shell({
   // The element a screen's list goes into, once the column has it.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
-    <div className="flex h-screen">
+    // The window never scrolls as a whole: what is placed out of the
+    // flow is held by the screen that scrolls it, and clipped here.
+    <div className="flex h-screen overflow-clip">
       {rail}
       <div className="flex w-65 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
         {menu ?? (
@@ -49,8 +51,9 @@ export function Shell({
         {tabs}
         <main
           className={cn(
-            "flex min-h-0 flex-1 flex-col",
-            !bleed && "overflow-y-auto px-4 py-6",
+            "relative flex min-h-0 flex-1 flex-col",
+            // The bottom leaves room for the chats floating over it.
+            !bleed && "overflow-y-auto px-4 pt-6 pb-20",
           )}
         >
           <div
@@ -61,7 +64,7 @@ export function Shell({
               "flex flex-col",
               bleed
                 ? "min-h-0 flex-1"
-                : cn("mx-auto gap-4", wide ? "max-w-4xl" : "max-w-2xl"),
+                : cn("mx-auto w-full gap-4", wide ? "max-w-4xl" : "max-w-2xl"),
             )}
           >
             <ListSlot.Provider value={menu ? null : slot}>

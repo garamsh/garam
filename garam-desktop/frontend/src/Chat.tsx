@@ -215,7 +215,15 @@ export function Chat({
     }
     if (bots?.length === 0) {
       return (
-        <div className="flex items-start p-7">
+        <div className="flex flex-col items-start gap-3 p-7">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold tracking-tight">
+              {t("chat.noneTitle")}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {t("chat.noneDetail")}
+            </p>
+          </div>
           <Button onClick={newBot}>{t("chat.newBot")}</Button>
         </div>
       );

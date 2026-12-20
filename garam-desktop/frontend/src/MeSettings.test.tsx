@@ -275,3 +275,22 @@ test("the notifications say so when the account cannot be read", async () => {
     screen.getByRole("checkbox", { name: /Chats/ }).matches(":disabled"),
   ).toBe(true);
 });
+
+// Notifications are kept with the account, so a signed-out person is
+// offered the sign-in rather than choices that fail.
+test("notifications offer the sign-in where no account is signed in", async () => {
+  const notifications = vi.fn(async () => ({ chats: true, faults: true }));
+  const signIn = vi.fn();
+  render(
+    <Notifications
+      core={{ notifications, setNotification: vi.fn() }}
+      signedIn={false}
+      signIn={signIn}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(signIn).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(notifications).not.toHaveBeenCalled();
+});

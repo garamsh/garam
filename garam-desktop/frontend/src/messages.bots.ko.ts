@@ -90,8 +90,6 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
 
   "newBot.title": "개인 비서를 만듭니다",
   "newBot.titleNew": "새 봇",
-  "newBot.keepRunning":
-    "계속 켜 두려면 조직 봇으로 만드세요(혼자인 조직도 됩니다).",
   "newBot.name": "이름",
   "newBot.purpose": "무엇을 위한 봇인가요?",
   "newBot.purposeHint": "한 주의 일정을 정리해 줍니다",
@@ -108,6 +106,9 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "newBot.createFirst": "비서 만들기",
   "newBot.create": "봇 만들기",
   "newBot.failed": "봇을 만들지 못했습니다: {reason}",
+  "newBot.needsName": "이름과 무엇을 위한 봇인지 적어 주세요.",
+  "newBot.needsSignIn": "먼저 위에서 Claude에 로그인하세요.",
+  "newBot.needsService": "먼저 봇 화면에서 garam 봇 서비스를 시작하세요.",
   "newBot.workerModel": "작업에 쓸 모델",
   "newBot.workerModelSame": "봇의 모델과 같게 합니다",
 
@@ -153,7 +154,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
 
   "place.downTitle": "이 PC의 봇이 실행되고 있지 않습니다",
   "place.downBody":
-    "이 PC의 garam 봇 서비스가 멈췄습니다. 다른 곳의 봇은 영향을 받지 않으며 작업도 잃지 않습니다. 메시지는 서비스가 다시 돌아올 때까지 대기합니다.",
+    "이 PC의 garam 봇 서비스가 꺼져 있습니다. 다른 곳의 봇은 영향을 받지 않으며 작업도 잃지 않습니다. 메시지는 서비스가 켜질 때까지 대기합니다.",
   "place.starting": "시작하는 중…",
   "place.start": "서비스 시작",
   "place.whatHappened": "무슨 일이 있었나요?",

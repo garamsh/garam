@@ -125,16 +125,21 @@ test("a drawer shows its tools on the selected row, and opens its children", asy
   ).toBe("true");
 });
 
-test("+ lists the drawer's default type first and makes the node it names", async () => {
+test("+ asks the name and the type in one step, the drawer's default chosen", async () => {
   const space = sample();
   show(space);
 
   fireEvent.click(await screen.findByRole("button", { name: "Add to Tasks" }));
   const dialog = within(screen.getByRole("dialog"));
-  const types = dialog.getAllByRole("button");
-  expect(types[0].textContent).toContain("To-do");
-  expect(types[0].textContent).toContain("This drawer’s default");
-  fireEvent.click(types[0]);
+  const chosen = dialog
+    .getAllByRole("radio")
+    .filter((one) => (one as HTMLInputElement).checked);
+  expect(chosen).toHaveLength(1);
+  expect(chosen[0].closest("label")?.textContent).toContain("To-do");
+  expect(chosen[0].closest("label")?.textContent).toContain(
+    "This drawer’s default",
+  );
+  expect(dialog.queryByText(/depth/)).toBeNull();
   fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), {
     target: { value: "Renew passport" },
   });
@@ -163,9 +168,9 @@ test("a drawer nested as deep as drawers go offers no new drawer", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Open B" }));
   fireEvent.click(await screen.findByRole("button", { name: "Add to C" }));
 
-  const drawer = within(screen.getByRole("dialog"))
-    .getByText("Drawer")
-    .closest("button")!;
+  const drawer = within(screen.getByRole("dialog")).getByRole("radio", {
+    name: /^Drawer/,
+  });
   expect(drawer.hasAttribute("disabled")).toBe(true);
 });
 

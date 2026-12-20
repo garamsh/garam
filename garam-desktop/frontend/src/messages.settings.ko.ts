@@ -231,7 +231,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.none":
     "이 PC의 garam 봇 서비스에는 Claude 로그인이 없습니다. 로그인 폴더 없이 시작되었습니다.",
   "claude.forbidden":
-    "이 PC의 garam 봇 서비스는 이 계정이 아닌 다른 계정으로 봇을 Claude에 로그인시킵니다.",
+    "봇의 Claude 로그인은 이 PC에서 garam 봇 서비스를 실행하는 계정만 할 수 있습니다.",
   "claude.busy": "다른 로그인이 진행 중입니다. 먼저 끝내거나 취소해 주세요.",
   "claude.notWaiting":
     "해당 로그인은 더 이상 코드를 받지 않습니다. 다시 시작해 주세요.",
@@ -265,7 +265,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.signedIn": "로그인되어 있습니다.",
   "claude.missing": "로그인되어 있지 않습니다.",
   "claude.expired": "로그인이 만료되었습니다.",
-  "claude.unchecked": "로그인을 확인하지 못했습니다: {reason}",
   "claude.uncheckedPlain": "로그인을 확인하지 못했습니다.",
   "botSignIn.title": "{bot}의 Claude 로그인",
   "botSignIn.about":

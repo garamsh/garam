@@ -786,3 +786,26 @@ test("an organization with no bot registered here says so in place of a chat", a
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "New bot" })).toBeNull();
 });
+
+test("a PC with no bot says so, as Bots does, and offers making one", async () => {
+  const newBot = vi.fn();
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={newBot}
+      core={hubOf({
+        participants: async () => [owner],
+        conversations: said(),
+      })}
+    />,
+  );
+
+  expect(
+    await screen.findByRole("heading", { name: "No bot to chat with yet" }),
+  ).toBeTruthy();
+  expect(screen.getByText("Make one, and its chat opens here.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "New bot" }));
+  expect(newBot).toHaveBeenCalledOnce();
+});

@@ -128,6 +128,7 @@ export const en = {
   "look.languageFailed": "Couldn’t change the language: {reason}",
   "look.languageKept":
     "Kept with your account, so it follows you to any computer.",
+  "look.languageHere": "Kept on this PC until you sign in.",
 
   "notifications.tellMe": "Tell me when",
   "notifications.chats": "Chats",
@@ -136,6 +137,8 @@ export const en = {
   "notifications.faultsHint": "A bot stops responding or fails to start.",
   "notifications.kept":
     "Kept with your account, so it follows you to any computer.",
+  "notifications.signInFirst":
+    "Sign in to choose them. They are kept with your account.",
   "notifications.readFailed":
     "Couldn’t read the notification settings: {reason}",
   "notifications.changeFailed": "Couldn’t change the notifications: {reason}",
@@ -153,23 +156,22 @@ export const en = {
   "advanced.available": "garam {latest} is available. You have {current}.",
   "advanced.download": "Download from garam.sh",
   "advanced.checkNow": "Check now",
-  "advanced.daemon": "Daemon",
-  "advanced.daemonReading": "Reading the daemon…",
-  "advanced.daemonVersion": "Daemon release {version}, {kind} place",
+  "advanced.daemon": "garam bot service",
+  "advanced.daemonReading": "Reading the garam bot service…",
+  "advanced.daemonVersion": "Version {version}",
   "advanced.providerReady": "{name}: ready",
   "advanced.providerNotReady": "{name}: not ready ({reason})",
   "advanced.providerNotReadyBare": "{name}: not ready",
-  "advanced.noProviders": "The daemon links no workspace provider.",
-  "advanced.daemonDown": "The daemon isn’t answering: {reason}",
-  "advanced.daemonStart": "Start the daemon",
+  "advanced.noProviders": "The service links no workspace provider.",
+  "advanced.daemonDown": "Couldn’t read the service: {reason}",
+  "advanced.daemonStart": "Start the service",
   "advanced.daemonStarting": "Starting…",
-  "advanced.daemonStartFailed": "Couldn’t start the daemon: {reason}",
+  "advanced.daemonStartFailed": "Couldn’t start the service: {reason}",
   "advanced.daemonNotAdmitted":
-    "{user} isn’t admitted to the daemon. Allow this account from the bots screen.",
+    "{user} can’t use the service. Allow this account from the bots screen.",
   "advanced.daemonOlder":
-    "The daemon is older than this app and serves no release it speaks.",
-  "advanced.daemonNewer":
-    "This app is older than the daemon and speaks no release it serves.",
+    "The service is older than this app. Update the garam bot service.",
+  "advanced.daemonNewer": "This app is older than the service. Update garam.",
   "advanced.daemonRefresh": "Read again",
   "advanced.developer": "Developer mode",
   "advanced.developerOn":
@@ -177,7 +179,7 @@ export const en = {
   "advanced.developerOff":
     "Developer mode is off: bots’ work runs in the sandbox.",
   "advanced.developerUnknown":
-    "This daemon is too old to say whether developer mode is on.",
+    "The service is too old to say whether developer mode is on.",
   "advanced.developerTurnOn": "Turn on developer mode…",
   "advanced.developerTurnOff": "Turn off developer mode…",
   "advanced.developerAskOn": "Turn on developer mode?",
@@ -187,7 +189,7 @@ export const en = {
   "advanced.developerWarnOff":
     "Every bot’s work on this PC will run in the sandbox again.",
   "advanced.developerRestart":
-    "The daemon restarts, which stops the work in progress in the sandbox and starts it again. This PC asks for your password.",
+    "The service restarts, which stops the work in progress in the sandbox and starts it again. This PC asks for your password.",
   "advanced.developerConfirmOn": "Turn on",
   "advanced.developerConfirmOff": "Turn off",
   "advanced.developerCancel": "Cancel",
@@ -266,7 +268,6 @@ export const en = {
 
   "join.title": "Join / Create",
   "join.createOnGaram": "Create on garam.sh",
-  "join.createAccount": "Create account",
   "join.signInFirst": "Sign in to join an organization.",
   "join.none": "No organization to join.",
   "join.list": "Organizations to join",

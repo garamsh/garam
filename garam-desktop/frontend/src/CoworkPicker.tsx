@@ -13,11 +13,10 @@ import { MAX_DEPTH, NodeType } from "./cowork";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";
 
-// The types a new node may be, in the order the picker lists them after
-// the drawer's default.
+// The types a new node may be, in the order the picker lists them.
 export const TYPES = [
-  NodeType.NodePage,
   NodeType.NodeDrawer,
+  NodeType.NodePage,
   NodeType.NodeChatRoom,
   NodeType.NodeSchedule,
   NodeType.NodeTodo,
@@ -28,9 +27,9 @@ export const TYPES = [
 export const typeWord = (type: NodeType) => `cowork.type.${type}` as Word;
 const aboutWord = (type: NodeType) => `cowork.about.${type}` as Word;
 
-// The + of a drawer: the types of node with the drawer's default first,
-// then the new node's name. A drawer is not offered where it would nest
-// deeper than drawers may.
+// The + of a drawer: the new node's name and its type, the drawer's
+// default chosen, in one step. A drawer is not offered where it would
+// nest deeper than drawers may.
 export function TypePicker({
   into,
   depth,
@@ -47,99 +46,88 @@ export function TypePicker({
   close: () => void;
 }) {
   const t = useT();
-  const [type, setType] = useState<NodeType>();
+  const tooDeep = (one: NodeType) =>
+    one === NodeType.NodeDrawer && depth > MAX_DEPTH;
+  const [type, setType] = useState(
+    tooDeep(defaultType) ? NodeType.NodePage : defaultType,
+  );
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
-  const order = [defaultType, ...TYPES.filter((one) => one !== defaultType)];
-  const submit = () => {
-    if (!type || !name.trim()) return;
-    setBusy(true);
-    create(type, name.trim()).finally(() => setBusy(false));
-  };
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className="max-w-md gap-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <DialogTitle>{t("cowork.addTo", { name: into })}</DialogTitle>
-          <span className="text-xs text-muted-foreground">
-            {t("cowork.pickerDepth", { depth, max: MAX_DEPTH })}
-          </span>
-        </div>
+        <DialogTitle>{t("cowork.addTo", { name: into })}</DialogTitle>
         <DialogDescription className="sr-only">
           {t("cowork.addTo", { name: into })}
         </DialogDescription>
-        {type === undefined ? (
-          <ul className="flex flex-col gap-1">
-            {order.map((one) => {
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!name.trim()) return;
+            setBusy(true);
+            create(type, name.trim()).finally(() => setBusy(false));
+          }}
+        >
+          <label className="flex flex-col gap-1 text-sm">
+            {t("cowork.name")}
+            <Input
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <fieldset className="flex flex-col gap-1">
+            <legend className="sr-only">{t("cowork.type")}</legend>
+            {TYPES.map((one) => {
               const Icon = TYPE_ICONS[one];
-              const tooDeep = one === NodeType.NodeDrawer && depth > MAX_DEPTH;
               return (
-                <li key={one}>
-                  <button
-                    type="button"
-                    disabled={tooDeep}
-                    onClick={() => setType(one)}
-                    title={
-                      tooDeep
-                        ? t("cowork.tooDeep", { max: MAX_DEPTH })
-                        : undefined
-                    }
-                    className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-muted focus-visible:bg-muted disabled:opacity-50"
-                  >
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
-                      <Icon aria-hidden className="size-4" />
+                <label
+                  key={one}
+                  title={
+                    tooDeep(one)
+                      ? t("cowork.tooDeep", { max: MAX_DEPTH })
+                      : undefined
+                  }
+                  className="flex items-center gap-3 rounded-lg p-2 hover:bg-muted has-checked:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-ring has-disabled:opacity-50"
+                >
+                  <input
+                    type="radio"
+                    name="type"
+                    checked={type === one}
+                    disabled={tooDeep(one)}
+                    onChange={() => setType(one)}
+                    className="sr-only"
+                  />
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
+                    <Icon aria-hidden className="size-4" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-sm font-semibold">
+                      {t(typeWord(one))}
                     </span>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-sm font-semibold">
-                        {t(typeWord(one))}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {t(aboutWord(one))}
-                      </span>
+                    <span className="text-xs text-muted-foreground">
+                      {t(aboutWord(one))}
                     </span>
-                    {one === defaultType && (
-                      <span className="rounded-full border border-primary px-2 text-xs font-semibold text-primary">
-                        {t("cowork.drawerDefault")}
-                      </span>
-                    )}
-                  </button>
-                </li>
+                  </span>
+                  {one === defaultType && (
+                    <span className="rounded-full border border-primary px-2 text-xs font-semibold text-primary">
+                      {t("cowork.drawerDefault")}
+                    </span>
+                  )}
+                </label>
               );
             })}
-          </ul>
-        ) : (
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit();
-            }}
-          >
-            <label className="flex flex-col gap-1 text-sm">
-              {t("cowork.name")}
-              <Input
-                autoFocus
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t("cowork.namePlaceholder", {
-                  type: t(typeWord(type)),
-                })}
-              />
-            </label>
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setType(undefined)}
-              >
-                {t("cowork.back")}
-              </Button>
-              <Button type="submit" disabled={busy || !name.trim()}>
-                {t("cowork.create")}
-              </Button>
-            </div>
-          </form>
-        )}
+          </fieldset>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={close}>
+              {t("cowork.cancel")}
+            </Button>
+            <Button type="submit" disabled={busy || !name.trim()}>
+              {t("cowork.create")}
+            </Button>
+          </div>
+        </form>
       </DialogContent>
     </Dialog>
   );

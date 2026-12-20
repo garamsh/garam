@@ -78,8 +78,11 @@ func (c *Client) accounts(ctx context.Context, method, path string, want int, bo
 		failure := a.failure(method, path)
 		var refusal v1alpha1.Error
 		_ = json.Unmarshal(a.body, &refusal)
-		if refusal.Error == v1alpha1.ErrNotFound && method == http.MethodGet {
+		switch {
+		case refusal.Error == v1alpha1.ErrNotFound && method == http.MethodGet:
 			return nil, fmt.Errorf("%w: %w", ErrNoAccounts, failure)
+		case refusal.Error == v1alpha1.ErrLoginForbidden:
+			return nil, fmt.Errorf("%w: %w", ErrLoginForbidden, failure)
 		}
 		return nil, failure
 	}

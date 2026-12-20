@@ -16,6 +16,7 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/conformance/client"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+	"github.com/garamsh/garam/lib/errorx"
 
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
@@ -154,6 +155,10 @@ func TestBotsOfADaemonThatIsNotThereIsUnreachableNotUnsupported(t *testing.T) {
 
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, place.ErrUnsupported)
+	assert.ErrorIs(t, err, place.ErrUnreachable)
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, "place.unreachable", code, "the page words it by its code")
+	assert.NotContains(t, err.Error(), "none.sock", "its text reaches the page")
 }
 
 // withoutAvailability drops the condition, which carries the daemon's

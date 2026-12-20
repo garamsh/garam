@@ -4,6 +4,7 @@ import {
   type FormEvent,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useState,
 } from "react";
@@ -12,6 +13,7 @@ import { NEW_ACCOUNT } from "./AccountSignIn";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
+import { PlaceStateContext } from "./PlaceState";
 import {
   AccountsState,
   type Core,
@@ -65,6 +67,7 @@ export function ClaudeLogin({
   always?: boolean;
 }) {
   const t = useT();
+  const place = useContext(PlaceStateContext);
   const [answer, setAnswer] = useState<LoginAnswer>();
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -86,13 +89,13 @@ export function ClaudeLogin({
           setAnswer(next);
           setFailure(undefined);
         },
-        (error: unknown) => setFailure(message(error)),
+        (error: unknown) => setFailure(message(error, t)),
       ),
-    [core],
+    [core, t],
   );
   useEffect(() => {
     void read();
-  }, [read, waiting]);
+  }, [read, waiting, place]);
 
   useEffect(() => {
     if (!choose) return;
@@ -100,7 +103,7 @@ export function ClaudeLogin({
       (accounts) => setAdds(accounts.state === AccountsState.AccountsRead),
       () => setAdds(false),
     );
-  }, [core, choose]);
+  }, [core, choose, place]);
 
   const login =
     answer?.state === "read" ? (answer.login ?? undefined) : undefined;
@@ -137,7 +140,7 @@ export function ClaudeLogin({
         return next;
       })
       .catch((error: unknown) => {
-        setFailure(message(error));
+        setFailure(message(error, t));
         return undefined;
       })
       .finally(() => setBusy(false));
@@ -367,9 +370,11 @@ function sessionWords(
   }
 }
 
+// A login the daemon could not check is said plainly: its message is
+// the daemon's own account of how it checks, not a reason to act on.
 function loginWords(
   t: ReturnType<typeof useT>,
-  { state, account, message }: Login,
+  { state, account }: Login,
 ): string {
   switch (state) {
     case "loggedIn":
@@ -381,8 +386,6 @@ function loginWords(
     case "expired":
       return t("claude.expired");
     default:
-      return message
-        ? t("claude.unchecked", { reason: message })
-        : t("claude.uncheckedPlain");
+      return t("claude.uncheckedPlain");
   }
 }

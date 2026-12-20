@@ -142,6 +142,32 @@ test("a language the account refuses is not applied, and the person is told", as
   expect(localStorage.getItem("garam-desktop:language")).toBe("system");
 });
 
+// With no account signed in there is none to keep the language with,
+// so it is kept on this PC; the refusing account above is the control.
+test("a signed-out person's language is kept on this PC and applied", async () => {
+  const core = account("system");
+  core.setLanguage.mockRejectedValue(new Error("not signed in"));
+  render(
+    <LanguageProvider core={core}>
+      <Look signedIn={false} />
+    </LanguageProvider>,
+  );
+
+  expect(
+    await screen.findByText("Kept on this PC until you sign in."),
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("radio", { name: "한국어" }));
+
+  await waitFor(() =>
+    expect(
+      screen.getByRole("heading", { level: 1, name: "화면과 언어" }),
+    ).toBeDefined(),
+  );
+  expect(core.setLanguage).not.toHaveBeenCalled();
+  expect(localStorage.getItem("garam-desktop:language")).toBe("ko");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("signing out forgets the language so the next account does not inherit it", async () => {
   function Out() {
     const { forget } = useLanguage();

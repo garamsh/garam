@@ -99,7 +99,7 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
         </Button>
       </div>
       {bot === undefined && folder && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm wrap-anywhere text-muted-foreground">
           {t("automations.folder", { folder })}
         </p>
       )}

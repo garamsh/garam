@@ -60,12 +60,13 @@ test("Join / Create is in Korean", () => {
       core={{} as never}
       overview={{ signedIn: false } as never}
       changed={vi.fn()}
+      signIn={vi.fn()}
     />,
   );
 
   expect(screen.getByRole("heading", { name: "참여 / 만들기" })).toBeTruthy();
   expect(screen.getByText("조직에 참여하려면 로그인해야 합니다.")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "계정 만들기" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "로그인" })).toBeTruthy();
 });
 
 test("Groups and leads is in Korean", () => {

@@ -415,3 +415,41 @@ test("shows the daemon's own message under a label, not as our words", async () 
   ).toBeDefined();
   expect(screen.getByText("The sign-in failed. Start again.")).toBeDefined();
 });
+
+// A service that is off is said once, by the Claude login above the
+// engines, and not again under each; the control is another failure,
+// which each engine still shows.
+test("leaves a service that is off to the login above, and shows other failures", async () => {
+  const off = Object.assign(new Error("reach the daemon: connect: refused"), {
+    cause: { code: "place.unreachable" },
+  });
+  render(
+    <AiAccounts
+      core={core([], {
+        listAccounts: async () => {
+          throw off;
+        },
+      })}
+    />,
+  );
+
+  await waitFor(() =>
+    expect(screen.queryByRole("heading", { name: "Codex" })).toBeNull(),
+  );
+  expect(screen.queryByRole("alert")).toBeNull();
+  cleanup();
+
+  render(
+    <AiAccounts
+      core={core([], {
+        listAccounts: async () => {
+          throw new Error("the order names an account twice");
+        },
+      })}
+    />,
+  );
+
+  expect(
+    await screen.findAllByText("the order names an account twice"),
+  ).toHaveLength(3);
+});

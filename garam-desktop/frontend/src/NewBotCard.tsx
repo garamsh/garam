@@ -4,18 +4,26 @@ import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useContext, useEffect, useId, useState } from "react";
 
 import { BotWorkspaceSignIn } from "./BotWorkspaceSignIn";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { useT } from "./i18n";
 import type { Participant } from "./hub";
 import { message } from "./message";
-import { type Core, type Engine, SignInKind } from "./place";
+import { type Core, type Engine, ListingState, SignInKind } from "./place";
+import { PlaceStateContext } from "./PlaceState";
 import { WorkspaceKind, worksApart } from "./workspaceKind";
 
 // The most characters of a bot's role (the Bot declaration's limit).
 const PURPOSE_MAX = 256;
+
+// What the person wrote on the card, kept for the run while another
+// screen is shown, and dropped once the bot is made or the card is
+// cancelled.
+const draft = { name: "", purpose: "", note: "" };
+const forgetDraft = () =>
+  Object.assign(draft, { name: "", purpose: "", note: "" });
 
 // The short card a bot is made with: the first one on a PC, and every
 // later one. cancel is absent where there is nothing to go back to.
@@ -31,9 +39,9 @@ export function NewBotCard({
   created: (bot: Participant) => void;
   cancel?: () => void;
 }) {
-  const [name, setName] = useState("");
-  const [purpose, setPurpose] = useState("");
-  const [note, setNote] = useState("");
+  const [name, setName] = useState(draft.name);
+  const [purpose, setPurpose] = useState(draft.purpose);
+  const [note, setNote] = useState(draft.note);
   const [look, setLook] = useState(
     () =>
       BOT_CHARACTERS[Math.floor(Math.random() * BOT_CHARACTERS.length)]!.look,
@@ -48,6 +56,7 @@ export function NewBotCard({
   // The model its tasks run on; empty is the bot's own.
   const [workerModel, setWorkerModel] = useState("");
   const t = useT();
+  const place = useContext(PlaceStateContext);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   // Where a new bot works by default; a bot that works apart from the PC
   // signs in to Claude there, after it is made.
@@ -80,10 +89,16 @@ export function NewBotCard({
   // its own workspace signs in there.
   const signsInWorkspace =
     signsInHere && inWorkspace && engine?.id === "claude-code";
-  const ready =
-    name.trim() &&
-    purpose.trim() &&
-    !(signsInHere && !signsInWorkspace && needsSignIn);
+  // Why Create is off, absent where it is on.
+  const missing =
+    place === ListingState.ListingDown
+      ? t("newBot.needsService")
+      : !name.trim() || !purpose.trim()
+        ? t("newBot.needsName")
+        : signsInHere && !signsInWorkspace && needsSignIn
+          ? t("newBot.needsSignIn")
+          : undefined;
+  const ready = missing === undefined;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!ready || busy) return;
@@ -106,9 +121,13 @@ export function NewBotCard({
         workspaceKind: WorkspaceKind.$zero,
       })
       .then(
-        (bot) => (signsInWorkspace ? setMade(bot) : created(bot)),
+        (bot) => {
+          forgetDraft();
+          if (signsInWorkspace) setMade(bot);
+          else created(bot);
+        },
         (error) => {
-          setFailure(t("newBot.failed", { reason: message(error) }));
+          setFailure(t("newBot.failed", { reason: message(error, t) }));
           setBusy(false);
         },
       );
@@ -124,7 +143,6 @@ export function NewBotCard({
       <h1 className="text-2xl font-bold tracking-tight">
         {first ? t("newBot.title") : t("newBot.titleNew")}
       </h1>
-      <p className="text-sm text-muted-foreground">{t("newBot.keepRunning")}</p>
       <form id={form} onSubmit={submit} />
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t("newBot.name")}
@@ -132,7 +150,7 @@ export function NewBotCard({
           form={form}
           autoFocus
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => setName((draft.name = event.target.value))}
           className="font-normal"
         />
       </label>
@@ -142,7 +160,7 @@ export function NewBotCard({
           form={form}
           value={purpose}
           maxLength={PURPOSE_MAX}
-          onChange={(event) => setPurpose(event.target.value)}
+          onChange={(event) => setPurpose((draft.purpose = event.target.value))}
           placeholder={t("newBot.purposeHint")}
           className="font-normal"
         />
@@ -152,7 +170,7 @@ export function NewBotCard({
         <Textarea
           form={form}
           value={note}
-          onChange={(event) => setNote(event.target.value)}
+          onChange={(event) => setNote((draft.note = event.target.value))}
           placeholder={t("newBot.noteHint")}
           className="min-h-20 font-normal"
         />
@@ -266,12 +284,20 @@ export function NewBotCard({
           {failure}
         </p>
       )}
-      <div className="flex justify-end gap-2">
+      {/* Create stays in sight at the window's bottom, clear of the
+          chats floating at its right corner. */}
+      <div className="sticky -bottom-20 -mx-4 flex items-center justify-end gap-2 border-t bg-background py-3 pr-28 pl-4">
+        {missing && !busy && (
+          <p className="mr-auto text-xs text-muted-foreground">{missing}</p>
+        )}
         {cancel && (
           <Button
             type="button"
             variant="outline"
-            onClick={cancel}
+            onClick={() => {
+              forgetDraft();
+              cancel();
+            }}
             disabled={busy}
           >
             {t("newBot.cancel")}

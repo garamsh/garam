@@ -35,7 +35,6 @@ export function Shell({
   // none where the person asks for less motion. It is played on the
   // panel and not by a key, so what a screen holds is not drawn anew.
   const panel = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: screen is what replays it
   useLayoutEffect(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       return;

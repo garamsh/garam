@@ -20,11 +20,8 @@ export function RowsLoading({
     <div role="status" aria-busy className="flex flex-col gap-0.5">
       <span className="sr-only">{t("shell.reading")}</span>
       {Array.from({ length: rows }, (_, row) => (
-        <div
-          // biome-ignore lint/suspicious/noArrayIndexKey: the rows are alike and never move
-          key={row}
-          className="flex min-h-8 items-center gap-2.5 px-2 py-1"
-        >
+        // The rows are alike and never move, so their place keys them.
+        <div key={row} className="flex min-h-8 items-center gap-2.5 px-2 py-1">
           {avatar && <Skeleton className="size-6 shrink-0 rounded-full" />}
           <Skeleton className={`h-3 ${WIDTHS[row % WIDTHS.length]}`} />
         </div>

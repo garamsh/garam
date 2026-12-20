@@ -40,7 +40,9 @@ test("the chat list is in Korean", () => {
       finding={true}
       query=""
       setQuery={vi.fn()}
+      stopFinding={vi.fn()}
       choose={vi.fn()}
+      reading={false}
     />,
   );
 

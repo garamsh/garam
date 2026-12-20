@@ -64,8 +64,11 @@ done
 ! grep -q '^RestrictSUIDSGID=' /usr/lib/systemd/user/garam-bot-daemon.service || fail "the unit restricts SUID and SGID files, which stops openat2"
 ! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"
 # The profile that lets bubblewrap make a user namespace under Ubuntu's AppArmor.
-mode /etc/apparmor.d/bwrap "644 root:root"
-grep -q '^  userns,$' /etc/apparmor.d/bwrap || fail "the AppArmor profile does not allow userns"
+mode /etc/apparmor.d/garam-bwrap "644 root:root"
+grep -q '^  userns,$' /etc/apparmor.d/garam-bwrap || fail "the AppArmor profile does not allow userns"
+# It is attached to garam's own copy, never to /usr/bin/bwrap (ADR-0361).
+grep -q '^profile garam-bwrap /usr/lib/garam/bwrap ' /etc/apparmor.d/garam-bwrap || fail "the AppArmor profile is not attached to garam's copy of bubblewrap"
+grep -q -- '--sandbox-bwrap=/usr/lib/garam/bwrap' /usr/lib/systemd/user/garam-bot-daemon.service.d/bwrap.conf || fail "the daemon is not told to run garam's copy of bubblewrap"
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
 mode /usr/lib/garam-bot/acp-adapter "755 root:root"
 mode /usr/lib/garam/sluice "755 root:root"
@@ -73,6 +76,7 @@ dpkg-query -W -f '${Recommends}' garam | grep -qw bubblewrap || fail "bubblewrap
 
 # The bundle also installs where none of them is present.
 dpkg -r garam
+[ ! -e /usr/lib/garam/bwrap ] || fail "the removal left garam's copy of bubblewrap"
 [ ! -e /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] && [ ! -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is still enabled after the removal"
 apt-get install -y -q --no-install-recommends "$bundle"
 dpkg -s garam >/dev/null 2>&1 || fail "the fresh install did not take"

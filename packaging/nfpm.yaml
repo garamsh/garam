@@ -92,9 +92,17 @@ contents:
   # host sandbox makes for each workspace; this profile allows it. Only
   # the .deb carries it: AppArmor is a Debian-family default, and the
   # profile's postinstall load is a no-op where it is not running.
-  - src: packaging/apparmor/bwrap
-    dst: /etc/apparmor.d/bwrap
+  - src: packaging/apparmor/garam-bwrap
+    dst: /etc/apparmor.d/garam-bwrap
     type: config|noreplace
+    packager: deb
+    file_info:
+      mode: 0644
+  # The daemon runs bubblewrap as /usr/lib/garam/bwrap, the copy the profile
+  # is attached to (ADR-0361). A drop-in names it, so that the unit the
+  # other formats install is the same one.
+  - src: packaging/apparmor/garam-bot-daemon-bwrap.conf
+    dst: /usr/lib/systemd/user/garam-bot-daemon.service.d/bwrap.conf
     packager: deb
     file_info:
       mode: 0644
@@ -107,6 +115,12 @@ contents:
 deb:
   signature:
     key_file: ${PACKAGES_SIGNING_KEY_FILE}
+  # The copy of bubblewrap the profile is attached to follows /usr/bin/bwrap:
+  # dpkg runs the postinstall again whenever a package puts that file down
+  # or takes it away (ADR-0361).
+  triggers:
+    interest_noawait:
+      - /usr/bin/bwrap
 rpm:
   signature:
     key_file: ${PACKAGES_SIGNING_KEY_FILE}

@@ -21,14 +21,12 @@ remove | 0)
 	# The daemon is no longer on for any account (ADR-0359).
 	systemctl --global disable garam-bot-daemon.service 2>/dev/null || true
 	# The profile stays on disk until a purge, as a configuration file
-	# does, and is no longer loaded. Ubuntu's own profile of the same name,
-	# where there is one, is loaded again (ADR-0361).
-	if [ -e /etc/apparmor.d/bwrap ] && command -v apparmor_parser >/dev/null 2>&1; then
-		apparmor_parser -R /etc/apparmor.d/bwrap 2>/dev/null || true
-		if [ -e /etc/apparmor.d/bwrap-userns-restrict ]; then
-			apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict 2>/dev/null || true
-		fi
+	# does, and is no longer loaded; the copy it is attached to goes
+	# (ADR-0361). No other profile was touched.
+	if [ -e /etc/apparmor.d/garam-bwrap ] && command -v apparmor_parser >/dev/null 2>&1; then
+		apparmor_parser -R /etc/apparmor.d/garam-bwrap 2>/dev/null || true
 	fi
+	rm -f /usr/lib/garam/bwrap /usr/lib/garam/bwrap.new
 	if [ -d /run/systemd/system ]; then
 		for person in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do
 			user_systemctl "$person" stop garam-bot-daemon.service || true

@@ -71,18 +71,20 @@ leaves the connector's account, its state and an edited
 - `sudo rm -r /var/lib/garam-connector`
 - `sudo rm -f /etc/garam/connector.env /etc/garam/server-root.crt`
 
-The `.deb` also installs an AppArmor profile,
-`/etc/apparmor.d/bwrap`, that lets `/usr/bin/bwrap` make user
-namespaces, and loads it. Ubuntu 23.10 and later refuse a program they
-do not know a user namespace, and without the profile the host sandbox
-is not linked and a Bot never gets a workspace. The profile is named
-`bwrap`, as Ubuntu's own profile for the program is (Ubuntu 26.04,
-`bwrap-userns-restrict`), and replaces it while loaded: that
-one strips every capability inside the namespace, which the sandbox
-needs to bring its loopback up (ADR-0361). The profile adds no
-confinement; a person's additions go in
-`/etc/apparmor.d/local/bwrap`. A removal unloads it and loads Ubuntu's
-again, and a purge deletes the file.
+The `.deb` also installs an AppArmor profile, `/etc/apparmor.d/garam-bwrap`,
+and loads it. Ubuntu 23.10 and later refuse a program they do not know a
+user namespace, and Ubuntu 26.04's own profile of `/usr/bin/bwrap` takes the
+capabilities the sandbox needs to bring its loopback up; without this the
+host sandbox is not linked and a Bot never gets a workspace. The profile is
+attached to `/usr/lib/garam/bwrap`, a hard link of `/usr/bin/bwrap` (a copy
+where they are on different file systems) that the postinstall makes and a
+dpkg trigger on `/usr/bin/bwrap` keeps current after an upgrade of
+bubblewrap, and the daemon runs that path (`--sandbox-bwrap`, set by the
+`.deb`'s drop-in `garam-bot-daemon.service.d/bwrap.conf`). No profile of
+`/usr/bin/bwrap` is changed, so Flatpak and every other user of it stay under
+Ubuntu's (ADR-0361). The profile adds no confinement; a person's additions go
+in `/etc/apparmor.d/local/garam-bwrap`. A removal unloads it and deletes the
+copy, and a purge deletes the profile's file.
 
 It carries the daemon's files as `garam-bot-daemon` does: the
 `claude-code` adapter, which every Bot of the class `standard` starts

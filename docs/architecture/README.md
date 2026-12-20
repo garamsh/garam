@@ -2112,7 +2112,8 @@ ADRs:
   asks no more after a refusal or no KVM unless the owner turns
   protection on, renews the caller certificate, and keeps each HTTP
   secret as a caller-owned secret of the Machine API, its sites as the
-  hosts; narrows 0227; accepted, built in part (#2485)
+  hosts; narrows 0227; decision 1 retired by 0349; accepted, built in
+  part (#2485)
 - [0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
   — the You space's Chat is one chat for each bot or person with files
   on a message, Inbox is a column of mailboxes and filters with what
@@ -2615,3 +2616,6 @@ ADRs:
   engine runs on the PC's own login, and garam keeps, copies and puts
   in no subscription token, as garam-bot ADR 0097 and ADR 0099 decide;
   supersedes 0306; accepted (#2994)
+- [0349](./adr/0349-the-desktop-runs-no-mvmd-setup-at-its-start-and-asks-the-owner-for-no-admin-rights-there.md)
+  — the desktop runs no mvmd setup at its start and keeps no record of
+  one; retires 0263 decision 1; accepted

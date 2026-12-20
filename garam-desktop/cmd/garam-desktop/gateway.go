@@ -10,7 +10,6 @@ import (
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/egress"
-	"github.com/garamsh/garam/garam-desktop/internal/mvmd"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 )
@@ -19,15 +18,13 @@ import (
 // first answer before it goes on.
 const gatewayWait = 30 * time.Second
 
-// mvmdStart is the gateway's and mvmd's part of the app's start, once
-// the window is up: the egress gateway started as the owner's process
-// (bot ADR 0096) with the token broker it asks served beside it
-// (ADR-0346), the one admin prompt of a PC never set up and the
-// gateway brought in step (ADR-0263), then the gateway's records of
-// model usage read for as long as the app runs. It binds nothing to the
-// page.
-type mvmdStart struct {
-	host    *mvmd.Service
+// gatewayStart is the gateway's part of the app's start, once the
+// window is up: the egress gateway started as the owner's process (bot
+// ADR 0096) with the token broker it asks served beside it
+// (ADR-0346), the gateway brought in step, then the gateway's records
+// of model usage read for as long as the app runs. It binds nothing to
+// the page. The app asks the owner for no admin rights when it starts.
+type gatewayStart struct {
 	secrets secret.Service
 	// gateway runs the egress gateway until the app ends; nil runs none.
 	gateway *egress.Process
@@ -43,8 +40,8 @@ type mvmdStart struct {
 }
 
 // ServiceStartup runs the start apart from the app's own, since the
-// admin prompt waits on the owner; ctx ends it with the app.
-func (m *mvmdStart) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+// gateway's first answer is waited on; ctx ends it with the app.
+func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	m.done = make(chan struct{})
 	go func() {
 		defer close(m.done)
@@ -83,8 +80,8 @@ func (m *mvmdStart) ServiceStartup(ctx context.Context, _ application.ServiceOpt
 			}
 			defer func() { <-kept }()
 		}
-		if err := app.StartMvmd(ctx, m.host, m.secrets); err != nil {
-			slog.Error("set mvmd up and bring its egress gateway in step", "error", err)
+		if err := m.secrets.SyncGateway(ctx); err != nil {
+			slog.Error("bring the egress gateway in step", "error", err)
 		}
 		if m.usage != nil {
 			m.usage.Run(ctx)
@@ -95,7 +92,7 @@ func (m *mvmdStart) ServiceStartup(ctx context.Context, _ application.ServiceOpt
 
 // ServiceShutdown waits for the start to end, and the gateway with it,
 // so that nothing writes to the hub's database once main closes it.
-func (m *mvmdStart) ServiceShutdown() error {
+func (m *gatewayStart) ServiceShutdown() error {
 	if m.done != nil {
 		<-m.done
 	}

@@ -2633,12 +2633,7 @@ ADRs:
   — the GRN service of a sandbox executor is `sandbox` and its Cedar
   types are `Sandbox::Caller` and `Sandbox::Sandbox`, its actions
   `sandbox:sandbox.<verb>`, with no alias for `mvmd`; accepted (#3174)
-- [0353](./adr/0353-the-cluster-connection-spec-and-the-public-api-name-no-vm-executor-and-the-workspace-node-api-is-garamsh-sandbox-capabilities.md)
-  — the cluster-connection spec and the public API name no VM executor;
-  the node API call table is garamsh/sandbox-capabilities' workspace node
-  API v1, its problems `tag:sandbox.garam.sh,2026:node-api/<name>`, the
-  routes and trust policy of group `sandbox.garam.sh`; accepted (#3174)
-- [0354](./adr/0354-the-provider-and-the-operator-take-the-sandbox-garam-sh-group-annotations-and-placeholder-and-the-chart-names-no-executor-in-its-defaults.md)
+- [0355](./adr/0355-the-provider-and-the-operator-take-the-sandbox-garam-sh-group-annotations-and-placeholder-and-the-chart-names-no-executor-in-its-defaults.md)
   — the provider and the operator take the `sandbox.garam.sh` group,
   annotations and the `{sandbox-route:<name>}` placeholder, and the chart
   names no executor in its defaults; accepted (#3174)

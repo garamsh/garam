@@ -1,10 +1,10 @@
-# ADR 0354: the provider and the operator take the sandbox.garam.sh group, annotations and placeholder, and the chart names no executor in its defaults
+# ADR 0355: the provider and the operator take the sandbox.garam.sh group, annotations and placeholder, and the chart names no executor in its defaults
 
 > Status: accepted
 > Date: 2026-12-20
 
-Drafted for bundle 4 of #3174. 0353 is the last in an open pull request
-when this is written, so this takes 0354.
+Drafted for bundle 4 of #3174. 0354 is the last in an open pull request
+when this is written, so this takes 0355.
 
 ## Context
 

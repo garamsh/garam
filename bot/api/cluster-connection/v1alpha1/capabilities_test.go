@@ -41,8 +41,9 @@ func TestParseCapabilities_ReadsTheEntriesOfTheFormAndLeavesOutTheRest(t *testin
 }
 
 func TestEnabled_TurnsOnWhatGaramKnowsAtTheHighestVersionItKnows(t *testing.T) {
-	announced := connection.ParseCapabilities("node-api/v1,grow-disk/v2,snapshot/v1,snapshot/v2,time-travel/v1,egress/v1,egress/v7")
-	assert.Equal(t, map[string]int{"node-api": 1, "snapshot": 1, "egress": 1}, connection.Enabled(announced),
+	announced := connection.ParseCapabilities(
+		"node-api/v1,multi-container/v1,grow-disk/v2,snapshot/v1,snapshot/v2,time-travel/v1,egress/v1,egress/v7")
+	assert.Equal(t, map[string]int{"node-api": 1, "multi-container": 1, "snapshot": 1, "egress": 1}, connection.Enabled(announced),
 		"grow-disk at a version garam does not know and time-travel are not turned on")
 	assert.Empty(t, connection.Enabled(nil), "no announcement is the basic functions alone")
 }

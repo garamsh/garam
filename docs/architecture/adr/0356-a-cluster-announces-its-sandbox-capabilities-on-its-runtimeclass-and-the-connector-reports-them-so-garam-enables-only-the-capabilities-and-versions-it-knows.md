@@ -41,7 +41,7 @@ this takes 0356.
    offered.
 3. **The names of version 1 are** `node-api`, `suspend-memory`,
    `snapshot`, `template-restore`, `node-wake`, `plugins`, `display`,
-   `grow-disk`, `egress` and `trust-policy`, in
+   `grow-disk`, `egress`, `trust-policy` and `multi-container`, in
    `bot/api/cluster-connection/v1alpha1/capabilities.go`.
 4. **The connector's right is a `get` of that one RuntimeClass by name,**
    a ClusterRole the chart renders where the agent-sandbox place and

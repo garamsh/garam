@@ -1,7 +1,6 @@
 import type { Word } from "./messages.en";
 
-// The screens a space's tabs open: what its menu names, and an
-// organization's Chat, which its menu no longer lists.
+// The screens a space's tabs open, as its menu names them.
 export type MenuKey =
   "chat" | "cowork" | "products" | "bots" | "people" | "inbox" | "admin";
 
@@ -20,13 +19,13 @@ export const MENU_WORDS: Record<MenuKey, Word> = {
 export const YOU = "";
 
 // The menu of a space (mockup 14): the person's own is Chat, Inbox,
-// Cowork and Bots; an organization's is Cowork, Products, Bots and
-// People, with Admin where the person administers it. Documents is no
-// screen: its documents are pages and drawers in Cowork (ADR-0300).
-// An organization's Chat, the bots the person runs that it registered,
-// is no menu either: the dock opens it.
+// Cowork and Bots; an organization's is Chat, Cowork, Products, Bots
+// and People, with Admin where the person administers it. Its Chat is
+// the bots the person runs that it registered, and the menu is the one
+// way to the chats (garam#3189, B3). Documents is no screen: its
+// documents are pages and drawers in Cowork (ADR-0300).
 export function menuOf(space: string, admin: boolean): MenuKey[] {
   if (space === YOU) return ["chat", "inbox", "cowork", "bots"];
-  const own: MenuKey[] = ["cowork", "products", "bots", "people"];
+  const own: MenuKey[] = ["chat", "cowork", "products", "bots", "people"];
   return admin ? [...own, "admin"] : own;
 }

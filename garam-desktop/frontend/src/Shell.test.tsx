@@ -85,6 +85,7 @@ test("switches the space from the rail and shows its menu", async () => {
     await screen.findByRole("list", { name: "Globex menu" }),
   ).toBeDefined();
   expect(items("Globex menu")).toEqual([
+    "Chat",
     "Cowork",
     "Products",
     "Bots",
@@ -102,7 +103,13 @@ test("lists People and no Admin to a member, and People shows their membership",
   await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
 
   click("Back to the Acme menu");
-  expect(items("Acme menu")).toEqual(["Cowork", "Products", "Bots", "People"]);
+  expect(items("Acme menu")).toEqual([
+    "Chat",
+    "Cowork",
+    "Products",
+    "Bots",
+    "People",
+  ]);
   expect(screen.queryByRole("button", { name: "Admin" })).toBeNull();
 
   toMenu("People");
@@ -358,86 +365,6 @@ test("Ctrl+K lists the commands with the keys of the tabs, and runs one", async 
   expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
 });
 
-test("keeps the chats collapsed at first, opens them as a list and then a chat", async () => {
-  const ada = who("ada", "Ada");
-  const send = vi.fn(async () => {});
-  await show(
-    stubCore({
-      ...organizationsOf(orgs, ""),
-      participants: async () => [ada],
-      send,
-    }),
-  );
-
-  expect(screen.queryByRole("dialog")).toBeNull();
-  click("Chats");
-  const dock = await screen.findByRole("dialog", { name: "Chats" });
-  fireEvent.click(await within(dock).findByRole("button", { name: /Ada/ }));
-  const room = await screen.findByRole("dialog", { name: "Ada" });
-
-  fireEvent.change(within(room).getByLabelText("Message Ada"), {
-    target: { value: "hello" },
-  });
-  fireEvent.click(within(room).getByRole("button", { name: "Send" }));
-  await act(async () => {});
-  expect(send).toHaveBeenCalledWith("ada", "hello");
-
-  fireEvent.click(within(room).getByRole("button", { name: "Back to chats" }));
-  expect(screen.getByRole("dialog", { name: "Chats" })).toBeDefined();
-  click("Minimize");
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByRole("button", { name: "Chats" })).toBeDefined();
-});
-
-test("opens the dock's chat on the Chat screen", async () => {
-  const ada = who("ada", "Ada");
-  await show(
-    stubCore({
-      ...organizationsOf(orgs, ""),
-      participants: async () => [ada],
-    }),
-  );
-  click("Join or create an organization");
-  await screen.findByRole("heading", { level: 2, name: "Join / Create" });
-
-  click("Chats");
-  fireEvent.click(await screen.findByRole("button", { name: /Ada/ }));
-  click("Open in Chat");
-
-  expect(
-    await screen.findByRole("heading", { level: 2, name: "Chat" }),
-  ).toBeDefined();
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Ada" }),
-  ).toBeDefined();
-});
-
-test("hides the chats on an organization's Chat screen and shows them elsewhere", async () => {
-  await show(
-    stubCore({
-      ...organizationsOf(orgs, "o1"),
-      participants: async () => [who("ada", "Ada")],
-    }),
-  );
-  expect(screen.getByRole("button", { name: "Chats" })).toBeDefined();
-
-  // The organization's menu lists no Chat; the dock opens it.
-  click("Chats");
-  fireEvent.click(await screen.findByRole("button", { name: /Ada/ }));
-  click("Open in Chat");
-  await screen.findByRole("heading", { level: 2, name: "Chat" });
-  expect(screen.queryByRole("button", { name: "Chats" })).toBeNull();
-  expect(screen.queryByRole("dialog")).toBeNull();
-
-  toMenu("Bots");
-  expect(screen.getByRole("dialog", { name: "Ada" })).toBeDefined();
-
-  click("You");
-  await screen.findByRole("list", { name: "You menu" });
-  toMenu("Chat");
-  expect(screen.getByRole("dialog", { name: "Ada" })).toBeDefined();
-});
-
 test("moves between the tabs by the arrows, Home and End, with only the shown one in the tab order", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
   openInNewTab("Cowork");
@@ -475,44 +402,25 @@ test("moves between the tabs by the arrows, Home and End, with only the shown on
   expect(screen.queryByRole("tab", { name: /Products/ })).toBeNull();
 });
 
-test("moves the focus into the dock as it opens, back as it closes, and closes on Escape", async () => {
-  await show(stubCore({ ...organizationsOf(orgs, "") }));
-
-  const launcher = screen.getByRole("button", { name: "Chats" });
-  expect(launcher.getAttribute("aria-expanded")).toBe("false");
-  fireEvent.click(launcher);
-  const dock = await screen.findByRole("dialog", { name: "Chats" });
-  expect(document.activeElement).toBe(dock);
-
-  fireEvent.keyDown(dock, { key: "Escape" });
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(document.activeElement).toBe(
-    screen.getByRole("button", { name: "Chats" }),
-  );
-});
-
-test("keeps the chat opened in the dock while it is hidden on an organization's Chat", async () => {
-  const ada = who("ada", "Ada");
+test("goes to an organization's chats by its menu, with nothing floating over the screen", async () => {
   await show(
     stubCore({
       ...organizationsOf(orgs, "o1"),
-      participants: async () => [ada],
+      participants: async () => [who("ada", "Ada")],
     }),
   );
-  toMenu("Bots");
-  click("Chats");
-  fireEvent.click(await screen.findByRole("button", { name: /Ada/ }));
-  await screen.findByRole("dialog", { name: "Ada" });
+  expect(screen.queryByRole("button", { name: "Chats" })).toBeNull();
 
-  click("Open in Chat");
-  await screen.findByRole("heading", { level: 2, name: "Chat" });
+  toMenu("Chat");
+
+  expect(
+    await screen.findByRole("heading", { level: 2, name: "Chat" }),
+  ).toBeDefined();
+  expect(tabs()).toEqual([["AAcme · Chat", "true"]]);
   expect(screen.queryByRole("dialog")).toBeNull();
-  toMenu("Bots");
-
-  expect(await screen.findByRole("dialog", { name: "Ada" })).toBeDefined();
 });
 
-test("words the rail, the menu, the tabs and the dock in Korean", async () => {
+test("words the rail, the menu and the tabs in Korean", async () => {
   localStorage.setItem("garam-desktop:language", "ko");
   render(
     <LanguageProvider
@@ -529,7 +437,7 @@ test("words the rail, the menu, the tabs and the dock in Korean", async () => {
   expect(screen.getByRole("button", { name: "설정" })).toBeDefined();
   expect(screen.getByRole("tablist", { name: "열린 화면" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Acme 메뉴로 돌아가기" }));
-  expect(items("Acme 메뉴")).toEqual(["Cowork", "제품", "봇", "사람"]);
+  expect(items("Acme 메뉴")).toEqual(["채팅", "Cowork", "제품", "봇", "사람"]);
   expect(screen.getByRole("button", { name: "관리" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "나" }));
   await screen.findByRole("list", { name: "나 메뉴" });

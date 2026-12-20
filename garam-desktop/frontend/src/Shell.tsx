@@ -6,14 +6,12 @@ import { SCREEN, SHOWN_TAB } from "./TabBar";
 
 // The app's frame: the rail at the far left, the list column beside it
 // (the space's menu, or the list of the menu opened, under its top
-// row), and the tab bar above the screen, with the chats floating over
-// the corner.
+// row), and the tab bar above the screen.
 export function Shell({
   rail,
   menu,
   header,
   tabs,
-  dock,
   wide,
   bleed,
   children,
@@ -24,7 +22,6 @@ export function Shell({
   // The top row of the list the column shows then.
   header?: React.ReactNode;
   tabs: React.ReactNode;
-  dock?: React.ReactNode;
   // A screen with a list of its own beside it takes more room.
   wide?: boolean;
   // A screen that fills the room itself, as the chats do, with a
@@ -52,8 +49,7 @@ export function Shell({
         <main
           className={cn(
             "relative flex min-h-0 flex-1 flex-col",
-            // The bottom leaves room for the chats floating over it.
-            !bleed && "overflow-y-auto px-4 pt-6 pb-20",
+            !bleed && "overflow-y-auto px-4 pt-6 pb-8",
           )}
         >
           <div
@@ -73,7 +69,6 @@ export function Shell({
           </div>
         </main>
       </div>
-      {dock}
     </div>
   );
 }

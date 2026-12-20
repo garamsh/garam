@@ -283,9 +283,8 @@ export function NewBotCard({
           {failure}
         </p>
       )}
-      {/* Create stays in sight at the window's bottom, clear of the
-          chats floating at its right corner. */}
-      <div className="sticky -bottom-20 -mx-4 flex items-center justify-end gap-2 border-t bg-background py-3 pr-28 pl-4">
+      {/* Create stays in sight at the window's bottom. */}
+      <div className="sticky -bottom-8 -mx-4 flex items-center justify-end gap-2 border-t bg-background px-4 py-3">
         {missing && !busy && (
           <p className="mr-auto text-xs text-muted-foreground">{missing}</p>
         )}

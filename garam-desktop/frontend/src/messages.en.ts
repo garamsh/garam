@@ -36,16 +36,6 @@ export const en = {
   "commands.list": "List the commands",
   "commands.open": "Open {name}",
 
-  "dock.chats": "Chats",
-  "dock.back": "Back to chats",
-  "dock.full": "Open in Chat",
-  "dock.minimize": "Minimize",
-  "dock.failed": "Couldn’t read the chats: {reason}",
-  "dock.none": "No bots to chat with yet.",
-  "dock.write": "Message {name}",
-  "dock.send": "Send",
-  "dock.sendFailed": "Couldn’t send: {reason}",
-
   "account.signIn": "Sign in",
   "account.account": "Account",
   "account.noOrganization": "No organization",

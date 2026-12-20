@@ -194,7 +194,7 @@ export const botsEn = {
 
   "isolation.label": "Isolation",
   "isolation.isolated": "Isolated: it works in a microVM of its own.",
-  "isolation.asIs": "On this PC as is: it shares this PC with other bots.",
+  "isolation.asIs": "OS sandbox: it shares this PC with other bots.",
   "isolation.unknown": "Unknown: this PC can’t say how it is held apart.",
   "isolation.sharedKernel": "It shares this PC’s kernel.",
   "isolation.shellReadsLogin":

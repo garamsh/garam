@@ -350,9 +350,4 @@ export enum WorkspaceKind {
      * KindHostSandbox is the host, in an OS sandbox: the default.
      */
     KindHostSandbox = "host-sandbox",
-
-    /**
-     * KindContainer is a container of Docker or Podman.
-     */
-    KindContainer = "container",
 };

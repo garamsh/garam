@@ -12,7 +12,7 @@ import { useT } from "./i18n";
 import type { Participant } from "./hub";
 import { message } from "./message";
 import { type Core, type Engine, SignInKind } from "./place";
-import { WorkspaceKind } from "./workspaceKind";
+import { WorkspaceKind, worksApart } from "./workspaceKind";
 
 // The most characters of a bot's role (the Bot declaration's limit).
 const PURPOSE_MAX = 256;
@@ -49,8 +49,8 @@ export function NewBotCard({
   const [workerModel, setWorkerModel] = useState("");
   const t = useT();
   const [needsSignIn, setNeedsSignIn] = useState(false);
-  // Where a new bot works by default; a bot of a container signs in to
-  // Claude there, after it is made.
+  // Where a new bot works by default; a bot that works apart from the PC
+  // signs in to Claude there, after it is made.
   const [workspace, setWorkspace] = useState<WorkspaceKind>();
   // The bot just made, whose workspace is signed in before the card ends.
   const [made, setMade] = useState<Participant>();
@@ -75,7 +75,7 @@ export function NewBotCard({
     core.workspaceDefault().then(setWorkspace, () => setWorkspace(undefined));
   }, [core]);
   const signsInHere = !engine || engine.signIn.kind === SignInKind.SignInPlace;
-  const inWorkspace = workspace === WorkspaceKind.KindContainer;
+  const inWorkspace = worksApart(workspace);
   // The place's own sign-in is for a bot that works on this PC; one in
   // its own workspace signs in there.
   const signsInWorkspace =

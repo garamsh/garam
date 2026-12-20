@@ -24,6 +24,9 @@ import { stubOrganization } from "./stubOrganization";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 import { stubWorkspace, WorkspaceKind } from "./workspaceKind";
 
+// Stands for the second kind of workspace a microVM brings back (#3007).
+const MICROVM = "microvm" as WorkspaceKind;
+
 afterEach(cleanup);
 
 const PEOPLE = [
@@ -308,7 +311,7 @@ test("keeps a model key and an HTTP secret outside the bot, and gives another se
   expect(placeOf(SecretKind.KindHTTP)).toBe("outside");
   expect(placeOf(SecretKind.KindOther)).toBeUndefined();
   expect(loginPlaceOf(undefined)).toBeUndefined();
-  expect(loginPlaceOf(WorkspaceKind.KindContainer)).toBe("inside");
+  expect(loginPlaceOf(MICROVM)).toBe("inside");
   expect(loginPlaceOf(WorkspaceKind.KindHostSandbox)).toBe("pc");
 });
 
@@ -319,7 +322,7 @@ test("labels each use as kept outside the bot wherever it works, and explains th
         ...stubHub,
         ...stubWorkspace,
         participants: async () => [
-          { ...PEOPLE[0], workspaceKind: WorkspaceKind.KindContainer },
+          { ...PEOPLE[0], workspaceKind: MICROVM },
           PEOPLE[1],
         ],
         secrets: async () => [
@@ -376,7 +379,7 @@ test("shows where each Claude bot's login lives, and no value", async () => {
         ...stubHub,
         ...stubWorkspace,
         participants: async () => [
-          { ...PEOPLE[0], workspaceKind: WorkspaceKind.KindContainer },
+          { ...PEOPLE[0], workspaceKind: MICROVM },
           PEOPLE[1],
           { ...PEOPLE[2], harness: "other-engine" },
           { ...PEOPLE[2], id: "cy", name: "Cy", harness: "other-engine" },
@@ -563,7 +566,7 @@ test("shows no login place until the PC's default is known", async () => {
   await within(login).findByText("Ada");
   expect(within(login).queryByRole("button", { name: LABELS })).toBeNull();
 
-  answer(WorkspaceKind.KindContainer);
+  answer(MICROVM);
   await within(login).findByRole("button", { name: "Inside the isolated bot" });
 });
 

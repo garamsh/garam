@@ -127,7 +127,7 @@ test("offers a bot into the workspace kind the person chose", async () => {
     offerBot,
     workspaceKinds: async () => [
       { kind: "host_sandbox", ready: true, message: "" },
-      { kind: "container", ready: true, message: "" },
+      { kind: "microvm", ready: true, message: "" },
     ],
   } as never);
   render(
@@ -142,11 +142,11 @@ test("offers a bot into the workspace kind the person chose", async () => {
   );
   await screen.findByRole("option", { name: "mira" });
   fireEvent.change(screen.getByLabelText("Where it works"), {
-    target: { value: "container" },
+    target: { value: "microvm" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Offer" }));
   await waitFor(() =>
-    expect(offerBot).toHaveBeenCalledWith("o1", "mira", "Paint.", "container"),
+    expect(offerBot).toHaveBeenCalledWith("o1", "mira", "Paint.", "microvm"),
   );
 });
 

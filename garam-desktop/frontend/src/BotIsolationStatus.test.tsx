@@ -5,6 +5,9 @@ import { BotIsolationStatus } from "./BotIsolationStatus";
 import { LanguageProvider } from "./i18n";
 import { Gap, IsolationState, WorkspaceKind } from "./workspaceKind";
 
+// Stands for the second kind of workspace a microVM brings back (#3007).
+const MICROVM = "microvm" as WorkspaceKind;
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -13,7 +16,7 @@ afterEach(() => {
 const isolated = {
   state: IsolationState.IsolationIsolated,
   isolation: {
-    kind: WorkspaceKind.KindContainer,
+    kind: MICROVM,
     isolated: true,
     ownWorkspaceOnly: true,
     gaps: [],
@@ -56,7 +59,7 @@ test("shows what the PC cannot close and the notice of mixed organizations", asy
       />
     </>,
   );
-  await waitFor(() => screen.getByText(/On this PC as is/));
+  await waitFor(() => screen.getByText(/OS sandbox: it shares this PC/));
   screen.getByText(/shares this PC’s kernel/);
   screen.getByText(/Developer mode is on/);
   expect(screen.getByRole("status").textContent).toContain("3 organizations");
@@ -106,14 +109,14 @@ test("shows a container's gap and the daemon's silence on developer mode", async
   await waitFor(() => screen.getByText(/doesn’t say whether developer mode/));
 });
 
-test("shows a container as on this PC as is", async () => {
+test("shows the host sandbox as an OS sandbox", async () => {
   render(
     <BotIsolationStatus
       core={{
         botIsolation: async () => ({
           state: IsolationState.IsolationAsIs,
           isolation: {
-            kind: WorkspaceKind.KindContainer,
+            kind: WorkspaceKind.KindHostSandbox,
             isolated: false,
             ownWorkspaceOnly: true,
             gaps: [Gap.GapSharedKernel],
@@ -124,7 +127,7 @@ test("shows a container as on this PC as is", async () => {
       bot="ada"
     />,
   );
-  await waitFor(() => screen.getByText(/On this PC as is/));
+  await waitFor(() => screen.getByText(/OS sandbox: it shares this PC/));
   screen.getByText(/shares this PC’s kernel/);
 });
 

@@ -45,19 +45,14 @@ type Isolation struct {
 // which leaves the host sandbox's developer mode unknown.
 func IsolationOf(k WorkspaceKind, d DaemonStatus) Isolation {
 	is := Isolation{Kind: k, Gaps: []Gap{}, OwnWorkspaceOnly: true}
-	switch k {
-	case KindContainer:
-		is.Gaps = append(is.Gaps, GapSharedKernel)
-	default:
-		is.Gaps = append(is.Gaps, GapSharedKernel, GapShellReadsLogin)
-		switch {
-		case !d.DeveloperModeKnown:
-			is.Gaps = append(is.Gaps, GapUnknown)
-			is.OwnWorkspaceOnly = false
-		case d.DeveloperMode:
-			is.Gaps = append(is.Gaps, GapDeveloperMode)
-			is.OwnWorkspaceOnly = false
-		}
+	is.Gaps = append(is.Gaps, GapSharedKernel, GapShellReadsLogin)
+	switch {
+	case !d.DeveloperModeKnown:
+		is.Gaps = append(is.Gaps, GapUnknown)
+		is.OwnWorkspaceOnly = false
+	case d.DeveloperMode:
+		is.Gaps = append(is.Gaps, GapDeveloperMode)
+		is.OwnWorkspaceOnly = false
 	}
 
 	return is

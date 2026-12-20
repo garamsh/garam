@@ -19,8 +19,33 @@ export type { DefaultChange, KindStatus };
 // Where a kind of workspace is named, in the words a person reads.
 export const KIND_WORDS: Record<string, Word> = {
   [WorkspaceKind.KindHostSandbox]: "workspace.hostSandbox",
-  [WorkspaceKind.KindContainer]: "workspace.container",
 };
+
+// Whether a bot of kind works in a workspace of its own, apart from the
+// PC's files: every kind but the host sandbox, which runs on the PC. A
+// kind not known yet is not.
+export const worksApart = (kind: WorkspaceKind | undefined): boolean =>
+  kind !== undefined &&
+  kind !== WorkspaceKind.$zero &&
+  kind !== WorkspaceKind.KindHostSandbox;
+
+// The name a person reads for a kind: its words where the app has
+// them, else the kind's own name, as a newer daemon may list a kind
+// this page was built before.
+export const kindName = (t: (word: Word) => string, kind: string): string => {
+  const word = KIND_WORDS[kind];
+  return word === undefined ? kind : t(word);
+};
+
+// The kinds a person may choose among: those this PC lists, or every
+// kind the page knows where it lists none. While only one is, there is
+// nothing to choose and no choice is shown.
+export const offeredKinds = (statuses: KindStatus[]): WorkspaceKind[] =>
+  statuses.length > 0
+    ? statuses.map((status) => status.kind)
+    : Object.values(WorkspaceKind).filter(
+        (kind) => kind !== WorkspaceKind.$zero,
+      );
 
 // What the page asks of the core about where bots work, through the
 // bindings generated from the core's bound services.
@@ -47,12 +72,11 @@ export const workspaceCore = {
   botMixed: async (bot: string) => await BotStatusService.Mixed(bot),
 };
 
-// A PC that can run every kind and holds the host sandbox as its
+// A PC that can run its one kind and holds the host sandbox as its
 // default, for a test to override.
 export const stubWorkspace: typeof workspaceCore = {
   workspaceKinds: async () => [
     { kind: WorkspaceKind.KindHostSandbox, ready: true, message: "" },
-    { kind: WorkspaceKind.KindContainer, ready: true, message: "" },
   ],
   workspaceDefault: async () => WorkspaceKind.KindHostSandbox,
   previewWorkspaceDefault: async (kind) => ({ kind, restarts: [] }),

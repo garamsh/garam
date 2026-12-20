@@ -29,31 +29,31 @@ func TestSetWorkspaceDefault_MovesTheBotsThatFollowItAndNotThoseThatChose(t *tes
 	_, err = s.CreateBot(t.Context(), participant.NewBot{Name: "Zed", WorkspaceKind: participant.KindHostSandbox})
 	require.NoError(t, err)
 
-	preview, err := s.PreviewWorkspaceDefault(t.Context(), participant.KindContainer)
+	preview, err := s.PreviewWorkspaceDefault(t.Context(), kindMicroVM)
 	require.NoError(t, err)
-	assert.Equal(t, participant.DefaultChange{Kind: participant.KindContainer, Restarts: []string{"kai", "mira"}}, preview)
+	assert.Equal(t, participant.DefaultChange{Kind: kindMicroVM, Restarts: []string{"kai", "mira"}}, preview)
 	assert.Empty(t, daemon.moved, "a preview moves nothing")
 	kept, err := s.WorkspaceDefault(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, participant.KindHostSandbox, kept, "a preview keeps nothing")
 
-	change, err := s.SetWorkspaceDefault(t.Context(), participant.KindContainer)
+	change, err := s.SetWorkspaceDefault(t.Context(), kindMicroVM)
 
 	require.NoError(t, err)
 	assert.Equal(t, preview, change)
-	assert.ElementsMatch(t, []kindSet{{"kai", participant.KindContainer}, {"mira", participant.KindContainer}}, daemon.moved)
+	assert.ElementsMatch(t, []kindSet{{"kai", kindMicroVM}, {"mira", kindMicroVM}}, daemon.moved)
 	now, err := s.WorkspaceDefault(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, participant.KindContainer, now)
+	assert.Equal(t, kindMicroVM, now)
 }
 
 func TestSetWorkspaceDefault_RefusesAKindThisPCCannotRunAndChangesNothing(t *testing.T) {
-	daemon := &bots{held: map[string]bool{}, unready: map[participant.WorkspaceKind]bool{participant.KindContainer: true}}
+	daemon := &bots{held: map[string]bool{}, unready: map[participant.WorkspaceKind]bool{kindMicroVM: true}}
 	s := serviceOver(t, daemon)
 	_, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
 	require.NoError(t, err)
 
-	_, err = s.SetWorkspaceDefault(t.Context(), participant.KindContainer)
+	_, err = s.SetWorkspaceDefault(t.Context(), kindMicroVM)
 	require.ErrorIs(t, err, participant.ErrKindNotReady)
 	_, err = s.SetWorkspaceDefault(t.Context(), "bare-metal")
 	require.ErrorIs(t, err, participant.ErrNoKind)
@@ -75,19 +75,19 @@ func TestSetWorkspaceDefault_KeepsTheDefaultWhereABotFailsAndAskingAgainMovesIt(
 	_, err = s.CreateBot(t.Context(), participant.NewBot{Name: "Kai"})
 	require.NoError(t, err)
 
-	_, err = s.SetWorkspaceDefault(t.Context(), participant.KindContainer)
+	_, err = s.SetWorkspaceDefault(t.Context(), kindMicroVM)
 
 	require.ErrorIs(t, err, down)
 	assert.Contains(t, err.Error(), "kai")
 	now, err := s.WorkspaceDefault(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, participant.KindContainer, now)
+	assert.Equal(t, kindMicroVM, now)
 	delete(daemon.failed, "kai")
 
-	_, err = s.SetWorkspaceDefault(t.Context(), participant.KindContainer)
+	_, err = s.SetWorkspaceDefault(t.Context(), kindMicroVM)
 
 	require.NoError(t, err)
-	assert.Contains(t, daemon.moved, kindSet{"kai", participant.KindContainer})
+	assert.Contains(t, daemon.moved, kindSet{"kai", kindMicroVM})
 }
 
 func TestSetWorkspaceKind_ChoosesAKindAndClearsItToFollowTheDefault(t *testing.T) {
@@ -95,7 +95,7 @@ func TestSetWorkspaceKind_ChoosesAKindAndClearsItToFollowTheDefault(t *testing.T
 	s := serviceOver(t, daemon)
 	mira, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
 	require.NoError(t, err)
-	_, err = s.SetWorkspaceDefault(t.Context(), participant.KindContainer)
+	_, err = s.SetWorkspaceDefault(t.Context(), kindMicroVM)
 	require.NoError(t, err)
 	daemon.moved = nil
 
@@ -106,7 +106,7 @@ func TestSetWorkspaceKind_ChoosesAKindAndClearsItToFollowTheDefault(t *testing.T
 	require.NoError(t, err)
 	assert.Equal(t, participant.WorkspaceKind(""), cleared.WorkspaceKind)
 
-	assert.Equal(t, []kindSet{{"mira", participant.KindHostSandbox}, {"mira", participant.KindContainer}}, daemon.moved,
+	assert.Equal(t, []kindSet{{"mira", participant.KindHostSandbox}, {"mira", kindMicroVM}}, daemon.moved,
 		"clearing it moves the bot to the default")
 	all, err := s.List(t.Context())
 	require.NoError(t, err)
@@ -114,12 +114,12 @@ func TestSetWorkspaceKind_ChoosesAKindAndClearsItToFollowTheDefault(t *testing.T
 }
 
 func TestSetWorkspaceKind_RefusesWhatThePCCannotRunAPersonAndAnUnknownBot(t *testing.T) {
-	daemon := &bots{held: map[string]bool{}, unready: map[participant.WorkspaceKind]bool{participant.KindContainer: true}}
+	daemon := &bots{held: map[string]bool{}, unready: map[participant.WorkspaceKind]bool{kindMicroVM: true}}
 	s := serviceOver(t, daemon)
 	mira, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
 	require.NoError(t, err)
 
-	_, err = s.SetWorkspaceKind(t.Context(), mira.ID, participant.KindContainer)
+	_, err = s.SetWorkspaceKind(t.Context(), mira.ID, kindMicroVM)
 	require.ErrorIs(t, err, participant.ErrKindNotReady)
 	_, err = s.SetWorkspaceKind(t.Context(), mira.ID, "bare-metal")
 	require.ErrorIs(t, err, participant.ErrNoKind)
@@ -141,7 +141,7 @@ func TestSetWorkspaceKind_KeepsNoChoiceTheDaemonDidNotTake(t *testing.T) {
 	mira, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
 	require.NoError(t, err)
 
-	_, err = s.SetWorkspaceKind(t.Context(), mira.ID, participant.KindContainer)
+	_, err = s.SetWorkspaceKind(t.Context(), mira.ID, kindMicroVM)
 
 	require.ErrorIs(t, err, down)
 	all, err := s.List(t.Context())
@@ -152,22 +152,22 @@ func TestSetWorkspaceKind_KeepsNoChoiceTheDaemonDidNotTake(t *testing.T) {
 func TestCreateBot_DeclaresTheKindItAsksForOrTheDefaultsAndRefusesOneThePCCannotRun(t *testing.T) {
 	daemon := &bots{held: map[string]bool{}, unready: map[participant.WorkspaceKind]bool{}}
 	s := serviceOver(t, daemon)
-	_, err := s.SetWorkspaceDefault(t.Context(), participant.KindContainer)
+	_, err := s.SetWorkspaceDefault(t.Context(), kindMicroVM)
 	require.NoError(t, err)
 
 	own, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira", WorkspaceKind: participant.KindHostSandbox})
 	require.NoError(t, err)
 	following, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Kai"})
 	require.NoError(t, err)
-	daemon.unready[participant.KindContainer] = true
-	_, err = s.CreateBot(t.Context(), participant.NewBot{Name: "Zed", WorkspaceKind: participant.KindContainer})
+	daemon.unready[kindMicroVM] = true
+	_, err = s.CreateBot(t.Context(), participant.NewBot{Name: "Zed", WorkspaceKind: kindMicroVM})
 
 	require.ErrorIs(t, err, participant.ErrKindNotReady)
 	assert.Equal(t, participant.KindHostSandbox, own.WorkspaceKind)
 	assert.Equal(t, participant.WorkspaceKind(""), following.WorkspaceKind, "a bot that names none follows the default")
 	require.Len(t, daemon.declared, 2, "the bot the PC cannot run was not declared")
 	assert.Equal(t, participant.KindHostSandbox, daemon.declared[0].Kind)
-	assert.Equal(t, participant.KindContainer, daemon.declared[1].Kind)
+	assert.Equal(t, kindMicroVM, daemon.declared[1].Kind)
 	all, err := s.List(t.Context())
 	require.NoError(t, err)
 	assert.Len(t, all, 3, "no participant is left for it")

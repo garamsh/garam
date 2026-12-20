@@ -468,7 +468,8 @@ and puts in no subscription token (garam-bot ADR 0097, and
 [ADR-0348](./adr/0348-the-desktop-hands-the-bot-daemon-no-engine-login-and-a-desktop-bots-engine-runs-on-the-pcs-own-login.md),
 which supersedes ADR-0306, #2994).
 
-A bot made where the PC's default workspace is a container works
+A bot made where the PC's default workspace is a kind that works apart
+from the PC (a microVM, when one returns) works
 inside that workspace, so its Claude Code signs in there
 (interface 12 LOGIN-11, ADR 0079). The first-run card then shows no place
 sign-in; once the bot is made, the step "Sign in to Claude for <bot>"
@@ -526,18 +527,24 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
 
 ## Where a bot works
 
-ADR-0220 makes the host sandbox the default and the container a
-choice. The app sets that choice per bot and for the PC. A microVM is
-no choice in the first release: no provider on a PC takes one, and it
-comes back as a provider of its own (garam-bot ADR 0095 decision 1,
-#3007, #3034).
+ADR-0220 makes the host sandbox the default, and
+[ADR-0351](./adr/0351-the-desktop-offers-no-container-as-a-workspace-kind-and-shows-no-choice-while-the-host-sandbox-is-the-only-one.md)
+leaves it the only kind: a container is no kind of the desktop, and a
+microVM is none in the first release, as no provider on a PC takes one;
+it comes back as a provider of its own (garam-bot ADR 0095 decision 1,
+#3007, #3034). The app keeps the device that sets the kind per bot and
+for the PC, and draws no choice while one kind is all there is.
 
-- A bot's workspace kind is `host-sandbox` or `container`. A
+- A bot's workspace kind is `host-sandbox`. A
   bot that names none follows the PC's default; one that names a kind
   keeps it. The PC's default is kept by the core in the participant
   database and starts as `host-sandbox`. Store migration 0056 has a
   bot that named `mvmd` follow the default, and a default of `mvmd` be
-  `host-sandbox` again.
+  `host-sandbox` again; migration 0058 does the same for `container`.
+- Settings > This PC says that bots work in an OS sandbox on this PC,
+  and the bot's screen draws no workspace select; the isolation display
+  reads "OS sandbox". A second kind brings the selects back with no
+  change to the page, which lists the kinds the core answers.
 - The daemon declares the kind in the Bot's workspace class. A change
   of kind re-declares the Bot through the wait the app takes for any
   edit (it stops after its current task, then starts on the new

@@ -12,6 +12,9 @@ import { stubCore } from "./stubCore";
 import { WorkspaceKind } from "./workspaceKind";
 import { WorkspaceDefault } from "./WorkspaceDefault";
 
+// Stands for the second kind of workspace a microVM brings back (#3007).
+const MICROVM = "microvm" as WorkspaceKind;
+
 afterEach(cleanup);
 
 const open = async (over: Partial<Core> = {}) => {
@@ -19,6 +22,10 @@ const open = async (over: Partial<Core> = {}) => {
     async (kind) => ({ kind, restarts: [] }),
   );
   const core = stubCore({
+    workspaceKinds: async () => [
+      { kind: WorkspaceKind.KindHostSandbox, ready: true, message: "" },
+      { kind: MICROVM, ready: true, message: "" },
+    ],
     previewWorkspaceDefault: async (kind) => ({
       kind,
       restarts: ["mira", "kai"],
@@ -51,7 +58,7 @@ test("shows the default the core keeps", async () => {
 test("says how many bots restart before the change is kept", async () => {
   const setWorkspaceDefault = await open();
 
-  await pick("container");
+  await pick("microvm");
 
   expect(screen.getByRole("status").textContent).toBe(
     "2 bots restart for this, each after its current task.",
@@ -61,15 +68,15 @@ test("says how many bots restart before the change is kept", async () => {
     fireEvent.click(screen.getByRole("button", { name: "Change default" }));
   });
 
-  expect(setWorkspaceDefault).toHaveBeenCalledWith("container");
+  expect(setWorkspaceDefault).toHaveBeenCalledWith("microvm");
   expect(screen.queryByRole("status")).toBeNull();
-  expect(select().value).toBe("container");
+  expect(select().value).toBe("microvm");
 });
 
 test("keeps nothing where the person cancels", async () => {
   const setWorkspaceDefault = await open();
 
-  await pick("container");
+  await pick("microvm");
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   });
@@ -83,7 +90,7 @@ test("says no bot restarts where none follows the default", async () => {
     previewWorkspaceDefault: async (kind) => ({ kind, restarts: [] }),
   });
 
-  await pick("container");
+  await pick("microvm");
 
   expect(screen.getByRole("status").textContent).toBe(
     "No bot restarts for this.",
@@ -95,19 +102,19 @@ test("marks the kinds this PC cannot run and does not offer them", async () => {
     workspaceKinds: async () => [
       { kind: WorkspaceKind.KindHostSandbox, ready: true, message: "" },
       {
-        kind: WorkspaceKind.KindContainer,
+        kind: MICROVM,
         ready: false,
-        message: "no container engine answers",
+        message: "no microVM answers",
       },
     ],
   });
 
   const container = screen
     .getAllByRole<HTMLOptionElement>("option")
-    .find((option) => option.value === "container")!;
+    .find((option) => option.value === "microvm")!;
   expect(container.disabled).toBe(true);
   expect(container.textContent).toBe(
-    "Container (this PC can’t run it: no container engine answers)",
+    "microvm (this PC can’t run it: no microVM answers)",
   );
 });
 
@@ -118,10 +125,22 @@ test("says why the default was not changed", async () => {
     },
   });
 
-  await pick("container");
+  await pick("microvm");
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Change default" }));
   });
 
   expect(screen.getByRole("alert").textContent).toContain("kai: down");
+});
+
+test("shows no choice, only where bots work, while one kind is all there is", async () => {
+  const core = stubCore({});
+  await act(async () => {
+    render(<WorkspaceDefault core={core} />);
+  });
+
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(
+    screen.getByText("Bots work in an OS sandbox on this PC."),
+  ).toBeTruthy();
 });

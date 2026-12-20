@@ -29,6 +29,9 @@ import { stubOrganization } from "./stubOrganization";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 import { WorkspaceKind } from "./workspaceKind";
 
+// Stands for the second kind of workspace a microVM brings back (#3007).
+const MICROVM = "microvm" as WorkspaceKind;
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -180,7 +183,7 @@ test("says where the open bot runs and whether it works", async () => {
               size: "",
               image: "",
               runtime: "container",
-              kind: WorkspaceKind.KindContainer,
+              kind: MICROVM,
             },
           },
         }),

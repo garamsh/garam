@@ -47,68 +47,33 @@ func servePlace(t *testing.T, change func(*v1alpha1.Place)) *reference.Server {
 	return daemon
 }
 
-func TestKindStatuses_MarksTheKindsThePlaceCannotRun(t *testing.T) {
+func TestKindStatuses_MarksTheKindsThePlaceCannotRunAndListsNoOther(t *testing.T) {
 	serveProviders(t,
-		v1alpha1.Provider{Name: "host-sandbox", Ready: true},
-		v1alpha1.Provider{Name: "container", Ready: false, Message: "no container engine answers"},
+		v1alpha1.Provider{Name: "host-sandbox", Ready: false, Message: "the sandbox does not start"},
+		v1alpha1.Provider{Name: "container", Ready: true},
 	)
 
 	statuses, err := place.New(nil).KindStatuses(t.Context())
 
 	require.NoError(t, err)
 	assert.Equal(t, []place.KindStatus{
-		{Kind: place.KindHostSandbox, Ready: true},
-		{Kind: place.KindContainer, Message: "no container engine answers"},
-	}, statuses)
-}
-
-func TestSetKind_MovesTheBotsHomeToTheClassOfTheKindAndKeepsItsFiles(t *testing.T) {
-	serveProviders(t,
-		v1alpha1.Provider{Name: "host-sandbox", Ready: true},
-		v1alpha1.Provider{Name: "container", Ready: true},
-	)
-	client := place.New(nil)
-	form := settings("Game Lead")
-	form.Environment.Files = "Session"
-	_, err := client.CreateBot(t.Context(), "mira", form)
-	require.NoError(t, err)
-
-	require.NoError(t, client.SetKind(t.Context(), "mira", place.KindContainer))
-
-	after, err := client.Describe(t.Context(), "mira")
-	require.NoError(t, err)
-	assert.Equal(t, "container", after.Settings.Environment.Size)
-	assert.Equal(t, place.KindContainer, after.Settings.Environment.Kind)
-	assert.Equal(t, place.RuntimeContainer, after.Settings.Environment.Runtime)
-	assert.Equal(t, form.Environment.Files, after.Settings.Environment.Files)
-	assert.False(t, after.Stopped)
-	classes, err := client.WorkspaceClasses(t.Context())
-	require.NoError(t, err)
-	var provider string
-	for _, class := range classes {
-		if class.Name == "container" {
-			provider = class.Spec.Provider
-		}
-	}
-	assert.Equal(t, "container", provider, "the class names the provider of the kind")
+		{Kind: place.KindHostSandbox, Message: "the sandbox does not start"},
+	}, statuses, "a provider that is no kind of the app is not listed")
 }
 
 func TestSetKind_RefusesAKindThePlaceCannotRunAndChangesNothing(t *testing.T) {
-	serveProviders(t, v1alpha1.Provider{Name: "host-sandbox", Ready: true})
+	serveProviders(t, v1alpha1.Provider{Name: "host-sandbox", Ready: false, Message: "the sandbox does not start"})
 	client := place.New(nil)
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
 
-	err = client.SetKind(t.Context(), "mira", place.KindContainer)
+	err = client.SetKind(t.Context(), "mira", place.KindHostSandbox)
 
 	require.ErrorIs(t, err, place.ErrKindNotReady)
 	after, err := client.Describe(t.Context(), "mira")
 	require.NoError(t, err)
 	assert.Equal(t, place.StandardClass, after.Settings.Environment.Size)
 	assert.False(t, after.Stopping, "the Bot was not stopped for it")
-	classes, err := client.WorkspaceClasses(t.Context())
-	require.NoError(t, err)
-	assert.Len(t, classes, 1, "no class was made for it")
 }
 
 func TestSetKind_RefusesANameThatIsNoKind(t *testing.T) {
@@ -118,6 +83,7 @@ func TestSetKind_RefusesANameThatIsNoKind(t *testing.T) {
 	require.NoError(t, err)
 
 	require.ErrorIs(t, client.SetKind(t.Context(), "mira", "bare-metal"), place.ErrNoKind)
+	require.ErrorIs(t, client.SetKind(t.Context(), "mira", "container"), place.ErrNoKind, "a container is no kind of the app")
 }
 
 func TestSetKind_LeavesABotInThatKindAloneAndRunning(t *testing.T) {
@@ -136,19 +102,17 @@ func TestSetKind_LeavesABotInThatKindAloneAndRunning(t *testing.T) {
 }
 
 func TestSetKind_RefusesABotReadFromAFile(t *testing.T) {
-	daemon := serveProviders(t,
-		v1alpha1.Provider{Name: "host-sandbox", Ready: true},
-		v1alpha1.Provider{Name: "container", Ready: true})
+	daemon := serveProviders(t, v1alpha1.Provider{Name: "host-sandbox", Ready: true})
 	addBot(t, daemon, "mira", "Game Lead")
 
-	err := place.New(nil).SetKind(t.Context(), "mira", place.KindContainer)
+	err := place.New(nil).SetKind(t.Context(), "mira", place.KindHostSandbox)
 
 	require.ErrorIs(t, err, place.ErrReadOnly)
 }
 
 func TestKindOfClass_ReadsTheClassesTheAppMakes(t *testing.T) {
 	assert.Equal(t, place.KindHostSandbox, place.KindOfClass("standard"))
-	assert.Equal(t, place.KindContainer, place.KindOfClass("container"))
+	assert.Equal(t, place.WorkspaceKind(""), place.KindOfClass("container"), "no kind makes a class of a container")
 	assert.Equal(t, place.WorkspaceKind(""), place.KindOfClass("mvmd"), "no kind makes a class of mvmd")
 	assert.Equal(t, place.WorkspaceKind(""), place.KindOfClass("big"))
 }
@@ -197,11 +161,8 @@ func TestDaemon_DoesNotReadAnEarlierDaemonAsHavingDeveloperModeOff(t *testing.T)
 	assert.False(t, status.DeveloperModeKnown)
 }
 
-func TestThroughGateway_ReportsABotOfTheHostSandboxAndNotOfAContainer(t *testing.T) {
-	serveProviders(t,
-		v1alpha1.Provider{Name: "host-sandbox", Ready: true},
-		v1alpha1.Provider{Name: "container", Ready: true},
-	)
+func TestThroughGateway_ReportsABotOfTheHostSandbox(t *testing.T) {
+	serveProviders(t, v1alpha1.Provider{Name: "host-sandbox", Ready: true})
 	client := place.New(nil)
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
@@ -209,9 +170,4 @@ func TestThroughGateway_ReportsABotOfTheHostSandboxAndNotOfAContainer(t *testing
 	through, err := client.ThroughGateway(t.Context(), "mira")
 	require.NoError(t, err)
 	assert.True(t, through, "a bot of the host sandbox")
-
-	require.NoError(t, client.SetKind(t.Context(), "mira", place.KindContainer))
-	through, err = client.ThroughGateway(t.Context(), "mira")
-	require.NoError(t, err)
-	assert.False(t, through, "a bot of a container")
 }

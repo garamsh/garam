@@ -213,7 +213,7 @@ func TestSetWorkspaceKind_TwoOnOneBotReachTheDaemonAndTheHubInOneOrder(t *testin
 	daemon.waiting, daemon.release = make(chan struct{}, 1), make(chan struct{})
 
 	first := changing(func() (participant.Participant, error) {
-		return s.SetWorkspaceKind(context.Background(), mira.ID, participant.KindContainer)
+		return s.SetWorkspaceKind(context.Background(), mira.ID, kindMicroVM)
 	})
 	<-daemon.waiting
 	second := changing(func() (participant.Participant, error) {
@@ -224,7 +224,7 @@ func TestSetWorkspaceKind_TwoOnOneBotReachTheDaemonAndTheHubInOneOrder(t *testin
 
 	require.NoError(t, <-first)
 	require.NoError(t, <-second)
-	assert.Equal(t, []kindSet{{"mira", participant.KindContainer}, {"mira", participant.KindHostSandbox}}, daemon.moved)
+	assert.Equal(t, []kindSet{{"mira", kindMicroVM}, {"mira", participant.KindHostSandbox}}, daemon.moved)
 	assert.Equal(t, participant.KindHostSandbox, kindOf(t, s, mira.ID), "the hub names the kind the daemon ended on")
 }
 
@@ -241,7 +241,7 @@ func TestSetWorkspaceKind_AFollowingBotIsMovedAgainWhereTheDefaultMovedWhileItWa
 	})
 	<-daemon.waiting
 	moves := changing(func() (participant.DefaultChange, error) {
-		return s.SetWorkspaceDefault(context.Background(), participant.KindContainer)
+		return s.SetWorkspaceDefault(context.Background(), kindMicroVM)
 	})
 	time.Sleep(queued)
 	close(daemon.release)
@@ -249,7 +249,7 @@ func TestSetWorkspaceKind_AFollowingBotIsMovedAgainWhereTheDefaultMovedWhileItWa
 	require.NoError(t, <-follows)
 	require.NoError(t, <-moves)
 	require.NotEmpty(t, daemon.moved)
-	assert.Equal(t, participant.KindContainer, daemon.moved[len(daemon.moved)-1].kind,
+	assert.Equal(t, kindMicroVM, daemon.moved[len(daemon.moved)-1].kind,
 		"the daemon ended on the default that was kept meanwhile")
 	assert.Equal(t, participant.WorkspaceKind(""), kindOf(t, s, mira.ID), "the hub has it follow the default")
 }
@@ -266,7 +266,7 @@ func TestSetWorkspaceDefault_LeavesABotThatChoseAKindWhileItWaitedForItsTurn(t *
 	})
 	<-daemon.waiting
 	moves := changing(func() (participant.DefaultChange, error) {
-		return s.SetWorkspaceDefault(context.Background(), participant.KindContainer)
+		return s.SetWorkspaceDefault(context.Background(), kindMicroVM)
 	})
 	time.Sleep(queued)
 	close(daemon.release)

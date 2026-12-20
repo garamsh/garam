@@ -12,6 +12,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.noMessages": "아직 메시지가 없습니다.",
   "inbox.noNotifications": "확인할 것이 없습니다.",
   "inbox.opened": "열린 항목",
+  "inbox.choose": "메시지를 고르세요",
   "inbox.thread": "{name}와(과) 주고받은 메시지",
   "inbox.yourBot": "내 봇 · 이 PC",
   "inbox.you": "나",

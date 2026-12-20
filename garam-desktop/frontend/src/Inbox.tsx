@@ -1,5 +1,5 @@
 import { Button } from "@garam/design/ui/button";
-import { ChevronRightIcon, ChevronUpIcon } from "lucide-react";
+import { ChevronRightIcon, ChevronUpIcon, MailIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { sentWhen } from "./ChatList";
@@ -606,7 +606,12 @@ export function Inbox({
               />
             )}
           </div>
-        ) : null}
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+            <MailIcon aria-hidden className="size-8 opacity-40" />
+            {t("inbox.choose")}
+          </div>
+        )}
       </section>
     </div>
   );

@@ -52,14 +52,23 @@ func digest(s string) string {
 }
 
 // specOf is the interface 3 spec of a workspace of class for the Bot's harness at place: the harness's
-// image, interface 2's port, and the egress the place gives that provider's workspaces (WS-1).
-func specOf(image string, class Class, place Place) workspace.Spec {
-	return workspace.Spec{
+// image, interface 2's port, and the egress the place gives that provider's workspaces (WS-1). Where the
+// provider serves gateway hosts and the place names its gateway's proxy, the workspace reaches
+// the place's gateway hosts through that proxy alone: its HTTPS_PROXY names it, and NO_PROXY is left
+// unset, since a name the workspace reaches directly it cannot reach at all.
+func specOf(image string, class Class, place Place, caps workspace.Capabilities) workspace.Spec {
+	spec := workspace.Spec{
 		Image:     image,
 		Resources: class.Resources,
 		Ports:     []uint16{agent.Port},
 		Egress:    slices.Clone(place.Egress),
 	}
+	if caps.GatewayHosts && place.GatewayProxyURL != "" {
+		spec.GatewayHosts = slices.Clone(place.GatewayHosts)
+		spec.Env = map[string]string{"HTTPS_PROXY": place.GatewayProxyURL, "https_proxy": place.GatewayProxyURL}
+	}
+
+	return spec
 }
 
 // WorkspaceOf answers the name of the workspace of a Bot's attachment this release makes, and the

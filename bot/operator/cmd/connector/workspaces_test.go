@@ -405,3 +405,44 @@ func TestAnnouncedRuntimeClass_IsTheSandboxPlacesAndNoneWhereThePlaceIsOff(t *te
 	assert.Equal(t, "sandbox-class", on.announcedRuntimeClass())
 	assert.Empty(t, workspaceOptions{sandboxRuntimeClass: "sandbox-class"}.announcedRuntimeClass(), "the place is off")
 }
+
+func TestPlacesOf_GivesTheAgentSandboxPlaceTheEgressProxyAndTheToolProxysHost(t *testing.T) {
+	tests := []struct {
+		name, toolURL, proxyURL, host string
+		ok                            bool
+	}{
+		{"a Service on 443", "https://garam-tool-proxy.tools.svc", "http://10.77.255.1:3128", "garam-tool-proxy.tools.svc:443", true},
+		{"a named port", "https://garam-tool-proxy.tools.svc:8443", "http://10.77.255.1:3128", "garam-tool-proxy.tools.svc:8443", true},
+		{"a proxy of no port", "https://garam-tool-proxy.tools.svc", "http://10.77.255.1", "", false},
+		{"a proxy with a credential", "https://garam-tool-proxy.tools.svc", "http://u:p@10.77.255.1:3128", "", false},
+		{"a tool proxy over http", "http://garam-tool-proxy.tools.svc", "http://10.77.255.1:3128", "", false},
+		{"a tool proxy of an upper-case name", "https://Tools.Example", "http://10.77.255.1:3128", "", false},
+		{"a tool proxy of an address", "https://10.0.0.1", "http://10.77.255.1:3128", "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			o := workspaceOptions{
+				podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL,
+				sandboxEgressLLMURL: sandboxGatewayURL, sandboxToolProxyURL: tt.toolURL, sandboxEgressProxyURL: tt.proxyURL,
+			}
+			places, err := placesOf(o, workspaceEnv{}, nil, nil, sandboxStub{})
+			if !tt.ok {
+				assert.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			sandboxes := places[sandboxworkspace.Name]
+			assert.Equal(t, tt.proxyURL, sandboxes.GatewayProxyURL)
+			assert.Equal(t, []string{tt.host}, sandboxes.GatewayHosts)
+			assert.Empty(t, places["pod"].GatewayProxyURL, "the Pod place's workspaces reach the proxy directly")
+		})
+	}
+
+	places, err := placesOf(workspaceOptions{
+		podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL,
+		sandboxEgressLLMURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
+	}, workspaceEnv{}, nil, nil, sandboxStub{})
+	require.NoError(t, err)
+	assert.Empty(t, places[sandboxworkspace.Name].GatewayProxyURL, "without a proxy the place gives none")
+	assert.Empty(t, places[sandboxworkspace.Name].GatewayHosts)
+}

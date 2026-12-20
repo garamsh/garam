@@ -623,3 +623,113 @@ func TestChart_GivesTheConnectorACredentialOfTheProxysAudienceAndAWayToItsIssueS
 var workloads = []string{
 	string(corev1.ResourcePods), "deployments", "statefulsets", "daemonsets", "replicasets", "jobs", "cronjobs",
 }
+
+const (
+	// sandboxEgressProxy is the egress gateway's forward proxy of sandboxProxyValues.
+	sandboxEgressProxy = "http://10.77.255.1:3128"
+	// sandboxNodes is the nodes' range of sandboxProxyValues.
+	sandboxNodes = "10.0.0.0/16"
+)
+
+// sandboxProxyValues give the agent-sandbox place the chart's tool proxy (operator ADR 0123): proxyValues
+// with the place on and no tool proxy URL of its own, with the egress gateway's proxy and the nodes' range.
+var sandboxProxyValues = append(slices.Clone(proxyValues),
+	"--set=workspaces.agentSandbox.namespace="+sandboxNamespace,
+	"--set=workspaces.agentSandbox.runtimeClass="+sandboxRuntimeClass,
+	"--set=workspaces.agentSandbox.egressLLMURL=https://gateway.sandbox.example",
+	"--set=workspaces.agentSandbox.egressProxyURL="+sandboxEgressProxy,
+	"--set=workspaces.agentSandbox.toolProxyNodes.cidr="+sandboxNodes)
+
+func TestChart_GivesTheAgentSandboxPlaceTheChartsToolProxyAndItsEgressProxy(t *testing.T) {
+	on := render(t, sandboxProxyValues...)
+	args := workspaceArgs(t, on)
+	for _, want := range []string{
+		"--agent-sandbox-tool-proxy-url=https://" + proxyService + "." + proxyNamespace + ".svc",
+		"--agent-sandbox-egress-proxy-url=" + sandboxEgressProxy,
+	} {
+		if !slices.Contains(args, want) {
+			t.Errorf("the connector's arguments = %v, want %s", args, want)
+		}
+	}
+}
+
+func TestChart_AdmitsTheNodesToTheProxyForTheAgentSandboxPlace(t *testing.T) {
+	proxy := policy(t, render(t, sandboxProxyValues...), "tool-proxy")
+	if len(proxy.Spec.Ingress) != 3 {
+		t.Fatalf("the proxy admits %d ingress rules, want the connector's, the workspaces' and the nodes'", len(proxy.Spec.Ingress))
+	}
+	rule := proxy.Spec.Ingress[2]
+	if len(rule.From) != 1 || rule.From[0].IPBlock == nil || rule.From[0].IPBlock.CIDR != sandboxNodes ||
+		len(rule.Ports) != 1 || rule.Ports[0].Port.IntValue() != proxyPort {
+		t.Errorf("the proxy's node rule = %+v, want %s on port %d alone", rule, sandboxNodes, proxyPort)
+	}
+
+	// nodeAPI.cidr is the nodes' range where toolProxyNodes names none.
+	args := append(slices.DeleteFunc(slices.Clone(sandboxProxyValues), func(arg string) bool {
+		return strings.HasPrefix(arg, "--set=workspaces.agentSandbox.toolProxyNodes.")
+	}), "--set=workspaces.agentSandbox.nodeAPI.cidr=192.168.0.0/24")
+	proxy = policy(t, render(t, args...), "tool-proxy")
+	if len(proxy.Spec.Ingress) != 3 || proxy.Spec.Ingress[2].From[0].IPBlock.CIDR != "192.168.0.0/24" {
+		t.Errorf("the proxy's ingress = %+v, want the nodeAPI range as the nodes'", proxy.Spec.Ingress)
+	}
+}
+
+func TestChart_AdmitsTheHostAndRemoteNodeEntitiesWhereCiliumNamesTheNodes(t *testing.T) {
+	args := append(slices.DeleteFunc(slices.Clone(sandboxProxyValues), func(arg string) bool {
+		return strings.HasPrefix(arg, "--set=workspaces.agentSandbox.toolProxyNodes.")
+	}), "--set=workspaces.agentSandbox.toolProxyNodes.cilium=true")
+	on := render(t, args...)
+	if proxy := policy(t, on, "tool-proxy"); len(proxy.Spec.Ingress) != 2 {
+		t.Errorf("the proxy's NetworkPolicy admits %d ingress rules, want no node range beside Cilium's entities", len(proxy.Spec.Ingress))
+	}
+	var found []unstructured.Unstructured
+	for _, object := range on {
+		if object.GetKind() == "CiliumNetworkPolicy" {
+			found = append(found, object)
+		}
+	}
+	if len(found) != 1 || found[0].GetNamespace() != proxyNamespace {
+		t.Fatalf("%d CiliumNetworkPolicies rendered, want one in %s", len(found), proxyNamespace)
+	}
+	ingress, _, _ := unstructured.NestedSlice(found[0].Object, "spec", "ingress")
+	if got := fmt.Sprint(ingress); got != "[map[fromEntities:[host remote-node] toPorts:[map[ports:[map[port:8443 protocol:TCP]]]]]]" {
+		t.Errorf("the CiliumNetworkPolicy's ingress = %s, want the host and remote-node entities on %d", got, proxyPort)
+	}
+}
+
+func TestChart_OpensNothingToTheNodesForAToolProxyURLOfTheOperators(t *testing.T) {
+	args := append(slices.Clone(sandboxProxyValues), "--set=workspaces.agentSandbox.toolProxyURL=https://tools.sandbox.example")
+	on := render(t, args...)
+	if proxy := policy(t, on, "tool-proxy"); len(proxy.Spec.Ingress) != 2 {
+		t.Errorf("the proxy admits %d ingress rules, want the connector's and the workspaces' alone", len(proxy.Spec.Ingress))
+	}
+	if got := workspaceArgs(t, on); !slices.Contains(got, "--agent-sandbox-tool-proxy-url=https://tools.sandbox.example") {
+		t.Errorf("the connector's arguments = %v, want the operator's tool proxy URL", got)
+	}
+}
+
+func TestChart_RefusesTheAgentSandboxPlaceTheChartsToolProxyWithoutItsWay(t *testing.T) {
+	if _, err := template(t, sandboxProxyValues...); err != nil {
+		t.Fatalf("control: helm template: %v", err)
+	}
+	for name, c := range map[string]struct {
+		args []string
+		want string
+	}{
+		"without the egress gateway's proxy": {
+			[]string{"--set=workspaces.agentSandbox.egressProxyURL="},
+			"workspaces.agentSandbox.egressProxyURL is required",
+		},
+		"without the nodes' range": {
+			[]string{"--set=workspaces.agentSandbox.toolProxyNodes.cidr="},
+			"workspaces.agentSandbox.toolProxyNodes.cidr or .cilium",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := template(t, append(slices.Clone(sandboxProxyValues), c.args...)...)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("helm template = %v, want %q", err, c.want)
+			}
+		})
+	}
+}

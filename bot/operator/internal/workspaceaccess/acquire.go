@@ -67,7 +67,7 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	if err != nil {
 		return fmt.Errorf("read the %s provider's capabilities: %w", t.provider, err)
 	}
-	spec := specOf(image, t.class, t.place)
+	spec := specOf(image, t.class, t.place, caps)
 	if issuer := t.place.model(); caps.SecretBindings && issuer != nil {
 		if spec.SecretBindings, _, err = modelRoutes(ctx, issuer, c.declared); err != nil {
 			return fmt.Errorf("read the %s place's model routes: %w", t.provider, err)

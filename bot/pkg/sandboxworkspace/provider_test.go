@@ -178,7 +178,6 @@ func TestCreate_RefusesWhatTheProviderDoesNotServe(t *testing.T) {
 		"egress rules": func(s *v1alpha1.Spec) {
 			s.Egress = []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("10.0.0.0/8"), Protocol: v1alpha1.ProtocolTCP}}
 		},
-		"gateway hosts":       func(s *v1alpha1.Spec) { s.GatewayHosts = []string{"api.anthropic.com:443"} },
 		"socket directories":  func(s *v1alpha1.Spec) { s.SocketDirs = []v1alpha1.SocketDir{{Host: "/run/a", Path: "/run/a"}} },
 		"a snapshot to start": func(s *v1alpha1.Spec) { s.FromSnapshot = "snap" },
 	}

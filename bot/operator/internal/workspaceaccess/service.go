@@ -33,6 +33,12 @@ type Place struct {
 	ToolProxyURL string
 	// Egress are the rules every workspace of the provider is given.
 	Egress []workspace.EgressRule
+	// GatewayProxyURL is the egress gateway's forward proxy, which a workspace of a provider that serves
+	// gateway hosts is given as its HTTPS_PROXY, and GatewayHosts the host:port destinations it may
+	// CONNECT to through it (GATE-1): the tool proxy's, where the place's tool proxy is a Service of the
+	// cluster the workspace cannot reach directly. Empty, the workspace is given neither.
+	GatewayProxyURL string
+	GatewayHosts    []string
 	// Model answers its workspaces' model keys, and Tools their tool tokens. A place without Model answers every session tokens call waiting_for_gateway, and one
 	// without Tools answers a Bot that declares tools so (TOK-1).
 	Model ModelIssuer

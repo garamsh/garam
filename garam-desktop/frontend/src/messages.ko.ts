@@ -37,16 +37,6 @@ export const ko: Record<Word, string> = {
   "commands.list": "명령 목록 보기",
   "commands.open": "{name} 열기",
 
-  "dock.chats": "채팅",
-  "dock.back": "채팅 목록으로",
-  "dock.full": "채팅 화면에서 열기",
-  "dock.minimize": "접기",
-  "dock.failed": "채팅을 읽지 못했어요: {reason}",
-  "dock.none": "채팅할 봇이 아직 없어요.",
-  "dock.write": "{name}에게 메시지",
-  "dock.send": "보내기",
-  "dock.sendFailed": "보내지 못했어요: {reason}",
-
   "account.signIn": "로그인",
   "account.account": "계정",
   "account.noOrganization": "조직 없음",

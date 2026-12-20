@@ -226,7 +226,7 @@ export function Cowork({
             nodes={nodes}
             select={select}
           />
-          <div className="flex flex-col gap-4 px-9 pt-8 pb-20">
+          <div className="flex flex-col gap-4 px-9 pt-8 pb-8">
             {(tree.failure ??
               pins.failure ??
               mySchedule.failure ??

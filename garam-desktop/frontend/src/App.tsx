@@ -38,7 +38,6 @@ import { OProducts } from "./OProducts";
 import { useWaitingCount } from "./waiting";
 import { Settings, type SettingsSection } from "./Settings";
 import { Shell } from "./Shell";
-import { ChatDock } from "./ChatDock";
 import { ColumnHeader } from "./ListColumn";
 import { Rail } from "./Rail";
 import { MENU_WORDS, type MenuKey, menuOf, YOU } from "./shellMenu";
@@ -546,12 +545,6 @@ export function App({ core }: { core: Core }) {
       run: () => enter({ space, menu }),
     })),
   ];
-  // A chat of the dock opened on the Chat screen.
-  const openChat = (bot: Participant) => {
-    enter({ space, menu: "chat" });
-    setOpenedChat({ participant: bot.id, message: "" });
-  };
-
   // The bot's row and screen say what follows a pause.
   const paused = (done: Undoable) => {
     setUndo(done);
@@ -734,13 +727,6 @@ export function App({ core }: { core: Core }) {
                   }}
                   newOpen={newOpen}
                   setNewOpen={setNewOpen}
-                />
-              }
-              dock={
-                <ChatDock
-                  core={core}
-                  openFull={openChat}
-                  shown={!(space !== YOU && shown === "chat")}
                 />
               }
             >

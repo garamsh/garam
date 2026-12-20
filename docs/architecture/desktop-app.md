@@ -122,7 +122,12 @@ choosing a space chooses it.
 The You space's screens
 ([ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md), #2806)
 fill the content column to its edges. In an organization's space Chat lists its registered bots alone
-([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md), #2808). Chat lists, under its row of the menu, those
+([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md), #2808),
+and the bots the organization placed on its clusters that the person may
+chat with, named by the place each runs on as the console names them
+([ADR-0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)); a chat with
+one shows no working dot, settings or notice of this PC and its composer
+takes no files. Chat lists, under its row of the menu, those
 the owner has a conversation with, as a row of the name, when the last
 message went and what it said, with a green dot on a bot at work; the +
 on its row finds anyone, bot or person, to start a chat
@@ -171,7 +176,12 @@ Bots lists the registered bots of the organization on this PC and the
 offers, invitations and requests to create a bot that wait for an answer
 (`RegisteredBotService`, `BotRequestService`), and the detail of an
 active registration holds the bot's own screen below the registration
-([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)); People lists who is in it
+([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md));
+under On clusters it lists the bots placed on the organization's
+clusters (ADR-0303) with their place and their state from garam's
+`AccountService.Availability`, derived as the console derives it and
+said in `BOT_STATUS`'s words and colours, and the detail
+of one is its chat; People lists who is in it
 with the person's own membership and leaving; Admin, for an owner or
 admin, holds an overview, members with the invitations to the
 organization, groups, bots and clusters, the requests of bots to join,

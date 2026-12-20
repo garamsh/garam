@@ -312,16 +312,19 @@ paths:
     post:
       operationId: registerPassword
       tags: [auth]
-      summary: Create an account from an invitation and sign in.
+      summary: Create a password account and sign in.
       description: >-
-        Creates the user, its password credential, and the membership
-        the invitation names, then sets the `garam_session` cookie.
-        There is no registration without an invitation: organizations
-        grow by invitation rather than open signup (ADR-0006), and the
-        token is the possession proof that authorizes the account
-        (ADR-0041). The account is a local one, distinct from any
-        account the same person holds through a provider. A revoked
-        token is answered 404, as an unknown one is.
+        Creates the user and its password credential, then sets the
+        `garam_session` cookie. Anyone may register; joining an
+        organization stays by invitation (ADR-0006). With
+        `invitationToken` the request also creates the membership the
+        invitation names and spends it, and the answer carries that
+        membership; a revoked token is answered 404, as an unknown one
+        is. Without one the account belongs to no organization yet, and
+        the registration takes a slot in the bound password sign-ins
+        share, so this answers 429 under load rather than hashing
+        (ADR-0030's shape). The account is a local one, distinct from
+        any account the same person holds through a provider.
       security: []
       requestBody:
         required: true
@@ -331,16 +334,20 @@ paths:
               $ref: '#/components/schemas/PasswordRegistration'
       responses:
         '201':
-          description: The resulting membership, with the session cookie set.
+          description: >-
+            The new user, and the membership its invitation created where
+            one was presented, with the session cookie set.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Member'
+                $ref: '#/components/schemas/PasswordRegistrationResult'
         '400':
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
         '409':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
   /v1/auth/password/login:
     post:
@@ -10357,13 +10364,14 @@ components:
             message (ADR-0041).
     PasswordRegistration:
       type: object
-      required: [invitationToken, username, password]
+      required: [username, password]
       properties:
         invitationToken:
           type: string
           description: >-
-            The invitation being accepted. It names the organization and
-            the role the new account joins with.
+            The invitation being accepted, where the person registers
+            from one. It names the organization and the role the new
+            account joins with. Absent, the account joins nothing.
         username:
           type: string
           description: >-
@@ -10379,6 +10387,18 @@ components:
           description: >-
             At least 15 characters, at most 128 bytes. Handled as the
             login password is: never returned, logged, or echoed.
+    PasswordRegistrationResult:
+      type: object
+      description: >-
+        The account a registration created, and the membership its
+        invitation created where one was presented; `membership` is
+        absent when none was.
+      required: [user]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        membership:
+          $ref: '#/components/schemas/Member'
     Organization:
       type: object
       required: [grn, name, createdAt]

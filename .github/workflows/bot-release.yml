@@ -46,6 +46,16 @@ jobs:
       # job writes nothing back to the repository (ci.md §Security baseline).
       contents: read
     environment: releases
+    # A registry on the runner that the push step stages each image in. `docker push` sends a layer
+    # in one request, and the proxy in front of the release registry refuses a request body over
+    # 100 MB (413), which a layer of the Claude Code image passes (#3153). Pushed here first, the
+    # image keeps the manifest and digest `docker push` makes, and regctl copies it on in chunks
+    # below that limit.
+    services:
+      stage:
+        image: mirror.gcr.io/library/registry:3@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
+        ports:
+          - 5000:5000
     # The images this job publishes, each `<local name>=<repository>`: the
     # local name is the one `make build-images` writes, tagged with the
     # revision, and the repository is the one it is pushed to. The three steps
@@ -133,6 +143,12 @@ jobs:
           username: ${{ vars.OCI_REGISTRY_USERNAME }}
           password: ${{ secrets.OCI_REGISTRY_PASSWORD }}
 
+      # regctl copies the staged images to the release registry, reading the login above from
+      # Docker's configuration.
+      - uses: regclient/actions/regctl-installer@dd58ad94f76adb73d8ac1bf75ed25f01545d5b32 # v0.2.0
+        with:
+          release: v0.12.0
+
       # Still reversible: before the first push, each repository is asked for
       # the version's tag, and only the answer "no such tag" lets the run go
       # on. A version a repository already holds, and any other answer (the
@@ -157,8 +173,11 @@ jobs:
             fi
           done
 
-      # The only irreversible step. Every local image is renamed first, so a
-      # reference this cannot form fails before any upload begins.
+      # The only irreversible step. Every local image is renamed and staged first,
+      # so a reference this cannot form fails before any upload to the release
+      # registry begins. regctl sends a blob over 50 MiB as PATCH requests of
+      # 50 MiB, under the proxy's 100 MB limit, and copies the staged manifest
+      # unchanged, so the digest is the one `docker push` made.
       #
       # `<local name>:<revision>` is the name the Makefile writes for each
       # image. It is not re-derived here: a rename there leaves `docker tag`
@@ -167,14 +186,21 @@ jobs:
       - id: push
         env:
           REGISTRY: ${{ steps.registry.outputs.registry }}
+          HOST: ${{ steps.registry.outputs.host }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
+          stage=localhost:5000
           for image in $IMAGES; do
-            docker tag "${image%%=*}:$GITHUB_SHA" "$REGISTRY/${image#*=}:$VERSION"
+            docker tag "${image%%=*}:$GITHUB_SHA" "$stage/${image#*=}:$VERSION"
           done
           for image in $IMAGES; do
-            docker push "$REGISTRY/${image#*=}:$VERSION"
+            docker push "$stage/${image#*=}:$VERSION"
+          done
+          regctl registry set "$stage" --tls disabled
+          regctl registry set "$HOST" --blob-max 52428800 --blob-chunk 52428800
+          for image in $IMAGES; do
+            regctl image copy "$stage/${image#*=}:$VERSION" "$REGISTRY/${image#*=}:$VERSION"
           done
 
       # What the registry holds, read back from the registry rather than from a

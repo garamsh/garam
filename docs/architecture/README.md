@@ -2647,3 +2647,7 @@ ADRs:
   (`sandbox.garam.sh/capabilities`); the connector reports them
   (REP-16, release 0.16.0), and garam enables only the names and versions
   it knows; accepted (#3174)
+- [0357](./adr/0357-the-terminal-file-and-file-search-calls-take-a-container-where-the-cluster-announces-multi-container-and-act-in-the-main-container-otherwise.md)
+  — the terminal, file and file-search calls take `container` where the
+  cluster announces `multi-container/v1` (CH-15, release 0.3.0), and act in
+  the main container otherwise; accepted (#3174)

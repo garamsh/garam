@@ -172,7 +172,10 @@ func TestCalls_MapEachRouteToItsNodeAPICallAndQuery(t *testing.T) {
 		{http.MethodDelete, "ports/8080", "x=1", "ports/8080", ""},
 		{http.MethodPost, "ports/8080/proxy/a/b", "x=1", "ports/8080/proxy/a/b", "x=1"},
 		{http.MethodPost, "ports/8080/socket/a/b", "x=1", "ports/8080/proxy/a/b", "x=1"},
-		{http.MethodPost, "terminal", "path=%2F", "terminal", ""},
+		{http.MethodPost, "terminal", "path=%2F&container=tools", "terminal", "container=tools"},
+		{http.MethodGet, "files", "path=%2F&container=tools", "files", "container=tools&path=%2F"},
+		{http.MethodDelete, "file", "path=%2Fa&container=tools", "file", "container=tools&path=%2Fa"},
+		{http.MethodGet, "ports", "container=tools", "ports", ""},
 	} {
 		clear(got)
 		u := v1alpha2.Workspace{Bot: "mira", Attachment: "main"}.URL(tc.suffix, nil)

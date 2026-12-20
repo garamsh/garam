@@ -194,6 +194,10 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 			*o = withSandboxes(*o)
 			o.sandboxToolProxyURL = ""
 		}},
+		{"agent-sandbox with a data volume that is neither claim nor none", func(o *workspaceOptions) {
+			*o = withSandboxes(*o)
+			o.sandboxDataVolume = "volume"
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

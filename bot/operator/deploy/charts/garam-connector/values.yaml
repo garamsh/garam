@@ -199,6 +199,10 @@ workspaces:
     runtimeClass: ""
     # stopGrace is the termination grace of a Sandbox's Pod, which a stop ends it with.
     stopGrace: 30s
+    # dataVolume is whether a Sandbox's /workspace is a PersistentVolumeClaim of its own, "claim", or the
+    # root disk its executor gives it, "none", which sizes it by the WorkspaceClass disk (bot ADR 0103).
+    # Set "none" where the RuntimeClass takes no claim.
+    dataVolume: claim
     # egressLLMURL is the LLM listener of the egress gateway its workspaces reach their model at, and
     # toolProxyURL the tool proxy they reach, both required where namespace is set, except toolProxyURL
     # where toolProxy is enabled, which then may be left empty: the workspaces use the chart's proxy, at

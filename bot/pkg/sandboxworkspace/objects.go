@@ -145,7 +145,6 @@ func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[stri
 		EnableServiceLinks:            ptr.To(false),
 		TerminationGracePeriodSeconds: ptr.To(int64(p.cfg.StopGrace.Seconds())),
 		SecurityContext:               &corev1.PodSecurityContext{RunAsNonRoot: ptr.To(true), SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault}},
-		InitContainers:                []corev1.Container{podguest.HelperInit(p.cfg.HelperImage, locked)},
 		Containers: []corev1.Container{{
 			Name:            containerName,
 			Image:           spec.Image,
@@ -155,7 +154,7 @@ func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[stri
 			VolumeMounts:    mounts,
 			SecurityContext: locked,
 		}},
-		Volumes: []corev1.Volume{{Name: podguest.HelperVolume, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}}},
+		Volumes: []corev1.Volume{podguest.HelperImageVolume(p.cfg.HelperImage)},
 	}
 	encoded, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&podSpec)
 	if err != nil {

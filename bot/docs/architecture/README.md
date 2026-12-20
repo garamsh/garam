@@ -142,6 +142,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0101` — A Bot's controller is named by a binding, and the marker and the specifications name no garam
 - `0102` — A message a bot receives is material quoted after a fixed task, and only the owner's inbox gives an instruction
 - `0103` — An agent-sandbox place's data volume is a claim or none, and none leaves the root disk to the runtime
+- `0104` — An agent-sandbox place's Pod holds the file helper as an image volume, and no init container
 
 ### Modules
 

@@ -30,6 +30,14 @@ const (
 	ExitTooLarge     = 6
 )
 
+// HelperImageVolume is the volume that holds the helper of image, read-only, where a Pod may hold no init
+// container: the image's root is HelperVolume's, so its /workspacefile is HelperPath. It is the same file
+// HelperInit installs, with no container to start and none to refuse.
+func HelperImageVolume(image string) corev1.Volume {
+	return corev1.Volume{Name: HelperVolume, VolumeSource: corev1.VolumeSource{
+		Image: &corev1.ImageVolumeSource{Reference: image, PullPolicy: corev1.PullIfNotPresent}}}
+}
+
 // HelperInit is the init container that installs the helper from image into HelperVolume, under
 // securityContext.
 func HelperInit(image string, securityContext *corev1.SecurityContext) corev1.Container {

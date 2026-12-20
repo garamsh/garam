@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -100,6 +101,23 @@ const refusal = async () => {
 
 const toNotifications = async () =>
   fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+
+test("holds the list's place while the Inbox is read, then says it is empty", async () => {
+  let answer = (_: Mail[]) => {};
+  const exchanged = () =>
+    new Promise<Mail[]>((resolve) => {
+      answer = resolve;
+    });
+  render(<Inbox core={chatOf({ exchanged })} />);
+  const list = screen.getByRole("list", { name: "Messages" });
+  expect(within(list).getByRole("status").getAttribute("aria-busy")).toBe(
+    "true",
+  );
+
+  await act(async () => answer([]));
+  expect(within(list).queryByRole("status")).toBeNull();
+  expect(within(list).getByText("No messages yet.")).toBeDefined();
+});
 
 test("keeps one thread for each counterpart, marks it read as it opens and replies in it", async () => {
   let all = [

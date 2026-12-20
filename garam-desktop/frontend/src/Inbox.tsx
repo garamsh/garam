@@ -28,6 +28,7 @@ import {
   StandingBadge,
 } from "./InboxThread";
 import { InColumn } from "./ListColumn";
+import { RowsLoading } from "./Loading";
 import { Markdown } from "./Markdown";
 import { message } from "./message";
 import { nameOf } from "./names";
@@ -300,6 +301,11 @@ export function Inbox({
           </div>
           {shown === "messages" ? (
             <ul aria-label={t("inbox.messages")} className="flex flex-col">
+              {!mails && !failure && (
+                <li>
+                  <RowsLoading />
+                </li>
+              )}
               {mails && threads.length === 0 && (
                 <li className="px-4 py-2 text-sm text-muted-foreground">
                   {t("inbox.noMessages")}
@@ -343,6 +349,18 @@ export function Inbox({
             </ul>
           ) : (
             <ul aria-label={t("inbox.notifications")} className="flex flex-col">
+              {!readFailure &&
+                !(
+                  asks.data &&
+                  grants.data &&
+                  held.data &&
+                  chats.data &&
+                  orgMails.data
+                ) && (
+                  <li>
+                    <RowsLoading />
+                  </li>
+                )}
               {asks.data &&
                 grants.data &&
                 held.data &&

@@ -52,6 +52,7 @@ type workspaceOptions struct {
 	sandboxNamespace    string
 	sandboxRuntimeClass string
 	sandboxStopGrace    time.Duration
+	sandboxDataVolume   string
 	sandboxEgressLLMURL string
 	sandboxToolProxyURL string
 	// sandboxEgressProxyURL is the egress gateway's forward proxy a Sandbox reaches the tool proxy
@@ -107,6 +108,9 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 			"garam names none.")
 	fs.DurationVar(&o.sandboxStopGrace, "agent-sandbox-stop-grace", 30*time.Second,
 		"The termination grace of a Sandbox's Pod, which a stop ends it with.")
+	fs.StringVar(&o.sandboxDataVolume, "agent-sandbox-data-volume", string(sandboxworkspace.DataVolumeClaim),
+		"Whether a Sandbox's /workspace is a PersistentVolumeClaim of its own, claim, or the root disk its "+
+			"executor gives it, none (bot ADR 0103).")
 	fs.StringVar(&o.sandboxEgressLLMURL, "agent-sandbox-egress-llm-url", "",
 		"The LLM listener of the egress gateway an agent-sandbox workspace reaches its model at (bot ADR 0096).")
 	fs.StringVar(&o.sandboxToolProxyURL, "agent-sandbox-tool-proxy-url", "",
@@ -263,6 +267,7 @@ func sandboxProvider(o workspaceOptions, env workspaceEnv) (workspace.Provider, 
 	provider, err := sandboxworkspace.New(sandboxworkspace.Config{
 		Rest: env.rest, Namespace: o.sandboxNamespace, HelperImage: o.helperImage,
 		RuntimeClass: o.sandboxRuntimeClass, StopGrace: o.sandboxStopGrace,
+		DataVolume: sandboxworkspace.DataVolume(o.sandboxDataVolume),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build the agent-sandbox provider: %w", err)

@@ -291,6 +291,7 @@ func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAl
 		"--agent-sandbox-namespace=" + sandboxNamespace,
 		"--agent-sandbox-runtime-class=" + sandboxRuntimeClass,
 		"--agent-sandbox-stop-grace=30s",
+		"--agent-sandbox-data-volume=claim",
 		"--agent-sandbox-egress-llm-url=https://gateway.sandbox.example",
 		"--agent-sandbox-tool-proxy-url=https://tools.sandbox.example",
 	} {
@@ -485,5 +486,15 @@ func TestChart_GivesTheConnectorTheNodeAPIWhereItsRootsAreNamed(t *testing.T) {
 		return strings.Contains(arg, "nodeAPI.cidr")
 	})...); err == nil {
 		t.Error("the node API is rendered without the nodes' CIDR its egress needs")
+	}
+}
+
+// workspaces.agentSandbox.dataVolume reaches the connector as the flag, "none" included: a cluster whose
+// RuntimeClass takes no claim sets it (bot ADR 0103).
+func TestChart_GivesTheAgentSandboxPlaceItsDataVolume(t *testing.T) {
+	got := workspaceArgs(t, render(t, append(slices.Clone(sandboxWorkspaceValues),
+		"--set=workspaces.agentSandbox.dataVolume=none")...))
+	if !slices.Contains(got, "--agent-sandbox-data-volume=none") {
+		t.Errorf("the connector's workspace arguments %v lack --agent-sandbox-data-volume=none", got)
 	}
 }

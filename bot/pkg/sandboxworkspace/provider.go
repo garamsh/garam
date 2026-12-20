@@ -27,6 +27,17 @@ const DefaultRuntimeClass = "mvmd-light"
 // sandboxes is the resource a workspace is.
 var sandboxes = schema.GroupVersionResource{Group: "agents.x-k8s.io", Version: "v1beta1", Resource: "sandboxes"}
 
+// DataVolume says who keeps a workspace's data across a stop and a start.
+type DataVolume string
+
+const (
+	// DataVolumeClaim has the Sandbox carry a volume claim template, the data volume, at DataPath.
+	DataVolumeClaim DataVolume = "claim"
+	// DataVolumeNone has the Sandbox carry no claim: the cluster's runtime keeps the workspace's
+	// root disk, so a claim a node cannot provision never holds the Pod back.
+	DataVolumeNone DataVolume = "none"
+)
+
 // Config is what the place decides about its cluster.
 type Config struct {
 	// Rest reaches the cluster's API server as the provider's ServiceAccount, which holds rights in
@@ -40,6 +51,8 @@ type Config struct {
 	HelperImage string
 	// RuntimeClass is the RuntimeClass every workspace's Pod names; empty is DefaultRuntimeClass.
 	RuntimeClass string
+	// DataVolume is DataVolumeClaim or DataVolumeNone; empty is DataVolumeClaim.
+	DataVolume DataVolume
 	// StopGrace is the termination grace of a workspace's Pod, which agent-sandbox's suspend ends with;
 	// zero is 30 seconds. A Stop's own grace is not carried (bot ADR 0095 item 4).
 	StopGrace time.Duration
@@ -72,6 +85,11 @@ func New(cfg Config) (*Provider, error) {
 	if !helperImagePattern.MatchString(cfg.HelperImage) {
 		return nil, fmt.Errorf("sandboxworkspace: helper image %q is not repository@sha256:<digest>", cfg.HelperImage)
 	}
+	switch cfg.DataVolume {
+	case "", DataVolumeClaim, DataVolumeNone:
+	default:
+		return nil, fmt.Errorf("sandboxworkspace: data volume %q is neither %q nor %q", cfg.DataVolume, DataVolumeClaim, DataVolumeNone)
+	}
 	kube, err := kubernetes.NewForConfig(cfg.Rest)
 	if err != nil {
 		return nil, fmt.Errorf("sandboxworkspace: kubernetes client: %w", err)
@@ -88,6 +106,9 @@ func New(cfg Config) (*Provider, error) {
 func newProvider(cfg Config, dyn dynamic.Interface, guest podguest.Guest) *Provider {
 	if cfg.RuntimeClass == "" {
 		cfg.RuntimeClass = DefaultRuntimeClass
+	}
+	if cfg.DataVolume == "" {
+		cfg.DataVolume = DataVolumeClaim
 	}
 	if cfg.StopGrace <= 0 {
 		cfg.StopGrace = 30 * time.Second

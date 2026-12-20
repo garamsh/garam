@@ -13,10 +13,12 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/rest"
 	k8stesting "k8s.io/client-go/testing"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/pkg/podguest"
 )
 
 var testResources = v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30}
@@ -85,6 +87,43 @@ func TestCreate_TheSandboxAsksForWhatTheSpecSays(t *testing.T) {
 	storage, _, _ := unstructured.NestedString(templates[0].(map[string]any), "spec", "resources", "requests", "storage")
 	assert.Equal(t, "1Gi", storage)
 	assert.Equal(t, dataClaim, templates[0].(map[string]any)["metadata"].(map[string]any)["name"])
+}
+
+func TestCreate_AWorkspaceWithoutADataClaimHasNoClaimTemplateAndNoDataMount(t *testing.T) {
+	sandboxOf := func(t *testing.T, volume DataVolume) *unstructured.Unstructured {
+		t.Helper()
+		f := newFakeCluster(t)
+		p := newProvider(Config{Namespace: testNamespace, HelperImage: testHelper, DataVolume: volume}, f.dynamic, f)
+		_, _, err := p.Create(t.Context(), "ws", testSpec())
+		require.NoError(t, err)
+
+		return f.sandbox(t, "ws")
+	}
+	mountNames := func(t *testing.T, sandbox *unstructured.Unstructured) []string {
+		t.Helper()
+		var names []string
+		for _, m := range podSpecOf(t, sandbox).Containers[0].VolumeMounts {
+			names = append(names, m.Name)
+		}
+
+		return names
+	}
+
+	none := sandboxOf(t, DataVolumeNone)
+	_, found, _ := unstructured.NestedSlice(none.Object, "spec", "volumeClaimTemplates")
+	assert.False(t, found, "a claim a node cannot provision holds the Pod back")
+	assert.Equal(t, []string{podguest.HelperVolume}, mountNames(t, none))
+	noneLimits := podSpecOf(t, none).Containers[0].Resources
+	assert.Equal(t, int64(1<<30), noneLimits.Limits.StorageEphemeral().Value(), "the runtime reads the root disk's size from the limit")
+	assert.True(t, noneLimits.Requests.StorageEphemeral().IsZero(), "a request would be held against the node's capacity")
+
+	for _, volume := range []DataVolume{"", DataVolumeClaim} {
+		claimed := sandboxOf(t, volume)
+		templates, _, _ := unstructured.NestedSlice(claimed.Object, "spec", "volumeClaimTemplates")
+		assert.Len(t, templates, 1, "volume %q", volume)
+		assert.Equal(t, []string{dataClaim, podguest.HelperVolume}, mountNames(t, claimed), "volume %q", volume)
+		assert.True(t, podSpecOf(t, claimed).Containers[0].Resources.Limits.StorageEphemeral().IsZero(), "volume %q: the claim holds the disk", volume)
+	}
 }
 
 func TestCreate_NamesThePlacesRuntimeClass(t *testing.T) {
@@ -350,4 +389,6 @@ func TestNew_RefusesAConfigWithoutWhatItNeeds(t *testing.T) {
 	assert.Error(t, err, "no rest config")
 	_, err = New(Config{Namespace: testNamespace, HelperImage: "helper:latest"})
 	assert.Error(t, err, "a helper by tag")
+	_, err = New(Config{Rest: &rest.Config{}, Namespace: testNamespace, HelperImage: testHelper, DataVolume: "pvc"})
+	assert.ErrorContains(t, err, "data volume")
 }

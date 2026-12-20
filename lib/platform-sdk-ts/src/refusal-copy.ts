@@ -130,10 +130,14 @@ const BY_REASON: Record<string, () => string> = {
     "This invitation has already been used. Ask an admin of the organization for a new one.",
   invitation_expired: () =>
     "This invitation has expired. Ask an admin of the organization to send you a new one.",
+  invitation_other_account: () =>
+    "This invitation was sent to an email address another garam account joined with. Sign in as that account to accept it.",
   key_issuance_unconfigured: () =>
     "This garam doesn't issue operator keys: its machine token URL isn't set. Whoever runs garam sets it.",
   last_owner: () =>
     "An organization keeps at least one owner. Make another member an owner first, or delete the organization.",
+  mail_unconfigured: () =>
+    "This garam doesn't send email. Copy the invitation link and send it yourself.",
   no_model_route: () =>
     "Register a model route and its key on the cluster first. The bot reaches its model through them, so it isn't made without one.",
   preview_unconfigured: () =>

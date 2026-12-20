@@ -78,7 +78,9 @@ PM's reservation.
    `CoworkActionItem`. Removing them is left to others:
    - **garam-server bundle 2a** serves the page family, answers each
      deprecated operation with ADR-0327's headers from the revision
-     that pins this one, and keeps answering it until its sunset;
+     that pins this one, and keeps answering it over the reshaped
+     model for ninety days after the reshape, its sunset, because the
+     first released desktop calls it;
    - **garam bundle 4 (the desktop)** moves every desktop caller to
      the page family;
    - **the garam pull request after both, at the sunset,** deletes the
@@ -153,10 +155,11 @@ PM's reservation.
 - `/nodes/{node}` keeps naming the ID-only operations after the node
   family goes. Renaming those paths would break their callers for no
   change of meaning.
-- ADR 0356's consequence that the old desktop stops working when the
-  platform reshapes does not hold under ADR-0327. The deprecated
-  operations answer until their sunset, so bundle 2a serves them over
-  the reshaped model or holds the reshape until the sunset.
+- ADR-0327's ninety days decide against ADR 0356's consequence that
+  the old desktop stops working when the platform reshapes. Bundle 2a
+  answers the deprecated operations over the reshaped model until
+  their sunset, so the desktop released first keeps working through
+  it.
 
 ## Signs the decision was wrong
 

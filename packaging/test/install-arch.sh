@@ -64,6 +64,8 @@ done
 ! getent group docker >/dev/null || fail "the package made a docker group"
 [ -z "$(ls -A /etc/garam-bot/admit.d)" ] || fail "post_install admitted an account"
 [ -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is not enabled for every account (ADR-0359)"
+# Its filter makes openat2 fail, which the host sandbox needs (ADR-0360).
+! grep -q '^RestrictSUIDSGID=' /usr/lib/systemd/user/garam-bot-daemon.service || fail "the unit restricts SUID and SGID files, which stops openat2"
 [ ! -e /usr/lib/systemd/system/garam-bot-daemon.service ] || fail "the package installs a system unit for the daemon"
 
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"

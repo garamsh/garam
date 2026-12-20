@@ -41,6 +41,15 @@ locally installs as below.
 - Fedora: `sudo dnf install ./packaging/out/dist/*.rpm`
 - Arch: `sudo pacman -U ./packaging/out/dist/*.pkg.tar.zst`
 
+The RHEL 10 family (Rocky Linux, AlmaLinux) needs EPEL for the app's
+WebKitGTK 6 library, which its own repositories do not carry: where
+`dnf install` ends with `nothing provides webkitgtk6.0`, run
+`sudo dnf install epel-release` and
+`sudo dnf config-manager --set-enabled crb`, and install again. dnf
+resolves the dependencies before any script of the package runs, so the
+package cannot say this itself; the download page and this file are
+where it is said.
+
 It replaces any of the separate packages already installed. It makes
 no system account and starts no system service. The daemon is each
 person's own `systemd --user` service (garam-bot ADR 0100): the package
@@ -61,6 +70,15 @@ leaves the connector's account, its state and an edited
 - `sudo userdel garam-connector`
 - `sudo rm -r /var/lib/garam-connector`
 - `sudo rm -f /etc/garam/connector.env /etc/garam/server-root.crt`
+
+The `.deb` also installs an AppArmor profile,
+`/etc/apparmor.d/garam-bwrap`, that lets `/usr/bin/bwrap` make user
+namespaces, and loads it. Ubuntu 23.10 and later refuse a program they
+do not know a user namespace, and without the profile the host sandbox
+is not linked and a Bot never gets a workspace. The profile adds no
+confinement; a person's additions go in
+`/etc/apparmor.d/local/garam-bwrap`. A removal unloads it and a purge
+deletes the file.
 
 It carries the daemon's files as `garam-bot-daemon` does: the
 `claude-code` adapter, which every Bot of the class `standard` starts

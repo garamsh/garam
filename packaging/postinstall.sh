@@ -5,6 +5,16 @@
 # the package makes no account for it and starts none.
 set -eu
 
+# A person's manager is reached with --machine, which needs their session
+# bus (Debian's dbus-user-session); without it, systemctl runs as the person
+# against the manager's own socket under /run/user.
+user_systemctl() {
+	person=$1
+	shift
+	systemctl --user --machine="$person@" "$@" 2>/dev/null ||
+		runuser -u "$person" -- env "XDG_RUNTIME_DIR=/run/user/$(id -u "$person")" systemctl --user "$@" 2>/dev/null
+}
+
 # The directories under /etc are systemd-tmpfiles'; the daemon's files
 # serve the bundle as they serve its own package.
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf
@@ -36,14 +46,22 @@ if [ -n "$first" ]; then
 	systemctl --global enable garam-bot-daemon.service
 fi
 
+# The profile that lets bubblewrap make a user namespace where AppArmor
+# refuses it (the .deb carries it). A load that fails leaves the profile
+# in place for the next boot and the install done.
+if [ -e /etc/apparmor.d/garam-bwrap ] && [ -d /sys/kernel/security/apparmor ] &&
+	command -v apparmor_parser >/dev/null 2>&1; then
+	apparmor_parser -r -W /etc/apparmor.d/garam-bwrap || true
+fi
+
 if [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
 	if [ -z "$first" ]; then
 		# An upgrade: the daemon of each person signed in takes the new
 		# binaries.
 		for person in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do
-			systemctl --user --machine="$person@" daemon-reload 2>/dev/null || true
-			systemctl --user --machine="$person@" try-restart garam-bot-daemon.service 2>/dev/null || true
+			user_systemctl "$person" daemon-reload || true
+			user_systemctl "$person" try-restart garam-bot-daemon.service || true
 		done
 	fi
 fi

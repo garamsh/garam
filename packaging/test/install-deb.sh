@@ -60,7 +60,12 @@ done
 # ADR 0100): the package makes no account for it and enables it for
 # every account (ADR-0359).
 [ -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is not enabled for every account"
+# Its filter makes openat2 fail, which the host sandbox needs (ADR-0360).
+! grep -q '^RestrictSUIDSGID=' /usr/lib/systemd/user/garam-bot-daemon.service || fail "the unit restricts SUID and SGID files, which stops openat2"
 ! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"
+# The profile that lets bubblewrap make a user namespace under Ubuntu's AppArmor.
+mode /etc/apparmor.d/garam-bwrap "644 root:root"
+grep -q '^  userns,$' /etc/apparmor.d/garam-bwrap || fail "the AppArmor profile does not allow userns"
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
 mode /usr/lib/garam-bot/acp-adapter "755 root:root"
 mode /usr/lib/garam/sluice "755 root:root"

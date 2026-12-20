@@ -57,6 +57,8 @@ done
 # ADR 0100): the package makes no account for it and enables it for
 # every account (ADR-0359).
 [ -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is not enabled for every account"
+# Its filter makes openat2 fail, which the host sandbox needs (ADR-0360).
+! grep -q '^RestrictSUIDSGID=' /usr/lib/systemd/user/garam-bot-daemon.service || fail "the unit restricts SUID and SGID files, which stops openat2"
 ! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
 mode /usr/lib/garam-bot/acp-adapter "755 root:root"

@@ -2665,3 +2665,8 @@ ADRs:
   account on a first install (`systemctl --global enable`) and disables
   it on removal; supersedes garam-bot ADR 0100's app-enables sentence and
   part of 0217 decision 5; accepted (garam#3189)
+- [0360](./adr/0360-the-daemons-user-unit-does-not-restrict-set-user-id-and-set-group-id-files-because-that-filter-stops-openat2.md)
+  — the daemon's user unit drops `RestrictSUIDSGID=yes`, whose filter
+  makes `openat2` fail with `ENOSYS` and so stops the host sandbox, and
+  keeps the rest of its hardening; supersedes the `RestrictSUIDSGID`
+  item of garam-bot ADR 0100's Built section; accepted (garam#3197)

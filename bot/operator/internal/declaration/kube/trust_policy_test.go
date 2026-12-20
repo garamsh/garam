@@ -21,7 +21,7 @@ func TestTrustPolicy_ReadsAndWritesUnderTheChartsClusterRoleForItsAccess(t *test
 	ns := namespace(t)
 	objectsUnder := func(name string, verbs []string) *kube.Objects {
 		require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRole{Name: name,
-			Rules: []rbacv1.PolicyRule{{APIGroups: []string{"mvmd.garam.sh"}, Resources: []string{"trustpolicies"},
+			Rules: []rbacv1.PolicyRule{{APIGroups: []string{"sandbox.garam.sh"}, Resources: []string{"trustpolicies"},
 				Verbs: verbs}}}))
 		user := name + "-" + account
 		require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRoleBinding{Name: name,

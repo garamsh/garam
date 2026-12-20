@@ -20,7 +20,7 @@ func TestSetPrincipal_WritesThePrincipalOnTheSandboxBesideItsSpec(t *testing.T) 
 
 	require.NoError(t, p.SetPrincipal(ctx, "ws", testPrincipal))
 	annotations := annotationsOf(t, f, "ws")
-	assert.Equal(t, testPrincipal, annotations["mvmd.garam.sh/principal"], "mvmd's annotation, as mvmd names it")
+	assert.Equal(t, testPrincipal, annotations["sandbox.garam.sh/principal"], "mvmd's annotation, as mvmd names it")
 	assert.NotEmpty(t, annotations[annotationSpec])
 }
 

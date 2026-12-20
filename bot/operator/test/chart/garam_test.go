@@ -342,7 +342,7 @@ func TestChart_GrantsTheConnectorTheRoutesReadAloneWhereReadRoutesIsOn(t *testin
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{{
-		APIGroups: []string{mvmdGroup}, Resources: []string{"egressroutes"}, Verbs: readVerbs,
+		APIGroups: []string{sandboxGroup}, Resources: []string{"egressroutes"}, Verbs: readVerbs,
 	}}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
@@ -390,7 +390,7 @@ func TestChart_GrantsTheConnectorTheTrustPolicyRightItsAccessNames(t *testing.T)
 			}
 			role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 			want := []rbacv1.PolicyRule{{
-				APIGroups: []string{"mvmd.garam.sh"}, Resources: []string{"trustpolicies"}, Verbs: verbs,
+				APIGroups: []string{"sandbox.garam.sh"}, Resources: []string{"trustpolicies"}, Verbs: verbs,
 			}}
 			if !reflect.DeepEqual(role.Rules, want) {
 				t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)

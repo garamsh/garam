@@ -80,7 +80,7 @@ connector:
   # On by default with garam on. Set false and the chart renders no cluster right for it, the reports
   # name no release, and garam takes the cluster's release as unknown.
   readDefinitions: true
-  # readRoutes gives the connector get, list and watch on mvmd's EgressRoutes, a right cluster-wide, so its
+  # readRoutes gives the connector get, list and watch on the cluster's EgressRoutes, a right cluster-wide, so its
   # reports name each model and API route of the cluster, its hosts, models and state, and never its key,
   # and an agent-sandbox workspace binds the routes its Bot names (operator ADR 0120, cluster-connection
   # REP-15). Off, the chart renders no cluster right for it, the reports carry no routes, garam takes the
@@ -88,8 +88,8 @@ connector:
   # It needs garam on.
   readRoutes: false
   trustPolicy:
-    # access is the connector's right on the cluster's TrustPolicy (mvmd.garam.sh/v1alpha1, named default),
-    # the trusted signers of workspace plugins and images mvmd enforces: none, read or write (operator ADR
+    # access is the connector's right on the cluster's TrustPolicy (sandbox.garam.sh/v1alpha1, named default),
+    # the trusted signers of workspace plugins and images the cluster enforces: none, read or write (operator ADR
     # 0116, cluster-connection REP-13). The policy is yours as the cluster's administrator. none, the
     # default, renders no right and the connector reports none. read renders get, list and watch on
     # trustpolicies cluster-wide, and the connector reports the policy to garam, which shows it as yours.
@@ -109,24 +109,24 @@ connector:
     senders: []
   # tokenBroker names the egress gateways (garamsh/sluice) the connector serves app connection tokens to:
   # it answers sluice.token.v1.TokenBroker/IssueToken for a workspace of the agent-sandbox place and asks
-  # garam for each token, which it stores and logs nowhere (garam root ADR-0344, mvmd ADR 0174). Each
+  # garam for each token, which it stores and logs nowhere (garam root ADR-0344). Each
   # sender is {namespace, serviceAccount, podLabels or cidr}: the gateway's ServiceAccount, whose projected
   # token naming audience the connector admits by a TokenReview, and the labels of its Pods, or for a
-  # gateway on the host's network, as mvmd's is, the CIDR of its nodes, which the connector's
+  # gateway on the host's network, the CIDR of its nodes, which the connector's
   # NetworkPolicy lets in on the bot token port. The chart renders the ConfigMap <release>-token-broker
-  # holding the gateway's --token-broker value and audience, for mvmd's tokenBroker.address and
-  # tokenBroker.audience; the gateway verifies the connector against ca.crt of the connector's trust
+  # holding the gateway's --token-broker value and audience, for the gateway's token broker address and
+  # audience; the gateway verifies the connector against ca.crt of the connector's trust
   # ConfigMap. Empty, the connector serves no one. It needs garam on and workspaces.agentSandbox.namespace.
   # caNamespaces are the senders' namespaces the connector also writes that trust to, as the ConfigMap
-  # <release>-token-broker under ca.crt, since a gateway mounts a ConfigMap of its own namespace alone: mvmd's
-  # tokenBroker.ca.configMap names it and tokenBroker.ca.key ca.crt (garam#3131). The chart creates each,
+  # <release>-token-broker under ca.crt, since a gateway mounts a ConfigMap of its own namespace alone: the
+  # gateway's token broker CA setting names it, with key ca.crt (garam#3131). The chart creates each,
   # holding token-broker and audience, and gives the connector get and update on it there alone; the connector
-  # writes ca.crt and keeps it in step with its serving certificates. Each must exist first, as mvmd's chart
-  # makes gateway.namespace, and be a sender's; the default is mvmd's gateway.namespace default.
+  # writes ca.crt and keeps it in step with its serving certificates. Each must exist first and be a sender's;
+  # there is no default, since the gateway's namespace is the operator's to name.
   tokenBroker:
     audience: garam-token-broker
     senders: []
-    caNamespaces: [mvmd-gateway]
+    caNamespaces: []
   # rotationPeriod is how long the cluster's key signs before the connector rotates it.
   rotationPeriod: 720h
   resources:
@@ -187,7 +187,7 @@ workspaces:
     growDisk: false
   # agentSandbox is the agent-sandbox provider's place, which a WorkspaceClass names by spec.provider
   # agent-sandbox (bot ADR 0095): each workspace is one Sandbox of agent-sandbox (agents.x-k8s.io) in
-  # namespace, its Pod under runtimeClass, the RuntimeClass mvmd gives the cluster's microVMs. It needs
+  # namespace, its Pod under runtimeClass, the RuntimeClass the cluster gives its microVMs. It needs
   # agent-sandbox's controller and that RuntimeClass on the cluster. Off until namespace is set, which
   # the chart then renders, labelled for this release and enforcing PodSecurity restricted, and gives
   # the connector the provider's rights there alone. It is never the release namespace, a watched one
@@ -204,21 +204,21 @@ workspaces:
     # EgressPolicy names the routes its Bot uses, which connector.readRoutes lets the connector read.
     egressLLMURL: ""
     toolProxyURL: ""
-    # nodeAPI is mvmd's node API, which the connector passes the calls of garam's live channel to: a
+    # nodeAPI is the workspace node API (garamsh/sandbox-capabilities), which the connector passes the calls of garam's live channel to: a
     # person's terminal, files, port preview, wake and pause on a workspace of a Bot garam declared here
     # (operator ADR 0117). On where garam is on and caConfigMap.name is set; off, the connector opens no
     # live channel. The connector calls each Sandbox's node agent at the address its
-    # mvmd.garam.sh/node-endpoint annotation names, with its ServiceAccount token projected for audience,
+    # sandbox.garam.sh/node-endpoint annotation names, with its ServiceAccount token projected for audience,
     # and verifies the agent against the roots under caConfigMap.key of the ConfigMap caConfigMap.name in
     # the release namespace, which you create from the CA that issues the node agents' certificates. The
-    # chart binds mvmd's ClusterRole clusterRole to the connector in namespace alone, and admits the
+    # chart binds the ClusterRole clusterRole to the connector in namespace alone, and admits the
     # connector's egress to cidr, the nodes' addresses, on port. cidr is required where it is on.
     nodeAPI:
       caConfigMap:
         name: ""
         key: ca.crt
-      audience: mvmd-node-api
-      clusterRole: mvmd-node-api
+      audience: sandbox-node-api
+      clusterRole: sandbox-node-api
       cidr: ""
       port: 7443
 

@@ -15,13 +15,16 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 )
 
-// brokerValues serve the token broker to mvmd's egress gateway, on the host's network of the nodes'
+// brokerValues serve the token broker to the egress gateway, on the host's network of the nodes'
 // CIDR, beside the agent-sandbox place (garam root ADR-0344).
-var brokerValues = append(slices.Clone(sandboxWorkspaceValues), brokerSender)
+var brokerValues = append(slices.Clone(sandboxWorkspaceValues), brokerSender, brokerCANamespaces)
 
-// brokerSender is mvmd's egress gateway as a token broker sender, by its nodes' CIDR.
+// brokerSender is the egress gateway as a token broker sender, by its nodes' CIDR.
 const brokerSender = `--set-json=connector.tokenBroker.senders=` +
-	`[{"namespace":"mvmd-gateway","serviceAccount":"sluice","cidr":"10.0.0.0/16"}]`
+	`[{"namespace":"egress-gateway","serviceAccount":"sluice","cidr":"10.0.0.0/16"}]`
+
+// brokerCANamespaces names the gateway's namespace, which the chart takes from the operator.
+const brokerCANamespaces = `--set-json=connector.tokenBroker.caNamespaces=["egress-gateway"]`
 
 // With connector.tokenBroker.senders the connector serves the token broker: it is told the senders and
 // the audience, given the one cluster right of creating a TokenReview beside the definitions read, admits
@@ -33,7 +36,7 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 	connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
 	args := connector.Spec.Template.Spec.Containers[0].Args
 	for _, want := range []string{
-		"--token-broker-senders=mvmd-gateway/sluice", "--token-broker-audience=garam-token-broker",
+		"--token-broker-senders=egress-gateway/sluice", "--token-broker-audience=garam-token-broker",
 	} {
 		if !slices.Contains(args, want) {
 			t.Errorf("the connector's arguments = %q, want %s", args, want)
@@ -102,7 +105,7 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 }
 
 // A sender of the gateway's Pods, rather than its nodes, is admitted by its namespace and labels, with the
-// copy of the connector's serving certificates in that namespace in place of mvmd's default.
+// copy of the connector's serving certificates in that namespace.
 func TestChart_AdmitsATokenBrokerSenderByItsPodsLabels(t *testing.T) {
 	objects := render(t, append(slices.Clone(sandboxWorkspaceValues), `--set-json=connector.tokenBroker.senders=`+
 		`[{"namespace":"egress","serviceAccount":"sluice","podLabels":{"app":"sluice"}}]`,
@@ -132,7 +135,7 @@ func TestChart_RefusesTokenBrokerSendersItCannotServe(t *testing.T) {
 			append(slices.Clone(workspaceValues), brokerSender), "needs workspaces.agentSandbox.namespace",
 		},
 		"no Pods and no CIDR": {append(slices.Clone(sandboxWorkspaceValues), `--set-json=connector.tokenBroker.senders=`+
-			`[{"namespace":"mvmd-gateway","serviceAccount":"sluice"}]`), "needs podLabels or cidr"},
+			`[{"namespace":"egress-gateway","serviceAccount":"sluice"}]`), "needs podLabels or cidr"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := template(t, test.args...); err == nil || !strings.Contains(err.Error(), test.want) {
@@ -142,11 +145,11 @@ func TestChart_RefusesTokenBrokerSendersItCannotServe(t *testing.T) {
 	}
 }
 
-// gatewayNamespace is mvmd's gateway.namespace default, connector.tokenBroker.caNamespaces' default.
-const gatewayNamespace = "mvmd-gateway"
+// gatewayNamespace is the namespace the tests give connector.tokenBroker.caNamespaces: the chart has no default.
+const gatewayNamespace = "egress-gateway"
 
 // The connector writes its serving certificates to <release>-token-broker in the gateway's namespace too,
-// where the gateway mounts them as mvmd's tokenBroker.ca (garam#3131): the chart renders that ConfigMap
+// where the gateway mounts them (garam#3131): the chart renders that ConfigMap
 // there and tells the connector of it, and gives it get and update on that ConfigMap alone there. Without
 // caNamespaces it renders none of it.
 func TestChart_WritesTheTokenBrokerCAInTheGatewaysNamespaceAlone(t *testing.T) {
@@ -197,8 +200,8 @@ func TestChart_WritesTheTokenBrokerCAInTheGatewaysNamespaceAlone(t *testing.T) {
 			binding.RoleRef.Kind, binding.RoleRef.Name, binding.Subjects, name)
 	}
 
-	// Control: without caNamespaces nothing of the copy is rendered or passed.
-	without := render(t, append(slices.Clone(brokerValues), "--set-json=connector.tokenBroker.caNamespaces=[]")...)
+	// Control: without caNamespaces, which is the default, nothing of the copy is rendered or passed.
+	without := render(t, append(slices.Clone(sandboxWorkspaceValues), brokerSender)...)
 	for _, object := range without {
 		if object.GetNamespace() == gatewayNamespace {
 			t.Errorf("without caNamespaces the chart renders %s %s in %s", object.GetKind(), object.GetName(),

@@ -102,7 +102,7 @@ metadata:
     pod-security.kubernetes.io/enforce: restricted
 ---
 # The agent-sandbox provider's rights, in its namespace alone (bot ADR 0095 decision 5): its Sandboxes,
-# exec and port-forward into their Pods, which mvmd's shim carries into the VM, and the EgressPolicy of
+# exec and port-forward into their Pods, which the runtime's shim carries into the sandbox, and the EgressPolicy of
 # each that names the model routes its Bot uses (operator ADR 0120). No right on a Secret and nothing
 # cluster-wide.
 apiVersion: rbac.authorization.k8s.io/v1
@@ -119,7 +119,7 @@ rules:
   - apiGroups: [""]
     resources: [pods/exec, pods/portforward]
     verbs: [create]
-  - apiGroups: [mvmd.garam.sh]
+  - apiGroups: [sandbox.garam.sh]
     resources: [egresspolicies]
     verbs: [get, create, update, delete]
 ---
@@ -140,9 +140,9 @@ subjects:
     namespace: {{ $.Release.Namespace }}
 {{- if and (include "garam-connector.garamOn" $) $.Values.workspaces.agentSandbox.nodeAPI.caConfigMap.name }}
 ---
-# mvmd's node API rights, in this namespace alone (operator ADR 0117, mvmd ADR 0125 item 7): wake,
+# the node API's rights, in this namespace alone (operator ADR 0117): wake,
 # pause, the terminal, files and ports of its Sandboxes, which the live channel passes garam's calls to.
-# mvmd ships the ClusterRole bound to nobody; exec and restart are in it, and the connector passes
+# the sandbox implementation ships the ClusterRole bound to nobody; exec and restart are in it, and the connector passes
 # neither.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

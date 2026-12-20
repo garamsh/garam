@@ -13,23 +13,22 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-// egressPolicies is mvmd's EgressPolicy (mvmd.garam.sh/v1alpha1, mvmd ADR 0173 and 0175): the routes a
-// workspace's Pod may use, by name, which the node agent of its node gives the egress gateway.
-var egressPolicies = schema.GroupVersionResource{Group: "mvmd.garam.sh", Version: "v1alpha1", Resource: "egresspolicies"}
+// egressPolicies is the EgressPolicy (garamsh/sandbox-capabilities, sandbox.garam.sh/v1alpha1): the routes a
+// workspace's Pod may use, by name, which the sandbox implementation gives the egress gateway.
+var egressPolicies = schema.GroupVersionResource{Group: "sandbox.garam.sh", Version: "v1alpha1", Resource: "egresspolicies"}
 
 // annotationEgressPolicy is the Pod annotation that names the EgressPolicy of the Pod's namespace its
-// workspace leaves by (mvmd's workspaceapi.AnnotationEgressPolicy).
-const annotationEgressPolicy = "mvmd.garam.sh/egress-policy"
+// workspace leaves by (garamsh/sandbox-capabilities).
+const annotationEgressPolicy = "sandbox.garam.sh/egress-policy"
 
 // routePlaceholder is what a workspace sends in place of route's credential, which the egress gateway
-// replaces with the route's key: mvmd's workspaceapi.RoutePlaceholder at mvmd commit
-// 2e7abdb4a74397057ef7a7decb37340b7a9c8e35.
-func routePlaceholder(route string) string { return "{mvmd-route:" + route + "}" }
+// replaces with the route's key, in the form garamsh/sandbox-capabilities gives it.
+func routePlaceholder(route string) string { return "{sandbox-route:" + route + "}" }
 
 // checkBindings refuses a binding under any placeholder but its route's, as GATE-2 has an implementation
 // whose gateway answers a secret at a placeholder of its own do (release 0.17.0): a Sandbox binds the
 // cluster's EgressRoutes by name alone, and the gateway puts a route's key in place of that route's
-// placeholder and of nothing else (mvmd ADR 0175).
+// placeholder and of nothing else.
 func checkBindings(spec v1alpha1.Spec) error {
 	for _, b := range spec.SecretBindings {
 		if b.Placeholder != routePlaceholder(b.Secret) {

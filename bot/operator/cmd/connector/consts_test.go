@@ -4,4 +4,4 @@ package main
 const releaseNameConnector = "connector"
 
 // gatewaySender is the token broker sender the tests name, <namespace>/<name>.
-const gatewaySender = "mvmd-gateway/sluice"
+const gatewaySender = "egress-gateway/sluice"

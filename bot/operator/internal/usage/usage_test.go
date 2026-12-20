@@ -52,7 +52,7 @@ func newFixture(t *testing.T) *fixture {
 	require.NoError(t, err)
 	f := &fixture{t: t, key: key, buffer: usage.NewBuffer(), now: time.Now()}
 	f.receiver = usage.NewReceiver(usage.Config{
-		Senders: []string{"mvmd-system/sluice"},
+		Senders: []string{"egress-system/sluice"},
 		Keys:    keys{jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "k1", Algorithm: "RS256"}}}},
 		Workspace: func(_ context.Context, namespace, name string) (usage.Workspace, bool, error) {
 			if namespace == "workspaces" && name == "w-a" {
@@ -121,7 +121,7 @@ func TestReceiver_HoldsTheEventsOfABotThisRecordAppliedNamedAsItsDeclaration(t *
 		map[string]any{"specversion": "1.0", "id": "e-5", "source": source, "type": "sh.garam.sluice.dns.refused",
 			"time": minute, "data": map[string]any{}}}
 
-	code := f.post(f.token("system:serviceaccount:mvmd-system:sluice", usage.DefaultAudience),
+	code := f.post(f.token("system:serviceaccount:egress-system:sluice", usage.DefaultAudience),
 		"application/cloudevents-batch+json", batch)
 
 	require.Equal(t, http.StatusAccepted, code)
@@ -142,7 +142,7 @@ func TestReceiver_AdmitsOnlyTheSendersTokenForItsAudience(t *testing.T) {
 	for name, token := range map[string]string{
 		"no token":                 "",
 		"another ServiceAccount":   f.token("system:serviceaccount:bots:a", usage.DefaultAudience),
-		"another audience":         f.token("system:serviceaccount:mvmd-system:sluice", "garam-connector"),
+		"another audience":         f.token("system:serviceaccount:egress-system:sluice", "garam-connector"),
 		"not a ServiceAccount sub": f.token("alice", usage.DefaultAudience),
 	} {
 		assert.Equal(t, http.StatusUnauthorized, f.post(token, "application/cloudevents+json", event), name)
@@ -150,7 +150,7 @@ func TestReceiver_AdmitsOnlyTheSendersTokenForItsAudience(t *testing.T) {
 	held, _, _ := f.buffer.Pending(10)
 	assert.Empty(t, held)
 
-	sender := f.token("system:serviceaccount:mvmd-system:sluice", usage.DefaultAudience)
+	sender := f.token("system:serviceaccount:egress-system:sluice", usage.DefaultAudience)
 	assert.Equal(t, http.StatusUnsupportedMediaType, f.post(sender, "application/json", event), "binary mode is not taken")
 	assert.Equal(t, http.StatusBadRequest, f.post(sender, "application/cloudevents+json", map[string]any{"id": "e"}))
 	assert.Equal(t, http.StatusAccepted, f.post(sender, "application/cloudevents+json", event), "control: one event")

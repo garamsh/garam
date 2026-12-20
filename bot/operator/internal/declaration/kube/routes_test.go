@@ -30,7 +30,7 @@ func egressRoute(t *testing.T, name string, spec, status map[string]any) {
 	t.Helper()
 	ctx := context.Background()
 	route := &unstructured.Unstructured{Object: map[string]any{specKey: spec}}
-	route.SetAPIVersion(mvmdGroup + "/v1alpha1")
+	route.SetAPIVersion(sandboxGroup + "/v1alpha1")
 	route.SetKind("EgressRoute")
 	route.SetName(name)
 	require.NoError(t, k8sClient.Create(ctx, route))
@@ -80,7 +80,7 @@ func TestRoutes_ReadsEachRouteByNameAndNeverWhereItsKeyIsKept(t *testing.T) {
 		map[string]any{"conditions": []any{map[string]any{"type": readyType, "status": "True", "reason": "Accepted",
 			"message": "", "lastTransitionTime": "2026-12-18T00:00:00Z"}}})
 	routes := func(verbs ...string) []rbacv1.PolicyRule {
-		return []rbacv1.PolicyRule{{APIGroups: []string{mvmdGroup}, Resources: []string{"egressroutes"}, Verbs: verbs}}
+		return []rbacv1.PolicyRule{{APIGroups: []string{sandboxGroup}, Resources: []string{"egressroutes"}, Verbs: verbs}}
 	}
 	reader := objectsAs(t, "routes-read", routes(verbGet, verbList, verbWatch))
 	getter := objectsAs(t, "routes-get", routes(verbGet))

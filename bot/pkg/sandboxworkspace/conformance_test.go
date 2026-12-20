@@ -43,6 +43,6 @@ func TestConformanceOnACluster(t *testing.T) {
 		Timeout:     3 * time.Minute,
 		BoundSecret: os.Getenv("SANDBOX_WORKSPACE_ROUTE"),
 		// mvmd's gateway answers a route's key at the route's own placeholder alone (mvmd ADR 0175).
-		Placeholder: func(route string) string { return "{mvmd-route:" + route + "}" },
+		Placeholder: func(route string) string { return "{sandbox-route:" + route + "}" },
 	})
 }

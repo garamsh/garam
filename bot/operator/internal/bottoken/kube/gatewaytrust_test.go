@@ -45,7 +45,7 @@ func TestGatewayTrust_WithoutNamespacesIsTheTrustConfigMapAlone(t *testing.T) {
 }
 
 func TestGatewayTrust_RefusesACopyNoGatewayReads(t *testing.T) {
-	senders := []string{"mvmd-gateway/sluice"}
+	senders := []string{"egress-gateway/sluice"}
 	for name, test := range map[string]struct {
 		trust   kube.GatewayTrust
 		senders []string

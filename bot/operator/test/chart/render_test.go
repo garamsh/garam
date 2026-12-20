@@ -22,6 +22,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilyaml "k8s.io/apimachinery/pkg/util/yaml"
@@ -618,5 +619,35 @@ func TestChart_SupportsTheThreeKubernetesMinorsItsClientIsBuiltFor(t *testing.T)
 		if !admitted && (err == nil || !strings.Contains(err.Error(), "kubeVersion")) {
 			t.Errorf("helm template for Kubernetes 1.%d = %v, want refused by kubeVersion", minor, err)
 		}
+	}
+}
+
+// The connector keeps its serving certificate and key in a Secret the chart creates empty, and is told its
+// name, so a restart serves the certificate it had; its right on that Secret is get and update, by name,
+// and no create (ADR 0124).
+func TestChart_KeepsTheServingCertificateInAnEmptySecretTheConnectorMayGetAndUpdateByName(t *testing.T) {
+	objects := render(t)
+	const name = "garam-connector-bot-token"
+
+	secret := named[corev1.Secret](t, objects, secretKind, releaseNamespace, name)
+	if len(secret.Data) != 0 || len(secret.StringData) != 0 {
+		t.Errorf("the Secret holds data %v, want none: the connector writes it", secret.Data)
+	}
+	connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
+	if args := connector.Spec.Template.Spec.Containers[0].Args; !slices.Contains(args, "--bot-token-certificate-secret="+name) {
+		t.Errorf("the connector's arguments = %q, want --bot-token-certificate-secret=%s", args, name)
+	}
+	role := named[rbacv1.Role](t, objects, kindRole, releaseNamespace, releaseName+"-connector")
+	var found bool
+	for _, rule := range role.Rules {
+		if slices.Contains(rule.ResourceNames, name) {
+			found = true
+			if !slices.Equal(rule.Resources, []string{"secrets"}) || !slices.Equal(rule.Verbs, []string{"get", "update"}) {
+				t.Errorf("the connector's right on %s = %v %v, want get and update on secrets", name, rule.Resources, rule.Verbs)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("the connector's Role names no right on the Secret %s", name)
 	}
 }

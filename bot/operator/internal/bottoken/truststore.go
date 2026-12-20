@@ -1,6 +1,9 @@
 package bottoken
 
-import "context"
+import (
+	"context"
+	"crypto/tls"
+)
 
 // TrustStore publishes the certificates a bot's process trusts the server by (interface 6's T-1).
 type TrustStore interface {
@@ -22,4 +25,12 @@ func (s TrustStores) Publish(ctx context.Context, bundle []byte) error {
 		}
 	}
 	return nil
+}
+
+// Certificates keeps the serving certificate and its key where a restart reads them again (ADR 0124).
+type Certificates interface {
+	// Load answers the certificate kept, nil when none is.
+	Load(ctx context.Context) (*tls.Certificate, error)
+	// Save replaces the certificate kept.
+	Save(ctx context.Context, certificate *tls.Certificate) error
 }

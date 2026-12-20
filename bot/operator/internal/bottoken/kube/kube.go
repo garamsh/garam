@@ -3,6 +3,7 @@ package kube
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
+	"github.com/garamsh/garam/bot/operator/internal/certificate"
 )
 
 // The API server's ServiceAccount issuer discovery, which every ServiceAccount may read through the
@@ -124,6 +126,59 @@ func (t TrustStore) Publish(ctx context.Context, bundle []byte) error {
 	}
 	if err != nil {
 		return fmt.Errorf("write the ConfigMap %s/%s: %w", t.Namespace, t.Name, err)
+	}
+	return nil
+}
+
+// Certificates is the Secret Name in Namespace, which holds the serving certificate under tls.crt and its key
+// under tls.key (ADR 0124). The chart creates it empty, and the connector may only get and update it, so it
+// never creates one.
+type Certificates struct {
+	Kube      kubernetes.Interface
+	Namespace string
+	Name      string
+}
+
+var _ bottoken.Certificates = Certificates{}
+
+// The Secret's keys, those of a kubernetes.io/tls Secret.
+const (
+	certificateKey = "tls.crt"
+	privateKeyKey  = "tls.key"
+)
+
+func (c Certificates) Load(ctx context.Context) (*tls.Certificate, error) {
+	held, err := c.Kube.CoreV1().Secrets(c.Namespace).Get(ctx, c.Name, metav1.GetOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("read the Secret %s/%s: %w", c.Namespace, c.Name, err)
+	}
+	if len(held.Data[certificateKey]) == 0 && len(held.Data[privateKeyKey]) == 0 {
+		return nil, nil
+	}
+	kept, err := certificate.Decode(held.Data[certificateKey], held.Data[privateKeyKey])
+	if err != nil {
+		return nil, fmt.Errorf("the Secret %s/%s: %w", c.Namespace, c.Name, err)
+	}
+	return kept, nil
+}
+
+func (c Certificates) Save(ctx context.Context, kept *tls.Certificate) error {
+	pemCertificate, pemKey, err := certificate.Encode(kept)
+	if err != nil {
+		return err
+	}
+	secrets := c.Kube.CoreV1().Secrets(c.Namespace)
+	held, err := secrets.Get(ctx, c.Name, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("read the Secret %s/%s: %w", c.Namespace, c.Name, err)
+	}
+	if held.Data == nil {
+		held.Data = map[string][]byte{}
+	}
+	held.Data[certificateKey], held.Data[privateKeyKey] = pemCertificate, pemKey
+	// The update carries the resourceVersion read, so it never writes over another process.
+	if _, err := secrets.Update(ctx, held, metav1.UpdateOptions{}); err != nil {
+		return fmt.Errorf("write the Secret %s/%s: %w", c.Namespace, c.Name, err)
 	}
 	return nil
 }

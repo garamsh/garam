@@ -136,9 +136,9 @@ These follow [ADR 0097](adr/0097-give-a-garam-owned-bots-process-its-token-from-
 - **One replica.** The chart runs the connector with `replicas: 1` and the `Recreate` strategy, so two connectors never run at once with two spent sets (#1253).
 - **A limit per Bot.** Each Bot has a bucket of 5 exchanges, refilled one every 30 seconds. A call past it is answered 429 `temporarily_unavailable` with `Retry-After`, to that Bot alone. Only a call that would reach garam takes from the bucket, and only from its own Bot's.
 - **TLS the connector makes.**
-  - **The certificate.** The connector serves on `--bot-token-address`, `:8443`, behind the Service `--bot-token-service`, with a P-256 key in its process alone and a certificate that key signs itself, valid 90 days.
+  - **The certificate.** The connector serves on `--bot-token-address`, `:8443`, behind the Service `--bot-token-service`, with a P-256 key and a certificate that key signs itself, valid 90 days. Both are kept in the Secret `--bot-token-certificate-secret` names, which the chart creates empty ([ADR 0124](adr/0124-keep-the-connectors-serving-certificate-and-key-in-a-secret-so-a-restart-serves-the-certificate-it-had.md)).
   - **Publishing.** It publishes the certificate to `ca.crt` of the ConfigMap `--trust-configmap` before serving.
-  - **Replacement.** At two thirds of the validity it publishes the next beside it, and serves the next 10 minutes later. A restart makes a new one.
+  - **Replacement.** At two thirds of the validity it publishes the next beside it, and serves the next 10 minutes later, and keeps it once served. A restart serves the kept certificate again while its renewal is not due, so no bot's process or gateway is refused by it; with none kept, or one that is due or names another service, it makes a new one.
   - **A failed publish** is made again after a back-off from 1 second to 1 minute, while the current certificate is served. It never stops the connector.
   - **Reaching the bots.** The manager copies the bundle into each watched namespace where it places a garam-owned Bot, and mounts it into the bot's Pod (#1254).
 - **What is logged.** Each answer, with the Bot's namespace and name and the outcome. Never the credential, the proof or the token.

@@ -200,7 +200,7 @@ function Overview({
           t("admin.bots"),
           held.data && (held.data.bots?.length ?? 0),
           () => show("bots"),
-          registered.data ? t("admin.botsHere", { count: String(here) }) : "",
+          here > 0 ? t("admin.botsHere", { count: String(here) }) : "",
         )}
         {card(t("admin.requests"), offers.data && applications.length, () =>
           show("requests"),

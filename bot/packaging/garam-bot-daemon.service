@@ -9,12 +9,12 @@ Documentation=https://github.com/garamsh/garam/blob/dev/bot/docs/operations/daem
 [Service]
 # Set empty so that a line daemon.env leaves commented is no warning. The person's own daemon.env,
 # under $XDG_CONFIG_HOME, comes after the computer's and may set either line.
-Environment=DAEMON_WORKSPACE_FLAGS= DAEMON_EXTRA_FLAGS=
+Environment=DAEMON_WORKSPACE_FLAGS= DAEMON_SANDBOX_FLAGS= DAEMON_EXTRA_FLAGS=
 EnvironmentFile=-/etc/garam-bot/daemon.env
 EnvironmentFile=-%E/garam-bot/daemon.env
 # The socket admits this account's uid alone (T-3, T-4): no --socket-group and no --admit-dir.
 # Developer mode is the file only root writes, through `garam-bot developer-mode` (ADR 0078).
-ExecStart=/usr/bin/garam-bot daemon --declarations-dir=/etc/garam-bot/declarations --bindings-dir=/etc/garam-bot/bindings --developer-mode-file=/etc/garam-bot/developer-mode --state-dir=%S/garam-bot --api-socket=%t/garam-bot/api.sock $DAEMON_WORKSPACE_FLAGS $DAEMON_EXTRA_FLAGS
+ExecStart=/usr/bin/garam-bot daemon --declarations-dir=/etc/garam-bot/declarations --bindings-dir=/etc/garam-bot/bindings --developer-mode-file=/etc/garam-bot/developer-mode --state-dir=%S/garam-bot --api-socket=%t/garam-bot/api.sock $DAEMON_WORKSPACE_FLAGS $DAEMON_SANDBOX_FLAGS $DAEMON_EXTRA_FLAGS
 Restart=on-failure
 RestartSec=5
 

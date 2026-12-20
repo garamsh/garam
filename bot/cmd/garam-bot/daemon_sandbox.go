@@ -31,6 +31,8 @@ type sandboxConfig struct {
 	// acpEntrypoint is the ACP adapter the other harnesses' workspaces start, given the harness's
 	// name.
 	acpEntrypoint string
+	// bwrap is the bubblewrap program, looked up on PATH where it is empty.
+	bwrap string
 	// readOnly are host paths each workspace sees read-only at the same path, such as the folder
 	// the harness is installed in.
 	readOnly []string
@@ -100,7 +102,7 @@ func hostSandboxOf(cfg daemonConfig) (bool, string, error) {
 // the daemon can see before it links it: what the provider itself checks of the host, and the
 // adapter.
 func hostSandboxMissing(sb sandboxConfig) string {
-	if err := hostworkspace.Check(""); err != nil {
+	if err := hostworkspace.Check(sb.bwrap); err != nil {
 		return err.Error()
 	}
 	for _, adapter := range []string{sb.entrypoint, sb.acpEntrypoint} {
@@ -110,7 +112,7 @@ func hostSandboxMissing(sb sandboxConfig) string {
 	}
 	// One sandbox built as a workspace's is, so that a kernel or a unit that refuses it is reported
 	// at the daemon's start and not at a workspace's.
-	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{HelperArgs: []string{guestCommand}})
+	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{Bwrap: sb.bwrap, HelperArgs: []string{guestCommand}})
 	if err != nil {
 		return err.Error()
 	}
@@ -146,6 +148,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			Place:          place,
 			StateDir:       filepath.Join(cfg.options.StateDir, hostProvider),
 			RuntimeDir:     sb.runtimeDir,
+			Bwrap:          sb.bwrap,
 			HelperArgs:     []string{guestCommand},
 			Entrypoint:     []string{sb.entrypoint},
 			Engines:        hostEngines(cfg),

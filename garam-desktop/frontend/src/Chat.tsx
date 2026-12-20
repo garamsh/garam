@@ -318,6 +318,10 @@ export function Chat({
         finding={finding}
         query={query}
         setQuery={setQuery}
+        stopFinding={() => {
+          setFinding(false);
+          setQuery("");
+        }}
         choose={choose}
         reading={!failure && (!bots || !chatsRead.data)}
       />

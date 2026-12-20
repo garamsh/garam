@@ -732,6 +732,27 @@ test("says no bot matches what finding was asked for", async () => {
   expect(screen.getByText("No bot matches")).toBeDefined();
 });
 
+test("puts finding away on Escape and forgets what was typed", async () => {
+  const setFinding = vi.fn();
+  render(
+    <Chat
+      finding={true}
+      setFinding={setFinding}
+      botSettings={() => {}}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({})}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  const find = screen.getByLabelText<HTMLInputElement>("Find a bot");
+  fireEvent.change(find, { target: { value: "zzz" } });
+
+  fireEvent.keyDown(find, { key: "Escape" });
+  expect(setFinding).toHaveBeenCalledWith(false);
+  expect(find.value).toBe("");
+});
+
 test("starts a chat with the bot finding names, and offers no person", async () => {
   const setFinding = vi.fn();
   render(

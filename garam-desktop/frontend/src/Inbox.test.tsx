@@ -248,6 +248,15 @@ test("writes a new message to a bot of this PC", async () => {
   await waitFor(() => expect(setComposing).toHaveBeenCalledWith(false));
 });
 
+test("puts a new message away on Escape", async () => {
+  const setComposing = vi.fn();
+  render(<Inbox core={chatOf({})} composing setComposing={setComposing} />);
+  await screen.findByText("New message");
+
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
+  expect(setComposing).toHaveBeenCalledWith(false);
+});
+
 test("says why a message was not sent and keeps it", async () => {
   render(
     <Inbox

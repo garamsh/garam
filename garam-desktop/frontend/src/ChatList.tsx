@@ -37,6 +37,7 @@ export function ChatList({
   finding,
   query,
   setQuery,
+  stopFinding,
   choose,
   reading,
 }: {
@@ -54,6 +55,8 @@ export function ChatList({
   finding: boolean;
   query: string;
   setQuery: (query: string) => void;
+  // Puts the finding away, as Escape in its box does.
+  stopFinding: () => void;
   choose: (one: Participant) => void;
   // Whether the chats are still being read.
   reading: boolean;
@@ -84,6 +87,9 @@ export function ChatList({
                 className="pl-8"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") stopFinding();
+                }}
               />
             </div>
             {found.length === 0 && (

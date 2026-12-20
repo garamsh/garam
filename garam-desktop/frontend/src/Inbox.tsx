@@ -509,6 +509,10 @@ export function Inbox({
         tabIndex={-1}
         aria-label={t("inbox.opened")}
         className="flex min-h-0 flex-1 flex-col outline-none"
+        // Escape puts a new message away, as a dialog's would.
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && composing) setComposing(false);
+        }}
       >
         {markFailure && (
           <p role="alert" className="px-7 pt-3 text-xs text-danger">

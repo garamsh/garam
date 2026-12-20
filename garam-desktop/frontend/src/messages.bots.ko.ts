@@ -196,7 +196,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
 
   "isolation.label": "격리",
   "isolation.isolated": "격리됨: 이 봇만의 microVM에서 일합니다.",
-  "isolation.asIs": "PC에 그대로: 이 PC를 다른 봇과 함께 씁니다.",
+  "isolation.asIs": "OS 샌드박스: 이 PC를 다른 봇과 함께 씁니다.",
   "isolation.unknown":
     "알 수 없음: 이 PC가 어떻게 분리되어 있는지 알려 주지 않습니다.",
   "isolation.sharedKernel": "이 PC의 커널을 함께 씁니다.",

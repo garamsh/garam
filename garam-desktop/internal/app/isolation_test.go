@@ -52,9 +52,8 @@ func TestBotStatusIsolation_ReadsTheKindTheBotNamesOrTheDefault(t *testing.T) {
 		kinds         []participant.KindStatus
 		want          IsolationState
 	}{
-		{"the default decides where the bot names none", "", participant.KindContainer, nil, IsolationAsIs},
-		{"a container shares the kernel", participant.KindContainer, participant.KindHostSandbox, nil, IsolationAsIs},
-		{"a host sandbox of an unread daemon is unknown", participant.KindHostSandbox, participant.KindContainer, nil, IsolationUnknown},
+		{"the default decides where the bot names none", "", participant.KindHostSandbox, nil, IsolationUnknown},
+		{"a host sandbox of an unread daemon is unknown", participant.KindHostSandbox, participant.KindHostSandbox, nil, IsolationUnknown},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

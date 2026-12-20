@@ -427,7 +427,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   with a take-back; a secret of another kind shows that no bot can use
   it and no place (ADR-0324). It lists each Claude bot's login as
   "Inside the isolated bot" or "On this PC as is", from whether the bot
-  works in a container or on the host sandbox (bot ADR 0077 decision
+  works apart from the PC or on the host sandbox (bot ADR 0077 decision
   6), and never a value. It asks the kind, a model
   key or an HTTP secret, when it adds a secret, changes a secret's
   sites, or a model key's models and limits, and removes it once the
@@ -590,11 +590,10 @@ a Bot, a task's result, and the Bot's tool calls carried to the hub
 
 A bot's workspace holds its own folder alone, in every workspace kind:
 the host sandbox refuses a read-only path or socket directory over
-other bots' folders, a container binds a socket directory only from the
-daemon's socket root, and a microVM is given its own folder. What the
+other bots' folders, and a microVM is given its own folder. What the
 PC cannot close, the host's shared kernel and the host sandbox's
 developer mode, `place.IsolationOf` derives as the bot's isolation
-value. The bot's screen shows it as "isolated", "on this PC as is" or
+value. The bot's screen shows it as "isolated", "OS sandbox" or
 "unknown" with each gap beside it (a microVM kind the PC does not say it can run reads unknown, not isolated), and tells a bot that has handled
 material of more than one organization so; neither refuses anything.
 The organization of each mail, chat message and document a bot handles

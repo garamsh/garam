@@ -1802,7 +1802,8 @@ ADRs:
   folder, its network through an allow-list proxy); a container or a
   microVM is a choice, the daemon holds the default and each bot can
   override it, and an unsandboxed host only in developer mode; amends
-  bot ADRs 0034, 0039, 0055 and 0056 and ADR-0219; accepted, not yet
+  bot ADRs 0034, 0039, 0055 and 0056 and ADR-0219; decision 2
+  superseded in its container choice by 0351; accepted, not yet
   built
 - [0221](./adr/0221-a-documents-html-is-kept-to-an-allowlist-in-the-core-and-shown-in-a-frame-sandboxed-of-everything.md)
   — a document's `md` is rendered and its HTML kept to an allowlist in
@@ -2623,3 +2624,8 @@ ADRs:
   — garam ships no default bot cluster and no `connector/` module, and the
   default cluster's fields, routes, app and operator leave the contract;
   supersedes 0196 and 0246 in what 0325 left; accepted
+- [0351](./adr/0351-the-desktop-offers-no-container-as-a-workspace-kind-and-shows-no-choice-while-the-host-sandbox-is-the-only-one.md)
+  — the desktop's workspace kinds are the host sandbox alone, the
+  choosing device stays and the page shows no choice while one kind is
+  all there is; supersedes 0220 decision 2 in its container choice;
+  accepted (#3161)

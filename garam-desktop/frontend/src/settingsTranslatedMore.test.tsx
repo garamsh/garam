@@ -210,8 +210,10 @@ test("the default workspace is in Korean", async () => {
   expect(
     screen.getByRole("heading", { name: "봇이 작업하는 곳" }),
   ).toBeTruthy();
-  expect(await screen.findByLabelText("기본 작업 공간")).toBeTruthy();
-  expect(screen.getByRole("option", { name: "컨테이너" })).toBeTruthy();
+  expect(
+    await screen.findByText("봇은 이 PC의 OS 샌드박스에서 일합니다."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("combobox")).toBeNull();
 });
 
 test("the automation form is in Korean", () => {
@@ -240,6 +242,10 @@ test("a bot's workspace setting is in Korean", async () => {
       core={
         {
           ...stubWorkspace,
+          workspaceKinds: async () => [
+            { kind: "host-sandbox", ready: true, message: "" },
+            { kind: "microvm", ready: true, message: "" },
+          ],
           participants: async () => [{ id: "ada", workspaceKind: "" }],
         } as never
       }
@@ -251,7 +257,7 @@ test("a bot's workspace setting is in Korean", async () => {
 
   expect(await screen.findByLabelText("작업 공간")).toBeTruthy();
   expect(
-    screen.getByRole("option", { name: "PC 기본값 (이 PC (샌드박스))" }),
+    screen.getByRole("option", { name: "PC 기본값 (OS 샌드박스)" }),
   ).toBeTruthy();
-  expect(screen.getByRole("option", { name: "컨테이너" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "microvm" })).toBeTruthy();
 });

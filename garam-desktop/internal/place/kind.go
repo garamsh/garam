@@ -21,12 +21,10 @@ type WorkspaceKind string
 const (
 	// KindHostSandbox is the host, in an OS sandbox: the default.
 	KindHostSandbox WorkspaceKind = standardProvider
-	// KindContainer is a container of Docker or Podman.
-	KindContainer WorkspaceKind = "container"
 )
 
 // Kinds are the kinds, the default first.
-var Kinds = []WorkspaceKind{KindHostSandbox, KindContainer}
+var Kinds = []WorkspaceKind{KindHostSandbox}
 
 // ErrNoKind is a kind that is none of Kinds.
 var ErrNoKind = errorx.NewWithCode(errorx.KindInvalidArgument, "workspace.kind_unknown", "that is not a kind of workspace", nil)
@@ -39,19 +37,13 @@ var ErrKindNotReady = errorx.NewWithCode(errorx.KindFailedPrecondition, "workspa
 func (k WorkspaceKind) Valid() bool { return slices.Contains(Kinds, k) }
 
 // Class is the WorkspaceClass a bot of kind k works in: the standard
-// one on the host sandbox, and one named for the provider otherwise.
+// one on the host sandbox.
 func (k WorkspaceKind) Class() string {
-	if k == KindHostSandbox {
-		return StandardClass
-	}
-	return string(k)
+	return StandardClass
 }
 
 // Runtime is how a form names the kind.
 func (k WorkspaceKind) Runtime() string {
-	if k == KindContainer {
-		return RuntimeContainer
-	}
 	return RuntimeHostSandbox
 }
 
@@ -65,10 +57,6 @@ func KindOfClass(class string) WorkspaceKind {
 	}
 	return ""
 }
-
-// RuntimeContainer is how a form names a container, beside the host
-// sandbox's runtime.
-const RuntimeContainer = "Container"
 
 // NotLinkedMessage is a kind's message where the daemon links no
 // provider of it.
@@ -156,20 +144,10 @@ func moveHome(spec *declared.BotSpec, class string) {
 	})
 }
 
-// kindClass is the class of kind with the resources of the standard
-// class, which the provider of a kind other than the host sandbox's
-// takes.
-func kindClass(kind WorkspaceKind) declared.WorkspaceClass {
-	class := standardClass()
-	class.Name = kind.Class()
-	class.Spec.Provider = string(kind)
-	return class
-}
-
 // ThroughGateway reports whether the bot name's requests go through a
 // gateway that puts its secrets in: a bot of the host sandbox, whose
-// proxy sends them to the PC's egress gateway (bot ADR 0096). A bot of
-// a container sends them straight out.
+// proxy sends them to the PC's egress gateway (bot ADR 0096). A bot
+// whose class the app did not make sends them straight out.
 func (c *Client) ThroughGateway(ctx context.Context, name string) (bool, error) {
 	bot, err := c.Describe(ctx, name)
 	if err != nil {

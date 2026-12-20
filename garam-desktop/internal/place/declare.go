@@ -244,8 +244,7 @@ func standardClass() declared.WorkspaceClass {
 
 // ensureClass makes sure the place holds the class a form names. A
 // place that holds it, from a file or from the app, is left as it is;
-// one without the class of a kind, the standard one or the container's
-// or mvmd's, gets it. Another size that is missing is ErrNoClass.
+// one without the standard class gets it. Another size that is missing is ErrNoClass.
 func (c *Client) ensureClass(ctx context.Context, name string) error {
 	classes, err := c.WorkspaceClasses(ctx)
 	if err != nil {
@@ -258,7 +257,7 @@ func (c *Client) ensureClass(ctx context.Context, name string) error {
 	if kind == "" {
 		return errorx.Wrap(ErrNoClass, fmt.Sprintf("size %q", name))
 	}
-	if _, err := c.Create(ctx, OfWorkspaceClass(kindClass(kind))); err != nil && !errors.Is(err, ErrExists) {
+	if _, err := c.Create(ctx, OfWorkspaceClass(standardClass())); err != nil && !errors.Is(err, ErrExists) {
 		return err
 	}
 	return nil

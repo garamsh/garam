@@ -6,9 +6,10 @@ import { message } from "./message";
 import type { Core } from "./place";
 import {
   type DefaultChange,
-  KIND_WORDS,
   type KindStatus,
   WorkspaceKind,
+  kindName,
+  offeredKinds,
 } from "./workspaceKind";
 
 // Settings › This PC › Where bots work: the kind of workspace a bot
@@ -70,6 +71,7 @@ export function WorkspaceDefault({
     }
   };
 
+  const offered = offeredKinds(kinds);
   const restarts = change?.restarts?.length ?? 0;
   const pending = picked !== undefined && picked !== kept;
   return (
@@ -77,21 +79,22 @@ export function WorkspaceDefault({
       <h1 className="text-2xl font-bold tracking-tight">
         {t("workspace.where")}
       </h1>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={id} className="text-sm font-semibold">
-          {t("workspace.default")}
-        </label>
-        <select
-          id={id}
-          aria-describedby={hint}
-          value={picked ?? kept ?? ""}
-          disabled={kept === undefined || saving}
-          onChange={(event) => choose(event.target.value as WorkspaceKind)}
-          className="h-8 max-w-xs rounded-md border bg-background px-2 text-sm"
-        >
-          {Object.values(WorkspaceKind)
-            .filter((kind) => kind !== WorkspaceKind.$zero)
-            .map((kind) => {
+      {offered.length < 2 ? (
+        <p className="max-w-prose text-sm">{t("workspace.only")}</p>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={id} className="text-sm font-semibold">
+            {t("workspace.default")}
+          </label>
+          <select
+            id={id}
+            aria-describedby={hint}
+            value={picked ?? kept ?? ""}
+            disabled={kept === undefined || saving}
+            onChange={(event) => choose(event.target.value as WorkspaceKind)}
+            className="h-8 max-w-xs rounded-md border bg-background px-2 text-sm"
+          >
+            {offered.map((kind) => {
               const status = kinds.find((one) => one.kind === kind);
               const lacks = status && !status.ready && kind !== kept;
               return (
@@ -99,19 +102,20 @@ export function WorkspaceDefault({
                   {lacks
                     ? status.message
                       ? t("workspace.cannotRunWhy", {
-                          kind: t(KIND_WORDS[kind]),
+                          kind: kindName(t, kind),
                           reason: status.message,
                         })
-                      : t("workspace.cannotRun", { kind: t(KIND_WORDS[kind]) })
-                    : t(KIND_WORDS[kind])}
+                      : t("workspace.cannotRun", { kind: kindName(t, kind) })
+                    : kindName(t, kind)}
                 </option>
               );
             })}
-        </select>
-        <p id={hint} className="max-w-prose text-xs text-muted-foreground">
-          {t("workspace.defaultHint")}
-        </p>
-      </div>
+          </select>
+          <p id={hint} className="max-w-prose text-xs text-muted-foreground">
+            {t("workspace.defaultHint")}
+          </p>
+        </div>
+      )}
       {pending && change && (
         <div className="flex flex-col items-start gap-2" aria-live="polite">
           <p role="status" className="text-sm">

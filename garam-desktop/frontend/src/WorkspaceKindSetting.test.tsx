@@ -14,6 +14,9 @@ import { stubCore } from "./stubCore";
 import { WorkspaceKind } from "./workspaceKind";
 import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
 
+// Stands for the second kind of workspace a microVM brings back (#3007).
+const MICROVM = "microvm" as WorkspaceKind;
+
 afterEach(cleanup);
 
 const AT = "2026-12-05T14:02:00";
@@ -50,6 +53,10 @@ const open = async (over: Partial<Core> = {}) => {
     member(),
   );
   const core = stubCore({
+    workspaceKinds: async () => [
+      { kind: WorkspaceKind.KindHostSandbox, ready: true, message: "" },
+      { kind: MICROVM, ready: true, message: "" },
+    ],
     participants: async () => [member()],
     setWorkspaceKind,
     ...over,
@@ -77,7 +84,7 @@ test("shows that the bot follows the PC's default, with what it is", async () =>
   await open();
 
   expect(select().value).toBe("follow");
-  expect(options()[0]).toBe("PC default (This PC, sandboxed)");
+  expect(options()[0]).toBe("PC default (OS sandbox)");
 });
 
 test("marks the kinds this PC cannot run and does not offer them", async () => {
@@ -85,30 +92,30 @@ test("marks the kinds this PC cannot run and does not offer them", async () => {
     workspaceKinds: async () => [
       { kind: WorkspaceKind.KindHostSandbox, ready: true, message: "" },
       {
-        kind: WorkspaceKind.KindContainer,
+        kind: MICROVM,
         ready: false,
-        message: "no container engine answers",
+        message: "no microVM answers",
       },
     ],
   });
 
   expect(options()).toEqual([
-    "PC default (This PC, sandboxed)",
-    "This PC, sandboxed",
-    "Container (this PC can’t run it: no container engine answers)",
+    "PC default (OS sandbox)",
+    "OS sandbox",
+    "microvm (this PC can’t run it: no microVM answers)",
   ]);
   const disabled = screen
     .getAllByRole<HTMLOptionElement>("option")
     .filter((option) => option.disabled)
     .map((option) => option.value);
-  expect(disabled).toEqual(["container"]);
+  expect(disabled).toEqual(["microvm"]);
 });
 
 test("asks first, says the change waits for the task, and changes through the core", async () => {
   const setWorkspaceKind = await open();
 
   await act(async () => {
-    fireEvent.change(select(), { target: { value: "container" } });
+    fireEvent.change(select(), { target: { value: "microvm" } });
   });
 
   expect(setWorkspaceKind).not.toHaveBeenCalled();
@@ -119,16 +126,16 @@ test("asks first, says the change waits for the task, and changes through the co
     fireEvent.click(screen.getByRole("button", { name: "Change workspace" }));
   });
 
-  expect(setWorkspaceKind).toHaveBeenCalledWith("reviewer", "container");
+  expect(setWorkspaceKind).toHaveBeenCalledWith("reviewer", "microvm");
   expect(changed).toHaveBeenCalled();
-  expect(select().value).toBe("container");
+  expect(select().value).toBe("microvm");
 });
 
 test("follows the default again by an empty kind", async () => {
   const setWorkspaceKind = await open({
-    participants: async () => [member(WorkspaceKind.KindContainer)],
+    participants: async () => [member(MICROVM)],
   });
-  expect(select().value).toBe("container");
+  expect(select().value).toBe("microvm");
 
   await act(async () => {
     fireEvent.change(select(), { target: { value: "follow" } });
@@ -148,7 +155,7 @@ test("keeps the dialog and says why where the core refuses", async () => {
   });
 
   await act(async () => {
-    fireEvent.change(select(), { target: { value: "container" } });
+    fireEvent.change(select(), { target: { value: "microvm" } });
   });
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Change workspace" }));
@@ -162,6 +169,12 @@ test("keeps the dialog and says why where the core refuses", async () => {
 
 test("shows nothing for a bot the hub does not hold", async () => {
   await open({ participants: async () => [] });
+
+  expect(screen.queryByRole("combobox")).toBeNull();
+});
+
+test("shows no choice while one kind is all there is", async () => {
+  await open({ workspaceKinds: stubCore({}).workspaceKinds });
 
   expect(screen.queryByRole("combobox")).toBeNull();
 });

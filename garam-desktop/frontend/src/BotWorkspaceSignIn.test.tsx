@@ -23,6 +23,9 @@ import {
 import { stubCore } from "./stubCore";
 import { WorkspaceKind } from "./workspaceKind";
 
+// Stands for the second kind of workspace a microVM brings back (#3007).
+const MICROVM = "microvm" as WorkspaceKind;
+
 stubLocalStorage();
 
 afterEach(() => {
@@ -200,7 +203,7 @@ test("follows a bot made in a container with its sign-in before the card ends", 
   const made = { id: "scout", name: "Scout", workspaceKind: "" } as Participant;
   const created = vi.fn();
   const core = stubCore({
-    workspaceDefault: async () => WorkspaceKind.KindContainer,
+    workspaceDefault: async () => MICROVM,
     createBot: vi.fn(async () => made),
     startBotLogin: async () => read(sessionOf({})),
     openLink: vi.fn(),

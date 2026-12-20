@@ -568,7 +568,7 @@ func TestOpen_HasTheBotsThatNamedMvmdFollowTheDefaultAndTheDefaultBeTheHostSandb
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, workspace_kind) VALUES
 		('owner', 'person', 'Ada', '', ''), ('mira', 'bot', 'mira', 'Writer', 'mvmd'),
-		('kai', 'bot', 'kai', 'Coder', 'container')`)
+		('kai', 'bot', 'kai', 'Coder', 'host-sandbox')`)
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO registered_bots (id, organization, slug, name, soul, soul_version, state, created_at, workspace_kind)
 		VALUES ('r1', 'acme', 'painter', 'Painter', 'Paint.', 1, 'requested', 0, 'mvmd')`)
@@ -591,11 +591,61 @@ func TestOpen_HasTheBotsThatNamedMvmdFollowTheDefaultAndTheDefaultBeTheHostSandb
 		kinds[id] = kind
 	}
 	require.NoError(t, rows.Err())
-	assert.Equal(t, map[string]string{"owner": "", "mira": "", "kai": "container"}, kinds,
+	assert.Equal(t, map[string]string{"owner": "", "mira": "", "kai": "host-sandbox"}, kinds,
 		"a bot that named mvmd follows the default, and another kind stays")
 	var registered, fallback string
 	require.NoError(t, db.QueryRow("SELECT workspace_kind FROM registered_bots WHERE id = 'r1'").Scan(&registered))
 	assert.Empty(t, registered, "a registered bot that named mvmd follows the default")
+	require.NoError(t, db.QueryRow("SELECT kind FROM workspace_default").Scan(&fallback))
+	assert.Equal(t, "host-sandbox", fallback)
+}
+
+func TestOpen_HasTheBotsThatNamedAContainerFollowTheDefaultAndTheDefaultBeTheHostSandbox(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0058_no_container_workspace_kind.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, workspace_kind) VALUES
+		('owner', 'person', 'Ada', '', ''), ('mira', 'bot', 'mira', 'Writer', 'container'),
+		('kai', 'bot', 'kai', 'Coder', 'host-sandbox')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO registered_bots (id, organization, slug, name, soul, soul_version, state, created_at, workspace_kind)
+		VALUES ('r1', 'acme', 'painter', 'Painter', 'Paint.', 1, 'requested', 0, 'container')`)
+	require.NoError(t, err)
+	_, err = db.Exec("UPDATE workspace_default SET kind = 'container'")
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	kinds := map[string]string{}
+	rows, err := db.Query("SELECT id, workspace_kind FROM participants")
+	require.NoError(t, err)
+	defer func() { require.NoError(t, rows.Close()) }()
+	for rows.Next() {
+		var id, kind string
+		require.NoError(t, rows.Scan(&id, &kind))
+		kinds[id] = kind
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, map[string]string{"owner": "", "mira": "", "kai": "host-sandbox"}, kinds,
+		"a bot that named a container follows the default, and another kind stays")
+	var registered, fallback string
+	require.NoError(t, db.QueryRow("SELECT workspace_kind FROM registered_bots WHERE id = 'r1'").Scan(&registered))
+	assert.Empty(t, registered, "a registered bot that named a container follows the default")
 	require.NoError(t, db.QueryRow("SELECT kind FROM workspace_default").Scan(&fallback))
 	assert.Equal(t, "host-sandbox", fallback)
 }

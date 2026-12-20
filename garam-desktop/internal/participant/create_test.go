@@ -58,6 +58,13 @@ func (b *bots) wait() {
 
 }
 
+// kindMicroVM stands for the second kind of workspace the app will hold
+// when a microVM comes back as a provider (#3007): with the host
+// sandbox alone, no test could move a bot or the default between kinds.
+const kindMicroVM participant.WorkspaceKind = "microvm"
+
+func init() { participant.WorkspaceKinds = append(participant.WorkspaceKinds, kindMicroVM) }
+
 // kindSet is one SetKind.
 type kindSet struct {
 	name string

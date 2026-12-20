@@ -33,10 +33,10 @@ func TestRegisteredBotService_AnOfferWithAKindIsToldTheIsolationOfThatKind(t *te
 	inner := &offered{}
 	s := newOfferService(inner)
 
-	_, err := s.Request(t.Context(), "acme", Offer{Name: "Painter", SOUL: "Paint.", WorkspaceKind: string(participant.KindContainer)})
+	_, err := s.Request(t.Context(), "acme", Offer{Name: "Painter", SOUL: "Paint.", WorkspaceKind: string(participant.KindHostSandbox)})
 	require.NoError(t, err)
-	assert.Equal(t, "isolation of container", inner.got.Isolation)
-	assert.Equal(t, string(participant.KindContainer), inner.got.WorkspaceKind)
+	assert.Equal(t, "isolation of host-sandbox", inner.got.Isolation)
+	assert.Equal(t, string(participant.KindHostSandbox), inner.got.WorkspaceKind)
 }
 
 func TestRegisteredBotService_AnOfferWithNoKindFollowsThePCsDefault(t *testing.T) {

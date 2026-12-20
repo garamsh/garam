@@ -4,7 +4,12 @@ import { AskDialog } from "./AskDialog";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Bot, Core } from "./place";
-import { KIND_WORDS, type KindStatus, WorkspaceKind } from "./workspaceKind";
+import {
+  type KindStatus,
+  WorkspaceKind,
+  kindName,
+  offeredKinds,
+} from "./workspaceKind";
 
 // What the choice that follows the PC's default says.
 const FOLLOW = "follow";
@@ -77,6 +82,10 @@ export function WorkspaceKindSetting({
     }
   };
 
+  const offered = offeredKinds(kinds);
+  // Where one kind is all there is, the bot works there and there is
+  // nothing to choose.
+  if (offered.length < 2) return null;
   if (!held || own === undefined) {
     return unread ? (
       <p role="alert" className="text-xs text-danger">
@@ -89,8 +98,8 @@ export function WorkspaceKindSetting({
     kinds.find((one) => one.kind === kind);
   const words = (choice: string) =>
     choice === FOLLOW
-      ? t("workspace.pcDefault", { kind: t(KIND_WORDS[fallback]) })
-      : t(KIND_WORDS[choice]);
+      ? t("workspace.pcDefault", { kind: kindName(t, fallback) })
+      : kindName(t, choice);
   return (
     <>
       <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
@@ -114,26 +123,24 @@ export function WorkspaceKindSetting({
             className="h-8 rounded-md border bg-background px-2 text-sm"
           >
             <option value={FOLLOW}>{words(FOLLOW)}</option>
-            {Object.values(WorkspaceKind)
-              .filter((kind) => kind !== WorkspaceKind.$zero)
-              .map((kind) => {
-                const status = statusOf(kind);
-                const lacks = status && !status.ready;
-                return (
-                  <option key={kind} value={kind} disabled={lacks}>
-                    {lacks
-                      ? status.message
-                        ? t("workspace.cannotRunWhy", {
-                            kind: t(KIND_WORDS[kind]),
-                            reason: status.message,
-                          })
-                        : t("workspace.cannotRun", {
-                            kind: t(KIND_WORDS[kind]),
-                          })
-                      : t(KIND_WORDS[kind])}
-                  </option>
-                );
-              })}
+            {offered.map((kind) => {
+              const status = statusOf(kind);
+              const lacks = status && !status.ready;
+              return (
+                <option key={kind} value={kind} disabled={lacks}>
+                  {lacks
+                    ? status.message
+                      ? t("workspace.cannotRunWhy", {
+                          kind: kindName(t, kind),
+                          reason: status.message,
+                        })
+                      : t("workspace.cannotRun", {
+                          kind: kindName(t, kind),
+                        })
+                    : kindName(t, kind)}
+                </option>
+              );
+            })}
           </select>
         </div>
       </div>

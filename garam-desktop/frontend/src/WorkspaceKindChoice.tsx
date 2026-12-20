@@ -2,7 +2,12 @@ import { useEffect, useId, useState } from "react";
 
 import { useT } from "./i18n";
 import type { Core } from "./place";
-import { KIND_WORDS, type KindStatus, WorkspaceKind } from "./workspaceKind";
+import {
+  type KindStatus,
+  WorkspaceKind,
+  kindName,
+  offeredKinds,
+} from "./workspaceKind";
 
 // Where a bot a registration makes will work, chosen among the kinds
 // this PC can run (ADR-0253). An empty choice follows the PC's default.
@@ -30,6 +35,10 @@ export function WorkspaceKindChoice({
     core.workspaceKinds().then(setKinds, () => setKinds([]));
   }, [core]);
 
+  const offered = offeredKinds(kinds);
+  // Where one kind is all there is, the bot works there and there is
+  // nothing to choose.
+  if (offered.length < 2) return null;
   return (
     <div className="flex flex-col gap-1 text-sm">
       <label htmlFor={id}>{t("orgBots.workspace")}</label>
@@ -41,21 +50,19 @@ export function WorkspaceKindChoice({
         className="h-9 rounded-md border bg-background px-2 text-sm"
       >
         <option value="">
-          {t("workspace.pcDefault", { kind: t(KIND_WORDS[fallback]) })}
+          {t("workspace.pcDefault", { kind: kindName(t, fallback) })}
         </option>
-        {Object.values(WorkspaceKind)
-          .filter((kind) => kind !== WorkspaceKind.$zero)
-          .map((kind) => {
-            const status = kinds.find((one) => one.kind === kind);
-            const lacks = status && !status.ready;
-            return (
-              <option key={kind} value={kind} disabled={lacks}>
-                {lacks
-                  ? t("workspace.cannotRun", { kind: t(KIND_WORDS[kind]) })
-                  : t(KIND_WORDS[kind])}
-              </option>
-            );
-          })}
+        {offered.map((kind) => {
+          const status = kinds.find((one) => one.kind === kind);
+          const lacks = status && !status.ready;
+          return (
+            <option key={kind} value={kind} disabled={lacks}>
+              {lacks
+                ? t("workspace.cannotRun", { kind: kindName(t, kind) })
+                : kindName(t, kind)}
+            </option>
+          );
+        })}
       </select>
       <span id={hint} className="text-xs text-muted-foreground">
         {t("orgBots.workspaceHint")}

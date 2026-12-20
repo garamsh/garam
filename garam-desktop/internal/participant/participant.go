@@ -65,12 +65,10 @@ type WorkspaceKind string
 const (
 	// KindHostSandbox is the host in an OS sandbox: the default.
 	KindHostSandbox WorkspaceKind = "host-sandbox"
-	// KindContainer is a container of Docker or Podman.
-	KindContainer WorkspaceKind = "container"
 )
 
 // WorkspaceKinds are the kinds, the default first.
-var WorkspaceKinds = []WorkspaceKind{KindHostSandbox, KindContainer}
+var WorkspaceKinds = []WorkspaceKind{KindHostSandbox}
 
 // KindStatus says whether this PC can run a kind of workspace.
 type KindStatus struct {

@@ -7,9 +7,10 @@
 # a port when it has one, optionally followed by a path every image and
 # chart is published under. OCI_REGISTRY_USERNAME, a repository
 # variable, and OCI_REGISTRY_PASSWORD, a secret, are what the login
-# uses; only their presence is checked here, and neither is printed. No address or
-# account is written anywhere else in this repository, so moving to
-# another registry changes these three values and nothing else.
+# uses; only their presence is checked here, and neither is printed.
+# No address or account is written anywhere else in this repository,
+# so moving to another registry changes these three values and nothing
+# else.
 #
 # Appended to $GITHUB_OUTPUT, when set: `registry` (OCI_REGISTRY
 # without a trailing slash) and `host` (its first path segment, which

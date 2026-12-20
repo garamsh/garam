@@ -49,9 +49,9 @@ fi
 # The profile that lets bubblewrap make a user namespace where AppArmor
 # refuses it (the .deb carries it). A load that fails leaves the profile
 # in place for the next boot and the install done.
-if [ -e /etc/apparmor.d/garam-bwrap ] && [ -d /sys/kernel/security/apparmor ] &&
+if [ -e /etc/apparmor.d/bwrap ] && [ -d /sys/kernel/security/apparmor ] &&
 	command -v apparmor_parser >/dev/null 2>&1; then
-	apparmor_parser -r -W /etc/apparmor.d/garam-bwrap || true
+	apparmor_parser -r -W /etc/apparmor.d/bwrap || true
 fi
 
 if [ -d /run/systemd/system ]; then

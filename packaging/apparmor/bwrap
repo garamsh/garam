@@ -1,0 +1,19 @@
+# Lets bubblewrap make a user namespace, and keep the capabilities in it, on a
+# computer whose AppArmor refuses a program it does not know one (Ubuntu 23.10
+# and later, kernel.apparmor_restrict_unprivileged_userns=1). The daemon makes
+# one for each Bot's workspace through /usr/bin/bwrap (garam-bot ADR 0220) and
+# brings the loopback up in it. The profile is named bwrap on purpose: Ubuntu
+# 26.04 ships a profile of that name, in bwrap-userns-restrict, whose
+# child profile denies every capability, and a second profile for the same
+# program is not chosen over it (ADR-0361). It confines nothing: what a Bot's
+# workspace may touch is the host sandbox's own (garam-bot ADR 0220). The package's
+# postinstall loads it with apparmor_parser; a person adds to it in
+# /etc/apparmor.d/local/bwrap.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+
+  include if exists <local/bwrap>
+}

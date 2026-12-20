@@ -92,8 +92,8 @@ contents:
   # host sandbox makes for each workspace; this profile allows it. Only
   # the .deb carries it: AppArmor is a Debian-family default, and the
   # profile's postinstall load is a no-op where it is not running.
-  - src: packaging/apparmor/garam-bwrap
-    dst: /etc/apparmor.d/garam-bwrap
+  - src: packaging/apparmor/bwrap
+    dst: /etc/apparmor.d/bwrap
     type: config|noreplace
     packager: deb
     file_info:

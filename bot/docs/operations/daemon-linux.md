@@ -66,7 +66,7 @@ It needs three things of the computer, and needs no flag:
    bwrap --unshare-all --die-with-parent --ro-bind / / true && echo works
    ```
 
-   The `garam` `.deb` installs such a profile, `/etc/apparmor.d/garam-bwrap`, and loads it, so on an Ubuntu with it the second line works. The separate `garam-bot-daemon` package and the other formats install none. Where the second line fails with `setting up uid map: Permission denied`, give bubblewrap a profile that allows them, and check again:
+   The `garam` `.deb` installs such a profile, `/etc/apparmor.d/bwrap`, and loads it, so on an Ubuntu with it the second line works. The separate `garam-bot-daemon` package and the other formats install none. Where the second line fails with `setting up uid map: Permission denied`, give bubblewrap a profile that allows them, and check again:
 
    ```sh
    sudo tee /etc/apparmor.d/bwrap <<'PROFILE'

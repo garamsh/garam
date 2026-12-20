@@ -1,5 +1,5 @@
 import { Button } from "@garam/design/ui/button";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useFormat, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
@@ -27,6 +27,7 @@ export function OrgPeople({
   admin,
   manage,
   changed,
+  opened,
 }: {
   core: Core;
   org: Joined;
@@ -37,6 +38,8 @@ export function OrgPeople({
   manage: () => void;
   // Called once the person has left.
   changed: () => void;
+  // A member to show, as the search found them: a new object each time.
+  opened?: { id: string };
 }) {
   const t = useT();
   const { date } = useFormat();
@@ -51,6 +54,9 @@ export function OrgPeople({
     ),
   );
   const [selected, setSelected] = useState<string>();
+  useEffect(() => {
+    if (opened) setSelected(opened.id);
+  }, [opened]);
   const [filter, setFilter] = useState<"all" | "people" | "bots">("all");
   // The bots of this organization that work on this PC; the bots of
   // other people are not listed by any route the app can read.
@@ -74,7 +80,7 @@ export function OrgPeople({
             type="button"
             onClick={() => setSelected(undefined)}
             aria-current={!chosen && !chosenBot ? true : undefined}
-            className={`rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-muted/50 ${chosen || chosenBot ? "" : "bg-muted"}`}
+            className={`min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${chosen || chosenBot ? "" : "bg-sidebar-accent font-medium"}`}
           >
             {t("orgPeople.mine")}
           </button>
@@ -103,7 +109,7 @@ export function OrgPeople({
                   type="button"
                   onClick={() => setSelected(m.id)}
                   aria-current={m.id === chosen?.id || undefined}
-                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${m.id === chosen?.id ? "bg-muted" : ""}`}
+                  className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${m.id === chosen?.id ? "bg-sidebar-accent font-medium" : ""}`}
                 >
                   <span className="min-w-0 flex-1 truncate text-sm">
                     {m.name || m.id}
@@ -123,7 +129,7 @@ export function OrgPeople({
                   type="button"
                   onClick={() => setSelected(r.id)}
                   aria-current={r.id === chosenBot?.id || undefined}
-                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${r.id === chosenBot?.id ? "bg-muted" : ""}`}
+                  className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${r.id === chosenBot?.id ? "bg-sidebar-accent font-medium" : ""}`}
                 >
                   <span className="min-w-0 flex-1 truncate text-sm">
                     {r.name}

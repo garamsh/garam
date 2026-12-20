@@ -327,7 +327,7 @@ test("opens joining an organization, in Advanced, from the list of organizations
   render(<App core={stubCore({ ...organizationsOf([acme], "o1") })} />);
   await screen.findByRole("button", { name: "Account" });
   await vi.waitFor(() =>
-    expect(screen.getByRole("button", { name: "Acme" })).toBeDefined(),
+    expect(screen.getByRole("button", { name: "Acme home" })).toBeDefined(),
   );
 
   fireEvent.click(

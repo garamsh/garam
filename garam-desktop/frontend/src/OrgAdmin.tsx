@@ -19,7 +19,7 @@ import { RegistrationState } from "./registeredBots";
 import { Permissions } from "./Permissions";
 import { useRead } from "./useRead";
 
-const SECTIONS = {
+export const SECTIONS = {
   overview: "admin.overview",
   members: "settings.members",
   groups: "settings.groups",
@@ -80,7 +80,7 @@ export function OrgAdmin({
               type="button"
               onClick={() => show(one)}
               aria-current={one === section || undefined}
-              className={`rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-muted/50 ${one === section ? "bg-muted" : ""}`}
+              className={`min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${one === section ? "bg-sidebar-accent font-medium" : ""}`}
             >
               {t(SECTIONS[one])}
             </button>

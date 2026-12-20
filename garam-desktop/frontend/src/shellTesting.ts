@@ -1,14 +1,23 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 
-// Opens a menu of the space shown, from the column's menu: the column
-// goes back to it first where it shows a list.
+// The column's menu of the space shown.
+export const spaceMenu = () =>
+  screen.getByRole("navigation", { name: / menu$/ });
+
+// Opens a menu of the space shown from its row in the column; a row
+// already shown is left as it is, since a click on it folds its list.
 export function toMenu(name: string) {
-  const back = screen.queryByRole("button", { name: /^Back to the .* menu$/ });
-  if (back) fireEvent.click(back);
-  // Admin sits under the list, at the bottom of the column.
-  const list = within(screen.getByRole("list", { name: / menu$/ }));
-  fireEvent.click(
-    list.queryByRole("button", { name }) ??
-      screen.getByRole("button", { name }),
-  );
+  const row = within(spaceMenu())
+    .getAllByRole("button", { name })
+    .find((one) => one.hasAttribute("data-row"));
+  if (!row) throw new Error(`no row ${name} in the menu`);
+  if (row.getAttribute("aria-current") !== "page") fireEvent.click(row);
+}
+
+// Switches to a space from the column's top.
+export function toSpace(name: string) {
+  fireEvent.keyDown(screen.getByRole("button", { name: "Switch space" }), {
+    key: "Enter",
+  });
+  fireEvent.click(screen.getByRole("menuitem", { name }));
 }

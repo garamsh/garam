@@ -13,8 +13,10 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "./App";
 import { LanguageProvider } from "./i18n";
 import { Kind, type Participant } from "./hub";
-import { toMenu } from "./shellTesting";
+import { spaceMenu, toMenu, toSpace } from "./shellTesting";
 import { stubCore } from "./stubCore";
+import { coworkNode, fakeCowork } from "./stubCowork";
+import { NodeType } from "./cowork";
 import { organizationsOf } from "./stubOrganization";
 
 stubLocalStorage();
@@ -44,73 +46,79 @@ async function show(core = stubCore()) {
   await act(async () => {});
 }
 
-const rail = () => screen.getByRole("navigation", { name: "Main" });
 const click = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
-const items = (name: string) =>
-  within(screen.getByRole("list", { name }))
+// The rows of the menu of the space shown, by name.
+const rows = () =>
+  within(spaceMenu())
     .getAllByRole("button")
-    .map((button) => button.textContent);
+    .filter((one) => one.hasAttribute("data-row"))
+    .map((one) => one.textContent);
+const row = (name: string) =>
+  within(spaceMenu())
+    .getAllByRole("button", { name })
+    .find((one) => one.hasAttribute("data-row"))!;
 const tabs = () =>
   within(screen.getByRole("tablist", { name: "Open screens" }))
     .getAllByRole("tab")
     .map((tab) => [tab.textContent, tab.getAttribute("aria-selected")]);
 
-test("lists the person's space and each organization on the rail, the one shown marked", async () => {
+test("lists the person's space and each organization at the column's top, the one shown checked", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
-  expect(
-    within(screen.getByRole("list", { name: "Spaces" }))
-      .getAllByRole("button")
-      .map((button) => button.getAttribute("aria-label")),
-  ).toEqual(["You", "Acme", "Globex"]);
-  await vi.waitFor(() =>
-    expect(
-      within(rail())
-        .getByRole("button", { name: "Acme" })
-        .getAttribute("aria-current"),
-    ).toBe("true"),
-  );
-  expect(
-    within(rail()).getByRole("button", { name: "You" }).ariaCurrent,
-  ).toBeNull();
-});
-
-test("switches the space from the rail and shows its menu", async () => {
-  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
-
-  click("Globex");
-
-  expect(
-    await screen.findByRole("list", { name: "Globex menu" }),
-  ).toBeDefined();
-  expect(items("Globex menu")).toEqual([
-    "Chat",
-    "Cowork",
-    "Products",
-    "Bots",
-    "People",
+  await screen.findByRole("button", { name: "Acme home" });
+  fireEvent.keyDown(screen.getByRole("button", { name: "Switch space" }), {
+    key: "Enter",
+  });
+  const spaces = await screen.findAllByRole("menuitem");
+  expect(spaces.map((one) => one.textContent)).toEqual([
+    "sYou",
+    "AAcme",
+    "GGlobex",
   ]);
-  expect(screen.getByRole("button", { name: "Admin" })).toBeDefined();
-
-  click("You");
-
-  expect(await screen.findByRole("list", { name: "You menu" })).toBeDefined();
-  expect(items("You menu")).toEqual(["Chat", "Inbox", "Cowork", "Bots"]);
+  expect(spaces[1].querySelector("svg")).not.toBeNull();
+  expect(spaces[2].querySelector("svg")).toBeNull();
+  // The rail is gone: one column holds the spaces and the menu.
+  expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
 });
 
+test("switches the space from the column's top and shows its menu, the desktop's four on top", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+
+  toSpace("Globex");
+
+  expect(
+    await screen.findByRole("navigation", { name: "Globex menu" }),
+  ).toBeDefined();
+  expect(rows()).toEqual([
+    "Chat",
+    "Inbox",
+    "Cowork",
+    "Bots",
+    "Products",
+    "People",
+    "Admin",
+  ]);
+
+  toSpace("You");
+
+  expect(
+    await screen.findByRole("navigation", { name: "You menu" }),
+  ).toBeDefined();
+  expect(rows()).toEqual(["Chat", "Inbox", "Cowork", "Bots"]);
+  expect(screen.queryByRole("button", { name: "You home" })).toBeNull();
+});
 test("lists People and no Admin to a member, and People shows their membership", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
 
-  click("Back to the Acme menu");
-  expect(items("Acme menu")).toEqual([
+  expect(rows()).toEqual([
     "Chat",
+    "Inbox",
     "Cowork",
-    "Products",
     "Bots",
+    "Products",
     "People",
   ]);
-  expect(screen.queryByRole("button", { name: "Admin" })).toBeNull();
 
   toMenu("People");
   expect(
@@ -126,8 +134,9 @@ test("lists no Admin while the role is unread, or when it could not be read", as
       organizationRole: () => new Promise<string>(() => {}),
     }),
   );
-  click("Back to the Acme menu");
-  expect(screen.queryByRole("button", { name: "Admin" })).toBeNull();
+  expect(
+    within(spaceMenu()).queryByRole("button", { name: "Admin" }),
+  ).toBeNull();
   cleanup();
 
   await show(
@@ -138,51 +147,95 @@ test("lists no Admin while the role is unread, or when it could not be read", as
       },
     }),
   );
-  click("Back to the Acme menu");
-  expect(screen.queryByRole("button", { name: "Admin" })).toBeNull();
+  expect(
+    within(spaceMenu()).queryByRole("button", { name: "Admin" }),
+  ).toBeNull();
 });
 
-test("drills down into a menu's list and back to the menu", async () => {
+test("folds a menu's list out under its row and back, the place marked either way", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
-  // The first screen is opened, with its name above its list.
-  expect(screen.getByRole("heading", { level: 2, name: "Bots" })).toBeDefined();
-  expect(screen.queryByRole("list", { name: "Acme menu" })).toBeNull();
+  // The first screen is opened, its list folded out under its row.
+  const bots = row("Bots");
+  expect(bots.getAttribute("aria-current")).toBe("page");
+  expect(bots.getAttribute("aria-expanded")).toBe("true");
+  // Nothing turns the column into another view to go back from.
+  expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();
 
-  click("Back to the Acme menu");
-  expect(
-    within(screen.getByRole("list", { name: "Acme menu" })).getByRole(
-      "button",
-      { name: "Bots" },
-    ).ariaCurrent,
-  ).toBe("page");
+  fireEvent.click(bots);
+  expect(bots.getAttribute("aria-expanded")).toBe("false");
+  // Folded, the row still says it is where the person is.
+  expect(bots.getAttribute("aria-current")).toBe("page");
+  expect(bots.className).toContain("bg-sidebar-accent/60");
 
   toMenu("Cowork");
+  expect(row("Cowork").getAttribute("aria-expanded")).toBe("true");
+  expect(row("Bots").getAttribute("aria-current")).toBeNull();
+  // Cowork's tree is the fold under its row, in the menu.
   expect(
-    screen.getByRole("heading", { level: 2, name: "Cowork" }),
+    await within(spaceMenu()).findByRole("navigation", { name: "Acme" }),
   ).toBeDefined();
-  expect(screen.queryByRole("list", { name: "Acme menu" })).toBeNull();
 });
 
-test("opens a space on its first menu: Chat for the person, Cowork for an organization", async () => {
+test("gives a menu with no list no fold, and keeps its list on its screen", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
-  click("Globex");
-  await screen.findByRole("list", { name: "Globex menu" });
-  expect(tabs().at(-1)).toEqual(["GGlobex · Cowork", "true"]);
+  toMenu("Inbox");
 
-  click("You");
-  await screen.findByRole("list", { name: "You menu" });
+  const inbox = row("Inbox");
+  expect(inbox.getAttribute("aria-current")).toBe("page");
+  expect(inbox.hasAttribute("aria-expanded")).toBe(false);
+  expect(inbox.querySelector("svg.lucide-chevron-right")).toBeNull();
+  expect(
+    within(screen.getByRole("main")).getByRole("tablist", { name: "Inbox" }),
+  ).toBeDefined();
+  expect(within(spaceMenu()).queryByRole("tablist")).toBeNull();
+});
+
+test("walks the menu by the keys: Up and Down, Right to fold out, Left to fold", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+
+  const bots = row("Bots");
+  bots.focus();
+  fireEvent.keyDown(bots, { key: "ArrowLeft" });
+  expect(bots.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.keyDown(bots, { key: "ArrowRight" });
+  expect(bots.getAttribute("aria-expanded")).toBe("true");
+
+  fireEvent.keyDown(bots, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(row("Products"));
+  fireEvent.keyDown(row("Products"), { key: "ArrowUp" });
+  fireEvent.keyDown(row("Bots"), { key: "ArrowUp" });
+  expect(document.activeElement).toBe(row("Cowork"));
+  fireEvent.keyDown(row("Cowork"), { key: "ArrowRight" });
+  expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
+});
+test("opens a space on its first screen: Chat for the person, the home for an organization", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+
+  toSpace("Globex");
+  await screen.findByRole("navigation", { name: "Globex menu" });
+  expect(tabs().at(-1)).toEqual(["GGlobex", "true"]);
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Globex" }),
+  ).toBeDefined();
+  expect(
+    screen
+      .getByRole("button", { name: "Globex home" })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+
+  toSpace("You");
+  await screen.findByRole("navigation", { name: "You menu" });
   expect(tabs().at(-1)?.[1]).toBe("true");
   expect(tabs().at(-1)?.[0]).toMatch(/^.Chat$/);
 });
-
 test("Cowork's column opens no Documents: its documents are pages there", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
   toMenu("Cowork");
 
-  await screen.findByRole("heading", { level: 2, name: "Cowork" });
+  await within(spaceMenu()).findByRole("navigation", { name: "Acme" });
   expect(screen.queryByRole("button", { name: "Documents" })).toBeNull();
 });
 
@@ -218,7 +271,7 @@ test("opens Products, People and Admin on their screens", async () => {
   ).toBeDefined();
 });
 
-test("opens the Store from the rail in an organization's space", async () => {
+test("opens the Store from the column's foot in an organization's space", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "") }));
 
   click("Store");
@@ -228,14 +281,13 @@ test("opens the Store from the rail in an organization's space", async () => {
   ).toBeDefined();
   await vi.waitFor(() =>
     expect(
-      within(rail())
+      screen
         .getByRole("button", { name: "Store" })
         .getAttribute("aria-current"),
     ).toBe("true"),
   );
 });
-
-test("keeps the Store on the rail with no organization", async () => {
+test("keeps the Store at the foot with no organization", async () => {
   await show();
 
   click("Store");
@@ -251,9 +303,6 @@ test("opens Settings from the gear, with the person's and this PC's screens", as
   click("Settings");
 
   expect(
-    await screen.findByRole("heading", { level: 2, name: "Settings" }),
-  ).toBeDefined();
-  expect(
     await screen.findByRole("heading", { level: 1, name: "Profile" }),
   ).toBeDefined();
   // The organization's screens are the space's People and Admin.
@@ -262,7 +311,7 @@ test("opens Settings from the gear, with the person's and this PC's screens", as
   ).toBeNull();
 });
 
-test("offers joining an organization from the + of the rail", async () => {
+test("offers joining an organization from the + at the top", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "") }));
 
   click("Join or create an organization");
@@ -310,9 +359,9 @@ test("keeps each screen opened in a tab, and closes it", async () => {
 
   click("Close Acme · Bots");
   expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
-  expect(
-    await screen.findByRole("heading", { level: 2, name: "Cowork" }),
-  ).toBeDefined();
+  await vi.waitFor(() =>
+    expect(row("Cowork").getAttribute("aria-current")).toBe("page"),
+  );
 });
 
 test("Ctrl+T shows the screens a tab can open, and Ctrl+W closes the tab shown but not the last", async () => {
@@ -343,28 +392,110 @@ test("Ctrl+T shows the screens a tab can open, and Ctrl+W closes the tab shown b
   expect(tabs()).toEqual([["AAcme · Bots", "true"]]);
 });
 
-test("Ctrl+K lists the commands with the keys of the tabs, and runs one", async () => {
-  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+// A space whose Cowork holds a page and whose members are named.
+const searched = () =>
+  stubCore({
+    ...organizationsOf(orgs, "o1"),
+    coworkSpace: () =>
+      fakeCowork([
+        coworkNode("Roadmap", NodeType.NodePage),
+        coworkNode("Plans", NodeType.NodeDrawer),
+      ]),
+    members: async () =>
+      [{ id: "u2", name: "Rowan Kim", role: "member", you: false }] as never,
+  });
+const palette = () => screen.getByRole("dialog", { name: /Find a page/ });
+const typeIn = (text: string) =>
+  fireEvent.change(within(palette()).getByRole("combobox"), {
+    target: { value: text },
+  });
+const options = () =>
+  within(palette())
+    .queryAllByRole("option")
+    .map((one) => [one.textContent, one.getAttribute("aria-selected")]);
+
+test("Ctrl+K lists the ways to go and the commands with their keys before a word is typed", async () => {
+  await show(searched());
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-  const palette = await screen.findByRole("dialog", { name: "Commands" });
-  const list = within(within(palette).getByRole("list", { name: "Commands" }));
-  expect(list.getByRole("button", { name: /New tab/ }).textContent).toContain(
-    "Ctrl+T",
-  );
-  expect(list.getByRole("button", { name: /Close tab/ }).textContent).toContain(
-    "Ctrl+W",
-  );
+  await screen.findByRole("dialog", { name: /Find a page/ });
+  expect(options()).toEqual([
+    ["Chat", "true"],
+    ["Inbox", "false"],
+    ["Cowork", "false"],
+    ["Bots", "false"],
+    ["Products", "false"],
+    ["People", "false"],
+    ["Admin", "false"],
+    ["New tabCtrl+T", "false"],
+    ["Close tabCtrl+W", "false"],
+  ]);
 
-  expect(
-    list.getByRole("button", { name: /List the commands/ }).textContent,
-  ).toContain("Ctrl+K");
-
-  fireEvent.click(list.getByRole("button", { name: "Open Cowork" }));
-  expect(screen.queryByRole("dialog", { name: "Commands" })).toBeNull();
+  fireEvent.click(within(palette()).getByRole("option", { name: "Cowork" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
 });
 
+test("Ctrl+K finds pages, people and settings by name and opens one by the keys alone", async () => {
+  await show(searched());
+
+  fireEvent.click(screen.getByRole("button", { name: /^Search/ }));
+  await screen.findByRole("dialog", { name: /Find a page/ });
+  await vi.waitFor(() => {
+    typeIn("ro");
+    expect(options()).toEqual([
+      ["RoadmapCowork", "true"],
+      ["Rowan KimPeople", "false"],
+      ["ProfileSettings", "false"],
+      ["Groups and leadsAdmin", "false"],
+      ["Products", "false"],
+    ]);
+  });
+  // A drawer is no page, so it is not found as one.
+  typeIn("plans");
+  expect(options()).toEqual([]);
+  expect(within(palette()).getByText("Nothing found")).toBeDefined();
+
+  typeIn("ro");
+  const box = within(palette()).getByRole("combobox");
+  fireEvent.keyDown(box, { key: "ArrowDown" });
+  expect(options()[1]).toEqual(["Rowan KimPeople", "true"]);
+  fireEvent.keyDown(box, { key: "ArrowUp" });
+  fireEvent.keyDown(box, { key: "Enter" });
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await vi.waitFor(() =>
+    expect(
+      within(spaceMenu())
+        .getByRole("button", { name: "Roadmap" })
+        .getAttribute("aria-current"),
+    ).toBe("page"),
+  );
+  expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find a page/ });
+  await vi.waitFor(() => {
+    typeIn("rowan");
+    expect(options()).toEqual([["Rowan KimPeople", "true"]]);
+  });
+  fireEvent.keyDown(within(palette()).getByRole("combobox"), {
+    key: "Enter",
+  });
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Rowan Kim" }),
+  ).toBeDefined();
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find a page/ });
+  typeIn("look");
+  fireEvent.keyDown(within(palette()).getByRole("combobox"), {
+    key: "Enter",
+  });
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Look and language" }),
+  ).toBeDefined();
+});
 test("moves between the tabs by the arrows, Home and End, with only the shown one in the tab order", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
   openInNewTab("Cowork");
@@ -413,14 +544,14 @@ test("goes to an organization's chats by its menu, with nothing floating over th
 
   toMenu("Chat");
 
-  expect(
-    await screen.findByRole("heading", { level: 2, name: "Chat" }),
-  ).toBeDefined();
+  await vi.waitFor(() =>
+    expect(row("Chat").getAttribute("aria-current")).toBe("page"),
+  );
   expect(tabs()).toEqual([["AAcme · Chat", "true"]]);
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("words the rail, the menu and the tabs in Korean", async () => {
+test("words the column, the menu and the tabs in Korean", async () => {
   localStorage.setItem("garam-desktop:language", "ko");
   render(
     <LanguageProvider
@@ -432,14 +563,16 @@ test("words the rail, the menu and the tabs in Korean", async () => {
   await screen.findByRole("button", { name: "계정" });
   await act(async () => {});
 
-  expect(screen.getByRole("navigation", { name: "메인" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Acme 홈" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "공간 바꾸기" })).toBeDefined();
+  expect(screen.getByRole("button", { name: /^검색/ })).toBeDefined();
   expect(screen.getByRole("button", { name: "스토어" })).toBeDefined();
   expect(screen.getByRole("button", { name: "설정" })).toBeDefined();
   expect(screen.getByRole("tablist", { name: "열린 화면" })).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Acme 메뉴로 돌아가기" }));
-  expect(items("Acme 메뉴")).toEqual(["채팅", "Cowork", "제품", "봇", "사람"]);
-  expect(screen.getByRole("button", { name: "관리" })).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "나" }));
-  await screen.findByRole("list", { name: "나 메뉴" });
-  expect(items("나 메뉴")).toEqual(["채팅", "받은 편지함", "Cowork", "봇"]);
+  expect(
+    within(screen.getByRole("navigation", { name: "Acme 메뉴" }))
+      .getAllByRole("button")
+      .filter((one) => one.hasAttribute("data-row"))
+      .map((one) => one.textContent),
+  ).toEqual(["채팅", "받은 편지함", "Cowork", "봇", "제품", "사람", "관리"]);
 });

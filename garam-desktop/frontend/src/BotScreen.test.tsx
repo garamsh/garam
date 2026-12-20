@@ -11,6 +11,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
 import { BotScreen } from "./BotScreen";
+import { toMenu } from "./shellTesting";
 import { LanguageProvider } from "./i18n";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
@@ -311,13 +312,8 @@ test("pauses a registered bot from its organization's Bots, and the shell undoes
   const stop = core.stop;
   const start = core.start;
   render(<App core={core} />);
-  const rail = await screen.findByRole("navigation", { name: "Main" });
-  fireEvent.click(await within(rail).findByRole("button", { name: "Acme" }));
-  fireEvent.click(
-    await within(
-      await screen.findByRole("list", { name: "Acme menu" }),
-    ).findByRole("button", { name: "Bots" }),
-  );
+  await screen.findByRole("navigation", { name: "Acme menu" });
+  toMenu("Bots");
 
   expect(await screen.findByRole("tab", { name: "Work" })).toBeDefined();
   await choose("Pause…");

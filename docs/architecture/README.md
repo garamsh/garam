@@ -2670,3 +2670,11 @@ ADRs:
   makes `openat2` fail with `ENOSYS` and so stops the host sandbox, and
   keeps the rest of its hardening; supersedes the `RestrictSUIDSGID`
   item of garam-bot ADR 0100's Built section; accepted (garam#3197)
+- [0362](./adr/0362-the-desktop-shell-is-one-column-holding-the-space-a-search-and-a-tree-menu-whose-shown-menu-folds-its-list-out-and-an-organization-opens-on-its-home.md)
+  — the desktop shell is one column: the space with its switch and +, a
+  search, the space's menu as a tree whose shown menu folds its list
+  out under its row, and the account, the Store and Settings at its
+  foot; the desktop's four menus top every space; an organization opens
+  on its home, which leaves out what is empty; Ctrl+K finds pages, bots,
+  people and settings by name; supersedes decisions 1, 3 and 5 of 0261
+  and 2 and 4 of 0292; accepted (garam#3189)

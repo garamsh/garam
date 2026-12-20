@@ -87,7 +87,7 @@ export function StoreOrders({
                 type="button"
                 onClick={() => open(order.id)}
                 aria-current={order.id === selected || undefined}
-                className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${order.id === selected ? "bg-muted" : ""}`}
+                className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${order.id === selected ? "bg-sidebar-accent font-medium" : ""}`}
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-semibold">

@@ -53,6 +53,7 @@ export function Cowork({
   title,
   subtitle,
   canvasImages,
+  opening,
 }: {
   core: CoworkCore;
   // The organization's id, empty for the person's own space.
@@ -63,6 +64,8 @@ export function Cowork({
   // The images of a canvas node, which the hub keeps for a canvas that
   // was a document of this PC (ADR-0300); absent where none is kept.
   canvasImages?: (id: string) => CanvasImages;
+  // A node to open, as the search found it: a new object each time.
+  opening?: { id: string };
 }) {
   const t = useT();
   const cowork = useMemo(() => core.coworkSpace(space), [core, space]);
@@ -125,6 +128,11 @@ export function Cowork({
       if (n) reveal(n.parent);
     }
   };
+  // The node the search asked for opens once the tree holds it.
+  useEffect(() => {
+    const n = opening && nodes.find((one) => one.id === opening.id);
+    if (n) select(placeOf(n));
+  }, [opening, tree.data]);
   const toggle = (path: string) =>
     setOpen((was) => {
       const next = new Set(was);

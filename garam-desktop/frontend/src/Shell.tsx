@@ -1,26 +1,23 @@
 import { cn } from "@garam/design/lib/utils";
 import { useState } from "react";
 
-import { ListSlot } from "./ListColumn";
+import { ListSlot, SlotTarget } from "./ListColumn";
 import { SCREEN, SHOWN_TAB } from "./TabBar";
 
-// The app's frame: the rail at the far left, the list column beside it
-// (the space's menu, or the list of the menu opened, under its top
-// row), and the tab bar above the screen.
+// The app's frame (menu A): one column at the left, the space and its
+// menu, a list folding out under the menu shown, and the tab bar above
+// the screen.
 export function Shell({
-  rail,
-  menu,
-  header,
+  column,
+  nests,
   tabs,
   wide,
   bleed,
   children,
 }: {
-  rail: React.ReactNode;
-  // The column's first view. Absent while a menu's list shows.
-  menu?: React.ReactNode;
-  // The top row of the list the column shows then.
-  header?: React.ReactNode;
+  column: React.ReactNode;
+  // The screen shown keeps a list, which goes under its menu's row.
+  nests: boolean;
   tabs: React.ReactNode;
   // A screen with a list of its own beside it takes more room.
   wide?: boolean;
@@ -29,27 +26,21 @@ export function Shell({
   bleed?: boolean;
   children: React.ReactNode;
 }) {
-  // The element a screen's list goes into, once the column has it.
+  // The element a screen's list goes into, once the menu has it.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     // The window never scrolls as a whole: what is placed out of the
     // flow is held by the screen that scrolls it, and clipped here.
     <div className="flex h-screen overflow-clip">
-      {rail}
       <div className="flex w-65 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
-        {menu ?? (
-          <>
-            {header}
-            <div ref={setSlot} className="min-h-0 flex-1 overflow-y-auto p-2" />
-          </>
-        )}
+        <SlotTarget.Provider value={setSlot}>{column}</SlotTarget.Provider>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         {tabs}
         <main
           className={cn(
             "relative flex min-h-0 flex-1 flex-col",
-            !bleed && "overflow-y-auto px-4 pt-6 pb-8",
+            !bleed && "overflow-y-auto px-10 pt-8 pb-10",
           )}
         >
           <div
@@ -63,7 +54,7 @@ export function Shell({
                 : cn("mx-auto w-full gap-4", wide ? "max-w-4xl" : "max-w-2xl"),
             )}
           >
-            <ListSlot.Provider value={menu ? null : slot}>
+            <ListSlot.Provider value={nests ? slot : null}>
               {children}
             </ListSlot.Provider>
           </div>

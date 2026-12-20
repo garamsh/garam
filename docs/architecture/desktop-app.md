@@ -54,27 +54,34 @@ pins, and its `check-gen`, part of its `ci`, fails where they are not
 what the generator writes. The page holds no token, socket path or
 daemon address; the one address it reads is garam's own in a browser,
 to open it there. It is a shell
-([ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md), #2460, #2805): a 64-pixel rail, a
-column of 260 pixels, a tab bar above one content column, and a floating
-chat dock.
+([ADR-0362](./adr/0362-the-desktop-shell-is-one-column-holding-the-space-a-search-and-a-tree-menu-whose-shown-menu-folds-its-list-out-and-an-organization-opens-on-its-home.md),
+superseding the rail of
+[ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)):
+one column of 260 pixels, and a tab bar above one content column.
 
-The rail holds the garam mark; a badge for the person's own space (You)
-and one for each organization, the one shown marked; a + that offers
-joining or creating an organization; the Store, only with an organization
-joined; and, at the bottom, the gear for Settings and the account menu.
-A space has a menu the column shows
-([ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)):
-You has Chat, Inbox, Cowork and Bots; an organization has Cowork,
-Products, Bots and People for every member, and an owner or admin also
-sees Admin, apart at the bottom (`menuOf` in `shellMenu.ts`). The rail
-opens You on Chat and an organization on Cowork. Documents is no menu
-and no screen: the hub's documents moved into the personal Cowork
-([ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md));
-an organization's Chat, the bots the person runs
-that it registered, is opened from the dock. Every icon is Lucide's, as
-mockup 14's icon board names it (ADR-0292 decision 5). People
+The column holds, at its top, the space's badge and name, which opens
+an organization's home; a switch listing the person's own space (You)
+and each organization, the one shown checked; and a + that offers
+joining or creating an organization. Under them a search field opens
+the palette Ctrl+K opens; at the foot are the account menu, the Store
+and the gear for Settings. Between them is the space's menu
+([ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md),
+ADR-0362 decision 2): every space starts with the desktop's four, Chat,
+Inbox, Cowork and Bots; an organization adds, under a rule, Products
+and People for every member, and Admin for an owner or admin (`menuOf`
+in `shellMenu.ts`). The person's own space opens on Chat and an
+organization on its home (`OrgHome.tsx`): its name and size, the bots
+members asked to register for an administrator, its bots as cards with
+their state, and the five items of its Cowork changed last; a part with
+nothing in it is left out, and with no bot a New bot button, and Invite
+people for an administrator, stand in the bots' place. Documents is no
+menu and no screen: the hub's documents moved into the personal Cowork
+([ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)).
+Every icon is Lucide's, as mockup 14's icon board names it (ADR-0292
+decision 5). People
 lists who is in the organization with the person's own membership, and
-Admin holds the members' management. What is hidden from a member is a courtesy of the page:
+Admin holds the members' management. What is hidden from a member is
+a courtesy of the page:
 the platform refuses a member the administrator's routes whatever the
 page shows (`TestGroupFlow_RoleEnforcement` and
 `TestUpdateOrgMember_Refusals` in garam-server's
@@ -82,40 +89,41 @@ page shows (`TestGroupFlow_RoleEnforcement` and
 `permission denied`, not as a role,
 `TestRole_AnswersARefusalOfTheMembersAndNeverARole` and
 `TestAdministrationReads_AnswerARefusalAndNeverARecord` in
-`garam-desktop/internal/account`). A menu picked drills down: the column
-shows that screen's list under a top row, as tall as the tab bar, with a
-back arrow to the menu. The screens whose list lives in the column
-(Chat, Cowork, Bots and Inbox, ADR-0264 amending ADR-0261) place it
-there through a slot of the shell; the others keep their list in the
-screen. Each screen opened keeps a tab in the tab bar, named by its
-space and menu, and closing the one shown opens its neighbour. The dock,
-at the bottom right, starts collapsed, lists the bots the Chat screen
-lists, and opens one as a chat room, or as the full Chat screen; it is
-not shown on an organization's Chat, and keeps its room and whether it
-is open for when it is shown again. It takes the focus as it opens,
-gives it back to its button as it is minimized, and Escape minimizes it.
+`garam-desktop/internal/account`). The menu is a tree: the menu shown
+folds its screen's list out under its own row (Chat, Cowork, Bots,
+People and Admin, `NESTS`), placed there through a slot of the shell,
+and a click on that row folds it in or out; Inbox and the Store draw
+their list as a pane of the screen. A row's chevron shows on hover and
+on the row folded out; folded in, the row shown keeps a faint mark.
+Up and Down walk the rows, Right folds out and Left folds in. The
+palette finds the space's pages, the person's bots, an organization's
+people and the settings by name, and lists the menus and the tab
+commands; the keys alone choose and open one. Each screen opened keeps
+a tab in the tab bar, named by its space and menu, and closing the one
+shown opens its neighbour.
 The tabs are a tab list: the arrows, Home and End move between them and
 open the one reached, Delete closes the one focused, and the screen is
 their tab panel. The tabs are kept in the page; none of the shell is
 kept in local storage. The core keeps the organizations this PC joined
 and the current one, and binds them through `OrganizationService`
-([desktop-hub.md](./desktop-hub.md) §Organizations, ADR-0225); the rail
-reads and changes the current one through it. An organization's space is
-the current organization of the core, so choosing a space chooses it.
+([desktop-hub.md](./desktop-hub.md) §Organizations, ADR-0225); the
+column's switch reads and changes the current one through it. An
+organization's space is the current organization of the core, so
+choosing a space chooses it.
 
 The You space's screens
 ([ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md), #2806)
 fill the content column to its edges. In an organization's space Chat lists its registered bots alone
-([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md), #2808). Chat lists, in the column, those
+([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md), #2808). Chat lists, under its row of the menu, those
 the owner has a conversation with, as a row of the name, when the last
 message went and what it said, with a green dot on a bot at work; the +
-of the column's header finds anyone, bot or person, to start a chat
+on its row finds anyone, bot or person, to start a chat
 with. There is one chat for each bot or person (the default thread), and
 the page offers no topics to open, rename or close. A conversation has a
 header with the status and where the bot runs, a button to what the bot
 is doing, and a menu to its chats with other bots; its composer takes
 files, sent with the message through `sendWithFiles`, and a Chat or Mail
-choice. Inbox is a column of a mailbox choice (the owner's own, or one
+choice. Inbox is a pane, beside the message opened, of a mailbox choice (the owner's own, or one
 bot's, read only: opening it marks nothing read and offers no reply),
 the filters All, Needs you and Mail, and the rows of the choices a bot
 asks (Retry, Leave it, Reply in chat; ADR-0281), grant requests,
@@ -123,7 +131,7 @@ held mails and mails; the screen shows the one opened. A held mail is
 allowed once, allowed for good between its two, denied, or left.
 Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md), #2883),
-puts in the column the label of where the space keeps it (this PC, or
+puts under its row of the menu the label of where the space keeps it (this PC, or
 the organization's server), the nodes pinned on this PC, the tree with
 a row's `+` and `⋯` shown on hover, focus or selection, a new node at
 its end, and the bots' memory and the trash at the bottom. The screen
@@ -202,10 +210,11 @@ quotable into the chat) and a Settings tab
 (instructions, memory, model, workspace, connectors, who may reach it,
 restart and delete). Pause or Resume is in the header.
 
-The Store is an icon on the rail that opens the shop window for the
+The Store is an icon at the column's foot that opens the shop window
+for the
 person and not for an organization
 ([ADR-0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md),
-#2810): Browse and Your orders in the list column, and beside it the
+#2810): Browse and Your orders in a pane of the screen, and beside it the
 shop window, a product, or an order with its steps, conversation and
 result. An organization's Products screen is the
 maker's side: a work board, the received orders and the promotion, all
@@ -247,10 +256,11 @@ the core stops the Bot at once, waits the 5 seconds in which the daemon
 takes a stopped Bot from its host, and starts it. If the app ends in
 that wait, the Bot stays stopped.
 
-A person who is signed out is offered the sign-in by the account menu of the rail. The
+A person who is signed out is offered the sign-in at the column's foot.
+The
 page shows the grant's code and opens the page that approves it in the
 system's browser; cancelling ends the wait in the core. Signed in, the
-account menu of the rail shows the person's nickname and
+account menu at the column's foot shows the person's nickname and
 organizations, which the core reads from the public API, and signs out.
 
 A bound call that panics rejects in the page rather than ending the
@@ -769,6 +779,10 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0362](./adr/0362-the-desktop-shell-is-one-column-holding-the-space-a-search-and-a-tree-menu-whose-shown-menu-folds-its-list-out-and-an-organization-opens-on-its-home.md)
+  — the one column, the tree menu folding the shown menu's list out,
+  the desktop's four menus on top, the organization's home and the
+  palette
 - [ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)
   — the space menus, Documents opened from Cowork's column, and the one
   Lucide icon set
@@ -829,7 +843,8 @@ account's places and bots are is the platform's.
 - [ADR-0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
   — the local hub, which supersedes decision 6 of ADR-0202 in part
 - [ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)
-  — the rail, the column, the tab bar and the chat dock
+  — the space as the core's organization and the tab bar; its rail,
+  drill-down column and dock superseded by ADR-0362
 - [ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
   — the You space's Chat, Inbox and Documents, and the tab keys
 - [ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)

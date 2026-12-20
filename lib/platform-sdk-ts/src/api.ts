@@ -2907,13 +2907,15 @@ export interface paths {
         };
         /**
          * List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
-         * @description The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `listCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
          */
         get: operations["listCoworkNodes"];
         put?: never;
         /**
          * Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
-         * @description The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `createCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
          */
         post: operations["createCoworkNode"];
         delete?: never;
@@ -2931,21 +2933,24 @@ export interface paths {
         };
         /**
          * Read a node of the organization's Cowork. Requires `iam:document.read`.
-         * @description The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `getCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
          */
         get: operations["getCoworkNode"];
         put?: never;
         post?: never;
         /**
          * Move a node and what it holds to the trash. Requires `iam:document.write`.
-         * @description The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `trashCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
          */
         delete: operations["trashCoworkNode"];
         options?: never;
         head?: never;
         /**
          * Change a node's body, properties or drawer. Requires `iam:document.write`.
-         * @description Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `changeCoworkPage`, `setCoworkPageProperties` and `changeCoworkPageSheet` replace it, and it goes when the node shapes do (ADR-0363). Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
          */
         patch: operations["changeCoworkNode"];
         trace?: never;
@@ -2981,7 +2986,8 @@ export interface paths {
         put?: never;
         /**
          * Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
-         * @description Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+         * @deprecated
+         * @description Deprecated: `pushCoworkPageLive` replaces it, and it goes when the node shapes do (ADR-0363). Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
          */
         post: operations["pushCoworkLive"];
         delete?: never;
@@ -3042,7 +3048,8 @@ export interface paths {
         put?: never;
         /**
          * Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
-         * @description The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `moveCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
          */
         post: operations["moveCoworkNode"];
         delete?: never;
@@ -3062,7 +3069,8 @@ export interface paths {
         put?: never;
         /**
          * Bring a node back from the trash. Requires `iam:document.write`.
-         * @description A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `restoreCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
          */
         post: operations["restoreCoworkNode"];
         delete?: never;
@@ -3100,7 +3108,8 @@ export interface paths {
         };
         /**
          * List a node's versions. Requires `iam:document.read`.
-         * @description Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `listCoworkPageVersions` replaces it, and it goes when the node shapes do (ADR-0363). Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
          */
         get: operations["listCoworkNodeVersions"];
         put?: never;
@@ -3120,7 +3129,8 @@ export interface paths {
         };
         /**
          * Read one version of a node. Requires `iam:document.read`.
-         * @description The version with its body, properties and drawer (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `getCoworkPageVersion` replaces it, and it goes when the node shapes do (ADR-0363). The version with its body, properties and drawer (ADR-0287).
          */
         get: operations["getCoworkNodeVersion"];
         put?: never;
@@ -3145,7 +3155,8 @@ export interface paths {
         get: operations["getCoworkFile"];
         /**
          * Keep a file in a file node. Requires `iam:document.write`.
-         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `putCoworkPageFile` replaces it, and it goes when the node shapes do (ADR-0363). The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
          */
         put: operations["putCoworkFile"];
         post?: never;
@@ -3164,7 +3175,8 @@ export interface paths {
         };
         /**
          * Search the organization's Cowork. Requires `iam:document.read`.
-         * @description The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `searchCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
          */
         get: operations["searchCowork"];
         put?: never;
@@ -3204,7 +3216,8 @@ export interface paths {
         };
         /**
          * The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
-         * @description The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
+         * @deprecated
+         * @description Deprecated: `listCoworkPageBacklinks` replaces it, and it goes when the node shapes do (ADR-0363). The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
          */
         get: operations["listCoworkBacklinks"];
         put?: never;
@@ -3224,13 +3237,15 @@ export interface paths {
         };
         /**
          * List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
-         * @description The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
+         * @deprecated
+         * @description Deprecated: `listCoworkMemoryPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
          */
         get: operations["listCoworkMemory"];
         put?: never;
         /**
          * Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
-         * @description The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+         * @deprecated
+         * @description Deprecated: `rememberCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
          */
         post: operations["rememberCowork"];
         delete?: never;
@@ -3248,7 +3263,8 @@ export interface paths {
         };
         /**
          * Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
-         * @description The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
+         * @deprecated
+         * @description Deprecated: `getCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
          */
         get: operations["getCoworkMemory"];
         put?: never;
@@ -3262,7 +3278,8 @@ export interface paths {
         head?: never;
         /**
          * Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
-         * @description As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+         * @deprecated
+         * @description Deprecated: `changeCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
          */
         patch: operations["changeCoworkMemory"];
         trace?: never;
@@ -3276,7 +3293,8 @@ export interface paths {
         };
         /**
          * Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
-         * @description The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+         * @deprecated
+         * @description Deprecated: `getCoworkPageTree` replaces it, and it goes when the node shapes do (ADR-0363). The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
          */
         get: operations["getCoworkTree"];
         put?: never;
@@ -3296,7 +3314,8 @@ export interface paths {
         };
         /**
          * The organization's pinned nodes. Requires `iam:document.read`.
-         * @description The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+         * @deprecated
+         * @description Deprecated: `listPinnedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
          */
         get: operations["listCoworkPins"];
         put?: never;
@@ -3406,7 +3425,8 @@ export interface paths {
         put?: never;
         /**
          * Start a meeting in a chat room. Requires `iam:document.write`.
-         * @description Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+         * @deprecated
+         * @description Deprecated: `startCoworkPageMeeting` replaces it, and it goes when the node shapes do (ADR-0363). Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
          */
         post: operations["startCoworkMeeting"];
         delete?: never;
@@ -3446,7 +3466,8 @@ export interface paths {
         put?: never;
         /**
          * Add an action item of a meeting. Requires `iam:document.write`.
-         * @description Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+         * @deprecated
+         * @description Deprecated: `addCoworkPageActionItem` replaces it, and it goes when the node shapes do (ADR-0363). Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
          */
         post: operations["addCoworkMeetingTodo"];
         delete?: never;
@@ -3488,7 +3509,8 @@ export interface paths {
         };
         /**
          * The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
-         * @description The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
+         * @deprecated
+         * @description Deprecated: `listMyScheduledCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
          */
         get: operations["listMyCoworkSchedule"];
         put?: never;
@@ -3508,7 +3530,8 @@ export interface paths {
         };
         /**
          * The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
-         * @description The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
+         * @deprecated
+         * @description Deprecated: `listMyAssignedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
          */
         get: operations["listMyCoworkTodos"];
         put?: never;
@@ -3530,7 +3553,8 @@ export interface paths {
         put?: never;
         /**
          * Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
-         * @description Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
+         * @deprecated
+         * @description Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
          */
         post: operations["recordCoworkTodoRun"];
         delete?: never;
@@ -3665,6 +3689,466 @@ export interface paths {
         get: operations["getPublishedCoworkPage"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the children of a page of the organization's Cowork, or its trash. Requires `iam:document.read`.
+         * @description The children of the page `parent` names, the top pages where absent, in their order and without their bodies, 200 to a page. A page in the trash is not listed under its parent; with `trashed`, the pages in the trash whose parent is not are listed instead, the latest trashed first. Only what the caller may read is listed, and nothing of the bots' memory (ADR-0356, ADR-0363).
+         */
+        get: operations["listCoworkPages"];
+        put?: never;
+        /**
+         * Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
+         * @description The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar. A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+         */
+        post: operations["createCoworkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a page of the organization's Cowork. Requires `iam:document.read`.
+         * @description The page with its body, its values and its sheet. A page of another organization, or of the bots' memory, is answered as one that does not exist (ADR-0356, ADR-0363).
+         */
+        get: operations["getCoworkPage"];
+        put?: never;
+        post?: never;
+        /**
+         * Put a page and its children in the trash. Requires `iam:document.write`.
+         * @description Marks the page trashed, keeping its parent and its place, so who may read it does not change; its children go with it. It leaves its parent's lists and views, and `purgeCoworkNode` deletes it for good (ADR-0356, ADR-0363).
+         */
+        delete: operations["trashCoworkPage"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a page's title or body. Requires `iam:document.write`.
+         * @description Each field that is present is changed over `version`, and the change is a version. A body is merged into what others wrote since: where they changed the same place the answer is 409. A title written over a version that is not the latest is 409. A page's values are set by `setCoworkPageProperties` and its sheet by `changeCoworkPageSheet`. A change that changes nothing is 400, and a page in the trash is restored before it is changed (ADR-0356, ADR-0363).
+         */
+        patch: operations["changeCoworkPage"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring a page back from the trash. Requires `iam:document.write`.
+         * @description Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place. A page whose parent is still in the trash is refused with 400 `cowork.parent_trashed` (ADR-0356, ADR-0363).
+         */
+        post: operations["restoreCoworkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
+         * @description The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+         */
+        post: operations["moveCoworkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/properties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set or clear some of a page's values. Requires `iam:document.write`.
+         * @description Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+         */
+        patch: operations["setCoworkPageProperties"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the sheet a page's children follow. Requires `iam:document.write`.
+         * @description Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363).
+         */
+        put: operations["changeCoworkPageSheet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/views/{view}/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a view of a page's children, filtered and sorted. Requires `iam:document.read`.
+         * @description The children of the page outside the trash that the caller may read, filtered and sorted by the server: by the view's filter and sort, or by the ones the query gives in their place, then by their order among their siblings and their ID. A board answers its rows column after column, in the order of its status or select property, with the size of each column; a calendar answers the rows its date property places between `from` and `to`. A day is read in `timeZone`, and a person condition may name `me`, the caller. At most 200 rows are answered at a time, without their bodies, and `pageToken` reads on after the last row answered even where it has since changed. A condition or a sort its kind does not allow is refused with 400 `cowork.filter` or `cowork.sort`, and a token no page of this query answered with 400 `cowork.cursor` (ADR-0356, ADR-0363).
+         */
+        post: operations["queryCoworkView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a page's versions. Requires `iam:document.read`.
+         * @description Every version of the page, the latest first, without their bodies: what kind of change made it, the parent it stood under, who made it and when (ADR-0356, ADR-0363).
+         */
+        get: operations["listCoworkPageVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one version of a page. Requires `iam:document.read`.
+         * @description The version with its title, body, values and sheet (ADR-0356, ADR-0363).
+         */
+        get: operations["getCoworkPageVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/live/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+         * @description As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
+         */
+        post: operations["pushCoworkPageLive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep a file in a page of kind file. Requires `iam:document.write`.
+         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file` (ADR-0363).
+         */
+        put: operations["putCoworkPageFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/backlinks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages that link a page of the organization's Cowork. Requires `iam:document.read`.
+         * @description The pages outside the trash and the bots' memory, that the caller may read, whose body links the page as `[title](node:<id>)` or one of its views as `[title](view:<id>/<view>)`, without their bodies, at most 200 (ADR-0298, ADR-0356, ADR-0363).
+         */
+        get: operations["listCoworkPageBacklinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/room/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a meeting in a chat room page. Requires `iam:document.write`.
+         * @description As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
+         */
+        post: operations["startCoworkPageMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an action item of a meeting as a page. Requires `iam:document.write`.
+         * @description Makes a page under the meeting page, or under the page `parent` names, with the values the item gives, and adds the line `- [ ] [title](node:<id>)` linking it at the end of the meeting's notes, as a version of the meeting page (ADR-0293, ADR-0363).
+         */
+        post: operations["addCoworkPageActionItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/page-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the pages of the organization's Cowork. Requires `iam:document.read`.
+         * @description The pages the caller may read whose title starts with a word of `q` or whose body holds it, the latest change first, at most 50, without their bodies. `under` keeps the descendants of one page; the whole Cowork where absent. The bots' memory is never searched, and the trash only when `under` is a page in it (ADR-0356, ADR-0363).
+         */
+        get: operations["searchCoworkPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/page-tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages of the organization's Cowork as a tree, without bodies. Requires `iam:document.read`.
+         * @description The pages outside the trash and the bots' memory that the caller may read, each with its parent and its place among its siblings, at most 2,000, a parent before its children; a page past that bound is read with `listCoworkPages` (ADR-0288, ADR-0356, ADR-0363).
+         */
+        get: operations["getCoworkPageTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pinned-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organization's pinned pages. Requires `iam:document.read`.
+         * @description The pinned pages outside the trash that the caller may read, without bodies, first pinned first (ADR-0288, ADR-0363).
+         */
+        get: operations["listPinnedCoworkPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/agenda/assigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages of the organization's Cowork the caller is to do. Requires `iam:document.read`.
+         * @description The pages of the whole Cowork, outside the trash and the bots' memory, whose `assignee` or `accountable` is the caller and whose `status` is not `done`, filtered and ordered by the server: the earliest `due` first, the undated last, then the latest change. At most 200 at a time, without their bodies, each with the ways it names the caller (ADR-0356, ADR-0363).
+         */
+        get: operations["listMyAssignedCoworkPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/agenda/scheduled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages of the organization's Cowork the caller is to attend, by time. Requires `iam:document.read`.
+         * @description The pages of the whole Cowork, outside the trash and the bots' memory, whose `when` meets the span from `from` to `to` and whose `attendees` or `assignee` name the caller, filtered and ordered by the server: the earliest start first. At most 200 at a time, without their bodies, each with the ways it names the caller. A span longer than 92 days is refused with 400 (ADR-0356, ADR-0363).
+         */
+        get: operations["listMyScheduledCoworkPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/memory-pages/{bot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
+         * @description The children of the page `parent` names in the bot's own memory page, of the bot's page itself where absent, in their order and without their bodies; with `q`, the pages under it whose title or body holds `q`, the latest change first, at most 50. The bot's page is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295, ADR-0363).
+         */
+        get: operations["listCoworkMemoryPages"];
+        put?: never;
+        /**
+         * Make a page in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+         * @description The bot is its author, and `parent` is a page in the bot's own memory page, that page itself where absent. The page follows the rules of every page, counts against the organization's Cowork limit and wakes nobody (ADR-0295, ADR-0363).
+         */
+        post: operations["rememberCoworkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/memory-pages/{bot}/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a page of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+         * @description The page with its body. A page outside the bot's own memory page is answered as one that does not exist (ADR-0295, ADR-0363).
+         */
+        get: operations["getCoworkMemoryPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a page of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+         * @description As `changeCoworkPage`, inside the bot's own memory page; that page itself is not changed (ADR-0295, ADR-0363).
+         */
+        patch: operations["changeCoworkMemoryPage"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+         * @description Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
+         */
+        post: operations["recordCoworkPageRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6774,19 +7258,32 @@ export interface components {
         ChatBotList: {
             bots: components["schemas"]["ChatBot"][];
         };
-        /** @enum {string} */
+        /**
+         * @deprecated
+         * @enum {string}
+         */
         CoworkNodeType: "drawer" | "page" | "chat_room" | "schedule" | "todo" | "file" | "canvas";
-        /** @enum {string} */
+        /**
+         * @deprecated
+         * @enum {string}
+         */
         CoworkFieldKind: "text" | "number" | "date" | "person" | "select" | "checkbox";
-        /** @enum {string} */
+        /**
+         * @deprecated
+         * @enum {string}
+         */
         CoworkView: "list" | "table" | "board" | "calendar";
+        /** @deprecated */
         CoworkField: {
             name: string;
             kind: components["schemas"]["CoworkFieldKind"];
             /** @description The values a `select` field takes, and only a `select` field. */
             options?: string[];
         };
-        /** @description What a drawer says of its children. */
+        /**
+         * @deprecated
+         * @description What a drawer says of its children.
+         */
         CoworkDrawer: {
             fields?: components["schemas"]["CoworkField"][];
             defaultType?: components["schemas"]["CoworkNodeType"];
@@ -6794,7 +7291,10 @@ export interface components {
             template?: string;
             view?: components["schemas"]["CoworkView"];
         };
-        /** @description Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox. */
+        /**
+         * @deprecated
+         * @description Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+         */
         CoworkProperties: {
             [key: string]: unknown;
         };
@@ -6802,7 +7302,10 @@ export interface components {
             mediaType: string;
             bytes: number;
         };
-        /** @description What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour. */
+        /**
+         * @deprecated
+         * @description What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+         */
         CoworkSchedule: {
             /** Format: date-time */
             start: string;
@@ -6816,10 +7319,14 @@ export interface components {
             /** @description The ID of the chat room node of the same Cowork it is held in. */
             room?: string;
         };
-        /** @enum {string} */
+        /**
+         * @deprecated
+         * @enum {string}
+         */
         CoworkTodoStatus: "planned" | "doing" | "waiting" | "done";
         /** @enum {string} */
         CoworkRunOutcome: "done" | "failed";
+        /** @deprecated */
         CoworkTodoRun: {
             /** @description The GRN of the bot that ran. */
             bot: string;
@@ -6828,7 +7335,10 @@ export interface components {
             outcome: components["schemas"]["CoworkRunOutcome"];
             note?: string;
         };
-        /** @description A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member or a bot: where absent, the assignee, else the writer (ADR-0336). */
+        /**
+         * @deprecated
+         * @description A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member or a bot: where absent, the assignee, else the writer (ADR-0336).
+         */
         CoworkTodoDraft: {
             /** @description The GRN of the member or bot doing it. */
             assignee?: string;
@@ -6838,7 +7348,10 @@ export interface components {
             /** @description The day it is due, `YYYY-MM-DD`. */
             due?: string;
         };
-        /** @description What a to-do node says of itself, beside its drawer's properties (ADR-0294). */
+        /**
+         * @deprecated
+         * @description What a to-do node says of itself, beside its drawer's properties (ADR-0294).
+         */
         CoworkTodo: {
             /** @description The GRN of the member or bot doing it. */
             assignee?: string;
@@ -6850,10 +7363,12 @@ export interface components {
             /** @description The assignee bots' runs, the oldest first. */
             runs: components["schemas"]["CoworkTodoRun"][];
         };
+        /** @deprecated */
         CoworkTodoRunReport: {
             outcome: components["schemas"]["CoworkRunOutcome"];
             note?: string;
         };
+        /** @deprecated */
         CoworkNode: {
             id: string;
             /** @description The node's names from the top joined by `/`, its key in the space. */
@@ -6917,6 +7432,7 @@ export interface components {
              */
             stateVector: string;
         };
+        /** @deprecated */
         CoworkLivePush: {
             node: components["schemas"]["CoworkNode"];
             /**
@@ -6937,11 +7453,13 @@ export interface components {
              */
             revision: number;
         };
+        /** @deprecated */
         CoworkNodeList: {
             nodes: components["schemas"]["CoworkNode"][];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
+        /** @deprecated */
         CoworkNodeDraft: {
             /** @description The path of the drawer it goes in, the top where absent. */
             parent?: string;
@@ -6953,6 +7471,7 @@ export interface components {
             schedule?: components["schemas"]["CoworkSchedule"];
             todo?: components["schemas"]["CoworkTodoDraft"];
         };
+        /** @deprecated */
         CoworkNodeChange: {
             body?: string;
             /** @description The version the body was written over. */
@@ -6962,6 +7481,7 @@ export interface components {
             schedule?: components["schemas"]["CoworkSchedule"];
             todo?: components["schemas"]["CoworkTodoDraft"];
         };
+        /** @deprecated */
         CoworkNodeMove: {
             /** @description The path of the drawer it goes to, the top where absent. */
             parent?: string;
@@ -7021,6 +7541,7 @@ export interface components {
         CoworkRoomMessageDraft: {
             body: string;
         };
+        /** @deprecated */
         CoworkMeetingDraft: {
             /** @description The meeting page's name. */
             name: string;
@@ -7032,6 +7553,7 @@ export interface components {
             /** @description A member or bot of the organization asked to take the notes. */
             noteTaker?: string;
         };
+        /** @deprecated */
         CoworkActionItem: {
             /** @description The to-do's name. */
             name: string;
@@ -7040,6 +7562,7 @@ export interface components {
             body?: string;
             properties?: components["schemas"]["CoworkProperties"];
         };
+        /** @deprecated */
         CoworkNodeVersion: {
             version: number;
             /** @enum {string} */
@@ -7055,6 +7578,7 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        /** @deprecated */
         CoworkNodeVersionList: {
             versions: components["schemas"]["CoworkNodeVersion"][];
         };
@@ -7220,6 +7744,275 @@ export interface components {
             name: string;
             /** @description The GRN of a member, a group or a bot of the organization. */
             manager: string;
+        };
+        /**
+         * @description What a page's body is. Any kind holds children, values and a sheet (ADR-0356).
+         * @enum {string}
+         */
+        CoworkPageKind: "page" | "canvas" | "file" | "chat_room";
+        /**
+         * @description What a property holds. The list grows by ADR; `relation` is the built-in `room` alone and no sheet defines one (ADR-0356, ADR-0363).
+         * @enum {string}
+         */
+        CoworkPropertyKind: "status" | "person" | "people" | "date" | "select" | "text" | "number" | "checkbox" | "relation";
+        /**
+         * @description The value of a status property, in the order it sorts and groups.
+         * @enum {string}
+         */
+        CoworkStatus: "planned" | "doing" | "waiting" | "done";
+        /** @enum {string} */
+        CoworkOptionColor: "gray" | "brown" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "red";
+        /** @description One value a select property takes. */
+        CoworkOption: {
+            /** @description Never changes, so a rename rewrites no value. */
+            id: string;
+            name: string;
+            color: components["schemas"]["CoworkOptionColor"];
+        };
+        /** @description One property a page's children have beside the built-in ones. The built-in ones are `title`, `status` (status), `assignee` and `accountable` (person), `due` (date, a day), `when` (date), `attendees` (people) and `room` (relation), and no sheet defines them (ADR-0356). */
+        CoworkPropertyDefinition: {
+            /** @description Never changes, and names no built-in property. A definition a sheet change sends without one is given one. */
+            id?: string;
+            name: string;
+            kind: components["schemas"]["CoworkPropertyKind"];
+            /** @description A select's values, in the order it sorts and groups them; only a select has them. */
+            options?: components["schemas"]["CoworkOption"][];
+            /** @description Makes a date a day or a range of days, never a time; only a date has it. */
+            day?: boolean;
+        };
+        /** @description A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). */
+        CoworkPropertyValues: {
+            [key: string]: unknown;
+        };
+        /** @description A date: a day as `YYYY-MM-DD` or a time in RFC 3339, and an end of the same form not before it. */
+        CoworkDateValue: {
+            start: string;
+            end?: string;
+        };
+        /**
+         * @description How a condition compares. A text takes `is`, `is_not`, `contains` and `does_not_contain`, ignoring case; a number `is`, `is_not` and the four comparisons; a checkbox `is`; a date `is`, `before`, `after`, `on_or_before` and `on_or_after`, by the time it covers in the query's time zone; a person, a status and a select `is` and `is_not`; people `contains` and `does_not_contain`. Every kind but a checkbox takes `is_empty` and `is_not_empty`, which carry no value (ADR-0363).
+         * @enum {string}
+         */
+        CoworkFilterOperator: "is" | "is_not" | "contains" | "does_not_contain" | "less_than" | "less_or_equal" | "greater_than" | "greater_or_equal" | "before" | "after" | "on_or_before" | "on_or_after" | "is_empty" | "is_not_empty";
+        /** @description One test of a filter. `value` is of the property's kind, one person for people, and `me` stands for whoever queries where a person is named. */
+        CoworkCondition: {
+            property: string;
+            operator: components["schemas"]["CoworkFilterOperator"];
+            value?: unknown;
+        };
+        /** @enum {string} */
+        CoworkSortDirection: "ascending" | "descending";
+        /** @description One property a sort orders by: a status and a select in their order, the rest by value. A page without a value comes last either way; people and a relation do not order. */
+        CoworkSortKey: {
+            property: string;
+            direction: components["schemas"]["CoworkSortDirection"];
+        };
+        /** @enum {string} */
+        CoworkViewLayout: "table" | "board" | "calendar";
+        /** @description One way a page shows its children. A board groups by a status or select property and a calendar places by a date property; a table does neither (ADR-0356 decision 4). */
+        CoworkPageView: {
+            id: string;
+            name: string;
+            layout: components["schemas"]["CoworkViewLayout"];
+            /** @description Conditions every child shown passes. */
+            filter: components["schemas"]["CoworkCondition"][];
+            sort: components["schemas"]["CoworkSortKey"][];
+            groupBy?: string;
+            dateBy?: string;
+            /** @description The properties the view does not show. */
+            hidden?: string[];
+        };
+        /** @description What a page says of its children (ADR-0356 decision 2). */
+        CoworkSheet: {
+            properties: components["schemas"]["CoworkPropertyDefinition"][];
+            views: components["schemas"]["CoworkPageView"][];
+            /** @description The body a new child starts with. */
+            template?: string;
+        };
+        /** @description A registered bot's run on a page assigned to it. */
+        CoworkRun: {
+            /** @description The GRN of the bot that ran. */
+            bot: string;
+            /** Format: date-time */
+            at: string;
+            outcome: components["schemas"]["CoworkRunOutcome"];
+            note?: string;
+        };
+        CoworkRunReport: {
+            outcome: components["schemas"]["CoworkRunOutcome"];
+            note?: string;
+        };
+        /** @description A page of an organization's Cowork (ADR-0356, ADR-0363). */
+        CoworkPage: {
+            id: string;
+            /** @description The ID of the page it is under; absent at the top. */
+            parent?: string;
+            /** @description Orders it among its siblings, compared as text. */
+            position: string;
+            kind: components["schemas"]["CoworkPageKind"];
+            /** @description May be empty, and need not be unique among its siblings. */
+            title: string;
+            /**
+             * @description Set on the top page garam keeps for the bots' memory.
+             * @enum {string}
+             */
+            reserved?: "memory";
+            /** @description Its markdown body, or a canvas; absent in a list. */
+            body?: string;
+            properties: components["schemas"]["CoworkPropertyValues"];
+            sheet: components["schemas"]["CoworkSheet"];
+            /**
+             * Format: date-time
+             * @description Set on a page in the trash.
+             */
+            trashedAt?: string;
+            file?: components["schemas"]["CoworkFile"];
+            /** @description The runs of the bots it was assigned to, the oldest first; absent where none ran. */
+            runs?: components["schemas"]["CoworkRun"][];
+            /** @description The GRN of whoever made it. */
+            author: string;
+            /** @description The GRN of whoever last changed it. */
+            editor: string;
+            version: number;
+            /**
+             * Format: int64
+             * @description The bytes it keeps, its file included, its versions not.
+             */
+            size: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        CoworkPageList: {
+            pages: components["schemas"]["CoworkPage"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description A new page; every field may be left out. */
+        CoworkPageDraft: {
+            /** @description The ID of the page it goes under, the top where absent. */
+            parent?: string;
+            /** @description The ID of the sibling it follows, first where absent. */
+            after?: string;
+            kind?: components["schemas"]["CoworkPageKind"];
+            title?: string;
+            body?: string;
+            properties?: components["schemas"]["CoworkPropertyValues"];
+        };
+        CoworkPageChange: {
+            /** @description The version the change was written over. */
+            version: number;
+            title?: string;
+            body?: string;
+        };
+        CoworkPropertyPatch: {
+            /** @description The values to set by property ID, each as `CoworkPropertyValues` has it, and null for one to clear. */
+            properties: {
+                [key: string]: unknown;
+            };
+        };
+        CoworkSheetChange: {
+            /** @description The version the sheet was written over. */
+            version: number;
+            sheet: components["schemas"]["CoworkSheet"];
+        };
+        CoworkPageMove: {
+            /** @description The ID of the page it goes under, the top where absent. */
+            parent?: string;
+            /** @description The ID of the sibling it follows, first where absent. */
+            after?: string;
+        };
+        CoworkViewQuery: {
+            /** @description Used in place of the view's filter where present, without changing the view. */
+            filter?: components["schemas"]["CoworkCondition"][];
+            /** @description Used in place of the view's sort where present, without changing the view. */
+            sort?: components["schemas"]["CoworkSortKey"][];
+            /**
+             * Format: date-time
+             * @description Where a calendar's span starts; a calendar requires it.
+             */
+            from?: string;
+            /**
+             * Format: date-time
+             * @description Where a calendar's span ends, at most 92 days after `from`.
+             */
+            to?: string;
+            /** @description The IANA time zone a day is read in, such as `Asia/Seoul`. */
+            timeZone: string;
+            /** @description The previous answer's `nextPageToken`. */
+            pageToken?: string;
+        };
+        /** @description One column of a board. */
+        CoworkViewGroup: {
+            /** @description The status or option ID of the column; absent for the pages holding none. */
+            key?: string;
+            /** @description How many rows the column holds in all. */
+            count: number;
+        };
+        CoworkViewAnswer: {
+            /** @description The rows, without their bodies. */
+            pages: components["schemas"]["CoworkPage"][];
+            /** @description A board's columns in order, each present even where empty; absent for another layout. */
+            groups?: components["schemas"]["CoworkViewGroup"][];
+            /** @description Reads the next rows; absent after the last. */
+            nextPageToken?: string;
+        };
+        /** @enum {string} */
+        CoworkAgendaRole: "assignee" | "accountable" | "attendee";
+        CoworkAgendaEntry: {
+            page: components["schemas"]["CoworkPage"];
+            /** @description The ways the page names the caller. */
+            roles: components["schemas"]["CoworkAgendaRole"][];
+        };
+        CoworkAgenda: {
+            entries: components["schemas"]["CoworkAgendaEntry"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        CoworkPageVersion: {
+            version: number;
+            /** @enum {string} */
+            kind: "create" | "edit" | "properties" | "sheet" | "move" | "trash" | "restore" | "file" | "run";
+            /** @description The ID of the page it stood under; absent at the top. */
+            parent?: string;
+            title: string;
+            /** @description Absent in a list. */
+            body?: string;
+            properties: components["schemas"]["CoworkPropertyValues"];
+            sheet?: components["schemas"]["CoworkSheet"];
+            editor: string;
+            /** Format: date-time */
+            at: string;
+        };
+        CoworkPageVersionList: {
+            versions: components["schemas"]["CoworkPageVersion"][];
+        };
+        CoworkPageLivePush: {
+            page: components["schemas"]["CoworkPage"];
+            /**
+             * Format: int64
+             * @description The revision the update was kept at.
+             */
+            revision: number;
+        };
+        CoworkPageMeetingDraft: {
+            /** @description The meeting page's title. */
+            title?: string;
+            /** @description The ID of the page the meeting page goes under, the room page where absent. */
+            parent?: string;
+            /** @description The notes it starts with, its parent's template where absent. */
+            body?: string;
+            properties?: components["schemas"]["CoworkPropertyValues"];
+            /** @description A member or bot of the organization asked to take the notes. */
+            noteTaker?: string;
+        };
+        CoworkPageActionItem: {
+            title?: string;
+            /** @description The ID of the page it goes under, the meeting page where absent. */
+            parent?: string;
+            body?: string;
+            properties?: components["schemas"]["CoworkPropertyValues"];
         };
         Product: {
             id: string;
@@ -7465,6 +8258,10 @@ export interface components {
         chatUpTo: string;
         /** @description A Cowork node's identifier. */
         coworkNode: string;
+        /** @description A Cowork page's identifier. */
+        coworkPage: string;
+        /** @description The identifier of a view on a page's sheet. */
+        coworkView: string;
         /** @description A chat room meeting's identifier. */
         coworkMeeting: string;
         /** @description The node ID on the owner's PC of a shared personal page. */
@@ -14879,6 +15676,904 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkPages: {
+        parameters: {
+            query?: {
+                /** @description The ID of the page whose children are listed. */
+                parent?: string;
+                /** @description List the trash rather than a page's children. */
+                trashed?: boolean;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageDraft"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    trashCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page in the trash. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageChange"];
+            };
+        };
+        responses: {
+            /** @description The page as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    restoreCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    moveCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageMove"];
+            };
+        };
+        responses: {
+            /** @description The page where it stands now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setCoworkPageProperties: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPropertyPatch"];
+            };
+        };
+        responses: {
+            /** @description The page as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkPageSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkSheetChange"];
+            };
+        };
+        responses: {
+            /** @description The page as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    queryCoworkView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+                /** @description The identifier of a view on a page's sheet. */
+                view: components["parameters"]["coworkView"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkViewQuery"];
+            };
+        };
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkViewAnswer"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkPageVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageVersionList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkPageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageVersion"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    pushCoworkPageLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkLiveUpdate"];
+            };
+        };
+        responses: {
+            /** @description The page and the revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageLivePush"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putCoworkPageFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkPageBacklinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    startCoworkPageMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageMeetingDraft"];
+            };
+        };
+        responses: {
+            /** @description The meeting. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkMeeting"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    addCoworkPageActionItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+                /** @description A chat room meeting's identifier. */
+                meeting: components["parameters"]["coworkMeeting"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageActionItem"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    searchCoworkPages: {
+        parameters: {
+            query: {
+                q: string;
+                /** @description The ID of the page whose descendants are searched. */
+                under?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkPageTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPinnedCoworkPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyAssignedCoworkPages: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkAgenda"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyScheduledCoworkPages: {
+        parameters: {
+            query: {
+                from: string;
+                /** @description Not before `from`. */
+                to: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkAgenda"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkMemoryPages: {
+        parameters: {
+            query?: {
+                /** @description The ID of a page in the bot's memory. */
+                parent?: string;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    rememberCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageDraft"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkMemoryPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkMemoryPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageChange"];
+            };
+        };
+        responses: {
+            /** @description The page as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    recordCoworkPageRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkRunReport"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

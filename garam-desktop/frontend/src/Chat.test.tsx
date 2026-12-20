@@ -873,3 +873,43 @@ test("says in a bot's chat that it cannot answer until this PC signs in to Claud
   );
   expect(signInToClaude).toHaveBeenCalledOnce();
 });
+
+test("says in a bot's chat that its workspace is blocked where the host sandbox is not ready, and nothing where it is", async () => {
+  const status =
+    (ready: boolean): Core["daemonStatus"] =>
+    async () => ({
+      state: ListingState.ListingRead,
+      status: {
+        version: "0.1.0",
+        kind: "pc",
+        providers: [{ name: "host-sandbox", ready, message: "not linked" }],
+        developerModeKnown: true,
+        developerMode: false,
+      },
+      detail: "",
+      user: "",
+      daemonOlder: false,
+    });
+  const chat = (daemonStatus: Core["daemonStatus"]) =>
+    render(
+      <Chat
+        finding={false}
+        setFinding={() => {}}
+        botSettings={() => {}}
+        newBot={() => {}}
+        signInToClaude={() => {}}
+        core={hubOf({ daemonStatus })}
+      />,
+    );
+  const said =
+    "Ada has no workspace: this PC’s sandbox is blocked. Open Advanced to see why.";
+
+  chat(status(true));
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  await act(async () => {});
+  expect(screen.queryByText(said)).toBeNull();
+  cleanup();
+
+  chat(status(false));
+  await screen.findByText(said);
+});

@@ -13,6 +13,8 @@ export const chatEn = {
   "chat.noneTitle": "No bot to chat with yet",
   "chat.noneDetail": "Make one, and its chat opens here.",
   "chat.noClaude": "{name} can’t answer until this PC is signed in to Claude.",
+  "chat.noSandbox":
+    "{name} has no workspace: this PC’s sandbox is blocked. Open Advanced to see why.",
   "chat.tryAgain": "Try again",
   "chat.missing": "{name} is no longer here. Choose another bot from the list.",
   "chat.whereFailed": "Couldn’t read where the bots run: {reason}",

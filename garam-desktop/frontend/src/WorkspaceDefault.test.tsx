@@ -69,7 +69,7 @@ test("says how many bots restart before the change is kept", async () => {
 test("keeps nothing where the person cancels", async () => {
   const setWorkspaceDefault = await open();
 
-  await pick("mvmd");
+  await pick("container");
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   });
@@ -94,17 +94,20 @@ test("marks the kinds this PC cannot run and does not offer them", async () => {
   await open({
     workspaceKinds: async () => [
       { kind: WorkspaceKind.KindHostSandbox, ready: true, message: "" },
-      { kind: WorkspaceKind.KindContainer, ready: true, message: "" },
-      { kind: WorkspaceKind.KindMvmd, ready: false, message: "no KVM" },
+      {
+        kind: WorkspaceKind.KindContainer,
+        ready: false,
+        message: "no container engine answers",
+      },
     ],
   });
 
-  const mvmd = screen
+  const container = screen
     .getAllByRole<HTMLOptionElement>("option")
-    .find((option) => option.value === "mvmd")!;
-  expect(mvmd.disabled).toBe(true);
-  expect(mvmd.textContent).toBe(
-    "MicroVM (mvmd) (this PC can’t run it: no KVM)",
+    .find((option) => option.value === "container")!;
+  expect(container.disabled).toBe(true);
+  expect(container.textContent).toBe(
+    "Container (this PC can’t run it: no container engine answers)",
   );
 });
 

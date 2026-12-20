@@ -355,9 +355,4 @@ export enum WorkspaceKind {
      * KindContainer is a container of Docker or Podman.
      */
     KindContainer = "container",
-
-    /**
-     * KindMvmd is a microVM of mvmd, where the PC has KVM.
-     */
-    KindMvmd = "mvmd",
 };

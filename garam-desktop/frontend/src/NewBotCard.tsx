@@ -49,8 +49,8 @@ export function NewBotCard({
   const [workerModel, setWorkerModel] = useState("");
   const t = useT();
   const [needsSignIn, setNeedsSignIn] = useState(false);
-  // Where a new bot works by default; a bot of a container or a mvmd
-  // machine signs in to Claude there, after it is made.
+  // Where a new bot works by default; a bot of a container signs in to
+  // Claude there, after it is made.
   const [workspace, setWorkspace] = useState<WorkspaceKind>();
   // The bot just made, whose workspace is signed in before the card ends.
   const [made, setMade] = useState<Participant>();
@@ -75,9 +75,7 @@ export function NewBotCard({
     core.workspaceDefault().then(setWorkspace, () => setWorkspace(undefined));
   }, [core]);
   const signsInHere = !engine || engine.signIn.kind === SignInKind.SignInPlace;
-  const inWorkspace =
-    workspace === WorkspaceKind.KindContainer ||
-    workspace === WorkspaceKind.KindMvmd;
+  const inWorkspace = workspace === WorkspaceKind.KindContainer;
   // The place's own sign-in is for a bot that works on this PC; one in
   // its own workspace signs in there.
   const signsInWorkspace =

@@ -13,7 +13,7 @@ afterEach(() => {
 const isolated = {
   state: IsolationState.IsolationIsolated,
   isolation: {
-    kind: WorkspaceKind.KindMvmd,
+    kind: WorkspaceKind.KindContainer,
     isolated: true,
     ownWorkspaceOnly: true,
     gaps: [],

@@ -67,12 +67,10 @@ const (
 	KindHostSandbox WorkspaceKind = "host-sandbox"
 	// KindContainer is a container of Docker or Podman.
 	KindContainer WorkspaceKind = "container"
-	// KindMvmd is a microVM of mvmd, where the PC has KVM.
-	KindMvmd WorkspaceKind = "mvmd"
 )
 
 // WorkspaceKinds are the kinds, the default first.
-var WorkspaceKinds = []WorkspaceKind{KindHostSandbox, KindContainer, KindMvmd}
+var WorkspaceKinds = []WorkspaceKind{KindHostSandbox, KindContainer}
 
 // KindStatus says whether this PC can run a kind of workspace.
 type KindStatus struct {

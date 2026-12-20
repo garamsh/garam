@@ -20,7 +20,6 @@ export type { DefaultChange, KindStatus };
 export const KIND_WORDS: Record<string, Word> = {
   [WorkspaceKind.KindHostSandbox]: "workspace.hostSandbox",
   [WorkspaceKind.KindContainer]: "workspace.container",
-  [WorkspaceKind.KindMvmd]: "workspace.mvmd",
 };
 
 // What the page asks of the core about where bots work, through the
@@ -54,7 +53,6 @@ export const stubWorkspace: typeof workspaceCore = {
   workspaceKinds: async () => [
     { kind: WorkspaceKind.KindHostSandbox, ready: true, message: "" },
     { kind: WorkspaceKind.KindContainer, ready: true, message: "" },
-    { kind: WorkspaceKind.KindMvmd, ready: true, message: "" },
   ],
   workspaceDefault: async () => WorkspaceKind.KindHostSandbox,
   previewWorkspaceDefault: async (kind) => ({ kind, restarts: [] }),

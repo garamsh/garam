@@ -29,7 +29,7 @@ const UNAVAILABLE: Partial<Record<LoginAnswer["state"], Word>> = {
 };
 
 // The step that signs a bot in to Claude inside its own workspace, which a
-// container or mvmd bot works in. It follows the bot's making: the person
+// container bot works in. It follows the bot's making: the person
 // opens the address Claude shows, pastes the code it gives, and is told
 // the result. The code lives in this component's state until it is sent;
 // the login stays in the bot's workspace and the app never holds it.

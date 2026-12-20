@@ -24,22 +24,19 @@ func (o *offered) Request(_ context.Context, _ string, offer registeredbot.Offer
 func newOfferService(inner *offered) *RegisteredBotService {
 	return NewRegisteredBotService(inner, nil,
 		func(context.Context) string { return "on_this_pc" },
-		func(_ context.Context, kind participant.WorkspaceKind) string {
-			if kind == participant.KindMvmd {
-				return "isolated"
-			}
-			return "on_this_pc"
-		})
+		// The isolation of a kind names the kind, so a test reads which
+		// kind it was asked of.
+		func(_ context.Context, kind participant.WorkspaceKind) string { return "isolation of " + string(kind) })
 }
 
 func TestRegisteredBotService_AnOfferWithAKindIsToldTheIsolationOfThatKind(t *testing.T) {
 	inner := &offered{}
 	s := newOfferService(inner)
 
-	_, err := s.Request(t.Context(), "acme", Offer{Name: "Painter", SOUL: "Paint.", WorkspaceKind: string(participant.KindMvmd)})
+	_, err := s.Request(t.Context(), "acme", Offer{Name: "Painter", SOUL: "Paint.", WorkspaceKind: string(participant.KindContainer)})
 	require.NoError(t, err)
-	assert.Equal(t, "isolated", inner.got.Isolation)
-	assert.Equal(t, string(participant.KindMvmd), inner.got.WorkspaceKind)
+	assert.Equal(t, "isolation of container", inner.got.Isolation)
+	assert.Equal(t, string(participant.KindContainer), inner.got.WorkspaceKind)
 }
 
 func TestRegisteredBotService_AnOfferWithNoKindFollowsThePCsDefault(t *testing.T) {

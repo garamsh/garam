@@ -23,12 +23,10 @@ const (
 	KindHostSandbox WorkspaceKind = standardProvider
 	// KindContainer is a container of Docker or Podman.
 	KindContainer WorkspaceKind = "container"
-	// KindMvmd is a microVM of mvmd, where the PC has KVM.
-	KindMvmd WorkspaceKind = "mvmd"
 )
 
 // Kinds are the kinds, the default first.
-var Kinds = []WorkspaceKind{KindHostSandbox, KindContainer, KindMvmd}
+var Kinds = []WorkspaceKind{KindHostSandbox, KindContainer}
 
 // ErrNoKind is a kind that is none of Kinds.
 var ErrNoKind = errorx.NewWithCode(errorx.KindInvalidArgument, "workspace.kind_unknown", "that is not a kind of workspace", nil)
@@ -51,14 +49,10 @@ func (k WorkspaceKind) Class() string {
 
 // Runtime is how a form names the kind.
 func (k WorkspaceKind) Runtime() string {
-	switch k {
-	case KindContainer:
+	if k == KindContainer {
 		return RuntimeContainer
-	case KindMvmd:
-		return RuntimeMvmd
-	default:
-		return RuntimeHostSandbox
 	}
+	return RuntimeHostSandbox
 }
 
 // KindOfClass is the kind of the class a bot works in, and "" for a
@@ -72,11 +66,9 @@ func KindOfClass(class string) WorkspaceKind {
 	return ""
 }
 
-// The runtimes a form shows beside the host sandbox's.
-const (
-	RuntimeContainer = "Container"
-	RuntimeMvmd      = "microVM"
-)
+// RuntimeContainer is how a form names a container, beside the host
+// sandbox's runtime.
+const RuntimeContainer = "Container"
 
 // NotLinkedMessage is a kind's message where the daemon links no
 // provider of it.
@@ -176,22 +168,12 @@ func kindClass(kind WorkspaceKind) declared.WorkspaceClass {
 
 // ThroughGateway reports whether the bot name's requests go through a
 // gateway that puts its secrets in: a bot of the host sandbox, whose
-// proxy sends them to the PC's egress gateway (bot ADR 0096), or of
-// mvmd. A bot of a container sends them straight out.
+// proxy sends them to the PC's egress gateway (bot ADR 0096). A bot of
+// a container sends them straight out.
 func (c *Client) ThroughGateway(ctx context.Context, name string) (bool, error) {
 	bot, err := c.Describe(ctx, name)
 	if err != nil {
 		return false, err
 	}
-	kind := KindOfClass(bot.Settings.Environment.Size)
-	return kind == KindHostSandbox || kind == KindMvmd, nil
-}
-
-// OnMvmd reports whether the bot name works in a workspace of mvmd.
-func (c *Client) OnMvmd(ctx context.Context, name string) (bool, error) {
-	bot, err := c.Describe(ctx, name)
-	if err != nil {
-		return false, err
-	}
-	return bot.Settings.Environment.Size == KindMvmd.Class(), nil
+	return KindOfClass(bot.Settings.Environment.Size) == KindHostSandbox, nil
 }

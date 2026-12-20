@@ -433,9 +433,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   given it, each "Kept outside the bot", explained when it is pressed,
   with a take-back; a secret of another kind shows that no bot can use
   it and no place (ADR-0324). It lists each Claude bot's login as
-  "Inside the isolated bot" or "On this PC as is" (with "Turn on mvmd
-  to isolate it"), from whether the bot works in an mvmd microVM (bot
-  ADR 0077 decision 6), and never a value. It asks the kind, a model
+  "Inside the isolated bot" or "On this PC as is", from whether the bot
+  works in a container or on the host sandbox (bot ADR 0077 decision
+  6), and never a value. It asks the kind, a model
   key or an HTTP secret, when it adds a secret, changes a secret's
   sites, or a model key's models and limits, and removes it once the
   owner confirms; it changes no name and no value, and gives none.

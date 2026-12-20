@@ -59,7 +59,6 @@ func TestKindStatuses_MarksTheKindsThePlaceCannotRun(t *testing.T) {
 	assert.Equal(t, []place.KindStatus{
 		{Kind: place.KindHostSandbox, Ready: true},
 		{Kind: place.KindContainer, Message: "no container engine answers"},
-		{Kind: place.KindMvmd, Message: "this PC's daemon does not link it"},
 	}, statuses)
 }
 
@@ -100,7 +99,7 @@ func TestSetKind_RefusesAKindThePlaceCannotRunAndChangesNothing(t *testing.T) {
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
 
-	err = client.SetKind(t.Context(), "mira", place.KindMvmd)
+	err = client.SetKind(t.Context(), "mira", place.KindContainer)
 
 	require.ErrorIs(t, err, place.ErrKindNotReady)
 	after, err := client.Describe(t.Context(), "mira")
@@ -150,7 +149,7 @@ func TestSetKind_RefusesABotReadFromAFile(t *testing.T) {
 func TestKindOfClass_ReadsTheClassesTheAppMakes(t *testing.T) {
 	assert.Equal(t, place.KindHostSandbox, place.KindOfClass("standard"))
 	assert.Equal(t, place.KindContainer, place.KindOfClass("container"))
-	assert.Equal(t, place.KindMvmd, place.KindOfClass("mvmd"))
+	assert.Equal(t, place.WorkspaceKind(""), place.KindOfClass("mvmd"), "no kind makes a class of mvmd")
 	assert.Equal(t, place.WorkspaceKind(""), place.KindOfClass("big"))
 }
 
@@ -198,30 +197,10 @@ func TestDaemon_DoesNotReadAnEarlierDaemonAsHavingDeveloperModeOff(t *testing.T)
 	assert.False(t, status.DeveloperModeKnown)
 }
 
-func TestOnMvmd_ReportsABotWhoseHomeIsOfTheMvmdKindAlone(t *testing.T) {
-	serveProviders(t,
-		v1alpha1.Provider{Name: "host-sandbox", Ready: true},
-		v1alpha1.Provider{Name: "mvmd", Ready: true},
-	)
-	client := place.New(nil)
-	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
-	require.NoError(t, err)
-
-	on, err := client.OnMvmd(t.Context(), "mira")
-	require.NoError(t, err)
-	assert.False(t, on, "the control: a bot of the host sandbox")
-
-	require.NoError(t, client.SetKind(t.Context(), "mira", place.KindMvmd))
-	on, err = client.OnMvmd(t.Context(), "mira")
-	require.NoError(t, err)
-	assert.True(t, on)
-}
-
-func TestThroughGateway_ReportsABotOfTheHostSandboxOrMvmdAndNotOfAContainer(t *testing.T) {
+func TestThroughGateway_ReportsABotOfTheHostSandboxAndNotOfAContainer(t *testing.T) {
 	serveProviders(t,
 		v1alpha1.Provider{Name: "host-sandbox", Ready: true},
 		v1alpha1.Provider{Name: "container", Ready: true},
-		v1alpha1.Provider{Name: "mvmd", Ready: true},
 	)
 	client := place.New(nil)
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
@@ -235,9 +214,4 @@ func TestThroughGateway_ReportsABotOfTheHostSandboxOrMvmdAndNotOfAContainer(t *t
 	through, err = client.ThroughGateway(t.Context(), "mira")
 	require.NoError(t, err)
 	assert.False(t, through, "a bot of a container")
-
-	require.NoError(t, client.SetKind(t.Context(), "mira", place.KindMvmd))
-	through, err = client.ThroughGateway(t.Context(), "mira")
-	require.NoError(t, err)
-	assert.True(t, through, "a bot of mvmd")
 }

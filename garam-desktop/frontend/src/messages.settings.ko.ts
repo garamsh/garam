@@ -60,13 +60,12 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "place.outside": "봇 밖에 보관",
   "place.inside": "격리된 봇 안",
   "place.pc": "이 PC에 그대로",
-  "place.pcHint": "mvmd를 켜면 격리할 수 있습니다",
   "place.outsideAbout":
     "봇은 대역 값만 가지고 있습니다. 진짜 값은 요청이 봇을 떠날 때 봇 밖에서 넣으므로, 속은 봇이 값을 밖으로 보낼 수 없습니다.",
   "place.insideAbout":
     "값은 격리된 봇 안에 있고 밖에서는 보이지 않습니다. 하지만 속은 봇은 값을 밖으로 보낼 수 있습니다.",
   "place.pcAbout":
-    "값은 봇의 코드가 실행되는 이 PC에 그대로 있습니다. 속은 봇은 값을 밖으로 보낼 수 있습니다. mvmd를 켜면 격리할 수 있습니다.",
+    "값은 봇의 코드가 실행되는 이 PC에 그대로 있습니다. 속은 봇은 값을 밖으로 보낼 수 있습니다.",
   "secrets.login": "Claude 로그인",
   "secrets.loginAbout":
     "garam은 Claude 로그인을 보관하거나 전달하거나 바꿔 끼우지 않습니다. 여기에는 각 봇의 로그인이 어디에 있는지만 표시하며 값은 보이지 않습니다.",
@@ -306,7 +305,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "engine.onThisPc": "로 로그인해 주세요.",
   "workspace.hostSandbox": "이 PC (샌드박스)",
   "workspace.container": "컨테이너",
-  "workspace.mvmd": "마이크로VM (mvmd)",
   "workspace.cannotRun": "{kind} (이 PC에서 실행할 수 없음)",
   "workspace.cannotRunWhy": "{kind} (이 PC에서 실행할 수 없음: {reason})",
   "workspace.defaultUnreadable": "기본값을 읽지 못했습니다: {reason}",

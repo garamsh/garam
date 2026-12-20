@@ -298,6 +298,22 @@ test("makes nothing from an Enter that only ends a Hangul composition", async ()
   expect(createBot.mock.calls[0]![0].name).toBe("로아");
 });
 
+test("lets the first bot's workspace sign-in wait until later", async () => {
+  const { core, createBot } = pc({
+    workspaceDefault: async () => "microvm" as never,
+  });
+  render(<App core={core} />);
+  await heading("Name your first bot");
+
+  fill("Name", "Loa");
+  fireEvent.submit(screen.getByLabelText("Name"));
+
+  await heading("Sign in to Claude for Loa");
+  expect(createBot).toHaveBeenCalledTimes(1);
+  click("Later");
+  expect(await screen.findByLabelText("Message to Loa")).toBeDefined();
+});
+
 test("asks for a name and what it is for before it creates", async () => {
   render(<App core={pc().core} />);
   await card();

@@ -270,7 +270,7 @@ export const settingsEn = {
   "botSignIn.waiting": "Waiting for {bot}’s workspace to start…",
   "botSignIn.signedIn": "{bot} is signed in to Claude.",
   "botSignIn.continue": "Done",
-  "botSignIn.later": "Skip for now",
+  "botSignIn.later": "Later",
   "botSignIn.after":
     "This bot works in its own workspace. After it is made, you’ll sign in to Claude for it.",
   "model.unreadable": "Couldn’t read the model: {reason}",

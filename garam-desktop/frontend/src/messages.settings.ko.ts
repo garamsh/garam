@@ -270,7 +270,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "botSignIn.waiting": "{bot}의 작업 공간이 시작되기를 기다리는 중…",
   "botSignIn.signedIn": "{bot}이(가) Claude에 로그인되었습니다.",
   "botSignIn.continue": "완료",
-  "botSignIn.later": "나중에 하기",
+  "botSignIn.later": "나중에",
   "botSignIn.after":
     "이 봇은 자기 작업 공간에서 일합니다. 봇을 만든 뒤 Claude에 로그인해 주세요.",
   "model.unreadable": "모델을 읽지 못했습니다: {reason}",

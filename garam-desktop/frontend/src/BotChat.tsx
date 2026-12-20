@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import type { HubCore } from "./hub";
+import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
 import { message } from "./message";
 import { Transcript } from "./Transcript";
@@ -72,7 +73,13 @@ export function BotChat({
             {t("botChat.readFailed", { reason: failure })}
           </p>
         )}
-        {entries && (
+        {entries?.length === 0 && !failure && (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+            <HubAvatar id={bot} size={64} />
+            {t("conversation.empty")}
+          </div>
+        )}
+        {entries && entries.length > 0 && (
           <Transcript
             entries={entries}
             left={bot}

@@ -252,6 +252,14 @@ function chat(over: Partial<HubCore>) {
   return screen.getByRole("textbox", { name: "Message ada" });
 }
 
+test("shows the bot's face and one short line before anything is said", async () => {
+  chat({ conversation: async () => [] });
+  const pane = screen.getByRole("region", { name: /ada/ });
+
+  expect(await within(pane).findByText("Nothing said yet.")).toBeDefined();
+  expect(pane.querySelector('[data-slot="bot-avatar"]')).not.toBeNull();
+});
+
 test("sends on Enter, keeps the line on Shift+Enter, and empties the box", async () => {
   const send = vi.fn(async () => {});
   const box = chat({ send });

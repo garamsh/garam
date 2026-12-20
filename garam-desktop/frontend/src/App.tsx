@@ -965,13 +965,6 @@ export function App({ core }: { core: Core }) {
                   core={core}
                   space={space}
                   title={spaceName(space)}
-                  subtitle={
-                    space === YOU
-                      ? t("cowork.youSubtitle", {
-                          name: person?.name ?? t("shell.you"),
-                        })
-                      : undefined
-                  }
                   canvasImages={
                     space === YOU ? (id) => canvasImagesOf(core, id) : undefined
                   }

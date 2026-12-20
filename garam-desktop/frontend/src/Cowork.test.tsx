@@ -99,6 +99,34 @@ test("an organization's Cowork says it is kept on its server", async () => {
   ).toBeTruthy();
 });
 
+test("lists a to-do with no due date with no empty column before its name", async () => {
+  show(fakeCowork([coworkNode("Plan", NodeType.NodeTodo)]));
+
+  const todos = within(
+    (await screen.findByRole("heading", { name: "My to-dos" })).closest(
+      "section",
+    )!,
+  );
+  const row = todos.getByRole("button", { name: /Plan/ });
+  expect(row.firstElementChild?.textContent).toBe("Plan");
+});
+
+test("names the space once at its top, and the way back once inside a drawer", async () => {
+  show(sample());
+
+  expect(await screen.findByRole("heading", { name: "You" })).toBeTruthy();
+  expect(
+    screen.queryByRole("navigation", { name: "Where you are" }),
+  ).toBeNull();
+
+  fireEvent.click(tree().getByRole("button", { name: "Tasks" }));
+  const where = await screen.findByRole("navigation", {
+    name: "Where you are",
+  });
+  expect(within(where).getByRole("button", { name: "You" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Tasks" })).toBeTruthy();
+});
+
 test("a drawer shows its tools on the selected row, and opens its children", async () => {
   show(sample());
 
@@ -113,10 +141,7 @@ test("a drawer shows its tools on the selected row, and opens its children", asy
   expect(
     screen.getByRole("button", { name: "Add to Notes" }).className,
   ).toContain("opacity-0");
-  expect(screen.getByText(/2 items · new items are/).textContent).toContain(
-    "To-do",
-  );
-  expect(screen.getByText(/depth 1 \/ 3/)).toBeTruthy();
+  expect(screen.queryByText(/2 items · new items are/)).toBeNull();
   // The tree opens the drawer down to what it selected.
   expect(
     screen

@@ -26,6 +26,9 @@ const (
 	// annotationPodName is agent-sandbox's record of the Pod a Sandbox adopted from a warm pool; a
 	// Sandbox without it has the Pod of its own name.
 	annotationPodName = "agents.x-k8s.io/pod-name"
+	// annotationSuspendSnapshot is the snapshot the node's agent keeps of a suspended Sandbox's Pod, which
+	// it makes the Pod from again only under the same images.
+	annotationSuspendSnapshot = "sandbox.garam.sh/suspend-snapshot"
 
 	containerName = "workspace"
 	// dataClaim is the name of the Sandbox's one volume claim template, the data volume; agent-sandbox

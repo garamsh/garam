@@ -340,6 +340,33 @@ func TestCreate_ReplacesTheWorkloadThroughASuspendAndKeepsTheClaim(t *testing.T)
 	assert.Equal(t, map[string]string{"bot.garam.sh/owner": "u2", labelWorkspace: "ws"}, sandbox.GetLabels())
 }
 
+func TestCreate_AReplaceToOtherImagesDropsTheSuspendSnapshotAndOneToTheSameKeepsIt(t *testing.T) {
+	p, f := newTestProvider(t)
+	_, _, err := p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	hold := func() {
+		t.Helper()
+		sandbox := f.sandbox(t, "ws")
+		sandbox.SetAnnotations(map[string]string{annotationSpec: sandbox.GetAnnotations()[annotationSpec], annotationSuspendSnapshot: `{"snapshotId":"s"}`})
+		_, err := f.dynamic.Resource(sandboxes).Namespace(testNamespace).Update(t.Context(), sandbox, metav1.UpdateOptions{})
+		require.NoError(t, err)
+	}
+
+	hold()
+	same := testSpec()
+	same.Env = map[string]string{"A": "b"}
+	_, _, err = p.Create(t.Context(), "ws", same)
+	require.NoError(t, err)
+	assert.Contains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "the same images keep the snapshot the node made for them")
+
+	next := same
+	next.Image = "registry.example/next@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+	_, _, err = p.Create(t.Context(), "ws", next)
+	require.NoError(t, err)
+	assert.NotContains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "other images drop it, or the node refuses to make the Pod")
+	assert.Equal(t, next.Image, f.pods["ws"].image)
+}
+
 func TestCreate_AReplaceWhosePodDoesNotEndFailsWithinItsTimeout(t *testing.T) {
 	p, f := newTestProvider(t)
 	p.cfg.SettleTimeout = 50 * time.Millisecond

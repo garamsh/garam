@@ -2690,4 +2690,4 @@ ADRs:
   headings 23 and 18 px; the first bot is made from its name alone; a
   row with a list keeps its mark folded in or out; supersedes decision
   4 and the marking of decision 3 of 0362; the web's side is
-  garam-server ADR-0358; accepted (UI review round 2)
+  garam-server ADR-0358; accepted (garam#3214)

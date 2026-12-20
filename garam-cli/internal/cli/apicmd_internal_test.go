@@ -402,3 +402,50 @@ func TestInvitationsGet_SendsNoSession(t *testing.T) {
 	assert.Empty(t, presented["/api/v1/invitations/inv_token"], "no session is sent where none is asked for")
 	assert.Equal(t, "Bearer access", presented["/api/v1/orgs/acme"])
 }
+
+// TestNounCommand_RefusesAnUnknownWordAsAUsageError: an unknown word or
+// a stray argument under a derived noun (operators), a hand-written one
+// (bots, orgs) or the top level exits 2 naming the word, and sends no
+// request. A noun given no word prints its help and exits 0, and a
+// known command under the same noun still runs, which are the controls.
+func TestNounCommand_RefusesAnUnknownWordAsAUsageError(t *testing.T) {
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"grn":"grn:root/iam/org/globex","name":"Globex","createdAt":"2026-10-20T00:00:00Z"}`))
+	}))
+	t.Cleanup(srv.Close)
+	signedInTo(t, srv.URL)
+
+	for name, words := range map[string][]string{
+		"derived noun":             {"operators", "bogus"},
+		"nested derived noun":      {"operators", "keys", "frobnicate", "x"},
+		"derived noun, two levels": {"groups", "members", "nonsense"},
+		"hand-written noun":        {"bots", "bogus"},
+		"hand-written orgs noun":   {"orgs", "bogus"},
+		"top level":                {"nosuchcmd"},
+		"stray argument":           {"operators", "stray"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if len(words) > 1 {
+				words = append(words, "--endpoint", srv.URL)
+			}
+			_, _, cmd, err := runRoot(t, words...)
+			require.Error(t, err)
+			assert.Equal(t, ExitUsage, ExitCode(cmd, err))
+			assert.Contains(t, err.Error(), "unknown command")
+		})
+	}
+	assert.Zero(t, asked.Load(), "nothing is sent")
+
+	for _, noun := range []string{"operators", "bots", "orgs"} {
+		stdout, _, _, err := runRoot(t, noun)
+		require.NoError(t, err, noun)
+		assert.Contains(t, stdout, "Usage:", noun)
+	}
+	stdout, stderr, _, err := runRoot(t, "orgs", "get", "globex", "--endpoint", srv.URL)
+	require.NoError(t, err, stderr)
+	assert.Contains(t, stdout, "Globex")
+	assert.Equal(t, int32(1), asked.Load())
+}

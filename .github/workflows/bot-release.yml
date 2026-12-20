@@ -6,10 +6,13 @@ name: bot release
 #
 # The trigger is the release tag and nothing else: no branch, no pull request.
 # A tag filter is a glob, so `bot/v*` is as narrow as the trigger itself goes.
-# The registry credential is the secrets OCI_REGISTRY_USERNAME and
-# OCI_REGISTRY_PASSWORD of the GitHub environment `releases`, which the job
-# declares and which only release tags may use, so a run on a branch or a pull
-# request receives no credential even if something else starts one. The
+# The registry credential is the secret OCI_REGISTRY_PASSWORD of the GitHub
+# environment `releases`, which the job declares and which only release tags may
+# use, so a run on a branch or a pull request receives no credential even if
+# something else starts one. The account is the repository variable
+# OCI_REGISTRY_USERNAME and not a secret: Actions masks a secret's value
+# wherever it appears and drops a job output that holds it, and the account's
+# name is part of the registry's paths (`garam`). The
 # registry is the repository variable OCI_REGISTRY (host or host/prefix). What
 # `bot/v*` admits and the scheme does not is refused by the first step below,
 # before any registry call: every repository pushed to here is immutable and a
@@ -72,14 +75,14 @@ jobs:
           echo "version=${REF_NAME#bot/v}" >> "$GITHUB_OUTPUT"
 
       # The registry and its credential come from configuration alone: the
-      # variable OCI_REGISTRY (host or host/prefix) and the secrets
-      # OCI_REGISTRY_USERNAME and OCI_REGISTRY_PASSWORD of the `releases`
-      # environment, which only release tags may use. An unset value fails
+      # variables OCI_REGISTRY (host or host/prefix) and OCI_REGISTRY_USERNAME
+      # and the secret OCI_REGISTRY_PASSWORD of the `releases` environment,
+      # which only release tags may use. An unset value fails
       # here, before any build, naming what is missing.
       - id: registry
         env:
           OCI_REGISTRY: ${{ vars.OCI_REGISTRY }}
-          OCI_REGISTRY_USERNAME: ${{ secrets.OCI_REGISTRY_USERNAME }}
+          OCI_REGISTRY_USERNAME: ${{ vars.OCI_REGISTRY_USERNAME }}
           OCI_REGISTRY_PASSWORD: ${{ secrets.OCI_REGISTRY_PASSWORD }}
         run: "$GITHUB_WORKSPACE/tooling/registry-config.sh"
 
@@ -127,7 +130,7 @@ jobs:
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ steps.registry.outputs.host }}
-          username: ${{ secrets.OCI_REGISTRY_USERNAME }}
+          username: ${{ vars.OCI_REGISTRY_USERNAME }}
           password: ${{ secrets.OCI_REGISTRY_PASSWORD }}
 
       # Still reversible: before the first push, each repository is asked for

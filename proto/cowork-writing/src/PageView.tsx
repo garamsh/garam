@@ -21,7 +21,12 @@ import {
   SheetTitle,
 } from "@garam/design/ui/sheet";
 import { cn } from "@garam/design/lib/utils";
-import { EyeIcon, MessageCircleIcon, MoreHorizontalIcon } from "lucide-react";
+import {
+  BotIcon,
+  EyeIcon,
+  MessageCircleIcon,
+  MoreHorizontalIcon,
+} from "lucide-react";
 import { useRef, useState } from "react";
 
 import { useApp } from "./app-context";
@@ -32,13 +37,14 @@ import { ago, useT } from "./i18n";
 import { fromMarkdown, toMarkdown } from "./markdown";
 import {
   ancestors,
+  block,
+  BOTS,
   canEdit,
   childrenOf,
+  grantsOf,
   ME,
   type Page,
   plain,
-  type Role,
-  roleOf,
   sheetFor,
   type Version,
 } from "./model";
@@ -54,25 +60,23 @@ import { useStore } from "./store";
 export function PageView({
   page,
   titleRef,
-  forcedRole,
   chatOpen,
   toggleChat,
 }: {
   page: Page;
   titleRef: React.RefObject<HTMLDivElement | null>;
-  forcedRole: Role | null;
   // The page's conversation, shown beside it.
   chatOpen: boolean;
   toggleChat: () => void;
 }) {
   const { t, lang } = useT();
-  const { state, act, saved } = useStore();
+  const { state, act, save, retrySave } = useStore();
   const app = useApp();
   const name = useName();
   const [sharing, setSharing] = useState(false);
   const [history, setHistory] = useState(false);
   const [markdown, setMarkdown] = useState(false);
-  const role = forcedRole ?? roleOf(state, page, app.viewer);
+  const role = app.roleOn(page);
   const readOnly = !canEdit(role);
   const sheet = sheetFor(state, page);
   const owner = page.parent;
@@ -92,23 +96,33 @@ export function PageView({
       .map((b) => b.bot!.who),
   ].filter((who, i, all) => who !== app.viewer && all.indexOf(who) === i);
 
+  // What a reader may still do; making from the page is for those who
+  // may edit it.
+  // Whom a reader asks for more: a manager the page names, or else
+  // the space's owner.
+  const { grants } = grantsOf(state, page);
+  const manager = grants.find((g) => g.role === "manage")?.who;
+  const askWho = manager ? name(manager) : t("owner");
   const more = [
     { id: "history", label: t("history"), run: () => setHistory(true) },
     { id: "markdown", label: t("asMarkdown"), run: () => setMarkdown(true) },
-    {
-      id: "template",
-      label: t("saveTemplate"),
-      run: () => {
-        act.saveTemplate(page.id);
-        app.toast(t("savedTemplate"));
-      },
-    },
-    {
-      id: "duplicate",
-      label: t("duplicate"),
-      run: () => app.go(act.duplicate(page.id)),
-    },
   ];
+  if (!readOnly)
+    more.push(
+      {
+        id: "template",
+        label: t("saveTemplate"),
+        run: () => {
+          act.saveTemplate(page.id);
+          app.toast(t("savedTemplate"));
+        },
+      },
+      {
+        id: "duplicate",
+        label: t("duplicate"),
+        run: () => app.go(act.duplicate(page.id)),
+      },
+    );
   const trash = () => {
     act.trash(page.id);
     app.go(page.parent ?? "");
@@ -120,7 +134,7 @@ export function PageView({
 
   return (
     <div className="group/page flex min-h-full flex-col">
-      <header className="sticky top-0 z-20 flex h-12 items-center gap-2 bg-background/90 px-4 backdrop-blur">
+      <header className="sticky top-0 z-20 flex h-12 items-center gap-2 bg-background/90 px-4 backdrop-blur max-md:pl-14 touch:h-14">
         <nav
           aria-label={t("path")}
           className="flex min-w-0 flex-1 items-center gap-1 text-sm text-muted-foreground"
@@ -155,9 +169,21 @@ export function PageView({
         )}
         <span
           role="status"
-          className="w-16 text-right text-xs text-muted-foreground"
+          className={cn(
+            "text-right text-xs",
+            save === "failed" ? "text-destructive" : "text-muted-foreground",
+          )}
         >
-          {saved ? t("saved") : t("saving")}
+          {t(`save.${save}`)}
+          {save === "failed" && (
+            <button
+              type="button"
+              onClick={retrySave}
+              className="ml-1.5 underline underline-offset-2"
+            >
+              {t("save.retry")}
+            </button>
+          )}
         </span>
         <Button
           variant="ghost"
@@ -165,7 +191,7 @@ export function PageView({
           aria-pressed={chatOpen}
           onClick={toggleChat}
           title={t("chat.aboutPage")}
-          className={cn("gap-1.5", chatOpen && "bg-muted")}
+          className={cn("gap-1.5 touch:h-11", chatOpen && "bg-muted")}
         >
           <MessageCircleIcon className="size-4" />
           <span className="tabular-nums">
@@ -177,7 +203,7 @@ export function PageView({
           variant="ghost"
           size="sm"
           onClick={() => setSharing(true)}
-          className="gap-1.5"
+          className="gap-1.5 touch:h-11"
         >
           {t("share")}
           <span className="text-xs font-normal text-muted-foreground">
@@ -206,7 +232,7 @@ export function PageView({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={t("more")}
-              className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:size-11"
+              className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted touch:size-11"
             >
               <MoreHorizontalIcon className="size-4" />
             </DropdownMenuTrigger>
@@ -231,7 +257,7 @@ export function PageView({
 
       <article
         className={cn(
-          "mx-auto w-full max-w-[44rem] px-6 pt-12 [@media(pointer:fine)]:pl-16",
+          "mx-auto w-full max-w-[45.5rem] px-6 pt-12 pointer:pl-16",
           gathers ? "pb-0" : "pb-40",
         )}
       >
@@ -266,6 +292,11 @@ export function PageView({
               {t("readOnly", {
                 role: role ? t(`role.${role}`) : t("role.none"),
               })}
+            </span>
+          )}
+          {readOnly && (
+            <span className="block pt-1 text-xs text-muted-foreground">
+              {t("readOnlyWhy", { who: askWho })}
             </span>
           )}
         </p>
@@ -317,12 +348,12 @@ export function PageView({
       {/* The pages inside take the room a board or a calendar needs,
           wider than the text column above them. */}
       {gathers && (
-        <section className="mx-auto w-full max-w-[44rem] px-6 pb-40 [@media(pointer:fine)]:pl-16">
+        <section className="mx-auto w-full max-w-[45.5rem] px-6 pb-40 pointer:pl-16">
           {/* Starts where the text does and takes the room to the
               right of it, which a board or a calendar needs. */}
           <div
             style={{
-              width: "calc(100% + max(0px, (100cqw - 44rem) / 2 - 1.5rem))",
+              width: "calc(100% + max(0px, (100cqw - 45.5rem) / 2 - 1.5rem))",
               maxWidth: "76rem",
             }}
           >
@@ -357,6 +388,21 @@ function Templates({ page }: { page: Page }) {
   const all = [...builtInTemplates(t, lang), ...state.templates].slice(0, 4);
   return (
     <div className="mt-6 animate-in duration-150 fade-in-0">
+      <button
+        type="button"
+        onClick={() =>
+          act.setBlocks(page.id, [
+            {
+              ...block("bot", "", ME),
+              bot: { who: BOTS[0].id, ask: "", state: "asking" },
+            },
+          ])
+        }
+        className="mb-3 flex h-8 items-center gap-2 rounded px-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground touch:h-11"
+      >
+        <BotIcon className="size-4" />
+        {t("block.bot")}
+      </button>
       <p className="mb-1 text-sm text-muted-foreground">{t("fromTemplate")}</p>
       <ul className="flex flex-col">
         {all.map((tpl) => (
@@ -370,7 +416,7 @@ function Templates({ page }: { page: Page }) {
                     typeof tpl.name === "string" ? tpl.name : tpl.name[lang],
                 })
               }
-              className="h-8 w-full rounded px-1.5 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground [@media(pointer:coarse)]:h-11"
+              className="h-8 w-full rounded px-1.5 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground touch:h-11"
             >
               {typeof tpl.name === "string" ? tpl.name : tpl.name[lang]}
             </button>
@@ -378,6 +424,54 @@ function Templates({ page }: { page: Page }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+// A version's lines against the one before it: what it added, what it
+// changed and, struck through, what it took out.
+function VersionLines({ now, before }: { now: Version; before?: Version }) {
+  const { t } = useT();
+  const was = new Map((before?.blocks ?? []).map((b) => [b.id, b.text]));
+  const kept = new Set(now.blocks.map((b) => b.id));
+  const lines: {
+    id: string;
+    text: string;
+    how: "same" | "new" | "changed" | "gone";
+  }[] = [];
+  now.blocks.forEach((b) => {
+    if (!before) lines.push({ id: b.id, text: b.text, how: "same" });
+    else if (!was.has(b.id)) lines.push({ id: b.id, text: b.text, how: "new" });
+    else
+      lines.push({
+        id: b.id,
+        text: b.text,
+        how: was.get(b.id) === b.text ? "same" : "changed",
+      });
+  });
+  for (const b of before?.blocks ?? [])
+    if (!kept.has(b.id)) lines.push({ id: b.id, text: b.text, how: "gone" });
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {lines
+        .filter((l) => plain(l.text) || l.how !== "same")
+        .map((l) => (
+          <li
+            key={`${l.how}-${l.id}`}
+            className={cn(
+              "rounded px-1",
+              l.how === "new" && "bg-emerald-500/15",
+              l.how === "changed" && "bg-amber-500/15",
+              l.how === "gone" &&
+                "bg-red-500/10 text-muted-foreground line-through",
+            )}
+          >
+            {l.how !== "same" && (
+              <span className="sr-only">{t(`history.${l.how}`)} </span>
+            )}
+            {plain(l.text) || "—"}
+          </li>
+        ))}
+    </ul>
   );
 }
 
@@ -468,11 +562,14 @@ function History({
                 <p className="mb-2 font-semibold">
                   {shown.title || t("untitled")}
                 </p>
-                {shown.blocks
-                  .map((b) => plain(b.text))
-                  .filter(Boolean)
-                  .join("\n")}
+                <VersionLines
+                  now={shown}
+                  before={versions[versions.indexOf(shown) + 1]}
+                />
               </div>
+              <p className="text-xs text-muted-foreground">
+                {t("history.legend")}
+              </p>
               {latest ? (
                 <form
                   className="flex gap-2"

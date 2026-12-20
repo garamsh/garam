@@ -16,7 +16,14 @@ import { useState } from "react";
 import { useApp } from "./app-context";
 import { reveal } from "./design";
 import { useT } from "./i18n";
-import { childrenOf, isWithin, type Page, PEOPLE, roleOf } from "./model";
+import {
+  canEdit,
+  childrenOf,
+  isWithin,
+  type Page,
+  PEOPLE,
+  roleOf,
+} from "./model";
 import { Face, useName } from "./People";
 import { useStore } from "./store";
 
@@ -58,7 +65,7 @@ export function Sidebar({
     const changed = PEOPLE.some(
       (p) => roleOf(state, page, p.id) !== roleOf(moved, moved.pages[id], p.id),
     );
-    if (changed) app.toast(t("moveChangesAccess"), () => undo());
+    if (changed) app.toast(t("moveChangesAccess"), () => undo(id));
   };
   const [dragging, setDragging] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
@@ -132,7 +139,7 @@ export function Sidebar({
           }}
           style={{ paddingLeft: 6 + depth * 14 }}
           className={cn(
-            "group/item flex h-8 cursor-pointer items-center gap-1 rounded-md pr-1 text-sm",
+            "group/item flex h-8 cursor-pointer items-center gap-1 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
             current === p.id
               ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
               : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
@@ -142,6 +149,21 @@ export function Sidebar({
             mark === "after" && "shadow-[0_2px_0_0_var(--color-primary)]",
           )}
           onClick={() => app.go(p.id)}
+          // A row is reached by Tab: Enter opens it, Right and Left
+          // fold its pages out and in.
+          tabIndex={0}
+          role="treeitem"
+          aria-current={current === p.id ? "page" : undefined}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === "Enter") app.go(p.id);
+            else if (e.key === "ArrowRight" && kids.length)
+              setOpen((o) => ({ ...o, [p.id]: true }));
+            else if (e.key === "ArrowLeft")
+              setOpen((o) => ({ ...o, [p.id]: false }));
+            else return;
+            e.preventDefault();
+          }}
         >
           <button
             type="button"
@@ -152,7 +174,7 @@ export function Sidebar({
               setOpen((o) => ({ ...o, [p.id]: !unfolded }));
             }}
             className={cn(
-              "flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted",
+              "flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
               !kids.length && "invisible",
             )}
           >
@@ -163,39 +185,38 @@ export function Sidebar({
               )}
             />
           </button>
-          <FileTextIcon className="size-4 shrink-0 text-muted-foreground/70" />
+          <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
           <span
             className={cn(
               "min-w-0 flex-1 truncate",
-              !p.title && "text-muted-foreground/60",
+              !p.title && "text-muted-foreground",
             )}
           >
             {p.title || t("untitled")}
           </span>
           {p.share && (
-            <span
-              title={t("shareChanged")}
-              className="text-muted-foreground/60"
-            >
+            <span title={t("shareChanged")} className="text-muted-foreground">
               <UsersIcon className="size-3.5" />
             </span>
           )}
-          <button
-            type="button"
-            aria-label={t("block.subpage")}
-            title={t("block.subpage")}
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpen((o) => ({ ...o, [p.id]: true }));
-              app.newPage(p.id);
-            }}
-            className={cn(
-              "flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-muted",
-              reveal(app.design, "item"),
-            )}
-          >
-            <PlusIcon className="size-3.5" />
-          </button>
+          {canEdit(app.roleOn(p)) && (
+            <button
+              type="button"
+              aria-label={t("block.subpage")}
+              title={t("block.subpage")}
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpen((o) => ({ ...o, [p.id]: true }));
+                app.newPage(p.id);
+              }}
+              className={cn(
+                "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
+                reveal(app.design, "item"),
+              )}
+            >
+              <PlusIcon className="size-3.5" />
+            </button>
+          )}
         </div>
         {unfolded && kids.length > 0 && (
           <ul>{kids.map((k) => row(k, depth + 1))}</ul>
@@ -212,7 +233,7 @@ export function Sidebar({
   ) => (
     <div
       className={cn(
-        "group/item flex h-8 items-center gap-2 rounded-md pr-1 pl-2 text-sm",
+        "group/item flex h-8 items-center gap-2 rounded-md pr-1 pl-2 text-sm touch:h-11",
         screen === id
           ? id === "cowork" && !folded
             ? "font-medium text-sidebar-foreground"
@@ -259,7 +280,7 @@ export function Sidebar({
       >
         <SearchIcon className="size-4" />
         {t("search")}
-        <kbd className="ml-auto font-sans text-xs text-muted-foreground/60">
+        <kbd className="ml-auto font-sans text-xs text-muted-foreground">
           {t("shortcutHint")}
         </kbd>
       </button>
@@ -279,17 +300,19 @@ export function Sidebar({
           "cowork",
           NotebookTextIcon,
           t("menu.cowork"),
-          screen === "cowork" && (
-            <button
-              type="button"
-              aria-label={t("newPage")}
-              title={t("newPage")}
-              onClick={() => app.newPage(null)}
-              className="flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground [@media(pointer:coarse)]:size-11"
-            >
-              <PlusIcon className="size-4" />
-            </button>
-          ),
+          screen === "cowork" &&
+            // A page at the top takes the organization's role.
+            canEdit(app.roleOn({ parent: null } as Page)) && (
+              <button
+                type="button"
+                aria-label={t("newPage")}
+                title={t("newPage")}
+                onClick={() => app.newPage(null)}
+                className="flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground touch:size-11"
+              >
+                <PlusIcon className="size-4" />
+              </button>
+            ),
         )}
         {screen === "cowork" && !folded && (
           <ul

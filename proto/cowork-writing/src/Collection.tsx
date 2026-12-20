@@ -172,7 +172,7 @@ function Title({
       onClick={() => app.go(item.id)}
       className={cn(
         "min-w-0 truncate text-left",
-        !item.title && "text-muted-foreground/60",
+        !item.title && "text-muted-foreground",
         className,
       )}
     >
@@ -194,7 +194,7 @@ function NewRow({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex h-8 w-full items-center gap-1.5 rounded px-1.5 text-left text-sm text-muted-foreground/60 hover:bg-muted/60 hover:text-muted-foreground",
+        "flex h-8 w-full items-center gap-1.5 rounded px-1.5 text-left text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground touch:h-11",
         className,
       )}
     >
@@ -264,7 +264,7 @@ function ListView({
               draggable
               onDragStart={() => setDrag({ kind: "row", id: c.id })}
               className={cn(
-                "absolute -left-6 cursor-grab text-muted-foreground/60",
+                "absolute -left-6 cursor-grab text-muted-foreground",
                 reveal(app.design, "row"),
               )}
             >
@@ -285,7 +285,7 @@ function ListView({
                 <ValueText key={d.id} def={d} value={c.values[d.id]} />
               ))}
             {childrenOf(state, c.id).length > 0 && (
-              <span className="text-xs text-muted-foreground/60">
+              <span className="text-xs text-muted-foreground">
                 {childrenOf(state, c.id).length}
               </span>
             )}
@@ -389,7 +389,7 @@ function TableView({
                     draggable
                     onDragStart={() => setDrag({ kind: "row", id: c.id })}
                     className={cn(
-                      "absolute top-2 -left-5 cursor-grab text-muted-foreground/60",
+                      "absolute top-2 -left-5 cursor-grab text-muted-foreground",
                       reveal(app.design, "row"),
                     )}
                   >
@@ -462,6 +462,7 @@ function EditableTitleCell({
       placeholder={t("untitled")}
       onChange={(v) => act.setTitle(item.id, v)}
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
         if (e.key === "Enter") {
           e.preventDefault();
           e.currentTarget.blur();
@@ -593,7 +594,7 @@ function BoardView({
               ) : (
                 <span className="font-medium">{label(key)}</span>
               )}
-              <span className="text-muted-foreground/60">{cards.length}</span>
+              <span className="text-muted-foreground">{cards.length}</span>
             </div>
             {cards.map((c) => (
               <div
@@ -623,7 +624,7 @@ function BoardView({
                   item={c}
                   editing={c.id === fresh}
                   done={done}
-                  className="text-sm font-medium"
+                  className="min-h-6 text-sm font-medium touch:min-h-11"
                 />
                 <CardMeta page={page} item={c} skip={group.id} />
               </div>
@@ -802,9 +803,7 @@ function CalendarView({
                 <span
                   className={cn(
                     "text-xs tabular-nums",
-                    inMonth
-                      ? "text-muted-foreground"
-                      : "text-muted-foreground/45",
+                    inMonth ? "text-muted-foreground" : "text-muted-foreground",
                     iso === today &&
                       "flex size-5 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground",
                   )}

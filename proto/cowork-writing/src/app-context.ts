@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 
 import type { Design } from "./design";
+import type { Page, Role } from "./model";
 
 // What any screen may ask of the app around it.
 export interface AppApi {
@@ -17,6 +18,8 @@ export interface AppApi {
   // Whom the screens are shown as: the owner, or a member whose role
   // decides what they may change.
   viewer: string;
+  // The viewer's role on a page, or the role the address forces.
+  roleOn: (page: Page) => Role | null;
   // Hands a page to a bot, which then writes in it and says so in the
   // page's conversation.
   askBot: (pageId: string, who: string, ask: string) => void;

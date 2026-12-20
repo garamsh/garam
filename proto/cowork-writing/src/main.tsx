@@ -9,6 +9,8 @@ import { App } from "./App";
 import { type Lang, loadLang, saveLang } from "./i18n";
 
 applyTheme("system");
+if (new URLSearchParams(location.search).get("touch") === "1")
+  document.documentElement.dataset.touch = "";
 
 function Root() {
   const [lang, setLang] = useState<Lang>(loadLang);

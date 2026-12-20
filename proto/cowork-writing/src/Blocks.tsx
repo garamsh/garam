@@ -1,5 +1,5 @@
 import { cn } from "@garam/design/lib/utils";
-import { FileTextIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
+import { FileTextIcon, GripVerticalIcon } from "lucide-react";
 import {
   type DragEvent,
   type KeyboardEvent,
@@ -122,14 +122,6 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
 
   const focus = (id: string, at: number | "start" | "end") => {
     focusNext.current = { id, at };
-  };
-
-  const insertAfter = (index: number, made: Block, then = true) => {
-    const next = [...blocks];
-    next.splice(index + 1, 0, made);
-    set(next);
-    if (then) focus(made.id, "start");
-    return made;
   };
 
   const replace = (id: string, patch: Partial<Block>) =>
@@ -442,10 +434,11 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
         return (
           <div
             key={b.id}
+            data-block={b.id}
             onDragOver={(e) => dragOver(e, b)}
             onDrop={drop}
             className={cn(
-              "group/row relative -mx-1 rounded px-1",
+              "group/row relative -mx-1 rounded px-1 touch:pr-12",
               drag?.id === b.id && "opacity-40",
               drag?.over === b.id &&
                 (drag.after
@@ -470,14 +463,6 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
                       : [block("p")],
                   )
                 }
-                onAdd={() => {
-                  const made = insertAfter(index, block("p"));
-                  requestAnimationFrame(() => {
-                    const el = refs.current.get(made.id);
-                    if (!el) return;
-                    document.execCommand("insertText", false, "/");
-                  });
-                }}
                 onDragStart={(e) => {
                   e.dataTransfer.effectAllowed = "move";
                   e.dataTransfer.setData("text/plain", plain(b.text));
@@ -524,7 +509,6 @@ function RowHandles({
   move,
   turn,
   remove,
-  onAdd,
   onDragStart,
   top,
 }: {
@@ -534,32 +518,24 @@ function RowHandles({
   move: (by: -1 | 1) => void;
   turn: (type: BlockType) => void;
   remove: () => void;
-  onAdd: () => void;
   onDragStart: (e: DragEvent) => void;
   top: string;
 }) {
   const { t } = useT();
   const app = useApp();
   const target =
-    "flex size-6 items-center justify-center rounded hover:bg-muted hover:text-foreground [@media(pointer:coarse)]:size-11";
+    "flex size-6 items-center justify-center rounded hover:bg-muted hover:text-foreground touch:size-11";
   return (
     <div
       className={cn(
-        "absolute top-1 -left-13 flex items-center text-muted-foreground [@media(pointer:coarse)]:-left-23",
+        // One handle: left of the line under a pointer, and on its
+        // right on a touch screen, clear of the column at the left.
+        "absolute top-1 -left-7 flex items-center text-muted-foreground touch:top-0 touch:right-0 touch:left-auto",
         reveal(app.design, "row"),
         top,
       )}
       contentEditable={false}
     >
-      <button
-        type="button"
-        aria-label={t("addBelow")}
-        title={t("addBelow")}
-        onClick={onAdd}
-        className={target}
-      >
-        <PlusIcon className="size-4" />
-      </button>
       <DropdownMenu>
         <DropdownMenuTrigger
           draggable
@@ -570,7 +546,7 @@ function RowHandles({
         >
           <GripVerticalIcon className="size-4" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-auto min-w-48">
+        <DropdownMenuContent align="end" className="w-auto min-w-48">
           <DropdownMenuItem disabled={first} onSelect={() => move(-1)}>
             {t("moveUp")}
             <DropdownMenuShortcut>Alt ↑</DropdownMenuShortcut>
@@ -607,7 +583,7 @@ function AuthorMark({ by }: { by: string }) {
   const name = useName();
   if (by === ME || !person(by)) return null;
   return (
-    <span className="pointer-events-none absolute top-1.5 -right-20 w-16 truncate text-xs text-muted-foreground/0 transition-colors duration-150 group-hover/row:text-muted-foreground/55">
+    <span className="pointer-events-none absolute top-1.5 -right-20 w-16 truncate text-xs text-muted-foreground/0 transition-colors duration-150 group-hover/row:text-muted-foreground">
       {name(by)}
     </span>
   );
@@ -716,14 +692,16 @@ function BlockLine({
     case "todo":
       return (
         <div className="flex gap-2">
-          <input
-            type="checkbox"
-            checked={!!b.checked}
-            onChange={toggle}
-            disabled={readOnly}
-            aria-label={plain(b.text) || t("block.todo")}
-            className="mt-[0.4375rem] size-4 shrink-0 accent-primary"
-          />
+          <label className="flex size-6 shrink-0 cursor-pointer items-center justify-center self-start touch:size-11">
+            <input
+              type="checkbox"
+              checked={!!b.checked}
+              onChange={toggle}
+              disabled={readOnly}
+              aria-label={plain(b.text) || t("block.todo")}
+              className="size-4 accent-primary"
+            />
+          </label>
           {text}
         </div>
       );

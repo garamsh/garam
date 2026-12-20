@@ -16,7 +16,7 @@ export function InboxScreen() {
   const name = useName();
 
   return (
-    <div className="mx-auto w-full max-w-[44rem] px-6 pt-6 pb-24">
+    <div className="mx-auto w-full max-w-[44rem] px-6 pt-6 pb-24 max-md:pt-14">
       <h1 className="screen-title pb-4">{t("menu.inbox")}</h1>
       {state.inbox.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("inbox.empty")}</p>
@@ -69,7 +69,7 @@ export function InboxScreen() {
                   act.dismiss(item.id);
                   app.toast(t("inbox.doneToast"), () => act.restoreInbox(item));
                 }}
-                className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:size-11"
+                className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted touch:size-11"
               >
                 <XIcon className="size-4" />
               </button>

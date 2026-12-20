@@ -50,7 +50,7 @@ export function BotsScreen() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[44rem] px-6 pt-6 pb-24">
+    <div className="mx-auto w-full max-w-[44rem] px-6 pt-6 pb-24 max-md:pt-14">
       <h1 className="screen-title pb-4">{t("menu.bots")}</h1>
       <ul className="flex flex-col gap-8">
         {BOTS.map((bot) => {

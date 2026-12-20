@@ -370,10 +370,14 @@ export function sample(t: T, lang: Lang): State {
     detail: string,
   ) => {
     const made = add(
+      // Seen and changed by its owner and itself alone until the
+      // owner shares it with the organization.
       page(homes.id, order, title, {
         home: bot,
         by: bot,
         blocks: [],
+        share: [{ who: bot, role: "edit" }],
+        restricted: true,
       }),
     );
     const more = add(
@@ -381,9 +385,13 @@ export function sample(t: T, lang: Lang): State {
         made.id,
         0,
         ko ? `${title}의 자세한 기억` : `${title}'s longer memory`,
+        // Its memory stays with its owner and itself even when the
+        // home page is shared.
         {
           by: bot,
           blocks: blocks(block("p", detail, bot)),
+          share: [{ who: bot, role: "edit" }],
+          restricted: true,
         },
       ),
     );
@@ -458,15 +466,15 @@ export function sample(t: T, lang: Lang): State {
           "loa",
           42,
           ko
-            ? "초안을 '릴리스 노트 초안'에 쓰고 있습니다. 끝나면 상태를 완료로 바꿀게요."
-            : "I'm writing the draft in 'Draft the release notes', and will mark it done when finished.",
+            ? "초안을 '릴리스 노트 초안'에 쓰고 있습니다. 끝나면 '사람 확인 필요'로 넘길게요."
+            : "I'm writing the draft in 'Draft the release notes', and will hand it over as 'Needs a person' when finished.",
         ),
         msg(
           "scout",
           15,
           ko
-            ? "서버 이전 점검은 공급사 답을 기다리는 중이라 대기로 두었습니다."
-            : "The server move waits on the vendor, so I set it to waiting.",
+            ? "서버 이전 점검은 공급사 답을 기다리는 중이라 '기다림'으로 두었습니다."
+            : "The server move waits on the vendor, so I set it to 'Waiting'.",
         ),
       ],
     },

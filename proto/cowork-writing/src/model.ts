@@ -156,6 +156,9 @@ export interface Page {
   restricted?: boolean;
   // Anyone with the link may read it.
   publicLink?: boolean;
+  // The role the organization's members have on this page and the
+  // pages under it, where it differs from the organization's default.
+  orgRole?: Role;
   // The bot whose home page this is: who it is, what it does, what it
   // remembers.
   home?: string;
@@ -344,7 +347,8 @@ export function grantsOf(
 ): { grants: Grant[]; from: Page | null } {
   let at: Page | undefined = page;
   while (at) {
-    if (at.share || at.restricted) return { grants: at.share ?? [], from: at };
+    if (at.share || at.restricted || at.orgRole)
+      return { grants: at.share ?? [], from: at };
     at = at.parent ? state.pages[at.parent] : undefined;
   }
   return { grants: [], from: null };
@@ -360,7 +364,9 @@ export function roleOf(state: State, page: Page, who: string): Role | null {
   if (who === ME) return "manage";
   const { grants, from } = grantsOf(state, page);
   if (!from) return state.orgDefault;
-  let best: Role | null = from.restricted ? null : state.orgDefault;
+  let best: Role | null = from.restricted
+    ? null
+    : (from.orgRole ?? state.orgDefault);
   for (const g of grants) {
     const team = TEAMS.find((t) => t.id === g.who);
     if (g.who === who || team?.members.includes(who))

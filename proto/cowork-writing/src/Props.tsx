@@ -110,7 +110,7 @@ export function ValueText({ def, value }: { def: PropDef; value: Value }) {
 }
 
 const cell =
-  "flex min-h-7 [@media(pointer:coarse)]:min-h-11 w-full min-w-0 cursor-pointer items-center rounded px-1.5 text-left text-sm hover:bg-muted/70";
+  "flex min-h-7 touch:min-h-11 w-full min-w-0 cursor-pointer items-center rounded px-1.5 text-left text-sm hover:bg-muted/70";
 
 // A value changed where it is shown: a click opens the one editor its
 // kind needs, and the change is kept at once.
@@ -141,7 +141,7 @@ export function PropValue({
     <>
       <ValueText def={def} value={value} />
       {(value === null || value === "") && (
-        <span className="text-muted-foreground/50">{empty ?? ""}</span>
+        <span className="text-muted-foreground">{empty ?? ""}</span>
       )}
       {by && by !== ME && person(by)?.bot && value !== null && (
         <span
@@ -453,7 +453,7 @@ export function AddProp({
       type="button"
       onClick={() => setNaming(true)}
       className={cn(
-        "flex h-7 items-center gap-1 rounded px-1.5 text-sm text-muted-foreground hover:bg-muted/70 hover:text-foreground [@media(pointer:coarse)]:h-11",
+        "flex h-7 items-center gap-1 rounded px-1.5 text-sm text-muted-foreground hover:bg-muted/70 hover:text-foreground touch:h-11",
         className,
       )}
     >

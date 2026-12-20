@@ -22,6 +22,7 @@ import {
   CalendarDaysIcon,
   FileTextIcon,
   KanbanSquareIcon,
+  MenuIcon,
   MoreHorizontalIcon,
   TableIcon,
 } from "lucide-react";
@@ -30,7 +31,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type AppApi, AppContext } from "./app-context";
 import { type Design, loadDesign, saveDesign } from "./design";
 import { type Lang, LangContext, translator, useT } from "./i18n";
-import { childrenOf, PEOPLE, type Role, ROLES, type ViewType } from "./model";
+import {
+  childrenOf,
+  PEOPLE,
+  type Role,
+  roleOf,
+  ROLES,
+  type ViewType,
+} from "./model";
 import { FormatBubble } from "./FormatBubble";
 import { PageView } from "./PageView";
 import { Palette, type PaletteCommand } from "./Palette";
@@ -89,6 +97,7 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
   const [current, setCurrent] = useState<string | null>(pageFromHash);
   const [screen, setScreen] = useState<Screen>(screenFromHash);
   const [chatOpen, setChatOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const [palette, setPalette] = useState<{
     picking?: (p: string | { title: string }) => void;
   } | null>(null);
@@ -121,11 +130,13 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
     current && state.pages[current] && !state.pages[current].trashed
       ? state.pages[current]
       : roots[0];
+  const shownPage = screen === "cowork" ? page?.id : undefined;
 
   const go = useCallback((id: string) => {
     location.hash = id ? `/p/${id}` : "";
     setCurrent(id || null);
     setScreen("cowork");
+    setNavOpen(false);
   }, []);
   const goScreen = useCallback(
     (to: Screen) => {
@@ -133,6 +144,7 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
       else {
         location.hash = `/${to}`;
         setScreen(to);
+        setNavOpen(false);
       }
     },
     [go, page?.id],
@@ -175,10 +187,11 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
       pickPage: (then) => setPalette({ picking: then }),
       toast,
       viewer,
+      roleOn: (p) => forcedRole ?? roleOf(state, p, viewer),
       askBot: (pageId, who, ask) => askBot(act, pageId, who, ask, lang),
       openChat: () => setChatOpen(true),
     }),
-    [design, go, newPage, toast, viewer, act, lang],
+    [design, go, newPage, toast, viewer, act, lang, forcedRole, state],
   );
 
   useEffect(() => {
@@ -192,17 +205,18 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
       const field = (e.target as HTMLElement).closest?.("input, textarea");
       if (!mod || field) return;
       const z = e.key.toLowerCase() === "z";
-      if ((z && e.shiftKey) || e.key.toLowerCase() === "y") {
-        e.preventDefault();
-        redo();
-      } else if (z) {
-        e.preventDefault();
-        undo();
-      }
+      const y = e.key.toLowerCase() === "y";
+      if (!z && !y) return;
+      // Takes back the person's own changes to the page shown, and no
+      // one else's; a bot's task goes back by its version.
+      e.preventDefault();
+      if (!shownPage) return;
+      if ((z && e.shiftKey) || y) redo(shownPage);
+      else undo(shownPage);
     };
     addEventListener("keydown", keys, true);
     return () => removeEventListener("keydown", keys, true);
-  }, [undo, redo]);
+  }, [undo, redo, shownPage]);
 
   const commands: PaletteCommand[] = [
     ...(page
@@ -248,7 +262,16 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
         go(id);
       },
     })),
-    { id: "undo", label: t("undo"), shortcut: "Ctrl Z", run: () => undo() },
+    ...(shownPage
+      ? [
+          {
+            id: "undo",
+            label: t("undo"),
+            shortcut: "Ctrl Z",
+            run: () => undo(shownPage),
+          },
+        ]
+      : []),
     {
       id: "lang",
       label: t("language"),
@@ -259,86 +282,127 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
   return (
     <AppContext.Provider value={api}>
       <div className="flex h-dvh overflow-hidden bg-background text-foreground">
-        <Sidebar
-          screen={screen}
-          goScreen={goScreen}
-          current={screen === "cowork" ? (page?.id ?? null) : null}
-          openPalette={() => setPalette({})}
-          footer={
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label={t("more")}
-                className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent/60 [@media(pointer:coarse)]:size-11"
-              >
-                <MoreHorizontalIcon className="size-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                side="top"
-                className="w-auto min-w-64"
-              >
-                <DropdownMenuItem
-                  onSelect={() => setLang(lang === "ko" ? "en" : "ko")}
+        {/* Under 768 pixels the column folds away behind one button and
+            slides over the screen when opened. */}
+        <button
+          type="button"
+          aria-label={t("menu")}
+          aria-expanded={navOpen}
+          onClick={() => setNavOpen(true)}
+          className="fixed top-0.5 left-0.5 z-30 flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted md:hidden"
+        >
+          <MenuIcon className="size-5" />
+        </button>
+        {navOpen && (
+          <div
+            aria-hidden
+            onClick={() => setNavOpen(false)}
+            className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          />
+        )}
+        <div
+          className={cn(
+            "h-full max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl max-md:transition-transform max-md:duration-200",
+            !navOpen && "max-md:invisible max-md:-translate-x-full",
+          )}
+        >
+          <Sidebar
+            screen={screen}
+            goScreen={goScreen}
+            current={screen === "cowork" ? (page?.id ?? null) : null}
+            openPalette={() => setPalette({})}
+            footer={
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label={t("more")}
+                  className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent/60 touch:size-11"
                 >
-                  {t("language")}
-                </DropdownMenuItem>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    {t("viewAsPerson")}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    {PEOPLE.map((p) => (
-                      <DropdownMenuCheckboxItem
-                        key={p.id}
-                        checked={viewer === p.id}
-                        onSelect={() => setViewer(p.id)}
-                      >
-                        {name(p.id)}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    {t("designChoices")}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="min-w-64">
-                    <DropdownMenuLabel className="text-xs text-muted-foreground">
-                      {t("designChoicesAbout")}
-                    </DropdownMenuLabel>
-                    {(
-                      [
-                        ["chrome", "hover", "always"],
-                        ["menu", "one", "inline"],
-                        ["create", "one", "typed"],
-                      ] as const
-                    ).map(([key, a, b]) => (
-                      <div key={key}>
-                        {[a, b].map((v) => (
-                          <DropdownMenuCheckboxItem
-                            key={v}
-                            checked={design[key] === v}
-                            onSelect={(e) => {
-                              e.preventDefault();
-                              setDesign({ ...design, [key]: v });
-                            }}
-                          >
-                            {t(`design.${key}.${v}` as "design.chrome.hover")}
-                          </DropdownMenuCheckboxItem>
-                        ))}
-                      </div>
-                    ))}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={reset}>
-                  {t("resetSample")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          }
-        />
-        <main className="@container min-w-0 flex-1 overflow-y-auto">
+                  <MoreHorizontalIcon className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  side="top"
+                  className="w-auto min-w-64"
+                >
+                  <DropdownMenuItem
+                    onSelect={() => setLang(lang === "ko" ? "en" : "ko")}
+                  >
+                    {t("language")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      {t("viewAsPerson")}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      {PEOPLE.map((p) => (
+                        <DropdownMenuCheckboxItem
+                          key={p.id}
+                          checked={viewer === p.id}
+                          onSelect={() => setViewer(p.id)}
+                        >
+                          {name(p.id)}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      {t("orgDefaultRole")}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      {ROLES.map((r) => (
+                        <DropdownMenuCheckboxItem
+                          key={r}
+                          checked={state.orgDefault === r}
+                          onSelect={() => act.setOrgDefault(r)}
+                        >
+                          {t(`role.${r}`)}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      {t("designChoices")}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="min-w-64">
+                      <DropdownMenuLabel className="text-xs text-muted-foreground">
+                        {t("designChoicesAbout")}
+                      </DropdownMenuLabel>
+                      {(
+                        [
+                          ["chrome", "hover", "always"],
+                          ["menu", "one", "inline"],
+                          ["create", "one", "typed"],
+                        ] as const
+                      ).map(([key, a, b]) => (
+                        <div key={key}>
+                          {[a, b].map((v) => (
+                            <DropdownMenuCheckboxItem
+                              key={v}
+                              checked={design[key] === v}
+                              onSelect={(e) => {
+                                e.preventDefault();
+                                setDesign({ ...design, [key]: v });
+                              }}
+                            >
+                              {t(`design.${key}.${v}` as "design.chrome.hover")}
+                            </DropdownMenuCheckboxItem>
+                          ))}
+                        </div>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={reset}>
+                    {t("resetSample")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            }
+          />
+        </div>
+        <main className="@container min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
           {viewer !== "me" && (
             <p className="bg-amber-500/12 px-4 py-1.5 text-center text-sm">
               {t("viewingAs", { who: name(viewer) })}{" "}
@@ -362,7 +426,6 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
               key={page.id}
               page={page}
               titleRef={titleRef}
-              forcedRole={forcedRole}
               chatOpen={chatOpen}
               toggleChat={() => setChatOpen((o) => !o)}
             />
@@ -379,7 +442,7 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
           )}
         </main>
         {screen === "cowork" && page && chatOpen && (
-          <aside className="w-80 shrink-0 animate-in border-l duration-150 fade-in-0 max-lg:hidden">
+          <aside className="w-80 shrink-0 animate-in border-l bg-background duration-150 fade-in-0 max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:w-[min(20rem,100vw)] max-lg:shadow-xl">
             <Thread pageId={page.id} close={() => setChatOpen(false)} />
           </aside>
         )}

@@ -71,7 +71,7 @@ export function FormatBubble() {
           title={label}
           onClick={() => mark(command)}
           className={cn(
-            "flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground [@media(pointer:coarse)]:size-11",
+            "flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground touch:size-11",
           )}
         >
           <Icon className="size-4" />

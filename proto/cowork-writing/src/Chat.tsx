@@ -81,7 +81,7 @@ export function Thread({
             type="button"
             aria-label={t("chat.close")}
             onClick={close}
-            className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:size-11"
+            className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted touch:size-11"
           >
             <XIcon className="size-4" />
           </button>
@@ -144,9 +144,11 @@ export function ChatScreen() {
   const [open, setOpen] = useState<string | null>(talked[0]?.[0] ?? null);
 
   return (
-    <div className="flex h-full">
-      <div className="flex w-72 shrink-0 flex-col border-r">
-        <h1 className="screen-title px-4 pt-6 pb-4">{t("menu.chat")}</h1>
+    <div className="flex h-full max-md:flex-col">
+      <div className="flex w-72 shrink-0 flex-col border-r max-md:max-h-60 max-md:w-full max-md:border-r-0 max-md:border-b">
+        <h1 className="screen-title px-4 pt-6 pb-4 max-md:pt-14">
+          {t("menu.chat")}
+        </h1>
         {talked.length === 0 && (
           <p className="px-4 text-sm text-muted-foreground">{t("chat.none")}</p>
         )}
@@ -175,7 +177,7 @@ export function ChatScreen() {
           })}
         </ul>
       </div>
-      <div className="min-w-0 flex-1">
+      <div className="min-h-0 min-w-0 flex-1">
         {open && <Thread pageId={open} showPage />}
       </div>
     </div>

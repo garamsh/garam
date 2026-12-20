@@ -199,12 +199,14 @@ export function ShareDialog({
                   : from
                     ? t("share.inherited", { page: parentTitle(from) })
                     : t("share.orgDefault")}
+                {" · "}
+                {t("share.orgDefaultWhere")}
               </span>
             </span>
             {!restricted && (
               <RolePick
-                role={state.orgDefault}
-                set={(r) => act.setOrgDefault(r)}
+                role={from?.orgRole ?? state.orgDefault}
+                set={(r) => act.setOrgRole(page.id, r)}
                 disabled={!manages}
               />
             )}

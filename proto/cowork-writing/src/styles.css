@@ -13,13 +13,32 @@
   letter-spacing: -0.025em;
 }
 
-/* A page's text and headings (ADR-0364 decision 4 and garam-server
-   ADR-0358 decision 7). */
+/* A page's text and headings (ADR-0364 decision 4). The body is 16px
+   on a 40rem measure, 40 to 45 Korean characters a line (ADR-0363
+   decision 8). */
 @theme {
-  --text-page: 0.90625rem;
-  --text-page--line-height: 1.65;
+  --text-page: 1rem;
+  --text-page--line-height: 1.7;
   --text-heading-1: 1.4375rem;
   --text-heading-2: 1.125rem;
+}
+
+/* A touch screen: no hover and a finger for a pointer. `?touch=1`
+   forces it, so a desktop can show the touch layout. */
+@custom-variant touch {
+  @media (pointer: coarse) {
+    @slot;
+  }
+  &:where([data-touch] *) {
+    @slot;
+  }
+}
+@custom-variant pointer {
+  @media (pointer: fine) {
+    &:not(:where([data-touch] *)) {
+      @slot;
+    }
+  }
 }
 
 body {

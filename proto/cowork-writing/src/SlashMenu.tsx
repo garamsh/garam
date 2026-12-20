@@ -40,7 +40,15 @@ interface Item {
   choice: SlashChoice;
 }
 
+// Handing work to a bot comes first: it is what garam adds.
 const ITEMS: Item[] = [
+  {
+    group: "slash.bots",
+    word: "block.bot",
+    icon: BotIcon,
+    also: "bot ai ask agent 봇 로아 loa",
+    choice: { kind: "bot", bot: BOTS[0].id },
+  },
   {
     group: "slash.blocks",
     word: "block.p",
@@ -145,13 +153,6 @@ const ITEMS: Item[] = [
     icon: FilePlusIcon,
     also: "page sub new 페이지",
     choice: { kind: "subpage" },
-  },
-  {
-    group: "slash.bots",
-    word: "block.bot",
-    icon: BotIcon,
-    also: "bot ai ask agent 봇 로아 loa",
-    choice: { kind: "bot", bot: BOTS[0].id },
   },
 ];
 

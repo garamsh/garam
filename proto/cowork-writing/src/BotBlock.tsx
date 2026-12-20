@@ -189,10 +189,31 @@ export function askBot(
   const state = act.peek();
   const page = state.pages[pageId];
   if (!page) return;
-  const made = block("bot", "", ME);
+  // The bot's own line: its task, not the person's edit, so Ctrl+Z
+  // leaves it and its version takes it back.
+  const made = block("bot", "", who);
   made.bot = { who, ask, state: "asking" };
   act.insertBlock(pageId, page.blocks.at(-1)?.id ?? "", made, true);
   void runBot(act, pageId, made.id, who, ask, lang, sheetFor(state, page));
+}
+
+// The person keeps writing while the bot works: the caret goes to an
+// empty line under the bot's, which the bot's lines go above.
+export function writeOn(act: Actions, pageId: string, botBlock: string) {
+  const page = act.peek().pages[pageId];
+  const at = page.blocks.findIndex((x) => x.id === botBlock);
+  const next = page.blocks[at + 1];
+  let id = next?.id;
+  if (!next || next.type !== "p" || next.text !== "") {
+    const made = block("p", "", ME);
+    act.insertBlock(pageId, botBlock, made, false);
+    id = made.id;
+  }
+  requestAnimationFrame(() =>
+    document
+      .querySelector<HTMLElement>(`[data-block="${id}"] [contenteditable=true]`)
+      ?.focus(),
+  );
 }
 
 // Where a bot is asked: one field under the bot's face. The bot is the
@@ -232,8 +253,10 @@ export function BotBlock({ b }: { b: Block }) {
           onChange={(e) => setAsk(e.target.value)}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-            if (e.key === "Enter" && ask.trim())
+            if (e.key === "Enter" && ask.trim()) {
               void runBot(act, page.id, b.id, bot.who, ask.trim(), lang, sheet);
+              writeOn(act, page.id, b.id);
+            }
             if (e.key === "Escape" || (e.key === "Backspace" && !ask))
               act.setBlocks(
                 page.id,
@@ -242,14 +265,14 @@ export function BotBlock({ b }: { b: Block }) {
           }}
           placeholder={t("askBot", { bot: name(bot.who) })}
           aria-label={t("askBot", { bot: name(bot.who) })}
-          className="h-8 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground/55"
+          className="h-8 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
         />
       </div>
     );
   return (
     <p
       className={cn(
-        "my-0.5 flex items-center gap-1.5 text-xs text-muted-foreground/70",
+        "my-0.5 flex items-center gap-1.5 text-xs text-muted-foreground",
         bot.state === "working" && "animate-pulse",
       )}
     >

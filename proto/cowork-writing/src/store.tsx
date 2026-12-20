@@ -32,8 +32,9 @@ import {
   type ViewType,
 } from "./model";
 import { sample } from "./seed";
+import { applyStep, changedPages, type Step } from "./undo";
 
-const KEY = "garam-cowork-proto-state-v3";
+const KEY = "garam-cowork-proto-state-v4";
 
 function load(t: T, lang: Lang): State {
   try {
@@ -125,16 +126,20 @@ const touch = (p: Page, by: string) => {
 // Every change the screens make. Each takes who makes it, so a bot's
 // edit is told apart from the person's.
 function actions(
-  update: (fn: (s: State) => void, merge?: string) => void,
+  update: (fn: (s: State) => void, merge?: string, by?: string) => void,
   get: () => State,
 ) {
   // Every change runs on a copy of the state; its versions are that
   // copy's.
-  const edit = (fn: (s: State) => void, merge?: string) =>
-    update((s) => {
-      versionsOf = (p) => (s.versions[p.id] ??= []);
-      fn(s);
-    }, merge);
+  const edit = (fn: (s: State) => void, merge?: string, by = ME) =>
+    update(
+      (s) => {
+        versionsOf = (p) => (s.versions[p.id] ??= []);
+        fn(s);
+      },
+      merge,
+      by,
+    );
   return {
     peek: get,
     createPage(
@@ -152,38 +157,54 @@ function actions(
       made.valueBy = Object.fromEntries(
         Object.keys(made.values).map((k) => [k, by]),
       );
-      edit((s) => {
-        s.pages[made.id] = made;
-        if (parent) s.pages[parent].collection = true;
-      });
+      edit(
+        (s) => {
+          s.pages[made.id] = made;
+          if (parent) s.pages[parent].collection = true;
+        },
+        undefined,
+        by,
+      );
       return made.id;
     },
     setTitle(id: string, title: string, by = ME) {
-      edit((s) => {
-        s.pages[id].title = title;
-        touch(s.pages[id], by);
-      }, `title:${id}`);
+      edit(
+        (s) => {
+          s.pages[id].title = title;
+          touch(s.pages[id], by);
+        },
+        `title:${id}`,
+        by,
+      );
     },
     setBlocks(id: string, blocks: Block[], by = ME) {
-      edit((s) => {
-        s.pages[id].blocks = blocks;
-        touch(s.pages[id], by);
-      }, `blocks:${id}:${blocks.length}`);
+      edit(
+        (s) => {
+          s.pages[id].blocks = blocks;
+          touch(s.pages[id], by);
+        },
+        `blocks:${id}:${blocks.length}`,
+        by,
+      );
     },
     // A block placed after another, or in its place where that one is
     // an empty line.
     insertBlock(id: string, after: string, made: Block, replaceEmpty: boolean) {
-      edit((s) => {
-        const p = s.pages[id];
-        const at = p.blocks.findIndex((b) => b.id === after);
-        const empty = replaceEmpty && at >= 0 && p.blocks[at].text === "";
-        p.blocks.splice(
-          at < 0 ? p.blocks.length : at + (empty ? 0 : 1),
-          empty ? 1 : 0,
-          made,
-        );
-        touch(p, made.by);
-      });
+      edit(
+        (s) => {
+          const p = s.pages[id];
+          const at = p.blocks.findIndex((b) => b.id === after);
+          const empty = replaceEmpty && at >= 0 && p.blocks[at].text === "";
+          p.blocks.splice(
+            at < 0 ? p.blocks.length : at + (empty ? 0 : 1),
+            empty ? 1 : 0,
+            made,
+          );
+          touch(p, made.by);
+        },
+        undefined,
+        made.by,
+      );
     },
     patchBlock(id: string, blockId: string, patch: Partial<Block>, by = ME) {
       edit(
@@ -195,16 +216,21 @@ function actions(
           touch(p, by);
         },
         by === ME ? `block:${blockId}` : `bot:${id}`,
+        by,
       );
     },
     setValue(id: string, prop: string, value: Value, by = ME) {
-      edit((s) => {
-        const p = s.pages[id];
-        if (value === null || value === "") delete p.values[prop];
-        else p.values[prop] = value;
-        p.valueBy[prop] = by;
-        touch(p, by);
-      });
+      edit(
+        (s) => {
+          const p = s.pages[id];
+          if (value === null || value === "") delete p.values[prop];
+          else p.values[prop] = value;
+          p.valueBy[prop] = by;
+          touch(p, by);
+        },
+        undefined,
+        by,
+      );
     },
     // A property named and nothing else: its kind is guessed from the
     // name and can be changed afterwards.
@@ -384,6 +410,13 @@ function actions(
         s.pages[id].publicLink = on;
       });
     },
+    // The organization's role on one page and those under it; the
+    // organization's default is left alone.
+    setOrgRole(id: string, role: Role) {
+      edit((s) => {
+        s.pages[id].orgRole = role;
+      });
+    },
     setOrgDefault(role: Role) {
       edit((s) => {
         s.orgDefault = role;
@@ -545,14 +578,20 @@ function actions(
 
 export type Actions = ReturnType<typeof actions>;
 
+// Where the latest change stands: kept in this browser, on its way,
+// refused by storage, or kept here while the connection is gone.
+export type SaveState = "saved" | "saving" | "failed" | "offline";
+
 interface Store {
   state: State;
   act: Actions;
   reset: () => void;
-  undo: () => boolean;
-  redo: () => boolean;
-  // Whether the latest change has reached storage.
-  saved: boolean;
+  // Takes back the viewer's own latest change to a page, and puts it
+  // back: never a bot's, never another page's.
+  undo: (pageId: string) => boolean;
+  redo: (pageId: string) => boolean;
+  save: SaveState;
+  retrySave: () => void;
 }
 
 const StoreContext = createContext<Store | null>(null);
@@ -573,64 +612,103 @@ export function StoreProvider({
   const latest = useRef(state);
   latest.current = state;
 
-  const past = useRef<State[]>([]);
-  const future = useRef<State[]>([]);
-  const lastMerge = useRef<{ key: string; at: number } | null>(null);
+  const past = useRef<Step[]>([]);
+  const future = useRef<Step[]>([]);
 
   // Changes are applied to a copy of the latest state, so several in
-  // one event build on each other. Each change is a step Ctrl+Z takes
-  // back, except that typing in one place is one step.
-  const update = useCallback((fn: (s: State) => void, merge?: string) => {
-    const before = latest.current;
-    const next = structuredClone(before);
-    fn(next);
-    const now = Date.now();
-    const same =
-      merge &&
-      lastMerge.current?.key === merge &&
-      now - lastMerge.current.at < MERGE_MS;
-    if (!same) {
-      past.current.push(before);
-      if (past.current.length > 200) past.current.shift();
-    }
-    future.current = [];
-    lastMerge.current = merge ? { key: merge, at: now } : null;
-    latest.current = next;
-    setState(next);
-  }, []);
-  const undo = useCallback(() => {
-    const prev = past.current.pop();
-    if (!prev) return false;
-    future.current.push(latest.current);
-    lastMerge.current = null;
-    latest.current = prev;
-    setState(prev);
-    return true;
-  }, []);
-  const redo = useCallback(() => {
-    const next = future.current.pop();
-    if (!next) return false;
-    past.current.push(latest.current);
-    latest.current = next;
-    setState(next);
-    return true;
-  }, []);
+  // one event build on each other. Each change to pages is a step,
+  // except that typing in one place is one step.
+  const update = useCallback(
+    (fn: (s: State) => void, merge?: string, by = ME) => {
+      const before = latest.current;
+      const next = structuredClone(before);
+      fn(next);
+      const pages = changedPages(before, next);
+      if (Object.keys(pages).length) {
+        const now = Date.now();
+        const last = past.current.at(-1);
+        if (
+          merge &&
+          last?.merge === merge &&
+          last.by === by &&
+          now - last.at < MERGE_MS
+        ) {
+          for (const [id, change] of Object.entries(pages))
+            last.pages[id] = {
+              before: id in last.pages ? last.pages[id].before : change.before,
+              after: change.after,
+            };
+          last.at = now;
+        } else {
+          past.current.push({ by, merge, at: now, pages });
+          if (past.current.length > 300) past.current.shift();
+        }
+        if (by === ME) future.current = [];
+      }
+      latest.current = next;
+      setState(next);
+    },
+    [],
+  );
+  const step = useCallback(
+    (from: Step[], to: Step[], pageId: string, back: boolean) => {
+      for (let i = from.length - 1; i >= 0; i--) {
+        const s = from[i];
+        if (s.by !== ME || !(pageId in s.pages)) continue;
+        from.splice(i, 1);
+        s.merge = undefined;
+        to.push(s);
+        const next = applyStep(latest.current, s, back);
+        latest.current = next;
+        setState(next);
+        return true;
+      }
+      return false;
+    },
+    [],
+  );
+  const undo = useCallback(
+    (pageId: string) => step(past.current, future.current, pageId, true),
+    [step],
+  );
+  const redo = useCallback(
+    (pageId: string) => step(future.current, past.current, pageId, false),
+    [step],
+  );
   const act = useMemo(() => actions(update, () => latest.current), [update]);
 
-  const [saved, setSaved] = useState(true);
+  const [save, setSave] = useState<SaveState>("saved");
+  const [attempt, setAttempt] = useState(0);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    setSaved(false);
+    setSave(navigator.onLine ? "saving" : "offline");
     const timer = setTimeout(() => {
-      localStorage.setItem(KEY, JSON.stringify(state));
-      setSaved(true);
+      try {
+        localStorage.setItem(KEY, JSON.stringify(state));
+        setSave(navigator.onLine ? "saved" : "offline");
+      } catch {
+        setSave("failed");
+      }
     }, 250);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [state, attempt]);
+  useEffect(() => {
+    const follow = () =>
+      setSave((now) =>
+        now === "failed" ? now : navigator.onLine ? "saved" : "offline",
+      );
+    addEventListener("online", follow);
+    addEventListener("offline", follow);
+    return () => {
+      removeEventListener("online", follow);
+      removeEventListener("offline", follow);
+    };
+  }, []);
+  const retrySave = useCallback(() => setAttempt((n) => n + 1), []);
 
   const reset = useCallback(() => {
     const fresh = sample(t, lang);
@@ -642,8 +720,8 @@ export function StoreProvider({
   }, [t, lang]);
 
   const value = useMemo(
-    () => ({ state, act, reset, undo, redo, saved }),
-    [state, act, reset, undo, redo, saved],
+    () => ({ state, act, reset, undo, redo, save, retrySave }),
+    [state, act, reset, undo, redo, save, retrySave],
   );
   return (
     <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

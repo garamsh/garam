@@ -237,10 +237,8 @@ func (p *accessFixturePlaces) run(ctx context.Context, name string, args []strin
 	case "instance":
 		return p.addInstance(args)
 	case "issuer":
-		if len(args) == 1 && args[0] == "--off" {
-			return nil, nil
-		}
-		return cannotModel("the daemon has no issuer of session tokens"), nil
+		return cannotModel("the daemon's one place is a PC, whose harness reaches its model by the owner's login, " +
+			"so it has no session-token issuer to turn off"), nil
 	case "max-dials":
 		n, err := strconv.Atoi(strings.Join(args, " "))
 		if err != nil {

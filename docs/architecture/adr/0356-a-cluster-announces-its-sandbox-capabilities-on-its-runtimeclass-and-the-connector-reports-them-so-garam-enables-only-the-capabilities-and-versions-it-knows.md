@@ -1,6 +1,6 @@
 # ADR 0356: a cluster announces its sandbox capabilities on its RuntimeClass, and the connector reports them so garam enables only the capabilities and versions it knows
 
-> Status: accepted
+> Status: accepted; its last Consequence is superseded by [ADR 0358](./0358-the-connector-enables-its-live-channel-plugins-and-egress-path-only-where-the-cluster-announces-node-api-plugins-and-egress-and-says-why-it-does-not-otherwise.md)
 > Date: 2026-12-20
 
 Drafted for bundle 5 of #3174. 0352 is the last on `dev`; 0353 to 0355

@@ -2651,3 +2651,7 @@ ADRs:
   — the terminal, file and file-search calls take `container` where the
   cluster announces `multi-container/v1` (CH-15, release 0.3.0), and act in
   the main container otherwise; accepted (#3174)
+- [0358](./adr/0358-the-connector-enables-its-live-channel-plugins-and-egress-path-only-where-the-cluster-announces-node-api-plugins-and-egress-and-says-why-it-does-not-otherwise.md)
+  — the connector enables its live channel, plugins and egress path only
+  where the cluster announces `node-api`, `plugins` and `egress`, and logs
+  why it does not; supersedes the last Consequence of 0356; accepted (#3174)

@@ -74,17 +74,18 @@ func restartValue(at time.Time) string {
 // A workspace just made (fresh) takes the Bot's standing restart word as already served: it holds no
 // state a restart would apply, and a request made before it existed is not one for it.
 func (s *service) givePlugins(ctx context.Context, t target, declared Declared, fresh bool) error {
-	if t.place.Plugins == nil {
+	host := t.place.plugins()
+	if host == nil {
 		return nil
 	}
-	if err := t.place.Plugins.SetPlugins(ctx, t.name, pluginsOf(declared.Plugins)); err != nil {
+	if err := host.SetPlugins(ctx, t.name, pluginsOf(declared.Plugins)); err != nil {
 		return err
 	}
 	if value := restartValue(declared.WorkspaceRestart); value != "" {
 		if fresh {
-			return t.place.Plugins.AdoptRestart(ctx, t.name, value)
+			return host.AdoptRestart(ctx, t.name, value)
 		}
-		return t.place.Plugins.RequestRestart(ctx, t.name, value)
+		return host.RequestRestart(ctx, t.name, value)
 	}
 	return nil
 }
@@ -106,7 +107,8 @@ func (s *service) syncPlugins(ctx context.Context) {
 	bots := map[string]*pluginBot{}
 	for _, provider := range slices.Sorted(maps.Keys(s.cfg.Places)) {
 		place := s.cfg.Places[provider]
-		if place.Plugins == nil {
+		host := place.plugins()
+		if host == nil {
 			continue
 		}
 		all, err := place.Provider.List(ctx)
@@ -128,7 +130,7 @@ func (s *service) syncPlugins(ctx context.Context) {
 			if err := s.givePlugins(ctx, t, found.declared, false); err != nil {
 				log.Warn("the plugin pass cannot give a workspace its plugins", "error", err)
 			}
-			read, err := place.Plugins.Plugins(ctx, ws.Name)
+			read, err := host.Plugins(ctx, ws.Name)
 			if err != nil {
 				log.Warn("the plugin pass cannot read a workspace's plugins", "error", err)
 				found.restarted = false

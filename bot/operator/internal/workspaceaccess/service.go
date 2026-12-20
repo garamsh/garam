@@ -43,6 +43,33 @@ type Place struct {
 	// Principals names whom each of its workspaces acts for, for the egress gateway's token broker, and
 	// is nil at a place whose gateway asks no broker (garam root ADR-0344).
 	Principals PrincipalHost
+	// Announced answers whether the cluster announces a capability of garamsh/sandbox-capabilities that
+	// garam knows (cluster-connection REP-16), by name. Model needs egress and Plugins needs plugins: a
+	// place whose cluster does not announce one acts as a place with none. Nil answers every
+	// capability, which is a place whose cluster's announcement is not read.
+	Announced func(capability string) bool
+}
+
+// Capabilities garam turns on by what the cluster announces.
+const (
+	capabilityPlugins = "plugins"
+	capabilityEgress  = "egress"
+)
+
+// plugins is the place's plugin host, or nil where it has none or its cluster does not announce plugins.
+func (p Place) plugins() PluginHost {
+	if p.Announced != nil && !p.Announced(capabilityPlugins) {
+		return nil
+	}
+	return p.Plugins
+}
+
+// model is the place's model issuer, or nil where it has none or its cluster does not announce egress.
+func (p Place) model() ModelIssuer {
+	if p.Announced != nil && !p.Announced(capabilityEgress) {
+		return nil
+	}
+	return p.Model
 }
 
 // PrincipalHost is a place's provider that names on each workspace whom it acts for: the agent-sandbox

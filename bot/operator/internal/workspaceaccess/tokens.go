@@ -30,7 +30,7 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 	if err := s.checkSubjects(ctx, c, tools, request.Subjects); err != nil {
 		return err
 	}
-	model, issuer := t.place.Model, t.place.Tools
+	model, issuer := t.place.model(), t.place.Tools
 	if model == nil || len(tools) > 0 && issuer == nil {
 		return errWaitingForGateway
 	}

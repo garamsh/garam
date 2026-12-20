@@ -168,6 +168,9 @@ type workspaceEnv struct {
 	botTokenAudience string
 	// principal answers whom a Bot's workspaces act for (garam root ADR-0344).
 	principal func(workspaceaccess.Bot) string
+	// announced answers whether the cluster announces a capability, which the agent-sandbox place's plugins
+	// and model routes need (ADR 0356).
+	announced func(capability string) bool
 	log       *slog.Logger
 }
 
@@ -298,7 +301,7 @@ func placesOf(
 	}
 	sandboxPlace := workspaceaccess.Place{
 		Provider: sandboxes, ModelURL: o.sandboxEgressLLMURL, ToolProxyURL: o.sandboxToolProxyURL,
-		Model: egressroute.Issuer{Routes: env.routes},
+		Model: egressroute.Issuer{Routes: env.routes}, Announced: env.announced,
 	}
 	// mvmd carries a Bot's plugins on its Sandboxes (bot ADR 0098).
 	if host, ok := sandboxes.(workspaceaccess.PluginHost); ok {

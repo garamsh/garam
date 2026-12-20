@@ -37,6 +37,7 @@ import (
 
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 	botkube "github.com/garamsh/garam/bot/operator/internal/bottoken/kube"
+	"github.com/garamsh/garam/bot/operator/internal/capgate"
 	"github.com/garamsh/garam/bot/operator/internal/clusteridentity"
 	"github.com/garamsh/garam/bot/operator/internal/clusteridentity/secret"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
@@ -227,6 +228,8 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	}
 	// Whom a Bot's workspaces act for is known once garam is connected, before anything is served.
 	principals := &botPrincipals{}
+	announced := &announcedCapabilities{}
+	gate := capgate.New(announced.read, log)
 	env := workspaceEnv{
 		rest: workspaceRest, kube: workspaceKube, release: release, namespaces: namespaces,
 		keys: workspaceKeys{credentialkube.Keys{Kube: kube}}, pods: workspacekube.Pods{Kube: workspaceKube},
@@ -235,7 +238,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		},
 		liveBots: liveBots, pluginStatus: pluginStatus, routes: objects,
 		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
-		principal: principals.of, log: log,
+		principal: principals.of, announced: gate.On, log: log,
 	}
 	workspaces, err := workspaceAccess(ctx, o.workspaces, env)
 	if err != nil {
@@ -262,7 +265,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	group, ctx := errgroup.WithContext(ctx)
 	if garam != nil {
 		env := garamEnv{link: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
-			release: release, log: log, keys: botkube.Keys{Kube: kube}, principals: principals}
+			release: release, log: log, keys: botkube.Keys{Kube: kube}, principals: principals, announced: announced, gate: gate}
 		if err := connectGaram(ctx, o, env, &tokenConfig, group); err != nil {
 			return err
 		}
@@ -328,6 +331,10 @@ type garamEnv struct {
 	keys bottoken.Keys
 	// principals is bound to the declarations domain once it is built.
 	principals *botPrincipals
+	// announced is bound to the declarations domain once it is built, and gate answers by it which of the
+	// connector's functions the cluster's announced capabilities turn on (REP-16, ADR 0356).
+	announced *announcedCapabilities
+	gate      *capgate.Gate
 }
 
 // connectGaram establishes the cluster's identity, builds the declarations domain, points interface 6
@@ -375,6 +382,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	tokens.Record = string(link.Cluster())
 	tokens.Bots = appliedBots{declarations}
 	env.principals.record, env.principals.declarations = string(link.Cluster()), declarations
+	env.announced.declarations = declarations
 	tokens.HTTP = env.link.Client
 	tokens.TokenURL = link.TokenURL
 	tokens.Actor = link.Token
@@ -407,7 +415,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	}
 	channel, err := liveChannel(o.workspaces, liveChannelEnv{
 		rest: env.rest, release: env.release, declarations: declarations, baseURL: o.garamURL, garam: env.link,
-		token: link.Token, invalidate: link.Invalidate,
+		token: link.Token, invalidate: link.Invalidate, announced: env.gate.On,
 	})
 	if err != nil {
 		return err
@@ -465,6 +473,23 @@ func (p *botPrincipals) of(bot workspaceaccess.Bot) string {
 		return ""
 	}
 	return string(grn)
+}
+
+// announcedCapabilities answers what the declarations domain's last pass read of the cluster's RuntimeClass
+// (REP-16), and that it read nothing while garam is off or before the first pass. connectGaram binds it.
+type announcedCapabilities struct {
+	declarations declaration.Service
+}
+
+func (a *announcedCapabilities) read() ([]string, bool) {
+	if a.declarations == nil {
+		return nil, false
+	}
+	status, ok := a.declarations.Status()
+	if !ok || status.Capabilities == nil {
+		return nil, false
+	}
+	return status.Capabilities, true
 }
 
 // workspaceKeys are the API server's keys for interface 7.

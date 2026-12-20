@@ -317,6 +317,11 @@ func placesOf(
 		Provider: sandboxes, ModelURL: o.sandboxEgressLLMURL, ToolProxyURL: o.sandboxToolProxyURL,
 		Model: egressroute.Issuer{Routes: env.routes}, Announced: env.announced,
 	}
+	// The chart's tool proxy issues for the place only where it is the place's own tool proxy: a credential
+	// of its audience is not sent to a proxy the chart does not run (ADR 0125).
+	if tools != nil && o.sandboxToolProxyURL == o.podToolProxyURL {
+		sandboxPlace.Tools = tools
+	}
 	if o.sandboxEgressProxyURL != "" {
 		host, err := gatewayHostOf(o.sandboxToolProxyURL)
 		if err != nil {

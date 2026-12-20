@@ -373,7 +373,14 @@ func TestPlacesOf_GivesThePodPlaceTheChartsToolProxyAsItsToolIssuerWhereItsFlags
 	assert.Equal(t, []workspaceaccess.PlaceTool{{Name: "deploy", Audience: "deploy.example.com"}}, held,
 		"the Bots' tools are read from their catalogs' namespace")
 	assert.Nil(t, places[sandboxworkspace.Name].Tools,
-		"the agent-sandbox place has no tool issuer, so the credential never leaves the chart")
+		"a tool proxy of the installer's own is sent no credential of the chart's proxy's audience (ADR 0125)")
+
+	same := with
+	same.sandboxToolProxyURL = toolProxyURL
+	places, err = placesOf(same, env, nil, nil, sandboxStub{})
+	require.NoError(t, err)
+	assert.Same(t, places["pod"].Tools, places[sandboxworkspace.Name].Tools,
+		"where the chart's proxy is the agent-sandbox place's too, one issuer serves both (ADR 0125)")
 
 	for name, change := range map[string]func(*workspaceOptions){
 		"no credential":           func(o *workspaceOptions) { o.toolCredentialFile = "" },

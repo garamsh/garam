@@ -55,6 +55,10 @@ type Objects interface {
 	// and answers an error that is egressroute.ErrUnreadable where the connector may not list them or
 	// the cluster holds no definition of them (REP-15).
 	Routes(ctx context.Context) ([]connection.Route, error)
+	// Capabilities reads the capabilities the RuntimeClass named class announces in its annotation
+	// sandbox.garam.sh/capabilities (REP-16): each valid entry once, as announced, none where the
+	// class announces none, and an error where the class cannot be read.
+	Capabilities(ctx context.Context, class string) ([]string, error)
 }
 
 var (

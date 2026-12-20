@@ -395,3 +395,8 @@ func TestPlaceAudiences_AreTheSharedSetOfInterface7sTheBotTokenServersAndTheAPIS
 	// The manager reads the same set (ADR 0106), so the two refuse one list.
 	assert.Equal(t, ownaudience.Of(workspaceaccess.DefaultAudience, bottoken.DefaultAudience, o.apiAudiences), audiences)
 }
+
+func TestAnnouncedRuntimeClass_IsTheSandboxPlacesAndNoneWhereThePlaceIsOff(t *testing.T) {
+	assert.Equal(t, "sandbox-class", workspaceOptions{sandboxNamespace: "sandboxes", sandboxRuntimeClass: "sandbox-class"}.announcedRuntimeClass())
+	assert.Empty(t, workspaceOptions{sandboxRuntimeClass: "sandbox-class"}.announcedRuntimeClass(), "the place is off")
+}

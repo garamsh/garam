@@ -39,6 +39,9 @@ type Report struct {
 	// Routes is REP-15's routes of the cluster, kept with the report: nil where the client sent none,
 	// empty where its cluster has none.
 	Routes []connection.Route `json:"routes,omitzero"`
+	// Capabilities is REP-16's capabilities the cluster announced, kept with the report: nil where the client
+	// sent none, empty where its cluster announced none.
+	Capabilities []string `json:"capabilities,omitzero"`
 }
 
 // ReportConnector is a report's connector member.
@@ -109,6 +112,9 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) error {
 		return refuse(http.StatusBadRequest, codeInvalidRequest, "%v", err)
 	}
 	if err := connection.CheckRoutes(report.Routes); err != nil {
+		return refuse(http.StatusBadRequest, codeInvalidRequest, "%v", err)
+	}
+	if err := connection.CheckCapabilities(report.Capabilities); err != nil {
 		return refuse(http.StatusBadRequest, codeInvalidRequest, "%v", err)
 	}
 	report.Usage = nil

@@ -121,6 +121,38 @@ subjects:
     name: {{ .Release.Name }}-connector
     namespace: {{ .Release.Namespace }}
 {{- end }}
+{{- if and .Values.workspaces.agentSandbox.namespace (include "garam-connector.garamOn" .) }}
+---
+# The connector's read of the RuntimeClass its agent-sandbox workspaces run on, by name, whose annotation
+# sandbox.garam.sh/capabilities it reports to garam (cluster-connection REP-16): get, nothing listed or
+# written and no other object.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-connector-runtime-class
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [node.k8s.io]
+    resources: [runtimeclasses]
+    resourceNames: [{{ required "workspaces.agentSandbox.runtimeClass is required where workspaces.agentSandbox.namespace is set" .Values.workspaces.agentSandbox.runtimeClass | quote }}]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-connector-runtime-class
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-connector-runtime-class
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-connector
+    namespace: {{ .Release.Namespace }}
+{{- end }}
 {{- if and .Values.connector.enabled .Values.connector.tokenBroker.senders }}
 ---
 # The connector's review of an egress gateway's ServiceAccount token, which admits the gateway to the

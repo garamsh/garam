@@ -131,7 +131,8 @@ The client is its cluster's token broker: the egress gateway (garamsh/sluice) as
   - `declarations`, the outcome of each identifier the client last received: `applied`, `conflict`, `invalid`, `namespaceNotWatched` or `refused`, with the generation and a message;
   - `objects`, every own object (see Terms) of a declared kind in the namespaces whose claim names its release;
   - where the client takes its cluster's egress gateway's events, `usage`, the events no accepted report carried yet (REP-14);
-  - where the client can list them, `routes`, every model and API route of its cluster, by name (REP-15).
+  - where the client can list them, `routes`, every model and API route of its cluster, by name (REP-15);
+  - where the client can read them, `capabilities`, what its cluster's sandbox implementation announces (REP-16).
 - **REP-2.** Each object carries `apiVersion`, `kind`, `namespace`, `name`, `uid`, `owner`, `generation` and `status`. A garam-owned object also carries its `declarationId` and `orphaned`. A cluster-owned object also carries its `spec`.
 - **REP-3.** A report MUST NOT carry a Secret, a ConfigMap, or any object of a kind that is not declared. A secret is named only as DECL-8 names it.
 - **REP-4.** The client MUST send a report within 10 seconds of a change it observed, and at least every 5 minutes. It MUST NOT send a report while an earlier one is unanswered, unless it has given that request up.
@@ -141,7 +142,11 @@ The client is its cluster's token broker: the egress gateway (garamsh/sluice) as
 - **REP-8.** The server MUST ignore an outcome or an object that names a declaration identifier not placed on the reporting record. It records nothing of either.
 - **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 and REP-15 are the exceptions.
 
-REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, and CTOK-1 to CTOK-6 of release 0.15.0.
+REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, CTOK-1 to CTOK-6 of release 0.15.0, and REP-16 of release 0.16.0.
+
+Release 0.16.0 (garamsh/garam#3174, garam root ADR-0356):
+
+- **REP-16, an added member.** A report may carry `capabilities`. A server of 0.15.0 or earlier ignores it (T-4), and a server of 0.16.0 reads a report without it, a client of 0.15.0 or earlier's among them, as one from a cluster whose capabilities it does not know, which it treats as the basic functions alone.
 
 Release 0.15.0 (garamsh/garam#3120 and #3121, garam root ADR-0344):
 
@@ -237,6 +242,11 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
 
 ## Compatibility
 
+- **REP-16.** A client SHOULD send `capabilities`: what its cluster's sandbox implementation announces, where it can read it, and MUST leave the member out where it could not, so that a server tells a cluster that announces nothing from one whose announcement it does not know. The announcement is the annotation `sandbox.garam.sh/capabilities` of the RuntimeClass the client places workspaces on, a comma-separated list of `<name>/v<N>` entries (the capabilities specification of [garamsh/sandbox-capabilities](https://github.com/garamsh/sandbox-capabilities/releases/tag/v1.0.0-rc.1), ANN-4).
+  - A name is lower-case kebab-case and a version a whole number from 1. The client sends each valid entry once as announced, one for each name and version, and drops an entry that is not valid, a name it does not know among those it keeps. An announcement of several versions of one name is sent as all of them. At most 100 entries.
+  - A server MUST refuse, with 400 `invalid_request`, a report whose `capabilities` holds more than 100 entries, an entry that is not `<name>/v<N>` in that form, or an entry twice.
+  - A server MUST ignore a name it does not know and a version of a known name it does not know. For a name it knows, it enables the highest version announced that it also knows, and for a capability that is not announced it offers no function that needs it: without `grow-disk` a workspace's disk is not grown, and without `suspend-memory` a workspace is suspended rather than paused. The names of version 1 are `node-api`, `suspend-memory`, `snapshot`, `template-restore`, `node-wake`, `plugins`, `display`, `grow-disk`, `egress` and `trust-policy`.
+  - Absent `capabilities`, a server offers the basic functions alone.
 - **Within `v1alpha1`,** a release of either side MAY add an optional member, an error code or an outcome value. It MUST NOT remove or rename a member, or change what one means.
 - **A correction is not a break.** A release MAY change what a member means where the earlier meaning could not be implemented correctly. Release notes name each such change. REP-5 is one: no conforming server could order reports by a client's clock across the replacement of a Pod, so it keeps the report it accepted last.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.

@@ -224,6 +224,15 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	})
 }
 
+// announcedRuntimeClass is the RuntimeClass whose capabilities the connector reports (REP-16): the one
+// the agent-sandbox place runs on, and none where the place is off.
+func (o workspaceOptions) announcedRuntimeClass() string {
+	if o.sandboxNamespace == "" {
+		return ""
+	}
+	return o.sandboxRuntimeClass
+}
+
 // sandboxProvider builds the agent-sandbox place's provider from o, or answers nil where the place is
 // off. Its namespace is its own, so a Sandbox's Pod never meets a Pod workspace of the same name.
 func sandboxProvider(o workspaceOptions, env workspaceEnv) (workspace.Provider, error) {

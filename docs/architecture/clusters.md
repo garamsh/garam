@@ -218,6 +218,18 @@ garam-server's `clusters.md`.
   binds broker secrets for garam's bots alone. The connector's side is
   `bot/operator/docs/architecture/connector.md`; garam-server's answer
   is its `clusters.md`.
+- **A cluster announces what its sandbox implementation serves, and garam
+  enables only what it knows**
+  ([ADR-0356](./adr/0356-a-cluster-announces-its-sandbox-capabilities-on-its-runtimeclass-and-the-connector-reports-them-so-garam-enables-only-the-capabilities-and-versions-it-knows.md)).
+  The connector reads the annotation `sandbox.garam.sh/capabilities` of
+  the RuntimeClass its workspaces run on and reports the valid
+  `<name>/v<N>` entries as `capabilities`,
+  `bot/api/cluster-connection/v1alpha1/README.md` REP-16 (release
+  0.16.0). garam ignores a name or version it does not know, enables the
+  highest announced version it knows, and offers no function whose
+  capability is not announced; absent the member, it offers the basic
+  functions alone. The connector's side is
+  `bot/operator/docs/architecture/connector.md`.
 - **A PC's desktop is its gateway's token broker**
   ([ADR-0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)).
   It serves the same `TokenBroker/IssueToken` on a Unix socket of mode

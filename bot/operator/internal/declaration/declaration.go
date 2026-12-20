@@ -98,4 +98,7 @@ type Status struct {
 	// Routes are the cluster's model and API routes as the pass read them (REP-15), by name, and nil
 	// where the pass could not list them.
 	Routes []connection.Route
+	// Capabilities are the capabilities the cluster's RuntimeClass announces as the pass read them
+	// (REP-16), valid entries as announced, and nil where the pass could not read them.
+	Capabilities []string
 }

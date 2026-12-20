@@ -49,6 +49,9 @@ type Config struct {
 	// TrustPolicyAccess is the right the chart gave the connector on the cluster's TrustPolicy: none,
 	// read or write (REP-13). Empty is none.
 	TrustPolicyAccess string
+	// RuntimeClass is the RuntimeClass the connector's workspaces run on, whose announced capabilities
+	// every report carries (REP-16). Empty is none: the report names none.
+	RuntimeClass string
 	// Usage, where set, hands each report the egress gateway's events the connector took (REP-14).
 	Usage   Usage
 	Objects Objects
@@ -269,6 +272,7 @@ func (s *service) pass(ctx context.Context) error {
 	release := s.definitionsRelease(ctx)
 	trustPolicy := s.trustPolicyOf(ctx)
 	routes := s.routesOf(ctx)
+	capabilities := s.capabilitiesOf(ctx)
 	decided := decide(s.cfg.Record, s.cfg.ReportOnly, s.watched, held, tombstones, seen)
 	var failed []error
 	for _, w := range decided.writes {
@@ -288,7 +292,7 @@ func (s *service) pass(ctx context.Context) error {
 	s.status = &Status{ObservedAt: observed, ReportOnly: s.cfg.ReportOnly, Namespaces: decided.claimed,
 		ClaimedElsewhere: decided.elsewhere, Declarations: results, Orphans: decided.orphans,
 		Objects: decided.objects, DefinitionsRelease: release, TrustPolicyAccess: s.cfg.TrustPolicyAccess,
-		TrustPolicy: trustPolicy, Routes: routes}
+		TrustPolicy: trustPolicy, Routes: routes, Capabilities: capabilities}
 	s.mu.Unlock()
 	s.passed()
 	return errors.Join(failed...)
@@ -411,6 +415,21 @@ func (s *service) routesOf(ctx context.Context) []connection.Route {
 		return nil
 	}
 	return routes
+}
+
+// capabilitiesOf reads the capabilities the cluster's RuntimeClass announces for the report (REP-16). Where
+// the connector has no class or cannot read it, the report names none, and the next pass reads it again.
+func (s *service) capabilitiesOf(ctx context.Context) []string {
+	if s.cfg.RuntimeClass == "" {
+		return nil
+	}
+	capabilities, err := s.cfg.Objects.Capabilities(ctx, s.cfg.RuntimeClass)
+	if err != nil {
+		s.cfg.Log.Warn("the RuntimeClass's capabilities could not be read; the report names none",
+			"runtimeClass", s.cfg.RuntimeClass, "error", err)
+		return nil
+	}
+	return capabilities
 }
 
 // sameTrustPolicy is whether a and b trust the same signers and require the same, as their JSON says: an

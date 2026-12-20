@@ -13,6 +13,7 @@ import (
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	coordinationv1 "k8s.io/api/coordination/v1"
+	nodev1 "k8s.io/api/node/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -219,6 +220,17 @@ func (o *Objects) WriteTrustPolicy(ctx context.Context, spec connection.TrustPol
 // holds the watched namespaces alone (REP-15).
 func (o *Objects) Routes(ctx context.Context) ([]connection.Route, error) {
 	return egressroute.List(ctx, o.direct)
+}
+
+// Capabilities reads the RuntimeClass named class from the API server, which is cluster-scoped, and the
+// capabilities its annotation announces (REP-16): only the valid entries, each once, in the order
+// announced. A class that announces none answers an empty list.
+func (o *Objects) Capabilities(ctx context.Context, class string) ([]string, error) {
+	var runtimeClass nodev1.RuntimeClass
+	if err := o.direct.Get(ctx, client.ObjectKey{Name: class}, &runtimeClass); err != nil {
+		return nil, fmt.Errorf("read the RuntimeClass %s: %w", class, err)
+	}
+	return connection.CapabilityEntries(connection.ParseCapabilities(runtimeClass.GetAnnotations()[connection.AnnotationCapabilities])), nil
 }
 
 // trustPolicySpec reads a TrustPolicy's spec as the protocol carries it; a member the protocol does not

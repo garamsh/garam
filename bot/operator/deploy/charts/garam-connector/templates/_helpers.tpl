@@ -292,7 +292,44 @@ those its own is refused as.
 {{- else if not .Values.workspaces.pod.enforcesNetworkPolicy -}}
 {{- fail "toolProxy.enabled needs workspaces.pod.enforcesNetworkPolicy: the proxy's NetworkPolicy keeps its surfaces to the connector and the workspaces" -}}
 {{- end -}}
+{{- $sandbox := .Values.workspaces.agentSandbox -}}
+{{- if and $sandbox.namespace (not $sandbox.toolProxyURL) -}}
+{{- if not $sandbox.egressProxyURL -}}
+{{- fail "workspaces.agentSandbox.egressProxyURL is required where the agent-sandbox place uses the chart's tool proxy: a Sandbox reaches it through the egress gateway's proxy alone" -}}
+{{- else if not (include "garam-connector.sandboxToolProxyNodes" .) -}}
+{{- fail "the agent-sandbox place reaches the chart's tool proxy from its node: set workspaces.agentSandbox.toolProxyNodes.cidr or .cilium, or workspaces.agentSandbox.nodeAPI.cidr" -}}
+{{- end -}}
+{{- end -}}
 true
+{{- end -}}
+{{- end -}}
+
+{{/*
+sandboxToolProxyURL is the tool proxy the agent-sandbox place's workspaces reach: workspaces.agentSandbox.toolProxyURL
+where it is set, and else, where the chart runs the tool proxy (operator ADR 0123), the proxy's own
+complete Service name, https://<service>.<namespace>.svc, which a Sandbox names in its EgressPolicy
+and reaches through the egress gateway's proxy.
+*/}}
+{{- define "garam-connector.sandboxToolProxyURL" -}}
+{{- $sandbox := .Values.workspaces.agentSandbox -}}
+{{- if $sandbox.toolProxyURL -}}
+{{- $sandbox.toolProxyURL -}}
+{{- else if include "garam-connector.toolProxyOn" . -}}
+https://{{ include "garam-connector.toolProxyService" . }}.{{ .Values.toolProxy.namespace }}.svc
+{{- end -}}
+{{- end -}}
+
+{{/*
+sandboxToolProxyNodes answers the CIDR of the nodes a Sandbox's connection reaches the chart's tool proxy
+from, which the mvmd egress gateway makes on the node: workspaces.agentSandbox.toolProxyNodes.cidr, else
+nodeAPI.cidr, the nodes' range too. Empty where only toolProxyNodes.cilium names them.
+*/}}
+{{- define "garam-connector.sandboxToolProxyNodes" -}}
+{{- $sandbox := .Values.workspaces.agentSandbox -}}
+{{- if $sandbox.toolProxyNodes.cilium -}}
+cilium
+{{- else -}}
+{{- $sandbox.toolProxyNodes.cidr | default $sandbox.nodeAPI.cidr -}}
 {{- end -}}
 {{- end -}}
 

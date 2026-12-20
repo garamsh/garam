@@ -364,6 +364,11 @@ func (b *syncBuffer) String() string {
 }
 
 // harness is a workspace access service over stand-ins, served over TLS.
+const (
+	gatewayProxy    = "http://10.77.255.1:3128"
+	gatewayToolHost = "tools.invalid:443"
+)
+
 type harness struct {
 	t          *testing.T
 	api        *apiServer
@@ -390,6 +395,9 @@ type options struct {
 	growDisk bool
 	// secretBindings has the place's provider take secret bindings (interface 3 GATE-2).
 	secretBindings bool
+	// gatewayHosts has the place's provider take gateway hosts (interface 3 GATE-1), and gives the place
+	// the proxy and the host a workspace of it reaches the tool proxy through.
+	gatewayHosts bool
 	// principal has the place name whom its workspaces act for, and the service answer it for every
 	// Bot (garam root ADR-0344).
 	principal string
@@ -409,7 +417,7 @@ func newHarness(t *testing.T, o options) *harness {
 		namespaces: &namespaces{bots: map[workspaceaccess.Bot]workspaceaccess.Declared{}, unclaimed: map[string]bool{}},
 		provider: &provider{
 			Provider: workspacefake.New(workspace.Capabilities{Labels: true, GrowDisk: o.growDisk,
-				SecretBindings: o.secretBindings}), failWith: map[string]error{},
+				SecretBindings: o.secretBindings, GatewayHosts: o.gatewayHosts}), failWith: map[string]error{},
 			calls: map[string]int{},
 		},
 		issuer: &issuer{catalog: []workspaceaccess.PlaceTool{{Name: "github"}}},
@@ -422,6 +430,7 @@ func newHarness(t *testing.T, o options) *harness {
 	if o.noToolIssuer {
 		place.Tools = nil
 	}
+	place.GatewayProxyURL, place.GatewayHosts = gatewayProxy, []string{gatewayToolHost}
 	var principal func(workspaceaccess.Bot) string
 	if o.principal != "" {
 		h.principals = &principals{written: map[workspace.Name]string{}, provider: h.provider}

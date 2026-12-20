@@ -14,7 +14,8 @@ import (
 )
 
 // egressPolicies is the EgressPolicy (garamsh/sandbox-capabilities, sandbox.garam.sh/v1alpha1): the routes a
-// workspace's Pod may use, by name, which the sandbox implementation gives the egress gateway.
+// workspace's Pod may use, by name, and the host:port destinations it may CONNECT to through the egress
+// gateway, which the sandbox implementation gives the gateway.
 var egressPolicies = schema.GroupVersionResource{Group: "sandbox.garam.sh", Version: "v1alpha1", Resource: "egresspolicies"}
 
 // annotationEgressPolicy is the Pod annotation that names the EgressPolicy of the Pod's namespace its
@@ -54,19 +55,31 @@ func (p *Provider) policies() dynamic.ResourceInterface {
 	return p.dynamic.Resource(egressPolicies).Namespace(p.cfg.Namespace)
 }
 
-// putPolicy makes the EgressPolicy of sandbox's name name routes, owned by the Sandbox so that deleting
-// the Sandbox deletes it, and deletes it where routes is empty.
-func (p *Provider) putPolicy(ctx context.Context, sandbox *unstructured.Unstructured, routes []string) error {
+// policySpec is the spec of an EgressPolicy: the routes it names and the host:port destinations the
+// gateway lets a workspace CONNECT to (GATE-1), the latter absent where there are none.
+func policySpec(routes, hosts []string) map[string]any {
+	spec := map[string]any{"routes": anySlice(routes)}
+	if len(hosts) > 0 {
+		spec["hosts"] = anySlice(hosts)
+	}
+
+	return spec
+}
+
+// putPolicy makes the EgressPolicy of sandbox's name name routes and hosts, owned by the Sandbox so that
+// deleting the Sandbox deletes it, and deletes it where both are empty.
+func (p *Provider) putPolicy(ctx context.Context, sandbox *unstructured.Unstructured, routes, hosts []string) error {
 	name := sandbox.GetName()
+	empty := len(routes) == 0 && len(hosts) == 0
 	held, err := p.policies().Get(ctx, name, metav1.GetOptions{})
 	switch {
-	case apierrors.IsNotFound(err) && len(routes) == 0:
+	case apierrors.IsNotFound(err) && empty:
 		return nil
 	case apierrors.IsNotFound(err):
 		policy := &unstructured.Unstructured{Object: map[string]any{
 			"apiVersion": egressPolicies.GroupVersion().String(),
 			"kind":       "EgressPolicy",
-			"spec":       map[string]any{"routes": anySlice(routes)},
+			"spec":       policySpec(routes, hosts),
 		}}
 		policy.SetName(name)
 		policy.SetNamespace(p.cfg.Namespace)
@@ -80,15 +93,15 @@ func (p *Provider) putPolicy(ctx context.Context, sandbox *unstructured.Unstruct
 		return nil
 	case err != nil:
 		return fmt.Errorf("get the egress policy of %s: %w", name, err)
-	case len(routes) == 0:
+	case empty:
 		if err := p.policies().Delete(ctx, name, metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
 			return fmt.Errorf("delete the egress policy of %s: %w", name, err)
 		}
 
 		return nil
 	}
-	if err := unstructured.SetNestedSlice(held.Object, anySlice(routes), "spec", "routes"); err != nil {
-		return fmt.Errorf("set the routes of the egress policy of %s: %w", name, err)
+	if err := unstructured.SetNestedMap(held.Object, policySpec(routes, hosts), "spec"); err != nil {
+		return fmt.Errorf("set the spec of the egress policy of %s: %w", name, err)
 	}
 	if _, err := p.policies().Update(ctx, held, metav1.UpdateOptions{}); err != nil {
 		return fmt.Errorf("update the egress policy of %s: %w", name, err)

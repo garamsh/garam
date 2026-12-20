@@ -96,3 +96,66 @@ func TestCreate_TheSameSpecWritesAPolicyAFailedCreateLeftUnwritten(t *testing.T)
 	require.NotNil(t, policyOf(t, f, "ws"))
 	assert.Equal(t, []string{"anthropic"}, routesOf(t, policyOf(t, f, "ws")))
 }
+
+func hostsOf(t *testing.T, policy *unstructured.Unstructured) []string {
+	t.Helper()
+	hosts, _, err := unstructured.NestedStringSlice(policy.Object, "spec", "hosts")
+	require.NoError(t, err)
+
+	return hosts
+}
+
+func TestCreate_AGatewayHostIsNamedInTheSandboxsEgressPolicy(t *testing.T) {
+	p, f := newTestProvider(t)
+	spec := boundTo("anthropic")
+	spec.GatewayHosts = []string{"garam-tool-proxy.tools.svc:443"}
+	_, _, err := p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+
+	policy := policyOf(t, f, "ws")
+	require.NotNil(t, policy)
+	assert.Equal(t, []string{"garam-tool-proxy.tools.svc:443"}, hostsOf(t, policy))
+	assert.Equal(t, []string{"anthropic"}, routesOf(t, policy), "the routes stay beside the hosts")
+}
+
+func TestCreate_AGatewayHostAloneMakesAPolicyTheSandboxsPodNames(t *testing.T) {
+	p, f := newTestProvider(t)
+	spec := testSpec()
+	spec.GatewayHosts = []string{"garam-tool-proxy.tools.svc:8443"}
+	_, _, err := p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+
+	policy := policyOf(t, f, "ws")
+	require.NotNil(t, policy, "hosts alone are a policy")
+	assert.Equal(t, []string{"garam-tool-proxy.tools.svc:8443"}, hostsOf(t, policy))
+	annotations, _, err := unstructured.NestedStringMap(f.sandbox(t, "ws").Object, "spec", "podTemplate", "metadata", "annotations")
+	require.NoError(t, err)
+	assert.Equal(t, "ws", annotations[annotationEgressPolicy])
+}
+
+func TestCreate_AReplaceRewritesThePolicysHostsAndNoneDeletesIt(t *testing.T) {
+	p, f := newTestProvider(t)
+	spec := testSpec()
+	spec.GatewayHosts = []string{"a.tools.svc:443"}
+	_, _, err := p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+
+	spec.GatewayHosts = []string{"b.tools.svc:443"}
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"b.tools.svc:443"}, hostsOf(t, policyOf(t, f, "ws")))
+
+	_, _, err = p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	assert.Nil(t, policyOf(t, f, "ws"), "a workspace with no route and no host leaves by no policy")
+}
+
+func TestCreate_AWorkspaceWithoutGatewayHostsHasNoHostsMember(t *testing.T) {
+	p, f := newTestProvider(t)
+	_, _, err := p.Create(t.Context(), "ws", boundTo("anthropic"))
+	require.NoError(t, err)
+
+	_, found, err := unstructured.NestedFieldNoCopy(policyOf(t, f, "ws").Object, "spec", "hosts")
+	require.NoError(t, err)
+	assert.False(t, found)
+}

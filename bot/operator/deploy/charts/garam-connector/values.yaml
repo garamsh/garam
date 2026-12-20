@@ -200,11 +200,31 @@ workspaces:
     # stopGrace is the termination grace of a Sandbox's Pod, which a stop ends it with.
     stopGrace: 30s
     # egressLLMURL is the LLM listener of the egress gateway its workspaces reach their model at, and
-    # toolProxyURL the tool proxy they reach, both required where namespace is set. A workspace reaches its
-    # model at egressLLMURL's /llm/<route>/ with the route's placeholder as its key, and its Sandbox's
-    # EgressPolicy names the routes its Bot uses, which connector.readRoutes lets the connector read.
+    # toolProxyURL the tool proxy they reach, both required where namespace is set, except toolProxyURL
+    # where toolProxy is enabled, which then may be left empty: the workspaces use the chart's proxy, at
+    # its complete Service name https://garam-tool-proxy.<toolProxy.namespace>.svc (operator ADR 0123).
+    # Set, toolProxyURL is the proxy they reach instead, and the chart opens nothing to the node for it.
+    # A workspace reaches its model at egressLLMURL's /llm/<route>/ with the route's placeholder as its
+    # key, and its Sandbox's EgressPolicy names the routes its Bot uses, which connector.readRoutes lets
+    # the connector read.
     egressLLMURL: ""
     toolProxyURL: ""
+    # egressProxyURL is the egress gateway's forward proxy, http://<host>:<port>, such as
+    # http://10.77.255.1:3128. A mvmd microVM leaves by that gateway alone and cannot reach a ClusterIP, so
+    # the workspaces are given it as HTTPS_PROXY, with no NO_PROXY, and CONNECT to the tool proxy's
+    # <host>:<port> through it; the Sandbox's EgressPolicy spec.hosts names that host and port, which the
+    # gateway admits. Required where the workspaces use the chart's tool proxy. Where it is set with a
+    # toolProxyURL of yours, that URL is reached the same way, and must be an https URL of a lower-case
+    # DNS name.
+    egressProxyURL: ""
+    # toolProxyNodes is where the connection to the chart's tool proxy comes from: the egress gateway
+    # connects from the Sandbox's node, so the proxy's NetworkPolicy admits the nodes on the proxy's port.
+    # cidr is the nodes' range, which defaults to nodeAPI.cidr; cilium true admits Cilium's host and
+    # remote-node entities with a CiliumNetworkPolicy instead, where the network plugin is Cilium and the
+    # nodes' addresses are not a range. One is required where the workspaces use the chart's tool proxy.
+    toolProxyNodes:
+      cidr: ""
+      cilium: false
     # nodeAPI is the workspace node API (garamsh/sandbox-capabilities), which the connector passes the calls of garam's live channel to: a
     # person's terminal, files, port preview, wake and pause on a workspace of a Bot garam declared here
     # (operator ADR 0117). On where garam is on and caConfigMap.name is set; off, the connector opens no
@@ -228,8 +248,9 @@ workspaces:
 # tokens, and it adds each tool's own credential, which never reaches a workspace. It reads each Bot's
 # tools and credentials from the one Secret the manager writes per Bot into its namespace. It needs the
 # bots' workspaces on, and workspaces.pod.toolProxyURL then is unset, since the chart gives the Pod
-# workspaces this proxy, and needs workspaces.pod.enforcesNetworkPolicy. The agent-sandbox place is not
-# given it, so workspaces.agentSandbox.toolProxyURL still names a proxy of yours.
+# workspaces this proxy, and needs workspaces.pod.enforcesNetworkPolicy. The agent-sandbox place is given
+# it too where workspaces.agentSandbox.toolProxyURL is empty (operator ADR 0123): it reaches the proxy
+# through workspaces.agentSandbox.egressProxyURL, and the proxy admits the nodes the gateway connects from.
 toolProxy:
   enabled: false
   # namespace is the proxy's own, which the chart renders and keeps on uninstall with the proxy's keys

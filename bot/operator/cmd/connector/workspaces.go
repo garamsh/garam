@@ -9,6 +9,7 @@ import (
 	"math"
 	"net"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,6 +54,10 @@ type workspaceOptions struct {
 	sandboxStopGrace    time.Duration
 	sandboxEgressLLMURL string
 	sandboxToolProxyURL string
+	// sandboxEgressProxyURL is the egress gateway's forward proxy a Sandbox reaches the tool proxy
+	// through, which a mvmd microVM cannot reach by its ClusterIP (operator ADR 0123). Empty, its
+	// workspaces are given no proxy and no gateway host.
+	sandboxEgressProxyURL string
 	// sandboxNodeCredentialFile is the connector's projected ServiceAccount token for mvmd's node API,
 	// and sandboxNodeCAFile the roots its node agents are verified against: given together, the live
 	// channel is served on the place's workspaces (operator ADR 0117).
@@ -106,6 +111,9 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 		"The LLM listener of the egress gateway an agent-sandbox workspace reaches its model at (bot ADR 0096).")
 	fs.StringVar(&o.sandboxToolProxyURL, "agent-sandbox-tool-proxy-url", "",
 		"The tool proxy an agent-sandbox workspace reaches.")
+	fs.StringVar(&o.sandboxEgressProxyURL, "agent-sandbox-egress-proxy-url", "",
+		"The egress gateway's forward proxy an agent-sandbox workspace reaches its tool proxy through, as its "+
+			"HTTPS_PROXY, with the tool proxy's host:port in its Sandbox's EgressPolicy. Empty, it is given neither.")
 	fs.StringVar(&o.sandboxNodeCredentialFile, "agent-sandbox-node-api-credential-file", "",
 		"File of the connector's projected ServiceAccount token of the audience mvmd's node API accepts, which the "+
 			"live channel calls each workspace's node API with. Set with --agent-sandbox-node-api-ca-file and garam on; "+
@@ -304,6 +312,16 @@ func placesOf(
 		Provider: sandboxes, ModelURL: o.sandboxEgressLLMURL, ToolProxyURL: o.sandboxToolProxyURL,
 		Model: egressroute.Issuer{Routes: env.routes}, Announced: env.announced,
 	}
+	if o.sandboxEgressProxyURL != "" {
+		host, err := gatewayHostOf(o.sandboxToolProxyURL)
+		if err != nil {
+			return nil, err
+		}
+		if err := checkProxyURL(o.sandboxEgressProxyURL); err != nil {
+			return nil, err
+		}
+		sandboxPlace.GatewayProxyURL, sandboxPlace.GatewayHosts = o.sandboxEgressProxyURL, []string{host}
+	}
 	// mvmd carries a Bot's plugins on its Sandboxes (bot ADR 0098).
 	if host, ok := sandboxes.(workspaceaccess.PluginHost); ok {
 		sandboxPlace.Plugins = host
@@ -480,4 +498,37 @@ func originsOf(service, namespace, address string) ([]string, error) {
 		}
 	}
 	return origins, nil
+}
+
+// gatewayHostOf is the host:port the egress gateway lets a Sandbox CONNECT to for the tool proxy at
+// toolURL: its lower-case DNS name and its port, 443 where the URL names none. A tool proxy a workspace
+// reaches through the gateway is an https URL, which the gateway tunnels.
+func gatewayHostOf(toolURL string) (string, error) {
+	u, err := url.Parse(toolURL)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+		return "", fmt.Errorf("--agent-sandbox-tool-proxy-url is an https URL where --agent-sandbox-egress-proxy-url is set")
+	}
+	port := u.Port()
+	if port == "" {
+		port = "443"
+	}
+	name := u.Hostname()
+	if name != strings.ToLower(name) || net.ParseIP(name) != nil || !strings.Contains(name, ".") {
+		return "", errors.New("--agent-sandbox-tool-proxy-url names a lower-case DNS name, as the egress gateway lets " +
+			"a workspace reach one, where --agent-sandbox-egress-proxy-url is set")
+	}
+
+	return net.JoinHostPort(name, port), nil
+}
+
+// checkProxyURL refuses a forward proxy that is not an http URL of a host and port, which holds no
+// credential, since every workspace's environment would carry it.
+func checkProxyURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" || u.Hostname() == "" || u.Port() == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" {
+		return errors.New("--agent-sandbox-egress-proxy-url is http://<host>:<port>, with no credential, path or query")
+	}
+
+	return nil
 }

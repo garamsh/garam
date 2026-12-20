@@ -166,8 +166,8 @@ func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[stri
 	}
 
 	metadata := map[string]any{"labels": labels}
-	if len(spec.SecretBindings) > 0 {
-		// The node agent gives the gateway the routes of the policy the Pod names (mvmd ADR 0173).
+	if len(spec.SecretBindings) > 0 || len(spec.GatewayHosts) > 0 {
+		// The node agent gives the gateway the routes and hosts of the policy the Pod names (mvmd ADR 0173).
 		metadata["annotations"] = map[string]any{annotationEgressPolicy: string(name)}
 	}
 

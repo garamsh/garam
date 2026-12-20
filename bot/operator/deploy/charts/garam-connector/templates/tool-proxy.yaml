@@ -4,6 +4,11 @@
 {{- $connector := dict "root" . "program" "connector" -}}
 {{- $namespace := $p.namespace -}}
 {{- $credentials := $p.credentialsNamespace -}}
+{{- $sandbox := .Values.workspaces.agentSandbox -}}
+{{- $sandboxNodes := "" -}}
+{{- if and $sandbox.namespace (not $sandbox.toolProxyURL) -}}
+{{- $sandboxNodes = include "garam-connector.sandboxToolProxyNodes" . -}}
+{{- end -}}
 # Interface 8's tool proxy, which the Pod workspaces call their tools through with their tool tokens and
 # the connector obtains those tokens from (operator ADR 0101). It runs in a namespace of its own, apart
 # from the connector and the manager, so a tool's credential, its signing key and the
@@ -404,6 +409,18 @@ spec:
       ports:
         - protocol: TCP
           port: {{ include "garam-connector.toolProxyPort" . }}
+    {{- if $sandboxNodes }}
+    {{- if ne $sandboxNodes "cilium" }}
+    # The agent-sandbox place's workspaces, whose connection the egress gateway makes from the node
+    # (operator ADR 0123), after the Service's address is translated to the Pod's.
+    - from:
+        - ipBlock:
+            cidr: {{ $sandboxNodes }}
+      ports:
+        - protocol: TCP
+          port: {{ include "garam-connector.toolProxyPort" . }}
+    {{- end }}
+    {{- end }}
   egress:
     {{- if not $p.egress }}
     {{- fail "toolProxy.egress is required where toolProxy is enabled: the address ranges the tools' servers and issuers are reached at" }}
@@ -418,6 +435,28 @@ spec:
     {{- end }}
     {{- include "garam-connector.dnsEgress" . | nindent 4 }}
     {{- include "garam-connector.apiServerEgress" . | nindent 4 }}
+{{- if eq $sandboxNodes "cilium" }}
+---
+# The agent-sandbox place's workspaces reach the tool surface from their node, which Cilium names the
+# host and remote-node entities (operator ADR 0123).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-tool-proxy-nodes
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "garam-connector.selector" $selector | nindent 6 }}
+  ingress:
+    - fromEntities: [host, remote-node]
+      toPorts:
+        - ports:
+            - port: {{ include "garam-connector.toolProxyPort" . | quote }}
+              protocol: TCP
+{{- end }}
 ---
 # The Pod workspaces' way to the proxy's tool surface (ADR 0101).
 # Policies add up, so this one admits that egress beside every workspace's own, and narrows nothing.

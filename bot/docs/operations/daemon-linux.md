@@ -81,7 +81,7 @@ It needs three things of the computer, and needs no flag:
    ```
 
    Make the copy again after each upgrade of bubblewrap. The profile lets that one copy make user namespaces, which is what bubblewrap is for, and changes no other program's.
-3. **Claude Code where the sandbox sees it.** The adapter runs the `claude` command it finds on `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`, so install Claude Code system-wide, for example with Node.js and `sudo npm install -g @anthropic-ai/claude-code`, which puts it under `/usr/local`. One installed in a home folder is hidden from the sandbox. To use one installed elsewhere, outside `/home`, name its folder with `--sandbox-read-only=PATH` in `DAEMON_EXTRA_FLAGS`, and link it into `/usr/local/bin`.
+3. **Claude Code where the sandbox sees it.** The adapter runs the `claude` command it finds on `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`. Where none is there, your own daemon gives each `claude-code` workspace the file your `~/.local/bin/claude` names, read-only, and the adapter runs that one. The link is followed when a workspace starts, so a workspace started after Claude Code updated itself runs the new file. Any other `claude` in a home folder is hidden from the sandbox. To use one installed elsewhere, outside `/home`, name its folder with `--sandbox-read-only=PATH` in `DAEMON_EXTRA_FLAGS`, and link it into `/usr/local/bin`.
 
 At its start the daemon also builds one sandbox as a workspace's is, with the same namespaces and a new `/proc`. Where one of these is missing, or the kernel or the unit refuses that sandbox, the daemon starts all the same, logs `the host sandbox is not linked` with the reason, bubblewrap's or the sandbox helper's last line where it was refused, and reports the provider `host-sandbox` not ready with it; a Bot of the class `standard` then waits with no workspace. A user unit can hold only the hardening that needs no privilege, its seccomp filters and `NoNewPrivileges`; the unit sets no `RestrictSUIDSGID`, because systemd's filter for it answers `openat2` with `ENOSYS`, which the sandbox's file helper and the bubblewrap of Debian 13 and Arch (0.12 and 0.13) call ([garam ADR-0360](../../../docs/architecture/adr/0360-the-daemons-user-unit-does-not-restrict-set-user-id-and-set-group-id-files-because-that-filter-stops-openat2.md)), so a drop-in that adds it, or one that narrows `SystemCallFilter` or `RestrictNamespaces`, stops the host sandbox the same way.
 
@@ -121,20 +121,20 @@ A Bot on Codex or opencode runs at the PC on your own login for it, the one you 
 
 A Claude account is a Claude Code configuration folder you sign in to with Claude Code's own `claude auth login`. The daemon never reads, copies, stages or renames a file in it, and keeps no Claude token of its own (bot ADR 0077). A `claude-code` Bot's workspace sees the one folder of the account the daemon chose for it, read-write, at `/claude-account` with `CLAUDE_CONFIG_DIR` naming it, so Claude Code writes its sign-in and its sessions there itself.
 
-The default account is the folder `--user-login-dir` names. Use a folder made for this, not your `~/.claude`, and sign in to it:
+The default account is your own Claude login. Your own daemon, the packaged unit, whose socket admits your account alone, takes `~/.claude` as that folder where it exists when the daemon starts, and serves the login to your own uid, with no flag ([ADR 0099](../architecture/adr/0099-a-desktop-bots-engine-runs-unmodified-on-the-pcs-own-login-with-the-whole-process-in-an-os-sandbox.md) decision 1). Sign in with `claude auth login` before the daemon starts, or restart it after: a daemon that found no folder logs `no Claude login is found` and its `claude-code` Bots are refused their sessions.
+
+To give the Bots another folder as the default account, sign in to it and name it in `~/.config/garam-bot/daemon.env`:
 
 ```sh
 install -d -m 0700 ~/.local/state/garam-bot-login
 CLAUDE_CONFIG_DIR=~/.local/state/garam-bot-login claude auth login
 ```
 
-In `~/.config/garam-bot/daemon.env`, set:
-
 ```sh
-DAEMON_EXTRA_FLAGS="--workspace-network --user-login-dir=/home/<you>/.local/state/garam-bot-login --login-uid=1000"
+DAEMON_EXTRA_FLAGS="--user-login-dir=/home/<you>/.local/state/garam-bot-login"
 ```
 
-`--login-uid` names the uids a login is served to; it is your own uid, which `id -u` prints, and never the `garam-connector` account's, which the daemon refuses. `--workspace-network` is needed: without it the harness cannot reach its model. Restart the daemon where it runs already.
+`--login-uid` names the uids a login is served to in place of your own; it is never the `garam-connector` account's, which the daemon refuses. A daemon that shares its socket (`--socket-group`, `--admit-dir`) takes no folder and no uid by itself: name both. Restart the daemon where it runs already.
 
 Further accounts are folders of `--claude-accounts-dir`, which needs no `--user-login-dir`: a place with accounts alone has no default folder. The daemon makes each folder (mode 0700, a random name) and you sign in inside it the same way, with `CLAUDE_CONFIG_DIR` set to the folder. A login session of Claude runs `claude auth login` in the folder for you (it needs `claude` on the daemon's PATH): a new account's folder is made first, you finish the login in your browser, and a sign-in that does not complete removes the folder it made. Removing an account deletes a folder the daemon made, and sets one you made aside as `<id>.kept` instead, with your sign-in in it.
 

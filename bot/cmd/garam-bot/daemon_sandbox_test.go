@@ -151,3 +151,64 @@ func TestHostSandboxMissing_RunsTheBubblewrapProgramItIsNamed(t *testing.T) {
 	sb.bwrap = filepath.Join(t.TempDir(), "no-bwrap")
 	assert.Contains(t, hostSandboxMissing(sb), "no-bwrap", "the program named is the one looked for, not bwrap on PATH")
 }
+
+// aPersonsOwnService is the flags of the packaged unit: a PC whose socket is its account's alone.
+func aPersonsOwnService() daemonConfig {
+	cfg := daemonConfig{socketGroup: -1}
+	cfg.options.Kind = v1alpha1.PlacePC
+
+	return cfg
+}
+
+func TestPersonsOwn_RunsOnThePersonsClaudeLoginAndCommandAndNamesThemTheOwner(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	login := filepath.Join(home, ".claude")
+
+	cfg := personsOwn(aPersonsOwnService())
+	assert.Empty(t, cfg.userLoginDir, "no folder, no login")
+	assert.NotEmpty(t, loginless(cfg), "and the daemon says so")
+
+	require.NoError(t, os.MkdirAll(login, 0o700))
+	cfg = personsOwn(aPersonsOwnService())
+	assert.Equal(t, login, cfg.userLoginDir, "the folder Claude Code keeps the person's login in (ADR 0099 decision 1)")
+	assert.Empty(t, loginless(cfg))
+	assert.Equal(t, []int{os.Getuid()}, cfg.loginUIDs, "the one account the socket admits is the place owner's (ADR 0100)")
+	assert.Equal(t, filepath.Join(home, ".local", "bin", "claude"), cfg.sandbox.claudeCommand)
+}
+
+func TestPersonsOwn_LeavesWhatAFlagNames(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".claude"), 0o700))
+
+	named := aPersonsOwnService()
+	named.userLoginDir, named.loginUIDs = "/var/lib/login", []int{4242}
+	cfg := personsOwn(named)
+	assert.Equal(t, "/var/lib/login", cfg.userLoginDir)
+	assert.Equal(t, []int{4242}, cfg.loginUIDs)
+
+	accounts := aPersonsOwnService()
+	accounts.claudeAccountsDir = "/var/lib/claude-accounts"
+	assert.Empty(t, personsOwn(accounts).userLoginDir, "a place of accounts alone has no default folder")
+}
+
+func TestPersonsOwn_GivesAPlaceThatSharesItsSocketNothing(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".claude"), 0o700))
+	require.NotEmpty(t, personsOwn(aPersonsOwnService()).userLoginDir, "control: the person's own service has the login")
+
+	group := aPersonsOwnService()
+	group.socketGroup = 1000
+	admitted := aPersonsOwnService()
+	admitted.admitDir = "/var/lib/garam-bot/admitted"
+	cluster := aPersonsOwnService()
+	cluster.options.Kind = "cluster"
+	for name, shared := range map[string]daemonConfig{"--socket-group": group, "--admit-dir": admitted, "no pc": cluster} {
+		cfg := personsOwn(shared)
+		assert.Empty(t, cfg.userLoginDir, name)
+		assert.Empty(t, cfg.loginUIDs, name)
+		assert.Empty(t, cfg.sandbox.claudeCommand, name)
+	}
+}

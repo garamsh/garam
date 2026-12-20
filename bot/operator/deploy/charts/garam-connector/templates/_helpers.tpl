@@ -153,10 +153,16 @@ resolves its URLs' names (ADR 0099 decision 7). The argument is a dict of name a
 
 {{/*
 workspacesOn answers "true" where the connector serves the bots' workspaces, and refuses a partial
-configuration as the connector does, so a render does not ship one it would refuse at start.
+configuration as the connector does, so a render does not ship one it would refuse at start. It also
+refuses the old workspaces.<provider>.modelGatewayURL, which a render would otherwise ignore without a word.
 */}}
 {{- define "garam-connector.workspacesOn" -}}
 {{- $w := .Values.workspaces -}}
+{{- range $provider := list "pod" "agentSandbox" -}}
+{{- if hasKey (index $w $provider) "modelGatewayURL" -}}
+{{- fail (printf "workspaces.%s.modelGatewayURL is now workspaces.%s.egressLLMURL: garam runs no model gateway, and the URL names the LLM listener of the egress gateway" $provider $provider) -}}
+{{- end -}}
+{{- end -}}
 {{- if and .Values.connector.enabled $w.namespace -}}
 {{- $watched := include "garam-connector.watched" . | fromJsonArray -}}
 {{- if has $w.namespace (append $watched .Release.Namespace) -}}

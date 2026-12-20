@@ -24,10 +24,10 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them.
   |---|---|---|---|
   | POST | `wake` | wake | none |
   | POST | `pause` | pause | none |
-  | POST | `terminal` | terminal | none |
-  | GET, PUT, PATCH, DELETE | `file` | file read, write, patch, remove | `path`; `owner` for PUT and PATCH |
-  | GET | `files` | file list | `path` |
-  | GET | `files/search` | file search | `path`, `pattern` |
+  | POST | `terminal` | terminal | `container` |
+  | GET, PUT, PATCH, DELETE | `file` | file read, write, patch, remove | `path`; `owner` for PUT and PATCH; `container` |
+  | GET | `files` | file list | `path`, `container` |
+  | GET | `files/search` | file search | `path`, `pattern`, `container` |
   | GET | `ports` | port list | none |
   | PUT, DELETE | `ports/{port}` | port expose, close | none |
   | any | `ports/{port}/proxy/{path...}` | port proxy (preview) | all |
@@ -50,10 +50,15 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them.
 - **CH-12. A channel's end changes nothing in the cluster.** Ending a channel, or failing to open one, ends only the calls in flight. The client goes on applying declarations, reporting, answering interface 6 and serving workspaces, and every running workspace keeps running.
 - **CH-13. A guest port's WebSocket.** The socket call carries one WebSocket (RFC 6455) between garam and a guest port, its opening handshake's headers in the call's headers and its frames, as bytes, in the call's request and answer bodies, both streamed at once (CH-2). The server sends it for an opening handshake it was asked, with that handshake's `Sec-WebSocket-Key`, `Sec-WebSocket-Version`, `Sec-WebSocket-Protocol` and `Sec-WebSocket-Extensions` and its other end-to-end headers, and without `Connection` and `Upgrade`. The client makes that handshake to the node API's port proxy at the call's path and query, over HTTP/1.1, as CH-8 says of the port proxy. Where the node answers 101, the client answers 200 carrying the node's `Sec-WebSocket-Accept`, `Sec-WebSocket-Protocol` and `Sec-WebSocket-Extensions`, and then writes to the answer's body every byte the node sends and to the node every byte of the request's body, until either side ends; the server takes only that 200 as the WebSocket's opening. Any other answer of the node is relayed as the port proxy relays one, without `Sec-WebSocket-Accept`. The client neither reads nor logs a frame (CH-10). This is the node API's own WebSocket at its port proxy; RFC 8441's extended CONNECT is not used, since Go's HTTP/2 server offers it only to a process started with `GODEBUG=http2xconnect=1` (garam root ADR-0343).
 - **CH-14. Which Sandbox answered.** On every answer the client relays from the node API, and on the 200 of CH-13, the client names the UID of the workspace's Sandbox in `Garam-Sandbox-Uid`. The server builds a guest port's preview address from it, and takes a preview's answer only from the Sandbox the address names (garam root ADR-0343). The client's own answers of CH-11 carry none.
+- **CH-15. Which container.** A workspace's Pod may hold several containers where the cluster announced `multi-container/v1` (v1alpha1 REP-16; [garamsh/sandbox-capabilities](https://github.com/garamsh/sandbox-capabilities/releases/tag/v1.0.0-rc.2), MULTI-1 to MULTI-11). The terminal, file and file-search calls then take the query `container=<name>`, which the client passes to the node API as every query of the table. Absent, the call acts in the main container: the one the Pod's annotation `kubectl.kubernetes.io/default-container` names, or its first container where that names none. A name the Pod does not hold is the node API's own problem `container-not-found`, 404, relayed as it came (CH-11). The server MUST NOT send `container` where the cluster did not announce `multi-container/v1`. Ports, the preview proxy and the socket act on the Pod.
 
 ## Compatibility
 
 v1alpha1's §Compatibility holds for v1alpha2: within it a release may add an optional member, a call, a problem or a query parameter, and anything else is a new version at a new path.
+
+Release 0.3.0 (garamsh/garam#3174, garam root ADR-0357):
+
+- **CH-15, an added query parameter.** The terminal, file and file-search calls pass `container`. A client of 0.2.0 or earlier drops it (CH-8), so a server that sends it acts in the main container, and a server sends it only where the cluster announced `multi-container/v1` (v1alpha1 REP-16).
 
 Release 0.2.0 (garamsh/garam#3010, garam root ADR-0343):
 

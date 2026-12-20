@@ -230,6 +230,9 @@ garam-server's `clusters.md`.
   capability is not announced; absent the member, it offers the basic
   functions alone. The connector's side is
   `bot/operator/docs/architecture/connector.md`.
+  Where it announces `multi-container/v1`, a workspace's Pod may hold
+  several containers, and the terminal, file and file-search calls take
+  `container` (CH-15, [ADR-0357](./adr/0357-the-terminal-file-and-file-search-calls-take-a-container-where-the-cluster-announces-multi-container-and-act-in-the-main-container-otherwise.md)).
 - **A PC's desktop is its gateway's token broker**
   ([ADR-0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)).
   It serves the same `TokenBroker/IssueToken` on a Unix socket of mode

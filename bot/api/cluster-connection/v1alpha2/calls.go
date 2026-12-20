@@ -46,21 +46,28 @@ const (
 	queryPath    = "path"
 	queryPattern = "pattern"
 	queryOwner   = "owner"
+	// queryContainer names the container of the workspace Pod a call acts in (CH-15); absent is its main
+	// container.
+	queryContainer = "container"
 )
 
 // The calls of this release, each workspace node API v1 call of the same name (CH-6). Exec and restart
 // are not among them.
 var (
-	CallWake       = Call{Method: http.MethodPost, Pattern: "wake", NodeSuffix: "wake"}
-	CallPause      = Call{Method: http.MethodPost, Pattern: "pause", NodeSuffix: "pause"}
-	CallTerminal   = Call{Method: http.MethodPost, Pattern: "terminal", NodeSuffix: "terminal"}
-	CallFileRead   = Call{Method: http.MethodGet, Pattern: "file", NodeSuffix: "file", Query: []string{queryPath}}
-	CallFileWrite  = Call{Method: http.MethodPut, Pattern: "file", NodeSuffix: "file", Query: []string{queryPath, queryOwner}}
-	CallFilePatch  = Call{Method: http.MethodPatch, Pattern: "file", NodeSuffix: "file", Query: []string{queryPath, queryOwner}}
-	CallFileRemove = Call{Method: http.MethodDelete, Pattern: "file", NodeSuffix: "file", Query: []string{queryPath}}
-	CallFileList   = Call{Method: http.MethodGet, Pattern: "files", NodeSuffix: "files", Query: []string{queryPath}}
+	CallWake      = Call{Method: http.MethodPost, Pattern: "wake", NodeSuffix: "wake"}
+	CallPause     = Call{Method: http.MethodPost, Pattern: "pause", NodeSuffix: "pause"}
+	CallTerminal  = Call{Method: http.MethodPost, Pattern: "terminal", NodeSuffix: "terminal", Query: []string{queryContainer}}
+	CallFileRead  = Call{Method: http.MethodGet, Pattern: "file", NodeSuffix: "file", Query: []string{queryPath, queryContainer}}
+	CallFileWrite = Call{Method: http.MethodPut, Pattern: "file", NodeSuffix: "file",
+		Query: []string{queryPath, queryOwner, queryContainer}}
+	CallFilePatch = Call{Method: http.MethodPatch, Pattern: "file", NodeSuffix: "file",
+		Query: []string{queryPath, queryOwner, queryContainer}}
+	CallFileRemove = Call{Method: http.MethodDelete, Pattern: "file", NodeSuffix: "file",
+		Query: []string{queryPath, queryContainer}}
+	CallFileList = Call{Method: http.MethodGet, Pattern: "files", NodeSuffix: "files",
+		Query: []string{queryPath, queryContainer}}
 	CallFileSearch = Call{Method: http.MethodGet, Pattern: "files/search", NodeSuffix: "files/search",
-		Query: []string{queryPath, queryPattern}}
+		Query: []string{queryPath, queryPattern, queryContainer}}
 	CallPortList   = Call{Method: http.MethodGet, Pattern: "ports", NodeSuffix: "ports"}
 	CallPortExpose = Call{Method: http.MethodPut, Pattern: "ports/{port}", NodeSuffix: "ports/{port}"}
 	CallPortClose  = Call{Method: http.MethodDelete, Pattern: "ports/{port}", NodeSuffix: "ports/{port}"}

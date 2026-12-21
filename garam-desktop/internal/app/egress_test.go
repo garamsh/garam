@@ -51,6 +51,7 @@ func contains(list []string, s string) bool {
 
 type narrowing struct {
 	hosts  map[string][]string
+	screen map[string][]string
 	narrow map[string][]string
 	err    error
 }
@@ -62,6 +63,7 @@ func (n *narrowing) Describe(_ context.Context, name string) (place.Described, e
 	}
 	d := place.Described{Name: name}
 	d.Settings.Environment.Internet = hosts
+	d.ScreenHosts = n.screen[name]
 	return d, nil
 }
 
@@ -147,4 +149,32 @@ func TestEgressNarrower_AnErrorReadingTheDecisionsDeclaresNoHost(t *testing.T) {
 
 	assert.Equal(t, map[string][]string{"reg": {"github.com", "paste.example"}}, p.narrow,
 		"whatever keeps the decision from being read, every host is left out")
+}
+
+func TestEgressNarrower_AsksTheDecisionOfAScreenTargetsHostsToo(t *testing.T) {
+	p := &narrowing{
+		hosts:  map[string][]string{"reg": {"github.com"}},
+		screen: map[string][]string{"reg": {"github.com", "news.example", "ads.example"}},
+		narrow: map[string][]string{},
+	}
+	registered := listed{all: []registeredbot.Registration{{Name: "Reviewer", Bot: "reg", State: registeredbot.StateActive}}}
+	decisions := viewing{denies: map[string][]string{"reg": {"ads.example"}}}
+
+	require.NoError(t, app.NewEgressNarrower(registered, decisions, p).Narrow(t.Context()))
+
+	assert.Equal(t, map[string][]string{"reg": {"ads.example"}}, p.narrow,
+		"a host only a screen target names is asked about, and github.com is asked once")
+}
+
+func TestEgressNarrower_OfflineDeniesAScreenTargetsHostsAsItDoesTheWorkspaces(t *testing.T) {
+	p := &narrowing{
+		hosts:  map[string][]string{"reg": {"github.com"}},
+		screen: map[string][]string{"reg": {"news.example"}},
+		narrow: map[string][]string{},
+	}
+	registered := listed{all: []registeredbot.Registration{{Name: "Reviewer", Bot: "reg", State: registeredbot.StateActive}}}
+
+	require.NoError(t, app.NewEgressNarrower(registered, offline{}, p).Narrow(t.Context()))
+
+	assert.Equal(t, map[string][]string{"reg": {"github.com", "news.example"}}, p.narrow)
 }

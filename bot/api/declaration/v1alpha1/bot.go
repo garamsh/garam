@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.15.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.16.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -72,6 +72,13 @@ type BotSpec struct {
 	// for each value and never on its own. Added in release 0.15.0.
 	// +optional
 	WorkspaceRestart *metav1.Time `json:"workspaceRestart,omitempty"`
+
+	// ScreenTargets are the screens the bot works through the daemon's screen tools, each named once
+	// by its kind and placement (SCREEN-1, bot ADR 0106). Added in release 0.16.0.
+	// +optional
+	// +kubebuilder:validation:MaxItems=8
+	// +kubebuilder:validation:XValidation:rule="self.all(a, self.filter(b, b.kind == a.kind && (has(a.placement) ? a.placement : '') == (has(b.placement) ? b.placement : '')).size() == 1)",message="a kind and placement is named once"
+	ScreenTargets []ScreenTarget `json:"screenTargets,omitempty"`
 }
 
 // Persona is who the bot is: its whole definition, which the place writes into its home at every

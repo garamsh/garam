@@ -116,7 +116,10 @@ type Described struct {
 	Settings Settings `json:"settings"`
 	Stopped  bool     `json:"stopped"`
 	Stopping bool     `json:"stopping"`
-	object   declared.Bot
+	// ScreenHosts is the hosts the owner declared for the Bot's screen
+	// targets, each once, in the order the targets name them.
+	ScreenHosts []string `json:"-"`
+	object      declared.Bot
 }
 
 // Describe reads the Bot name whole, or answers ErrNotFound.
@@ -145,12 +148,13 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 		settings.Environment.Internet = hosts
 	}
 	return Described{
-		Name:     bot.Name,
-		Held:     heldOf(entry),
-		Settings: settings,
-		Stopped:  entry.Stopped,
-		Stopping: entry.Stopping,
-		object:   bot,
+		Name:        bot.Name,
+		Held:        heldOf(entry),
+		Settings:    settings,
+		Stopped:     entry.Stopped,
+		Stopping:    entry.Stopping,
+		ScreenHosts: screenHostsOf(bot),
+		object:      bot,
 	}, nil
 }
 

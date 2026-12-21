@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    bot.garam.sh/spec-release.v1alpha1: 0.15.0
+    bot.garam.sh/spec-release.v1alpha1: 0.16.0
     controller-gen.kubebuilder.io/version: v0.21.0
   name: bots.bot.garam.sh
 spec:
@@ -424,6 +424,71 @@ spec:
                 maxLength: 253
                 pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                 type: string
+              screenTargets:
+                description: |-
+                  ScreenTargets are the screens the bot works through the daemon's screen tools, each named once
+                  by its kind and placement (SCREEN-1, bot ADR 0106). Added in release 0.16.0.
+                items:
+                  description: |-
+                    ScreenTarget is one screen a bot works through the daemon's `screen` tools: a browser, a phone or a
+                    desktop, with the hosts its traffic may reach (SCREEN-1, bot ADR 0106). The hosts are the target's
+                    own and are not permissions.egress, so a host a target reaches is not one the bot's engine reaches.
+                  properties:
+                    enabled:
+                      description: Enabled is whether the target is on.
+                      type: boolean
+                    hosts:
+                      description: |-
+                        Hosts are the hosts the target's traffic may reach, in the grammar of permissions.egress, each
+                        named once. A target with none reaches no host.
+                      items:
+                        description: EgressPermission is one host the bot may reach.
+                        properties:
+                          host:
+                            description: Host is a DNS name whose last label begins
+                              with a letter, so it is never an IP address.
+                            maxLength: 253
+                            pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?\.)*[a-z]([-a-z0-9]*[a-z0-9])?$
+                            type: string
+                        required:
+                        - host
+                        type: object
+                      maxItems: 64
+                      type: array
+                      x-kubernetes-list-map-keys:
+                      - host
+                      x-kubernetes-list-type: map
+                    kind:
+                      description: Kind is what the target is.
+                      enum:
+                      - browser
+                      - android
+                      - ios
+                      - desktop
+                      type: string
+                    placement:
+                      description: |-
+                        Placement is where a desktop target is: a virtual desktop of its own, or the PC's own session
+                        (this desktop).
+                      enum:
+                      - virtual
+                      - thisDesktop
+                      type: string
+                  required:
+                  - enabled
+                  - kind
+                  type: object
+                  x-kubernetes-validations:
+                  - message: a desktop target names its placement, and no other target
+                      does
+                    rule: 'self.kind == ''desktop'' ? has(self.placement) : !has(self.placement)'
+                maxItems: 8
+                type: array
+                x-kubernetes-validations:
+                - message: a kind and placement is named once
+                  rule: 'self.all(a, self.filter(b, b.kind == a.kind && (has(a.placement)
+                    ? a.placement : '''') == (has(b.placement) ? b.placement : '''')).size()
+                    == 1)'
               workspaceRestart:
                 description: |-
                   WorkspaceRestart is when someone answerable for the bot last asked that its workspaces restart,

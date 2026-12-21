@@ -789,7 +789,8 @@ hub decides is how a bot reaches them:
   has the place declare a registered bot's owner-declared hosts less
   those the organization denies, kept beside the owner's list in the
   Bot's `garam.sh/declared-egress` annotation; a bot is made declaring
-  none and a decision that cannot be read declares none, bot ADR 0083).
+  none and a decision that cannot be read declares none, bot ADR 0083). The same edit narrows the hosts of each of the Bot's screen
+  targets, which the owner's list keeps in the `garam.sh/declared-screen-egress` annotation (bot ADR 0106).
 - `permission.Check` keeps a registered bot's chat, mail and wake to its
   organization's channel (the participant `org:<org>`): the bot sends
   to nothing else, is sent to by the owner and that channel alone, and an

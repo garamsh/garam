@@ -1,6 +1,9 @@
 package conformance
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // Case is one object the suite admits or refuses.
 type Case struct {
@@ -280,7 +283,30 @@ func Cases() []Case {
 		{Requirement: "START-1", Name: "a Bot naming a workspace start is admitted", Admit: true, Manifest: bot("  workspaceStart: \"2026-12-15T01:02:03Z\"\n")},
 		{Requirement: "START-1", Name: "a workspace start that is no time is refused", Manifest: bot("  workspaceStart: soon\n")},
 
+		{Requirement: "SCREEN-1", Name: "a Bot naming a browser and a desktop target is admitted", Admit: true,
+			Manifest: bot("  screenTargets:\n  - {kind: browser, hosts: [{host: example.com}, {host: docs.example.com}], enabled: true}\n  - {kind: desktop, placement: virtual, enabled: false}\n")},
+		{Requirement: "SCREEN-1", Name: "a target with no hosts is admitted", Admit: true, Manifest: bot("  screenTargets:\n  - {kind: browser, enabled: true}\n")},
+		{Requirement: "SCREEN-1", Name: "a kind the release does not name is refused", Manifest: bot("  screenTargets:\n  - {kind: watch, enabled: true}\n")},
+		{Requirement: "SCREEN-1", Name: "a placement on a browser is refused", Manifest: bot("  screenTargets:\n  - {kind: browser, placement: virtual, enabled: true}\n")},
+		{Requirement: "SCREEN-1", Name: "a desktop with no placement is refused", Manifest: bot("  screenTargets:\n  - {kind: desktop, enabled: true}\n")},
+		{Requirement: "SCREEN-1", Name: "a bare star host is refused", Manifest: bot("  screenTargets:\n  - {kind: browser, hosts: [{host: \"*\"}], enabled: true}\n")},
+		{Requirement: "SCREEN-1", Name: "an IP literal host is refused", Manifest: bot("  screenTargets:\n  - {kind: browser, hosts: [{host: 10.0.0.1}], enabled: true}\n")},
+		{Requirement: "SCREEN-1", Name: "a host named twice in one target is refused", Manifest: bot("  screenTargets:\n  - {kind: browser, hosts: [{host: example.com}, {host: example.com}], enabled: true}\n")},
+		{Requirement: "SCREEN-1", Name: "a kind and placement named twice is refused", Manifest: bot("  screenTargets:\n  - {kind: browser, enabled: true}\n  - {kind: browser, enabled: false}\n")},
+		{Requirement: "SCREEN-1", Name: "a target that does not say whether it is on is refused", Manifest: bot("  screenTargets:\n  - {kind: browser}\n")},
+		{Requirement: "SCREEN-1", Name: "more than 64 hosts are refused", Manifest: bot("  screenTargets:\n  - kind: browser\n    enabled: true\n    hosts:\n" + strings.Repeat("    - {host: example.com}\n", 1) + hostsBeyond64())},
+
 		{Requirement: "OWN-4", Name: "a malformed ownership marker does not refuse the object", Admit: true,
 			Manifest: strings.Replace(bot(""), "{name: mira}", "{name: mira, labels: {bot.garam.sh/managed-by: Example}}", 1)},
 	}
+}
+
+// hostsBeyond64 is 64 more distinct hosts, so a target that names them after one host names 65.
+func hostsBeyond64() string {
+	var b strings.Builder
+	for i := range 64 {
+		fmt.Fprintf(&b, "    - {host: h%c%c.example.com}\n", 'a'+i/26, 'a'+i%26)
+	}
+
+	return b.String()
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -68,7 +69,7 @@ func (n *EgressNarrower) narrow(ctx context.Context, bot string) error {
 	if err != nil {
 		return err
 	}
-	hosts := described.Settings.Environment.Internet
+	hosts := checked(described)
 	// Whatever keeps the decision from being read leaves the bot with no
 	// declared host rather than with the ones it had.
 	denied, err := n.denied(ctx, bot, hosts)
@@ -106,5 +107,18 @@ func containEgress(ctx context.Context, p EgressPlace, bot string) error {
 	if err != nil {
 		return err
 	}
-	return p.NarrowEgress(ctx, bot, described.Settings.Environment.Internet)
+	return p.NarrowEgress(ctx, bot, checked(described))
+}
+
+// checked is every host a bot's owner declared, for its workspace and
+// for its screen targets, each once: the hosts an organization's
+// decision is asked about.
+func checked(d place.Described) []string {
+	hosts := slices.Clone(d.Settings.Environment.Internet)
+	for _, h := range d.ScreenHosts {
+		if !slices.Contains(hosts, h) {
+			hosts = append(hosts, h)
+		}
+	}
+	return hosts
 }

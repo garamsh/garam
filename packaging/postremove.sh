@@ -8,6 +8,7 @@ set -eu
 case "${1:-}" in
 purge | 0)
 	rm -rf /etc/garam-bot/admit.d
+	rm -f /etc/garam-bot/.removed
 	rmdir /etc/garam-bot/declarations /etc/garam-bot/bindings /etc/garam-bot 2>/dev/null || true
 	;;
 esac

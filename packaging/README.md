@@ -59,7 +59,8 @@ for it. A first install enables it for every account with
 next login and nobody runs a command; it does not start it in a session
 already open. An upgrade leaves the setting as an administrator left it
 and restarts the daemon of each person signed in. A removal disables it
-for every account and stops it. A person who does not want it runs
+for every account and stops it, so an install after a removal enables it
+again, though dpkg reports that install as an upgrade. A person who does not want it runs
 `systemctl --user mask garam-bot-daemon.service`.
 
 An upgrade from a release that carried the host connector stops

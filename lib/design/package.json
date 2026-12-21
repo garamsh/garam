@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./ui/*": "./src/ui/*.tsx",
+    "./cowork/*": "./src/cowork/*",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/hooks/*.ts",
     "./lib/*": "./src/lib/*.ts",

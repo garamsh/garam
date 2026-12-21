@@ -11,6 +11,17 @@
    variant matches the element carrying it as well as its descendants. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* A touch screen: no hover and a finger for a pointer. `data-touch` on
+   an ancestor forces it, so a desktop can show the touch layout. */
+@custom-variant touch {
+  @media (pointer: coarse) {
+    @slot;
+  }
+  &:where([data-touch] *) {
+    @slot;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

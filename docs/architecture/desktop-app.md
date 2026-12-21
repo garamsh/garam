@@ -802,7 +802,9 @@ account's places and bots are is the platform's.
   bot's place in it,** which
   [ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)
   decisions 8 to 10 set and the desktop does not draw yet; the Cowork
-  above is still ADR-0291's.
+  above is still ADR-0291's. Its screens are to be `lib/design`'s,
+  mounted over a `CoworkPort` of the desktop's own
+  ([ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)).
 - **What removes the instances of kind `pc` the earlier Connect
   dialog created.** Their records stay in their organizations until the
   platform removes them (#3017).

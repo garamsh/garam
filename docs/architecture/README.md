@@ -2746,3 +2746,9 @@ ADRs:
   purge; the package ships the public key at
   `/usr/share/garam/packages-key.asc`, which the daemon's flags default
   to; supersedes 0231 decision 2 in part; accepted
+- [0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)
+  — the Cowork screens live in `lib/design/src/cowork/` and reach their
+  data through one `CoworkPort` (pages, blocks, live, views, shares,
+  versions) that the console implements over `lib/platform-sdk-ts` and
+  the desktop over its Wails bindings; words and identity come in as
+  arguments; pairs with 0363 decision 8; accepted

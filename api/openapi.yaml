@@ -707,7 +707,8 @@ paths:
         `subject_token` is then the access token of a native client's
         session bound to a key (ADR-0370), and the `actor_token` is a
         bot assertion the desktop signed with that same session key: an
-        ES256 JWT whose header carries that key as `jwk`, and whose
+        ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries
+        that key as `jwk`, and whose
         claims are `sub` (the bot's GRN), `aud` (the token endpoint's
         URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti`
         and `cnf` holding the public `jwk` the delegated token is to be
@@ -730,7 +731,12 @@ paths:
         no organization, whose owner no record names yet, and one whose
         registration is not active. An `actor_token` of another
         `actor_token_type`, a missing `scope`, and an `actor_token_type`
-        without an `actor_token` answer `invalid_request`.
+        without an `actor_token` answer `invalid_request`, as does a
+        `scope` of more than 32 names, a repeated name, or a name that
+        is no action of the audience's service in garam's catalogue.
+        The scope only names what is asked: what the bot may do is
+        decided when the token is used, by the policy service, for the
+        owner and the bot both.
       security: []
       parameters:
         - name: DPoP

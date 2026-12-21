@@ -34,6 +34,75 @@ test("the profile shows the name and organizations and signs out", () => {
   expect(signOut).toHaveBeenCalled();
 });
 
+test("the profile disconnects this device", () => {
+  const disconnect = vi.fn();
+  render(
+    <Profile
+      signedIn
+      person={sam}
+      signIn={() => {}}
+      signOut={() => {}}
+      disconnect={disconnect}
+    />,
+  );
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Disconnect this device" }),
+  );
+  expect(disconnect, "one click only asks").not.toHaveBeenCalled();
+  screen.getByText("Disconnect this device?");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Disconnect this device" }),
+  );
+  expect(disconnect).toHaveBeenCalledOnce();
+});
+
+test("the profile leaves the device connected when the person cancels", () => {
+  const disconnect = vi.fn();
+  render(
+    <Profile
+      signedIn
+      person={sam}
+      signIn={() => {}}
+      signOut={() => {}}
+      disconnect={disconnect}
+    />,
+  );
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Disconnect this device" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(disconnect).not.toHaveBeenCalled();
+  expect(screen.queryByText("Disconnect this device?")).toBeNull();
+});
+
+test("the profile of a disconnected device says to sign in again, and says where garam was not reached", () => {
+  const { rerender } = render(
+    <Profile
+      signedIn={false}
+      signIn={() => {}}
+      signOut={() => {}}
+      disconnected="revoked"
+    />,
+  );
+  expect(screen.getByRole("status").textContent).toBe(
+    "This device is disconnected. Sign in to use it again.",
+  );
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
+
+  rerender(
+    <Profile
+      signedIn={false}
+      signIn={() => {}}
+      signOut={() => {}}
+      disconnected="unreached"
+    />,
+  );
+  expect(screen.getByRole("status").textContent).toContain("wasn’t reached");
+});
+
 test("the profile of a PC with no account offers signing in", () => {
   const signIn = vi.fn();
   render(<Profile signedIn={false} signIn={signIn} signOut={() => {}} />);

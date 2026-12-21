@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"os"
 	"os/user"
+	"path/filepath"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -83,6 +84,15 @@ func main() {
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))
 	hub.Applications.Through(registeredBots)
+	personalBots := app.NewPersonalBotService(local, hub.Registered, account.RegisteredBots{Client: signedIn}, hub.PersonalRemovals)
+	// What a start missed is taken up now, and what a sign-in comes
+	// after, by the account service below.
+	go personalBots.Retry(context.Background())
+	hooks := app.AccountHooks{SignedIn: personalBots.Retry}
+	if hub.Apps != nil {
+		hooks.Disconnected = hub.Apps.Unbind
+	}
+	accountService := app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks)
 	wails = application.New(application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -92,7 +102,7 @@ func main() {
 		// in the person's language.
 		MarshalError: app.MarshalError,
 		Services: []application.Service{
-			application.NewService(app.NewPlaceService(local)),
+			application.NewService(app.NewPlaceService(local, personalBots)),
 			application.NewService(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			application.NewService(app.NewMaterialService(hub.Material)),
 			application.NewService(app.NewLoginService(local)),
@@ -101,8 +111,8 @@ func main() {
 			application.NewService(app.NewScreenService(local, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
-			application.NewService(app.NewAccountService(signedIn, gate, speech, hub.Decisions)),
-			application.NewService(app.NewParticipantService(hub.Participants)),
+			application.NewService(accountService),
+			application.NewService(app.NewParticipantService(hub.Participants, personalBots)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
 			application.NewService(chats),
 			application.NewService(app.NewSettingsService(hub.Permissions)),
@@ -133,6 +143,7 @@ func main() {
 			})),
 			application.NewService(app.NewDocumentAskService(documentask.New(cowork, hub.Registered, chats, signedIn, signedIn))),
 			application.NewService(registeredBots),
+			application.NewService(personalBots),
 			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
 			application.NewService(app.NewOrgMailService(signedIn)),
 			application.NewService(app.NewOrgKeyService(signedIn)),
@@ -215,6 +226,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Automations: automations,
 		EgressDir: egresssocket.DefaultDir(), TokenServices: services,
+		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err

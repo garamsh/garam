@@ -307,6 +307,13 @@ export const botsEn = {
   "settings.workspace": "Workspace",
   "settings.access": "Access",
   "settings.stop": "Pause or remove",
+  "botSwitch.on": "On",
+  "botSwitch.undeclared": "garam doesn’t hold this bot yet.",
+  "personalBots.undeclared": "garam doesn’t hold these bots yet: {names}",
+  "personalBots.undeleted":
+    "garam still holds these deleted bots: {names}. It deletes them at the next sign-in.",
+  "botSwitch.readFailed": "Couldn’t read the switch: {reason}",
+  "botSwitch.failed": "Couldn’t switch it: {reason}",
   "settings.memoryNone": "Nothing remembered yet",
   "settings.memoryFailed": "Couldn’t read the memory: {reason}",
   "settings.restart": "Restart…",

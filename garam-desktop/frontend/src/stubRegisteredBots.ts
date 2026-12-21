@@ -22,11 +22,21 @@ export const registrationOf = (over: Partial<Registration>): Registration => ({
 // This PC holds no registration, for a test to override.
 export const stubRegisteredBots: Pick<
   Core,
-  "registrations" | "offerBot" | "refreshRegistrations" | "endRegistered"
+  | "registrations"
+  | "offerBot"
+  | "refreshRegistrations"
+  | "endRegistered"
+  | "botSwitch"
+  | "setBotOn"
+  | "personalBotTrouble"
 > = {
   registrations: async () => [],
   offerBot: async (organization, name) =>
     registrationOf({ organization, name }),
   refreshRegistrations: async () => {},
   endRegistered: async () => {},
+  // garam holds no personal bot for this PC.
+  botSwitch: async () => ({ declared: false, on: false }),
+  setBotOn: async (_bot, on) => ({ declared: true, on }),
+  personalBotTrouble: async () => ({ undeclared: [], undeleted: [] }),
 };

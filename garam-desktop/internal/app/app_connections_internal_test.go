@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -69,19 +72,76 @@ func (r registrationList) List(context.Context) ([]registeredbot.Registration, e
 type identity struct {
 	held     map[string]string
 	declared []string
-	failOn   string
+	// off holds the GRNs switched off and removed the GRNs deleted.
+	off     map[string]bool
+	removed []string
+	failOn  string
+	// down is why garam is not reached or the person is signed out: every
+	// call to garam answers it. serial gives each declaration a GRN of
+	// its own, as garam does.
+	down     error
+	serial   int
 	exchange func() (account.BotToken, error)
 }
 
-func (i *identity) PersonalBotGRNs(context.Context) (map[string]string, error) { return i.held, nil }
+func (i *identity) PersonalBotGRNs(context.Context) (map[string]string, error) {
+	if i.down != nil {
+		return nil, i.down
+	}
+	return i.held, nil
+}
 
 func (i *identity) DeclarePersonalBot(_ context.Context, name string) (string, error) {
+	if i.down != nil {
+		return "", i.down
+	}
 	if name == i.failOn {
 		return "", errors.New("garam.sh did not answer")
 	}
 	i.declared = append(i.declared, name)
 	i.held[name] = "grn:root/iam/bot/" + name
+	if i.serial > 0 {
+		i.serial++
+		i.held[name] += "-" + strconv.Itoa(i.serial)
+	}
 	return i.held[name], nil
+}
+
+func (i *identity) PersonalBots(context.Context) ([]account.PersonalBot, error) {
+	if i.down != nil {
+		return nil, i.down
+	}
+	var bots []account.PersonalBot
+	for _, name := range slices.Sorted(maps.Keys(i.held)) {
+		bots = append(bots, account.PersonalBot{Name: name, GRN: i.held[name], Off: i.off[i.held[name]]})
+	}
+	return bots, nil
+}
+
+func (i *identity) DeletePersonalBot(_ context.Context, grn string) error {
+	if i.down != nil {
+		return i.down
+	}
+	i.removed = append(i.removed, grn)
+	for name, held := range i.held {
+		if held == grn {
+			delete(i.held, name)
+		}
+	}
+	return nil
+}
+
+func (i *identity) SwitchPersonalBot(_ context.Context, grn string, on bool) (account.PersonalBot, error) {
+	if i.off == nil {
+		i.off = map[string]bool{}
+	}
+	i.off[grn] = !on
+	for name, held := range i.held {
+		if held == grn {
+			return account.PersonalBot{Name: name, GRN: grn, Off: !on}, nil
+		}
+	}
+	return account.PersonalBot{}, errors.New("garam holds no such bot")
 }
 
 func (i *identity) ExchangeForBot(context.Context, string, json.RawMessage, string, []string) (account.BotToken, error) {
@@ -90,7 +150,7 @@ func (i *identity) ExchangeForBot(context.Context, string, json.RawMessage, stri
 
 func personalOf(i *identity, bots ...place.Bot) personalBots {
 	regs := registrationList{regs: []registeredbot.Registration{{Bot: "ann-local"}}}
-	return personalBots{bots: localPlace(bots), registered: regs, account: i, log: slog.New(slog.DiscardHandler)}
+	return personalBots{bots: localPlace(bots), registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: OpenPersonalRemovals("")}
 }
 
 func TestPersonalBots_ReadsTheBotsNoRegistrationOrGaramAppliedMadeAndDeclaresNothing(t *testing.T) {

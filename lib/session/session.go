@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -268,6 +269,20 @@ func (s *Session) Logout(ctx context.Context) (signedIn bool, err error) {
 		return false, unexpected(resp.HTTPResponse)
 	}
 	return true, s.forget()
+}
+
+// Disconnect ends this device's session: it asks the issuer to revoke
+// the session, as Logout does, and forgets the tokens and the device
+// key whatever the issuer answered, so a device that cannot reach the
+// issuer is still cut off here. revoked says the issuer ended the
+// session; where it did not, err says why, and the session lapses at
+// the issuer on its own.
+func (s *Session) Disconnect(ctx context.Context) (revoked bool, err error) {
+	revoked, err = s.Logout(ctx)
+	if err == nil {
+		return revoked, nil
+	}
+	return revoked, errors.Join(err, s.forget())
 }
 
 // forget drops this endpoint's tokens, keeping its saved organization.

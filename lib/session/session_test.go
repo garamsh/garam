@@ -3,6 +3,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -350,4 +351,33 @@ func TestStore_UpdateWaitsForTheLockHolder(t *testing.T) {
 		t.Fatal("the second Update did not run after the first released the lock")
 	}
 	require.NoError(t, <-second)
+}
+
+// TestSession_DisconnectForgetsTheTokensWhereTheIssuerCannotBeReached
+// holds that a device that cannot revoke its session is still cut off
+// here; the same device that can reach the issuer is the control.
+func TestSession_DisconnectForgetsTheTokensWhereTheIssuerCannotBeReached(t *testing.T) {
+	now := time.Now()
+	reached, p := newSession(t, &now)
+	signIn(t, reached)
+	revoked, err := reached.Disconnect(context.Background())
+	require.NoError(t, err)
+	assert.True(t, revoked)
+	assert.Empty(t, p.loggedIn)
+
+	cut, _ := newSession(t, &now)
+	signIn(t, cut)
+	cut.HTTP = &http.Client{Transport: refusing{}}
+	revoked, err = cut.Disconnect(context.Background())
+	assert.Error(t, err)
+	assert.False(t, revoked)
+	_, err = cut.Bearer(context.Background())
+	assert.True(t, errorx.IsKind(err, errorx.KindUnauthenticated), "the tokens are gone though the issuer was not told")
+}
+
+// refusing is a transport that reaches nothing.
+type refusing struct{}
+
+func (refusing) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("no route to the issuer")
 }

@@ -271,7 +271,9 @@ export interface paths {
          *     `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
          *     `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
          *     **A native client's session is bound to a key** (garam-server ADR-0362 decision 8, ADR-0370). Its code redemption and each of its refreshes carry one `DPoP` proof (RFC 9449) with a nonce garam issued. At the redemption the proof's key is the session's key, and garam keeps its RFC 7638 thumbprint on the session; at a refresh the proof must be by that same key, and a refresh token presented with another key's proof answers `invalid_grant` and is not spent. A proof missing, malformed, spent before or naming another request answers `invalid_dpop_proof`; one without a current nonce answers `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client sends the request again with it. A `web` client's redemption carries no proof and ignores one. A native client's refresh token lapses 90 days after the session's last use, each refresh moving the lapse, where the CLI's device grant keeps its 30.
-         *     `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
+         *     `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
+         *     **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
+         *     Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`.
          */
         post: operations["requestIssuerToken"];
         delete?: never;
@@ -4605,7 +4607,7 @@ export interface components {
         TokenExchangeRequest: {
             /** @enum {string} */
             grant_type: "urn:ietf:params:oauth:grant-type:token-exchange";
-            /** @description The access token of a live CLI session. */
+            /** @description The access token of a live session: a CLI session's, or with an `actor_token` a native client's session bound to a key. */
             subject_token: string;
             /** @enum {string} */
             subject_token_type: "urn:ietf:params:oauth:token-type:access_token";
@@ -4619,6 +4621,15 @@ export interface components {
              * @enum {string}
              */
             requested_token_type?: "urn:ietf:params:oauth:token-type:jwt";
+            /** @description A bot assertion signed with the session's key, which makes the exchange a desktop's for a bot (ADR-0372). Absent, the exchange is the CLI session's. */
+            actor_token?: string;
+            /**
+             * @description Required with `actor_token`, read without it by nothing.
+             * @enum {string}
+             */
+            actor_token_type?: "urn:ietf:params:oauth:token-type:jwt";
+            /** @description The action names asked for, separated by spaces: at least one, required with an `actor_token` and refused without one. */
+            scope?: string;
         };
         /** @description RFC 8693's successful response (ADR-0141). */
         TokenExchangeResponse: {
@@ -4628,7 +4639,7 @@ export interface components {
             issued_token_type: "urn:ietf:params:oauth:token-type:access_token";
             /** @description Always `Bearer`. */
             token_type: string;
-            /** @description Seconds the token lives: at most 300, and no more than the session has left. */
+            /** @description Seconds the token lives: at most 300, at most 600 for a desktop's exchange for a bot, and no more than the session has left. */
             expires_in: number;
         };
         /** @description RFC 6749's error response, with RFC 8628's codes (ADR-0120). */

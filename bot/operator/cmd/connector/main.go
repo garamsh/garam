@@ -95,6 +95,21 @@ type options struct {
 	workspaces          workspaceOptions
 }
 
+// registerDelegation registers the flags of the broker's delegation exchange on fs.
+func (o *options) registerDelegation(fs *flag.FlagSet) {
+	fs.StringVar(&o.tokenBrokerServices, "token-broker-services", "",
+		"A JSON object of the connections the token broker exchanges for itself under garam's delegation "+
+			"exchange, by connection name: {\"<name>\":{\"audience\":\"...\",\"scope\":[\"...\"],\"hosts\":[\"...\"],"+
+			"\"header\":{\"name\":\"Authorization\",\"scheme\":\"DPoP\"}}}. Every other connection is asked of "+
+			"garam by its connection token call. Empty, there are none.")
+	fs.StringVar(&o.workloadProof, "workload-proof", workloadProofKubernetes,
+		"How the connector proves its workload to garam at the delegation exchange: "+workloadProofKubernetes+
+			" (a projected ServiceAccount token) or "+workloadProofSPIFFE+" (a JWT-SVID).")
+	fs.StringVar(&o.workloadProofFile, "workload-proof-file", defaultWorkloadProofFile,
+		"The file holding the workload proof the cluster keeps fresh: the projected ServiceAccount token volume "+
+			"with the garam token URL as its audience, or the JWT-SVID a SPIFFE helper writes.")
+}
+
 // trustKey is the key of the trust ConfigMap the serving certificates are published under.
 const trustKey = "ca.crt"
 
@@ -151,17 +166,7 @@ func main() {
 	flag.StringVar(&o.tokenBrokerCAConfigMap, "token-broker-ca-configmap", "",
 		"The ConfigMap in each --token-broker-ca-namespaces namespace the serving certificates are published "+
 			"to. The chart creates it.")
-	flag.StringVar(&o.tokenBrokerServices, "token-broker-services", "",
-		"A JSON object of the connections the token broker exchanges for itself under garam's delegation "+
-			"exchange, by connection name: {\"<name>\":{\"audience\":\"...\",\"scope\":[\"...\"],\"hosts\":[\"...\"],"+
-			"\"header\":{\"name\":\"Authorization\",\"scheme\":\"DPoP\"}}}. Every other connection is asked of "+
-			"garam by its connection token call. Empty, there are none.")
-	flag.StringVar(&o.workloadProof, "workload-proof", workloadProofKubernetes,
-		"How the connector proves its workload to garam at the delegation exchange: "+workloadProofKubernetes+
-			" (a projected ServiceAccount token) or "+workloadProofSPIFFE+" (a JWT-SVID).")
-	flag.StringVar(&o.workloadProofFile, "workload-proof-file", defaultWorkloadProofFile,
-		"The file holding the workload proof the cluster keeps fresh: the projected ServiceAccount token volume "+
-			"with the garam token URL as its audience, or the JWT-SVID a SPIFFE helper writes.")
+	o.registerDelegation(flag.CommandLine)
 	o.workspaces.register(flag.CommandLine)
 	flag.Parse()
 	o.workspaces.visit(flag.CommandLine)

@@ -3,6 +3,7 @@ package machinetoken
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 )
@@ -56,13 +57,12 @@ func (f FileProof) Proof(context.Context) (Proof, error) {
 		return Proof{}, fmt.Errorf("read the workload proof: %w", err)
 	}
 	defer func() { _ = file.Close() }()
-	buffer := make([]byte, maxWorkloadProof+1)
-	n, err := file.Read(buffer)
-	if err != nil && n == 0 {
+	read, err := io.ReadAll(io.LimitReader(file, maxWorkloadProof+1))
+	if err != nil {
 		return Proof{}, fmt.Errorf("read the workload proof %s: %w", f.Path, err)
 	}
-	token := strings.TrimSpace(string(buffer[:n]))
-	if token == "" || n > maxWorkloadProof {
+	token := strings.TrimSpace(string(read))
+	if token == "" || len(read) > maxWorkloadProof {
 		return Proof{}, fmt.Errorf("the workload proof %s is empty or larger than %d bytes", f.Path, maxWorkloadProof)
 	}
 	return Proof{Type: f.Type, Token: token}, nil

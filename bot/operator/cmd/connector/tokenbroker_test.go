@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"flag"
+	"io"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -102,9 +104,37 @@ func TestBrokerDelegation_ReadsTheServicesAndHowTheWorkloadIsProved(t *testing.T
 		"a proof of neither way":      {workloadProof: "oidc", workloadProofFile: "f"},
 		"services that are no object": {tokenBrokerServices: "[]", workloadProofFile: "f"},
 		"a field it does not know":    {tokenBrokerServices: `{"a":{"token":"x"}}`, workloadProofFile: "f"},
-		"a service without a scope":   {tokenBrokerServices: `{"a":{"audience":"x","hosts":["h"],"header":{"name":"A"}}}`, workloadProofFile: "f"},
+		"a service without a scope": {
+			tokenBrokerServices: `{"a":{"audience":"x","hosts":["h"],"header":{"name":"A"}}}`, workloadProofFile: "f",
+		},
 	} {
 		_, _, err := brokerDelegation(bad)
 		assert.Error(t, err, name)
 	}
+}
+
+func TestRegisterDelegation_TakesTheKubernetesProofAtItsMountByDefault(t *testing.T) {
+	parse := func(args ...string) (options, error) {
+		var o options
+		fs := flag.NewFlagSet("connector", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		o.registerDelegation(fs)
+		return o, fs.Parse(args)
+	}
+
+	got, err := parse()
+	require.NoError(t, err)
+	assert.Equal(t, workloadProofKubernetes, got.workloadProof)
+	assert.Equal(t, defaultWorkloadProofFile, got.workloadProofFile)
+	assert.Empty(t, got.tokenBrokerServices)
+
+	got, err = parse("--workload-proof=spiffe", "--workload-proof-file=/run/spiffe/jwt_svid.token",
+		`--token-broker-services={"garam":{}}`)
+	require.NoError(t, err)
+	assert.Equal(t, workloadProofSPIFFE, got.workloadProof)
+	assert.Equal(t, "/run/spiffe/jwt_svid.token", got.workloadProofFile)
+	assert.JSONEq(t, `{"garam":{}}`, got.tokenBrokerServices)
+
+	_, err = parse("--workload-proof-file")
+	assert.Error(t, err, "a flag with no value")
 }

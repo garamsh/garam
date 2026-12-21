@@ -297,7 +297,8 @@ func TestChart_ProvesTheWorkloadByEitherMethod(t *testing.T) {
 		}
 		volume, mount := workloadVolume(t, connector)
 		if volume.CSI == nil || volume.CSI.Driver != "csi.spiffe.io" || mount.MountPath != "/run/spiffe" {
-			t.Errorf("the workload identity volume = %+v mounted at %s, want the CSI driver's at /run/spiffe", volume, mount.MountPath)
+			t.Errorf("the workload identity volume = %+v mounted at %s, want the CSI driver's at /run/spiffe",
+				volume, mount.MountPath)
 		}
 	})
 	for name, test := range map[string]struct {

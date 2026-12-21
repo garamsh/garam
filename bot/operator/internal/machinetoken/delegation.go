@@ -106,21 +106,25 @@ type botAssertionClaims struct {
 	} `json:"cnf"`
 }
 
-// Exchange asks garam for a token of bot, bound to jwk, for audience and scope. A 401 is a rejected
-// instance token and is retried once with a new one.
-func (d *Delegation) Exchange(ctx context.Context, bot string, jwk any, audience string, scope []string) (Delegated, error) {
-	delegated, err := d.once(ctx, bot, jwk, audience, scope)
+// Exchange asks garam for a token of bot, bound to jwk (whose RFC 7638 thumbprint is jkt), for audience and
+// scope. It refuses an answer that is not what the exchange asks for: a token longer than 10 minutes, one that
+// is not DPoP, one not bound to jkt, or one whose actor is not the bot. A 401 other than invalid_client is a
+// rejected instance token and is retried once with a new one.
+func (d *Delegation) Exchange(ctx context.Context, bot string, jwk any, jkt, audience string, scope []string) (Delegated, error) {
+	delegated, err := d.once(ctx, bot, jwk, jkt, audience, scope)
 	var failed *DelegationError
-	if errors.As(err, &failed) && failed.Status == http.StatusUnauthorized {
+	// invalid_client is the workload proof or the instance assertion refused, which a new instance token
+	// does not mend.
+	if errors.As(err, &failed) && failed.Status == http.StatusUnauthorized && failed.Code != "invalid_client" {
 		if token, held := d.cfg.Token(ctx); held == nil {
 			d.cfg.Invalidate(token)
 		}
-		return d.once(ctx, bot, jwk, audience, scope)
+		return d.once(ctx, bot, jwk, jkt, audience, scope)
 	}
 	return delegated, err
 }
 
-func (d *Delegation) once(ctx context.Context, bot string, jwk any, audience string, scope []string) (Delegated, error) {
+func (d *Delegation) once(ctx context.Context, bot string, jwk any, jkt, audience string, scope []string) (Delegated, error) {
 	subject, err := d.cfg.Token(ctx)
 	if err != nil {
 		return Delegated{}, &DelegationError{Err: err}
@@ -174,10 +178,26 @@ func (d *Delegation) once(ctx context.Context, bot string, jwk any, audience str
 	if err := json.Unmarshal(body, &answered); err != nil || answered.AccessToken == "" || answered.ExpiresIn <= 0 {
 		return Delegated{}, &DelegationError{Err: errors.New("garam's answer to the exchange carries no token or no lifetime")}
 	}
-	owner, err := subjectOf(answered.AccessToken)
+	if answered.ExpiresIn > int64(maxDelegatedLifetime/time.Second) {
+		return Delegated{}, &DelegationError{Err: fmt.Errorf("garam's token lives %ds, over the %s the exchange allows",
+			answered.ExpiresIn, maxDelegatedLifetime)}
+	}
+	if !strings.EqualFold(answered.TokenType, "DPoP") {
+		return Delegated{}, &DelegationError{Err: errors.New("garam's token is not a DPoP token")}
+	}
+	token, err := claimsOf(answered.AccessToken)
 	if err != nil {
 		return Delegated{}, &DelegationError{Err: err}
 	}
+	switch {
+	case token.Subject == "":
+		return Delegated{}, &DelegationError{Err: errors.New("garam's token names no owner")}
+	case token.Confirmation.JKT != jkt:
+		return Delegated{}, &DelegationError{Err: errors.New("garam's token is not bound to the key the request carried")}
+	case token.Actor.Subject != bot:
+		return Delegated{}, &DelegationError{Err: errors.New("garam's token does not act for the bot asked")}
+	}
+	owner := token.Subject
 	return Delegated{
 		AccessToken: answered.AccessToken,
 		TokenType:   answered.TokenType,
@@ -186,24 +206,33 @@ func (d *Delegation) once(ctx context.Context, bot string, jwk any, audience str
 	}, nil
 }
 
-// subjectOf reads the sub of a JWT without verifying it: garam issued it over the connection this process
-// verified, and the sub only names the owner in the user-agent comment.
-func subjectOf(token string) (string, error) {
+// maxDelegatedLifetime is the longest a delegated token lives (garam-server ADR 0362).
+const maxDelegatedLifetime = 10 * time.Minute
+
+// delegatedClaims are the claims of garam's token the connector reads.
+type delegatedClaims struct {
+	Subject string `json:"sub"`
+	Actor   struct {
+		Subject string `json:"sub"`
+	} `json:"act"`
+	Confirmation struct {
+		JKT string `json:"jkt"`
+	} `json:"cnf"`
+}
+
+// claimsOf reads the claims of a JWT without verifying its signature: garam issued it over the connection
+// this process verified, and the connector checks only that it is the token it asked for.
+func claimsOf(token string) (delegatedClaims, error) {
+	var claims delegatedClaims
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
-		return "", errors.New("garam's token is not a JWT")
+		return claims, errors.New("garam's token is not a JWT")
 	}
 	payload, err := base64URL(parts[1])
-	if err != nil {
-		return "", errors.New("garam's token is not a JWT")
+	if err != nil || json.Unmarshal(payload, &claims) != nil {
+		return claims, errors.New("garam's token is not a JWT")
 	}
-	var claims struct {
-		Subject string `json:"sub"`
-	}
-	if err := json.Unmarshal(payload, &claims); err != nil || claims.Subject == "" {
-		return "", errors.New("garam's token names no owner")
-	}
-	return claims.Subject, nil
+	return claims, nil
 }
 
 func base64URL(s string) ([]byte, error) { return base64.RawURLEncoding.DecodeString(s) }

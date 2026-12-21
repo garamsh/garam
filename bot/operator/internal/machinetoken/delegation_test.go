@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -60,22 +62,33 @@ func newGaramServer(t *testing.T) *garamServer {
 		g.exchange(len(g.exchanges), w)
 	}))
 	t.Cleanup(g.server.Close)
-	g.exchange = func(_ int, w http.ResponseWriter) { issueDelegated(w, "") }
+	g.exchange = func(_ int, w http.ResponseWriter) { issueDelegated(w) }
 	return g
 }
 
-// unsigned is a JWT whose payload names sub, as the token garam issues does.
-func unsigned(sub string) string {
-	payload, _ := json.Marshal(map[string]any{"sub": sub})
+// jkt is the thumbprint the tests bind the token to.
+const jkt = "jkt-of-the-gateways-key"
+
+// delegated is what garam's token carries: the owner, the bot it acts for and the key it is bound to.
+type delegated struct{ sub, act, jkt string }
+
+// good is the token garam issues for botGRN under jkt.
+var good = delegated{sub: ownerGRN, act: botGRN, jkt: jkt}
+
+// jwt is a JWT whose payload carries d, as the token garam issues does.
+func (d delegated) jwt() string {
+	payload, _ := json.Marshal(map[string]any{
+		"sub": d.sub, "act": map[string]any{"sub": d.act}, "cnf": map[string]any{"jkt": d.jkt},
+	})
 	return "e30." + base64.RawURLEncoding.EncodeToString(payload) + ".c2ln"
 }
 
-func issueDelegated(w http.ResponseWriter, sub string) {
-	if sub == "" {
-		sub = ownerGRN
-	}
-	_, _ = w.Write([]byte(`{"access_token":"` + unsigned(sub) + `","token_type":"DPoP","expires_in":600}`))
+// answer writes the exchange's answer: d's token, of tokenType, living lifetime seconds.
+func (d delegated) answer(w http.ResponseWriter, tokenType string, lifetime int) {
+	_, _ = fmt.Fprintf(w, `{"access_token":%q,"token_type":%q,"expires_in":%d}`, d.jwt(), tokenType, lifetime)
 }
+
+func issueDelegated(w http.ResponseWriter) { good.answer(w, "DPoP", 600) }
 
 func (g *garamServer) delegation(t *testing.T, id machinetoken.Identity, workload machinetoken.WorkloadProof) *machinetoken.Delegation {
 	t.Helper()
@@ -112,7 +125,8 @@ func TestDelegation_ExchangesUnderEachWayOfProvingTheWorkload(t *testing.T) {
 			id, instance := identity(t)
 			delegation := g.delegation(t, id, test.workload(proofFile(t, "workload-proof-token")))
 
-			got, err := delegation.Exchange(context.Background(), botGRN, proofJWK, "https://api.garam.example", []string{"pages:read", "pages:write"})
+			got, err := delegation.Exchange(context.Background(), botGRN, proofJWK, jkt,
+				"https://api.garam.example", []string{"pages:read", "pages:write"})
 
 			require.NoError(t, err)
 			assert.Equal(t, "DPoP", got.TokenType)
@@ -161,12 +175,12 @@ func TestDelegation_ReExchangesTheInstanceTokenOnceAfterA401(t *testing.T) {
 			_, _ = w.Write([]byte(`{"error":"invalid_token"}`))
 			return
 		}
-		issueDelegated(w, "")
+		issueDelegated(w)
 	}
 	id, _ := identity(t)
 	delegation := g.delegation(t, id, machinetoken.KubernetesProof(proofFile(t, "p")))
 
-	_, err := delegation.Exchange(context.Background(), botGRN, proofJWK, "aud", []string{"s"})
+	_, err := delegation.Exchange(context.Background(), botGRN, proofJWK, jkt, "aud", []string{"s"})
 
 	require.NoError(t, err)
 	assert.Len(t, g.forms(), 2)
@@ -192,7 +206,7 @@ func TestDelegation_NamesGaramsRefusalWithoutTheTokens(t *testing.T) {
 			id, _ := identity(t)
 			delegation := g.delegation(t, id, machinetoken.SPIFFEProof(proofFile(t, "secret-proof")))
 
-			_, err := delegation.Exchange(context.Background(), botGRN, proofJWK, "aud", []string{"s"})
+			_, err := delegation.Exchange(context.Background(), botGRN, proofJWK, jkt, "aud", []string{"s"})
 
 			var failed *machinetoken.DelegationError
 			require.ErrorAs(t, err, &failed)
@@ -204,19 +218,50 @@ func TestDelegation_NamesGaramsRefusalWithoutTheTokens(t *testing.T) {
 	}
 }
 
-func TestDelegation_RefusesAnAnswerThatCarriesNoOwner(t *testing.T) {
+func TestDelegation_RefusesAnAnswerThatIsNotTheTokenItAskedFor(t *testing.T) {
+	for name, answer := range map[string]func(w http.ResponseWriter){
+		"no JWT": func(w http.ResponseWriter) {
+			_, _ = w.Write([]byte(`{"access_token":"not-a-jwt","token_type":"DPoP","expires_in":600}`))
+		},
+		"a lifetime over 10 minutes": func(w http.ResponseWriter) { good.answer(w, "DPoP", 601) },
+		"a Bearer token":             func(w http.ResponseWriter) { good.answer(w, "Bearer", 600) },
+		"no owner":                   func(w http.ResponseWriter) { delegated{act: botGRN, jkt: jkt}.answer(w, "DPoP", 600) },
+		"a token bound to another key": func(w http.ResponseWriter) {
+			delegated{sub: ownerGRN, act: botGRN, jkt: "another"}.answer(w, "DPoP", 600)
+		},
+		"a token for another bot": func(w http.ResponseWriter) {
+			delegated{sub: ownerGRN, act: "grn:acme/iam/bot/other", jkt: jkt}.answer(w, "DPoP", 600)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newGaramServer(t)
+			g.exchange = func(_ int, w http.ResponseWriter) { answer(w) }
+			id, _ := identity(t)
+			delegation := g.delegation(t, id, machinetoken.KubernetesProof(proofFile(t, "p")))
+
+			_, err := delegation.Exchange(context.Background(), botGRN, proofJWK, jkt, "aud", []string{"s"})
+
+			var failed *machinetoken.DelegationError
+			require.ErrorAs(t, err, &failed)
+			assert.False(t, failed.Refused(), "a token garam should not have issued is garam's failure, not a refusal")
+		})
+	}
+}
+
+func TestDelegation_DoesNotAskAgainWhenTheWorkloadProofIsRefused(t *testing.T) {
 	g := newGaramServer(t)
 	g.exchange = func(_ int, w http.ResponseWriter) {
-		_, _ = w.Write([]byte(`{"access_token":"not-a-jwt","token_type":"DPoP","expires_in":600}`))
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":"invalid_client"}`))
 	}
 	id, _ := identity(t)
 	delegation := g.delegation(t, id, machinetoken.KubernetesProof(proofFile(t, "p")))
 
-	_, err := delegation.Exchange(context.Background(), botGRN, proofJWK, "aud", []string{"s"})
+	_, err := delegation.Exchange(context.Background(), botGRN, proofJWK, jkt, "aud", []string{"s"})
 
-	var failed *machinetoken.DelegationError
-	require.ErrorAs(t, err, &failed)
-	assert.False(t, failed.Refused())
+	require.Error(t, err)
+	assert.Len(t, g.forms(), 1, "a new instance token does not mend a refused workload proof")
+	assert.Equal(t, 1, g.instances)
 }
 
 func TestFileProof_ReadsTheTokenTheClusterKeepsFresh(t *testing.T) {
@@ -237,4 +282,11 @@ func TestFileProof_ReadsTheTokenTheClusterKeepsFresh(t *testing.T) {
 	assert.Error(t, err, "an empty file is no proof")
 	_, err = machinetoken.SPIFFEProof(path + ".missing").Proof(context.Background())
 	assert.Error(t, err)
+
+	require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("a", 16<<10+1)), 0o600))
+	_, err = proof.Proof(context.Background())
+	assert.Error(t, err, "a file larger than a token is no proof")
+	require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("a", 16<<10)), 0o600))
+	_, err = proof.Proof(context.Background())
+	assert.NoError(t, err, "control: the largest a token may be")
 }

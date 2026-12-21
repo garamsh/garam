@@ -91,7 +91,7 @@ func TestRun_ReportsTheWholeViewOfTheClaimedNamespaces(t *testing.T) {
 	h.run(h.config())
 
 	report := h.lastReport(carries("a", "cluster-made", "gone"))
-	assert.Equal(t, map[string]any{"version": version, "mode": "apply", "namespaces": []any{watched},
+	assert.Equal(t, map[string]any{"version": version, "mode": opApply, "namespaces": []any{watched},
 		"claimedElsewhere": []any{other}, "trustPolicyAccess": connection.TrustPolicyAccessNone}, report["connector"])
 	assert.Equal(t, map[string]string{poolA: "applied", "pool-n": "namespaceNotWatched"}, outcomes(report))
 	assert.NotEmpty(t, report["observedAt"])

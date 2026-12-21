@@ -30,6 +30,12 @@ import (
 )
 
 const (
+	// githubConnection is an app connection, declarationID and botUID the Bot the Sandbox runs.
+	githubConnection = "github"
+	declarationID    = "b-1"
+	botUID           = "mira-uid"
+	// authorization is the header name the tests name.
+	authorization = "Authorization"
 	// gatewayToken is the gateway's projected ServiceAccount token, and gatewayUser whom it authenticates.
 	gatewayToken = "gateway-sa-token"
 	gatewayUser  = "system:serviceaccount:egress-gateway:sluice"
@@ -69,7 +75,7 @@ type garam struct {
 }
 
 func (g *garam) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != connection.ConnectionTokenPath || r.Header.Get("Authorization") != "Bearer "+recordToken {
+	if r.URL.Path != connection.ConnectionTokenPath || r.Header.Get(authorization) != "Bearer "+recordToken {
 		http.Error(w, `{"error":"unauthorized","message":"no"}`, http.StatusUnauthorized)
 		return
 	}
@@ -101,7 +107,7 @@ func issued(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(connection.ConnectionToken{
 		AccessToken: accessToken, ExpiresAt: time.Now().Add(time.Hour), Hosts: []string{host},
-		Header: connection.ConnectionTokenHeader{Name: "Authorization", Scheme: "Bearer"},
+		Header: connection.ConnectionTokenHeader{Name: authorization, Scheme: "Bearer"},
 	})
 }
 
@@ -119,7 +125,7 @@ type bearer struct{ base http.RoundTripper }
 
 func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
-	r.Header.Set("Authorization", "Bearer "+recordToken)
+	r.Header.Set(authorization, "Bearer "+recordToken)
 	return b.base.RoundTrip(r)
 }
 
@@ -169,11 +175,11 @@ func newHarness(t *testing.T, options ...func(*tokenbroker.Config)) *harness {
 			if namespace != sandboxNamespace || name != "ws" {
 				return tokenbroker.Workspace{}, false, nil
 			}
-			return tokenbroker.Workspace{UID: sandboxUID, BotNamespace: botNamespace, BotName: "mira", BotUID: "mira-uid"}, true, nil
+			return tokenbroker.Workspace{UID: sandboxUID, BotNamespace: botNamespace, BotName: "mira", BotUID: botUID}, true, nil
 		},
 		Bot: func(namespace, name string) (tokenbroker.Bot, bool) {
 			if namespace == botNamespace && name == "mira" {
-				return tokenbroker.Bot{DeclarationID: "b-1", GRN: principal, UID: "mira-uid"}, true
+				return tokenbroker.Bot{DeclarationID: declarationID, GRN: principal, UID: botUID}, true
 			}
 			return tokenbroker.Bot{}, false
 		},
@@ -201,7 +207,7 @@ func newHarness(t *testing.T, options ...func(*tokenbroker.Config)) *harness {
 // request is the gateway's request for github, for the Sandbox garam-sandboxes/ws.
 func request() *tokenv1.IssueTokenRequest {
 	return &tokenv1.IssueTokenRequest{
-		Connection: "github", Principal: principal,
+		Connection: githubConnection, Principal: principal,
 		Workspace: &tokenv1.Workspace{Sandbox: &tokenv1.Sandbox{Namespace: sandboxNamespace, Name: "ws", Uid: sandboxUID}},
 	}
 }
@@ -226,12 +232,12 @@ func TestIssueToken_TheGatewaysRequestReachesGaramAndItsTokenComesBack(t *testin
 	assert.Equal(t, accessToken, got.GetAccessToken())
 	assert.True(t, got.GetExpiresAt().AsTime().After(time.Now()))
 	assert.Equal(t, []string{host}, got.GetHosts())
-	assert.Equal(t, "Authorization", got.GetHeader().GetName())
+	assert.Equal(t, authorization, got.GetHeader().GetName())
 	assert.Equal(t, "Bearer", got.GetHeader().GetScheme())
 	asked := h.garam.asked()
 	require.Len(t, asked, 1)
 	assert.Equal(t, connection.ConnectionTokenRequest{
-		Connection: "github", Bot: "b-1", Principal: principal,
+		Connection: githubConnection, Bot: declarationID, Principal: principal,
 		Sandbox: connection.Sandbox{Namespace: sandboxNamespace, Name: "ws", UID: sandboxUID},
 	}, asked[0], "the Bot is the connector's own naming; the principal goes as the gateway sent it")
 	assert.NotContains(t, h.logged(), accessToken, "CTOK-5: no token in the log")
@@ -312,7 +318,7 @@ func TestIssueToken_GaramsRefusalIsAnsweredByItsGRPCCode(t *testing.T) {
 		"429": {refused(http.StatusTooManyRequests, "throttled"), codes.Unavailable},
 		"a token CTOK-4 refuses": {func(w http.ResponseWriter) {
 			_ = json.NewEncoder(w).Encode(connection.ConnectionToken{AccessToken: accessToken, ExpiresAt: time.Now().Add(-time.Minute),
-				Hosts: []string{host}, Header: connection.ConnectionTokenHeader{Name: "Authorization"}})
+				Hosts: []string{host}, Header: connection.ConnectionTokenHeader{Name: authorization}})
 		}, codes.Unavailable},
 		"an answer that does not read": {func(w http.ResponseWriter) { _, _ = io.WriteString(w, "{") }, codes.Unavailable},
 	} {

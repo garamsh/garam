@@ -67,7 +67,7 @@ type Bot struct {
 // Delegator exchanges the instance's access token and an assertion for a bot's token bound to jwk
 // (garam-server ADR-0362). Its error is a *machinetoken.DelegationError.
 type Delegator interface {
-	Exchange(ctx context.Context, bot string, jwk any, audience string, scope []string) (machinetoken.Delegated, error)
+	Exchange(ctx context.Context, bot string, jwk any, jkt, audience string, scope []string) (machinetoken.Delegated, error)
 }
 
 // Service is a connection the connector exchanges for itself, as garam's own API: the audience and scope
@@ -182,11 +182,16 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 // delegate answers a service's token by the delegation exchange: the principal is the bot's GRN, and the
 // token is bound to the key the gateway sent, which a service needs (garam-server ADR-0362).
 func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.ConnectionTokenRequest, service Service) (*tokenv1.IssueTokenResponse, error) {
-	if b.cfg.Delegation == nil || ask.ProofKey == nil {
+	if b.cfg.Delegation == nil {
+		log.Error("a service is configured and no delegation exchange is")
+		return nil, status.Error(codes.Unavailable, "garam issued no token now")
+	}
+	if ask.ProofKey == nil {
 		log.Info("a token request is refused", "code", codes.InvalidArgument.String(), "error", "the service's token is bound to a key the request does not carry")
 		return nil, status.Error(codes.InvalidArgument, "the request carries no proof key")
 	}
-	delegated, err := b.cfg.Delegation.Exchange(ctx, ask.Principal, ask.ProofKey, service.Audience, service.Scope)
+	delegated, err := b.cfg.Delegation.Exchange(ctx, ask.Principal, ask.ProofKey, ask.ProofKey.Thumbprint(),
+		service.Audience, service.Scope)
 	if err != nil {
 		refused := delegationStatus(err)
 		log.Info("garam issued no token", "code", status.Code(refused).String(), "error", err)
@@ -194,7 +199,10 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.
 	}
 	expires := b.cfg.Now().Add(delegated.ExpiresIn)
 	log.Info("a token is issued", "expiresAt", expires, "tokenType", delegated.TokenType)
-	comment, _ := connection.UserAgentCommentOf(ask.Principal, delegated.Owner)
+	comment, ok := connection.UserAgentCommentOf(ask.Principal, delegated.Owner)
+	if !ok {
+		log.Warn("no user-agent comment is sent: the bot's or its owner's GRN holds a character the comment does not allow")
+	}
 	return &tokenv1.IssueTokenResponse{
 		AccessToken: delegated.AccessToken, ExpiresAt: timestamppb.New(expires), Hosts: service.Hosts,
 		Header:           &tokenv1.Header{Name: service.Header.Name, Scheme: service.Header.Scheme},
@@ -206,6 +214,10 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.
 // permission denied, and every other failure is unavailable. It carries none of garam's message.
 func delegationStatus(err error) error {
 	if failed, ok := errors.AsType[*machinetoken.DelegationError](err); ok && failed.Refused() {
+		if failed.Code == "invalid_request" {
+			// The exchange the connector made is malformed: no workspace's doing, and no answer a retry mends.
+			return status.Error(codes.Internal, "the connector's exchange is refused as malformed")
+		}
 		return status.Error(codes.PermissionDenied, "the workspace may not use the connection")
 	}
 	return status.Error(codes.Unavailable, "garam issued no token now")
@@ -260,8 +272,9 @@ func (b *Broker) request(ctx context.Context, req *tokenv1.IssueTokenRequest, sa
 		return ask, notOurs
 	}
 	ask.Bot = bot.DeclarationID
-	if bot.GRN != "" && ask.Principal != bot.GRN {
-		// The principal is the bot's GRN (CTOK-3): a workspace asking for another principal's token is refused.
+	if bot.GRN == "" || ask.Principal != bot.GRN {
+		// The principal is the bot's GRN (CTOK-3): a Bot with none, or a workspace asking for another
+		// principal's token, is refused.
 		return ask, notOurs
 	}
 	if key := req.GetProofJwk(); key != "" {

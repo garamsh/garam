@@ -89,7 +89,8 @@ func brokerDelegation(o options) (map[string]tokenbroker.Service, machinetoken.W
 	services := make(map[string]tokenbroker.Service, len(read))
 	for name, s := range read {
 		if name == "" || s.Audience == "" || len(s.Scope) == 0 || len(s.Hosts) == 0 || s.Header.Name == "" {
-			return nil, nil, fmt.Errorf("--token-broker-services names the service %q without an audience, scope, host or header", name)
+			return nil, nil, fmt.Errorf(
+				"--token-broker-services names the service %q without an audience, scope, host or header", name)
 		}
 		services[name] = tokenbroker.Service{
 			Audience: s.Audience, Scope: s.Scope, Hosts: s.Hosts,

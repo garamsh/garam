@@ -190,7 +190,7 @@ func injectGRN(t *testing.T, id, grn string, object map[string]any) func(http.Re
 		encoded, err := json.Marshal(object)
 		require.NoError(t, err)
 		got["changes"] = append(got["changes"].([]any),
-			map[string]any{"op": "apply", "id": id, "grn": grn, memberGeneration: 1, "object": json.RawMessage(encoded)})
+			map[string]any{"op": opApply, "id": id, "grn": grn, memberGeneration: 1, "object": json.RawMessage(encoded)})
 		writeJSON(t, w, got)
 		return true
 	}

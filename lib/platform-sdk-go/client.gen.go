@@ -2801,6 +2801,15 @@ type BotSoul struct {
 	Soul string `json:"soul"`
 }
 
+// BotSwitch defines model for BotSwitch.
+type BotSwitch struct {
+	// Bot The bot's GRN.
+	Bot string `json:"bot"`
+
+	// SwitchedOffAt When the bot was switched off (`switchOffBot`). Omitted while it is on.
+	SwitchedOffAt *time.Time `json:"switchedOffAt,omitempty"`
+}
+
 // BotUsage An organization's month of stops of its bots' workspaces (ADR-0326).
 type BotUsage struct {
 	// Notices What the organization was told this month, oldest first: `egress-limit` once for each stop of a bot's workspace that its place made for the workspace's egress, until an administrator starts it again (garam#2902), and `disk-full` once for each stop of a bot's workspace that its place made because the workspace filled its disk (garam#2747).
@@ -5172,6 +5181,29 @@ type PermissionResource struct {
 // PermissionResourceType defines model for PermissionResourceType.
 type PermissionResourceType string
 
+// PersonalBot defines model for PersonalBot.
+type PersonalBot struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Grn `grn:root/iam/bot/<id>`, `<id>` drawn by garam.
+	Grn  string `json:"grn"`
+	Name string `json:"name"`
+
+	// SwitchedOffAt When the bot was switched off (`switchOffPersonalBot`). Omitted while it is on.
+	SwitchedOffAt *time.Time `json:"switchedOffAt,omitempty"`
+}
+
+// PersonalBotDeclaration defines model for PersonalBotDeclaration.
+type PersonalBotDeclaration struct {
+	// Name What the person calls the bot. Not part of its GRN.
+	Name string `json:"name"`
+}
+
+// PersonalBotList defines model for PersonalBotList.
+type PersonalBotList struct {
+	Bots []PersonalBot `json:"bots"`
+}
+
 // PluginCatalog defines model for PluginCatalog.
 type PluginCatalog struct {
 	Plugins []PluginCatalogEntry `json:"plugins"`
@@ -6054,6 +6086,9 @@ type PermissionAction = string
 // PermissionResourceId defines model for permissionResourceId.
 type PermissionResourceId = string
 
+// PersonalBotSlug defines model for personalBot.
+type PersonalBotSlug = string
+
 // ProductID defines model for product.
 type ProductID = string
 
@@ -6549,6 +6584,9 @@ type RegisterPasswordJSONRequestBody = PasswordRegistration
 
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UserPatch
+
+// DeclarePersonalBotJSONRequestBody defines body for DeclarePersonalBot for application/json ContentType.
+type DeclarePersonalBotJSONRequestBody = PersonalBotDeclaration
 
 // PutCoworkCopyJSONRequestBody defines body for PutCoworkCopy for application/json ContentType.
 type PutCoworkCopyJSONRequestBody = CoworkCopyWrite
@@ -7339,6 +7377,52 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/me/bot-replies (the `ListMyBotReplies` operationId).
 	ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListPersonalBots List the signed-in person's personal bots.
+	//
+	// The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1).
+	//
+	// Corresponds with GET /v1/me/bots (the `ListPersonalBots` operationId).
+	ListPersonalBots(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeclarePersonalBotWithBody Declare a personal bot of the signed-in person.
+	//
+	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/bots (the `DeclarePersonalBot` operationId).
+	DeclarePersonalBotWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeclarePersonalBot Declare a personal bot of the signed-in person.
+	//
+	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/bots (the `DeclarePersonalBot` operationId).
+	DeclarePersonalBot(ctx context.Context, body DeclarePersonalBotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeletePersonalBot Delete one of the signed-in person's personal bots.
+	//
+	// Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is.
+	//
+	// Corresponds with DELETE /v1/me/bots/{bot} (the `DeletePersonalBot` operationId).
+	DeletePersonalBot(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SwitchOnPersonalBot Switch one of the signed-in person's personal bots on again.
+	//
+	// Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. A bot that is not the person's is 404.
+	//
+	// Corresponds with DELETE /v1/me/bots/{bot}/switch-off (the `SwitchOnPersonalBot` operationId).
+	SwitchOnPersonalBot(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SwitchOffPersonalBot Switch one of the signed-in person's personal bots off.
+	//
+	// Refuses every later exchange for the bot until it is switched on again (garam-server ADR-0362 decision 9). A token issued for it before lives to its `exp`, at most ten minutes. Switching off a bot that is off changes nothing. A bot that is not the person's is 404.
+	//
+	// Corresponds with PUT /v1/me/bots/{bot}/switch-off (the `SwitchOffPersonalBot` operationId).
+	SwitchOffPersonalBot(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListCoworkCopies The caller's shared personal pages.
 	//
 	// A personal page lives on its owner's PC; sharing it keeps a copy of that page alone here (ADR-0299). The list answers each copy without its body, shares or comments, and the bytes the copies and their comments hold against the personal limit.
@@ -7797,6 +7881,27 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/start (the `StartBotWorkspace` operationId).
 	StartBotWorkspace(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SwitchOnBot Switch an organization's bot on again. Requires `iam:bot.register` on the bot.
+	//
+	// Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. Which bots and who may are as `getBotSwitch` says.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/bots/{bot}/switch-off (the `SwitchOnBot` operationId).
+	SwitchOnBot(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBotSwitch Read whether an organization's bot is switched off. Requires `iam:bot.register` on the bot.
+	//
+	// The bot is one the organization declared on a cluster, by a live declaration, or a personal bot registered with it whose registration has not ended. Any other identifier is 404. Authorized as `iam:bot.register` asked of the bot, which the owner and administrator roles hold and `role-bot-owner` holds on the one bot for the member who registered it.
+	//
+	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/switch-off (the `GetBotSwitch` operationId).
+	GetBotSwitch(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SwitchOffBot Switch an organization's bot off. Requires `iam:bot.register` on the bot.
+	//
+	// Refuses every later exchange for the bot until it is switched on again, and leaves the organization's other bots and the device the bot runs on working (garam-server ADR-0362 decision 9). A token issued for it before lives to its `exp`, at most ten minutes. Switching off a bot that is off changes nothing. Which bots and who may are as `getBotSwitch` says.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/switch-off (the `SwitchOffBot` operationId).
+	SwitchOffBot(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WatchBot Watch a bot work. Requires the `iam:bot.watch` action.
 	//
@@ -10846,6 +10951,112 @@ func (c *Client) ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesP
 	return c.Client.Do(req)
 }
 
+// ListPersonalBots List the signed-in person's personal bots.
+//
+// The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1).
+//
+// Corresponds with GET /v1/me/bots (the `ListPersonalBots` operationId).
+func (c *Client) ListPersonalBots(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPersonalBotsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeclarePersonalBotWithBody Declare a personal bot of the signed-in person.
+//
+// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/bots (the `DeclarePersonalBot` operationId).
+func (c *Client) DeclarePersonalBotWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclarePersonalBotRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeclarePersonalBot Declare a personal bot of the signed-in person.
+//
+// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/bots (the `DeclarePersonalBot` operationId).
+func (c *Client) DeclarePersonalBot(ctx context.Context, body DeclarePersonalBotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclarePersonalBotRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeletePersonalBot Delete one of the signed-in person's personal bots.
+//
+// Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is.
+//
+// Corresponds with DELETE /v1/me/bots/{bot} (the `DeletePersonalBot` operationId).
+func (c *Client) DeletePersonalBot(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePersonalBotRequest(c.Server, personalBotSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SwitchOnPersonalBot Switch one of the signed-in person's personal bots on again.
+//
+// Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. A bot that is not the person's is 404.
+//
+// Corresponds with DELETE /v1/me/bots/{bot}/switch-off (the `SwitchOnPersonalBot` operationId).
+func (c *Client) SwitchOnPersonalBot(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSwitchOnPersonalBotRequest(c.Server, personalBotSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SwitchOffPersonalBot Switch one of the signed-in person's personal bots off.
+//
+// Refuses every later exchange for the bot until it is switched on again (garam-server ADR-0362 decision 9). A token issued for it before lives to its `exp`, at most ten minutes. Switching off a bot that is off changes nothing. A bot that is not the person's is 404.
+//
+// Corresponds with PUT /v1/me/bots/{bot}/switch-off (the `SwitchOffPersonalBot` operationId).
+func (c *Client) SwitchOffPersonalBot(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSwitchOffPersonalBotRequest(c.Server, personalBotSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListCoworkCopies The caller's shared personal pages.
 //
 // A personal page lives on its owner's PC; sharing it keeps a copy of that page alone here (ADR-0299). The list answers each copy without its body, shares or comments, and the bytes the copies and their comments hold against the personal limit.
@@ -11895,6 +12106,57 @@ func (c *Client) RestartBotWorkspaces(ctx context.Context, org Org, botDeclarati
 // Corresponds with POST /v1/orgs/{org}/bots/{bot}/start (the `StartBotWorkspace` operationId).
 func (c *Client) StartBotWorkspace(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartBotWorkspaceRequest(c.Server, org, botDeclaration)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SwitchOnBot Switch an organization's bot on again. Requires `iam:bot.register` on the bot.
+//
+// Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. Which bots and who may are as `getBotSwitch` says.
+//
+// Corresponds with DELETE /v1/orgs/{org}/bots/{bot}/switch-off (the `SwitchOnBot` operationId).
+func (c *Client) SwitchOnBot(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSwitchOnBotRequest(c.Server, org, botSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBotSwitch Read whether an organization's bot is switched off. Requires `iam:bot.register` on the bot.
+//
+// The bot is one the organization declared on a cluster, by a live declaration, or a personal bot registered with it whose registration has not ended. Any other identifier is 404. Authorized as `iam:bot.register` asked of the bot, which the owner and administrator roles hold and `role-bot-owner` holds on the one bot for the member who registered it.
+//
+// Corresponds with GET /v1/orgs/{org}/bots/{bot}/switch-off (the `GetBotSwitch` operationId).
+func (c *Client) GetBotSwitch(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBotSwitchRequest(c.Server, org, botSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SwitchOffBot Switch an organization's bot off. Requires `iam:bot.register` on the bot.
+//
+// Refuses every later exchange for the bot until it is switched on again, and leaves the organization's other bots and the device the bot runs on working (garam-server ADR-0362 decision 9). A token issued for it before lives to its `exp`, at most ten minutes. Switching off a bot that is off changes nothing. Which bots and who may are as `getBotSwitch` says.
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/switch-off (the `SwitchOffBot` operationId).
+func (c *Client) SwitchOffBot(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSwitchOffBotRequest(c.Server, org, botSlug)
 	if err != nil {
 		return nil, err
 	}
@@ -18409,6 +18671,175 @@ func NewListMyBotRepliesRequest(server string, params *ListMyBotRepliesParams) (
 	return req, nil
 }
 
+// NewListPersonalBotsRequest constructs an http.Request for the ListPersonalBots method
+func NewListPersonalBotsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/bots"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeclarePersonalBotRequest calls the generic DeclarePersonalBot builder with application/json body
+func NewDeclarePersonalBotRequest(server string, body DeclarePersonalBotJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeclarePersonalBotRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewDeclarePersonalBotRequestWithBody constructs an http.Request for the DeclarePersonalBot method, with any body, and a specified content type
+func NewDeclarePersonalBotRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/bots"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeletePersonalBotRequest constructs an http.Request for the DeletePersonalBot method
+func NewDeletePersonalBotRequest(server string, personalBotSlug PersonalBotSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", personalBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/bots/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSwitchOnPersonalBotRequest constructs an http.Request for the SwitchOnPersonalBot method
+func NewSwitchOnPersonalBotRequest(server string, personalBotSlug PersonalBotSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", personalBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/bots/" + pathParam0 + "/switch-off"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSwitchOffPersonalBotRequest constructs an http.Request for the SwitchOffPersonalBot method
+func NewSwitchOffPersonalBotRequest(server string, personalBotSlug PersonalBotSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", personalBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/bots/" + pathParam0 + "/switch-off"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListCoworkCopiesRequest constructs an http.Request for the ListCoworkCopies method
 func NewListCoworkCopiesRequest(server string) (*http.Request, error) {
 	var err error
@@ -20440,6 +20871,129 @@ func NewStartBotWorkspaceRequest(server string, org Org, botDeclaration BotDecla
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSwitchOnBotRequest constructs an http.Request for the SwitchOnBot method
+func NewSwitchOnBotRequest(server string, org Org, botSlug BotSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/switch-off"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBotSwitchRequest constructs an http.Request for the GetBotSwitch method
+func NewGetBotSwitchRequest(server string, org Org, botSlug BotSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/switch-off"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSwitchOffBotRequest constructs an http.Request for the SwitchOffBot method
+func NewSwitchOffBotRequest(server string, org Org, botSlug BotSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/switch-off"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -31945,6 +32499,60 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/me/bot-replies (the `ListMyBotReplies` operationId).
 	ListMyBotRepliesWithResponse(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*ListMyBotRepliesResponse, error)
 
+	// ListPersonalBotsWithResponse List the signed-in person's personal bots.
+	//
+	// The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/bots (the `ListPersonalBots` operationId).
+	ListPersonalBotsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPersonalBotsResponse, error)
+
+	// DeclarePersonalBotWithBodyWithResponse Declare a personal bot of the signed-in person.
+	//
+	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/bots (the `DeclarePersonalBot` operationId).
+	DeclarePersonalBotWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclarePersonalBotResponse, error)
+
+	// DeclarePersonalBotWithResponse Declare a personal bot of the signed-in person.
+	//
+	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/bots (the `DeclarePersonalBot` operationId).
+	DeclarePersonalBotWithResponse(ctx context.Context, body DeclarePersonalBotJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclarePersonalBotResponse, error)
+
+	// DeletePersonalBotWithResponse Delete one of the signed-in person's personal bots.
+	//
+	// Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/bots/{bot} (the `DeletePersonalBot` operationId).
+	DeletePersonalBotWithResponse(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*DeletePersonalBotResponse, error)
+
+	// SwitchOnPersonalBotWithResponse Switch one of the signed-in person's personal bots on again.
+	//
+	// Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. A bot that is not the person's is 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/bots/{bot}/switch-off (the `SwitchOnPersonalBot` operationId).
+	SwitchOnPersonalBotWithResponse(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*SwitchOnPersonalBotResponse, error)
+
+	// SwitchOffPersonalBotWithResponse Switch one of the signed-in person's personal bots off.
+	//
+	// Refuses every later exchange for the bot until it is switched on again (garam-server ADR-0362 decision 9). A token issued for it before lives to its `exp`, at most ten minutes. Switching off a bot that is off changes nothing. A bot that is not the person's is 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/bots/{bot}/switch-off (the `SwitchOffPersonalBot` operationId).
+	SwitchOffPersonalBotWithResponse(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*SwitchOffPersonalBotResponse, error)
+
 	// ListCoworkCopiesWithResponse The caller's shared personal pages.
 	//
 	// A personal page lives on its owner's PC; sharing it keeps a copy of that page alone here (ADR-0299). The list answers each copy without its body, shares or comments, and the bytes the copies and their comments hold against the personal limit.
@@ -32463,6 +33071,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/start (the `StartBotWorkspace` operationId).
 	StartBotWorkspaceWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*StartBotWorkspaceResponse, error)
+
+	// SwitchOnBotWithResponse Switch an organization's bot on again. Requires `iam:bot.register` on the bot.
+	//
+	// Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. Which bots and who may are as `getBotSwitch` says.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/bots/{bot}/switch-off (the `SwitchOnBot` operationId).
+	SwitchOnBotWithResponse(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*SwitchOnBotResponse, error)
+
+	// GetBotSwitchWithResponse Read whether an organization's bot is switched off. Requires `iam:bot.register` on the bot.
+	//
+	// The bot is one the organization declared on a cluster, by a live declaration, or a personal bot registered with it whose registration has not ended. Any other identifier is 404. Authorized as `iam:bot.register` asked of the bot, which the owner and administrator roles hold and `role-bot-owner` holds on the one bot for the member who registered it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/switch-off (the `GetBotSwitch` operationId).
+	GetBotSwitchWithResponse(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*GetBotSwitchResponse, error)
+
+	// SwitchOffBotWithResponse Switch an organization's bot off. Requires `iam:bot.register` on the bot.
+	//
+	// Refuses every later exchange for the bot until it is switched on again, and leaves the organization's other bots and the device the bot runs on working (garam-server ADR-0362 decision 9). A token issued for it before lives to its `exp`, at most ten minutes. Switching off a bot that is off changes nothing. Which bots and who may are as `getBotSwitch` says.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/switch-off (the `SwitchOffBot` operationId).
+	SwitchOffBotWithResponse(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*SwitchOffBotResponse, error)
 
 	// WatchBotWithResponse Watch a bot work. Requires the `iam:bot.watch` action.
 	//
@@ -36436,6 +37071,309 @@ func (r ListMyBotRepliesResponse) ContentType() string {
 	return ""
 }
 
+type ListPersonalBotsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PersonalBotList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPersonalBotsResponse) GetJSON200() *PersonalBotList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListPersonalBotsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListPersonalBotsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPersonalBotsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPersonalBotsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPersonalBotsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPersonalBotsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeclarePersonalBotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *PersonalBot
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r DeclarePersonalBotResponse) GetJSON201() *PersonalBot {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeclarePersonalBotResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeclarePersonalBotResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r DeclarePersonalBotResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeclarePersonalBotResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeclarePersonalBotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeclarePersonalBotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeclarePersonalBotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeclarePersonalBotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeletePersonalBotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeletePersonalBotResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeletePersonalBotResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeletePersonalBotResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeletePersonalBotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeletePersonalBotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeletePersonalBotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeletePersonalBotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SwitchOnPersonalBotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PersonalBot
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SwitchOnPersonalBotResponse) GetJSON200() *PersonalBot {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SwitchOnPersonalBotResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SwitchOnPersonalBotResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SwitchOnPersonalBotResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SwitchOnPersonalBotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SwitchOnPersonalBotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SwitchOnPersonalBotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SwitchOnPersonalBotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SwitchOffPersonalBotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PersonalBot
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SwitchOffPersonalBotResponse) GetJSON200() *PersonalBot {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SwitchOffPersonalBotResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SwitchOffPersonalBotResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SwitchOffPersonalBotResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SwitchOffPersonalBotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SwitchOffPersonalBotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SwitchOffPersonalBotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SwitchOffPersonalBotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListCoworkCopiesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39437,6 +40375,213 @@ func (r StartBotWorkspaceResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r StartBotWorkspaceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SwitchOnBotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotSwitch
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SwitchOnBotResponse) GetJSON200() *BotSwitch {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SwitchOnBotResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SwitchOnBotResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SwitchOnBotResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SwitchOnBotResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SwitchOnBotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SwitchOnBotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SwitchOnBotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SwitchOnBotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBotSwitchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotSwitch
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBotSwitchResponse) GetJSON200() *BotSwitch {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetBotSwitchResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetBotSwitchResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetBotSwitchResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetBotSwitchResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBotSwitchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBotSwitchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBotSwitchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBotSwitchResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SwitchOffBotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotSwitch
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SwitchOffBotResponse) GetJSON200() *BotSwitch {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SwitchOffBotResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SwitchOffBotResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SwitchOffBotResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SwitchOffBotResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SwitchOffBotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SwitchOffBotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SwitchOffBotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SwitchOffBotResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -56107,6 +57252,96 @@ func (c *ClientWithResponses) ListMyBotRepliesWithResponse(ctx context.Context, 
 	return ParseListMyBotRepliesResponse(rsp)
 }
 
+// ListPersonalBotsWithResponse List the signed-in person's personal bots.
+//
+// The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/bots (the `ListPersonalBots` operationId).
+func (c *ClientWithResponses) ListPersonalBotsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPersonalBotsResponse, error) {
+	rsp, err := c.ListPersonalBots(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPersonalBotsResponse(rsp)
+}
+
+// DeclarePersonalBotWithBodyWithResponse Declare a personal bot of the signed-in person.
+//
+// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/bots (the `DeclarePersonalBot` operationId).
+func (c *ClientWithResponses) DeclarePersonalBotWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclarePersonalBotResponse, error) {
+	rsp, err := c.DeclarePersonalBotWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeclarePersonalBotResponse(rsp)
+}
+
+// DeclarePersonalBotWithResponse Declare a personal bot of the signed-in person.
+//
+// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/bots (the `DeclarePersonalBot` operationId).
+func (c *ClientWithResponses) DeclarePersonalBotWithResponse(ctx context.Context, body DeclarePersonalBotJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclarePersonalBotResponse, error) {
+	rsp, err := c.DeclarePersonalBot(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeclarePersonalBotResponse(rsp)
+}
+
+// DeletePersonalBotWithResponse Delete one of the signed-in person's personal bots.
+//
+// Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/bots/{bot} (the `DeletePersonalBot` operationId).
+func (c *ClientWithResponses) DeletePersonalBotWithResponse(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*DeletePersonalBotResponse, error) {
+	rsp, err := c.DeletePersonalBot(ctx, personalBotSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePersonalBotResponse(rsp)
+}
+
+// SwitchOnPersonalBotWithResponse Switch one of the signed-in person's personal bots on again.
+//
+// Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. A bot that is not the person's is 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/bots/{bot}/switch-off (the `SwitchOnPersonalBot` operationId).
+func (c *ClientWithResponses) SwitchOnPersonalBotWithResponse(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*SwitchOnPersonalBotResponse, error) {
+	rsp, err := c.SwitchOnPersonalBot(ctx, personalBotSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSwitchOnPersonalBotResponse(rsp)
+}
+
+// SwitchOffPersonalBotWithResponse Switch one of the signed-in person's personal bots off.
+//
+// Refuses every later exchange for the bot until it is switched on again (garam-server ADR-0362 decision 9). A token issued for it before lives to its `exp`, at most ten minutes. Switching off a bot that is off changes nothing. A bot that is not the person's is 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/bots/{bot}/switch-off (the `SwitchOffPersonalBot` operationId).
+func (c *ClientWithResponses) SwitchOffPersonalBotWithResponse(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*SwitchOffPersonalBotResponse, error) {
+	rsp, err := c.SwitchOffPersonalBot(ctx, personalBotSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSwitchOffPersonalBotResponse(rsp)
+}
+
 // ListCoworkCopiesWithResponse The caller's shared personal pages.
 //
 // A personal page lives on its owner's PC; sharing it keeps a copy of that page alone here (ADR-0299). The list answers each copy without its body, shares or comments, and the bytes the copies and their comments hold against the personal limit.
@@ -56984,6 +58219,51 @@ func (c *ClientWithResponses) StartBotWorkspaceWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseStartBotWorkspaceResponse(rsp)
+}
+
+// SwitchOnBotWithResponse Switch an organization's bot on again. Requires `iam:bot.register` on the bot.
+//
+// Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. Which bots and who may are as `getBotSwitch` says.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/bots/{bot}/switch-off (the `SwitchOnBot` operationId).
+func (c *ClientWithResponses) SwitchOnBotWithResponse(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*SwitchOnBotResponse, error) {
+	rsp, err := c.SwitchOnBot(ctx, org, botSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSwitchOnBotResponse(rsp)
+}
+
+// GetBotSwitchWithResponse Read whether an organization's bot is switched off. Requires `iam:bot.register` on the bot.
+//
+// The bot is one the organization declared on a cluster, by a live declaration, or a personal bot registered with it whose registration has not ended. Any other identifier is 404. Authorized as `iam:bot.register` asked of the bot, which the owner and administrator roles hold and `role-bot-owner` holds on the one bot for the member who registered it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/bots/{bot}/switch-off (the `GetBotSwitch` operationId).
+func (c *ClientWithResponses) GetBotSwitchWithResponse(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*GetBotSwitchResponse, error) {
+	rsp, err := c.GetBotSwitch(ctx, org, botSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBotSwitchResponse(rsp)
+}
+
+// SwitchOffBotWithResponse Switch an organization's bot off. Requires `iam:bot.register` on the bot.
+//
+// Refuses every later exchange for the bot until it is switched on again, and leaves the organization's other bots and the device the bot runs on working (garam-server ADR-0362 decision 9). A token issued for it before lives to its `exp`, at most ten minutes. Switching off a bot that is off changes nothing. Which bots and who may are as `getBotSwitch` says.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/switch-off (the `SwitchOffBot` operationId).
+func (c *ClientWithResponses) SwitchOffBotWithResponse(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*SwitchOffBotResponse, error) {
+	rsp, err := c.SwitchOffBot(ctx, org, botSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSwitchOffBotResponse(rsp)
 }
 
 // WatchBotWithResponse Watch a bot work. Requires the `iam:bot.watch` action.
@@ -62547,6 +63827,237 @@ func ParseListMyBotRepliesResponse(rsp *http.Response) (*ListMyBotRepliesRespons
 	return response, nil
 }
 
+// ParseListPersonalBotsResponse parses an HTTP response from a ListPersonalBotsWithResponse call
+func ParseListPersonalBotsResponse(rsp *http.Response) (*ListPersonalBotsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPersonalBotsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PersonalBotList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeclarePersonalBotResponse parses an HTTP response from a DeclarePersonalBotWithResponse call
+func ParseDeclarePersonalBotResponse(rsp *http.Response) (*DeclarePersonalBotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeclarePersonalBotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest PersonalBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeletePersonalBotResponse parses an HTTP response from a DeletePersonalBotWithResponse call
+func ParseDeletePersonalBotResponse(rsp *http.Response) (*DeletePersonalBotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeletePersonalBotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSwitchOnPersonalBotResponse parses an HTTP response from a SwitchOnPersonalBotWithResponse call
+func ParseSwitchOnPersonalBotResponse(rsp *http.Response) (*SwitchOnPersonalBotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SwitchOnPersonalBotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PersonalBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSwitchOffPersonalBotResponse parses an HTTP response from a SwitchOffPersonalBotWithResponse call
+func ParseSwitchOffPersonalBotResponse(rsp *http.Response) (*SwitchOffPersonalBotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SwitchOffPersonalBotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PersonalBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListCoworkCopiesResponse parses an HTTP response from a ListCoworkCopiesWithResponse call
 func ParseListCoworkCopiesResponse(rsp *http.Response) (*ListCoworkCopiesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -64887,6 +66398,168 @@ func ParseStartBotWorkspaceResponse(rsp *http.Response) (*StartBotWorkspaceRespo
 			return nil, err
 		}
 		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSwitchOnBotResponse parses an HTTP response from a SwitchOnBotWithResponse call
+func ParseSwitchOnBotResponse(rsp *http.Response) (*SwitchOnBotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SwitchOnBotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotSwitch
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBotSwitchResponse parses an HTTP response from a GetBotSwitchWithResponse call
+func ParseGetBotSwitchResponse(rsp *http.Response) (*GetBotSwitchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBotSwitchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotSwitch
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSwitchOffBotResponse parses an HTTP response from a SwitchOffBotWithResponse call
+func ParseSwitchOffBotResponse(rsp *http.Response) (*SwitchOffBotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SwitchOffBotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotSwitch
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

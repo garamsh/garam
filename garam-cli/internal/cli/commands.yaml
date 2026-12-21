@@ -53,6 +53,11 @@ names:
   listProviders: providers list
   getRegistry: registry list
   describeGrn: registry describe
+  switchOffPersonalBot: me bots switch-off
+  switchOnPersonalBot: me bots switch-on
+  switchOffBot: bots switch-off
+  switchOnBot: bots switch-on
+  getBotSwitch: bots switch
 
 # Header parameters the CLI sends with a fixed value.
 headers:

@@ -722,6 +722,82 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listPersonalBots", Method: "GET", Path: "/v1/me/bots",
+		Words: []string{"me", "bots"}, Verb: "list", Short: "List the signed-in person's personal bots.",
+		Args: []string(nil), FromOrg: false,
+		Columns: []string{"grn", "name", "createdAt", "switchedOffAt"},
+		Rows:    "bots",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListPersonalBotsRequest(server)
+		},
+	},
+	{
+		ID: "declarePersonalBot", Method: "POST", Path: "/v1/me/bots",
+		Words: []string{"me", "bots"}, Verb: "declare", Short: "Declare a personal bot of the signed-in person.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: "What the person calls the bot."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "createdAt", "switchedOffAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeclarePersonalBotRequestWithBody(server, contentType, body)
+		},
+	},
+	{
+		ID: "deletePersonalBot", Method: "DELETE", Path: "/v1/me/bots/{bot}",
+		Words: []string{"me", "bots"}, Verb: "delete", Short: "Delete one of the signed-in person's personal bots.",
+		Args: []string{"bot"}, FromOrg: false,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeletePersonalBotRequest(server, path[0])
+		},
+	},
+	{
+		ID: "switchOffPersonalBot", Method: "PUT", Path: "/v1/me/bots/{bot}/switch-off",
+		Words: []string{"me", "bots"}, Verb: "switch-off", Short: "Switch one of the signed-in person's personal bots off.",
+		Args: []string{"bot"}, FromOrg: false,
+		Columns: []string{"grn", "name", "createdAt", "switchedOffAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSwitchOffPersonalBotRequest(server, path[0])
+		},
+	},
+	{
+		ID: "switchOnPersonalBot", Method: "DELETE", Path: "/v1/me/bots/{bot}/switch-off",
+		Words: []string{"me", "bots"}, Verb: "switch-on", Short: "Switch one of the signed-in person's personal bots on again.",
+		Args: []string{"bot"}, FromOrg: false,
+		Columns: []string{"grn", "name", "createdAt", "switchedOffAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSwitchOnPersonalBotRequest(server, path[0])
+		},
+	},
+	{
+		ID: "getBotSwitch", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/switch-off",
+		Words: []string{"bots"}, Verb: "switch", Short: "Read whether an organization's bot is switched off. Requires `iam:bot.register` on the bot.",
+		Args: []string{"bot"}, FromOrg: true,
+		Columns: []string{"bot", "switchedOffAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotSwitchRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "switchOffBot", Method: "PUT", Path: "/v1/orgs/{org}/bots/{bot}/switch-off",
+		Words: []string{"bots"}, Verb: "switch-off", Short: "Switch an organization's bot off. Requires `iam:bot.register` on the bot.",
+		Args: []string{"bot"}, FromOrg: true,
+		Columns: []string{"bot", "switchedOffAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSwitchOffBotRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "switchOnBot", Method: "DELETE", Path: "/v1/orgs/{org}/bots/{bot}/switch-off",
+		Words: []string{"bots"}, Verb: "switch-on", Short: "Switch an organization's bot on again. Requires `iam:bot.register` on the bot.",
+		Args: []string{"bot"}, FromOrg: true,
+		Columns: []string{"bot", "switchedOffAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSwitchOnBotRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "listMyBotReplies", Method: "GET", Path: "/v1/me/bot-replies",
 		Words: []string{"me", "bot-replies"}, Verb: "list", Short: "List the replies registered bots sent the signed-in person.",
 		Args: []string(nil), FromOrg: false,

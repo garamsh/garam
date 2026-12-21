@@ -131,11 +131,17 @@ const BY_REASON: Record<string, () => string> = {
   invitation_expired: () =>
     "This invitation has expired. Ask an admin of the organization to send you a new one.",
   invitation_other_account: () =>
-    "This invitation was sent to an email address another garam account joined with. Sign in as that account to accept it.",
+    "This invitation was sent to a different email address than the one this account signs in with. Sign in with the account for that address to accept it.",
   key_issuance_unconfigured: () =>
     "This garam doesn't issue operator keys: its machine token URL isn't set. Whoever runs garam sets it.",
   last_owner: () =>
     "An organization keeps at least one owner. Make another member an owner first, or delete the organization.",
+  mail_failed: () =>
+    "The invitation email couldn't be sent, so no invitation was made. Try again, or create a link instead.",
+  mail_rate_limited: () =>
+    "This organization has sent as many invitation emails as it can for now. Try again in an hour, or create a link instead.",
+  mail_suppressed: () =>
+    "Email to this address bounced or was reported as spam, so garam doesn't send to it. Create a link instead.",
   mail_unconfigured: () =>
     "This garam doesn't send email. Copy the invitation link and send it yourself.",
   no_model_route: () =>

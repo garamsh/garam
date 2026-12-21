@@ -1565,7 +1565,7 @@ var apiOperations = []apiOperation{
 			{Name: "email", In: "body", Kind: "string", Required: false, Help: "The address the invitation is mailed to."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"orgGrn", "role", "expiresAt", "mail"},
+		Columns:  []string{"orgGrn", "role", "expiresAt"},
 		Secrets:  []string{"token"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateInvitationRequestWithBody(server, path[0], contentType, body)

@@ -321,10 +321,7 @@ paths:
         the registration takes a slot in the bound password sign-ins
         share, so this answers 429 under load rather than hashing
         (ADR-0030's shape). The account is a local one, distinct from
-        any account the same person holds through a provider. An
-        invitation mailed to an address another account already joined
-        by is refused 403 `invitation_other_account`: that account signs
-        in and accepts it (garam-server ADR-0359).
+        any account the same person holds through a provider.
       security: []
       requestBody:
         required: true
@@ -342,8 +339,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/PasswordRegistrationResult'
         '400':
-          $ref: '#/components/responses/Error'
-        '403':
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
@@ -5888,10 +5883,17 @@ paths:
       description: >-
         Returns an invitation token. A signed-in user who presents the
         token to `/v1/invitations/{token}/accept` joins the org with the
-        role chosen here. With `email` the invitation is also mailed to
-        that address, and `mail` says what became of the mail; where
-        this garam sends no mail, `email` is refused 409
-        `mail_unconfigured` and nothing is created (garam-server
+        role chosen here. With `email` the invitation is mailed to that
+        address instead, and its token is answered to nobody but the
+        mailbox: a 201 means the mail service took the mail, and the
+        answer carries no `token`. Where this garam sends no mail,
+        `email` is refused 409 `mail_unconfigured`; an address that
+        bounced or reported garam's mail as spam is refused 409
+        `mail_suppressed`; an organization that mailed its hourly bound
+        of invitations is refused 429 `mail_rate_limited`. Nothing is
+        created in any of these. A mail the service refused or could
+        not be reached for is answered 503 `mail_failed`, and the
+        invitation it would have carried is deleted (garam-server
         ADR-0359).
       parameters:
         - $ref: '#/components/parameters/org'
@@ -5917,6 +5919,10 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/invitations/{invitation}:
     delete:
@@ -5991,10 +5997,11 @@ paths:
         The signed-in user joins the invitation's org with the
         invitation's role. Expired or already-accepted tokens are
         rejected, and a revoked one is answered 404 as an unknown token
-        is. An invitation mailed to an address binds that address to
-        the account that accepts it, and one mailed to an address
-        another account is bound to is refused 403
-        `invitation_other_account` (garam-server ADR-0359).
+        is. An invitation mailed to an address is accepted only by an
+        account whose verified sign-in email is that address, and
+        another account holding a verified email is refused 403
+        `invitation_other_account`; an account holding none accepts it
+        as it would a link (garam-server ADR-0359).
       parameters:
         - name: token
           in: path
@@ -10893,16 +10900,19 @@ components:
           maxLength: 254
           description: >-
             The address the invitation is mailed to. garam keeps a hash
-            of it and never the address, and only the account that
-            first accepts by it, or that already did, joins by it
+            of it and never the address, and an account whose verified
+            sign-in email is another address cannot accept it
             (garam-server ADR-0359).
     Invitation:
       type: object
-      required: [token, orgGrn, role, expiresAt]
+      required: [orgGrn, role, expiresAt]
       properties:
         token:
           type: string
-          description: Bearer token; presented to the accept endpoint.
+          description: >-
+            Bearer token; presented to the accept endpoint. Absent for
+            an invitation mailed to an address, whose token only the
+            mailbox receives (garam-server ADR-0359).
         orgGrn:
           type: string
         role:
@@ -10910,16 +10920,6 @@ components:
         expiresAt:
           type: string
           format: date-time
-        mail:
-          type: string
-          enum: [sent, suppressed, failed]
-          description: >-
-            Present where `email` was given. `sent`: the mail service
-            took the mail. `suppressed`: the address bounced or
-            reported garam's mail as spam before, so none was sent.
-            `failed`: the mail service refused it or could not be
-            reached. In the last two the invitation stands and its link
-            is the way to hand it over.
     PendingInvitation:
       type: object
       description: >-
@@ -13655,9 +13655,15 @@ components:
             code reads the kind as before, and new codes may be added.
             Invitations: `invitation_accepted`, `invitation_expired`;
             `invitation_other_account`, on the 403 that refuses an
-            invitation mailed to an address another account is bound
-            to; `mail_unconfigured`, on the 409 that refuses an `email`
-            where this garam sends no mail.
+            invitation mailed to an address to an account whose verified
+            sign-in email is another; `mail_unconfigured`, on the 409
+            that refuses an `email` where this garam sends no mail;
+            `mail_suppressed`, on the 409 that refuses an address that
+            bounced or reported garam's mail as spam;
+            `mail_rate_limited`, on the 429 that refuses an
+            organization's mail past its hourly bound; `mail_failed`,
+            on the 503 that says the mail service refused the mail or
+            could not be reached.
             Members: `last_owner`, on the 409 that refuses leaving an
             organization with no owner.
             Operator keys: `key_issuance_unconfigured`, on the 409 that

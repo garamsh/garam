@@ -7911,12 +7911,13 @@ paths:
     put:
       operationId: setCoworkShares
       tags: [cowork]
-      summary: Set who a page is shared with. Requires `iam:document.write`.
+      summary: Set who a page is shared with. Requires `iam:document.manage`.
       description: >-
         The list replaces who the page is shared with: each recipient a member
         or an active registered bot of the organization, other than the
-        caller, at most 50. A recipient comments by default; `edit` also
-        changes the page's body (ADR-0299).
+        caller, at most 50. A recipient edits by default, and `view`,
+        `comment` and `manage` name the other roles (ADR-0299, ADR-0363
+        decision 9).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkNode'
@@ -7949,7 +7950,7 @@ paths:
     put:
       operationId: publishCoworkNode
       tags: [cowork]
-      summary: Publish a page at a public link. Requires `iam:document.write`.
+      summary: Publish a page at a public link. Requires `iam:document.manage`.
       description: >-
         Anyone holding the link's token reads the page, signed in or not,
         through `getPublishedCoworkPage`. A page published already answers
@@ -7977,7 +7978,7 @@ paths:
     delete:
       operationId: unpublishCoworkNode
       tags: [cowork]
-      summary: Take a page off its public link. Requires `iam:document.write`.
+      summary: Take a page off its public link. Requires `iam:document.manage`.
       description: The link stops answering; publishing again draws a new one (ADR-0299).
       parameters:
         - $ref: '#/components/parameters/org'
@@ -8022,7 +8023,7 @@ paths:
     post:
       operationId: commentCoworkNode
       tags: [cowork]
-      summary: Comment on a page. Requires `iam:document.write`.
+      summary: Comment on a page. Requires `iam:document.comment`.
       description: The comment counts against the organization's Cowork limit (ADR-0299).
       parameters:
         - $ref: '#/components/parameters/org'
@@ -8589,6 +8590,52 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/edits:
+    post:
+      operationId: editCoworkPage
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Change a page's blocks, as a bot does. Requires `iam:document.write`.
+      description: >-
+        The blocks are changed in the page's live document, beside whatever
+        people are writing, and each is marked as being written by the
+        caller for three minutes. Where another bot's mark is on a block, or
+        a block no longer holds what `was` says, nothing is changed and the
+        answer is `retry`; otherwise it is `applied` with the version. A
+        person is never refused, and a bot writes at most 60 times a minute
+        in an organization (ADR-0363 decision 10, garam-server ADR-0356
+        decision 13).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkPageEdit'
+      responses:
+        '200':
+          description: Applied, or to be sent again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageEditAnswer'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/cowork/pages/{page}/versions:
     get:
       operationId: listCoworkPageVersions
@@ -8596,8 +8643,9 @@ paths:
       summary: List a page's versions. Requires `iam:document.read`.
       description: >-
         Every version of the page, the latest first, without their bodies:
-        what kind of change made it, the parent it stood under, who made it
-        and when (ADR-0356, ADR-0363).
+        what kind of change made it, the parent it stood under, its name,
+        who made it, whose changes it holds and what for, and when
+        (ADR-0356, ADR-0363).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -8636,6 +8684,51 @@ paths:
       responses:
         '200':
           description: The version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageVersion'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/versions/{version}/name:
+    put:
+      operationId: nameCoworkPageVersion
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Name a version of a page. Requires `iam:document.write`.
+      description: >-
+        Puts a name on the version, or takes it off with an empty one. A
+        bot names one before and after each task it runs (ADR-0363
+        decision 10).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkVersionName'
+      responses:
+        '200':
+          description: The version, named.
           content:
             application/json:
               schema:
@@ -16026,9 +16119,14 @@ components:
       x-enum-varnames: [CoworkExportMarkdown, CoworkExportHTML]
     CoworkShareRole:
       type: string
-      enum: [comment, edit]
-      x-enum-varnames: [CoworkShareComment, CoworkShareEdit]
-      description: What a recipient may do with a shared page; comment reads and comments.
+      enum: [view, comment, edit, manage]
+      x-enum-varnames: [CoworkShareView, CoworkShareComment, CoworkShareEdit, CoworkShareManage]
+      description: >-
+        What a principal may do with a page, each role taking what the one
+        before it does: view reads it (`iam:document.read`), comment also
+        comments and speaks in its conversation (`iam:document.comment`),
+        edit also changes it (`iam:document.write`), and manage also shares
+        and publishes it (`iam:document.manage`) (ADR-0363 decision 9).
     CoworkShareDraft:
       type: object
       required: [recipient]
@@ -16048,6 +16146,14 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/CoworkShareDraft'
+        listedOnly:
+          type: boolean
+          description: >-
+            Narrows the page and the pages under it to those listed: the
+            organization's role no longer reaches them, the caller stays
+            listed as manage, and a list that would leave no manager is 400
+            `cowork.no_manager`. Absent keeps the page as it is (ADR-0363
+            decision 9).
     CoworkShare:
       type: object
       required: [id, recipient, name, bot, role, by, at]
@@ -16106,12 +16212,15 @@ components:
           format: date-time
     CoworkSharing:
       type: object
-      required: [shares, recipients]
+      required: [shares, listedOnly, recipients]
       properties:
         shares:
           type: array
           items:
             $ref: '#/components/schemas/CoworkShare'
+        listedOnly:
+          type: boolean
+          description: Whether only those listed reach the page and the pages under it.
         publication:
           $ref: '#/components/schemas/CoworkPublication'
         recipients:
@@ -16343,9 +16452,13 @@ components:
         built-in `room` alone and no sheet defines one (ADR-0356, ADR-0363).
     CoworkStatus:
       type: string
-      enum: [planned, doing, waiting, done]
-      x-enum-varnames: [CoworkStatusPlanned, CoworkStatusDoing, CoworkStatusWaiting, CoworkStatusDone]
-      description: The value of a status property, in the order it sorts and groups.
+      enum: [planned, doing, waiting, review, done]
+      x-enum-varnames: [CoworkStatusPlanned, CoworkStatusDoing, CoworkStatusWaiting, CoworkStatusReview, CoworkStatusDone]
+      description: >-
+        The value of a status property, in the order it sorts and groups.
+        `waiting` waits on something outside, `review` on a person, and an
+        item a bot sets to `review` tells the bot's owner once, in the Inbox
+        (ADR-0363 decision 10).
     CoworkOptionColor:
       type: string
       enum: [gray, brown, orange, yellow, green, blue, purple, pink, red]
@@ -16550,9 +16663,19 @@ components:
         note:
           type: string
           maxLength: 1000
+    CoworkPageAccess:
+      type: object
+      required: [role, own]
+      description: What the caller may do with a page, so a client draws it without asking again (ADR-0363 decision 9).
+      properties:
+        role:
+          $ref: '#/components/schemas/CoworkShareRole'
+        own:
+          type: boolean
+          description: Whether the page holds access of its own rather than only what it takes from the page above it.
     CoworkPage:
       type: object
-      required: [id, position, kind, title, properties, sheet, author, editor, version, size, createdAt, changedAt]
+      required: [id, position, kind, title, properties, sheet, access, author, editor, version, size, createdAt, changedAt]
       description: A page of an organization's Cowork (ADR-0356, ADR-0363).
       properties:
         id:
@@ -16581,6 +16704,8 @@ components:
           $ref: '#/components/schemas/CoworkPropertyValues'
         sheet:
           $ref: '#/components/schemas/CoworkSheet'
+        access:
+          $ref: '#/components/schemas/CoworkPageAccess'
         trashedAt:
           type: string
           format: date-time
@@ -16781,13 +16906,37 @@ components:
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
+    CoworkPageCause:
+      type: object
+      required: [by, kind]
+      description: What one change in a version was for (ADR-0363 decision 10).
+      properties:
+        by:
+          type: string
+          description: The GRN of the person or the registered bot that made the change.
+        kind:
+          type: string
+          enum: [item, restore]
+          x-enum-varnames: [CoworkPageCauseItem, CoworkPageCauseRestore]
+          description: '`item` for work on an item, `restore` for taking the page back.'
+        page:
+          type: string
+          description: The ID of the item a bot was working on; set where `kind` is `item`.
+        version:
+          type: integer
+          minimum: 1
+          description: The version the page was taken back to; set where `kind` is `restore`.
     CoworkPageVersion:
       type: object
-      required: [version, kind, title, properties, editor, at]
+      required: [version, kind, title, properties, editor, authors, at]
       properties:
         version:
           type: integer
           minimum: 1
+        name:
+          type: string
+          maxLength: 100
+          description: The name a person or a bot put on it; absent where none did.
         kind:
           type: string
           enum: [create, edit, properties, sheet, move, trash, restore, file, run]
@@ -16806,9 +16955,94 @@ components:
           $ref: '#/components/schemas/CoworkSheet'
         editor:
           type: string
+        authors:
+          type: array
+          description: The GRNs of everyone whose changes it holds, the first to change first.
+          items:
+            type: string
+        causes:
+          type: array
+          description: What its changes were for, where any change said; absent where none did.
+          items:
+            $ref: '#/components/schemas/CoworkPageCause'
         at:
           type: string
           format: date-time
+    CoworkVersionName:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: The name; empty takes the name off.
+    CoworkBlockEdit:
+      type: object
+      required: [at]
+      description: >-
+        One block changed, a block being one line of the page's markdown
+        body. With `was` and `text` the block is replaced, with `was` alone
+        it is removed, and with `text` alone a block is put before `at`.
+      properties:
+        at:
+          type: integer
+          minimum: 0
+          description: The block's place in the body at the version the edit was read at, counted from 0.
+        was:
+          type: string
+          maxLength: 8192
+          description: The block's text as it was read.
+        text:
+          type: string
+          maxLength: 8192
+          description: Its new text, one line.
+    CoworkPageEdit:
+      type: object
+      required: [version, blocks]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version the blocks were read at.
+        blocks:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/CoworkBlockEdit'
+        cause:
+          type: string
+          maxLength: 64
+          description: The ID of the item the edit is work on, recorded as the change's cause.
+    CoworkPageEditAnswer:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [applied, retry]
+          x-enum-varnames: [CoworkPageEditApplied, CoworkPageEditRetry]
+        version:
+          type: integer
+          minimum: 1
+          description: The version the edit made; set where it was applied.
+        reason:
+          type: string
+          enum: [writing, changed]
+          x-enum-varnames: [CoworkPageEditWriting, CoworkPageEditChanged]
+          description: >-
+            Set on `retry`: `writing` where another bot is writing a block,
+            `changed` where a block no longer holds what `was` says.
+        retryAt:
+          type: string
+          format: date-time
+          description: When the other bot's mark ends; set where `reason` is `writing`.
+        blocks:
+          type: array
+          description: The places, as the edit named them, of the blocks that made it retry.
+          items:
+            type: integer
+            minimum: 0
     CoworkPageVersionList:
       type: object
       required: [versions]

@@ -2234,27 +2234,28 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkSharing", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/sharing",
 		Words: []string{"cowork", "nodes", "sharing"}, Verb: "get", Short: "Who a page is shared with and whether it is published. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
-		Columns: []string{"publication.token", "publication.by", "publication.at"},
+		Columns: []string{"listedOnly", "publication.token", "publication.by", "publication.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetCoworkSharingRequest(server, path[0], path[1])
 		},
 	},
 	{
 		ID: "setCoworkShares", Method: "PUT", Path: "/v1/orgs/{org}/cowork/nodes/{node}/sharing",
-		Words: []string{"cowork", "nodes", "sharing"}, Verb: "set", Short: "Set who a page is shared with. Requires `iam:document.write`.",
+		Words: []string{"cowork", "nodes", "sharing"}, Verb: "set", Short: "Set who a page is shared with. Requires `iam:document.manage`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "shares", In: "body", Kind: "json", Required: true, Help: ""},
+			{Name: "listedOnly", In: "body", Kind: "boolean", Required: false, Help: "Narrows the page and the pages under it to those listed: the organization's role no longer reaches them, the caller stays listed as manage, and a list that would leave no manager is 400 `cowork.no_manager`."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"publication.token", "publication.by", "publication.at"},
+		Columns:  []string{"listedOnly", "publication.token", "publication.by", "publication.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetCoworkSharesRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{
 		ID: "publishCoworkNode", Method: "PUT", Path: "/v1/orgs/{org}/cowork/nodes/{node}/publication",
-		Words: []string{"cowork", "nodes", "publication"}, Verb: "publish", Short: "Publish a page at a public link. Requires `iam:document.write`.",
+		Words: []string{"cowork", "nodes", "publication"}, Verb: "publish", Short: "Publish a page at a public link. Requires `iam:document.manage`.",
 		Args: []string{"node"}, FromOrg: true,
 		Columns: []string{"token", "by", "at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2263,7 +2264,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "unpublishCoworkNode", Method: "DELETE", Path: "/v1/orgs/{org}/cowork/nodes/{node}/publication",
-		Words: []string{"cowork", "nodes", "publication"}, Verb: "unpublish", Short: "Take a page off its public link. Requires `iam:document.write`.",
+		Words: []string{"cowork", "nodes", "publication"}, Verb: "unpublish", Short: "Take a page off its public link. Requires `iam:document.manage`.",
 		Args: []string{"node"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUnpublishCoworkNodeRequest(server, path[0], path[1])
@@ -2281,7 +2282,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "commentCoworkNode", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/comments",
-		Words: []string{"cowork", "nodes", "comments"}, Verb: "comment", Short: "Comment on a page. Requires `iam:document.write`.",
+		Words: []string{"cowork", "nodes", "comments"}, Verb: "comment", Short: "Comment on a page. Requires `iam:document.comment`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
@@ -2336,7 +2337,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "access.role", "access.own", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		Rows:    "pages",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListCoworkPagesRequest(server, path[0], nil)
@@ -2470,10 +2471,25 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "editCoworkPage", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages/{page}/edits",
+		Words: []string{"cowork", "pages", "edits"}, Verb: "edit", Short: "Change a page's blocks, as a bot does. Requires `iam:document.write`.",
+		Args: []string{"page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version the blocks were read at."},
+			{Name: "blocks", In: "body", Kind: "json", Required: true, Help: ""},
+			{Name: "cause", In: "body", Kind: "string", Required: false, Help: "The ID of the item the edit is work on, recorded as the change's cause."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"outcome", "version", "reason", "retryAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewEditCoworkPageRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "listCoworkPageVersions", Method: "GET", Path: "/v1/orgs/{org}/cowork/pages/{page}/versions",
 		Words: []string{"cowork", "pages", "versions"}, Verb: "list", Short: "List a page's versions. Requires `iam:document.read`.",
 		Args: []string{"page"}, FromOrg: true,
-		Columns: []string{"version", "kind", "parent", "title", "body", "sheet.template", "editor", "at"},
+		Columns: []string{"version", "name", "kind", "parent", "title", "body", "sheet.template", "editor", "at"},
 		Rows:    "versions",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListCoworkPageVersionsRequest(server, path[0], path[1])
@@ -2483,13 +2499,30 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkPageVersion", Method: "GET", Path: "/v1/orgs/{org}/cowork/pages/{page}/versions/{version}",
 		Words: []string{"cowork", "pages", "versions"}, Verb: "get", Short: "Read one version of a page. Requires `iam:document.read`.",
 		Args: []string{"page", "version"}, FromOrg: true,
-		Columns: []string{"version", "kind", "parent", "title", "body", "sheet.template", "editor", "at"},
+		Columns: []string{"version", "name", "kind", "parent", "title", "body", "sheet.template", "editor", "at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			p2, err := strconv.Atoi(path[2])
 			if err != nil {
 				return nil, err
 			}
 			return sdk.NewGetCoworkPageVersionRequest(server, path[0], path[1], p2)
+		},
+	},
+	{
+		ID: "nameCoworkPageVersion", Method: "PUT", Path: "/v1/orgs/{org}/cowork/pages/{page}/versions/{version}/name",
+		Words: []string{"cowork", "pages", "versions"}, Verb: "name", Short: "Name a version of a page. Requires `iam:document.write`.",
+		Args: []string{"page", "version"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: "The name; empty takes the name off."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"version", "name", "kind", "parent", "title", "body", "sheet.template", "editor", "at"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			p2, err := strconv.Atoi(path[2])
+			if err != nil {
+				return nil, err
+			}
+			return sdk.NewNameCoworkPageVersionRequestWithBody(server, path[0], path[1], p2, contentType, body)
 		},
 	},
 	{
@@ -2520,7 +2553,7 @@ var apiOperations = []apiOperation{
 		ID: "listCoworkPageBacklinks", Method: "GET", Path: "/v1/orgs/{org}/cowork/pages/{page}/backlinks",
 		Words: []string{"cowork", "pages", "backlinks"}, Verb: "list", Short: "The pages that link a page of the organization's Cowork. Requires `iam:document.read`.",
 		Args: []string{"page"}, FromOrg: true,
-		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "access.role", "access.own", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		Rows:    "pages",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListCoworkPageBacklinksRequest(server, path[0], path[1])
@@ -2568,7 +2601,7 @@ var apiOperations = []apiOperation{
 			{Name: "q", In: "query", Kind: "string", Required: true, Help: ""},
 			{Name: "under", In: "query", Kind: "string", Required: false, Help: "The ID of the page whose descendants are searched."},
 		},
-		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "access.role", "access.own", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		Rows:    "pages",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSearchCoworkPagesRequest(server, path[0], nil)
@@ -2578,7 +2611,7 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkPageTree", Method: "GET", Path: "/v1/orgs/{org}/cowork/page-tree",
 		Words: []string{"cowork", "page-tree"}, Verb: "get", Short: "The pages of the organization's Cowork as a tree, without bodies. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "access.role", "access.own", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		Rows:    "pages",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetCoworkPageTreeRequest(server, path[0])
@@ -2588,7 +2621,7 @@ var apiOperations = []apiOperation{
 		ID: "listPinnedCoworkPages", Method: "GET", Path: "/v1/orgs/{org}/cowork/pinned-pages",
 		Words: []string{"cowork", "pinned-pages"}, Verb: "list", Short: "The organization's pinned pages. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "access.role", "access.own", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		Rows:    "pages",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListPinnedCoworkPagesRequest(server, path[0])
@@ -2632,7 +2665,7 @@ var apiOperations = []apiOperation{
 			{Name: "parent", In: "query", Kind: "string", Required: false, Help: "The ID of a page in the bot's memory."},
 			{Name: "q", In: "query", Kind: "string", Required: false, Help: ""},
 		},
-		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "access.role", "access.own", "trashedAt", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		Rows:    "pages",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListCoworkMemoryPagesRequest(server, path[0], path[1], nil)
@@ -2746,6 +2779,7 @@ var apiOperations = []apiOperation{
 		Args: []string{"source"}, FromOrg: false,
 		Fields: []apiField{
 			{Name: "shares", In: "body", Kind: "json", Required: true, Help: ""},
+			{Name: "listedOnly", In: "body", Kind: "boolean", Required: false, Help: "Narrows the page and the pages under it to those listed: the organization's role no longer reaches them, the caller stays listed as manage, and a list that would leave no manager is 400 `cowork.no_manager`."},
 		},
 		BodyType: "application/json",
 		Columns:  []string{"id", "source", "name", "body", "version", "editor", "size", "changedAt", "syncedAt"},

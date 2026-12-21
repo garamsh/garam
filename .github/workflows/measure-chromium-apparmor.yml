@@ -141,7 +141,7 @@ jobs:
               --dev /dev --proc /proc --tmpfs /tmp --tmpfs /home/sandbox \
               --ro-bind "$RUNNER_TEMP" "$RUNNER_TEMP" --bind "$OUT" "$OUT" \
               --ro-bind "$helper" /.garam/guest --chdir /tmp \
-              -- /.garam/guest sandbox-guest run --landlock="$1" -- "${@:2}"
+              -- /.garam/guest sandbox-guest run --landlock="$1" --workdir /tmp -- "${@:2}"
           }
 
           set +e

@@ -175,11 +175,12 @@ so a deleted operator, a withdrawn key, a reassignment or a recovery is
 refused from the next request on a connection already open
 ([machine-identity.md](./machine-identity.md) §Tokens). One route is
 outside that: a bot's process presents its token as `Authorization:
-DPoP` with a proof of its key at `pollBotMailbox` and
-`ackBotMailbox` alone, which read
+DPoP` with a proof of its key at `pollBotMailbox`,
+`ackBotMailbox`, `pollBotChat` and `replyBotChat` alone, which read
 the token themselves
 ([ADR-0194](./adr/0194-a-bots-process-long-polls-the-messages-addressed-to-its-grn-with-its-own-token-and-acknowledges-each-by-its-next-polls-cursor.md),
 [ADR-0205](./adr/0205-a-bot-acknowledges-its-last-message-by-a-call-of-its-own-that-claims-nothing.md),
+garam-server ADR-0360,
 [machine-identity.md](./machine-identity.md) §A declared bot's token),
 and no other route accepts it. The read is
 bounded by a ten-second deadline, past which the request is answered
@@ -204,9 +205,10 @@ that value.
 completes for every caller, and what authenticates a request is the
 token it presents. A request presenting none carries no identity, and a
 token that proves nothing leaves its request with none and the reason
-beside it; every operation but four refuses a request that carries none.
+beside it; every operation but seven refuses a request that carries none.
 Which operations opt out is read from `api/machine.yaml` rather than
-remembered. `pollBotMailbox` and `ackBotMailbox` take a bot's token
+remembered. `pollBotMailbox`, `ackBotMailbox`, `pollBotChat` and
+`replyBotChat` take a bot's token
 bound to its process's key, under `botDPoP`
 ([ADR-0191](./adr/0191-every-token-garam-issues-to-a-bots-process-is-bound-to-that-processs-key-by-dpop.md)).
 `getMessageSigningKeys` carries `security: []` and is authenticated by

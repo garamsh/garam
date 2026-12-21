@@ -143,6 +143,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0102` — A message a bot receives is material quoted after a fixed task, and only the owner's inbox gives an instruction
 - `0103` — An agent-sandbox place's data volume is a claim or none, and none leaves the root disk to the runtime
 - `0104` — An agent-sandbox place's Pod holds the file helper as an image volume, and no init container
+- `0105` — A chat turn garam hands a cluster bot is the person's instruction, polled beside its mailbox, and its answer is posted back
 - `0106` — A Bot declares its screen targets with hosts of their own, and the daemon serves their tools and the Screen tab at its own socket
 
 ### Modules

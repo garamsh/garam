@@ -1,3 +1,13 @@
+import {
+  ArchiveIcon,
+  CalendarIcon,
+  FileTextIcon,
+  MessagesSquareIcon,
+  PaperclipIcon,
+  PenToolIcon,
+  SquareCheckBigIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@garam/design/ui/button";
 import {
   Dialog,
@@ -8,7 +18,6 @@ import {
 import { Input } from "@garam/design/ui/input";
 import { useState } from "react";
 
-import { TYPE_ICONS } from "./CoworkTree";
 import { MAX_DEPTH, NodeType } from "./cowork";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";
@@ -23,6 +32,17 @@ export const TYPES = [
   NodeType.NodeFile,
   NodeType.NodeCanvas,
 ];
+
+export const TYPE_ICONS: Record<NodeType, LucideIcon> = {
+  [NodeType.$zero]: FileTextIcon,
+  [NodeType.NodeDrawer]: ArchiveIcon,
+  [NodeType.NodePage]: FileTextIcon,
+  [NodeType.NodeChatRoom]: MessagesSquareIcon,
+  [NodeType.NodeSchedule]: CalendarIcon,
+  [NodeType.NodeTodo]: SquareCheckBigIcon,
+  [NodeType.NodeFile]: PaperclipIcon,
+  [NodeType.NodeCanvas]: PenToolIcon,
+};
 
 export const typeWord = (type: NodeType) => `cowork.type.${type}` as Word;
 const aboutWord = (type: NodeType) => `cowork.about.${type}` as Word;

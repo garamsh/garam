@@ -12,13 +12,11 @@ import { Cowork } from "./Cowork";
 import {
   type CoworkSpace,
   DrawerView,
-  FieldKind,
   NodeType,
   RunOutcome,
   TodoStatus,
 } from "./cowork";
 import { LanguageProvider } from "./i18n";
-import type { LiveEditor } from "./liveEditor";
 import { coworkNode, fakeCowork } from "./stubCowork";
 
 afterEach(() => {
@@ -26,35 +24,11 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const tasks = coworkNode("Tasks", NodeType.NodeDrawer, {
-  drawer: {
-    fields: [
-      {
-        name: "State",
-        kind: FieldKind.FieldSelect,
-        options: ["To do", "Done"],
-      },
-      { name: "Due", kind: FieldKind.FieldDate },
-    ],
-    defaultType: NodeType.NodeTodo,
-    template: "",
-    view: DrawerView.ViewList,
-  },
-});
-
 const sample = () =>
   fakeCowork([
-    tasks,
-    coworkNode("Tasks/Call the bank", NodeType.NodeTodo, {
-      properties: { State: "To do", Due: "2026-12-14" },
-    }),
-    coworkNode("Tasks/Pay rent", NodeType.NodeTodo, {
-      properties: { State: "Done", Due: "2026-12-01" },
-    }),
-    coworkNode("Notes", NodeType.NodeDrawer),
-    coworkNode("Standup", NodeType.NodeSchedule, {
-      properties: { When: "2026-12-15T09:00:00Z" },
-    }),
+    coworkNode("Tasks", NodeType.NodeDrawer),
+    coworkNode("Tasks/Call the bank", NodeType.NodeTodo),
+    coworkNode("Standup", NodeType.NodeSchedule),
     coworkNode("Readme", NodeType.NodePage, { body: "# Hello\n\nThere." }),
   ]);
 
@@ -63,28 +37,29 @@ const show = (space: CoworkSpace, title = "You", id = "") =>
     <Cowork core={{ coworkSpace: () => space }} space={id} title={title} />,
   );
 
-const tree = () => within(screen.getByRole("navigation", { name: "You" }));
+// A row of the page tree, by its page's title.
+const row = async (name: string) =>
+  within(await screen.findByRole("tree")).findByRole("treeitem", {
+    name: new RegExp(`^${name}`),
+  });
+const unfold = async (name: string) => {
+  fireEvent.keyDown(await row(name), { key: "ArrowRight" });
+};
 const button = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
+const more = async () => {
+  fireEvent.keyDown(await screen.findByRole("button", { name: "More" }), {
+    key: "Enter",
+  });
+};
 
-test("opens on the space's top drawer with the schedule and to-dos above what it holds", async () => {
+test("opens on the space's agenda and its pages, with where they are kept", async () => {
   show(sample());
 
   expect(await screen.findByText("My schedule")).toBeTruthy();
   expect(screen.getByText("My to-dos")).toBeTruthy();
-  // The home's cards list the schedules and the to-dos of the whole tree.
-  const todos = within(
-    screen.getByRole("heading", { name: "My to-dos" }).closest("section")!,
-  );
-  expect(todos.getByText("Pay rent")).toBeTruthy();
-  expect(todos.getByText("Call the bank")).toBeTruthy();
-  expect(
-    screen.getAllByRole("button", { name: "Readme" }).length,
-  ).toBeGreaterThan(1);
-  // One storage label, the tree's new node at its end, then the
-  // memory and the trash.
-  expect(screen.getAllByText("Stored on this PC")).toHaveLength(1);
-  expect(tree().getByRole("button", { name: "New" })).toBeTruthy();
+  expect(await row("Readme")).toBeTruthy();
+  expect(screen.getByText("Stored on this PC")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Bot memory" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Trash" })).toBeTruthy();
 });
@@ -99,350 +74,128 @@ test("an organization's Cowork says it is kept on its server", async () => {
   ).toBeTruthy();
 });
 
-test("lists a to-do with no due date with no empty column before its name", async () => {
-  show(fakeCowork([coworkNode("Plan", NodeType.NodeTodo)]));
-
-  const todos = within(
-    (await screen.findByRole("heading", { name: "My to-dos" })).closest(
-      "section",
-    )!,
-  );
-  const row = todos.getByRole("button", { name: /Plan/ });
-  expect(row.firstElementChild?.textContent).toBe("Plan");
-});
-
-test("names the space once at its top, and the way back once inside a drawer", async () => {
-  show(sample());
-
-  expect(await screen.findByRole("heading", { name: "You" })).toBeTruthy();
-  expect(
-    screen.queryByRole("navigation", { name: "Where you are" }),
-  ).toBeNull();
-
-  fireEvent.click(tree().getByRole("button", { name: "Tasks" }));
-  const where = await screen.findByRole("navigation", {
-    name: "Where you are",
-  });
-  expect(within(where).getByRole("button", { name: "You" })).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Tasks" })).toBeTruthy();
-});
-
-test("a drawer shows its tools on the selected row, and opens its children", async () => {
-  show(sample());
-
-  const add = await screen.findByRole("button", { name: "Add to Tasks" });
-  expect(add.className).toContain("opacity-0");
-  fireEvent.click(tree().getByRole("button", { name: "Tasks" }));
-
-  expect(add.className).not.toContain("opacity-0");
-  expect(
-    screen.getByRole("button", { name: "More for Tasks" }).className,
-  ).not.toContain("opacity-0");
-  expect(
-    screen.getByRole("button", { name: "Add to Notes" }).className,
-  ).toContain("opacity-0");
-  expect(screen.queryByText(/2 items · new items are/)).toBeNull();
-  // The tree opens the drawer down to what it selected.
-  expect(
-    screen
-      .getByRole("button", { name: "Close Tasks" })
-      .getAttribute("aria-expanded"),
-  ).toBe("true");
-});
-
-test("+ asks the name and the type in one step, the drawer's default chosen", async () => {
+test("a page shows its lines, and a title written is kept", async () => {
   const space = sample();
   show(space);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Add to Tasks" }));
+  fireEvent.click(await row("Readme"));
+  expect(await screen.findByText("There.")).toBeTruthy();
+  const title = screen.getByRole("textbox", { name: "Title" });
+  title.textContent = "Read me first";
+  fireEvent.input(title);
+
+  await waitFor(
+    () =>
+      expect(space.nodes.find((n) => n.id === "n-Readme")?.name).toBe(
+        "Read me first",
+      ),
+    { timeout: 3000 },
+  );
+  expect(space.nodes.find((n) => n.id === "n-Readme")?.body).toBe(
+    "# Hello\n\nThere.",
+  );
+});
+
+test("a new page is made at the top and opened", async () => {
+  const space = sample();
+  show(space);
+  await row("Readme");
+
+  button("New page");
+
+  await waitFor(() => expect(space.nodes).toHaveLength(5));
+  expect(await screen.findByRole("textbox", { name: "Title" })).toBeTruthy();
+});
+
+test("a room, a schedule or a canvas is made by its name and type", async () => {
+  const space = sample();
+  show(space);
+  await row("Readme");
+
+  button("New room, schedule or canvas");
   const dialog = within(screen.getByRole("dialog"));
-  const chosen = dialog
-    .getAllByRole("radio")
-    .filter((one) => (one as HTMLInputElement).checked);
-  expect(chosen).toHaveLength(1);
-  expect(chosen[0].closest("label")?.textContent).toContain("To-do");
-  expect(chosen[0].closest("label")?.textContent).toContain(
-    "This drawer’s default",
-  );
-  expect(dialog.queryByText(/depth/)).toBeNull();
   fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), {
-    target: { value: "Renew passport" },
+    target: { value: "Lobby" },
   });
+  fireEvent.click(dialog.getByRole("radio", { name: /^Chat room/ }));
   fireEvent.click(dialog.getByRole("button", { name: "Create" }));
 
   await waitFor(() =>
-    expect(
-      space.nodes.find((n) => n.path === "Tasks/Renew passport")?.type,
-    ).toBe(NodeType.NodeTodo),
-  );
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Renew passport" }),
-  ).toBeTruthy();
-});
-
-test("a new page opens with its body being written, where a new to-do opens to read", async () => {
-  const space = sample();
-  show(space);
-
-  // Control: the to-do made opens with no editor.
-  fireEvent.click(await screen.findByRole("button", { name: "Add to Tasks" }));
-  let dialog = within(screen.getByRole("dialog"));
-  fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), {
-    target: { value: "Renew passport" },
-  });
-  fireEvent.click(dialog.getByRole("button", { name: "Create" }));
-  await screen.findByRole("heading", { level: 1, name: "Renew passport" });
-  expect(screen.queryByRole("combobox", { name: "Body" })).toBeNull();
-
-  fireEvent.click(screen.getByRole("button", { name: "Add to Tasks" }));
-  dialog = within(screen.getByRole("dialog"));
-  fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), {
-    target: { value: "Notes" },
-  });
-  fireEvent.click(dialog.getByRole("radio", { name: /^Page/ }));
-  fireEvent.click(dialog.getByRole("button", { name: "Create" }));
-
-  await screen.findByRole("heading", { level: 1, name: "Notes" });
-  expect(await screen.findByRole("combobox", { name: "Body" })).toBeTruthy();
-  // Nothing links a page just made, and nothing says so.
-  expect(screen.queryByRole("region", { name: "Referenced in" })).toBeNull();
-});
-
-test("a drawer nested as deep as drawers go offers no new drawer", async () => {
-  show(
-    fakeCowork([
-      coworkNode("A", NodeType.NodeDrawer),
-      coworkNode("A/B", NodeType.NodeDrawer),
-      coworkNode("A/B/C", NodeType.NodeDrawer),
-    ]),
-  );
-
-  fireEvent.click(await screen.findByRole("button", { name: "Open A" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Open B" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Add to C" }));
-
-  const drawer = within(screen.getByRole("dialog")).getByRole("radio", {
-    name: /^Drawer/,
-  });
-  expect(drawer.hasAttribute("disabled")).toBe(true);
-});
-
-test("an empty drawer offers its first item", async () => {
-  show(sample());
-
-  fireEvent.click(await tree().findByRole("button", { name: "Notes" }));
-  expect(screen.getByText("Nothing here yet")).toBeTruthy();
-  button("Create the first item");
-
-  expect(
-    within(screen.getByRole("dialog")).getByRole("heading", {
-      name: "Add to Notes",
-    }),
-  ).toBeTruthy();
-});
-
-test("a drawer opens as a table, a board or a calendar, and keeps the one chosen", async () => {
-  const space = sample();
-  show(space);
-
-  fireEvent.click(await tree().findByRole("button", { name: "Tasks" }));
-  button("Table");
-  await waitFor(() =>
-    expect(space.nodes.find((n) => n.path === "Tasks")?.drawer?.view).toBe(
-      DrawerView.ViewTable,
+    expect(space.nodes.find((n) => n.name === "Lobby")?.type).toBe(
+      NodeType.NodeChatRoom,
     ),
   );
-  expect(
-    await screen.findByRole("columnheader", { name: "State" }),
-  ).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "Lobby" })).toBeTruthy();
+});
 
-  button("Board");
-  const done = await screen.findByRole("region", { name: "Done" });
-  expect(within(done).getByText("Pay rent")).toBeTruthy();
+test("pins from the page's menu, and lists the pinned pages", async () => {
+  const space = sample();
+  show(space);
 
-  button("Calendar");
+  fireEvent.click(await row("Readme"));
+  await screen.findByText("There.");
+  await more();
+  fireEvent.click(await screen.findByRole("menuitem", { name: /Pin/ }));
+
+  expect(await screen.findByRole("region", { name: "Pinned" })).toBeTruthy();
+  expect(space.pinned).toEqual(["n-Readme"]);
+  await more();
+  fireEvent.click(await screen.findByRole("menuitem", { name: /Unpin/ }));
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Pinned" })).toBeNull(),
+  );
+});
+
+test("moves a page to the trash, restores it, and deletes one for good once asked", async () => {
+  const space = sample();
+  show(space);
+
+  fireEvent.click(await row("Readme"));
+  await screen.findByText("There.");
+  await more();
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: /Move to trash/ }),
+  );
   await waitFor(() =>
     expect(
-      screen
-        .getByRole("button", { name: "Calendar" })
-        .getAttribute("aria-pressed"),
-    ).toBe("true"),
-  );
-  const days = within(screen.getByRole("list", { name: "Calendar" }))
-    .getAllByRole("listitem")
-    .map((li) => li.textContent);
-  expect(days.findIndex((d) => d?.includes("Pay rent"))).toBeLessThan(
-    days.findIndex((d) => d?.includes("Call the bank")),
-  );
-});
-
-test("pins from the keyboard, and lists the pinned nodes on top", async () => {
-  const space = sample();
-  show(space);
-
-  fireEvent.keyDown(
-    await screen.findByRole("button", { name: "More for Readme" }),
-    { key: "Enter" },
-  );
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Pin" }));
-
-  expect(await screen.findByText("Pinned")).toBeTruthy();
-  expect(space.pinned).toEqual(["n-Readme"]);
-  button("Unpin Readme");
-  await waitFor(() => expect(screen.queryByText("Pinned")).toBeNull());
-});
-
-test("restores from the trash, and deletes for good once asked", async () => {
-  const space = sample();
-  show(space);
-
-  fireEvent.keyDown(
-    await screen.findByRole("button", { name: "More for Readme" }),
-    { key: "Enter" },
-  );
-  fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Move to trash" }),
-  );
-  await waitFor(() =>
-    expect(tree().queryByRole("button", { name: "Readme" })).toBeNull(),
+      within(screen.getByRole("tree")).queryByRole("treeitem", {
+        name: /^Readme/,
+      }),
+    ).toBeNull(),
   );
 
   button("Trash");
-  expect(await screen.findByText("From the top")).toBeTruthy();
-  button("Restore");
+  fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
   expect(await screen.findByText("The trash is empty")).toBeTruthy();
-  expect(tree().getByRole("button", { name: "Readme" })).toBeTruthy();
+  expect(await row("Readme")).toBeTruthy();
 
-  await space.trash("n-Notes");
+  await space.pages.trash("n-Standup");
   button("Bot memory");
   button("Trash");
   fireEvent.click(
     await screen.findByRole("button", { name: "Delete for good" }),
   );
-  const ask = within(await screen.findByRole("alertdialog"));
-  expect(ask.getByText("Delete Notes for good?")).toBeTruthy();
-  fireEvent.click(ask.getByRole("button", { name: "Delete for good" }));
+  const asked = within(await screen.findByRole("alertdialog"));
+  expect(asked.getByText("Delete Standup for good?")).toBeTruthy();
+  fireEvent.click(asked.getByRole("button", { name: "Delete for good" }));
   await waitFor(() =>
-    expect(space.nodes.some((n) => n.id === "n-Notes")).toBe(false),
+    expect(space.nodes.some((n) => n.id === "n-Standup")).toBe(false),
   );
 });
 
-test("a page shows its body", async () => {
-  show(sample());
-
-  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Readme" }),
-  ).toBeTruthy();
-  expect(screen.getByText("There.")).toBeTruthy();
-});
-
-test("a canvas, as a document drawn on this PC became, is drawn and not shown as text", async () => {
-  show(
-    fakeCowork([
-      coworkNode("Sketch", NodeType.NodeCanvas, { body: "not a canvas" }),
-    ]),
-  );
-
-  fireEvent.click(await tree().findByRole("button", { name: "Sketch" }));
-  expect(await screen.findByText("This canvas can’t be read.")).toBeTruthy();
-  expect(screen.getByText("not a canvas").tagName).toBe("PRE");
-});
-
-test("a page edited live opens its editor and Done sends what is left", async () => {
-  const edits: string[] = [];
-  let closed = 0;
-  const editor: LiveEditor = {
-    text: () => "Live body",
-    replace: (next) => void edits.push(next),
-    onRemote: () => () => undefined,
-    onState: () => () => undefined,
-    close: async () => void closed++,
-    leave: async () => undefined,
-  };
-  show({
-    ...fakeCowork([coworkNode("Notes", NodeType.NodePage, { body: "Old" })]),
-    live: async () => editor,
-  });
-
-  fireEvent.click(await tree().findByRole("button", { name: "Notes" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-  const box = await screen.findByRole("combobox", { name: "Body" });
-  expect((box as HTMLTextAreaElement).value).toBe("Live body");
-  fireEvent.change(box, { target: { value: "Live body, more" } });
-  expect(edits).toEqual(["Live body, more"]);
-  button("Done");
-
-  await waitFor(() => expect(closed).toBe(1));
-  await waitFor(() =>
-    expect(screen.queryByRole("combobox", { name: "Body" })).toBeNull(),
-  );
-});
-
-test("a page edited live that is left sends what is not sent yet, and lets go only where it cannot", async () => {
-  const live = (fail: boolean) => {
-    const calls: string[] = [];
-    const editor: LiveEditor = {
-      text: () => "Live body",
-      replace: () => undefined,
-      onRemote: () => () => undefined,
-      onState: () => () => undefined,
-      close: async () => {
-        calls.push("close");
-        if (fail) throw new Error("offline");
-      },
-      leave: async () => void calls.push("leave"),
-    };
-    return { calls, editor };
-  };
-  for (const [fail, expected] of [
-    [false, ["close"]],
-    [true, ["close", "leave"]],
-  ] as const) {
-    const { calls, editor } = live(fail);
-    const view = show({
-      ...fakeCowork([coworkNode("Notes", NodeType.NodePage, { body: "Old" })]),
-      live: async () => editor,
-    });
-    fireEvent.click(await tree().findByRole("button", { name: "Notes" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-    await screen.findByRole("combobox", { name: "Body" });
-
-    view.unmount();
-
-    await waitFor(() => expect(calls).toEqual(expected));
-  }
-});
-
-test("a page's body links a page with # and mentions with @, and the page linked lists it", async () => {
+test("says in one line each what is wrong with the person's own Cowork", async () => {
   const space = sample();
+  space.pages.notices = async () => ({
+    notice: "no keychain",
+    damaged: "2 files",
+  });
   show(space);
 
-  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-  const box = await screen.findByRole("combobox", { name: "Body" });
-  fireEvent.change(box, { target: { value: "# Hi\nSee #Sta" } });
-  const pages = within(
-    screen.getByRole("listbox", { name: "Link a page · #" }),
-  );
-  fireEvent.click(pages.getByRole("option", { name: /Standup/ }));
-  const linked = (box as HTMLTextAreaElement).value;
-  expect(linked).toMatch(/^# Hi\nSee \[Standup\]\(node:[^)]+\) $/);
-  fireEvent.change(box, { target: { value: `${linked}@Lo` } });
-  const named = within(screen.getByRole("listbox", { name: "Mention · @" }));
-  fireEvent.click(named.getByRole("option", { name: /Loa/ }));
-  button("Save");
-
-  expect(await screen.findByRole("button", { name: "# Standup" })).toBeTruthy();
-  expect(screen.getByText("@Loa")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Hi" })).toBeTruthy();
-
-  button("# Standup");
-  const referenced = await screen.findByRole("region", {
-    name: "Referenced in",
-  });
   expect(
-    await within(referenced).findByRole("button", { name: "# Readme" }),
+    await screen.findByText("Old notes are not shown: no keychain"),
+  ).toBeTruthy();
+  expect(
+    screen.getByText("Some notes could not be opened: 2 files"),
   ).toBeTruthy();
 });
 
@@ -459,9 +212,20 @@ test("the Cowork is in Korean", async () => {
   expect(await screen.findByText("내 일정")).toBeTruthy();
   expect(screen.getByText("내 할 일")).toBeTruthy();
   expect(screen.getByText("이 PC에 저장")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "새로 만들기" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "카드" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "새 페이지" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "휴지통" })).toBeTruthy();
+});
+
+test("a canvas, as a document drawn on this PC became, is drawn and not shown as text", async () => {
+  show(
+    fakeCowork([
+      coworkNode("Sketch", NodeType.NodeCanvas, { body: "not a canvas" }),
+    ]),
+  );
+
+  fireEvent.click(await row("Sketch"));
+  expect(await screen.findByText("This canvas can’t be read.")).toBeTruthy();
+  expect(screen.getByText("not a canvas").tagName).toBe("PRE");
 });
 
 const agendaSample = () =>
@@ -527,60 +291,27 @@ test("the home lists the person's schedules and to-dos with their fields", async
   expect(schedule.getByText("Work")).toBeTruthy();
 });
 
-test("a drawer's table, board and calendar show the fixed fields", async () => {
-  show(agendaSample());
+test("lists a to-do with no due date with no empty column before its name", async () => {
+  show(fakeCowork([coworkNode("Plan", NodeType.NodeTodo)]));
 
-  fireEvent.click(await tree().findByRole("button", { name: "Work" }));
-  for (const column of ["Time", "Attendees", "Assignee", "Status", "Due"])
-    expect(screen.getByRole("columnheader", { name: column })).toBeTruthy();
-  expect(screen.getByRole("cell", { name: "You, Loa" })).toBeTruthy();
-
-  button("Board");
-  const waiting = within(
-    await screen.findByRole("region", { name: "Waiting" }),
+  const todos = within(
+    (await screen.findByRole("heading", { name: "My to-dos" })).closest(
+      "section",
+    )!,
   );
-  expect(waiting.getByText("Review")).toBeTruthy();
-  expect(
-    within(screen.getByRole("region", { name: "Planned" })).getByText("Ship"),
-  ).toBeTruthy();
-
-  button("Calendar");
-  const calendar = within(
-    await screen.findByRole("list", { name: "Calendar" }),
-  );
-  expect(calendar.getAllByRole("heading")).toHaveLength(3);
-});
-
-test("a to-do with no one assigned or accountable says who will answer for it", async () => {
-  const space = agendaSample();
-  space.nodes.push(
-    coworkNode("Work/Draft", NodeType.NodeTodo, {
-      todo: {
-        accountable: "",
-        assignee: "",
-        status: TodoStatus.TodoPlanned,
-        due: "",
-        runs: [],
-      },
-    }),
-  );
-  show(space);
-
-  fireEvent.click(await tree().findByRole("button", { name: "Open Work" }));
-  fireEvent.click(tree().getByRole("button", { name: "Draft" }));
-
-  expect(
-    (await screen.findByText("Accountable")).nextSibling?.textContent,
-  ).toBe("Whoever saves it");
+  const row = todos.getByRole("button", { name: /Plan/ });
+  expect(row.firstElementChild?.textContent).toBe("Plan");
 });
 
 test("a to-do given to a bot keeps the bot accountable, shows its runs and is marked done", async () => {
   const space = agendaSample();
   show(space);
 
-  fireEvent.click(await tree().findByRole("button", { name: "Open Work" }));
-  fireEvent.click(tree().getByRole("button", { name: "Ship" }));
+  await unfold("Work");
+  fireEvent.click(await row("Ship"));
   expect(await screen.findByText("No bot has run it yet")).toBeTruthy();
+  const fields = () =>
+    within(screen.getByLabelText("Assignee").closest("form")!);
   fireEvent.change(screen.getByLabelText("Assignee"), {
     target: { value: "loa" },
   });
@@ -595,13 +326,13 @@ test("a to-do given to a bot keeps the bot accountable, shows its runs and is ma
     "loa",
   );
   expect(
-    (await screen.findByRole("status")).textContent,
+    await fields().findByText("Saved"),
     "a save says it was saved",
-  ).toBe("Saved");
+  ).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Assignee"), {
     target: { value: "" },
   });
-  expect(screen.queryByRole("status"), "a change takes it back").toBeNull();
+  expect(fields().queryByText("Saved"), "a change takes it back").toBeNull();
   fireEvent.change(screen.getByLabelText("Assignee"), {
     target: { value: "loa" },
   });
@@ -613,7 +344,7 @@ test("a to-do given to a bot keeps the bot accountable, shows its runs and is ma
     ),
   );
 
-  fireEvent.click(tree().getByRole("button", { name: "Review" }));
+  fireEvent.click(await row("Review"));
   const runs = within(await screen.findByRole("list", { name: "Bot runs" }));
   expect(runs.getByText("The build broke")).toBeTruthy();
   expect(runs.getByText("Failed")).toBeTruthy();
@@ -626,7 +357,7 @@ test("a schedule's attendees and room are changed on its screen", async () => {
   ]);
   show(space);
 
-  fireEvent.click(await tree().findByRole("button", { name: "Sync" }));
+  fireEvent.click(await row("Sync"));
   fireEvent.change(await screen.findByLabelText("Add an attendee"), {
     target: { value: "loa" },
   });
@@ -648,27 +379,27 @@ test("a personal page is shared, commented on and exported (screen 09)", async (
   const space = sample();
   show(space);
 
-  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
-  await screen.findByRole("heading", { level: 1, name: "Readme" });
+  fireEvent.click(await row("Readme"));
+  await screen.findByRole("textbox", { name: "Title" });
   expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
   expect(screen.queryByRole("region", { name: "Comments" })).toBeNull();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Share/ }));
   const dialog = within(await screen.findByRole("dialog"));
   expect(
     dialog.getByText(/copy of this page is kept on garam.sh/),
   ).toBeTruthy();
-  fireEvent.change(dialog.getByLabelText("Share with…"), {
-    target: { value: "grn:acme/iam/user/bob" },
+  fireEvent.change(dialog.getByLabelText("Add people or bots"), {
+    target: { value: "Bob" },
   });
-  fireEvent.change(dialog.getByLabelText("What Bob may do"), {
-    target: { value: "edit" },
-  });
-  fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+  fireEvent.click(dialog.getByRole("button", { name: /Bob/ }));
+  await waitFor(() =>
+    expect(space.sharings.get("n-Readme")?.shares).toMatchObject([
+      { recipient: "grn:acme/iam/user/bob", role: "edit" },
+    ]),
+  );
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(space.sharings.get("n-Readme")?.shares).toMatchObject([
-    { recipient: "grn:acme/iam/user/bob", role: "edit" },
-  ]);
 
   const comments = within(
     await screen.findByRole("region", { name: "Comments" }),
@@ -689,12 +420,10 @@ test("a personal page is shared, commented on and exported (screen 09)", async (
   };
   URL.revokeObjectURL = () => undefined;
   try {
-    fireEvent.pointerDown(
-      screen.getByRole("button", { name: "Export Readme" }),
-      { button: 0, ctrlKey: false },
-    );
+    await more();
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Export/ }));
     fireEvent.click(
-      await screen.findByRole("menuitem", { name: "Markdown (.md)" }),
+      await screen.findByRole("button", { name: "Markdown (.md)" }),
     );
     await waitFor(() => expect(saved).toBe("# Readme\n\n# Hello\n\nThere."));
   } finally {
@@ -709,21 +438,20 @@ test("an organization's page is published at a public link and unpublished", asy
   );
   show(space, "Acme", "acme");
 
-  fireEvent.click(
-    await within(
-      await screen.findByRole("navigation", { name: "Acme" }),
-    ).findByRole("button", { name: "Plan" }),
-  );
-  fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+  fireEvent.click(await row("Plan"));
+  await screen.findByRole("textbox", { name: "Title" });
+  const published = async (name: RegExp) => {
+    await more();
+    fireEvent.click(await screen.findByRole("menuitem", { name }));
+  };
+  await published(/^Publish(?!ed)/);
   let dialog = within(await screen.findByRole("dialog"));
   fireEvent.click(dialog.getByRole("button", { name: "Publish" }));
   expect(
     ((await dialog.findByLabelText("Public link")) as HTMLInputElement).value,
   ).toBe("https://garam.example/p/token-n-Plan");
   fireEvent.click(dialog.getByRole("button", { name: "Done" }));
-  expect(await screen.findByRole("button", { name: "Published" })).toBeTruthy();
-
-  fireEvent.click(screen.getByRole("button", { name: "Published" }));
+  await published(/^Published/);
   dialog = within(await screen.findByRole("dialog"));
   fireEvent.click(dialog.getByRole("button", { name: "Unpublish" }));
   await waitFor(() =>
@@ -738,12 +466,12 @@ test("a personal page is asked of a bot, and a schedule has no ask", async () =>
   const space = sample();
   show(space);
 
-  fireEvent.click(await tree().findByRole("button", { name: "Standup" }));
-  await screen.findByRole("heading", { level: 1, name: "Standup" });
+  fireEvent.click(await row("Standup"));
+  await screen.findByRole("textbox", { name: "Title" });
   expect(screen.queryByRole("button", { name: "Ask a bot" })).toBeNull();
 
-  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
-  await screen.findByRole("heading", { level: 1, name: "Readme" });
+  fireEvent.click(await row("Readme"));
+  await screen.findByRole("textbox", { name: "Title" });
   fireEvent.click(screen.getByRole("button", { name: "Ask a bot" }));
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByText(/Markdown file in your chat/)).toBeTruthy();
@@ -771,11 +499,7 @@ test("an organization's refusal to hand its page to a bot is said and nothing is
   });
   show(space, "Acme", "acme");
 
-  fireEvent.click(
-    await within(
-      await screen.findByRole("navigation", { name: "Acme" }),
-    ).findByRole("button", { name: "Plan" }),
-  );
+  fireEvent.click(await row("Plan"));
   fireEvent.click(await screen.findByRole("button", { name: "Ask a bot" }));
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByText(/server first decides/)).toBeTruthy();
@@ -790,66 +514,4 @@ test("an organization's refusal to hand its page to a bot is said and nothing is
     "The organization does not allow this bot to be handed this page.",
   );
   expect(space.asked).toEqual([]);
-});
-
-test("a page's unsaved writing outlasts leaving the screen, and Cancel asks before dropping it", async () => {
-  const space = sample();
-  const first = show(space);
-
-  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-  fireEvent.change(await screen.findByRole("combobox", { name: "Body" }), {
-    target: { value: "# Hello\n\nHalf a thought" },
-  });
-  first.unmount();
-
-  show(space);
-  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
-  const box = await screen.findByRole("combobox", { name: "Body" });
-  expect((box as HTMLTextAreaElement).value).toBe("# Hello\n\nHalf a thought");
-
-  button("Cancel");
-  const ask = await screen.findByRole("alertdialog", {
-    name: "Discard what you wrote?",
-  });
-  fireEvent.click(within(ask).getByRole("button", { name: "Keep writing" }));
-  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  expect(
-    (screen.getByRole("combobox", { name: "Body" }) as HTMLTextAreaElement)
-      .value,
-  ).toBe("# Hello\n\nHalf a thought");
-
-  button("Cancel");
-  fireEvent.click(
-    within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Discard",
-    }),
-  );
-  await waitFor(() =>
-    expect(screen.queryByRole("combobox", { name: "Body" })).toBeNull(),
-  );
-  expect(screen.getByText("There.")).toBeTruthy();
-  expect(space.nodes.find((n) => n.name === "Readme")?.body).toBe(
-    "# Hello\n\nThere.",
-  );
-});
-
-test("Ctrl+Enter saves a page where it is written", async () => {
-  const space = sample();
-  show(space);
-
-  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-  const box = await screen.findByRole("combobox", { name: "Body" });
-  fireEvent.change(box, { target: { value: "# Hello\n\n- [x] Done it" } });
-  fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
-
-  await waitFor(() =>
-    expect(space.nodes.find((n) => n.name === "Readme")?.body).toBe(
-      "# Hello\n\n- [x] Done it",
-    ),
-  );
-  const done = await screen.findByRole("checkbox");
-  expect((done as HTMLInputElement).checked).toBe(true);
-  expect(done.closest("li")?.textContent).toBe("Done it");
 });

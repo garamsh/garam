@@ -13,7 +13,12 @@
     "moduleResolution": "bundler",
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    // The shared Cowork screens are .ts and .tsx under one export pattern,
+    // which names no extension for TypeScript to resolve.
+    "paths": {
+      "@garam/design/cowork/*": ["../../lib/design/src/cowork/*"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

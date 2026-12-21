@@ -482,7 +482,7 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
   await vi.waitFor(() =>
     expect(
       within(spaceMenu())
-        .getByRole("button", { name: "Roadmap" })
+        .getByRole("treeitem", { name: /^Roadmap/ })
         .getAttribute("aria-current"),
     ).toBe("page"),
   );
@@ -605,7 +605,7 @@ test("forgets what the search opened once another screen is shown", async () => 
     key: "Enter",
   });
   const roadmap = () =>
-    within(spaceMenu()).queryByRole("button", { name: "Roadmap" });
+    within(spaceMenu()).queryByRole("treeitem", { name: /^Roadmap/ });
   await vi.waitFor(() =>
     expect(roadmap()?.getAttribute("aria-current")).toBe("page"),
   );

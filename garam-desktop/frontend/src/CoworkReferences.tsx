@@ -6,7 +6,7 @@ import type {
 } from "@garam/design/components/reference-textarea";
 import { useCallback } from "react";
 
-import { TYPE_ICONS } from "./CoworkTree";
+import { TYPE_ICONS } from "./CoworkPicker";
 import {
   type CoworkNode,
   type CoworkSpace,

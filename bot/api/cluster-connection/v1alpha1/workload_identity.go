@@ -19,6 +19,9 @@ const WorkloadIdentityPath = "/cluster-connection/v1alpha1/clusters/self/workloa
 // WorkloadIdentityType is the typ header of WID-2's authorization.
 const WorkloadIdentityType = "workload-identity+jwt"
 
+// MaxWorkloadIdentityAuthorization bounds WID-2's authorization, in bytes: eight 4096-bit RSA keys fit.
+const MaxWorkloadIdentityAuthorization = 16 << 10
+
 // The kinds of a workload identity (WID-1).
 const (
 	// WorkloadKindKubernetes is a projected ServiceAccount token of the cluster's own OIDC issuer.

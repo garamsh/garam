@@ -52,6 +52,9 @@ func (s *Server) setWorkloadIdentity(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return err
 	}
+	if len(req.Authorization) > connection.MaxWorkloadIdentityAuthorization {
+		return refuse(http.StatusBadRequest, codeInvalidRequest, "authorization is over 16 KiB")
+	}
 	live := c.liveKeys(s.cfg.Now())
 	audience := s.cfg.BaseURL + connection.WorkloadIdentityPath
 	_, claims, err := verifyJWS(req.Authorization, expectedJWS{

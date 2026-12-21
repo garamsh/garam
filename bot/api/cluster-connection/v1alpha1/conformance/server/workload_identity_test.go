@@ -9,6 +9,7 @@ import (
 	"crypto/rsa"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -139,6 +140,28 @@ func replacesSignedIdentity(t *testing.T) {
 	assertSameIdentity(t, overlap, heldIdentity(t, record.Cluster))
 }
 
+func acceptsEightLargeKeys(t *testing.T) {
+	record, bearer := target.Connect(t)
+	set := jose.JSONWebKeySet{}
+	for i := range 8 {
+		key, err := rsa.GenerateKey(rand.Reader, 4096)
+		require.NoError(t, err)
+		set.Keys = append(set.Keys, jose.JSONWebKey{Key: &key.PublicKey, KeyID: "rsa-" + string(rune('a'+i)),
+			Algorithm: "RS256", Use: "sig"})
+	}
+	raw, err := json.Marshal(set)
+	require.NoError(t, err)
+	id := workloadIdentity(t)
+	var jwks map[string]any
+	require.NoError(t, json.Unmarshal(raw, &jwks))
+	id["jwks"] = jwks
+
+	got := putIdentity(t, bearer, identityRequest(t, record, record.Key, id))
+
+	require.Equal(t, http.StatusOK, got.Status, "WID-2: eight 4096-bit keys fit 16 KiB: %s", got.Body)
+	assertSameIdentity(t, id, heldIdentity(t, record.Cluster))
+}
+
 func refusesUnprovedIdentity(t *testing.T) {
 	cases := map[string]func(record wire.Record, id map[string]any) map[string]any{
 		"no authorization: the bearer token alone": func(wire.Record, map[string]any) map[string]any {
@@ -207,11 +230,17 @@ func refusesMalformedIdentity(t *testing.T) {
 			assert.Nil(t, heldIdentity(t, record.Cluster))
 		})
 	}
+	record, bearer := target.Connect(t)
+	padded := identityRequest(t, record, record.Key, workloadIdentity(t, "k1"),
+		func(c map[string]any) { c["pad"] = strings.Repeat("a", 16<<10) })
+	got := putIdentity(t, bearer, padded)
+	assert.Equal(t, http.StatusBadRequest, got.Status, "an authorization over 16 KiB: %s", got.Body)
+	assert.Equal(t, "invalid_request", got.ErrorCode(t))
+
 	nine := make([]string, 9)
 	for i := range nine {
 		nine[i] = string(rune('a' + i))
 	}
-	record, bearer := target.Connect(t)
-	got := putIdentity(t, bearer, identityRequest(t, record, record.Key, workloadIdentity(t, nine...)))
+	got = putIdentity(t, bearer, identityRequest(t, record, record.Key, workloadIdentity(t, nine...)))
 	assert.Equal(t, "invalid_request", got.ErrorCode(t), "nine keys: %s", got.Body)
 }

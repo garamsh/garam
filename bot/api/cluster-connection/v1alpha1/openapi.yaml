@@ -232,7 +232,7 @@ components:
       type: object
       required: [authorization]
       properties:
-        authorization: { type: string, description: "Compact JWS, typ workload-identity+jwt, signed by a live key of the record, its claim workloadIdentity the identity to hold (WID-2)." }
+        authorization: { type: string, maxLength: 16384, description: "Compact JWS, typ workload-identity+jwt, signed by a live key of the record, its claim workloadIdentity the identity to hold (WID-2)." }
     WorkloadIdentityAnswer:
       type: object
       required: [workloadIdentity]

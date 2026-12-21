@@ -59,6 +59,7 @@ var tests = []suite.Test{
 	{Name: "server/rotation/predecessor-live-24h", Run: predecessorLive24h},
 	{Name: "server/rotation/keeps-earlier-deadline", Run: keepsEarlierDeadline},
 	{Name: "server/workload-identity/replaces-signed-identity", Run: replacesSignedIdentity},
+	{Name: "server/workload-identity/accepts-eight-large-keys", Run: acceptsEightLargeKeys},
 	{Name: "server/workload-identity/refuses-unproved-identity", Run: refusesUnprovedIdentity},
 	{Name: "server/workload-identity/refuses-replayed-identity", Run: refusesReplayedIdentity},
 	{Name: "server/workload-identity/refuses-malformed-identity", Run: refusesMalformedIdentity},

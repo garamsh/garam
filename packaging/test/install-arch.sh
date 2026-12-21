@@ -36,6 +36,7 @@ for file in \
 	/usr/lib/garam-bot/claude-adapter \
 	/usr/lib/garam-bot/acp-adapter \
 	/usr/lib/garam/sluice \
+	/usr/share/garam/packages-key.asc \
 	"$daemon_unit" \
 	/etc/garam-bot/daemon.env \
 	/etc/garam-bot/declarations/workspaceclass-standard.yaml \
@@ -71,6 +72,10 @@ done
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
 mode /usr/lib/garam-bot/acp-adapter "755 root:root"
 mode /usr/lib/garam/sluice "755 root:root"
+mode /usr/share/garam/packages-key.asc "644 root:root"
+# The daemon trusts a browser pin by this key and only this key (ADR-0368): a public block, no secret.
+head -n 1 /usr/share/garam/packages-key.asc | grep -qx -- '-----BEGIN PGP PUBLIC KEY BLOCK-----' ||
+	fail "/usr/share/garam/packages-key.asc is not a public key block"
 
 # A user manager reads the runtime directory of a logged-in account, which a container has none of.
 XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "$daemon_unit" || fail "$daemon_unit does not verify"

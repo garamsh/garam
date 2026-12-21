@@ -64,6 +64,15 @@ grep -q 'zones/zone1/purge_cache' "$work/args.log" || fail "the zone was not use
 grep -q 'Authorization: Bearer tok-secret-1' "$work/conf.1" || fail "the token did not reach curl"
 if grep -q 'tok-secret-1' "$work/args.log" "$work/out"; then fail "the token is in an argument or the output"; fi
 
+# A pin directory adds the pin and its signature before the index.
+cases=$((cases + 1))
+rm -f "$work"/args.log "$work"/count "$work"/body.* "$work"/conf.*
+env PATH="$work/bin:$PATH" STUB_DIR="$work" \
+	RELEASES_PUBLIC=https://dl.test CLOUDFLARE_ZONE_ID=zone1 CLOUDFLARE_PURGE_TOKEN=tok-secret-1 \
+	"$script" 0.1.0 "$work/dist" "$work/dist" >"$work/out" 2>&1 || fail "a release with a pin was refused"
+test "$(cat "$work/body.1")" = '{"files":["https://dl.test/garam/0.1.0/garam-0.1.0-x86_64.pkg.tar.zst","https://dl.test/garam/0.1.0/garam_0.1.0_amd64.deb","https://dl.test/garam/browser/browser-pin.json","https://dl.test/garam/browser/browser-pin.json.sig","https://dl.test/garam/index.json"]}' ||
+	fail "the body is not the files, the pin and then the index: $(cat "$work/body.1")"
+
 # Sixty-one URLs: three requests of at most 30, the index alone in the last.
 mkdir "$work/many"
 i=0

@@ -17,7 +17,7 @@ import (
 // The defaults of the browser pin's flags: where garam publishes browser-pin.json, and where the
 // desktop package puts the garam packages public key.
 const (
-	defaultBrowserPinURL  = "https://dl.garam.sh/browser/browser-pin.json"
+	defaultBrowserPinURL  = "https://dl.garam.sh/garam/browser/browser-pin.json"
 	defaultBrowserPinKeys = "/usr/share/garam/packages-key.asc"
 )
 

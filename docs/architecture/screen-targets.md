@@ -77,7 +77,12 @@ approved by Cupa.
   is, with a version, a sha256 and a `notAfter` date. The daemon
   fetches the build when the target is installed, and reads the pin
   daily. The PM moves the pin within 7 days of a Chrome stable security
-  release and sets `notAfter` 21 days out. A PC past its pin's
+  release by changing `bot/browser/chrome-for-testing.json`, which each
+  release tag turns into a signed pin with `notAfter` 21 days out and
+  writes over the last one at `garam/browser/`, the one path the storage
+  overwrites ([ADR-0368](./adr/0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md)).
+  The package carries the public key the daemon checks it by. The daemon
+  refuses a pin older than the one it holds. A PC past its pin's
   `notAfter` turns the target off. On a cluster the plugin digest
   moves, and garam restarts the running browser Sandboxes.
 - **Watching and taking over** is the bot's Screen tab, beside Work and

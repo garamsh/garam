@@ -739,6 +739,11 @@ Files go under `garam/<version>/` marked immutable for a year, a file
 over 100 MB as a multipart upload, and `index.json` is written last with
 a one-minute lifetime
 ([ADR-0242](./adr/0242-a-release-upload-sends-a-large-file-as-multipart-and-marks-each-object-with-its-cache-lifetime.md)).
+The one path it replaces is the browser target's pin, `garam/browser/browser-pin.json`
+and its signature, which the same tag makes from `bot/browser/chrome-for-testing.json`,
+signs with the packages key and purges from the edge
+([ADR-0368](./adr/0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md));
+the package installs the public key at `/usr/share/garam/packages-key.asc`.
 
 - The `.deb`, the `.rpm` and the Arch package depend on GTK 4,
   WebKitGTK 6.0 and libsoup 3.

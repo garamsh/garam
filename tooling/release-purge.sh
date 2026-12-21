@@ -2,7 +2,12 @@
 # Purges Cloudflare's cache of what release-publish.sh just wrote: each
 # file of the release and garam/index.json, so that no edge serves a 404
 # it cached before the file or the index existed. Usage:
-# release-purge.sh <version> <dist-dir>
+# release-purge.sh <version> <dist-dir> [<pin-dir>]
+#
+# Given a pin directory, the browser target's pin and its signature are
+# purged too, at RELEASES_PUBLIC/garam/browser/: the two files that
+# release-publish.sh replaces in place (ADR-0368), and the only ones a
+# purge is owed for beyond a release's own.
 #
 # The URLs are RELEASES_PUBLIC's, the index last, and at most 30 go in a
 # request (the API's cap on a free zone). The token reaches curl in a
@@ -17,12 +22,13 @@ set -eu
 LC_ALL=C
 export LC_ALL
 
-test $# -eq 2 ||
+{ test $# -eq 2 || test $# -eq 3; } ||
 	{
-		echo 'release-purge: takes <version> <dist-dir>' >&2; exit 2
+		echo 'release-purge: takes <version> <dist-dir> [<pin-dir>]' >&2; exit 2
 	}
 version=$1
 dist=$2
+pin=${3:-}
 
 warn() {
 	echo "::warning::release-purge: $1: the cache expires by its own lifetime"
@@ -36,11 +42,14 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT INT TERM
 chmod 700 "$work"
 
-# One URL a line, the files in name order and the index after them.
+# One URL a line, the files in name order, the pin and its signature, and the index last.
 for file in "$dist"/*; do
 	test -f "$file" && printf '%s\n' "$RELEASES_PUBLIC/garam/$version/${file##*/}"
 done >"$work/urls"
 test -s "$work/urls" || warn "no file in $dist, nothing purged"
+if test -n "$pin"; then
+	printf '%s\n' "$RELEASES_PUBLIC/garam/browser/browser-pin.json" "$RELEASES_PUBLIC/garam/browser/browser-pin.json.sig" >>"$work/urls"
+fi
 printf '%s\n' "$RELEASES_PUBLIC/garam/index.json" >>"$work/urls"
 
 # A URL goes into JSON as it is, so one that needs escaping is refused.

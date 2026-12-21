@@ -150,7 +150,7 @@ func (m *Manager) Refresh(ctx context.Context) error {
 	if err := Install(ctx, m.opts.Client, m.opts.BuildBase, m.opts.Dir, parsed); err != nil {
 		return err
 	}
-	if !(read && parsed.Same(held)) {
+	if !read || !parsed.Same(held) {
 		if err := m.keep(pin, signature); err != nil {
 			return err
 		}

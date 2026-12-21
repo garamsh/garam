@@ -43,7 +43,7 @@ lint:
 # The script tests, none of which needs Docker:
 # tooling/release-version-test.sh (ADR-0157),
 # tooling/release-index.test.mjs, tooling/release-publish-test.sh (ADR-0231) and
-# tooling/release-purge-test.sh,
+# tooling/release-purge-test.sh, tooling/browser-pin-test.sh (ADR-0368),
 # tooling/registry-config-test.sh (ADR-0232),
 # tooling/ci/affected-test.sh (#1661),
 # tooling/ci/bot-boundary-test.sh (ADR-0218) and
@@ -53,6 +53,7 @@ test:
 	@cd $(REPO_ROOT) && node --test tooling/release-index.test.mjs
 	@cd $(REPO_ROOT) && tooling/release-publish-test.sh
 	@cd $(REPO_ROOT) && tooling/release-purge-test.sh
+	@cd $(REPO_ROOT) && tooling/browser-pin-test.sh
 	@cd $(REPO_ROOT) && tooling/registry-config-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/affected-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/bot-boundary-test.sh

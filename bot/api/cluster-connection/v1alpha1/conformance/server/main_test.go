@@ -61,6 +61,7 @@ var tests = []suite.Test{
 	{Name: "server/workload-identity/replaces-signed-identity", Run: replacesSignedIdentity},
 	{Name: "server/workload-identity/accepts-eight-large-keys", Run: acceptsEightLargeKeys},
 	{Name: "server/workload-identity/refuses-unproved-identity", Run: refusesUnprovedIdentity},
+	{Name: "server/workload-identity/refuses-identity-by-retired-key", Run: refusesIdentityByRetiredKey},
 	{Name: "server/workload-identity/refuses-replayed-identity", Run: refusesReplayedIdentity},
 	{Name: "server/workload-identity/refuses-malformed-identity", Run: refusesMalformedIdentity},
 	{Name: "server/declarations/full-set-without-cursor", Run: fullSetWithoutCursor},

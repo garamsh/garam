@@ -49,7 +49,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **REG-6.** On success the server answers 201 with `cluster` (the record's GRN), `clientId` and `tokenUrl`. From then on the JWK is the record's only live key, and every key the record held before is withdrawn.
 - **REG-7.** The client MUST NOT retry a registration with the same token after any answer but 429, or after no answer. It reports the failure and waits for a new token. After a 429 it waits as T-6 says and retries.
 - **REG-8.** The server MUST mint a registration token with at least 128 bits from a cryptographically secure random source. It SHOULD bound registration requests per source address. A server that bounds them MUST answer past the bound with 429 before reading the token, so a 429 spends nothing.
-- **REG-9.** The request MAY carry `workloadIdentity`, what the client's workload proves itself by at garam's bot-token exchange, in WID-1's form (release 0.17.0). The server answers one that does not read so 400 `invalid_request`, and REG-3 holds: the token is spent. On success the record holds the identity sent, or none where the request carried none, in place of any it held before.
+- **REG-9.** The request MAY carry `workloadIdentity`, what the client's workload proves itself by at a server's bot-token exchange, in WID-1's form (release 0.17.0). The server answers one that does not read so 400 `invalid_request`, and REG-3 holds: the token is spent. On success the record holds the identity sent, or none where the request carried none, in place of any it held before.
 
 ## Authentication
 
@@ -77,18 +77,25 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
 `PUT /cluster-connection/v1alpha1/clusters/self/workload-identity`
 
-A record's workload identity is what the client's workload proves itself by at garam's bot-token exchange, beside the record's own key (garam-server ADR-0362 decision 8): a projected ServiceAccount token of the cluster's own OIDC issuer, the default, or a SPIFFE JWT-SVID of the cluster's own trust domain. Registration may set it (REG-9), and this route replaces it. These are the requirements of release 0.17.0.
+A record's workload identity is what the client's workload proves itself by, beside the record's own key, at a server's bot-token exchange: a projected ServiceAccount token of the cluster's own OIDC issuer, the default, or a SPIFFE JWT-SVID of the cluster's own trust domain. Registration may set it (REG-9), and this route replaces it. These are the requirements of release 0.17.0.
+
+> **Note (non-normative).** garam's bot-token exchange, where a cluster's device asks for a bot's token, is where garam reads the identity (garam-server ADR-0362 decision 8). That exchange is garam's machine API and not this protocol's; WID-5 states only what any server's exchange owes the identity.
 
 - **WID-1.** A workload identity carries `kind`, `issuer`, `subject` and `jwks`:
   - `kind` `kubernetes`: `issuer` is the cluster's ServiceAccount token issuer, an `https` URL with a host and no user, query or fragment, and `subject` the ServiceAccount the client's workload runs as, `system:serviceaccount:<namespace>:<name>`.
   - `kind` `spiffe`: `issuer` is the trust domain, `spiffe://<trust domain>`, the domain lower case with no port, and `subject` the workload's SPIFFE ID in that domain, with a path.
   - `jwks` is an RFC 7517 JWK Set of 1 to 8 keys: the issuer's or the trust domain's JWT bundle's public signing keys. Each key has a `kid` no other key of the set has, carries no private member, has `use` `sig` where it has `use`, and is RSA of at least 2048 bits or EC on P-256 or P-384.
 
-  An X.509-SVID is not a workload identity: it would need mutual TLS on garam's machine listener, whose callers present bearer tokens.
-- **WID-2.** The request carries `authorization`, a compact JWS signed RS256 by a live key of the record, its header `kid` that key's thumbprint and its `typ` `workload-identity+jwt`, with claims `iss` and `sub` equal to `clientId`, `aud` equal to this route's absolute URL, a fresh `jti`, `exp` at most 60 seconds after `iat`, and `workloadIdentity` the identity in WID-1's form. `authorization` is at most 16 KiB, which holds eight RSA keys of 4096 bits. The server MUST refuse the request with 400 `invalid_proof` when the JWS fails to verify, names another audience, has expired or repeats a `jti`, or is signed by a key that is not live on the record, and with 400 `invalid_request` when `authorization` is over 16 KiB or its `workloadIdentity` does not read as WID-1. The bearer token alone MUST NOT set an identity.
+  An X.509-SVID is not a workload identity: it would need mutual TLS on the server's listener, whose callers present bearer tokens.
+- **WID-2.** The request carries `authorization`, a compact JWS signed RS256 by a live key of the record, its header `kid` that key's thumbprint and its `typ` `workload-identity+jwt`, with claims `iss` and `sub` equal to `clientId`, `aud` equal to this route's absolute URL, a fresh `jti`, `exp` at most 60 seconds after `iat`, and `workloadIdentity` the identity in WID-1's form. `authorization` is at most 16 KiB, which holds eight RSA keys of 4096 bits. The server MUST refuse the request with 400 `invalid_proof` when it carries no `authorization`, or when the JWS fails to verify, is not RS256, names another `iss`, `sub` or audience, lives more than 60 seconds, has expired or repeats a `jti`, or is signed by a key that is not live on the record, and with 400 `invalid_request` when `authorization` is over 16 KiB or its `workloadIdentity` does not read as WID-1. The bearer token alone MUST NOT set an identity.
 - **WID-3.** On success the server answers 200 with `workloadIdentity`, the identity the record now holds, which replaces whole the one it held. The client sends its identity again whenever its cluster's keys change: while the issuer or the trust domain replaces a key, a set holding the old and the new key, and once the old one is gone, the set without it.
 - **WID-4.** The server MUST NOT fetch a key from the issuer, the trust domain or any address an identity names. It checks a proof against the keys the record holds alone.
-- **WID-5.** At its bot-token exchange the server MUST refuse the workload proof of a record that holds no identity, and MUST accept only a proof of the identity it holds: for `kubernetes`, a token whose `iss` is `issuer`; for both kinds, `sub` `subject`, `aud` naming the exchange's endpoint, an `exp` that has not passed, and a signature by a key of `jwks` that its header `kid` names.
+- **WID-5.** At its bot-token exchange the server MUST refuse the workload proof of a record that holds no identity, and MUST accept only a proof of the identity it holds:
+  - signed by an asymmetric algorithm, RS256, RS384, RS512, PS256, PS384, PS512, ES256 or ES384, under a key of `jwks` that its header `kid` names. A proof whose `alg` is `none` or an HMAC algorithm MUST be refused, whatever its signature;
+  - for `kubernetes`, `iss` is `issuer`; for both kinds, `sub` is `subject` and `aud` names the exchange's endpoint;
+  - `iat` and `exp` are present, `exp` has not passed and is at most one hour after `iat`.
+
+  The hour admits a projected ServiceAccount token, which Kubernetes mints for at least ten minutes, and bounds how long a proof can be presented again. A proof that is presented again proves the workload alone: the exchange also takes the record's own key's signature over a fresh `jti`, so a proof alone obtains nothing.
 
 ## Declarations
 

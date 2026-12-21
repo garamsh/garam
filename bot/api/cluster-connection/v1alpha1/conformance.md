@@ -88,6 +88,7 @@ The suites are built under `conformance/` beside this file, as Go tests behind t
 | `server/workload-identity/replaces-signed-identity` | WID-2, WID-3 |
 | `server/workload-identity/accepts-eight-large-keys` | WID-1, WID-2 |
 | `server/workload-identity/refuses-unproved-identity` | WID-2 |
+| `server/workload-identity/refuses-identity-by-retired-key` | WID-2, REG-6 |
 | `server/workload-identity/refuses-replayed-identity` | WID-2 |
 | `server/workload-identity/refuses-malformed-identity` | WID-1, WID-2 |
 | `server/declarations/full-set-without-cursor` | DECL-1, DECL-5 |

@@ -178,6 +178,20 @@ func refusesUnprovedIdentity(t *testing.T) {
 				c["iat"], c["exp"] = time.Now().Unix()-180, time.Now().Unix()-120
 			})
 		},
+		"iss not the client": func(record wire.Record, id map[string]any) map[string]any {
+			return identityRequest(t, record, record.Key, id, func(c map[string]any) { c["iss"] = "grn:other/iam/instance/0" })
+		},
+		"sub not the client": func(record wire.Record, id map[string]any) map[string]any {
+			return identityRequest(t, record, record.Key, id, func(c map[string]any) { c["sub"] = "grn:other/iam/instance/0" })
+		},
+		"living past 60 seconds": func(record wire.Record, id map[string]any) map[string]any {
+			return identityRequest(t, record, record.Key, id, func(c map[string]any) {
+				c["exp"] = c["iat"].(int64) + 61
+			})
+		},
+		"without a jti": func(record wire.Record, id map[string]any) map[string]any {
+			return identityRequest(t, record, record.Key, id, func(c map[string]any) { delete(c, "jti") })
+		},
 		"of the wrong typ": func(record wire.Record, id map[string]any) map[string]any {
 			claims := record.Claims(target.BaseURL + wire.WorkloadIdentityPath)
 			claims["workloadIdentity"] = id
@@ -198,6 +212,24 @@ func refusesUnprovedIdentity(t *testing.T) {
 			assert.Equal(t, http.StatusOK, control.Status, "control: proved: %s", control.Body)
 		})
 	}
+}
+
+// refusesIdentityByRetiredKey retires a key the one way a black box can: by registering the record again,
+// which withdraws every key it held (REG-6).
+func refusesIdentityByRetiredKey(t *testing.T) {
+	first, _ := target.Connect(t)
+	token, _ := target.Mint(t, "--cluster", first.Cluster)
+	second := target.RegisterKey(t, token, wire.Key(t))
+	bearer := target.Exchange(t, second, second.Key)
+	id := workloadIdentity(t, "k1")
+
+	got := putIdentity(t, bearer, identityRequest(t, second, first.Key, id))
+
+	assert.Equal(t, http.StatusBadRequest, got.Status, string(got.Body))
+	assert.Equal(t, "invalid_proof", got.ErrorCode(t))
+	assert.Nil(t, heldIdentity(t, second.Cluster), "nothing a retired key signed is held")
+	control := putIdentity(t, bearer, identityRequest(t, second, second.Key, id))
+	assert.Equal(t, http.StatusOK, control.Status, "control: the live key: %s", control.Body)
 }
 
 func refusesReplayedIdentity(t *testing.T) {

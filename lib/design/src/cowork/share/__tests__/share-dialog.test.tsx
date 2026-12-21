@@ -1,0 +1,205 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  byId,
+  expectTouchSized,
+  makePage,
+  mount,
+} from "../../../testing/cowork";
+import type { Role } from "../../port/model";
+import { ShareDialog } from "../share-dialog";
+import { shareSummary } from "../summary";
+
+const top = makePage("top", { title: "Plans" });
+const own = makePage("own", {
+  parent: "top",
+  title: "Kickoff",
+  share: [
+    { who: "minji", role: "edit" },
+    { who: "team-design", role: "comment" },
+  ],
+});
+const child = makePage("child", { parent: "own", title: "Agenda" });
+
+function dialog(
+  over: { role?: Role | null; page?: typeof own; restricted?: boolean } = {},
+) {
+  const page = over.page ?? own;
+  const pages = byId(top, own, child, page);
+  if (over.restricted) pages[own.id] = { ...own, restricted: true };
+  const calls = {
+    setShare: vi.fn(),
+    setOrgRole: vi.fn(),
+    setPublicLink: vi.fn(),
+    close: vi.fn(),
+  };
+  mount(
+    <ShareDialog
+      page={pages[page.id]}
+      pages={pages}
+      orgDefault="view"
+      owner="me"
+      open
+      close={calls.close}
+      closed={() => {}}
+      role={over.role === undefined ? "manage" : over.role}
+      setShare={calls.setShare}
+      setOrgRole={calls.setOrgRole}
+      setPublicLink={calls.setPublicLink}
+    />,
+  );
+  return calls;
+}
+
+const row = (name: string) =>
+  screen.getByText(name).closest("li") as HTMLElement;
+
+describe("the Share dialog", () => {
+  it("lists the owner, each grant by name and the organization's own line", () => {
+    dialog();
+    expect(row("Me")).toHaveTextContent("role.manage");
+    expect(row("Minji")).toHaveTextContent("role.edit");
+    expect(row("Design team")).toHaveTextContent("role.comment");
+    expect(screen.getByText("share.org")).toBeVisible();
+    expect(row("Minji")).toHaveTextContent("share.reach n=1");
+  });
+
+  it("lets a manager change a role among all four", async () => {
+    const { setShare } = dialog();
+    await userEvent.click(within(row("Minji")).getByRole("button"));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "role.view",
+      "role.comment",
+      "role.edit",
+      "role.manage",
+      "share.remove",
+    ]);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "role.manage" }),
+    );
+    expect(setShare).toHaveBeenCalledWith(
+      [
+        { who: "minji", role: "manage" },
+        { who: "team-design", role: "comment" },
+      ],
+      false,
+    );
+  });
+
+  it("removes a grant", async () => {
+    const { setShare } = dialog();
+    await userEvent.click(within(row("Minji")).getByRole("button"));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "share.remove" }),
+    );
+    expect(setShare).toHaveBeenCalledWith(
+      [{ who: "team-design", role: "comment" }],
+      false,
+    );
+  });
+
+  it("adds a person or a team found by name, as an editor, and not one already there", async () => {
+    const { setShare } = dialog({
+      page: { ...own, share: [{ who: "team-design", role: "view" }] },
+    });
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "share.add" }),
+      "lo",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Loa" }));
+    expect(setShare).toHaveBeenCalledWith(
+      [
+        { who: "team-design", role: "view" },
+        { who: "loa", role: "edit" },
+      ],
+      false,
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "share.add" }),
+      "design",
+    );
+    expect(screen.queryByRole("button", { name: "Design team" })).toBeNull();
+  });
+
+  it("changes the role of the organization's members", async () => {
+    const { setOrgRole } = dialog();
+    await userEvent.click(within(row("share.org")).getByRole("button"));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "role.comment" }),
+    );
+    expect(setOrgRole).toHaveBeenCalledWith("comment");
+  });
+
+  it("narrows the page to the grants named, and drops the organization's line", async () => {
+    const { setShare } = dialog();
+    await userEvent.click(screen.getAllByRole("checkbox")[0]);
+    expect(setShare).toHaveBeenCalledWith(own.share, true);
+  });
+
+  it("shows a narrowed page as restricted, with no role for the organization", () => {
+    dialog({ restricted: true });
+    expect(screen.getByText("share.restrictedHere")).toBeVisible();
+    expect(
+      within(row("share.restrictedHere")).queryByRole("button"),
+    ).toBeNull();
+  });
+
+  it("turns the link for anyone on and off", async () => {
+    const { setPublicLink } = dialog();
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /share.publicLink/ }),
+    );
+    expect(setPublicLink).toHaveBeenCalledWith(true);
+  });
+
+  it("takes the page back to the access above it", async () => {
+    const { setShare } = dialog();
+    await userEvent.click(
+      screen.getByRole("button", { name: "share.sameAsAbove" }),
+    );
+    expect(setShare).toHaveBeenCalledWith(undefined);
+  });
+
+  it("shows a page under another the access it goes by, said to come from above", () => {
+    dialog({ page: child as typeof own });
+    expect(row("Minji")).toHaveTextContent("share.inherited page=Kickoff");
+    expect(
+      screen.queryByRole("button", { name: "share.sameAsAbove" }),
+    ).toBeNull();
+  });
+
+  it("shows a reader the list as words, with nothing that opens or changes", () => {
+    dialog({ role: "edit" });
+    expect(screen.getByText("share.onlyManage")).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "share.add" })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(within(row("Minji")).queryByRole("button")).toBeNull();
+    expect(within(row("Minji")).getByText("role.edit")).toBeVisible();
+  });
+
+  it("gives every press 44px with a finger", () => {
+    dialog();
+    expectTouchSized(document.body);
+  });
+});
+
+describe("the word on the Share button", () => {
+  const t = (w: string, v?: Record<string, string | number>) =>
+    `${w}${v ? ` ${v.n}` : ""}`;
+  const grants = [{ who: "minji", role: "edit" as const }];
+
+  it("says everyone where no page narrows who is reached, and how many more", () => {
+    expect(shareSummary(t, { grants: [], from: null })).toBe("share.everyone");
+    expect(
+      shareSummary(t, { grants, from: makePage("a", { share: grants }) }),
+    ).toBe("share.everyonePlus 1");
+  });
+
+  it("counts the owner and each grant where a page narrows it", () => {
+    expect(
+      shareSummary(t, { grants, from: makePage("a", { restricted: true }) }),
+    ).toBe("share.count 2");
+  });
+});

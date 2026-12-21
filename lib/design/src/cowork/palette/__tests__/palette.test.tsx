@@ -1,0 +1,182 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { byId, makePage, mount } from "../../../testing/cowork";
+import { Palette } from "../palette";
+import { findPages, findTrashed, pathOf } from "../search";
+
+const text = (t: string) => [
+  { id: "b", type: "p" as const, text: t, by: "me" },
+];
+const now = Date.now();
+const pages = byId(
+  makePage("plans", { title: "Plans", at: now - 10, blocks: text("") }),
+  makePage("kickoff", {
+    parent: "plans",
+    title: "Kickoff notes",
+    at: now - 20,
+    blocks: text("budget talk"),
+  }),
+  makePage("planet", { title: "Planet map", at: now - 30, blocks: text("") }),
+  makePage("deep-plan", {
+    title: "Deep plan",
+    at: now - 5,
+    blocks: text("<b>plan</b> inside"),
+  }),
+  makePage("old", { title: "Old plan", trashed: true, blocks: text("") }),
+  makePage("blank", { title: "", at: now - 40, blocks: text("") }),
+);
+
+describe("finding pages", () => {
+  it("lists the pages touched last where nothing is typed, at most seven", () => {
+    const many = byId(
+      ...Array.from({ length: 10 }, (_, i) =>
+        makePage(`p${i}`, { title: `P${i}`, at: now - i }),
+      ),
+    );
+    expect(findPages(many, "  ", "untitled").map((p) => p.id)).toEqual([
+      "p0",
+      "p1",
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6",
+    ]);
+  });
+
+  it("puts a title that starts with the query before one that holds it, and that before a body that does", () => {
+    expect(findPages(pages, "plan", "untitled").map((p) => p.id)).toEqual([
+      "plans",
+      "planet",
+      "deep-plan",
+    ]);
+    expect(findPages(pages, "budget", "untitled").map((p) => p.id)).toEqual([
+      "kickoff",
+    ]);
+  });
+
+  it("reads the text of a line and not its marks", () => {
+    expect(findPages(pages, "b>", "untitled")).toEqual([]);
+    expect(
+      findPages(pages, "plan inside", "untitled").map((p) => p.id),
+    ).toEqual(["deep-plan"]);
+  });
+
+  it("finds an untitled page by the word for untitled", () => {
+    expect(findPages(pages, "untitled", "Untitled").map((p) => p.id)).toEqual([
+      "blank",
+    ]);
+  });
+
+  it("leaves out pages in the trash", () => {
+    expect(findPages(pages, "old", "untitled")).toEqual([]);
+  });
+
+  it("lists the trash on its own name, and else the trashed pages that match", () => {
+    expect(findTrashed(pages, "tra", "Trash")).toEqual({
+      all: true,
+      pages: [pages.old],
+    });
+    expect(findTrashed(pages, "old", "Trash").pages).toEqual([pages.old]);
+    expect(findTrashed(pages, "zzz", "Trash").pages).toEqual([]);
+    expect(findTrashed(pages, "", "Trash")).toEqual({ all: false, pages: [] });
+  });
+
+  it("gives a page's place as the titles above it", () => {
+    expect(pathOf(pages, pages.kickoff, "untitled")).toBe("Plans");
+    expect(pathOf(pages, pages.plans, "untitled")).toBe("");
+  });
+});
+
+function palette(over: Partial<Parameters<typeof Palette>[0]> = {}) {
+  const calls = {
+    close: vi.fn(),
+    go: vi.fn(),
+    pick: vi.fn(),
+    make: vi.fn(),
+    restore: vi.fn(),
+    run: vi.fn(),
+  };
+  mount(
+    <Palette
+      pages={pages}
+      open
+      picking={false}
+      close={calls.close}
+      go={calls.go}
+      pick={calls.pick}
+      make={calls.make}
+      restore={calls.restore}
+      commands={[{ id: "dark", label: "Dark theme", run: calls.run }]}
+      {...over}
+    />,
+  );
+  return calls;
+}
+
+describe("Ctrl+K", () => {
+  it("goes to the page chosen, and closes", async () => {
+    const calls = palette();
+    await userEvent.type(screen.getByRole("combobox"), "kick");
+    await userEvent.click(
+      screen.getByRole("option", { name: /Kickoff notes/ }),
+    );
+    expect(calls.go).toHaveBeenCalledWith("kickoff");
+    expect(calls.close).toHaveBeenCalled();
+  });
+
+  it("answers with the page instead of going to it where it is asked to pick", async () => {
+    const calls = palette({ picking: true });
+    await userEvent.type(screen.getByRole("combobox"), "kick");
+    await userEvent.click(
+      screen.getByRole("option", { name: /Kickoff notes/ }),
+    );
+    expect(calls.pick).toHaveBeenCalledWith("kickoff");
+    expect(calls.go).not.toHaveBeenCalled();
+  });
+
+  it("makes a page of what was typed", async () => {
+    const calls = palette();
+    await userEvent.type(screen.getByRole("combobox"), "A new one");
+    await userEvent.click(
+      screen.getByRole("option", { name: "newPageNamed name=A new one" }),
+    );
+    expect(calls.make).toHaveBeenCalledWith("A new one");
+  });
+
+  it("answers a page to link to, by title, where asked to pick and nothing is found", async () => {
+    const calls = palette({ picking: true });
+    await userEvent.type(screen.getByRole("combobox"), "Brand new");
+    await userEvent.click(screen.getByRole("option", { name: /Brand new/ }));
+    expect(calls.pick).toHaveBeenCalledWith({ title: "Brand new" });
+  });
+
+  it("runs a command whose name matches, and none while a page is being picked", async () => {
+    const calls = palette();
+    await userEvent.type(screen.getByRole("combobox"), "dark");
+    await userEvent.click(screen.getByRole("option", { name: /Dark theme/ }));
+    expect(calls.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no command while a page is being picked", () => {
+    palette({ picking: true });
+    expect(screen.queryByRole("option", { name: /Dark theme/ })).toBeNull();
+  });
+
+  it("brings a page back from the trash", async () => {
+    const calls = palette();
+    await userEvent.type(screen.getByRole("combobox"), "Old");
+    await userEvent.click(
+      screen.getByRole("option", { name: /restore.*Old plan/ }),
+    );
+    expect(calls.restore).toHaveBeenCalledWith("old");
+  });
+
+  it("says so where nothing is found, and where the trash is empty", async () => {
+    palette({ pages: byId(makePage("only", { title: "Only" })) });
+    await userEvent.type(screen.getByRole("combobox"), "trash");
+    expect(screen.getByText("trashEmpty")).toBeVisible();
+  });
+});

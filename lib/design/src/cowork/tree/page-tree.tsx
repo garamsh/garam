@@ -1,0 +1,345 @@
+import {
+  ChevronRightIcon,
+  FileTextIcon,
+  MoreHorizontalIcon,
+  PlusIcon,
+  UsersIcon,
+} from "lucide-react";
+import { type ReactNode, useState } from "react";
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "../../ui/dropdown-menu";
+import { cn } from "../../lib/utils";
+import { reveal } from "../env/design";
+import { useDesign, useEnv, useT } from "../env/env";
+import type { Page, Role } from "../port/model";
+import {
+  canEdit,
+  childrenOf,
+  dropPlacement,
+  moveChangesAccess,
+  type Pages,
+  type Place,
+  placement,
+} from "./tree";
+
+type Drop = { id: string; where: "before" | "inside" | "after" };
+
+// A page moved: under `parent`, before `before` (last where null), and
+// whether it now takes its access from other pages, which the app says
+// after the move with the way back, rather than asking before it.
+export interface TreeMove {
+  id: string;
+  parent: string | null;
+  before: string | null;
+  changesAccess: boolean;
+}
+
+// Cowork's tree of pages (ADR-0362): a page dragged onto another's
+// middle goes inside it, onto its edge beside it. The tree is one Tab
+// stop, on the page open (or the first row); Up and Down move along the
+// rows in sight, Right folds a row's pages out and then enters them,
+// Left folds them in and then goes to the parent, Enter opens it.
+export function PageTree({
+  pages,
+  current,
+  roleOn,
+  rules,
+  onOpen,
+  onNewPage,
+  onMove,
+}: {
+  pages: Pages;
+  current: string | null;
+  // The person's role on a page; a row that may not be changed has no
+  // controls.
+  roleOn: (page: Page) => Role | null;
+  // What a move is judged against to say whether it changes access.
+  rules: { owner: string; orgDefault: Role };
+  onOpen: (id: string) => void;
+  onNewPage: (parent: string) => void;
+  onMove: (move: TreeMove) => void;
+}) {
+  const { t } = useT();
+  const { people, teams } = useEnv();
+  const design = useDesign();
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [drop, setDrop] = useState<Drop | null>(null);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  // The row whose menu is open, reached from the keyboard with the
+  // menu key or Shift+F10.
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+
+  const move = (id: string, parent: string | null, before: string | null) =>
+    onMove({
+      id,
+      parent,
+      before,
+      changesAccess: moveChangesAccess(
+        pages,
+        id,
+        parent,
+        { ...rules, teams },
+        people.map((p) => p.id),
+      ),
+    });
+
+  const place = (p: Page, how: Place) => {
+    const to = placement(pages, p, how);
+    if (!to) return;
+    move(p.id, to.parent, to.before);
+    if (how === "in" && to.parent) {
+      const into = to.parent;
+      setOpen((o) => ({ ...o, [into]: true }));
+    }
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(`[data-tree-row="${p.id}"]`)?.focus(),
+    );
+  };
+
+  const finish = () => {
+    if (dragging && drop) {
+      const target = pages[drop.id];
+      const to = target && dropPlacement(pages, dragging, target, drop.where);
+      if (to) {
+        move(dragging, to.parent, to.before);
+        if (drop.where === "inside")
+          setOpen((o) => ({ ...o, [target.id]: true }));
+      }
+    }
+    setDragging(null);
+    setDrop(null);
+  };
+
+  // A page's ancestors stay unfolded, so the page open is in sight.
+  const shownOpen = (p: Page) => {
+    if (open[p.id] !== undefined) return open[p.id];
+    let at = current ? pages[current] : undefined;
+    while (at) {
+      if (at.parent === p.id) return true;
+      at = at.parent ? pages[at.parent] : undefined;
+    }
+    return false;
+  };
+
+  const tops = childrenOf(pages, null);
+  // The row Tab lands on: the page open where its row is in sight.
+  const inSight = (id: string | null): boolean => {
+    const p = id ? pages[id] : undefined;
+    if (!p) return false;
+    return (
+      p.parent === null || (shownOpen(pages[p.parent]) && inSight(p.parent))
+    );
+  };
+  const tabStop = inSight(current) ? current : (tops[0]?.id ?? null);
+
+  const row = (p: Page, depth: number): ReactNode => {
+    const kids = childrenOf(pages, p.id);
+    const unfolded = shownOpen(p);
+    const mark = drop?.id === p.id ? drop.where : null;
+    const editable = canEdit(roleOn(p));
+    return (
+      <li key={p.id}>
+        <div
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.effectAllowed = "move";
+            setDragging(p.id);
+          }}
+          onDragOver={(e) => {
+            if (!dragging || dragging === p.id) return;
+            e.preventDefault();
+            const box = e.currentTarget.getBoundingClientRect();
+            const y = (e.clientY - box.top) / box.height;
+            const where = y < 0.25 ? "before" : y > 0.75 ? "after" : "inside";
+            if (drop?.id !== p.id || drop.where !== where)
+              setDrop({ id: p.id, where });
+          }}
+          onDrop={finish}
+          onDragEnd={() => {
+            setDragging(null);
+            setDrop(null);
+          }}
+          style={{ paddingLeft: 6 + depth * 14 }}
+          className={cn(
+            "group/item flex h-8 cursor-pointer items-center gap-1 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
+            current === p.id
+              ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+              : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
+            dragging === p.id && "opacity-40",
+            mark === "inside" && "bg-primary/10 ring-1 ring-primary/40",
+            mark === "before" && "shadow-[0_-2px_0_0_var(--color-primary)]",
+            mark === "after" && "shadow-[0_2px_0_0_var(--color-primary)]",
+          )}
+          onClick={() => onOpen(p.id)}
+          tabIndex={p.id === tabStop ? 0 : -1}
+          data-tree-row={p.id}
+          role="treeitem"
+          aria-level={depth}
+          aria-expanded={kids.length ? unfolded : undefined}
+          aria-selected={current === p.id}
+          aria-current={current === p.id ? "page" : undefined}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            const rows = [
+              ...(e.currentTarget
+                .closest("[role=tree]")
+                ?.querySelectorAll<HTMLElement>("[data-tree-row]") ?? []),
+            ];
+            const at = rows.indexOf(e.currentTarget);
+            const focusRow = (el?: HTMLElement | null) => el?.focus();
+            if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+              if (!editable) return;
+              setMenuFor(p.id);
+            } else if (e.altKey && e.key.startsWith("Arrow")) {
+              if (!editable) return;
+              place(
+                p,
+                (
+                  {
+                    ArrowUp: "up",
+                    ArrowDown: "down",
+                    ArrowRight: "in",
+                    ArrowLeft: "out",
+                  } as const
+                )[e.key as "ArrowUp"],
+              );
+            } else if (e.key === "Enter" || e.key === " ") onOpen(p.id);
+            else if (e.key === "ArrowDown") focusRow(rows[at + 1]);
+            else if (e.key === "ArrowUp") focusRow(rows[at - 1]);
+            else if (e.key === "Home") focusRow(rows[0]);
+            else if (e.key === "End") focusRow(rows.at(-1));
+            else if (e.key === "ArrowRight") {
+              if (!kids.length) return;
+              if (!unfolded) setOpen((o) => ({ ...o, [p.id]: true }));
+              else focusRow(rows[at + 1]);
+            } else if (e.key === "ArrowLeft") {
+              if (kids.length && unfolded)
+                setOpen((o) => ({ ...o, [p.id]: false }));
+              else if (p.parent)
+                focusRow(
+                  rows.find((r) => r.dataset.treeRow === p.parent) ?? null,
+                );
+            } else return;
+            e.preventDefault();
+          }}
+        >
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen((o) => ({ ...o, [p.id]: !unfolded }));
+            }}
+            className={cn(
+              "flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
+              !kids.length && "invisible",
+            )}
+          >
+            <ChevronRightIcon
+              className={cn(
+                "size-3.5 transition-transform duration-100",
+                unfolded && "rotate-90",
+              )}
+            />
+          </button>
+          <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate",
+              !p.title && "text-muted-foreground",
+            )}
+          >
+            {p.title || t("untitled")}
+          </span>
+          {p.share && (
+            <span title={t("shareChanged")} className="text-muted-foreground">
+              <UsersIcon className="size-3.5" />
+            </span>
+          )}
+          {editable && (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={t("block.subpage")}
+              title={t("block.subpage")}
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpen((o) => ({ ...o, [p.id]: true }));
+                onNewPage(p.id);
+              }}
+              className={cn(
+                "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
+                reveal(design, "item"),
+              )}
+            >
+              <PlusIcon className="size-3.5" />
+            </button>
+          )}
+          {editable && (
+            <DropdownMenu
+              open={menuFor === p.id}
+              onOpenChange={(on) => setMenuFor(on ? p.id : null)}
+            >
+              <DropdownMenuTrigger
+                tabIndex={-1}
+                aria-label={t("pageMenu")}
+                title={t("pageMenu")}
+                onClick={(e) => e.stopPropagation()}
+                className={cn(
+                  "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
+                  reveal(design, "item"),
+                )}
+              >
+                <MoreHorizontalIcon className="size-3.5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="w-auto min-w-52"
+                onCloseAutoFocus={(e) => {
+                  e.preventDefault();
+                  document
+                    .querySelector<HTMLElement>(`[data-tree-row="${p.id}"]`)
+                    ?.focus();
+                }}
+              >
+                {(
+                  [
+                    ["up", "moveUp", "Alt ↑"],
+                    ["down", "moveDown", "Alt ↓"],
+                    ["in", "moveIn", "Alt →"],
+                    ["out", "moveOut", "Alt ←"],
+                  ] as const
+                ).map(([how, word, key]) => (
+                  <DropdownMenuItem key={how} onSelect={() => place(p, how)}>
+                    {t(word)}
+                    <DropdownMenuShortcut>{key}</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+        {unfolded && kids.length > 0 && (
+          <ul role="group">{kids.map((k) => row(k, depth + 1))}</ul>
+        )}
+      </li>
+    );
+  };
+
+  return (
+    <ul
+      role="tree"
+      aria-label={t("pages")}
+      className="animate-in pb-1 duration-200 fade-in-0"
+    >
+      {tops.map((p) => row(p, 1))}
+    </ul>
+  );
+}

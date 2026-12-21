@@ -1,0 +1,212 @@
+import { fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  byId,
+  expectTouchSized,
+  makePage,
+  mount,
+} from "../../../testing/cowork";
+import type { Role } from "../../port/model";
+import { PageTree } from "../page-tree";
+
+const pages = byId(
+  makePage("a", { title: "Alpha", share: [{ who: "minji", role: "edit" }] }),
+  makePage("b", { title: "Beta" }),
+  makePage("a1", { parent: "a", title: "Child" }),
+  makePage("blank", { title: "" }),
+);
+
+function tree(over: { current?: string | null; role?: Role | null } = {}) {
+  const calls = { open: vi.fn(), newPage: vi.fn(), move: vi.fn() };
+  mount(
+    <PageTree
+      pages={pages}
+      current={over.current === undefined ? "a" : over.current}
+      roleOn={() => (over.role === undefined ? "manage" : over.role)}
+      rules={{ owner: "me", orgDefault: "view" }}
+      onOpen={calls.open}
+      onNewPage={calls.newPage}
+      onMove={calls.move}
+    />,
+  );
+  return calls;
+}
+
+const row = (title: string | RegExp) =>
+  screen.getByRole("treeitem", { name: title });
+
+describe("the tree of pages", () => {
+  it("lists the pages at the top, folds a page's own under it, and marks the one open", () => {
+    tree({ current: "b" });
+    expect(screen.getAllByRole("treeitem").map((r) => r.textContent)).toEqual([
+      expect.stringContaining("Alpha"),
+      expect.stringContaining("Beta"),
+      expect.stringContaining("untitled"),
+    ]);
+    expect(row(/Alpha/)).toHaveAttribute("aria-expanded", "false");
+    expect(row(/Beta/)).toHaveAttribute("aria-current", "page");
+    expect(row(/Beta/)).not.toHaveAttribute("aria-expanded");
+  });
+
+  it("keeps the page open in sight by unfolding the pages above it", () => {
+    tree({ current: "a1" });
+    expect(row(/Alpha/)).toHaveAttribute("aria-expanded", "true");
+    expect(row(/Child/)).toHaveAttribute("aria-level", "2");
+  });
+
+  it("is one Tab stop, on the page open or else the first row", () => {
+    tree({ current: "b" });
+    expect(row(/Beta/)).toHaveAttribute("tabindex", "0");
+    expect(row(/Alpha/)).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("opens a page when its row is pressed or Enter is pressed on it", async () => {
+    const { open } = tree();
+    await userEvent.click(row(/Beta/));
+    expect(open).toHaveBeenLastCalledWith("b");
+    row(/Alpha/).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(open).toHaveBeenLastCalledWith("a");
+  });
+
+  it("moves along the rows with the arrows, Home and End", async () => {
+    tree({ current: "a1" });
+    row(/Alpha/).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(row(/Child/)).toHaveFocus();
+    await userEvent.keyboard("{End}");
+    expect(row(/untitled/)).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}{Home}");
+    expect(row(/Alpha/)).toHaveFocus();
+  });
+
+  it("folds a row out with Right and in with Left, and Left goes to the parent from a leaf", async () => {
+    tree({ current: "b" });
+    row(/Alpha/).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(row(/Alpha/)).toHaveAttribute("aria-expanded", "true");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(row(/Child/)).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(row(/Alpha/)).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(row(/Alpha/)).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("makes a page inside one from the row's +", async () => {
+    const { newPage } = tree({ current: "b" });
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "block.subpage" })[0],
+    );
+    expect(newPage).toHaveBeenCalledWith("a");
+    expect(row(/Alpha/)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("marks a page that keeps access of its own", () => {
+    tree();
+    expect(screen.getAllByTitle("shareChanged")).toHaveLength(1);
+  });
+
+  it("holds each page's four moves in its menu, with their keys", async () => {
+    tree({ current: "b" });
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "pageMenu" })[1],
+    );
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "moveUpAlt ↑",
+      "moveDownAlt ↓",
+      "moveInAlt →",
+      "moveOutAlt ←",
+    ]);
+  });
+
+  it("moves a page with Alt and an arrow, and says whether access changes", () => {
+    const { move } = tree({ current: "b" });
+    fireEvent.keyDown(row(/Beta/), { key: "ArrowUp", altKey: true });
+    expect(move).toHaveBeenLastCalledWith({
+      id: "b",
+      parent: null,
+      before: "a",
+      changesAccess: false,
+    });
+    fireEvent.keyDown(row(/Beta/), { key: "ArrowRight", altKey: true });
+    expect(move).toHaveBeenLastCalledWith({
+      id: "b",
+      parent: "a",
+      before: null,
+      changesAccess: true,
+    });
+  });
+
+  it("moves a page from its menu", async () => {
+    const { move } = tree({ current: "b" });
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "pageMenu" })[1],
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: /moveUp/ }));
+    expect(move).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "b", before: "a" }),
+    );
+  });
+
+  it("makes no move where there is none to make", () => {
+    const { move } = tree({ current: "a" });
+    fireEvent.keyDown(row(/Alpha/), { key: "ArrowUp", altKey: true });
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it("opens a row's menu from the keyboard with the menu key", () => {
+    tree();
+    fireEvent.keyDown(row(/Alpha/), { key: "ContextMenu" });
+    expect(screen.getAllByRole("menuitem")).toHaveLength(4);
+  });
+
+  it("gives a reader no +, no menu and no move", () => {
+    const { move } = tree({ role: "comment" });
+    expect(screen.queryByRole("button", { name: "block.subpage" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "pageMenu" })).toBeNull();
+    fireEvent.keyDown(row(/Alpha/), { key: "ArrowDown", altKey: true });
+    fireEvent.keyDown(row(/Alpha/), { key: "ContextMenu" });
+    expect(move).not.toHaveBeenCalled();
+    expect(screen.queryByRole("menuitem")).toBeNull();
+  });
+
+  it("drops a page onto another's middle to put it inside, and onto its edge to put it beside", () => {
+    const { move } = tree({ current: "b" });
+    const drag = (from: string | RegExp, to: string | RegExp, y: number) => {
+      const source = row(from);
+      const target = row(to);
+      target.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
+      fireEvent.dragStart(source, { dataTransfer: { effectAllowed: "" } });
+      fireEvent(
+        target,
+        new MouseEvent("dragover", {
+          bubbles: true,
+          cancelable: true,
+          clientY: y,
+        }),
+      );
+      fireEvent.drop(target);
+    };
+    drag(/Beta/, /untitled/, 50);
+    expect(move).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "b", parent: "blank", before: null }),
+    );
+    drag(/Beta/, /untitled/, 90);
+    expect(move).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "b", parent: null, before: null }),
+    );
+    drag(/Beta/, /Alpha/, 10);
+    expect(move).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "b", parent: null, before: "a" }),
+    );
+  });
+
+  it("gives every press 44px with a finger", () => {
+    const { container } =
+      (tree({ current: "a1" }), { container: document.body });
+    expectTouchSized(container);
+  });
+});

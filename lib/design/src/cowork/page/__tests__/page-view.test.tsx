@@ -1,0 +1,286 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createRef } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  byId,
+  expectTouchSized,
+  makePage,
+  mount,
+} from "../../../testing/cowork";
+import type { Role } from "../../port/model";
+import { PageView, type PageActions } from "../page-view";
+import { MORE_LIMIT } from "../more";
+
+const actions = (): PageActions => ({
+  go: vi.fn(),
+  setTitle: vi.fn(),
+  setBlocks: vi.fn(),
+  setView: vi.fn(),
+  setValue: vi.fn(),
+  handTo: vi.fn(),
+  addOption: vi.fn(),
+  addProp: vi.fn(),
+  renameProp: vi.fn(),
+  removeProp: vi.fn(),
+  trash: vi.fn(),
+  duplicate: vi.fn(),
+  saveTemplate: vi.fn(),
+  applyTemplate: vi.fn(),
+  askBot: vi.fn(),
+  setShare: vi.fn(),
+  setOrgRole: vi.fn(),
+  setPublicLink: vi.fn(),
+  retrySave: vi.fn(),
+  toggleChat: vi.fn(),
+});
+
+const top = makePage("top", { title: "Plans" });
+const page = makePage("page", {
+  parent: "top",
+  title: "Kickoff",
+  by: "minji",
+  at: Date.now() - 5 * 60_000,
+  blocks: [{ id: "b1", type: "p", text: "hello", by: "me" }],
+});
+
+function view(
+  over: {
+    role?: Role | null;
+    save?: "saved" | "saving" | "failed";
+    history?: boolean;
+    here?: string[];
+    a?: PageActions;
+    sheet?: Parameters<typeof PageView>[0]["sheet"];
+  } = {},
+) {
+  const a = over.a ?? actions();
+  const openHistory = vi.fn();
+  const utils = mount(
+    <PageView
+      page={page}
+      pages={byId(top, page)}
+      sheet={over.sheet ?? []}
+      role={over.role === undefined ? "manage" : over.role}
+      orgDefault="edit"
+      owner="me"
+      save={over.save ?? "saved"}
+      here={over.here ?? []}
+      chats={3}
+      chatOpen={false}
+      preview={null}
+      openHistory={over.history === false ? undefined : openHistory}
+      closePreview={() => {}}
+      templates={[]}
+      titleRef={createRef<HTMLDivElement>()}
+      actions={a}
+      body={(blocks) => <p>{blocks.map((b) => b.text).join(" ")}</p>}
+      inside={() => <p>inside</p>}
+    />,
+  );
+  return { ...utils, a, openHistory };
+}
+
+const openMore = async () => {
+  await userEvent.click(screen.getByRole("button", { name: "more" }));
+  return screen.getAllByRole("menuitem");
+};
+
+describe("the page header", () => {
+  it("shows the path above the page, the page, its save state and who changed it last", () => {
+    view();
+    const path = screen.getByRole("navigation", { name: "path" });
+    expect(within(path).getByRole("button", { name: "Plans" })).toBeVisible();
+    expect(path).toHaveTextContent("Kickoff");
+    expect(screen.getByRole("status", { name: "" })).toHaveTextContent(
+      "save.saved",
+    );
+    expect(
+      screen.getByRole("button", {
+        name: /editedBy who=Minji when=minutesAgo n=5/,
+      }),
+    ).toBeVisible();
+  });
+
+  it("goes to a page on the path when it is pressed", async () => {
+    const { a } = view();
+    await userEvent.click(screen.getByRole("button", { name: "Plans" }));
+    expect(a.go).toHaveBeenCalledWith("top");
+  });
+
+  it("names who else is here, leaving out the person themselves and any repeat", () => {
+    view({ here: ["me", "minji", "minji", "loa"] });
+    expect(screen.getByTitle("hereNow who=Minji, Loa")).toBeVisible();
+  });
+
+  it("offers a retry only where the save failed, and the retry asks again", async () => {
+    const { a, unmount } = view({ save: "saved" });
+    expect(screen.queryByRole("button", { name: "save.retry" })).toBeNull();
+    unmount();
+    const failed = view({ save: "failed" });
+    await userEvent.click(screen.getByRole("button", { name: "save.retry" }));
+    expect(failed.a.retrySave).toHaveBeenCalledTimes(1);
+    expect(a.retrySave).not.toHaveBeenCalled();
+  });
+
+  it("opens the page's conversation from the header", async () => {
+    const { a } = view();
+    const chat = screen.getByRole("button", { name: /chat.aboutPage/ });
+    expect(chat).toHaveTextContent("3");
+    await userEvent.click(chat);
+    expect(a.toggleChat).toHaveBeenCalledTimes(1);
+  });
+
+  it("says who the page's grants reach on the Share button", () => {
+    view();
+    expect(screen.getByRole("button", { name: /^share/ })).toHaveTextContent(
+      "share.everyone",
+    );
+  });
+});
+
+describe("the ⋯ menu", () => {
+  it("holds at most seven entries, whoever the person is", async () => {
+    view({ role: "manage" });
+    const items = await openMore();
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.length).toBeLessThanOrEqual(MORE_LIMIT);
+  });
+
+  it("holds history, Markdown, the template, a copy and the trash for one who may edit", async () => {
+    view({ role: "edit" });
+    const items = await openMore();
+    expect(items.map((i) => i.textContent)).toEqual([
+      expect.stringContaining("history"),
+      expect.stringContaining("asMarkdown"),
+      expect.stringContaining("saveTemplate"),
+      expect.stringContaining("duplicate"),
+      "toTrash",
+    ]);
+  });
+
+  it("leaves a reader only what reads", async () => {
+    view({ role: "view" });
+    const items = await openMore();
+    expect(items.map((i) => i.textContent)).toEqual([
+      expect.stringContaining("history"),
+      expect.stringContaining("asMarkdown"),
+    ]);
+  });
+
+  it("runs an entry's own command when it is chosen", async () => {
+    const { a } = view();
+    await openMore();
+    await userEvent.click(screen.getByRole("menuitem", { name: /duplicate/ }));
+    expect(a.duplicate).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the page to the trash from the menu", async () => {
+    const { a } = view();
+    await openMore();
+    await userEvent.click(screen.getByRole("menuitem", { name: "toTrash" }));
+    expect(a.trash).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers a key of its own to each entry: Ctrl Alt and the entry's letter", () => {
+    const { a, openHistory } = view();
+    fireEvent.keyDown(window, { code: "KeyD", ctrlKey: true, altKey: true });
+    expect(a.duplicate).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { code: "KeyH", ctrlKey: true, altKey: true });
+    expect(openHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the pages inside as a list, a table, a board or a calendar on Ctrl Alt 1 to 4", () => {
+    const { a } = view();
+    for (const [digit, shown] of [
+      [1, "list"],
+      [2, "table"],
+      [3, "board"],
+      [4, "calendar"],
+    ] as const) {
+      fireEvent.keyDown(window, {
+        code: `Digit${digit}`,
+        ctrlKey: true,
+        altKey: true,
+      });
+      expect(a.setView).toHaveBeenLastCalledWith(shown);
+    }
+  });
+
+  it("answers no key to a reader, who changes nothing", () => {
+    const { a } = view({ role: "view" });
+    fireEvent.keyDown(window, { code: "KeyD", ctrlKey: true, altKey: true });
+    fireEvent.keyDown(window, { code: "Digit2", ctrlKey: true, altKey: true });
+    expect(a.duplicate).not.toHaveBeenCalled();
+    expect(a.setView).not.toHaveBeenCalled();
+  });
+
+  it("keeps no history entry where the app keeps no history", async () => {
+    view({ history: false });
+    const items = await openMore();
+    expect(items.map((i) => i.textContent).join()).not.toContain("history");
+  });
+});
+
+describe("what a reader sees", () => {
+  it("names the role and whom to ask for more, and leaves the title unwritable", () => {
+    view({ role: "comment" });
+    expect(screen.getByText("readOnly role=role.comment")).toBeVisible();
+    expect(screen.getByText("readOnlyWhy who=Me")).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "title" })).toHaveAttribute(
+      "contenteditable",
+      "false",
+    );
+  });
+
+  it("asks the manager the page names before the owner", () => {
+    mount(
+      <PageView
+        page={makePage("g", {
+          share: [{ who: "minji", role: "manage" }],
+        })}
+        pages={{}}
+        sheet={[]}
+        role="view"
+        orgDefault="view"
+        owner="me"
+        save="saved"
+        here={[]}
+        chats={0}
+        chatOpen={false}
+        preview={null}
+        closePreview={() => {}}
+        templates={[]}
+        titleRef={createRef<HTMLDivElement>()}
+        actions={actions()}
+        body={() => null}
+        inside={() => null}
+      />,
+      { viewer: "loa" },
+    );
+    expect(screen.getByText("readOnlyWhy who=Minji")).toBeVisible();
+  });
+
+  it("writes the title for one who may edit", () => {
+    const { a } = view({ role: "edit" });
+    expect(screen.getByRole("textbox", { name: "title" })).toHaveAttribute(
+      "contenteditable",
+      "true",
+    );
+    expect(a.setTitle).not.toHaveBeenCalled();
+  });
+});
+
+describe("the touch size", () => {
+  it("gives every press on the header and the page 44px with a finger", async () => {
+    const { container } = view({
+      save: "failed",
+      here: ["minji"],
+      sheet: [{ id: "s", name: "Status", kind: "status" }],
+    });
+    expectTouchSized(container);
+    await userEvent.click(screen.getByRole("button", { name: "more" }));
+    expectTouchSized(document.body);
+  });
+});

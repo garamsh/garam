@@ -38,7 +38,10 @@ route asks for); the routes are the ones of `api/openapi.yaml`.
    made for each bot at its first call and never stored. A token is
    renewed when it lapses within thirty seconds, and dropped when garam
    answers 401 so that the next call exchanges again. Calls of one bot
-   and scope share one exchange. The exchange is `lib/session`'s
+   and scope share one exchange. Signing out, disconnecting the device
+   and signing in drop every key and token, and an exchange that was in
+   flight when one of them happened is not kept, so a token of one
+   person is never used for the next. The exchange is `lib/session`'s
    (`BotAPI`); an answer that is not DPoP is refused.
 3. **Each path asks for the action it needs and no other**
    (garam-server ADR-0374 decision 8):
@@ -55,6 +58,13 @@ route asks for); the routes are the ones of `api/openapi.yaml`.
 
    A token for one action is no token for another: a call of the board's
    read never carries the action to work an item.
+   Work on an item asks for `iam:product.work` alone. garam holds the
+   token to the action of the route, and a route on an item the bot is
+   no party of asks for `iam:product.manage` as well, which an
+   organization's policy may give the bot. Only where garam answers 403
+   with the reason `insufficient_scope` is the call made again, once,
+   with a token for both actions, which is kept for the next such call;
+   any other refusal is not made again with a wider token.
 4. **The desktop keeps, reads and writes no registered-bot credential.**
    `Acting.Token`, `Credentialed`, `registeredbot.Platform.Issue`, the
    keyring writes and the `has_credential` column of `registered_bots`
@@ -62,14 +72,19 @@ route asks for); the routes are the ones of `api/openapi.yaml`.
    `registered-bot/<id>` of each registration it holds, which an earlier
    release may have written; a delete that fails is tried again at the
    next start.
-5. **A bot made on acceptance is contained when it is made.** The
-   credential's issue was the step that waited for the bot to be
-   contained. The bot is now contained right after it is made, and a bot
-   that cannot be contained is removed again, so the registration holds
-   none until the next sync makes it.
+5. **A bot made on acceptance is contained before its registration is
+   active.** The credential's issue was the step that waited for the
+   bot to be contained. The bot is kept at once, with a registration
+   that is not active, and then contained; only then is the
+   registration active. A bot kept and not yet contained is an
+   organization's and none of the owner's personal bots, opens nothing,
+   is carried no mail and acts as nothing, and a stop between the two
+   steps, or a containment that fails, is finished by the next sync
+   without making a second bot. A bot that could not be kept is removed.
 6. **The connection token's answer names its kind and its User-Agent
    comment.** The broker passes both to the gateway as garam answered
-   them (`kind`, `user_agent_comment`).
+   them: the kind as the response's `token_type` and the comment as its
+   `user_agent_comment`.
 7. **The broker's service path is unchanged.** The gateway's key still
    signs the services' exchanges (ADR-0372).
 

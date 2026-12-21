@@ -32,6 +32,25 @@ type botTokens struct {
 	mu   sync.Mutex
 	keys map[string]*ecdsa.PrivateKey
 	held map[string]*heldBotToken
+	// generation counts the sessions these tokens were asked for: it
+	// moves when the session is signed out or another is signed in, so
+	// an exchange begun under an earlier one is never kept.
+	generation int
+}
+
+// reset forgets every key and token, and makes an exchange still in
+// flight answer for a session that is gone.
+func (b *botTokens) reset() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.keys, b.held = nil, nil
+	b.generation++
+}
+
+func (b *botTokens) current() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.generation
 }
 
 // heldBotToken is the token given for one bot and one scope, which its
@@ -137,10 +156,13 @@ func (s *Session) botToken(ctx context.Context, bot string, key *ecdsa.PrivateKe
 	if err != nil {
 		return "", errorx.Wrap(err, "the bot's proof key")
 	}
-	started := s.Now()
+	started, generation := s.Now(), s.bots.current()
 	got, err := s.ExchangeForBot(ctx, bot, jwk, s.APIBase(), scope)
 	if err != nil {
 		return "", err
+	}
+	if s.bots.current() != generation {
+		return "", errorx.New(errorx.KindUnauthenticated, "the session changed while the bot's token was asked for; try again")
 	}
 	if !strings.EqualFold(got.TokenType, "DPoP") {
 		return "", errorx.New(errorx.KindUnavailable, "garam answered a bot's token that is not a DPoP token")

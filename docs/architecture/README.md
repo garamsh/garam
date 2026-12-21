@@ -2779,5 +2779,7 @@ ADRs:
   `lib/session` exchanges for the one action each path needs, held in
   memory per bot and scope and fetched again before it lapses; it keeps
   and reads no `garam_rbt_` credential, deletes the keyring entries an
-  earlier release wrote and contains a bot as it is made; supersedes
+  earlier release wrote, and contains a bot before its registration
+  is active; asks for `iam:product.manage` only where garam says the
+  work needs it; supersedes
   0255, 0276, 0279 and 0346 in part; accepted

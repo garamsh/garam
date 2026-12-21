@@ -89,9 +89,16 @@ func (s *service) isolate(ctx context.Context, r Registration) error {
 }
 
 // activate makes what an accepted registration lacks, in an order that
-// a failure repeats from: the bot first, then its tag.
+// a failure, or a stop between two steps, repeats from: the bot, kept at
+// once and not yet active, then its containment, which makes the
+// registration active, then its tag. A bot kept and not yet contained
+// holds a registration that is not active, so it is served what a
+// registered bot is and opens nothing, and the next Sync contains it:
+// it takes no task with nothing the organization decided on, and a bot
+// that could not be contained is not left as one that is none of an
+// organization's.
 func (s *service) activate(ctx context.Context, r Registration, remote Remote) error {
-	r.State, r.SoulVersion = StateActive, remote.SoulVersion
+	r.SoulVersion = remote.SoulVersion
 	if remote.SOUL != "" {
 		r.SOUL = remote.SOUL
 	}
@@ -100,13 +107,16 @@ func (s *service) activate(ctx context.Context, r Registration, remote Remote) e
 		if err != nil {
 			return err
 		}
-		// Contained before it is kept: a bot that was never contained
-		// would take its first task with nothing the organization decided
-		// on, so one that cannot be is removed again.
-		if err := s.hub.Contain(ctx, bot); err != nil {
+		r.Bot = bot
+		if err := s.repository.Save(ctx, r); err != nil {
 			return errors.Join(err, s.hub.Remove(ctx, bot))
 		}
-		r.Bot = bot
+	}
+	if r.State != StateActive {
+		if err := s.hub.Contain(ctx, r.Bot); err != nil {
+			return err
+		}
+		r.State = StateActive
 		if err := s.repository.Save(ctx, r); err != nil {
 			return err
 		}

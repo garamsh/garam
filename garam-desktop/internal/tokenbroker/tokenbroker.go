@@ -65,6 +65,9 @@ type Token struct {
 	// UserAgentComment is what the gateway appends to the User-Agent of
 	// a request it puts the token in, empty for none.
 	UserAgentComment string
+	// TokenType is how the host reads the token, Bearer, as garam
+	// answered it.
+	TokenType string
 }
 
 // Header is the header a token goes in, and the scheme before it, empty
@@ -253,6 +256,7 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 	return &tokenv1.IssueTokenResponse{
 		AccessToken: token.AccessToken, ExpiresAt: timestamppb.New(token.ExpiresAt), Hosts: token.Hosts,
 		Header: &tokenv1.Header{Name: token.Header.Name, Scheme: token.Header.Scheme}, UserAgentComment: token.UserAgentComment,
+		TokenType: token.TokenType,
 	}, nil
 }
 

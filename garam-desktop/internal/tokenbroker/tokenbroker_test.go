@@ -76,7 +76,7 @@ func (g *garam) ConnectionToken(_ context.Context, a registeredbot.Acting, conne
 func newGaram() *garam {
 	return &garam{refuse: 403, token: tokenbroker.Token{AccessToken: accessToken, ExpiresAt: now.Add(time.Hour),
 		Hosts: []string{"gmail.googleapis.com"}, Header: tokenbroker.Header{Name: "Authorization", Scheme: "Bearer"},
-		UserAgentComment: "garam-bot=grn:acme/iam/bot/ann; owner=grn:user/ada"}}
+		UserAgentComment: "garam-bot=grn:acme/iam/bot/ann; owner=grn:user/ada", TokenType: "Bearer"}}
 }
 
 // serving serves a broker over w and g on its socket in a gateway's
@@ -131,6 +131,7 @@ func TestIssueToken_AsksGaramAsTheBotEachTimeAndKeepsNothing(t *testing.T) {
 		assert.Equal(t, "Bearer", resp.GetHeader().GetScheme())
 		assert.Equal(t, "garam-bot=grn:acme/iam/bot/ann; owner=grn:user/ada", resp.GetUserAgentComment(),
 			"the comment garam named goes to the gateway as it is")
+		assert.Equal(t, "Bearer", resp.GetTokenType(), "and so does the kind of token")
 	}
 
 	assert.Equal(t, []string{"acme/ann/mail", "acme/ann/mail"}, g.asked,

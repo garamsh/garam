@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -32,11 +33,35 @@ type resource struct {
 	mu     sync.Mutex
 	calls  []call
 	status int
+	client *http.Client
+	// afterExchange, where set, runs once an exchange has been answered
+	// and before the answer reaches the client.
+	afterExchange func()
 }
 
 func (r *resource) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if issuertest.Handles(req.URL.Path) || req.URL.Path == "/api/v1/auth/logout" {
-		r.issuer.ServeHTTP(w, req)
+		r.mu.Lock()
+		after := r.afterExchange
+		r.mu.Unlock()
+		if after == nil {
+			r.issuer.ServeHTTP(w, req)
+			return
+		}
+		held := httptest.NewRecorder()
+		before := len(r.issuer.Exchanges)
+		r.issuer.ServeHTTP(held, req)
+		if len(r.issuer.Exchanges) > before {
+			r.mu.Lock()
+			r.afterExchange = nil
+			r.mu.Unlock()
+			after()
+		}
+		for k, v := range held.Header() {
+			w.Header()[k] = v
+		}
+		w.WriteHeader(held.Code)
+		_, _ = w.Write(held.Body.Bytes())
 		return
 	}
 	r.mu.Lock()
@@ -64,6 +89,7 @@ func botSession(t *testing.T) (*session.Session, *resource, *time.Time) {
 	issuer := issuertest.New()
 	res := &resource{issuer: issuer}
 	s, srv := nativeSession(t, res)
+	res.client = srv.Client()
 	now := time.Now()
 	clock := &now
 	issuer.Now = func() time.Time { return *clock }
@@ -80,7 +106,12 @@ const bot = "grn:acme/iam/bot/ann"
 
 func listMail(t *testing.T, s *session.Session, scope ...string) error {
 	t.Helper()
-	api, err := s.BotAPI(t.Context(), bot, scope)
+	return listMailAs(t, s, bot, scope...)
+}
+
+func listMailAs(t *testing.T, s *session.Session, as string, scope ...string) error {
+	t.Helper()
+	api, err := s.BotAPI(t.Context(), as, scope)
 	if err != nil {
 		return err
 	}
@@ -195,4 +226,93 @@ func TestBotAPI_RefusesATokenThatIsNotADPoPToken(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Empty(t, res.seen(), "no request leaves with a token that is not bound")
+}
+
+func TestBotAPI_AsksNothingOfABotGaramRefusesAndOthersAreServed(t *testing.T) {
+	s, res, _ := botSession(t)
+	res.issuer.Refuses = func(b string) bool { return b == bot }
+
+	err := listMail(t, s, "iam:message.send")
+	require.Error(t, err, "a bot switched off or revoked gets no token")
+	assert.Empty(t, res.seen(), "and no request leaves for it")
+
+	require.NoError(t, listMailAs(t, s, "grn:acme/iam/bot/bob", "iam:message.send"), "control: another bot is served")
+	require.Len(t, res.seen(), 1)
+
+	res.issuer.Refuses = nil
+	require.NoError(t, listMail(t, s, "iam:message.send"), "and the bot is served once garam serves it again")
+}
+
+func TestBotAPI_ForgetsTheTokensWhenTheSessionIsSignedOutAndAnotherSignsIn(t *testing.T) {
+	s, res, _ := botSession(t)
+	require.NoError(t, listMail(t, s, "iam:message.send"))
+
+	_, err := s.Logout(t.Context())
+	require.NoError(t, err)
+	require.Error(t, listMail(t, s, "iam:message.send"), "signed out, the held token is not used")
+	assert.Len(t, res.seen(), 1, "no second request left")
+
+	a, err := s.Authorize(t.Context())
+	require.NoError(t, err)
+	_, err = issuertest.Approve(res.client, a.URL)
+	require.NoError(t, err)
+	require.NoError(t, s.Complete(bounded(t), a))
+	require.NoError(t, listMail(t, s, "iam:message.send"))
+
+	require.Len(t, res.issuer.Exchanges, 2, "the next person's call asks for a token of its own")
+	calls := res.seen()
+	require.Len(t, calls, 2)
+	assert.NotEqual(t, calls[0].Authorization, calls[1].Authorization)
+	assert.NotEqual(t, res.issuer.Exchanges[0].Bound, res.issuer.Exchanges[1].Bound, "under a new proof key")
+}
+
+func TestBotAPI_KeepsNoTokenAnExchangeBeganBeforeSignOutAnswered(t *testing.T) {
+	s, res, _ := botSession(t)
+	res.mu.Lock()
+	res.afterExchange = func() {
+		_, err := s.Logout(t.Context())
+		assert.NoError(t, err)
+	}
+	res.mu.Unlock()
+
+	require.Error(t, listMail(t, s, "iam:message.send"))
+	assert.Empty(t, res.seen(), "the old session's token is not put to use")
+
+	_, err := s.BotAPI(t.Context(), bot, []string{"iam:message.send"})
+	require.Error(t, err, "and none is held for the next call")
+	assert.Len(t, res.issuer.Exchanges, 1, "signed out, nothing more is asked for")
+}
+
+func TestBotAPI_AsksOnceForCallsMadeAtTheSameTime(t *testing.T) {
+	s, res, _ := botSession(t)
+
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			assert.NoError(t, listMail(t, s, "iam:message.send"))
+		}()
+	}
+	wg.Wait()
+
+	assert.Len(t, res.issuer.Exchanges, 1)
+	assert.Len(t, res.seen(), 8)
+}
+
+func TestBotAPI_KeepsTwoBotsApart(t *testing.T) {
+	s, res, _ := botSession(t)
+	other := "grn:acme/iam/bot/bob"
+
+	require.NoError(t, listMail(t, s, "iam:message.send"))
+	require.NoError(t, listMailAs(t, s, other, "iam:message.send"))
+	require.NoError(t, listMail(t, s, "iam:message.send"))
+
+	require.Len(t, res.issuer.Exchanges, 2, "each bot has a token of its own")
+	assert.Equal(t, []string{bot, other}, []string{res.issuer.Exchanges[0].Bot, res.issuer.Exchanges[1].Bot})
+	assert.NotEqual(t, res.issuer.Exchanges[0].Bound, res.issuer.Exchanges[1].Bound, "and a proof key of its own")
+	calls := res.seen()
+	require.Len(t, calls, 3)
+	assert.NotEqual(t, calls[0].Authorization, calls[1].Authorization)
+	assert.Equal(t, calls[0].Authorization, calls[2].Authorization, "the first bot's token is still its own")
 }

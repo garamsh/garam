@@ -44,7 +44,7 @@ func TestConnectionToken_AsksAsTheBotAndAnswersARefusalByItsStatusAlone(t *testi
 	require.NoError(t, err)
 	assert.Equal(t, account.ConnectionToken{AccessToken: "ya29.token", ExpiresAt: expires, Hosts: []string{"gmail.googleapis.com"},
 		HeaderName: "Authorization", HeaderScheme: "Bearer",
-		UserAgentComment: "garam-bot=grn:acme/iam/bot/keeper; owner=grn:user/ada"}, token)
+		UserAgentComment: "garam-bot=grn:acme/iam/bot/keeper; owner=grn:user/ada", Kind: "Bearer"}, token)
 	_, err = p.ConnectionToken(t.Context(), acting, "drive")
 	refused, ok := errors.AsType[*account.TokenRefusal](err)
 	require.True(t, ok, "%v", err)

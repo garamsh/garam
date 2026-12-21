@@ -159,9 +159,9 @@ var messaging = []string{SendChat, SendMail, ListInbox, ReadMail}
 
 // boardTools is the tools over the organization's products, the
 // Store's orders and its app connections, which only a bot registered
-// with an organization is served: it presents its own credential to the
-// platform, which decides what it may (ADR-0275, ADR-0346). A bot of the
-// owner's has none to present.
+// with an organization is served: it presents a delegated token of its own to
+// the platform, which decides what it may (ADR-0275, ADR-0346,
+// ADR-0374). A bot of the owner's has none to present.
 var boardTools = slices.Concat(productTools[:], orderTools[:], appConnectionTools[:])
 
 // isBoardTool says whether name is one of boardTools.

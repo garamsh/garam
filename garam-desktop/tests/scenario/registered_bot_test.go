@@ -649,10 +649,11 @@ func (b *breakable) NarrowEgress(ctx context.Context, name string, denied []stri
 	return b.EgressPlace.NarrowEgress(ctx, name, denied)
 }
 
-// TestRegisteredBot_IsContainedWhenItIsMade holds bot ADR 0083: a bot
-// made on acceptance that cannot be contained is not kept, so the
-// carrier takes it no mail, until it can be made again.
-func TestRegisteredBot_IsContainedWhenItIsMade(t *testing.T) {
+// TestRegisteredBot_IsContainedBeforeItIsActive holds bot ADR 0083: a
+// bot made on acceptance that cannot be contained is kept and not
+// active, so the carrier takes it no mail and it opens nothing, until
+// the next sync contains it.
+func TestRegisteredBot_IsContainedBeforeItIsActive(t *testing.T) {
 	egress := &breakable{EgressPlace: place.New(nil), broken: true}
 	org := &orgServer{replies: map[string]string{}}
 	ring := &keyring{values: map[string]secret.Value{}}
@@ -664,17 +665,31 @@ func TestRegisteredBot_IsContainedWhenItIsMade(t *testing.T) {
 	org.state = registeredbot.StateActive
 
 	require.Error(t, s.hub.Registered.Sync(ctx), "the bot cannot be contained")
-	_, err = place.New(nil).Describe(ctx, "scout")
-	assert.Error(t, err, "so the bot it made is removed again")
 	list, err := s.hub.Registered.List(ctx)
 	require.NoError(t, err)
 	require.Len(t, list, 1)
-	assert.Empty(t, list[0].Bot, "and the registration holds none")
+	bot := list[0].Bot
+	require.NotEmpty(t, bot, "the bot is kept")
+	assert.NotEqual(t, registeredbot.StateActive, list[0].State)
+	_, state, found, err := s.hub.Registered.Standing(ctx, bot)
+	require.NoError(t, err)
+	assert.True(t, found, "it is already an organization's, and not one of the owner's personal bots")
+	assert.NotEqual(t, registeredbot.StateActive, state)
+	org.waiting = []registeredbot.Mail{{ID: "m1", Person: "grn:/iam/user/bea", Body: "Hello?"}}
+	require.NoError(t, s.hub.Registered.Deliver(ctx))
+	inbox, err := s.hub.Messages.Inbox(ctx, bot)
+	require.NoError(t, err)
+	assert.Empty(t, inbox, "no mail is carried to it")
+	assert.Empty(t, org.taken)
 
 	egress.broken = false
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, err = s.hub.Registered.List(ctx)
 	require.NoError(t, err)
 	require.Len(t, list, 1)
-	assert.NotEmpty(t, list[0].Bot, "and it is made once it can")
+	assert.Equal(t, bot, list[0].Bot, "the same bot, not a second")
+	assert.Equal(t, registeredbot.StateActive, list[0].State)
+	all, err := s.hub.Participants.List(ctx)
+	require.NoError(t, err)
+	assert.Len(t, bots(all), 1)
 }

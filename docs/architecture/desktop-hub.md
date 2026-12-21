@@ -810,8 +810,9 @@ hub decides is how a bot reaches them:
 
 - `internal/registeredbot/` keeps each registration (requested,
   active, ended) and carries it: accepting makes a second local bot
-  seeded with the SOUL alone and contained as it is made (one that
-  cannot be is removed again); a carrier
+  seeded with the SOUL alone and kept at once and contained before its
+  registration is active (one not yet contained opens nothing and is
+  finished by the next sync); a carrier
   (every 30 seconds, in the app's delivery loop) lists, takes and
   delivers the organization's mail to the bot's inbox as the
   correspondent participant `org:<org>` and carries its reply back.
@@ -939,8 +940,9 @@ signs.
   — partly built: a bot's token is obtained by the desktop's broker by
   exchange and held by the gateway, and each bot has its own sockets
 - [ADR 0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)
-  — the desktop is the PC gateway's token broker and asks garam with
-  the registered bot's own credential
+  — the desktop is the PC gateway's token broker and asks garam for
+  each connection token as the registered bot (with a delegated token
+  since ADR 0374)
 - [ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)
   — a registered bot is a second local bot seeded with the SOUL, the
   local rule table and the trace of cross-bot opens

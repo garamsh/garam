@@ -2,6 +2,8 @@ package account
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -111,70 +113,108 @@ func (b BotBoard) Product(ctx context.Context, bot, id string) (bottool.ProductB
 	return board, nil
 }
 
+// reasonInsufficientScope is the reason garam answers a 403 with where
+// the delegated token's scope lacks the action the route checks.
+const reasonInsufficientScope = "insufficient_scope"
+
+// work calls a route that works an item with a token for iam:product.work
+// alone. Where the item is not one the bot is a party of, garam asks the
+// token for iam:product.manage as well, which an organization's policy
+// may give the bot: only when garam answers insufficient_scope is the
+// call made again, once, with a token for both actions (garam-server
+// ADR-0374 decision 8). call answers whether the answer was the one
+// expected, and the response it read.
+func (b BotBoard) work(ctx context.Context, bot string, call func(api *platformsdk.ClientWithResponses, org string) (ok bool, resp *http.Response, body []byte, err error)) error {
+	for _, scope := range [][]string{{actionProductWork}, {actionProductWork, actionProductManage}} {
+		api, a, _, err := b.as(ctx, bot, scope...)
+		if err != nil {
+			return err
+		}
+		ok, resp, body, err := call(api, a.Organization)
+		switch {
+		case err != nil:
+			return err
+		case ok:
+			return nil
+		case len(scope) == 1 && scopeTooShort(resp, body):
+			continue
+		}
+		return refusal(resp, body)
+	}
+	return nil
+}
+
+// scopeTooShort says garam refused the call for the token's scope.
+func scopeTooShort(resp *http.Response, body []byte) bool {
+	var e platformsdk.Error
+	return resp != nil && resp.StatusCode == http.StatusForbidden &&
+		json.Unmarshal(body, &e) == nil && e.Reason != nil && *e.Reason == reasonInsufficientScope
+}
+
 // AddItem implements bottool.Board.
 func (b BotBoard) AddItem(ctx context.Context, bot string, d bottool.ItemDraft) (bottool.Item, error) {
-	api, a, _, err := b.as(ctx, bot, actionProductWork)
-	if err != nil {
-		return bottool.Item{}, err
-	}
-	resp, err := api.AddProductItemWithResponse(ctx, a.Organization,
-		platformsdk.ProductItemDraft{Process: d.Process, Title: d.Title, Content: &d.Content})
-	if err != nil {
-		return bottool.Item{}, errorx.Wrap(err, "add the item", errorx.KindUnavailable)
-	}
-	if resp.JSON201 == nil {
-		return bottool.Item{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return boardItem(*resp.JSON201), nil
+	var out bottool.Item
+	err := b.work(ctx, bot, func(api *platformsdk.ClientWithResponses, org string) (bool, *http.Response, []byte, error) {
+		resp, err := api.AddProductItemWithResponse(ctx, org,
+			platformsdk.ProductItemDraft{Process: d.Process, Title: d.Title, Content: &d.Content})
+		if err != nil {
+			return false, nil, nil, errorx.Wrap(err, "add the item", errorx.KindUnavailable)
+		}
+		if resp.JSON201 != nil {
+			out = boardItem(*resp.JSON201)
+		}
+		return resp.JSON201 != nil, resp.HTTPResponse, resp.Body, nil
+	})
+	return out, err
 }
 
 // ChangeItem implements bottool.Board.
 func (b BotBoard) ChangeItem(ctx context.Context, bot, id, title, content string) (bottool.Item, error) {
-	api, a, _, err := b.as(ctx, bot, actionProductWork)
-	if err != nil {
-		return bottool.Item{}, err
-	}
-	resp, err := api.ChangeProductItemWithResponse(ctx, a.Organization, id,
-		platformsdk.ProductItemText{Title: title, Content: &content})
-	if err != nil {
-		return bottool.Item{}, errorx.Wrap(err, "change the item", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return bottool.Item{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return boardItem(*resp.JSON200), nil
+	var out bottool.Item
+	err := b.work(ctx, bot, func(api *platformsdk.ClientWithResponses, org string) (bool, *http.Response, []byte, error) {
+		resp, err := api.ChangeProductItemWithResponse(ctx, org, id,
+			platformsdk.ProductItemText{Title: title, Content: &content})
+		if err != nil {
+			return false, nil, nil, errorx.Wrap(err, "change the item", errorx.KindUnavailable)
+		}
+		if resp.JSON200 != nil {
+			out = boardItem(*resp.JSON200)
+		}
+		return resp.JSON200 != nil, resp.HTTPResponse, resp.Body, nil
+	})
+	return out, err
 }
 
 // HandOn implements bottool.Board.
 func (b BotBoard) HandOn(ctx context.Context, bot, id string, next []string) (bottool.Item, error) {
-	api, a, _, err := b.as(ctx, bot, actionProductWork)
-	if err != nil {
-		return bottool.Item{}, err
-	}
-	resp, err := api.HandOnProductItemWithResponse(ctx, a.Organization, id, platformsdk.ProductHandOn{Next: next})
-	if err != nil {
-		return bottool.Item{}, errorx.Wrap(err, "hand the item on", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return bottool.Item{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return boardItem(*resp.JSON200), nil
+	var out bottool.Item
+	err := b.work(ctx, bot, func(api *platformsdk.ClientWithResponses, org string) (bool, *http.Response, []byte, error) {
+		resp, err := api.HandOnProductItemWithResponse(ctx, org, id, platformsdk.ProductHandOn{Next: next})
+		if err != nil {
+			return false, nil, nil, errorx.Wrap(err, "hand the item on", errorx.KindUnavailable)
+		}
+		if resp.JSON200 != nil {
+			out = boardItem(*resp.JSON200)
+		}
+		return resp.JSON200 != nil, resp.HTTPResponse, resp.Body, nil
+	})
+	return out, err
 }
 
 // Finish implements bottool.Board.
 func (b BotBoard) Finish(ctx context.Context, bot, id string) (bottool.Item, error) {
-	api, a, _, err := b.as(ctx, bot, actionProductWork)
-	if err != nil {
-		return bottool.Item{}, err
-	}
-	resp, err := api.FinishProductItemWithResponse(ctx, a.Organization, id)
-	if err != nil {
-		return bottool.Item{}, errorx.Wrap(err, "finish the item", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return bottool.Item{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return boardItem(*resp.JSON200), nil
+	var out bottool.Item
+	err := b.work(ctx, bot, func(api *platformsdk.ClientWithResponses, org string) (bool, *http.Response, []byte, error) {
+		resp, err := api.FinishProductItemWithResponse(ctx, org, id)
+		if err != nil {
+			return false, nil, nil, errorx.Wrap(err, "finish the item", errorx.KindUnavailable)
+		}
+		if resp.JSON200 != nil {
+			out = boardItem(*resp.JSON200)
+		}
+		return resp.JSON200 != nil, resp.HTTPResponse, resp.Body, nil
+	})
+	return out, err
 }
 
 // Place implements bottool.Board.

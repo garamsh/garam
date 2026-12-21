@@ -269,9 +269,10 @@ func (p accessPrincipals) Standing(ctx context.Context, bot string) (string, bot
 	case state == registeredbot.StateEnded:
 		return org, botaccess.Ended, nil
 	}
-	// A registration still waiting is no principal yet: its bot is not
-	// made.
-	return org, botaccess.NotRegistered, nil
+	// A registration whose bot is made and not yet contained opens
+	// nothing until it is. A registration still waiting has no bot, so
+	// it is never found here.
+	return org, botaccess.Ended, nil
 }
 
 // Showing implements botaccess.Principals.
@@ -330,8 +331,10 @@ func (l *lateRegistrations) Standing(ctx context.Context, bot string) (permissio
 	case state == registeredbot.StateEnded:
 		return permission.StandingEnded, "", nil
 	}
-	// A registration still waiting has no bot to send or be sent to.
-	return permission.StandingNone, "", nil
+	// A bot made and not yet contained sends and is sent nothing until
+	// it is. A registration still waiting has no bot, so it is never
+	// found here.
+	return permission.StandingEnded, "", nil
 }
 
 // RegisteredBotService is what the page does with the bots this PC runs

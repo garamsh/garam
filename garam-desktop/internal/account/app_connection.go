@@ -21,6 +21,8 @@ type ConnectionToken struct {
 	// UserAgentComment is what the gateway appends to the User-Agent of
 	// a request it puts the token in: the bot's GRN and its owner's.
 	UserAgentComment string
+	// Kind is how the host reads the token: Bearer.
+	Kind string
 }
 
 // TokenRefusal is garam's answer other than a token: its HTTP status
@@ -61,7 +63,7 @@ func (p RegisteredBots) ConnectionToken(ctx context.Context, acting registeredbo
 	}
 	t := resp.JSON200
 	return ConnectionToken{AccessToken: t.AccessToken, ExpiresAt: t.ExpiresAt, Hosts: t.Hosts,
-		HeaderName: t.Header.Name, HeaderScheme: t.Header.Scheme, UserAgentComment: t.UserAgentComment}, nil
+		HeaderName: t.Header.Name, HeaderScheme: t.Header.Scheme, UserAgentComment: t.UserAgentComment, Kind: t.Kind}, nil
 }
 
 // AppConnections answers the organization's app connections as the

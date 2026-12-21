@@ -205,9 +205,13 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		offered: &receivedOffer{},
 	}
 	registered := registeredbot.NewService(registeredbotsqlite.New(db), platform2, orgHub, organizations, parts.Now)
-	if err := forgetLegacyCredentials(ctx, registered, parts.Values); err != nil {
-		slog.WarnContext(ctx, "an earlier release's registered bot credential could not be removed from the keyring", "error", err)
-	}
+	// A locked keyring can raise an unlock prompt or wait for one, so the
+	// cleanup runs beside the start and never holds it.
+	go func() {
+		if err := forgetLegacyCredentials(ctx, registered, parts.Values); err != nil {
+			slog.WarnContext(ctx, "an earlier release's registered bot credential could not be removed from the keyring", "error", err)
+		}
+	}()
 	registrations.registered, registrations.standing = registered, registered
 	access := botaccess.NewService(botaccesssqlite.New(db),
 		accessPrincipals{registered: registered, organizations: organizations}, registered, parts.Now)

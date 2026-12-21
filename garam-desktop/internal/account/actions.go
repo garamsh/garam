@@ -17,6 +17,10 @@ const (
 	actionProductRead  = "iam:product.read"
 	actionProductWork  = "iam:product.work"
 	actionProductOrder = "iam:product.order"
+	// actionProductManage is asked for beside actionProductWork only
+	// where garam refused the work for want of it: a bot an
+	// organization's policy lets manage works items it is no party of.
+	actionProductManage = "iam:product.manage"
 	// actionSecretUse is a connection's token: no action names a
 	// connection, so it is the action for a bot using a secret.
 	actionSecretUse = "iam:bot.secret-use"

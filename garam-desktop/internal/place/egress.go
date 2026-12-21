@@ -3,6 +3,8 @@ package place
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"regexp"
 	"slices"
 
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -135,15 +137,52 @@ func screenOwner(bot declared.Bot) (map[string][]string, bool) {
 	return owner, true
 }
 
-// ownerHostsOf answers the hosts the owner declared for t, which the
-// annotation holds where bot was narrowed and the spec holds otherwise.
-func ownerHostsOf(owner map[string][]string, recorded bool, t declared.ScreenTarget) []string {
-	if recorded {
-		if hosts, ok := owner[screenKey(t)]; ok {
-			return hosts
+// screenHostPattern is the grammar of a host a target declares, the one
+// interface 1 admits (SCREEN-1), so that a record cannot put into the
+// spec a host the declaration would refuse.
+var screenHostPattern = regexp.MustCompile(`^([a-z0-9]([-a-z0-9]*[a-z0-9])?\.)*[a-z]([-a-z0-9]*[a-z0-9])?$`)
+
+// maxScreenHosts is the most hosts a target declares (SCREEN-1).
+const maxScreenHosts = 64
+
+// cleanedHosts is hosts without a repeat, a host outside the grammar and
+// any beyond the most a target declares, in their order.
+func cleanedHosts(hosts []string) []string {
+	out := []string{}
+	for _, h := range hosts {
+		if len(h) <= 253 && screenHostPattern.MatchString(h) && !slices.Contains(out, h) && len(out) < maxScreenHosts {
+			out = append(out, h)
 		}
 	}
-	return hostsOfTarget(t)
+	return out
+}
+
+// ownerHostsOf answers the hosts the owner declared for t. The record
+// holds them where bot was narrowed, and it is followed only while the
+// target declares nothing the record does not hold: a host written into
+// the spec since, by an edit that did not go through the app, shows the
+// record is stale, and the spec's hosts are the owner's then.
+func ownerHostsOf(owner map[string][]string, recorded bool, t declared.ScreenTarget) []string {
+	now := hostsOfTarget(t)
+	if recorded {
+		if kept, ok := owner[screenKey(t)]; ok {
+			kept = cleanedHosts(kept)
+			if isSubset(now, kept) {
+				return kept
+			}
+		}
+	}
+	return now
+}
+
+// isSubset is whether every host of part is one of whole.
+func isSubset(part, whole []string) bool {
+	for _, h := range part {
+		if !slices.Contains(whole, h) {
+			return false
+		}
+	}
+	return true
 }
 
 func hostsOfTarget(t declared.ScreenTarget) []string {
@@ -170,7 +209,9 @@ func screenHostsOf(bot declared.Bot) []string {
 }
 
 // screenNarrowed is whether bot's screen targets already declare what
-// narrowing by denied would give them, and the owner's hosts are kept.
+// narrowing by denied would give them and hold exactly the record
+// narrowing would write, so a record with a repeat, a host outside the
+// grammar or a target the Bot no longer names is written again.
 func screenNarrowed(bot declared.Bot, denied []string) bool {
 	if len(bot.Spec.ScreenTargets) == 0 {
 		return true
@@ -179,12 +220,15 @@ func screenNarrowed(bot declared.Bot, denied []string) bool {
 	if !recorded {
 		return false
 	}
+	want := map[string][]string{}
 	for _, t := range bot.Spec.ScreenTargets {
-		if !slices.Equal(narrowed(ownerHostsOf(owner, recorded, t), denied), hostsOfTarget(t)) {
+		hosts := ownerHostsOf(owner, recorded, t)
+		if !slices.Equal(narrowed(hosts, denied), hostsOfTarget(t)) {
 			return false
 		}
+		want[screenKey(t)] = hosts
 	}
-	return true
+	return maps.EqualFunc(owner, want, slices.Equal[[]string])
 }
 
 // narrowScreenTargets declares for each screen target of bot the hosts

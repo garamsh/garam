@@ -207,3 +207,71 @@ func TestNarrowScreenTargets_ABotWithNoTargetGainsNoRecordOfThem(t *testing.T) {
 
 	assert.NotContains(t, rawBot(t, "mira").Annotations, place.AnnotationDeclaredScreenEgress)
 }
+
+// withScreenRecord replaces the record of the owner's screen hosts with raw, as a hand that edits the
+// Bot would leave it.
+func withScreenRecord(t *testing.T, client *place.Client, name, raw string) {
+	t.Helper()
+	bot := rawBot(t, name)
+	bot.Annotations[place.AnnotationDeclaredScreenEgress] = raw
+	described, err := client.Describe(t.Context(), name)
+	require.NoError(t, err)
+	_, err = client.Replace(t.Context(), place.OfBot(bot), described.Revision)
+	require.NoError(t, err)
+}
+
+func narrowedBrowser(t *testing.T, client *place.Client, hosts ...string) {
+	t.Helper()
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+	var declaredHosts []declared.EgressPermission
+	for _, h := range hosts {
+		declaredHosts = append(declaredHosts, declared.EgressPermission{Host: h})
+	}
+	withScreenTargets(t, client, "mira", declared.ScreenTarget{Kind: declared.ScreenBrowser, Enabled: true, Hosts: declaredHosts})
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"ads.example"}))
+}
+
+func TestNarrowScreenTargets_ARecordIsFollowedOnlyForHostsTheTargetStillDeclares(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	narrowedBrowser(t, client, "news.example", "ads.example")
+	// The owner edited the spec by hand, adding a host and removing none: the record is stale.
+	bot := rawBot(t, "mira")
+	bot.Spec.ScreenTargets[0].Hosts = append(bot.Spec.ScreenTargets[0].Hosts, declared.EgressPermission{Host: "added.example"})
+	described, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	_, err = client.Replace(t.Context(), place.OfBot(bot), described.Revision)
+	require.NoError(t, err)
+
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"ads.example"}))
+
+	assert.Equal(t, []string{"news.example", "added.example"}, screenHosts(rawBot(t, "mira"), "browser"),
+		"the host written by hand is kept, and the stale record does not bring ads.example back")
+}
+
+func TestNarrowScreenTargets_ATamperedRecordDeclaresNoHostTheDeclarationRefuses(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	narrowedBrowser(t, client, "news.example", "ads.example")
+	withScreenRecord(t, client, "mira", `{"browser":["news.example","*","10.0.0.1","UPPER.example","news.example"]}`)
+
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", nil))
+
+	assert.Equal(t, []string{"news.example"}, screenHosts(rawBot(t, "mira"), "browser"),
+		"a star, an IP literal, an upper-case name and a repeat are dropped from what the record restores")
+}
+
+func TestNarrowScreenTargets_AnUnreadableRecordIsTheSpecsHostsAndARecordOfAnotherTargetIsDropped(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	narrowedBrowser(t, client, "news.example", "ads.example")
+	withScreenRecord(t, client, "mira", `not json`)
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", nil))
+	assert.Equal(t, []string{"news.example"}, screenHosts(rawBot(t, "mira"), "browser"), "the spec's hosts are the owner's")
+
+	withScreenRecord(t, client, "mira", `{"desktop/virtual":["gone.example"],"browser":["news.example"]}`)
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"other.example"}))
+	assert.NotContains(t, rawBot(t, "mira").Annotations[place.AnnotationDeclaredScreenEgress], "gone.example",
+		"a target the Bot no longer names is not kept")
+}

@@ -27,8 +27,10 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 - **ISS-11.** Bot off: from that moment, every token request for that bot ID is refused, including a re-exchange of a token whose current actor is that bot. After the bot is switched on again, requests succeed.
 - **ISS-12.** A desktop refresh token unused for 90 days no longer works.
 - **ISS-13.** A desktop refresh token presented without proof of the device key is refused.
-- **ISS-14.** On a cluster, a broker request whose Sandbox UID and principal do not match the issuer's own record for that cluster is refused, even when the gateway's SVID is valid.
-- **ISS-15.** On a cluster, a broker request from an SVID that is not a registered gateway of a registered cluster is refused.
+- **ISS-14.** Withdrawn in 0.1.0. Replaced by ISS-29.
+- **ISS-29.** On a cluster, a broker request whose Sandbox UID and principal do not match the issuer's own record for that cluster is refused, even when the gateway's workload credential is valid.
+- **ISS-15.** Withdrawn in 0.1.0. Replaced by ISS-30.
+- **ISS-30.** On a cluster, a broker request whose workload credential is not that of a registered gateway of a registered cluster is refused. That covers an SVID that is not under the registered trust bundle, and a ServiceAccount token with an unregistered issuer or subject, a wrong audience or an expired `exp`.
 - **ISS-16.** A bot ID matches `grn:<scope>/iam/bot/<value>`, and a device ID matches `grn:<scope>/iam/device/<value>`, per the grammar of spec Section 5. Neither contains the owner's name or email. Neither changes when the bot's owner changes, and a deleted ID is not issued again.
 - **ISS-17.** The issuer shows each owner their devices and bots, with the state of each, and offers the three switches.
 
@@ -45,7 +47,7 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 - **ISS-22.** `cnf.jkt` equals the JWK SHA-256 thumbprint of the public key in the broker request, or in the bot assertion's `cnf.jwk`.
 - **ISS-28.** A bot token has exactly one of `cnf.jkt` and `cnf.x5t#S256`. `cnf.x5t#S256` equals the SHA-256 hash of the DER encoding of the certificate in the broker request.
 - **ISS-23.** A bot assertion with a `jti` that has already been used, an `exp` more than 60 seconds after `iat`, or a signature by a key other than the device key, is refused.
-- **ISS-24.** `managed` is `true`, or `attestation` is other than `none`, only with a verified Attestation Result (carried as a Client Attestation) or a SPIFFE cluster registration.
+- **ISS-24.** `managed` is `true`, or `attestation` is other than `none`, only with a verified Attestation Result (carried as a Client Attestation) or a verified workload credential from a registered cluster.
 - **ISS-25.** A bot whose delegation limit requires `managed` gets no token on a device whose `managed` is `false`.
 - **ISS-26.** Token introspection, where offered, reports a token as inactive once any of the three switches covers it.
 
@@ -57,7 +59,8 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 - **DEV-2.** The device key cannot be exported from the TPM, secure enclave or platform keychain.
 - **DEV-3.** The desktop refresh token is stored only in the platform keychain. It appears in no file, log, environment variable or workspace.
 - **DEV-4.** No token issued to the owner, and no refresh token, is given to a bot or a workspace.
-- **DEV-5.** A cluster is registered once, with its trust domain, its trust bundle, its gateways' SPIFFE IDs and its owning organisation. No owner secret is stored in the cluster.
+- **DEV-5.** Withdrawn in 0.1.0. Replaced by DEV-8.
+- **DEV-8.** A cluster is registered once, with its attestation kind (`k8s-sa` or `spiffe`), what verifies its gateways' credentials (the ServiceAccount issuer keys and gateway ServiceAccounts, or the trust bundle and gateways' SPIFFE IDs) and its owning organisation. No owner secret is stored in the cluster. No bot has a SPIFFE ID.
 - **DEV-6.** The daemon declares a bot automatically the first time it starts it, and later runs of that bot use the same bot ID.
 
 ### Level 1

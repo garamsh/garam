@@ -14,7 +14,7 @@ Three parties appear in every token:
 - the **bot**, which acts, and is the token's `act`;
 - the **device**, a desktop or a cluster where the bot runs, which authenticates once and obtains tokens for its bots. The token records the device for audit and policy. The device is never the token's `sub`.
 
-The spec is assembled from existing standards: OAuth 2.0 Token Exchange and its `act` claim, JWT access tokens, DPoP, mutual-TLS certificate-bound tokens, resource indicators, SPIFFE workload identity, the RATS architecture and the AuthZEN Authorization API. [Section 18](#18-defined-here-vs-left-to-the-standards) lists what this spec adds to them.
+The spec is assembled from existing standards: OAuth 2.0 Token Exchange and its `act` claim, JWT access tokens, DPoP, mutual-TLS certificate-bound tokens, resource indicators, SPIFFE and Kubernetes workload identity, the RATS architecture and the AuthZEN Authorization API. [Section 18](#18-defined-here-vs-left-to-the-standards) lists what this spec adds to them.
 
 ### 1.1 Notational conventions
 
@@ -141,7 +141,7 @@ Values expected later include `phone`, `ci-runner` and `browser`. A new value is
 The device key MUST be non-exportable and unique to the device.
 
 - **Desktop**: an asymmetric key that the daemon generates in a TPM, a secure enclave or the platform keychain. The private key never leaves it.
-- **Cluster**: the cluster's SPIFFE trust domain [SPIFFE-ID]. Each node gateway holds an X.509-SVID that is issued after node attestation, and its private key never leaves the node. The cluster registers its trust bundle, not a single key.
+- **Cluster**: the cluster's workload identity. Each node gateway holds a workload credential, and its private key never leaves the node or the cluster's own control plane. The cluster registers what verifies those credentials, not a single key: either a SPIFFE trust bundle for X.509-SVIDs or JWT-SVIDs [SPIFFE-ID], or the public keys of the cluster's Kubernetes ServiceAccount token issuer [K8S-SA]. The install chooses ([Section 6.3](#63-device-attestation)).
 
 ### 6.3 Device attestation
 
@@ -152,13 +152,14 @@ Device attestation tells the issuer facts about a device that the device cannot 
 | `none` | No evidence. The issuer knows only that the device holds its key. | This version |
 | `tpm` | A TPM quote, and a key attested by the TPM | Slot defined; profile in a later version |
 | `spiffe` | The SPIFFE implementation's node attestation. The SVID itself is the attestation result. | This version, for `cluster` |
+| `k8s-sa` | A Kubernetes projected ServiceAccount token, verified by OIDC federation with the cluster's ServiceAccount issuer [K8S-SA] [K8S-SA-DISCOVERY]. The verified token is the attestation result. | This version, for `cluster` |
 | `cloud-instance` | A cloud provider's signed instance identity document | Slot defined; profile in a later version |
 
 The attestation kind is also an open value, with the same rules as device kinds ([Section 6.1](#61-device-kinds)).
 
 **Model.** Attestation follows the RATS architecture [RFC9334]. The device is the Attester and produces Evidence. A Verifier appraises the Evidence and produces Attestation Results. The issuer is the Relying Party: it consumes Attestation Results, never raw Evidence. Evidence formats, such as a TPM quote or an EAT [RFC9711], are the business of the Verifier and of the profile for each attestation kind.
 
-**Carrying attestation results.** When the attestation kind is not `none` and not `spiffe`, the device presents its Attestation Result to the issuer as a Client Attestation JWT, with proof of possession, as defined by [I-D.ietf-oauth-attestation-based-client-auth]. The Client Attester of that draft is the RATS Verifier. The `cnf` key of the Client Attestation is the device key. The device presents the attestation at registration and on every token request. For `spiffe`, the SVID already carries the result, and nothing else is sent.
+**Carrying attestation results.** When the attestation kind is not `none`, `spiffe` or `k8s-sa`, the device presents its Attestation Result to the issuer as a Client Attestation JWT, with proof of possession, as defined by [I-D.ietf-oauth-attestation-based-client-auth]. The Client Attester of that draft is the RATS Verifier. The `cnf` key of the Client Attestation is the device key. The device presents the attestation at registration and on every token request. For `spiffe` and `k8s-sa`, the workload credential already carries the result, and nothing else is sent.
 
 We follow that draft because:
 
@@ -176,9 +177,9 @@ It is still a draft. This version pins revision -12 and will follow later revisi
 | `id` | device ID | The device |
 | `kind` | string | Device kind ([Section 6.1](#61-device-kinds)) |
 | `attestation` | string | The attestation kind that the issuer verified for this token request. It is `none` when nothing was verified. |
-| `managed` | boolean | `true` only if the issuer has verified that the device is managed by its owning organisation. This means either an Attestation Result that says so, or a cluster registered by the organisation with `spiffe` attestation. It is `false` otherwise, and always `false` with attestation `none` on a desktop. |
+| `managed` | boolean | `true` only if the issuer has verified that the device is managed by its owning organisation. This means either an Attestation Result that says so, or a cluster registered by the organisation with `spiffe` or `k8s-sa` attestation. It is `false` otherwise, and always `false` with attestation `none` on a desktop. |
 
-**First release.** Issuers MAY support only `none` for desktops and `spiffe` for clusters. A delegation limit that requires a condition the issuer cannot verify, such as `managed` on a desktop with `none`, is not met.
+**First release.** Issuers MAY support only `none` for desktops. An issuer that registers clusters MUST support at least one of `k8s-sa` and `spiffe`. `k8s-sa` is the RECOMMENDED default, because projected ServiceAccount tokens work on any Kubernetes. An install that runs SPIFFE MAY use `spiffe` instead, or in addition. The install chooses, and a cluster is registered with exactly one of them. A delegation limit that requires a condition the issuer cannot verify, such as `managed` on a desktop with `none`, is not met.
 
 ### 6.4 Registering a desktop
 
@@ -194,11 +195,12 @@ An organisation registers a managed desktop through a person whom the issuer all
 
 A cluster authenticates once, when a person allowed to act for the owning organisation registers it. The registration holds:
 
-- the cluster's SPIFFE trust domain and trust bundle;
-- the SPIFFE IDs of its gateways;
+- the attestation kind, `k8s-sa` or `spiffe` ([Section 6.3](#63-device-attestation));
+- for `k8s-sa`, the cluster's ServiceAccount issuer URL and the keys that verify its tokens (published at its discovery endpoint, or given at registration), and the namespace and name of each ServiceAccount that a gateway uses;
+- for `spiffe`, the cluster's SPIFFE trust domain and trust bundle, and the SPIFFE IDs of its gateways;
 - the owning organisation.
 
-The issuer assigns the device ID, and the device ID is the cluster's `client_id`. Each node's gateway authenticates individually, but all of them act as the one cluster device and share its `client_id`. After that, a node's gateway proves with its SPIFFE identity that it is a gateway of a cluster this organisation registered ([Section 10.4](#104-cluster)). The SPIFFE identity belongs to the gateway. It never belongs to a VM, a workspace or a bot. No owner secret is stored in the cluster.
+The issuer assigns the device ID, and the device ID is the cluster's `client_id`. Each node's gateway authenticates individually, but all of them act as the one cluster device and share its `client_id`. After that, a node's gateway proves with its workload credential that it is a gateway of a cluster this organisation registered ([Section 10.4](#104-cluster)). The workload identity belongs to the gateway. It never belongs to a VM, a workspace or a bot, and a bot is never given a SPIFFE ID. No owner secret is stored in the cluster.
 
 ### 6.6 What the issuer shows
 
@@ -231,7 +233,7 @@ A bot token is a JWT access token [RFC9068], signed by the issuer, with the JOSE
   "device": {
     "id": "grn:acme/iam/device/0193f1d2-0a7b-7f11-8c3d-5e6f7a8b9c0d",
     "kind": "cluster",
-    "attestation": "spiffe",
+    "attestation": "k8s-sa",
     "managed": true
   },
   "cnf": { "jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I" },
@@ -378,14 +380,19 @@ The issuer's token response MAY include the additional parameters `user_agent_co
 
 ### 10.4 Cluster
 
-On a cluster, the node gateway sends the broker request to the issuer's broker. It authenticates with its SPIFFE identity: an X.509-SVID over mutual TLS, or a JWT-SVID with the broker as audience. The broker then:
+On a cluster, the node gateway sends the broker request to the issuer's broker. The cluster device proves that the request comes from a registered gateway, and so proves the bot, with a workload identity. It authenticates with one of these, as registered ([Section 6.5](#65-registering-a-cluster)):
 
-1. verifies that the SVID is valid under a registered cluster's trust bundle, and that its SPIFFE ID is a registered gateway of that cluster;
+- `k8s-sa`: a projected Kubernetes ServiceAccount token [K8S-SA], sent as a bearer credential over TLS. Its audience MUST be the broker, and it SHOULD be short-lived. The broker verifies it by OIDC federation: the signature against the keys of the registered ServiceAccount issuer, `iss`, `aud`, `exp`, and the `sub` of a registered gateway ServiceAccount.
+- `spiffe`: an X.509-SVID over mutual TLS, or a JWT-SVID with the broker as audience [SPIFFE-ID].
+
+The broker then:
+
+1. verifies the credential as above, and that it belongs to a registered gateway of a registered cluster;
 2. verifies that the Sandbox named by the UID runs on that cluster and carries that principal, according to its own record. The issuer's side keeps this record when the Sandbox is created for the bot. The gateway's word alone is not enough.
 3. verifies that the bot is owned by the organisation that registered the cluster;
 4. performs the token exchange with the issuer for owner, bot, device, audience and scope, with `cnf` set from the key or certificate in the request ([Section 9](#9-sender-constraint-the-gateway-held-key)). The token's `client_id` is the cluster device's ID, whichever node gateway asked.
 
-The workload in the Sandbox has no SPIFFE identity of its own, and plays no part in this.
+The workload in the Sandbox has no workload identity of its own, and plays no part in this.
 
 ### 10.5 External connections
 
@@ -405,7 +412,7 @@ For a re-exchange ([Section 8](#8-delegation-chains)), item 2 is the scope of th
 
 The issuer, including its broker, MUST issue a bot token only if all of the following hold. Otherwise it MUST refuse. For a token exchange, it refuses with `invalid_grant`, or with `invalid_target` for an audience problem ([RFC8693] Section 2.2.2).
 
-1. The device authenticated with its device key or SPIFFE identity, and it is connected ([Section 13](#13-switches)). Any Client Attestation it sent is valid.
+1. The device authenticated with its device key or its workload credential, and it is connected ([Section 13](#13-switches)). Any Client Attestation it sent is valid.
 2. The owner is not suspended. On a desktop, the subject token is valid, was issued to this client, and is bound to this device key.
 3. On a desktop, the bot assertion is valid, signed by this device key and not replayed. On a cluster, the Sandbox check of [Section 10.4](#104-cluster) passed.
 4. The bot exists, is on, and is owned by the owner. On a desktop, the bot was declared by, or permitted on, this device.
@@ -502,7 +509,7 @@ The AuthZEN Authorization API 1.0 [AuthZEN] has no member for an actor or a devi
     "device": {
       "type": "device",
       "id": "grn:acme/iam/device/0193f1d2-0a7b-7f11-8c3d-5e6f7a8b9c0d",
-      "properties": { "kind": "cluster", "attestation": "spiffe", "managed": true }
+      "properties": { "kind": "cluster", "attestation": "k8s-sa", "managed": true }
     }
   }
 }
@@ -596,7 +603,7 @@ An attacker who controls a running desktop can use that desktop's bots, up to th
 
 ### 17.8 Weak attestation
 
-With attestation `none`, the issuer knows only that a device holds its key. It does not know what software runs there, or who manages the device. `managed` is then `false`, and policies that need more cannot be met. Issuers MUST NOT set `managed` to `true`, or `attestation` to anything but `none`, without a verified Attestation Result or a SPIFFE registration.
+With attestation `none`, the issuer knows only that a device holds its key. It does not know what software runs there, or who manages the device. `managed` is then `false`, and policies that need more cannot be met. Issuers MUST NOT set `managed` to `true`, or `attestation` to anything but `none`, without a verified Attestation Result or a verified workload credential from a registered cluster.
 
 ### 17.9 Wide delegation limits
 
@@ -617,8 +624,8 @@ A bot can be tricked into misusing authority it legitimately holds. Identity can
 | Sender constraint | [RFC9449], [RFC8705], [RFC7638] | Two `cnf` profiles, DPoP (default) and mutual TLS, both made from the gateway-held key: a key per (workspace, bot, connection) in gateway memory only, with its restart and snapshot rules. Level 2 apps enforce whichever is present. |
 | Fine-grained authorisation | [RFC9396] | Nothing; optional |
 | Owner login on a desktop | [RFC8252], [RFC8628], [RFC7591], [RFC7523], [RFC9700] | One registration per device. The refresh token bound to the device key. The 90-day idle expiry. The bot assertion. |
-| Cluster identity | [SPIFFE-ID], [I-D.ietf-oauth-spiffe-client-auth] (draft) | The cluster registration. The gateway proving Sandbox and principal, checked against the issuer's record. |
-| Device attestation | [RFC9334], [RFC9711], [I-D.ietf-oauth-attestation-based-client-auth] (draft) | The attestation slot, the kinds `none` and `spiffe`, and the device attributes |
+| Cluster identity | [K8S-SA], [K8S-SA-DISCOVERY], [SPIFFE-ID], [I-D.ietf-oauth-spiffe-client-auth] (draft) | The cluster registration. The two accepted workload credentials, a projected ServiceAccount token and an SVID. The gateway proving Sandbox and principal, checked against the issuer's record. |
+| Device attestation | [RFC9334], [RFC9711], [I-D.ietf-oauth-attestation-based-client-auth] (draft) | The attestation slot, the kinds `none`, `spiffe` and `k8s-sa`, and the device attributes |
 | Revocation and introspection | [RFC7662], [RFC7009] | The three switches, and the 5-minute gateway cache limit |
 | Authorisation requests | [AuthZEN] | `context.actor` and `context.device` |
 | Resource metadata | [RFC9728] | That level 2 apps say which binding they require |

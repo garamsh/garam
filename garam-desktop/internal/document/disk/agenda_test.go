@@ -1,8 +1,6 @@
 package disk_test
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -10,7 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
-	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 )
 
 // The clock of open starts at 2026-12-13 09:00 UTC.
@@ -29,12 +26,7 @@ func TestSchedulesAndTodos_KeepTheirFieldsInTheNodeFile(t *testing.T) {
 	})
 	assert.ErrorIs(t, err, document.ErrRoom)
 
-	data, err := os.ReadFile(filepath.Join(root, "Weekly sync.md"))
-	require.NoError(t, err)
-	assert.Contains(t, string(data), `schedule: {"start":"2026-12-14T10:00:00Z","attendees":["owner","loa"],"room":"`+room.ID+`"}`)
-
-	again, err := disk.Open(root, time.Now)
-	require.NoError(t, err)
+	again := reopen(t, root)
 	read, err := again.Node(t.Context(), sync.ID)
 	require.NoError(t, err)
 	assert.Equal(t, sync.Schedule, read.Schedule, "the file reads back as it was written")

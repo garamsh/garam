@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"path/filepath"
 	"testing"
 	"time"
@@ -95,11 +96,11 @@ func (p *platformCopies) CoworkRecipients(context.Context) ([]document.Recipient
 func TestCoworkShareService_KeepsTheCopyInStepAndTakesInWhatARecipientWrote(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	store, err := disk.Open(filepath.Join(dir, "cowork"), time.Now)
+	store, err := disk.Open(t.Context(), filepath.Join(dir, "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	platform := newPlatformCopies()
 	var told []app.CoworkNamed
-	s := app.NewCoworkShareService(store, platform, disk.OpenShares(disk.SharesPath(store.Location())),
+	s := app.NewCoworkShareService(store, platform, store.Shares(),
 		func(_ string, data any) { told = append(told, data.(app.CoworkNamed)) })
 
 	body := "line one\nline two\n"
@@ -167,10 +168,10 @@ func TestCoworkShareService_KeepsTheCopyInStepAndTakesInWhatARecipientWrote(t *t
 
 func TestCoworkShareService_StopsSharingAPageDeletedForGood(t *testing.T) {
 	ctx := t.Context()
-	store, err := disk.Open(filepath.Join(t.TempDir(), "cowork"), time.Now)
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	platform := newPlatformCopies()
-	s := app.NewCoworkShareService(store, platform, disk.OpenShares(disk.SharesPath(store.Location())), func(string, any) {})
+	s := app.NewCoworkShareService(store, platform, store.Shares(), func(string, any) {})
 	page, err := store.CreateNode(ctx, participant.OwnerID, document.NodeDraft{Name: "Gone"})
 	require.NoError(t, err)
 	_, err = s.SetCoworkShares(ctx, page.ID, []document.ShareDraft{{Recipient: "grn:acme/iam/user/bob"}})

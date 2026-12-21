@@ -3,6 +3,8 @@ package disk_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -11,6 +13,9 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -21,9 +26,26 @@ func open(t *testing.T) (*disk.Store, string) {
 	t.Helper()
 	root := filepath.Join(t.TempDir(), "cowork")
 	at := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
-	s, err := disk.Open(root, func() time.Time { at = at.Add(time.Second); return at })
+	ring := &pagetest.Keyring{}
+	rings.Store(root, ring)
+	s, err := disk.Open(t.Context(), root, ring, func() time.Time { at = at.Add(time.Second); return at })
 	require.NoError(t, err)
 	return s, root
+}
+
+// rings are the keychains of the Cowork folders open made, so a test
+// opens one again with its key.
+var rings sync.Map
+
+// reopen opens the Cowork in root again, with the keychain it was made
+// with.
+func reopen(t *testing.T, root string) *disk.Store {
+	t.Helper()
+	ring, ok := rings.Load(root)
+	require.True(t, ok)
+	s, err := disk.Open(t.Context(), root, ring.(*pagetest.Keyring), time.Now)
+	require.NoError(t, err)
+	return s
 }
 
 func create(t *testing.T, s *disk.Store, d document.NodeDraft) document.Node {
@@ -50,14 +72,13 @@ func TestOpen_KeepsThePrivateFolderAndTheReservedDrawers(t *testing.T) {
 	assert.Equal(t, document.ReservedMemory, top[0].Reserved)
 	assert.Equal(t, document.ReservedTrash, top[1].Reserved)
 
-	again, err := disk.Open(root, time.Now)
-	require.NoError(t, err)
+	again := reopen(t, root)
 	top2, err := again.Children(t.Context(), "")
 	require.NoError(t, err)
 	assert.Equal(t, top[0].ID, top2[0].ID, "opening again keeps the reserved drawers")
 }
 
-func TestCreateNode_WritesAMarkdownFileWithItsPropertiesOnTop(t *testing.T) {
+func TestCreateNode_SealsItsFileUnderItsIDAndProjectsTheNodeBack(t *testing.T) {
 	s, root := open(t)
 	drawer := create(t, s, document.NodeDraft{Name: "Meetings", Type: document.NodeDrawer, Drawer: &document.Drawer{
 		Fields: []document.Field{{Name: "Date", Kind: document.FieldDate}}, DefaultType: document.NodeTodo, Template: "- [ ] ",
@@ -68,25 +89,28 @@ func TestCreateNode_WritesAMarkdownFileWithItsPropertiesOnTop(t *testing.T) {
 	assert.Equal(t, document.NodeTodo, page.Type, "the drawer's default type")
 	assert.Equal(t, "- [ ] ", page.Body, "the drawer's template")
 
-	data, err := os.ReadFile(filepath.Join(root, "Meetings", "Kickoff.md"))
+	assert.FileExists(t, filepath.Join(root, page.ID+".cw"), "a page's file is named by its ID")
+	assert.NoFileExists(t, filepath.Join(root, "Meetings", "Kickoff.md"))
+	assert.NoDirExists(t, filepath.Join(root, "Meetings"), "a drawer is no folder")
+	info, err := os.Stat(filepath.Join(root, page.ID+".cw"))
 	require.NoError(t, err)
-	assert.Equal(t, "---\nid: \""+page.ID+"\"\ntype: \"todo\"\nauthor: \"owner\"\neditor: \"owner\"\nversion: 1\n"+
-		"created: \"2026-12-13T09:00:04Z\"\nchanged: \"2026-12-13T09:00:04Z\"\nproperties: {\"Date\":\"2026-12-14\"}\n"+
-		"todo: {\"accountable\":\"owner\",\"status\":\"planned\",\"runs\":[]}\n---\n- [ ] ",
-		string(data))
-	info, err := os.Stat(filepath.Join(root, "Meetings"))
-	require.NoError(t, err)
-	assert.True(t, info.IsDir(), "a drawer's children are in its folder")
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
 
 	got, err := s.Node(t.Context(), page.ID)
 	require.NoError(t, err)
 	assert.Equal(t, page, got)
+	assert.Equal(t, document.Properties{"Date": "2026-12-14"}, got.Properties)
 
 	kids, err := s.Children(t.Context(), "Meetings")
 	require.NoError(t, err)
 	require.Len(t, kids, 1)
 	assert.Empty(t, kids[0].Body, "a list carries no body")
 	assert.Equal(t, drawer.ID, mustNode(t, s, drawer.ID).ID)
+
+	again := reopen(t, root)
+	read, err := again.Node(t.Context(), page.ID)
+	require.NoError(t, err)
+	assert.Equal(t, page, read, "the sealed file reads back as it was written")
 }
 
 func mustNode(t *testing.T, s *disk.Store, id string) document.Node {
@@ -97,12 +121,11 @@ func mustNode(t *testing.T, s *disk.Store, id string) document.Node {
 }
 
 func TestCreateNode_RefusesWhatTheTreeDoesNotHold(t *testing.T) {
-	s, root := open(t)
+	s, _ := open(t)
 	create(t, s, document.NodeDraft{Name: "a", Type: document.NodeDrawer})
 	create(t, s, document.NodeDraft{Parent: "a", Name: "b", Type: document.NodeDrawer})
 	create(t, s, document.NodeDraft{Parent: "a/b", Name: "c", Type: document.NodeDrawer})
 	create(t, s, document.NodeDraft{Name: "note"})
-	require.NoError(t, os.WriteFile(filepath.Join(root, "stray.txt"), []byte("mine"), 0o600))
 
 	tests := []struct {
 		name  string
@@ -111,8 +134,6 @@ func TestCreateNode_RefusesWhatTheTreeDoesNotHold(t *testing.T) {
 	}{
 		{"a fourth drawer", document.NodeDraft{Parent: "a/b/c", Name: "d", Type: document.NodeDrawer}, document.ErrDepth},
 		{"a taken name", document.NodeDraft{Name: "a", Type: document.NodeDrawer}, document.ErrTaken},
-		{"a name whose file another holds", document.NodeDraft{Name: "note.md"}, document.ErrTaken},
-		{"a name a stray file holds", document.NodeDraft{Name: "stray.txt"}, document.ErrTaken},
 		{"a child of a page", document.NodeDraft{Parent: "note", Name: "x"}, document.ErrNotDrawer},
 		{"a missing drawer", document.NodeDraft{Parent: "none", Name: "x"}, document.ErrUnknownPath},
 		{"the trash", document.NodeDraft{Parent: ".trash", Name: "x"}, document.ErrReserved},
@@ -166,7 +187,7 @@ func TestChangeNode_ADrawersNewFieldsDropWhatTheyNoLongerHold(t *testing.T) {
 	assert.Equal(t, document.Properties{"Due": "2026-12-20"}, mustNode(t, s, child.ID).Properties)
 }
 
-func TestMoveNode_RenamesItsFilesAndKeepsItsID(t *testing.T) {
+func TestMoveNode_RenamesItAndKeepsItsID(t *testing.T) {
 	s, root := open(t)
 	create(t, s, document.NodeDraft{Name: "Archive", Type: document.NodeDrawer})
 	box := create(t, s, document.NodeDraft{Name: "Box", Type: document.NodeDrawer})
@@ -176,8 +197,7 @@ func TestMoveNode_RenamesItsFilesAndKeepsItsID(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Archive/Old box", moved.Path)
 	assert.Equal(t, 2, moved.Version)
-	assert.FileExists(t, filepath.Join(root, "Archive", "Old box", "Inner.md"))
-	assert.NoFileExists(t, filepath.Join(root, "Box.md"))
+	assert.FileExists(t, filepath.Join(root, box.ID+".cw"), "a move renames no file: the name is the ID")
 	assert.Equal(t, "Archive/Old box/Inner", mustNode(t, s, inner.ID).Path, "what it holds moves with it")
 
 	_, err = s.MoveNode(t.Context(), "owner", moved.ID, document.NodeMove{Parent: "Archive/Old box"})
@@ -232,7 +252,9 @@ func TestTrashRestoreAndPurge(t *testing.T) {
 	require.NoError(t, s.PurgeNode(t.Context(), page.ID))
 	_, err = s.Node(t.Context(), page.ID)
 	assert.ErrorIs(t, err, document.ErrUnknownNode)
-	assert.NoDirExists(t, filepath.Join(root, ".history", page.ID), "its history goes with it")
+	left, err := filepath.Glob(filepath.Join(root, page.ID+"*"))
+	require.NoError(t, err)
+	assert.Empty(t, left, "its page, its versions and its file go with it")
 
 	box, err := s.Children(t.Context(), "")
 	require.NoError(t, err)
@@ -281,7 +303,7 @@ func TestSearch_IsScopedAndSparesTheTrashAndTheMemory(t *testing.T) {
 	assert.ErrorIs(t, err, document.ErrQuery)
 }
 
-func TestPutFile_KeepsTheFileBesideItsNode(t *testing.T) {
+func TestPutFile_SealsTheFileUnderItsNodesID(t *testing.T) {
 	s, root := open(t)
 	f := create(t, s, document.NodeDraft{Name: "report.pdf", Type: document.NodeFile})
 	_, _, err := s.File(t.Context(), f.ID)
@@ -291,9 +313,9 @@ func TestPutFile_KeepsTheFileBesideItsNode(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, f.File)
 	assert.Equal(t, document.FileInfo{MediaType: "application/pdf", Bytes: 4}, *f.File)
-	data, err := os.ReadFile(filepath.Join(root, "report.pdf"))
+	raw, err := os.ReadFile(filepath.Join(root, f.ID+".file.cw"))
 	require.NoError(t, err)
-	assert.Equal(t, "%PDF", string(data), "a bot reads the file where it lies")
+	assert.NotContains(t, string(raw), "%PDF", "the file's bytes are sealed")
 
 	_, got, err := s.File(t.Context(), f.ID)
 	require.NoError(t, err)
@@ -302,14 +324,6 @@ func TestPutFile_KeepsTheFileBesideItsNode(t *testing.T) {
 	page := create(t, s, document.NodeDraft{Name: "p"})
 	_, err = s.PutFile(t.Context(), "owner", page.ID, []byte("x"))
 	assert.ErrorIs(t, err, document.ErrNotFile)
-}
-
-func TestNode_FindsANodeMovedOutsideTheStore(t *testing.T) {
-	s, root := open(t)
-	create(t, s, document.NodeDraft{Name: "Box", Type: document.NodeDrawer})
-	page := create(t, s, document.NodeDraft{Name: "Note"})
-	require.NoError(t, os.Rename(filepath.Join(root, "Note.md"), filepath.Join(root, "Box", "Note.md")))
-	assert.Equal(t, "Box/Note", mustNode(t, s, page.ID).Path)
 }
 
 func TestTree_ListsWhatIsOutsideTheTrashAndTheMemory(t *testing.T) {
@@ -351,4 +365,96 @@ func TestPins_KeepEachSpacesPinsInOrder(t *testing.T) {
 	org, err := p.Pinned(t.Context(), "org-1")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"c"}, org)
+}
+
+func TestSealing_NoFileOfTheCoworkHoldsAWordThePersonWrote(t *testing.T) {
+	s, root := open(t)
+	create(t, s, document.NodeDraft{Name: "Zebra projects", Type: document.NodeDrawer, Drawer: &document.Drawer{
+		Fields: []document.Field{
+			{Name: "Quokka field", Kind: document.FieldSelect, Options: []string{"wombat option"}},
+			{Name: "Platypus note", Kind: document.FieldText},
+		},
+		Template: "narwhal template", View: document.ViewList, DefaultType: document.NodePage,
+	}})
+	target := create(t, s, document.NodeDraft{Parent: "Zebra projects", Name: "Target page"})
+	n := create(t, s, document.NodeDraft{
+		Parent: "Zebra projects", Name: "Ibex title", Body: ptr("capybara body, linking " + document.LinkTarget(target.ID)),
+		Properties: document.Properties{"Quokka field": "wombat option", "Platypus note": "axolotl value"},
+	})
+	_, err := s.ChangeNode(t.Context(), "owner", n.ID, document.NodeChange{Body: ptr("okapi body, second version")})
+	require.NoError(t, err)
+	room := create(t, s, document.NodeDraft{Name: "Lemur room", Type: document.NodeChatRoom})
+	_, err = s.PostRoomMessage(t.Context(), room.ID, "owner", "meerkat message")
+	require.NoError(t, err)
+	file := create(t, s, document.NodeDraft{Name: "tapir.txt", Type: document.NodeFile})
+	_, err = s.PutFile(t.Context(), "owner", file.ID, []byte("pangolin file bytes"))
+	require.NoError(t, err)
+	require.NoError(t, s.Shares().Keep(t.Context(), n.ID, document.ShareState{Version: 1, Name: "gecko name", Body: "heron shared body"}))
+
+	words := []string{
+		"Zebra", "Quokka", "wombat", "Platypus", "narwhal", "Target", "Ibex", "capybara", "axolotl", "okapi", "Lemur",
+		"meerkat", "tapir", "pangolin", "gecko", "heron",
+	}
+	for _, w := range words {
+		for _, dir := range []string{root, filepath.Dir(root)} {
+			assert.Empty(t, plaintextIn(t, dir, w), "a file holds %q", w)
+		}
+	}
+	entries, err := os.ReadDir(root)
+	require.NoError(t, err)
+	for _, e := range entries {
+		assert.Regexp(t, `^[0-9a-f-]{36}(\.(v\d+|file|log))?\.cw$|^shares\.blob\.cw$`, e.Name(), "a file is named by an ID alone")
+	}
+}
+
+// plaintextIn lists the files in dir (not below it, but the Cowork's
+// folder) whose content holds needle.
+func plaintextIn(t *testing.T, dir, needle string) []string {
+	t.Helper()
+	var found []string
+	require.NoError(t, filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		if filepath.Dir(p) != dir && filepath.Dir(p) != filepath.Join(dir, "cowork") {
+			return nil
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(data), needle) {
+			found = append(found, p)
+		}
+		return nil
+	}))
+	return found
+}
+
+func TestSealing_AFileMovedToAnotherPagesNameDoesNotOpen(t *testing.T) {
+	s, root := open(t)
+	a := create(t, s, document.NodeDraft{Name: "A", Body: ptr("alpha")})
+	b := create(t, s, document.NodeDraft{Name: "B", Body: ptr("beta")})
+	data, err := os.ReadFile(filepath.Join(root, a.ID+".cw"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(root, b.ID+".cw"), data, 0o600))
+
+	_, err = disk.Open(t.Context(), root, ringOf(t, root), time.Now)
+	assert.ErrorIs(t, err, page.ErrSealed, "a value moved to another page's file does not open")
+}
+
+func TestSealing_AnotherKeyOpensNothing(t *testing.T) {
+	s, root := open(t)
+	create(t, s, document.NodeDraft{Name: "A", Body: ptr("alpha")})
+	other := &pagetest.Keyring{}
+	require.NoError(t, other.Set(t.Context(), page.KeyRef, secret.Value(strings.Repeat("ab", 32))))
+	_, err := disk.Open(t.Context(), root, other, time.Now)
+	assert.ErrorIs(t, err, page.ErrSealed)
+}
+
+func ringOf(t *testing.T, root string) *pagetest.Keyring {
+	t.Helper()
+	ring, ok := rings.Load(root)
+	require.True(t, ok)
+	return ring.(*pagetest.Keyring)
 }

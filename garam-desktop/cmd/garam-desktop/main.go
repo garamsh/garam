@@ -73,7 +73,7 @@ func main() {
 		window.Focus()
 		wails.Event.Emit(event, data)
 	}}
-	shares := app.NewCoworkShareService(cowork, signedIn, disk.OpenShares(disk.SharesPath(cowork.Location())), func(event string, data any) {
+	shares := app.NewCoworkShareService(cowork, signedIn, cowork.Shares(), func(event string, data any) {
 		wails.Event.Emit(event, data)
 	})
 	shareSync := app.NewCoworkShareSync(shares)
@@ -200,7 +200,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err
 	}
-	cowork, err := disk.Open(disk.Root(path), time.Now)
+	cowork, err := disk.Open(ctx, disk.Root(path), secretkeyring.Keyring{}, time.Now)
 	if err != nil {
 		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
 	}

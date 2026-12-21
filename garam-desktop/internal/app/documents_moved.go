@@ -21,7 +21,8 @@ const MovedMark = ".documents-moved"
 // CoworkKeeper keeps a node made before the Cowork held it, with its
 // history (disk.Store.Keep).
 type CoworkKeeper interface {
-	Keep(n document.Node, history []document.NodeVersion) (document.Node, error)
+	// KeepUnder keeps n in the page parentID, the top where it is empty.
+	KeepUnder(parentID string, n document.Node, history []document.NodeVersion) (document.Node, error)
 	Location() string
 }
 
@@ -70,7 +71,7 @@ func MoveDocuments(ctx context.Context, documents document.Service, cowork Cowor
 }
 
 // moveFolders keeps each folder as a drawer, a parent before what it
-// holds, and answers the path of the drawer each folder's documents go
+// holds, and answers the ID of the drawer each folder's documents go
 // in, by folder ID.
 func moveFolders(folders []document.Folder, cowork CoworkKeeper) (map[string]string, error) {
 	byID := make(map[string]document.Folder, len(folders))
@@ -80,11 +81,11 @@ func moveFolders(folders []document.Folder, cowork CoworkKeeper) (map[string]str
 	slices.SortStableFunc(folders, func(a, b document.Folder) int {
 		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), cmp.Compare(a.ID, b.ID))
 	})
-	paths := map[string]string{"": ""}
+	ids := map[string]string{"": ""}
 	depths := map[string]int{"": 0}
 	var place func(f document.Folder, seen map[string]bool) error
 	place = func(f document.Folder, seen map[string]bool) error {
-		if _, ok := paths[f.ID]; ok {
+		if _, ok := ids[f.ID]; ok {
 			return nil
 		}
 		parent, ok := byID[f.Parent]
@@ -97,25 +98,25 @@ func moveFolders(folders []document.Folder, cowork CoworkKeeper) (map[string]str
 			if err := place(parent, seen); err != nil {
 				return err
 			}
-			if _, ok := paths[f.ID]; ok {
+			if _, ok := ids[f.ID]; ok {
 				return nil
 			}
 		}
 		if depths[f.Parent] >= document.MaxDrawerDepth {
-			paths[f.ID], depths[f.ID] = paths[f.Parent], depths[f.Parent]
+			ids[f.ID], depths[f.ID] = ids[f.Parent], depths[f.Parent]
 			return nil
 		}
 		dr := document.DefaultDrawer()
 		at := f.CreatedAt.UTC()
-		kept, err := cowork.Keep(document.Node{
-			ID: f.ID, Parent: paths[f.Parent], Name: document.NameFrom(f.Name, document.UntitledFolder),
+		kept, err := cowork.KeepUnder(ids[f.Parent], document.Node{
+			ID: f.ID, Name: document.NameFrom(f.Name, document.UntitledFolder),
 			Type: document.NodeDrawer, Properties: document.Properties{}, Drawer: &dr,
 			Author: f.Creator, Editor: f.Creator, Version: 1, CreatedAt: at, ChangedAt: at,
 		}, []document.NodeVersion{{Version: 1, Kind: document.VersionCreate, Editor: f.Creator, At: at}})
 		if err != nil {
 			return err
 		}
-		paths[f.ID], depths[f.ID] = kept.Path, depths[f.Parent]+1
+		ids[f.ID], depths[f.ID] = kept.ID, depths[f.Parent]+1
 		return nil
 	}
 	for _, f := range folders {
@@ -123,7 +124,7 @@ func moveFolders(folders []document.Folder, cowork CoworkKeeper) (map[string]str
 			return nil, err
 		}
 	}
-	return paths, nil
+	return ids, nil
 }
 
 // moveDocument keeps the document s as a page or a canvas in the drawer
@@ -160,8 +161,8 @@ func moveDocument(ctx context.Context, documents document.Service, cowork Cowork
 	} else {
 		history[n-1].Body = body
 	}
-	_, err = cowork.Keep(document.Node{
-		ID: d.ID, Parent: parent, Name: document.NameFrom(d.Title, document.UntitledDocument),
+	_, err = cowork.KeepUnder(parent, document.Node{
+		ID: d.ID, Name: document.NameFrom(d.Title, document.UntitledDocument),
 		Type: document.MovedType(d.Format), Body: body, Properties: document.Properties{},
 		Author: d.Author, Editor: d.Editor, Version: version, CreatedAt: d.CreatedAt.UTC(), ChangedAt: d.ChangedAt.UTC(),
 	}, history)

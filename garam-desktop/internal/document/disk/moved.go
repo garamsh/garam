@@ -16,6 +16,10 @@ import (
 func (s *Store) Keep(n document.Node, history []document.NodeVersion) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.keep(n, history)
+}
+
+func (s *Store) keep(n document.Node, history []document.NodeVersion) (document.Node, error) {
 	if _, ok := s.pages[n.ID]; ok {
 		return s.find(n.ID)
 	}

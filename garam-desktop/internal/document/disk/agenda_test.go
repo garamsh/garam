@@ -84,3 +84,57 @@ func TestRecordRun_KeepsTheBotsRunsAsVersions(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ran.Todo.Runs, done.Todo.Runs, "the owner's change keeps the runs")
 }
+
+func TestMeetings_AreTheScheduledOnesOutsideTheTrashByWhenTheyStart(t *testing.T) {
+	s, _ := open(t)
+	later := create(t, s, document.NodeDraft{
+		Name: "Review", Type: document.NodeSchedule, Schedule: &document.Schedule{Start: tomorrow.Add(time.Hour), Attendees: []string{"loa", "mira"}},
+	})
+	sooner := create(t, s, document.NodeDraft{Name: "Sync", Type: document.NodeSchedule, Schedule: &document.Schedule{Start: tomorrow}})
+	gone := create(t, s, document.NodeDraft{Name: "Gone", Type: document.NodeSchedule, Schedule: &document.Schedule{Start: tomorrow}})
+	create(t, s, document.NodeDraft{Name: "Notes"})
+	_, err := s.TrashNode(t.Context(), "owner", gone.ID)
+	require.NoError(t, err)
+
+	got, err := s.Meetings(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, sooner.ID, got[0].ID)
+	assert.Equal(t, later.ID, got[1].ID)
+	assert.Equal(t, "Review", got[1].Title)
+	assert.Equal(t, tomorrow.Add(time.Hour), got[1].Starts)
+	assert.Equal(t, []string{"loa", "mira"}, got[1].Calls)
+}
+
+func TestKeepUnder_KeepsAPageInThePageItIsGivenByID(t *testing.T) {
+	s, _ := open(t)
+	drawer := create(t, s, document.NodeDraft{Name: "Work", Type: document.NodeDrawer})
+
+	kept, err := s.KeepUnder(drawer.ID, document.Node{ID: "old-1", Name: "Kept", Type: document.NodePage, Version: 1}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "Work/Kept", kept.Path)
+	top, err := s.KeepUnder("", document.Node{ID: "old-2", Name: "Top", Type: document.NodePage, Version: 1}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "Top", top.Path)
+	_, err = s.KeepUnder("nope", document.Node{ID: "old-3", Name: "Lost", Type: document.NodePage, Version: 1}, nil)
+	assert.ErrorIs(t, err, document.ErrUnknownNode)
+}
+
+func TestReadable_SaysWhetherAPageIsAPlainOneOutsideTheTrash(t *testing.T) {
+	s, _ := open(t)
+	note := create(t, s, document.NodeDraft{Name: "Notes", Body: ptr("hi")})
+	drawer := create(t, s, document.NodeDraft{Name: "Work", Type: document.NodeDrawer})
+	binned := create(t, s, document.NodeDraft{Name: "Old"})
+	_, err := s.TrashNode(t.Context(), "owner", binned.ID)
+	require.NoError(t, err)
+
+	for id, want := range map[string]bool{note.ID: true, drawer.ID: false, binned.ID: false} {
+		p, plain, err := s.Readable(t.Context(), id)
+		require.NoError(t, err)
+		assert.Equal(t, id, p.ID)
+		assert.Equal(t, want, plain, id)
+	}
+	_, _, err = s.Readable(t.Context(), "nope")
+	assert.ErrorIs(t, err, document.ErrUnknownNode)
+}

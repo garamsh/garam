@@ -124,7 +124,7 @@ func TestMoveDocuments_AMoveCutShortMovesWhatIsLeft(t *testing.T) {
 	require.NoError(t, err)
 	cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
-	kept, err := cowork.Keep(document.Node{ID: d.ID, Name: "Kept", Type: document.NodePage, Version: 1}, nil)
+	kept, err := cowork.KeepUnder("", document.Node{ID: d.ID, Name: "Kept", Type: document.NodePage, Version: 1}, nil)
 	require.NoError(t, err)
 
 	require.NoError(t, app.MoveDocuments(ctx, docs, cowork))

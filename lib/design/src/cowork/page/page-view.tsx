@@ -66,6 +66,7 @@ export interface PageActions {
   setOrgRole: (role: Role) => void;
   setPublicLink: (on: boolean) => void;
   retrySave: () => void;
+  resolveSave: (keep: "mine" | "theirs") => void;
   toggleChat: () => void;
 }
 
@@ -221,6 +222,7 @@ export function PageView({
         here={visitors}
         save={save}
         retrySave={actions.retrySave}
+        resolveSave={actions.resolveSave}
         chats={chats}
         chatOpen={chatOpen}
         toggleChat={actions.toggleChat}

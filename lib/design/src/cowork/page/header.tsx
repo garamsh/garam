@@ -15,7 +15,7 @@ import { Face, useDesign, useName, useT } from "../env/env";
 import type { Page } from "../port/model";
 import { keyLabel, type MoreItem } from "./more";
 
-export type SaveState = "saved" | "saving" | "failed";
+export type SaveState = "saved" | "saving" | "failed" | "conflict";
 
 // The top of a page keeps the few things that have no place in the
 // text, always in sight: where the page is, who else is here, whether it
@@ -26,6 +26,7 @@ export function PageHeader({
   here,
   save,
   retrySave,
+  resolveSave,
   chats,
   chatOpen,
   toggleChat,
@@ -45,6 +46,8 @@ export function PageHeader({
   here: string[];
   save: SaveState;
   retrySave: () => void;
+  // Which of two changes to the same words the person keeps.
+  resolveSave: (keep: "mine" | "theirs") => void;
   chats: number;
   chatOpen: boolean;
   toggleChat: () => void;
@@ -104,7 +107,7 @@ export function PageHeader({
         role="status"
         className={cn(
           "text-right text-xs",
-          save === "failed"
+          save === "failed" || save === "conflict"
             ? "text-destructive"
             : "text-muted-foreground max-sm:sr-only",
         )}
@@ -119,6 +122,17 @@ export function PageHeader({
             {t("save.retry")}
           </button>
         )}
+        {save === "conflict" &&
+          (["mine", "theirs"] as const).map((keep) => (
+            <button
+              key={keep}
+              type="button"
+              onClick={() => resolveSave(keep)}
+              className="ml-1 inline-flex h-6 items-center rounded px-1 underline underline-offset-2 hover:bg-muted touch:h-11"
+            >
+              {t(keep === "mine" ? "save.keepMine" : "save.keepTheirs")}
+            </button>
+          ))}
       </span>
       <Button
         variant="ghost"

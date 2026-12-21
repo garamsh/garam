@@ -9,8 +9,10 @@ export type Word =
   | "close"
   | "path"
   | "hereNow"
-  | `save.${"saved" | "saving" | "failed"}`
+  | `save.${"saved" | "saving" | "failed" | "conflict"}`
   | "save.retry"
+  | "save.keepMine"
+  | "save.keepTheirs"
   | "chat.aboutPage"
   | "share"
   | "share.everyone"

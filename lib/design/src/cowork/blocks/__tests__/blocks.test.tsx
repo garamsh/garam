@@ -154,6 +154,51 @@ describe("what a line is turned into as it is typed", () => {
   });
 });
 
+describe("a character composed in the body", () => {
+  const compose = (el: Element, type: string) =>
+    act(() => {
+      el.dispatchEvent(new CompositionEvent(type, { bubbles: true }));
+    });
+
+  it("writes nothing to the page and nothing into the line until the character is finished", () => {
+    const { a } = body([p("a", "")]);
+    const el = line();
+    el.focus();
+    compose(el, "compositionstart");
+    const seen = new MutationObserver(() => {});
+    el.textContent = "ㅎ";
+    seen.observe(el, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributes: true,
+    });
+    fireEvent.input(el);
+    expect(seen.takeRecords()).toHaveLength(0);
+    expect(a.setBlocks).not.toHaveBeenCalled();
+    seen.disconnect();
+
+    el.textContent = "한";
+    fireEvent.input(el);
+    compose(el, "compositionend");
+    expect(a.setBlocks).toHaveBeenCalledTimes(1);
+    expect(a.setBlocks).toHaveBeenCalledWith([p("a", "한")]);
+  });
+
+  it("is not made read-only under the caret when a bot starts writing in that line", () => {
+    body([p("a", "hello there")]);
+    const el = line();
+    el.focus();
+    compose(el, "compositionstart");
+    act(() => typing.show("a", 5));
+    expect(el).toHaveAttribute("contenteditable", "true");
+    compose(el, "compositionend");
+    expect(line()).toHaveAttribute("contenteditable", "false");
+    act(() => typing.show("a", null));
+    expect(line()).toHaveAttribute("contenteditable", "true");
+  });
+});
+
 describe("the lines of other kinds", () => {
   it("ticks a to-do and reads the page a line names by its title, opening it on a press", async () => {
     const { a } = body([

@@ -29,9 +29,10 @@ export interface HistoryActions {
   name: (at: number, name: string) => void;
   // Brings the page back to the version made at `at`, with the pages
   // under it where `tree` is set; the restore is itself a new version.
-  restore: (at: number, options?: { tree?: boolean }) => void;
+  // Answers whether the port kept it: only then is it said to be done.
+  restore: (at: number, options?: { tree?: boolean }) => Promise<boolean>;
   // Takes back what `who` changed since the version made at `since`.
-  takeBack: (who: string, since: number) => void;
+  takeBack: (who: string, since: number) => Promise<boolean>;
   // Says what was done, in a line that goes away by itself.
   notify: (text: string) => void;
 }
@@ -279,9 +280,9 @@ export function History({
               ) : (
                 <div className="flex flex-col gap-2">
                   <Button
-                    onClick={() => {
-                      actions.restore(shown.at);
-                      done(t("history.restoredToast"));
+                    onClick={async () => {
+                      if (await actions.restore(shown.at))
+                        done(t("history.restoredToast"));
                     }}
                   >
                     {t("restoreVersion")}
@@ -298,9 +299,11 @@ export function History({
                       <DropdownMenuContent align="start" className="w-auto">
                         {hasChildren && (
                           <DropdownMenuItem
-                            onSelect={() => {
-                              actions.restore(shown.at, { tree: true });
-                              done(t("history.restoredToast"));
+                            onSelect={async () => {
+                              if (
+                                await actions.restore(shown.at, { tree: true })
+                              )
+                                done(t("history.restoredToast"));
                             }}
                           >
                             {t("history.restoreTree")}
@@ -309,11 +312,13 @@ export function History({
                         {since.map((who) => (
                           <DropdownMenuItem
                             key={who}
-                            onSelect={() => {
-                              actions.takeBack(who, shown.at);
-                              done(
-                                t("history.revertedToast", { who: name(who) }),
-                              );
+                            onSelect={async () => {
+                              if (await actions.takeBack(who, shown.at))
+                                done(
+                                  t("history.revertedToast", {
+                                    who: name(who),
+                                  }),
+                                );
                             }}
                           >
                             {t("history.revertAuthor", { who: name(who) })}

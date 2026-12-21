@@ -3777,7 +3777,7 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -4338,11 +4338,17 @@ type LoginReturnPath struct {
 
 // Member defines model for Member.
 type Member struct {
+	// InvitedBy GRN of who issued the invitation the member joined by, who may since have left the organization. Omitted for a member who did not join by one, such as the one who made the organization.
+	InvitedBy *string `json:"invitedBy,omitempty"`
+
 	// Nickname Display name from the member's user row. Omitted when that row is gone, which the client renders as it chooses; the GRN is never a substitute.
 	Nickname *string   `json:"nickname,omitempty"`
 	Role     Role      `json:"role"`
 	Since    time.Time `json:"since"`
-	UserGrn  string    `json:"userGrn"`
+
+	// SuspendedAt When the member was suspended (`suspendOrgMember`). Omitted while they are not.
+	SuspendedAt *time.Time `json:"suspendedAt,omitempty"`
+	UserGrn     string     `json:"userGrn"`
 }
 
 // MemberRef A group or project member, addressed by GRN.
@@ -8700,6 +8706,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 	UpdateOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResumeOrgMember Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+	//
+	// Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/members/{member}/suspension (the `ResumeOrgMember` operationId).
+	ResumeOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SuspendOrgMember Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+	//
+	// A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/members/{member}/suspension (the `SuspendOrgMember` operationId).
+	SuspendOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListModelRoutes List the model routes the organization's clusters reported. Requires the `member` role.
 	//
@@ -14146,6 +14166,40 @@ func (c *Client) UpdateOrgMemberWithBody(ctx context.Context, org Org, memberGrn
 // Corresponds with PATCH /v1/orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 func (c *Client) UpdateOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateOrgMemberRequest(c.Server, org, memberGrn, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResumeOrgMember Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+//
+// Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+//
+// Corresponds with DELETE /v1/orgs/{org}/members/{member}/suspension (the `ResumeOrgMember` operationId).
+func (c *Client) ResumeOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResumeOrgMemberRequest(c.Server, org, memberGrn)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SuspendOrgMember Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+//
+// A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+//
+// Corresponds with PUT /v1/orgs/{org}/members/{member}/suspension (the `SuspendOrgMember` operationId).
+func (c *Client) SuspendOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSuspendOrgMemberRequest(c.Server, org, memberGrn)
 	if err != nil {
 		return nil, err
 	}
@@ -25434,6 +25488,88 @@ func NewUpdateOrgMemberRequestWithBody(server string, org Org, memberGrn MemberG
 	return req, nil
 }
 
+// NewResumeOrgMemberRequest constructs an http.Request for the ResumeOrgMember method
+func NewResumeOrgMemberRequest(server string, org Org, memberGrn MemberGrn) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "member", memberGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/members/" + pathParam1 + "/suspension"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSuspendOrgMemberRequest constructs an http.Request for the SuspendOrgMember method
+func NewSuspendOrgMemberRequest(server string, org Org, memberGrn MemberGrn) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "member", memberGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/members/" + pathParam1 + "/suspension"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListModelRoutesRequest constructs an http.Request for the ListModelRoutes method
 func NewListModelRoutesRequest(server string, org Org) (*http.Request, error) {
 	var err error
@@ -33112,6 +33248,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 	UpdateOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrgMemberResponse, error)
+
+	// ResumeOrgMemberWithResponse Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+	//
+	// Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/members/{member}/suspension (the `ResumeOrgMember` operationId).
+	ResumeOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*ResumeOrgMemberResponse, error)
+
+	// SuspendOrgMemberWithResponse Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+	//
+	// A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/members/{member}/suspension (the `SuspendOrgMember` operationId).
+	SuspendOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*SuspendOrgMemberResponse, error)
 
 	// ListModelRoutesWithResponse List the model routes the organization's clusters reported. Requires the `member` role.
 	//
@@ -46589,6 +46743,151 @@ func (r UpdateOrgMemberResponse) ContentType() string {
 	return ""
 }
 
+type ResumeOrgMemberResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Member
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ResumeOrgMemberResponse) GetJSON200() *Member {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ResumeOrgMemberResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ResumeOrgMemberResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ResumeOrgMemberResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ResumeOrgMemberResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ResumeOrgMemberResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResumeOrgMemberResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResumeOrgMemberResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResumeOrgMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SuspendOrgMemberResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Member
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SuspendOrgMemberResponse) GetJSON200() *Member {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SuspendOrgMemberResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SuspendOrgMemberResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SuspendOrgMemberResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SuspendOrgMemberResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SuspendOrgMemberResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r SuspendOrgMemberResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SuspendOrgMemberResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SuspendOrgMemberResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SuspendOrgMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListModelRoutesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -58047,6 +58346,36 @@ func (c *ClientWithResponses) UpdateOrgMemberWithResponse(ctx context.Context, o
 		return nil, err
 	}
 	return ParseUpdateOrgMemberResponse(rsp)
+}
+
+// ResumeOrgMemberWithResponse Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+//
+// Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/members/{member}/suspension (the `ResumeOrgMember` operationId).
+func (c *ClientWithResponses) ResumeOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*ResumeOrgMemberResponse, error) {
+	rsp, err := c.ResumeOrgMember(ctx, org, memberGrn, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResumeOrgMemberResponse(rsp)
+}
+
+// SuspendOrgMemberWithResponse Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+//
+// A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/members/{member}/suspension (the `SuspendOrgMember` operationId).
+func (c *ClientWithResponses) SuspendOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*SuspendOrgMemberResponse, error) {
+	rsp, err := c.SuspendOrgMember(ctx, org, memberGrn, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSuspendOrgMemberResponse(rsp)
 }
 
 // ListModelRoutesWithResponse List the model routes the organization's clusters reported. Requires the `member` role.
@@ -69987,6 +70316,121 @@ func ParseUpdateOrgMemberResponse(rsp *http.Response) (*UpdateOrgMemberResponse,
 	}
 
 	response := &UpdateOrgMemberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Member
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseResumeOrgMemberResponse parses an HTTP response from a ResumeOrgMemberWithResponse call
+func ParseResumeOrgMemberResponse(rsp *http.Response) (*ResumeOrgMemberResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResumeOrgMemberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Member
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSuspendOrgMemberResponse parses an HTTP response from a SuspendOrgMemberWithResponse call
+func ParseSuspendOrgMemberResponse(rsp *http.Response) (*SuspendOrgMemberResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SuspendOrgMemberResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

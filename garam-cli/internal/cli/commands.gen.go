@@ -148,7 +148,7 @@ var apiOperations = []apiOperation{
 		ID: "listOrgMembers", Method: "GET", Path: "/v1/orgs/{org}/members",
 		Words: []string{"members"}, Verb: "list", Short: "List members of an organization. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"userGrn", "nickname", "role", "since"},
+		Columns: []string{"userGrn", "nickname", "role", "since", "suspendedAt", "invitedBy"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListOrgMembersRequest(server, path[0])
 		},
@@ -161,7 +161,7 @@ var apiOperations = []apiOperation{
 			{Name: "role", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"userGrn", "nickname", "role", "since"},
+		Columns:  []string{"userGrn", "nickname", "role", "since", "suspendedAt", "invitedBy"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUpdateOrgMemberRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -172,6 +172,24 @@ var apiOperations = []apiOperation{
 		Args: []string{"member"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRemoveOrgMemberRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "suspendOrgMember", Method: "PUT", Path: "/v1/orgs/{org}/members/{member}/suspension",
+		Words: []string{"members", "suspension"}, Verb: "suspend", Short: "Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.",
+		Args: []string{"member"}, FromOrg: true,
+		Columns: []string{"userGrn", "nickname", "role", "since", "suspendedAt", "invitedBy"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSuspendOrgMemberRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "resumeOrgMember", Method: "DELETE", Path: "/v1/orgs/{org}/members/{member}/suspension",
+		Words: []string{"members", "suspension"}, Verb: "resume", Short: "Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.",
+		Args: []string{"member"}, FromOrg: true,
+		Columns: []string{"userGrn", "nickname", "role", "since", "suspendedAt", "invitedBy"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewResumeOrgMemberRequest(server, path[0], path[1])
 		},
 	},
 	{
@@ -1597,7 +1615,7 @@ var apiOperations = []apiOperation{
 		ID: "acceptInvitation", Method: "POST", Path: "/v1/invitations/{token}/accept",
 		Words: []string{"invitations"}, Verb: "accept", Short: "Accept an invitation.",
 		Args: []string{"token"}, FromOrg: false,
-		Columns: []string{"userGrn", "nickname", "role", "since"},
+		Columns: []string{"userGrn", "nickname", "role", "since", "suspendedAt", "invitedBy"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewAcceptInvitationRequest(server, path[0])
 		},

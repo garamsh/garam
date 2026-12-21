@@ -515,6 +515,27 @@ func (e ConnectionStatus) Valid() bool {
 	}
 }
 
+// Defines values for CoworkAgendaRole.
+const (
+	CoworkAgendaAccountable CoworkAgendaRole = "accountable"
+	CoworkAgendaAssignee    CoworkAgendaRole = "assignee"
+	CoworkAgendaAttendee    CoworkAgendaRole = "attendee"
+)
+
+// Valid indicates whether the value is a known member of the CoworkAgendaRole enum.
+func (e CoworkAgendaRole) Valid() bool {
+	switch e {
+	case CoworkAgendaAccountable:
+		return true
+	case CoworkAgendaAssignee:
+		return true
+	case CoworkAgendaAttendee:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CoworkBotReadCheckAnswerDecision.
 const (
 	CoworkBotReadCheckAnswerDecisionAllow CoworkBotReadCheckAnswerDecision = "allow"
@@ -575,6 +596,60 @@ func (e CoworkFieldKind) Valid() bool {
 	case CoworkFieldSelect:
 		return true
 	case CoworkFieldText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkFilterOperator.
+const (
+	CoworkFilterAfter          CoworkFilterOperator = "after"
+	CoworkFilterBefore         CoworkFilterOperator = "before"
+	CoworkFilterContains       CoworkFilterOperator = "contains"
+	CoworkFilterDoesNotContain CoworkFilterOperator = "does_not_contain"
+	CoworkFilterGreaterOrEqual CoworkFilterOperator = "greater_or_equal"
+	CoworkFilterGreaterThan    CoworkFilterOperator = "greater_than"
+	CoworkFilterIs             CoworkFilterOperator = "is"
+	CoworkFilterIsEmpty        CoworkFilterOperator = "is_empty"
+	CoworkFilterIsNot          CoworkFilterOperator = "is_not"
+	CoworkFilterIsNotEmpty     CoworkFilterOperator = "is_not_empty"
+	CoworkFilterLessOrEqual    CoworkFilterOperator = "less_or_equal"
+	CoworkFilterLessThan       CoworkFilterOperator = "less_than"
+	CoworkFilterOnOrAfter      CoworkFilterOperator = "on_or_after"
+	CoworkFilterOnOrBefore     CoworkFilterOperator = "on_or_before"
+)
+
+// Valid indicates whether the value is a known member of the CoworkFilterOperator enum.
+func (e CoworkFilterOperator) Valid() bool {
+	switch e {
+	case CoworkFilterAfter:
+		return true
+	case CoworkFilterBefore:
+		return true
+	case CoworkFilterContains:
+		return true
+	case CoworkFilterDoesNotContain:
+		return true
+	case CoworkFilterGreaterOrEqual:
+		return true
+	case CoworkFilterGreaterThan:
+		return true
+	case CoworkFilterIs:
+		return true
+	case CoworkFilterIsEmpty:
+		return true
+	case CoworkFilterIsNot:
+		return true
+	case CoworkFilterIsNotEmpty:
+		return true
+	case CoworkFilterLessOrEqual:
+		return true
+	case CoworkFilterLessThan:
+		return true
+	case CoworkFilterOnOrAfter:
+		return true
+	case CoworkFilterOnOrBefore:
 		return true
 	default:
 		return false
@@ -665,6 +740,162 @@ func (e CoworkNodeVersionKind) Valid() bool {
 	}
 }
 
+// Defines values for CoworkOptionColor.
+const (
+	CoworkOptionBlue   CoworkOptionColor = "blue"
+	CoworkOptionBrown  CoworkOptionColor = "brown"
+	CoworkOptionGray   CoworkOptionColor = "gray"
+	CoworkOptionGreen  CoworkOptionColor = "green"
+	CoworkOptionOrange CoworkOptionColor = "orange"
+	CoworkOptionPink   CoworkOptionColor = "pink"
+	CoworkOptionPurple CoworkOptionColor = "purple"
+	CoworkOptionRed    CoworkOptionColor = "red"
+	CoworkOptionYellow CoworkOptionColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the CoworkOptionColor enum.
+func (e CoworkOptionColor) Valid() bool {
+	switch e {
+	case CoworkOptionBlue:
+		return true
+	case CoworkOptionBrown:
+		return true
+	case CoworkOptionGray:
+		return true
+	case CoworkOptionGreen:
+		return true
+	case CoworkOptionOrange:
+		return true
+	case CoworkOptionPink:
+		return true
+	case CoworkOptionPurple:
+		return true
+	case CoworkOptionRed:
+		return true
+	case CoworkOptionYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkPageReserved.
+const (
+	CoworkPageReservedMemory CoworkPageReserved = "memory"
+)
+
+// Valid indicates whether the value is a known member of the CoworkPageReserved enum.
+func (e CoworkPageReserved) Valid() bool {
+	switch e {
+	case CoworkPageReservedMemory:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkPageKind.
+const (
+	CoworkPageKindCanvas   CoworkPageKind = "canvas"
+	CoworkPageKindChatRoom CoworkPageKind = "chat_room"
+	CoworkPageKindFile     CoworkPageKind = "file"
+	CoworkPageKindPage     CoworkPageKind = "page"
+)
+
+// Valid indicates whether the value is a known member of the CoworkPageKind enum.
+func (e CoworkPageKind) Valid() bool {
+	switch e {
+	case CoworkPageKindCanvas:
+		return true
+	case CoworkPageKindChatRoom:
+		return true
+	case CoworkPageKindFile:
+		return true
+	case CoworkPageKindPage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkPageVersionKind.
+const (
+	CoworkPageVersionCreate     CoworkPageVersionKind = "create"
+	CoworkPageVersionEdit       CoworkPageVersionKind = "edit"
+	CoworkPageVersionFile       CoworkPageVersionKind = "file"
+	CoworkPageVersionMove       CoworkPageVersionKind = "move"
+	CoworkPageVersionProperties CoworkPageVersionKind = "properties"
+	CoworkPageVersionRestore    CoworkPageVersionKind = "restore"
+	CoworkPageVersionRun        CoworkPageVersionKind = "run"
+	CoworkPageVersionSheet      CoworkPageVersionKind = "sheet"
+	CoworkPageVersionTrash      CoworkPageVersionKind = "trash"
+)
+
+// Valid indicates whether the value is a known member of the CoworkPageVersionKind enum.
+func (e CoworkPageVersionKind) Valid() bool {
+	switch e {
+	case CoworkPageVersionCreate:
+		return true
+	case CoworkPageVersionEdit:
+		return true
+	case CoworkPageVersionFile:
+		return true
+	case CoworkPageVersionMove:
+		return true
+	case CoworkPageVersionProperties:
+		return true
+	case CoworkPageVersionRestore:
+		return true
+	case CoworkPageVersionRun:
+		return true
+	case CoworkPageVersionSheet:
+		return true
+	case CoworkPageVersionTrash:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkPropertyKind.
+const (
+	CoworkPropertyCheckbox CoworkPropertyKind = "checkbox"
+	CoworkPropertyDate     CoworkPropertyKind = "date"
+	CoworkPropertyNumber   CoworkPropertyKind = "number"
+	CoworkPropertyPeople   CoworkPropertyKind = "people"
+	CoworkPropertyPerson   CoworkPropertyKind = "person"
+	CoworkPropertyRelation CoworkPropertyKind = "relation"
+	CoworkPropertySelect   CoworkPropertyKind = "select"
+	CoworkPropertyStatus   CoworkPropertyKind = "status"
+	CoworkPropertyText     CoworkPropertyKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the CoworkPropertyKind enum.
+func (e CoworkPropertyKind) Valid() bool {
+	switch e {
+	case CoworkPropertyCheckbox:
+		return true
+	case CoworkPropertyDate:
+		return true
+	case CoworkPropertyNumber:
+		return true
+	case CoworkPropertyPeople:
+		return true
+	case CoworkPropertyPerson:
+		return true
+	case CoworkPropertyRelation:
+		return true
+	case CoworkPropertySelect:
+		return true
+	case CoworkPropertyStatus:
+		return true
+	case CoworkPropertyText:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CoworkRunOutcome.
 const (
 	CoworkRunDone   CoworkRunOutcome = "done"
@@ -719,6 +950,48 @@ func (e CoworkSharedPageKind) Valid() bool {
 	}
 }
 
+// Defines values for CoworkSortDirection.
+const (
+	CoworkSortAscending  CoworkSortDirection = "ascending"
+	CoworkSortDescending CoworkSortDirection = "descending"
+)
+
+// Valid indicates whether the value is a known member of the CoworkSortDirection enum.
+func (e CoworkSortDirection) Valid() bool {
+	switch e {
+	case CoworkSortAscending:
+		return true
+	case CoworkSortDescending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkStatus.
+const (
+	CoworkStatusDoing   CoworkStatus = "doing"
+	CoworkStatusDone    CoworkStatus = "done"
+	CoworkStatusPlanned CoworkStatus = "planned"
+	CoworkStatusWaiting CoworkStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the CoworkStatus enum.
+func (e CoworkStatus) Valid() bool {
+	switch e {
+	case CoworkStatusDoing:
+		return true
+	case CoworkStatusDone:
+		return true
+	case CoworkStatusPlanned:
+		return true
+	case CoworkStatusWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CoworkTodoStatus.
 const (
 	CoworkTodoDoing   CoworkTodoStatus = "doing"
@@ -761,6 +1034,27 @@ func (e CoworkView) Valid() bool {
 	case CoworkViewList:
 		return true
 	case CoworkViewTable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkViewLayout.
+const (
+	CoworkLayoutBoard    CoworkViewLayout = "board"
+	CoworkLayoutCalendar CoworkViewLayout = "calendar"
+	CoworkLayoutTable    CoworkViewLayout = "table"
+)
+
+// Valid indicates whether the value is a known member of the CoworkViewLayout enum.
+func (e CoworkViewLayout) Valid() bool {
+	switch e {
+	case CoworkLayoutBoard:
+		return true
+	case CoworkLayoutCalendar:
+		return true
+	case CoworkLayoutTable:
 		return true
 	default:
 		return false
@@ -2993,6 +3287,8 @@ type Conversation struct {
 }
 
 // CoworkActionItem defines model for CoworkActionItem.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkActionItem struct {
 	Body *string `json:"body,omitempty"`
 
@@ -3003,8 +3299,29 @@ type CoworkActionItem struct {
 	Parent *string `json:"parent,omitempty"`
 
 	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Properties *CoworkProperties `json:"properties,omitempty"`
 }
+
+// CoworkAgenda defines model for CoworkAgenda.
+type CoworkAgenda struct {
+	Entries []CoworkAgendaEntry `json:"entries"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// CoworkAgendaEntry defines model for CoworkAgendaEntry.
+type CoworkAgendaEntry struct {
+	// Page A page of an organization's Cowork (ADR-0356, ADR-0363).
+	Page CoworkPage `json:"page"`
+
+	// Roles The ways the page names the caller.
+	Roles []CoworkAgendaRole `json:"roles"`
+}
+
+// CoworkAgendaRole defines model for CoworkAgendaRole.
+type CoworkAgendaRole string
 
 // CoworkBotReadCheckAnswer defines model for CoworkBotReadCheckAnswer.
 type CoworkBotReadCheckAnswer struct {
@@ -3040,6 +3357,14 @@ type CoworkCommentDraft struct {
 // CoworkCommentList defines model for CoworkCommentList.
 type CoworkCommentList struct {
 	Comments []CoworkComment `json:"comments"`
+}
+
+// CoworkCondition One test of a filter. `value` is of the property's kind, one person for people, and `me` stands for whoever queries where a person is named.
+type CoworkCondition struct {
+	// Operator How a condition compares. A text takes `is`, `is_not`, `contains` and `does_not_contain`, ignoring case; a number `is`, `is_not` and the four comparisons; a checkbox `is`; a date `is`, `before`, `after`, `on_or_before` and `on_or_after`, by the time it covers in the query's time zone; a person, a status and a select `is` and `is_not`; people `contains` and `does_not_contain`. Every kind but a checkbox takes `is_empty` and `is_not_empty`, which carry no value (ADR-0363).
+	Operator CoworkFilterOperator `json:"operator"`
+	Property string               `json:"property"`
+	Value    any                  `json:"value,omitempty"`
 }
 
 // CoworkCopy defines model for CoworkCopy.
@@ -3082,21 +3407,34 @@ type CoworkCopyWrite struct {
 	Version int `json:"version"`
 }
 
+// CoworkDateValue A date: a day as `YYYY-MM-DD` or a time in RFC 3339, and an end of the same form not before it.
+type CoworkDateValue struct {
+	End   *string `json:"end,omitempty"`
+	Start string  `json:"start"`
+}
+
 // CoworkDrawer What a drawer says of its children.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkDrawer struct {
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	DefaultType *CoworkNodeType `json:"defaultType,omitempty"`
 	Fields      *[]CoworkField  `json:"fields,omitempty"`
 
 	// Template The body a new child of the default type starts with.
-	Template *string     `json:"template,omitempty"`
-	View     *CoworkView `json:"view,omitempty"`
+	Template *string `json:"template,omitempty"`
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	View *CoworkView `json:"view,omitempty"`
 }
 
 // CoworkExportFormat defines model for CoworkExportFormat.
 type CoworkExportFormat string
 
 // CoworkField defines model for CoworkField.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkField struct {
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Kind CoworkFieldKind `json:"kind"`
 	Name string          `json:"name"`
 
@@ -3105,6 +3443,8 @@ type CoworkField struct {
 }
 
 // CoworkFieldKind defines model for CoworkFieldKind.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkFieldKind string
 
 // CoworkFile defines model for CoworkFile.
@@ -3112,6 +3452,9 @@ type CoworkFile struct {
 	Bytes     int    `json:"bytes"`
 	MediaType string `json:"mediaType"`
 }
+
+// CoworkFilterOperator How a condition compares. A text takes `is`, `is_not`, `contains` and `does_not_contain`, ignoring case; a number `is`, `is_not` and the four comparisons; a checkbox `is`; a date `is`, `before`, `after`, `on_or_before` and `on_or_after`, by the time it covers in the query's time zone; a person, a status and a select `is` and `is_not`; people `contains` and `does_not_contain`. Every kind but a checkbox takes `is_empty` and `is_not_empty`, which carry no value (ADR-0363).
+type CoworkFilterOperator string
 
 // CoworkLiveEvent defines model for CoworkLiveEvent.
 type CoworkLiveEvent struct {
@@ -3123,7 +3466,10 @@ type CoworkLiveEvent struct {
 }
 
 // CoworkLivePush defines model for CoworkLivePush.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkLivePush struct {
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Node CoworkNode `json:"node"`
 
 	// Revision The revision the update was kept at.
@@ -3174,6 +3520,8 @@ type CoworkMeeting struct {
 }
 
 // CoworkMeetingDraft defines model for CoworkMeetingDraft.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkMeetingDraft struct {
 	// Body The notes it starts with, the drawer's template where absent.
 	Body *string `json:"body,omitempty"`
@@ -3188,10 +3536,13 @@ type CoworkMeetingDraft struct {
 	Parent *string `json:"parent,omitempty"`
 
 	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Properties *CoworkProperties `json:"properties,omitempty"`
 }
 
 // CoworkNode defines model for CoworkNode.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkNode struct {
 	// Author The GRN of whoever made it.
 	Author string `json:"author"`
@@ -3202,6 +3553,7 @@ type CoworkNode struct {
 	CreatedAt time.Time `json:"createdAt"`
 
 	// Drawer What a drawer says of its children.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Drawer *CoworkDrawer `json:"drawer,omitempty"`
 
 	// Editor The GRN of whoever last changed it.
@@ -3217,43 +3569,53 @@ type CoworkNode struct {
 	Path string `json:"path"`
 
 	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Properties CoworkProperties `json:"properties"`
 
 	// Reserved Set on the two drawers garam keeps.
 	Reserved *CoworkNodeReserved `json:"reserved,omitempty"`
 
 	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Schedule *CoworkSchedule `json:"schedule,omitempty"`
 
 	// Size The bytes it keeps, its file included, its versions not.
 	Size int64 `json:"size"`
 
 	// Todo What a to-do node says of itself, beside its drawer's properties (ADR-0294).
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Todo *CoworkTodo `json:"todo,omitempty"`
 
 	// TrashedFrom Set on a node moved to the trash, the path of the drawer it was in, empty for the top.
-	TrashedFrom *string        `json:"trashedFrom,omitempty"`
-	Type        CoworkNodeType `json:"type"`
-	Version     int            `json:"version"`
+	TrashedFrom *string `json:"trashedFrom,omitempty"`
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	Type    CoworkNodeType `json:"type"`
+	Version int            `json:"version"`
 }
 
 // CoworkNodeReserved Set on the two drawers garam keeps.
 type CoworkNodeReserved string
 
 // CoworkNodeChange defines model for CoworkNodeChange.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkNodeChange struct {
 	Body *string `json:"body,omitempty"`
 
 	// Drawer What a drawer says of its children.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Drawer *CoworkDrawer `json:"drawer,omitempty"`
 
 	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Properties *CoworkProperties `json:"properties,omitempty"`
 
 	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Schedule *CoworkSchedule `json:"schedule,omitempty"`
 
 	// Todo A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member or a bot: where absent, the assignee, else the writer (ADR-0336).
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Todo *CoworkTodoDraft `json:"todo,omitempty"`
 
 	// Version The version the body was written over.
@@ -3261,10 +3623,13 @@ type CoworkNodeChange struct {
 }
 
 // CoworkNodeDraft defines model for CoworkNodeDraft.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkNodeDraft struct {
 	Body *string `json:"body,omitempty"`
 
 	// Drawer What a drawer says of its children.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Drawer *CoworkDrawer `json:"drawer,omitempty"`
 	Name   string        `json:"name"`
 
@@ -3272,17 +3637,23 @@ type CoworkNodeDraft struct {
 	Parent *string `json:"parent,omitempty"`
 
 	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Properties *CoworkProperties `json:"properties,omitempty"`
 
 	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Schedule *CoworkSchedule `json:"schedule,omitempty"`
 
 	// Todo A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member or a bot: where absent, the assignee, else the writer (ADR-0336).
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Todo *CoworkTodoDraft `json:"todo,omitempty"`
-	Type *CoworkNodeType  `json:"type,omitempty"`
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	Type *CoworkNodeType `json:"type,omitempty"`
 }
 
 // CoworkNodeList defines model for CoworkNodeList.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkNodeList struct {
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string      `json:"nextPageToken,omitempty"`
@@ -3290,6 +3661,8 @@ type CoworkNodeList struct {
 }
 
 // CoworkNodeMove defines model for CoworkNodeMove.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkNodeMove struct {
 	// Name The name it takes there, its own where absent.
 	Name *string `json:"name,omitempty"`
@@ -3299,9 +3672,13 @@ type CoworkNodeMove struct {
 }
 
 // CoworkNodeType defines model for CoworkNodeType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkNodeType string
 
 // CoworkNodeVersion defines model for CoworkNodeVersion.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkNodeVersion struct {
 	At time.Time `json:"at"`
 
@@ -3309,18 +3686,22 @@ type CoworkNodeVersion struct {
 	Body *string `json:"body,omitempty"`
 
 	// Drawer What a drawer says of its children.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Drawer *CoworkDrawer         `json:"drawer,omitempty"`
 	Editor string                `json:"editor"`
 	Kind   CoworkNodeVersionKind `json:"kind"`
 	Path   string                `json:"path"`
 
 	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Properties CoworkProperties `json:"properties"`
 
 	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Schedule *CoworkSchedule `json:"schedule,omitempty"`
 
 	// Todo What a to-do node says of itself, beside its drawer's properties (ADR-0294).
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Todo    *CoworkTodo `json:"todo,omitempty"`
 	Version int         `json:"version"`
 }
@@ -3329,12 +3710,235 @@ type CoworkNodeVersion struct {
 type CoworkNodeVersionKind string
 
 // CoworkNodeVersionList defines model for CoworkNodeVersionList.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkNodeVersionList struct {
 	Versions []CoworkNodeVersion `json:"versions"`
 }
 
+// CoworkOption One value a select property takes.
+type CoworkOption struct {
+	Color CoworkOptionColor `json:"color"`
+
+	// Id Never changes, so a rename rewrites no value.
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// CoworkOptionColor defines model for CoworkOptionColor.
+type CoworkOptionColor string
+
+// CoworkPage A page of an organization's Cowork (ADR-0356, ADR-0363).
+type CoworkPage struct {
+	// Author The GRN of whoever made it.
+	Author string `json:"author"`
+
+	// Body Its markdown body, or a canvas; absent in a list.
+	Body      *string   `json:"body,omitempty"`
+	ChangedAt time.Time `json:"changedAt"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Editor The GRN of whoever last changed it.
+	Editor string      `json:"editor"`
+	File   *CoworkFile `json:"file,omitempty"`
+	Id     string      `json:"id"`
+
+	// Kind What a page's body is. Any kind holds children, values and a sheet (ADR-0356).
+	Kind CoworkPageKind `json:"kind"`
+
+	// Parent The ID of the page it is under; absent at the top.
+	Parent *string `json:"parent,omitempty"`
+
+	// Position Orders it among its siblings, compared as text.
+	Position string `json:"position"`
+
+	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363).
+	Properties CoworkPropertyValues `json:"properties"`
+
+	// Reserved Set on the top page garam keeps for the bots' memory.
+	Reserved *CoworkPageReserved `json:"reserved,omitempty"`
+
+	// Runs The runs of the bots it was assigned to, the oldest first; absent where none ran.
+	Runs *[]CoworkRun `json:"runs,omitempty"`
+
+	// Sheet What a page says of its children (ADR-0356 decision 2).
+	Sheet CoworkSheet `json:"sheet"`
+
+	// Size The bytes it keeps, its file included, its versions not.
+	Size int64 `json:"size"`
+
+	// Title May be empty, and need not be unique among its siblings.
+	Title string `json:"title"`
+
+	// TrashedAt Set on a page in the trash.
+	TrashedAt *time.Time `json:"trashedAt,omitempty"`
+	Version   int        `json:"version"`
+}
+
+// CoworkPageReserved Set on the top page garam keeps for the bots' memory.
+type CoworkPageReserved string
+
+// CoworkPageActionItem defines model for CoworkPageActionItem.
+type CoworkPageActionItem struct {
+	Body *string `json:"body,omitempty"`
+
+	// Parent The ID of the page it goes under, the meeting page where absent.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363).
+	Properties *CoworkPropertyValues `json:"properties,omitempty"`
+	Title      *string               `json:"title,omitempty"`
+}
+
+// CoworkPageChange defines model for CoworkPageChange.
+type CoworkPageChange struct {
+	Body  *string `json:"body,omitempty"`
+	Title *string `json:"title,omitempty"`
+
+	// Version The version the change was written over.
+	Version int `json:"version"`
+}
+
+// CoworkPageDraft A new page; every field may be left out.
+type CoworkPageDraft struct {
+	// After The ID of the sibling it follows, first where absent.
+	After *string `json:"after,omitempty"`
+	Body  *string `json:"body,omitempty"`
+
+	// Kind What a page's body is. Any kind holds children, values and a sheet (ADR-0356).
+	Kind *CoworkPageKind `json:"kind,omitempty"`
+
+	// Parent The ID of the page it goes under, the top where absent.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363).
+	Properties *CoworkPropertyValues `json:"properties,omitempty"`
+	Title      *string               `json:"title,omitempty"`
+}
+
+// CoworkPageKind What a page's body is. Any kind holds children, values and a sheet (ADR-0356).
+type CoworkPageKind string
+
+// CoworkPageList defines model for CoworkPageList.
+type CoworkPageList struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string      `json:"nextPageToken,omitempty"`
+	Pages         []CoworkPage `json:"pages"`
+}
+
+// CoworkPageLivePush defines model for CoworkPageLivePush.
+type CoworkPageLivePush struct {
+	// Page A page of an organization's Cowork (ADR-0356, ADR-0363).
+	Page CoworkPage `json:"page"`
+
+	// Revision The revision the update was kept at.
+	Revision int64 `json:"revision"`
+}
+
+// CoworkPageMeetingDraft defines model for CoworkPageMeetingDraft.
+type CoworkPageMeetingDraft struct {
+	// Body The notes it starts with, its parent's template where absent.
+	Body *string `json:"body,omitempty"`
+
+	// NoteTaker A member or bot of the organization asked to take the notes.
+	NoteTaker *string `json:"noteTaker,omitempty"`
+
+	// Parent The ID of the page the meeting page goes under, the room page where absent.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363).
+	Properties *CoworkPropertyValues `json:"properties,omitempty"`
+
+	// Title The meeting page's title.
+	Title *string `json:"title,omitempty"`
+}
+
+// CoworkPageMove defines model for CoworkPageMove.
+type CoworkPageMove struct {
+	// After The ID of the sibling it follows, first where absent.
+	After *string `json:"after,omitempty"`
+
+	// Parent The ID of the page it goes under, the top where absent.
+	Parent *string `json:"parent,omitempty"`
+}
+
+// CoworkPageVersion defines model for CoworkPageVersion.
+type CoworkPageVersion struct {
+	At time.Time `json:"at"`
+
+	// Body Absent in a list.
+	Body   *string               `json:"body,omitempty"`
+	Editor string                `json:"editor"`
+	Kind   CoworkPageVersionKind `json:"kind"`
+
+	// Parent The ID of the page it stood under; absent at the top.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363).
+	Properties CoworkPropertyValues `json:"properties"`
+
+	// Sheet What a page says of its children (ADR-0356 decision 2).
+	Sheet   *CoworkSheet `json:"sheet,omitempty"`
+	Title   string       `json:"title"`
+	Version int          `json:"version"`
+}
+
+// CoworkPageVersionKind defines model for CoworkPageVersion.Kind.
+type CoworkPageVersionKind string
+
+// CoworkPageVersionList defines model for CoworkPageVersionList.
+type CoworkPageVersionList struct {
+	Versions []CoworkPageVersion `json:"versions"`
+}
+
+// CoworkPageView One way a page shows its children. A board groups by a status or select property and a calendar places by a date property; a table does neither (ADR-0356 decision 4).
+type CoworkPageView struct {
+	DateBy *string `json:"dateBy,omitempty"`
+
+	// Filter Conditions every child shown passes.
+	Filter  []CoworkCondition `json:"filter"`
+	GroupBy *string           `json:"groupBy,omitempty"`
+
+	// Hidden The properties the view does not show.
+	Hidden *[]string        `json:"hidden,omitempty"`
+	Id     string           `json:"id"`
+	Layout CoworkViewLayout `json:"layout"`
+	Name   string           `json:"name"`
+	Sort   []CoworkSortKey  `json:"sort"`
+}
+
 // CoworkProperties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkProperties map[string]any
+
+// CoworkPropertyDefinition One property a page's children have beside the built-in ones. The built-in ones are `title`, `status` (status), `assignee` and `accountable` (person), `due` (date, a day), `when` (date), `attendees` (people) and `room` (relation), and no sheet defines them (ADR-0356).
+type CoworkPropertyDefinition struct {
+	// Day Makes a date a day or a range of days, never a time; only a date has it.
+	Day *bool `json:"day,omitempty"`
+
+	// Id Never changes, and names no built-in property. A definition a sheet change sends without one is given one.
+	Id *string `json:"id,omitempty"`
+
+	// Kind What a property holds. The list grows by ADR; `relation` is the built-in `room` alone and no sheet defines one (ADR-0356, ADR-0363).
+	Kind CoworkPropertyKind `json:"kind"`
+	Name string             `json:"name"`
+
+	// Options A select's values, in the order it sorts and groups them; only a select has them.
+	Options *[]CoworkOption `json:"options,omitempty"`
+}
+
+// CoworkPropertyKind What a property holds. The list grows by ADR; `relation` is the built-in `room` alone and no sheet defines one (ADR-0356, ADR-0363).
+type CoworkPropertyKind string
+
+// CoworkPropertyPatch defines model for CoworkPropertyPatch.
+type CoworkPropertyPatch struct {
+	// Properties The values to set by property ID, each as `CoworkPropertyValues` has it, and null for one to clear.
+	Properties map[string]any `json:"properties"`
+}
+
+// CoworkPropertyValues A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363).
+type CoworkPropertyValues map[string]any
 
 // CoworkPublication defines model for CoworkPublication.
 type CoworkPublication struct {
@@ -3420,10 +4024,28 @@ type CoworkRoomMessageList struct {
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
+// CoworkRun A registered bot's run on a page assigned to it.
+type CoworkRun struct {
+	At time.Time `json:"at"`
+
+	// Bot The GRN of the bot that ran.
+	Bot     string           `json:"bot"`
+	Note    *string          `json:"note,omitempty"`
+	Outcome CoworkRunOutcome `json:"outcome"`
+}
+
 // CoworkRunOutcome defines model for CoworkRunOutcome.
 type CoworkRunOutcome string
 
+// CoworkRunReport defines model for CoworkRunReport.
+type CoworkRunReport struct {
+	Note    *string          `json:"note,omitempty"`
+	Outcome CoworkRunOutcome `json:"outcome"`
+}
+
 // CoworkSchedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkSchedule struct {
 	// Attendees The members and bots it is for, each by GRN and once.
 	Attendees []string `json:"attendees"`
@@ -3523,7 +4145,39 @@ type CoworkSharing struct {
 	Shares     []CoworkShare     `json:"shares"`
 }
 
+// CoworkSheet What a page says of its children (ADR-0356 decision 2).
+type CoworkSheet struct {
+	Properties []CoworkPropertyDefinition `json:"properties"`
+
+	// Template The body a new child starts with.
+	Template *string          `json:"template,omitempty"`
+	Views    []CoworkPageView `json:"views"`
+}
+
+// CoworkSheetChange defines model for CoworkSheetChange.
+type CoworkSheetChange struct {
+	// Sheet What a page says of its children (ADR-0356 decision 2).
+	Sheet CoworkSheet `json:"sheet"`
+
+	// Version The version the sheet was written over.
+	Version int `json:"version"`
+}
+
+// CoworkSortDirection defines model for CoworkSortDirection.
+type CoworkSortDirection string
+
+// CoworkSortKey One property a sort orders by: a status and a select in their order, the rest by value. A page without a value comes last either way; people and a relation do not order.
+type CoworkSortKey struct {
+	Direction CoworkSortDirection `json:"direction"`
+	Property  string              `json:"property"`
+}
+
+// CoworkStatus The value of a status property, in the order it sorts and groups.
+type CoworkStatus string
+
 // CoworkTodo What a to-do node says of itself, beside its drawer's properties (ADR-0294).
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkTodo struct {
 	// Accountable The GRN of the member or bot who answers for it.
 	Accountable string `json:"accountable"`
@@ -3535,11 +4189,14 @@ type CoworkTodo struct {
 	Due *string `json:"due,omitempty"`
 
 	// Runs The assignee bots' runs, the oldest first.
-	Runs   []CoworkTodoRun  `json:"runs"`
+	Runs []CoworkTodoRun `json:"runs"`
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Status CoworkTodoStatus `json:"status"`
 }
 
 // CoworkTodoDraft A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member or a bot: where absent, the assignee, else the writer (ADR-0336).
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkTodoDraft struct {
 	// Accountable The GRN of the member or bot who answers for it.
 	Accountable *string `json:"accountable,omitempty"`
@@ -3548,11 +4205,14 @@ type CoworkTodoDraft struct {
 	Assignee *string `json:"assignee,omitempty"`
 
 	// Due The day it is due, `YYYY-MM-DD`.
-	Due    *string           `json:"due,omitempty"`
+	Due *string `json:"due,omitempty"`
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Status *CoworkTodoStatus `json:"status,omitempty"`
 }
 
 // CoworkTodoRun defines model for CoworkTodoRun.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkTodoRun struct {
 	At time.Time `json:"at"`
 
@@ -3563,12 +4223,16 @@ type CoworkTodoRun struct {
 }
 
 // CoworkTodoRunReport defines model for CoworkTodoRunReport.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkTodoRunReport struct {
 	Note    *string          `json:"note,omitempty"`
 	Outcome CoworkRunOutcome `json:"outcome"`
 }
 
 // CoworkTodoStatus defines model for CoworkTodoStatus.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkTodoStatus string
 
 // CoworkUsage defines model for CoworkUsage.
@@ -3578,7 +4242,54 @@ type CoworkUsage struct {
 }
 
 // CoworkView defines model for CoworkView.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkView string
+
+// CoworkViewAnswer defines model for CoworkViewAnswer.
+type CoworkViewAnswer struct {
+	// Groups A board's columns in order, each present even where empty; absent for another layout.
+	Groups *[]CoworkViewGroup `json:"groups,omitempty"`
+
+	// NextPageToken Reads the next rows; absent after the last.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// Pages The rows, without their bodies.
+	Pages []CoworkPage `json:"pages"`
+}
+
+// CoworkViewGroup One column of a board.
+type CoworkViewGroup struct {
+	// Count How many rows the column holds in all.
+	Count int `json:"count"`
+
+	// Key The status or option ID of the column; absent for the pages holding none.
+	Key *string `json:"key,omitempty"`
+}
+
+// CoworkViewLayout defines model for CoworkViewLayout.
+type CoworkViewLayout string
+
+// CoworkViewQuery defines model for CoworkViewQuery.
+type CoworkViewQuery struct {
+	// Filter Used in place of the view's filter where present, without changing the view.
+	Filter *[]CoworkCondition `json:"filter,omitempty"`
+
+	// From Where a calendar's span starts; a calendar requires it.
+	From *time.Time `json:"from,omitempty"`
+
+	// PageToken The previous answer's `nextPageToken`.
+	PageToken *string `json:"pageToken,omitempty"`
+
+	// Sort Used in place of the view's sort where present, without changing the view.
+	Sort *[]CoworkSortKey `json:"sort,omitempty"`
+
+	// TimeZone The IANA time zone a day is read in, such as `Asia/Seoul`.
+	TimeZone string `json:"timeZone"`
+
+	// To Where a calendar's span ends, at most 92 days after `from`.
+	To *time.Time `json:"to,omitempty"`
+}
 
 // CreatedInstance defines model for CreatedInstance.
 type CreatedInstance struct {
@@ -5855,8 +6566,14 @@ type CoworkMeetingID = string
 // CoworkNodeID defines model for coworkNode.
 type CoworkNodeID = string
 
+// CoworkPageID defines model for coworkPage.
+type CoworkPageID = string
+
 // CoworkShareID defines model for coworkShare.
 type CoworkShareID = string
+
+// CoworkViewID defines model for coworkView.
+type CoworkViewID = string
 
 // DeclarationID defines model for declaration.
 type DeclarationID = string
@@ -6099,6 +6816,36 @@ type ReadChatParams struct {
 	UpTo ChatUpTo `form:"upTo" json:"upTo"`
 }
 
+// ListMyAssignedCoworkPagesParams defines parameters for ListMyAssignedCoworkPages.
+type ListMyAssignedCoworkPagesParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListMyScheduledCoworkPagesParams defines parameters for ListMyScheduledCoworkPages.
+type ListMyScheduledCoworkPagesParams struct {
+	From time.Time `form:"from" json:"from"`
+
+	// To Not before `from`.
+	To time.Time `form:"to" json:"to"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListCoworkMemoryPagesParams defines parameters for ListCoworkMemoryPages.
+type ListCoworkMemoryPagesParams struct {
+	// Parent The ID of a page in the bot's memory.
+	Parent *string `form:"parent,omitempty" json:"parent,omitempty"`
+	Q      *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
 // ListCoworkMemoryParams defines parameters for ListCoworkMemory.
 type ListCoworkMemoryParams struct {
 	// Parent The path of a drawer in the bot's memory, names joined by `/`.
@@ -6126,6 +6873,29 @@ type ExportCoworkNodeParams struct {
 
 // ListCoworkRoomMessagesParams defines parameters for ListCoworkRoomMessages.
 type ListCoworkRoomMessagesParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// SearchCoworkPagesParams defines parameters for SearchCoworkPages.
+type SearchCoworkPagesParams struct {
+	Q string `form:"q" json:"q"`
+
+	// Under The ID of the page whose descendants are searched.
+	Under *string `form:"under,omitempty" json:"under,omitempty"`
+}
+
+// ListCoworkPagesParams defines parameters for ListCoworkPages.
+type ListCoworkPagesParams struct {
+	// Parent The ID of the page whose children are listed.
+	Parent *string `form:"parent,omitempty" json:"parent,omitempty"`
+
+	// Trashed List the trash rather than a page's children.
+	Trashed *bool `form:"trashed,omitempty" json:"trashed,omitempty"`
+
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
@@ -6459,16 +7229,30 @@ type StartConnectionJSONRequestBody = ConnectionStart
 // PutConnectionAllowListJSONRequestBody defines body for PutConnectionAllowList for application/json ContentType.
 type PutConnectionAllowListJSONRequestBody = ConnectionAllowList
 
+// RememberCoworkPageJSONRequestBody defines body for RememberCoworkPage for application/json ContentType.
+type RememberCoworkPageJSONRequestBody = CoworkPageDraft
+
+// ChangeCoworkMemoryPageJSONRequestBody defines body for ChangeCoworkMemoryPage for application/json ContentType.
+type ChangeCoworkMemoryPageJSONRequestBody = CoworkPageChange
+
 // RememberCoworkJSONRequestBody defines body for RememberCowork for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type RememberCoworkJSONRequestBody = CoworkNodeDraft
 
 // ChangeCoworkMemoryJSONRequestBody defines body for ChangeCoworkMemory for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type ChangeCoworkMemoryJSONRequestBody = CoworkNodeChange
 
 // CreateCoworkNodeJSONRequestBody defines body for CreateCoworkNode for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CreateCoworkNodeJSONRequestBody = CoworkNodeDraft
 
 // ChangeCoworkNodeJSONRequestBody defines body for ChangeCoworkNode for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type ChangeCoworkNodeJSONRequestBody = CoworkNodeChange
 
 // CheckCoworkBotReadJSONRequestBody defines body for CheckCoworkBotRead for application/json ContentType.
@@ -6481,15 +7265,23 @@ type CommentCoworkNodeJSONRequestBody = CoworkCommentDraft
 type CatchUpCoworkLiveJSONRequestBody = CoworkLiveVector
 
 // PushCoworkLiveJSONRequestBody defines body for PushCoworkLive for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type PushCoworkLiveJSONRequestBody = CoworkLiveUpdate
 
 // MoveCoworkNodeJSONRequestBody defines body for MoveCoworkNode for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type MoveCoworkNodeJSONRequestBody = CoworkNodeMove
 
 // StartCoworkMeetingJSONRequestBody defines body for StartCoworkMeeting for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type StartCoworkMeetingJSONRequestBody = CoworkMeetingDraft
 
 // AddCoworkMeetingTodoJSONRequestBody defines body for AddCoworkMeetingTodo for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type AddCoworkMeetingTodoJSONRequestBody = CoworkActionItem
 
 // SetCoworkRoomMembersJSONRequestBody defines body for SetCoworkRoomMembers for application/json ContentType.
@@ -6500,6 +7292,33 @@ type PostCoworkRoomMessageJSONRequestBody = CoworkRoomMessageDraft
 
 // SetCoworkSharesJSONRequestBody defines body for SetCoworkShares for application/json ContentType.
 type SetCoworkSharesJSONRequestBody = CoworkShareList
+
+// CreateCoworkPageJSONRequestBody defines body for CreateCoworkPage for application/json ContentType.
+type CreateCoworkPageJSONRequestBody = CoworkPageDraft
+
+// ChangeCoworkPageJSONRequestBody defines body for ChangeCoworkPage for application/json ContentType.
+type ChangeCoworkPageJSONRequestBody = CoworkPageChange
+
+// PushCoworkPageLiveJSONRequestBody defines body for PushCoworkPageLive for application/json ContentType.
+type PushCoworkPageLiveJSONRequestBody = CoworkLiveUpdate
+
+// MoveCoworkPageJSONRequestBody defines body for MoveCoworkPage for application/json ContentType.
+type MoveCoworkPageJSONRequestBody = CoworkPageMove
+
+// SetCoworkPagePropertiesJSONRequestBody defines body for SetCoworkPageProperties for application/json ContentType.
+type SetCoworkPagePropertiesJSONRequestBody = CoworkPropertyPatch
+
+// StartCoworkPageMeetingJSONRequestBody defines body for StartCoworkPageMeeting for application/json ContentType.
+type StartCoworkPageMeetingJSONRequestBody = CoworkPageMeetingDraft
+
+// AddCoworkPageActionItemJSONRequestBody defines body for AddCoworkPageActionItem for application/json ContentType.
+type AddCoworkPageActionItemJSONRequestBody = CoworkPageActionItem
+
+// ChangeCoworkPageSheetJSONRequestBody defines body for ChangeCoworkPageSheet for application/json ContentType.
+type ChangeCoworkPageSheetJSONRequestBody = CoworkSheetChange
+
+// QueryCoworkViewJSONRequestBody defines body for QueryCoworkView for application/json ContentType.
+type QueryCoworkViewJSONRequestBody = CoworkViewQuery
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupCreate
@@ -6643,7 +7462,12 @@ type IssueRegisteredBotConnectionTokenJSONRequestBody = RegisteredBotConnectionT
 type PostBotCoworkRoomMessageJSONRequestBody = CoworkRoomMessageDraft
 
 // RecordCoworkTodoRunJSONRequestBody defines body for RecordCoworkTodoRun for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type RecordCoworkTodoRunJSONRequestBody = CoworkTodoRunReport
+
+// RecordCoworkPageRunJSONRequestBody defines body for RecordCoworkPageRun for application/json ContentType.
+type RecordCoworkPageRunJSONRequestBody = CoworkRunReport
 
 // ChangeBotCoworkSharedPageJSONRequestBody defines body for ChangeBotCoworkSharedPage for application/json ContentType.
 type ChangeBotCoworkSharedPageJSONRequestBody = CoworkSharedChange
@@ -7860,29 +8684,99 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
 	PutConnectionAllowList(ctx context.Context, org Org, connectionName ConnectionName, body PutConnectionAllowListJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyAssignedCoworkPages The pages of the organization's Cowork the caller is to do. Requires `iam:document.read`.
+	//
+	// The pages of the whole Cowork, outside the trash and the bots' memory, whose `assignee` or `accountable` is the caller and whose `status` is not `done`, filtered and ordered by the server: the earliest `due` first, the undated last, then the latest change. At most 200 at a time, without their bodies, each with the ways it names the caller (ADR-0356, ADR-0363).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/agenda/assigned (the `ListMyAssignedCoworkPages` operationId).
+	ListMyAssignedCoworkPages(ctx context.Context, org Org, params *ListMyAssignedCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyScheduledCoworkPages The pages of the organization's Cowork the caller is to attend, by time. Requires `iam:document.read`.
+	//
+	// The pages of the whole Cowork, outside the trash and the bots' memory, whose `when` meets the span from `from` to `to` and whose `attendees` or `assignee` name the caller, filtered and ordered by the server: the earliest start first. At most 200 at a time, without their bodies, each with the ways it names the caller. A span longer than 92 days is refused with 400 (ADR-0356, ADR-0363).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/agenda/scheduled (the `ListMyScheduledCoworkPages` operationId).
+	ListMyScheduledCoworkPages(ctx context.Context, org Org, params *ListMyScheduledCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkMemoryPages List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
+	//
+	// The children of the page `parent` names in the bot's own memory page, of the bot's page itself where absent, in their order and without their bodies; with `q`, the pages under it whose title or body holds `q`, the latest change first, at most 50. The bot's page is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295, ADR-0363).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/memory-pages/{bot} (the `ListCoworkMemoryPages` operationId).
+	ListCoworkMemoryPages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RememberCoworkPageWithBody Make a page in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// The bot is its author, and `parent` is a page in the bot's own memory page, that page itself where absent. The page follows the rules of every page, counts against the organization's Cowork limit and wakes nobody (ADR-0295, ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot} (the `RememberCoworkPage` operationId).
+	RememberCoworkPageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RememberCoworkPage Make a page in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// The bot is its author, and `parent` is a page in the bot's own memory page, that page itself where absent. The page follows the rules of every page, counts against the organization's Cowork limit and wakes nobody (ADR-0295, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot} (the `RememberCoworkPage` operationId).
+	RememberCoworkPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkMemoryPage Read a page of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+	//
+	// The page with its body. A page outside the bot's own memory page is answered as one that does not exist (ADR-0295, ADR-0363).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/memory-pages/{bot}/{page} (the `GetCoworkMemoryPage` operationId).
+	GetCoworkMemoryPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkMemoryPageWithBody Change a page of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// As `changeCoworkPage`, inside the bot's own memory page; that page itself is not changed (ADR-0295, ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/memory-pages/{bot}/{page} (the `ChangeCoworkMemoryPage` operationId).
+	ChangeCoworkMemoryPageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkMemoryPage Change a page of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// As `changeCoworkPage`, inside the bot's own memory page; that page itself is not changed (ADR-0295, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/memory-pages/{bot}/{page} (the `ChangeCoworkMemoryPage` operationId).
+	ChangeCoworkMemoryPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body ChangeCoworkMemoryPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListCoworkMemory List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 	//
-	// The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
+	// Deprecated: `listCoworkMemoryPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/memory/{bot} (the `ListCoworkMemory` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RememberCoworkWithBody Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 	//
-	// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+	// Deprecated: `rememberCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RememberCoworkWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RememberCowork Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 	//
-	// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+	// Deprecated: `rememberCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RememberCowork(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ForgetCoworkMemory Delete a node of a registered bot's own memory for good. Requires being the bot, and `iam:document.write`.
@@ -7894,105 +8788,131 @@ type ClientInterface interface {
 
 	// GetCoworkMemory Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 	//
-	// The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
+	// Deprecated: `getCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/memory/{bot}/{node} (the `GetCoworkMemory` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeCoworkMemoryWithBody Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 	//
-	// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+	// Deprecated: `changeCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ChangeCoworkMemoryWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeCoworkMemory Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 	//
-	// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+	// Deprecated: `changeCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ChangeCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body ChangeCoworkMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyCoworkSchedule The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
+	// Deprecated: `listMyScheduledCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/my-schedule (the `ListMyCoworkSchedule` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListMyCoworkSchedule(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyCoworkTodos The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
+	// Deprecated: `listMyAssignedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/my-todos (the `ListMyCoworkTodos` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListMyCoworkTodos(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCoworkNodes List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+	// Deprecated: `listCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListCoworkNodes(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateCoworkNodeWithBody Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
 	//
-	// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+	// Deprecated: `createCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CreateCoworkNodeWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateCoworkNode Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
 	//
-	// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+	// Deprecated: `createCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CreateCoworkNode(ctx context.Context, org Org, body CreateCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TrashCoworkNode Move a node and what it holds to the trash. Requires `iam:document.write`.
 	//
-	// The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+	// Deprecated: `trashCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/cowork/nodes/{node} (the `TrashCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	TrashCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCoworkNode Read a node of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+	// Deprecated: `getCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node} (the `GetCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeCoworkNodeWithBody Change a node's body, properties or drawer. Requires `iam:document.write`.
 	//
-	// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+	// Deprecated: `changeCoworkPage`, `setCoworkPageProperties` and `changeCoworkPageSheet` replace it, and it goes when the node shapes do (ADR-0363). Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ChangeCoworkNodeWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeCoworkNode Change a node's body, properties or drawer. Requires `iam:document.write`.
 	//
-	// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+	// Deprecated: `changeCoworkPage`, `setCoworkPageProperties` and `changeCoworkPageSheet` replace it, and it goes when the node shapes do (ADR-0363). Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCoworkBacklinks The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
+	// Deprecated: `listCoworkPageBacklinks` replaces it, and it goes when the node shapes do (ADR-0363). The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListCoworkBacklinks(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CheckCoworkBotReadWithBody Ask whether a bot may be handed a node to read. Requires `iam:document.read`.
@@ -8054,11 +8974,13 @@ type ClientInterface interface {
 
 	// PutCoworkFileWithBody Keep a file in a file node. Requires `iam:document.write`.
 	//
-	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+	// Deprecated: `putCoworkPageFile` replaces it, and it goes when the node shapes do (ADR-0363). The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PutCoworkFileWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// JoinCoworkLive Open a page or a canvas for live editing. Requires `iam:document.write`.
@@ -8096,38 +9018,46 @@ type ClientInterface interface {
 
 	// PushCoworkLiveWithBody Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 	//
-	// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	// Deprecated: `pushCoworkPageLive` replaces it, and it goes when the node shapes do (ADR-0363). Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PushCoworkLiveWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PushCoworkLive Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 	//
-	// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	// Deprecated: `pushCoworkPageLive` replaces it, and it goes when the node shapes do (ADR-0363). Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PushCoworkLive(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PushCoworkLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MoveCoworkNodeWithBody Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
 	//
-	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+	// Deprecated: `moveCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	MoveCoworkNodeWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MoveCoworkNode Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
 	//
-	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+	// Deprecated: `moveCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	MoveCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UnpinCoworkNode Unpin a node. Requires `iam:document.write`.
@@ -8167,9 +9097,11 @@ type ClientInterface interface {
 
 	// RestoreCoworkNode Bring a node back from the trash. Requires `iam:document.write`.
 	//
-	// A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+	// Deprecated: `restoreCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RestoreCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCoworkRoom Who is in a chat room and its meetings. Requires `iam:document.read`.
@@ -8181,20 +9113,24 @@ type ClientInterface interface {
 
 	// StartCoworkMeetingWithBody Start a meeting in a chat room. Requires `iam:document.write`.
 	//
-	// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+	// Deprecated: `startCoworkPageMeeting` replaces it, and it goes when the node shapes do (ADR-0363). Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartCoworkMeetingWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartCoworkMeeting Start a meeting in a chat room. Requires `iam:document.write`.
 	//
-	// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+	// Deprecated: `startCoworkPageMeeting` replaces it, and it goes when the node shapes do (ADR-0363). Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartCoworkMeeting(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// EndCoworkMeeting End a meeting of a chat room. Requires `iam:document.write`.
@@ -8206,20 +9142,24 @@ type ClientInterface interface {
 
 	// AddCoworkMeetingTodoWithBody Add an action item of a meeting. Requires `iam:document.write`.
 	//
-	// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+	// Deprecated: `addCoworkPageActionItem` replaces it, and it goes when the node shapes do (ADR-0363). Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	AddCoworkMeetingTodoWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddCoworkMeetingTodo Add an action item of a meeting. Requires `iam:document.write`.
 	//
-	// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+	// Deprecated: `addCoworkPageActionItem` replaces it, and it goes when the node shapes do (ADR-0363). Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	AddCoworkMeetingTodo(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetCoworkRoomMembersWithBody Set who is in a chat room. Requires `iam:document.write`.
@@ -8292,37 +9232,288 @@ type ClientInterface interface {
 
 	// ListCoworkNodeVersions List a node's versions. Requires `iam:document.read`.
 	//
-	// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+	// Deprecated: `listCoworkPageVersions` replaces it, and it goes when the node shapes do (ADR-0363). Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/versions (the `ListCoworkNodeVersions` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListCoworkNodeVersions(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCoworkNodeVersion Read one version of a node. Requires `iam:document.read`.
 	//
-	// The version with its body, properties and drawer (ADR-0287).
+	// Deprecated: `getCoworkPageVersion` replaces it, and it goes when the node shapes do (ADR-0363). The version with its body, properties and drawer (ADR-0287).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetCoworkNodeVersion(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchCoworkPages Search the pages of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The pages the caller may read whose title starts with a word of `q` or whose body holds it, the latest change first, at most 50, without their bodies. `under` keeps the descendants of one page; the whole Cowork where absent. The bots' memory is never searched, and the trash only when `under` is a page in it (ADR-0356, ADR-0363).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/page-search (the `SearchCoworkPages` operationId).
+	SearchCoworkPages(ctx context.Context, org Org, params *SearchCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkPageTree The pages of the organization's Cowork as a tree, without bodies. Requires `iam:document.read`.
+	//
+	// The pages outside the trash and the bots' memory that the caller may read, each with its parent and its place among its siblings, at most 2,000, a parent before its children; a page past that bound is read with `listCoworkPages` (ADR-0288, ADR-0356, ADR-0363).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/page-tree (the `GetCoworkPageTree` operationId).
+	GetCoworkPageTree(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkPages List the children of a page of the organization's Cowork, or its trash. Requires `iam:document.read`.
+	//
+	// The children of the page `parent` names, the top pages where absent, in their order and without their bodies, 200 to a page. A page in the trash is not listed under its parent; with `trashed`, the pages in the trash whose parent is not are listed instead, the latest trashed first. Only what the caller may read is listed, and nothing of the bots' memory (ADR-0356, ADR-0363).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages (the `ListCoworkPages` operationId).
+	ListCoworkPages(ctx context.Context, org Org, params *ListCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCoworkPageWithBody Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
+	//
+	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar. A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages (the `CreateCoworkPage` operationId).
+	CreateCoworkPageWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCoworkPage Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
+	//
+	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar. A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages (the `CreateCoworkPage` operationId).
+	CreateCoworkPage(ctx context.Context, org Org, body CreateCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TrashCoworkPage Put a page and its children in the trash. Requires `iam:document.write`.
+	//
+	// Marks the page trashed, keeping its parent and its place, so who may read it does not change; its children go with it. It leaves its parent's lists and views, and `purgeCoworkNode` deletes it for good (ADR-0356, ADR-0363).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/cowork/pages/{page} (the `TrashCoworkPage` operationId).
+	TrashCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkPage Read a page of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The page with its body, its values and its sheet. A page of another organization, or of the bots' memory, is answered as one that does not exist (ADR-0356, ADR-0363).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page} (the `GetCoworkPage` operationId).
+	GetCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkPageWithBody Change a page's title or body. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed over `version`, and the change is a version. A body is merged into what others wrote since: where they changed the same place the answer is 409. A title written over a version that is not the latest is 409. A page's values are set by `setCoworkPageProperties` and its sheet by `changeCoworkPageSheet`. A change that changes nothing is 400, and a page in the trash is restored before it is changed (ADR-0356, ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page} (the `ChangeCoworkPage` operationId).
+	ChangeCoworkPageWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkPage Change a page's title or body. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed over `version`, and the change is a version. A body is merged into what others wrote since: where they changed the same place the answer is 409. A title written over a version that is not the latest is 409. A page's values are set by `setCoworkPageProperties` and its sheet by `changeCoworkPageSheet`. A change that changes nothing is 400, and a page in the trash is restored before it is changed (ADR-0356, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page} (the `ChangeCoworkPage` operationId).
+	ChangeCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkPageBacklinks The pages that link a page of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The pages outside the trash and the bots' memory, that the caller may read, whose body links the page as `[title](node:<id>)` or one of its views as `[title](view:<id>/<view>)`, without their bodies, at most 200 (ADR-0298, ADR-0356, ADR-0363).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/backlinks (the `ListCoworkPageBacklinks` operationId).
+	ListCoworkPageBacklinks(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutCoworkPageFileWithBody Keep a file in a page of kind file. Requires `iam:document.write`.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file` (ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/file (the `PutCoworkPageFile` operationId).
+	PutCoworkPageFileWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PushCoworkPageLiveWithBody Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+	//
+	// As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/live/updates (the `PushCoworkPageLive` operationId).
+	PushCoworkPageLiveWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PushCoworkPageLive Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+	//
+	// As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/live/updates (the `PushCoworkPageLive` operationId).
+	PushCoworkPageLive(ctx context.Context, org Org, coworkPageID CoworkPageID, body PushCoworkPageLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveCoworkPageWithBody Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
+	//
+	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
+	MoveCoworkPageWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveCoworkPage Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
+	//
+	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
+	MoveCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, body MoveCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetCoworkPagePropertiesWithBody Set or clear some of a page's values. Requires `iam:document.write`.
+	//
+	// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page}/properties (the `SetCoworkPageProperties` operationId).
+	SetCoworkPagePropertiesWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetCoworkPageProperties Set or clear some of a page's values. Requires `iam:document.write`.
+	//
+	// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page}/properties (the `SetCoworkPageProperties` operationId).
+	SetCoworkPageProperties(ctx context.Context, org Org, coworkPageID CoworkPageID, body SetCoworkPagePropertiesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreCoworkPage Bring a page back from the trash. Requires `iam:document.write`.
+	//
+	// Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place. A page whose parent is still in the trash is refused with 400 `cowork.parent_trashed` (ADR-0356, ADR-0363).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/restore (the `RestoreCoworkPage` operationId).
+	RestoreCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartCoworkPageMeetingWithBody Start a meeting in a chat room page. Requires `iam:document.write`.
+	//
+	// As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings (the `StartCoworkPageMeeting` operationId).
+	StartCoworkPageMeetingWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartCoworkPageMeeting Start a meeting in a chat room page. Requires `iam:document.write`.
+	//
+	// As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings (the `StartCoworkPageMeeting` operationId).
+	StartCoworkPageMeeting(ctx context.Context, org Org, coworkPageID CoworkPageID, body StartCoworkPageMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddCoworkPageActionItemWithBody Add an action item of a meeting as a page. Requires `iam:document.write`.
+	//
+	// Makes a page under the meeting page, or under the page `parent` names, with the values the item gives, and adds the line `- [ ] [title](node:<id>)` linking it at the end of the meeting's notes, as a version of the meeting page (ADR-0293, ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items (the `AddCoworkPageActionItem` operationId).
+	AddCoworkPageActionItemWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddCoworkPageActionItem Add an action item of a meeting as a page. Requires `iam:document.write`.
+	//
+	// Makes a page under the meeting page, or under the page `parent` names, with the values the item gives, and adds the line `- [ ] [title](node:<id>)` linking it at the end of the meeting's notes, as a version of the meeting page (ADR-0293, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items (the `AddCoworkPageActionItem` operationId).
+	AddCoworkPageActionItem(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, body AddCoworkPageActionItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkPageSheetWithBody Replace the sheet a page's children follow. Requires `iam:document.write`.
+	//
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/sheet (the `ChangeCoworkPageSheet` operationId).
+	ChangeCoworkPageSheetWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkPageSheet Replace the sheet a page's children follow. Requires `iam:document.write`.
+	//
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/sheet (the `ChangeCoworkPageSheet` operationId).
+	ChangeCoworkPageSheet(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageSheetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkPageVersions List a page's versions. Requires `iam:document.read`.
+	//
+	// Every version of the page, the latest first, without their bodies: what kind of change made it, the parent it stood under, who made it and when (ADR-0356, ADR-0363).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/versions (the `ListCoworkPageVersions` operationId).
+	ListCoworkPageVersions(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkPageVersion Read one version of a page. Requires `iam:document.read`.
+	//
+	// The version with its title, body, values and sheet (ADR-0356, ADR-0363).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/versions/{version} (the `GetCoworkPageVersion` operationId).
+	GetCoworkPageVersion(ctx context.Context, org Org, coworkPageID CoworkPageID, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// QueryCoworkViewWithBody Read a view of a page's children, filtered and sorted. Requires `iam:document.read`.
+	//
+	// The children of the page outside the trash that the caller may read, filtered and sorted by the server: by the view's filter and sort, or by the ones the query gives in their place, then by their order among their siblings and their ID. A board answers its rows column after column, in the order of its status or select property, with the size of each column; a calendar answers the rows its date property places between `from` and `to`. A day is read in `timeZone`, and a person condition may name `me`, the caller. At most 200 rows are answered at a time, without their bodies, and `pageToken` reads on after the last row answered even where it has since changed. A condition or a sort its kind does not allow is refused with 400 `cowork.filter` or `cowork.sort`, and a token no page of this query answered with 400 `cowork.cursor` (ADR-0356, ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/views/{view}/query (the `QueryCoworkView` operationId).
+	QueryCoworkViewWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkViewID CoworkViewID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// QueryCoworkView Read a view of a page's children, filtered and sorted. Requires `iam:document.read`.
+	//
+	// The children of the page outside the trash that the caller may read, filtered and sorted by the server: by the view's filter and sort, or by the ones the query gives in their place, then by their order among their siblings and their ID. A board answers its rows column after column, in the order of its status or select property, with the size of each column; a calendar answers the rows its date property places between `from` and `to`. A day is read in `timeZone`, and a person condition may name `me`, the caller. At most 200 rows are answered at a time, without their bodies, and `pageToken` reads on after the last row answered even where it has since changed. A condition or a sort its kind does not allow is refused with 400 `cowork.filter` or `cowork.sort`, and a token no page of this query answered with 400 `cowork.cursor` (ADR-0356, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/views/{view}/query (the `QueryCoworkView` operationId).
+	QueryCoworkView(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkViewID CoworkViewID, body QueryCoworkViewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPinnedCoworkPages The organization's pinned pages. Requires `iam:document.read`.
+	//
+	// The pinned pages outside the trash that the caller may read, without bodies, first pinned first (ADR-0288, ADR-0363).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pinned-pages (the `ListPinnedCoworkPages` operationId).
+	ListPinnedCoworkPages(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCoworkPins The organization's pinned nodes. Requires `iam:document.read`.
 	//
-	// The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+	// Deprecated: `listPinnedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/pins (the `ListCoworkPins` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListCoworkPins(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchCowork Search the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+	// Deprecated: `searchCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/search (the `SearchCowork` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	SearchCowork(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCoworkTree Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
 	//
-	// The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+	// Deprecated: `getCoworkPageTree` replaces it, and it goes when the node shapes do (ADR-0363). The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/tree (the `GetCoworkTree` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetCoworkTree(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCoworkUsage How much the organization's Cowork holds. Requires `iam:document.read`.
@@ -9715,21 +10906,43 @@ type ClientInterface interface {
 
 	// RecordCoworkTodoRunWithBody Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 	//
-	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
+	// Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RecordCoworkTodoRunWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RecordCoworkTodoRun Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 	//
-	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
+	// Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RecordCoworkTodoRun(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body RecordCoworkTodoRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RecordCoworkPageRunWithBody Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+	//
+	// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs (the `RecordCoworkPageRun` operationId).
+	RecordCoworkPageRunWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RecordCoworkPageRun Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+	//
+	// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs (the `RecordCoworkPageRun` operationId).
+	RecordCoworkPageRun(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body RecordCoworkPageRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBotCoworkShared The pages shared with the registered bot. Presents the bot's credential.
 	//
@@ -12276,11 +13489,156 @@ func (c *Client) PutConnectionAllowList(ctx context.Context, org Org, connection
 	return c.Client.Do(req)
 }
 
+// ListMyAssignedCoworkPages The pages of the organization's Cowork the caller is to do. Requires `iam:document.read`.
+//
+// The pages of the whole Cowork, outside the trash and the bots' memory, whose `assignee` or `accountable` is the caller and whose `status` is not `done`, filtered and ordered by the server: the earliest `due` first, the undated last, then the latest change. At most 200 at a time, without their bodies, each with the ways it names the caller (ADR-0356, ADR-0363).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/agenda/assigned (the `ListMyAssignedCoworkPages` operationId).
+func (c *Client) ListMyAssignedCoworkPages(ctx context.Context, org Org, params *ListMyAssignedCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyAssignedCoworkPagesRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyScheduledCoworkPages The pages of the organization's Cowork the caller is to attend, by time. Requires `iam:document.read`.
+//
+// The pages of the whole Cowork, outside the trash and the bots' memory, whose `when` meets the span from `from` to `to` and whose `attendees` or `assignee` name the caller, filtered and ordered by the server: the earliest start first. At most 200 at a time, without their bodies, each with the ways it names the caller. A span longer than 92 days is refused with 400 (ADR-0356, ADR-0363).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/agenda/scheduled (the `ListMyScheduledCoworkPages` operationId).
+func (c *Client) ListMyScheduledCoworkPages(ctx context.Context, org Org, params *ListMyScheduledCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyScheduledCoworkPagesRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkMemoryPages List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
+//
+// The children of the page `parent` names in the bot's own memory page, of the bot's page itself where absent, in their order and without their bodies; with `q`, the pages under it whose title or body holds `q`, the latest change first, at most 50. The bot's page is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295, ADR-0363).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/memory-pages/{bot} (the `ListCoworkMemoryPages` operationId).
+func (c *Client) ListCoworkMemoryPages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkMemoryPagesRequest(c.Server, org, registeredBotSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RememberCoworkPageWithBody Make a page in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// The bot is its author, and `parent` is a page in the bot's own memory page, that page itself where absent. The page follows the rules of every page, counts against the organization's Cowork limit and wakes nobody (ADR-0295, ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot} (the `RememberCoworkPage` operationId).
+func (c *Client) RememberCoworkPageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRememberCoworkPageRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RememberCoworkPage Make a page in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// The bot is its author, and `parent` is a page in the bot's own memory page, that page itself where absent. The page follows the rules of every page, counts against the organization's Cowork limit and wakes nobody (ADR-0295, ADR-0363).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot} (the `RememberCoworkPage` operationId).
+func (c *Client) RememberCoworkPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRememberCoworkPageRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkMemoryPage Read a page of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+//
+// The page with its body. A page outside the bot's own memory page is answered as one that does not exist (ADR-0295, ADR-0363).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/memory-pages/{bot}/{page} (the `GetCoworkMemoryPage` operationId).
+func (c *Client) GetCoworkMemoryPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkMemoryPageRequest(c.Server, org, registeredBotSlug, coworkPageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkMemoryPageWithBody Change a page of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// As `changeCoworkPage`, inside the bot's own memory page; that page itself is not changed (ADR-0295, ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/memory-pages/{bot}/{page} (the `ChangeCoworkMemoryPage` operationId).
+func (c *Client) ChangeCoworkMemoryPageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkMemoryPageRequestWithBody(c.Server, org, registeredBotSlug, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkMemoryPage Change a page of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// As `changeCoworkPage`, inside the bot's own memory page; that page itself is not changed (ADR-0295, ADR-0363).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/memory-pages/{bot}/{page} (the `ChangeCoworkMemoryPage` operationId).
+func (c *Client) ChangeCoworkMemoryPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body ChangeCoworkMemoryPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkMemoryPageRequest(c.Server, org, registeredBotSlug, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListCoworkMemory List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 //
-// The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
+// Deprecated: `listCoworkMemoryPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/memory/{bot} (the `ListCoworkMemory` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListCoworkMemoryRequest(c.Server, org, registeredBotSlug, params)
 	if err != nil {
@@ -12295,11 +13653,12 @@ func (c *Client) ListCoworkMemory(ctx context.Context, org Org, registeredBotSlu
 
 // RememberCoworkWithBody Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 //
-// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+// Deprecated: `rememberCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) RememberCoworkWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRememberCoworkRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
 	if err != nil {
@@ -12314,11 +13673,12 @@ func (c *Client) RememberCoworkWithBody(ctx context.Context, org Org, registered
 
 // RememberCowork Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 //
-// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+// Deprecated: `rememberCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) RememberCowork(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRememberCoworkRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
@@ -12350,9 +13710,10 @@ func (c *Client) ForgetCoworkMemory(ctx context.Context, org Org, registeredBotS
 
 // GetCoworkMemory Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 //
-// The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
+// Deprecated: `getCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/memory/{bot}/{node} (the `GetCoworkMemory` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) GetCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCoworkMemoryRequest(c.Server, org, registeredBotSlug, coworkNodeID)
 	if err != nil {
@@ -12367,11 +13728,12 @@ func (c *Client) GetCoworkMemory(ctx context.Context, org Org, registeredBotSlug
 
 // ChangeCoworkMemoryWithBody Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 //
-// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+// Deprecated: `changeCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PATCH /v1/orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ChangeCoworkMemoryWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeCoworkMemoryRequestWithBody(c.Server, org, registeredBotSlug, coworkNodeID, contentType, body)
 	if err != nil {
@@ -12386,11 +13748,12 @@ func (c *Client) ChangeCoworkMemoryWithBody(ctx context.Context, org Org, regist
 
 // ChangeCoworkMemory Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 //
-// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+// Deprecated: `changeCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PATCH /v1/orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ChangeCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body ChangeCoworkMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeCoworkMemoryRequest(c.Server, org, registeredBotSlug, coworkNodeID, body)
 	if err != nil {
@@ -12405,9 +13768,10 @@ func (c *Client) ChangeCoworkMemory(ctx context.Context, org Org, registeredBotS
 
 // ListMyCoworkSchedule The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
 //
-// The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
+// Deprecated: `listMyScheduledCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/my-schedule (the `ListMyCoworkSchedule` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListMyCoworkSchedule(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListMyCoworkScheduleRequest(c.Server, org)
 	if err != nil {
@@ -12422,9 +13786,10 @@ func (c *Client) ListMyCoworkSchedule(ctx context.Context, org Org, reqEditors .
 
 // ListMyCoworkTodos The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
 //
-// The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
+// Deprecated: `listMyAssignedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/my-todos (the `ListMyCoworkTodos` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListMyCoworkTodos(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListMyCoworkTodosRequest(c.Server, org)
 	if err != nil {
@@ -12439,9 +13804,10 @@ func (c *Client) ListMyCoworkTodos(ctx context.Context, org Org, reqEditors ...R
 
 // ListCoworkNodes List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 //
-// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+// Deprecated: `listCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListCoworkNodes(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListCoworkNodesRequest(c.Server, org, params)
 	if err != nil {
@@ -12456,11 +13822,12 @@ func (c *Client) ListCoworkNodes(ctx context.Context, org Org, params *ListCowor
 
 // CreateCoworkNodeWithBody Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
 //
-// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+// Deprecated: `createCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) CreateCoworkNodeWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateCoworkNodeRequestWithBody(c.Server, org, contentType, body)
 	if err != nil {
@@ -12475,11 +13842,12 @@ func (c *Client) CreateCoworkNodeWithBody(ctx context.Context, org Org, contentT
 
 // CreateCoworkNode Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
 //
-// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+// Deprecated: `createCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) CreateCoworkNode(ctx context.Context, org Org, body CreateCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateCoworkNodeRequest(c.Server, org, body)
 	if err != nil {
@@ -12494,9 +13862,10 @@ func (c *Client) CreateCoworkNode(ctx context.Context, org Org, body CreateCowor
 
 // TrashCoworkNode Move a node and what it holds to the trash. Requires `iam:document.write`.
 //
-// The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+// Deprecated: `trashCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
 //
 // Corresponds with DELETE /v1/orgs/{org}/cowork/nodes/{node} (the `TrashCoworkNode` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) TrashCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTrashCoworkNodeRequest(c.Server, org, coworkNodeID)
 	if err != nil {
@@ -12511,9 +13880,10 @@ func (c *Client) TrashCoworkNode(ctx context.Context, org Org, coworkNodeID Cowo
 
 // GetCoworkNode Read a node of the organization's Cowork. Requires `iam:document.read`.
 //
-// The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+// Deprecated: `getCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node} (the `GetCoworkNode` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) GetCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCoworkNodeRequest(c.Server, org, coworkNodeID)
 	if err != nil {
@@ -12528,11 +13898,12 @@ func (c *Client) GetCoworkNode(ctx context.Context, org Org, coworkNodeID Cowork
 
 // ChangeCoworkNodeWithBody Change a node's body, properties or drawer. Requires `iam:document.write`.
 //
-// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+// Deprecated: `changeCoworkPage`, `setCoworkPageProperties` and `changeCoworkPageSheet` replace it, and it goes when the node shapes do (ADR-0363). Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ChangeCoworkNodeWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeCoworkNodeRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
 	if err != nil {
@@ -12547,11 +13918,12 @@ func (c *Client) ChangeCoworkNodeWithBody(ctx context.Context, org Org, coworkNo
 
 // ChangeCoworkNode Change a node's body, properties or drawer. Requires `iam:document.write`.
 //
-// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+// Deprecated: `changeCoworkPage`, `setCoworkPageProperties` and `changeCoworkPageSheet` replace it, and it goes when the node shapes do (ADR-0363). Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeCoworkNodeRequest(c.Server, org, coworkNodeID, body)
 	if err != nil {
@@ -12566,9 +13938,10 @@ func (c *Client) ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID Cow
 
 // ListCoworkBacklinks The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
 //
-// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
+// Deprecated: `listCoworkPageBacklinks` replaces it, and it goes when the node shapes do (ADR-0363). The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListCoworkBacklinks(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListCoworkBacklinksRequest(c.Server, org, coworkNodeID)
 	if err != nil {
@@ -12710,11 +14083,12 @@ func (c *Client) GetCoworkFile(ctx context.Context, org Org, coworkNodeID Cowork
 
 // PutCoworkFileWithBody Keep a file in a file node. Requires `iam:document.write`.
 //
-// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+// Deprecated: `putCoworkPageFile` replaces it, and it goes when the node shapes do (ADR-0363). The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) PutCoworkFileWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutCoworkFileRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
 	if err != nil {
@@ -12802,11 +14176,12 @@ func (c *Client) StreamCoworkLive(ctx context.Context, org Org, coworkNodeID Cow
 
 // PushCoworkLiveWithBody Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 //
-// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+// Deprecated: `pushCoworkPageLive` replaces it, and it goes when the node shapes do (ADR-0363). Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) PushCoworkLiveWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPushCoworkLiveRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
 	if err != nil {
@@ -12821,11 +14196,12 @@ func (c *Client) PushCoworkLiveWithBody(ctx context.Context, org Org, coworkNode
 
 // PushCoworkLive Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 //
-// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+// Deprecated: `pushCoworkPageLive` replaces it, and it goes when the node shapes do (ADR-0363). Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) PushCoworkLive(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PushCoworkLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPushCoworkLiveRequest(c.Server, org, coworkNodeID, body)
 	if err != nil {
@@ -12840,11 +14216,12 @@ func (c *Client) PushCoworkLive(ctx context.Context, org Org, coworkNodeID Cowor
 
 // MoveCoworkNodeWithBody Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
 //
-// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+// Deprecated: `moveCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) MoveCoworkNodeWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMoveCoworkNodeRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
 	if err != nil {
@@ -12859,11 +14236,12 @@ func (c *Client) MoveCoworkNodeWithBody(ctx context.Context, org Org, coworkNode
 
 // MoveCoworkNode Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
 //
-// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+// Deprecated: `moveCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) MoveCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMoveCoworkNodeRequest(c.Server, org, coworkNodeID, body)
 	if err != nil {
@@ -12963,9 +14341,10 @@ func (c *Client) PurgeCoworkNode(ctx context.Context, org Org, coworkNodeID Cowo
 
 // RestoreCoworkNode Bring a node back from the trash. Requires `iam:document.write`.
 //
-// A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+// Deprecated: `restoreCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) RestoreCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRestoreCoworkNodeRequest(c.Server, org, coworkNodeID)
 	if err != nil {
@@ -12997,11 +14376,12 @@ func (c *Client) GetCoworkRoom(ctx context.Context, org Org, coworkNodeID Cowork
 
 // StartCoworkMeetingWithBody Start a meeting in a chat room. Requires `iam:document.write`.
 //
-// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+// Deprecated: `startCoworkPageMeeting` replaces it, and it goes when the node shapes do (ADR-0363). Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) StartCoworkMeetingWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartCoworkMeetingRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
 	if err != nil {
@@ -13016,11 +14396,12 @@ func (c *Client) StartCoworkMeetingWithBody(ctx context.Context, org Org, cowork
 
 // StartCoworkMeeting Start a meeting in a chat room. Requires `iam:document.write`.
 //
-// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+// Deprecated: `startCoworkPageMeeting` replaces it, and it goes when the node shapes do (ADR-0363). Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) StartCoworkMeeting(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartCoworkMeetingRequest(c.Server, org, coworkNodeID, body)
 	if err != nil {
@@ -13052,11 +14433,12 @@ func (c *Client) EndCoworkMeeting(ctx context.Context, org Org, coworkNodeID Cow
 
 // AddCoworkMeetingTodoWithBody Add an action item of a meeting. Requires `iam:document.write`.
 //
-// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+// Deprecated: `addCoworkPageActionItem` replaces it, and it goes when the node shapes do (ADR-0363). Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) AddCoworkMeetingTodoWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddCoworkMeetingTodoRequestWithBody(c.Server, org, coworkNodeID, coworkMeetingID, contentType, body)
 	if err != nil {
@@ -13071,11 +14453,12 @@ func (c *Client) AddCoworkMeetingTodoWithBody(ctx context.Context, org Org, cowo
 
 // AddCoworkMeetingTodo Add an action item of a meeting. Requires `iam:document.write`.
 //
-// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+// Deprecated: `addCoworkPageActionItem` replaces it, and it goes when the node shapes do (ADR-0363). Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) AddCoworkMeetingTodo(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddCoworkMeetingTodoRequest(c.Server, org, coworkNodeID, coworkMeetingID, body)
 	if err != nil {
@@ -13238,9 +14621,10 @@ func (c *Client) SetCoworkShares(ctx context.Context, org Org, coworkNodeID Cowo
 
 // ListCoworkNodeVersions List a node's versions. Requires `iam:document.read`.
 //
-// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+// Deprecated: `listCoworkPageVersions` replaces it, and it goes when the node shapes do (ADR-0363). Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/versions (the `ListCoworkNodeVersions` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListCoworkNodeVersions(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListCoworkNodeVersionsRequest(c.Server, org, coworkNodeID)
 	if err != nil {
@@ -13255,9 +14639,10 @@ func (c *Client) ListCoworkNodeVersions(ctx context.Context, org Org, coworkNode
 
 // GetCoworkNodeVersion Read one version of a node. Requires `iam:document.read`.
 //
-// The version with its body, properties and drawer (ADR-0287).
+// Deprecated: `getCoworkPageVersion` replaces it, and it goes when the node shapes do (ADR-0363). The version with its body, properties and drawer (ADR-0287).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) GetCoworkNodeVersion(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCoworkNodeVersionRequest(c.Server, org, coworkNodeID, version)
 	if err != nil {
@@ -13270,11 +14655,543 @@ func (c *Client) GetCoworkNodeVersion(ctx context.Context, org Org, coworkNodeID
 	return c.Client.Do(req)
 }
 
+// SearchCoworkPages Search the pages of the organization's Cowork. Requires `iam:document.read`.
+//
+// The pages the caller may read whose title starts with a word of `q` or whose body holds it, the latest change first, at most 50, without their bodies. `under` keeps the descendants of one page; the whole Cowork where absent. The bots' memory is never searched, and the trash only when `under` is a page in it (ADR-0356, ADR-0363).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/page-search (the `SearchCoworkPages` operationId).
+func (c *Client) SearchCoworkPages(ctx context.Context, org Org, params *SearchCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchCoworkPagesRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkPageTree The pages of the organization's Cowork as a tree, without bodies. Requires `iam:document.read`.
+//
+// The pages outside the trash and the bots' memory that the caller may read, each with its parent and its place among its siblings, at most 2,000, a parent before its children; a page past that bound is read with `listCoworkPages` (ADR-0288, ADR-0356, ADR-0363).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/page-tree (the `GetCoworkPageTree` operationId).
+func (c *Client) GetCoworkPageTree(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkPageTreeRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkPages List the children of a page of the organization's Cowork, or its trash. Requires `iam:document.read`.
+//
+// The children of the page `parent` names, the top pages where absent, in their order and without their bodies, 200 to a page. A page in the trash is not listed under its parent; with `trashed`, the pages in the trash whose parent is not are listed instead, the latest trashed first. Only what the caller may read is listed, and nothing of the bots' memory (ADR-0356, ADR-0363).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages (the `ListCoworkPages` operationId).
+func (c *Client) ListCoworkPages(ctx context.Context, org Org, params *ListCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkPagesRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCoworkPageWithBody Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
+//
+// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar. A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages (the `CreateCoworkPage` operationId).
+func (c *Client) CreateCoworkPageWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCoworkPageRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCoworkPage Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
+//
+// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar. A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages (the `CreateCoworkPage` operationId).
+func (c *Client) CreateCoworkPage(ctx context.Context, org Org, body CreateCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCoworkPageRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TrashCoworkPage Put a page and its children in the trash. Requires `iam:document.write`.
+//
+// Marks the page trashed, keeping its parent and its place, so who may read it does not change; its children go with it. It leaves its parent's lists and views, and `purgeCoworkNode` deletes it for good (ADR-0356, ADR-0363).
+//
+// Corresponds with DELETE /v1/orgs/{org}/cowork/pages/{page} (the `TrashCoworkPage` operationId).
+func (c *Client) TrashCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTrashCoworkPageRequest(c.Server, org, coworkPageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkPage Read a page of the organization's Cowork. Requires `iam:document.read`.
+//
+// The page with its body, its values and its sheet. A page of another organization, or of the bots' memory, is answered as one that does not exist (ADR-0356, ADR-0363).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page} (the `GetCoworkPage` operationId).
+func (c *Client) GetCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkPageRequest(c.Server, org, coworkPageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkPageWithBody Change a page's title or body. Requires `iam:document.write`.
+//
+// Each field that is present is changed over `version`, and the change is a version. A body is merged into what others wrote since: where they changed the same place the answer is 409. A title written over a version that is not the latest is 409. A page's values are set by `setCoworkPageProperties` and its sheet by `changeCoworkPageSheet`. A change that changes nothing is 400, and a page in the trash is restored before it is changed (ADR-0356, ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page} (the `ChangeCoworkPage` operationId).
+func (c *Client) ChangeCoworkPageWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkPageRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkPage Change a page's title or body. Requires `iam:document.write`.
+//
+// Each field that is present is changed over `version`, and the change is a version. A body is merged into what others wrote since: where they changed the same place the answer is 409. A title written over a version that is not the latest is 409. A page's values are set by `setCoworkPageProperties` and its sheet by `changeCoworkPageSheet`. A change that changes nothing is 400, and a page in the trash is restored before it is changed (ADR-0356, ADR-0363).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page} (the `ChangeCoworkPage` operationId).
+func (c *Client) ChangeCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkPageRequest(c.Server, org, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkPageBacklinks The pages that link a page of the organization's Cowork. Requires `iam:document.read`.
+//
+// The pages outside the trash and the bots' memory, that the caller may read, whose body links the page as `[title](node:<id>)` or one of its views as `[title](view:<id>/<view>)`, without their bodies, at most 200 (ADR-0298, ADR-0356, ADR-0363).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/backlinks (the `ListCoworkPageBacklinks` operationId).
+func (c *Client) ListCoworkPageBacklinks(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkPageBacklinksRequest(c.Server, org, coworkPageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutCoworkPageFileWithBody Keep a file in a page of kind file. Requires `iam:document.write`.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file` (ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/file (the `PutCoworkPageFile` operationId).
+func (c *Client) PutCoworkPageFileWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCoworkPageFileRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PushCoworkPageLiveWithBody Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+//
+// As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/live/updates (the `PushCoworkPageLive` operationId).
+func (c *Client) PushCoworkPageLiveWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPushCoworkPageLiveRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PushCoworkPageLive Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+//
+// As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/live/updates (the `PushCoworkPageLive` operationId).
+func (c *Client) PushCoworkPageLive(ctx context.Context, org Org, coworkPageID CoworkPageID, body PushCoworkPageLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPushCoworkPageLiveRequest(c.Server, org, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveCoworkPageWithBody Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
+//
+// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
+func (c *Client) MoveCoworkPageWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveCoworkPageRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveCoworkPage Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
+//
+// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
+func (c *Client) MoveCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, body MoveCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveCoworkPageRequest(c.Server, org, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetCoworkPagePropertiesWithBody Set or clear some of a page's values. Requires `iam:document.write`.
+//
+// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page}/properties (the `SetCoworkPageProperties` operationId).
+func (c *Client) SetCoworkPagePropertiesWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetCoworkPagePropertiesRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetCoworkPageProperties Set or clear some of a page's values. Requires `iam:document.write`.
+//
+// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page}/properties (the `SetCoworkPageProperties` operationId).
+func (c *Client) SetCoworkPageProperties(ctx context.Context, org Org, coworkPageID CoworkPageID, body SetCoworkPagePropertiesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetCoworkPagePropertiesRequest(c.Server, org, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreCoworkPage Bring a page back from the trash. Requires `iam:document.write`.
+//
+// Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place. A page whose parent is still in the trash is refused with 400 `cowork.parent_trashed` (ADR-0356, ADR-0363).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/restore (the `RestoreCoworkPage` operationId).
+func (c *Client) RestoreCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreCoworkPageRequest(c.Server, org, coworkPageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartCoworkPageMeetingWithBody Start a meeting in a chat room page. Requires `iam:document.write`.
+//
+// As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings (the `StartCoworkPageMeeting` operationId).
+func (c *Client) StartCoworkPageMeetingWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartCoworkPageMeetingRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartCoworkPageMeeting Start a meeting in a chat room page. Requires `iam:document.write`.
+//
+// As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings (the `StartCoworkPageMeeting` operationId).
+func (c *Client) StartCoworkPageMeeting(ctx context.Context, org Org, coworkPageID CoworkPageID, body StartCoworkPageMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartCoworkPageMeetingRequest(c.Server, org, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddCoworkPageActionItemWithBody Add an action item of a meeting as a page. Requires `iam:document.write`.
+//
+// Makes a page under the meeting page, or under the page `parent` names, with the values the item gives, and adds the line `- [ ] [title](node:<id>)` linking it at the end of the meeting's notes, as a version of the meeting page (ADR-0293, ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items (the `AddCoworkPageActionItem` operationId).
+func (c *Client) AddCoworkPageActionItemWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddCoworkPageActionItemRequestWithBody(c.Server, org, coworkPageID, coworkMeetingID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddCoworkPageActionItem Add an action item of a meeting as a page. Requires `iam:document.write`.
+//
+// Makes a page under the meeting page, or under the page `parent` names, with the values the item gives, and adds the line `- [ ] [title](node:<id>)` linking it at the end of the meeting's notes, as a version of the meeting page (ADR-0293, ADR-0363).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items (the `AddCoworkPageActionItem` operationId).
+func (c *Client) AddCoworkPageActionItem(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, body AddCoworkPageActionItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddCoworkPageActionItemRequest(c.Server, org, coworkPageID, coworkMeetingID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkPageSheetWithBody Replace the sheet a page's children follow. Requires `iam:document.write`.
+//
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/sheet (the `ChangeCoworkPageSheet` operationId).
+func (c *Client) ChangeCoworkPageSheetWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkPageSheetRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkPageSheet Replace the sheet a page's children follow. Requires `iam:document.write`.
+//
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/sheet (the `ChangeCoworkPageSheet` operationId).
+func (c *Client) ChangeCoworkPageSheet(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageSheetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkPageSheetRequest(c.Server, org, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkPageVersions List a page's versions. Requires `iam:document.read`.
+//
+// Every version of the page, the latest first, without their bodies: what kind of change made it, the parent it stood under, who made it and when (ADR-0356, ADR-0363).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/versions (the `ListCoworkPageVersions` operationId).
+func (c *Client) ListCoworkPageVersions(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkPageVersionsRequest(c.Server, org, coworkPageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkPageVersion Read one version of a page. Requires `iam:document.read`.
+//
+// The version with its title, body, values and sheet (ADR-0356, ADR-0363).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/versions/{version} (the `GetCoworkPageVersion` operationId).
+func (c *Client) GetCoworkPageVersion(ctx context.Context, org Org, coworkPageID CoworkPageID, version int, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkPageVersionRequest(c.Server, org, coworkPageID, version)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// QueryCoworkViewWithBody Read a view of a page's children, filtered and sorted. Requires `iam:document.read`.
+//
+// The children of the page outside the trash that the caller may read, filtered and sorted by the server: by the view's filter and sort, or by the ones the query gives in their place, then by their order among their siblings and their ID. A board answers its rows column after column, in the order of its status or select property, with the size of each column; a calendar answers the rows its date property places between `from` and `to`. A day is read in `timeZone`, and a person condition may name `me`, the caller. At most 200 rows are answered at a time, without their bodies, and `pageToken` reads on after the last row answered even where it has since changed. A condition or a sort its kind does not allow is refused with 400 `cowork.filter` or `cowork.sort`, and a token no page of this query answered with 400 `cowork.cursor` (ADR-0356, ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/views/{view}/query (the `QueryCoworkView` operationId).
+func (c *Client) QueryCoworkViewWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkViewID CoworkViewID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewQueryCoworkViewRequestWithBody(c.Server, org, coworkPageID, coworkViewID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// QueryCoworkView Read a view of a page's children, filtered and sorted. Requires `iam:document.read`.
+//
+// The children of the page outside the trash that the caller may read, filtered and sorted by the server: by the view's filter and sort, or by the ones the query gives in their place, then by their order among their siblings and their ID. A board answers its rows column after column, in the order of its status or select property, with the size of each column; a calendar answers the rows its date property places between `from` and `to`. A day is read in `timeZone`, and a person condition may name `me`, the caller. At most 200 rows are answered at a time, without their bodies, and `pageToken` reads on after the last row answered even where it has since changed. A condition or a sort its kind does not allow is refused with 400 `cowork.filter` or `cowork.sort`, and a token no page of this query answered with 400 `cowork.cursor` (ADR-0356, ADR-0363).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/views/{view}/query (the `QueryCoworkView` operationId).
+func (c *Client) QueryCoworkView(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkViewID CoworkViewID, body QueryCoworkViewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewQueryCoworkViewRequest(c.Server, org, coworkPageID, coworkViewID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPinnedCoworkPages The organization's pinned pages. Requires `iam:document.read`.
+//
+// The pinned pages outside the trash that the caller may read, without bodies, first pinned first (ADR-0288, ADR-0363).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pinned-pages (the `ListPinnedCoworkPages` operationId).
+func (c *Client) ListPinnedCoworkPages(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPinnedCoworkPagesRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListCoworkPins The organization's pinned nodes. Requires `iam:document.read`.
 //
-// The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+// Deprecated: `listPinnedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/pins (the `ListCoworkPins` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListCoworkPins(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListCoworkPinsRequest(c.Server, org)
 	if err != nil {
@@ -13289,9 +15206,10 @@ func (c *Client) ListCoworkPins(ctx context.Context, org Org, reqEditors ...Requ
 
 // SearchCowork Search the organization's Cowork. Requires `iam:document.read`.
 //
-// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+// Deprecated: `searchCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/search (the `SearchCowork` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) SearchCowork(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSearchCoworkRequest(c.Server, org, params)
 	if err != nil {
@@ -13306,9 +15224,10 @@ func (c *Client) SearchCowork(ctx context.Context, org Org, params *SearchCowork
 
 // GetCoworkTree Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
 //
-// The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+// Deprecated: `getCoworkPageTree` replaces it, and it goes when the node shapes do (ADR-0363). The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/tree (the `GetCoworkTree` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) GetCoworkTree(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCoworkTreeRequest(c.Server, org)
 	if err != nil {
@@ -16421,11 +18340,12 @@ func (c *Client) PostBotCoworkRoomMessage(ctx context.Context, org Org, register
 
 // RecordCoworkTodoRunWithBody Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 //
-// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
+// Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) RecordCoworkTodoRunWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRecordCoworkTodoRunRequestWithBody(c.Server, org, registeredBotSlug, coworkNodeID, contentType, body)
 	if err != nil {
@@ -16440,13 +18360,52 @@ func (c *Client) RecordCoworkTodoRunWithBody(ctx context.Context, org Org, regis
 
 // RecordCoworkTodoRun Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 //
-// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
+// Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) RecordCoworkTodoRun(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body RecordCoworkTodoRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRecordCoworkTodoRunRequest(c.Server, org, registeredBotSlug, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RecordCoworkPageRunWithBody Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+//
+// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs (the `RecordCoworkPageRun` operationId).
+func (c *Client) RecordCoworkPageRunWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRecordCoworkPageRunRequestWithBody(c.Server, org, registeredBotSlug, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RecordCoworkPageRun Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+//
+// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs (the `RecordCoworkPageRun` operationId).
+func (c *Client) RecordCoworkPageRun(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body RecordCoworkPageRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRecordCoworkPageRunRequest(c.Server, org, registeredBotSlug, coworkPageID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21521,6 +23480,411 @@ func NewPutConnectionAllowListRequestWithBody(server string, org Org, connection
 	return req, nil
 }
 
+// NewListMyAssignedCoworkPagesRequest constructs an http.Request for the ListMyAssignedCoworkPages method
+func NewListMyAssignedCoworkPagesRequest(server string, org Org, params *ListMyAssignedCoworkPagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/agenda/assigned"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMyScheduledCoworkPagesRequest constructs an http.Request for the ListMyScheduledCoworkPages method
+func NewListMyScheduledCoworkPagesRequest(server string, org Org, params *ListMyScheduledCoworkPagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/agenda/scheduled"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from", params.From, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "to", params.To, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListCoworkMemoryPagesRequest constructs an http.Request for the ListCoworkMemoryPages method
+func NewListCoworkMemoryPagesRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryPagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/memory-pages/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Parent != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "parent", *params.Parent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRememberCoworkPageRequest calls the generic RememberCoworkPage builder with application/json body
+func NewRememberCoworkPageRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkPageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRememberCoworkPageRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewRememberCoworkPageRequestWithBody constructs an http.Request for the RememberCoworkPage method, with any body, and a specified content type
+func NewRememberCoworkPageRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/memory-pages/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetCoworkMemoryPageRequest constructs an http.Request for the GetCoworkMemoryPage method
+func NewGetCoworkMemoryPageRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/memory-pages/" + pathParam1 + "/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeCoworkMemoryPageRequest calls the generic ChangeCoworkMemoryPage builder with application/json body
+func NewChangeCoworkMemoryPageRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body ChangeCoworkMemoryPageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeCoworkMemoryPageRequestWithBody(server, org, registeredBotSlug, coworkPageID, "application/json", bodyReader)
+}
+
+// NewChangeCoworkMemoryPageRequestWithBody constructs an http.Request for the ChangeCoworkMemoryPage method, with any body, and a specified content type
+func NewChangeCoworkMemoryPageRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/memory-pages/" + pathParam1 + "/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListCoworkMemoryRequest constructs an http.Request for the ListCoworkMemory method
 func NewListCoworkMemoryRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryParams) (*http.Request, error) {
 	var err error
@@ -23535,6 +25899,1029 @@ func NewGetCoworkNodeVersionRequest(server string, org Org, coworkNodeID CoworkN
 	}
 
 	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/versions/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSearchCoworkPagesRequest constructs an http.Request for the SearchCoworkPages method
+func NewSearchCoworkPagesRequest(server string, org Org, params *SearchCoworkPagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/page-search"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Under != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "under", *params.Under, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkPageTreeRequest constructs an http.Request for the GetCoworkPageTree method
+func NewGetCoworkPageTreeRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/page-tree"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListCoworkPagesRequest constructs an http.Request for the ListCoworkPages method
+func NewListCoworkPagesRequest(server string, org Org, params *ListCoworkPagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Parent != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "parent", *params.Parent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Trashed != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "trashed", *params.Trashed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateCoworkPageRequest calls the generic CreateCoworkPage builder with application/json body
+func NewCreateCoworkPageRequest(server string, org Org, body CreateCoworkPageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateCoworkPageRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateCoworkPageRequestWithBody constructs an http.Request for the CreateCoworkPage method, with any body, and a specified content type
+func NewCreateCoworkPageRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTrashCoworkPageRequest constructs an http.Request for the TrashCoworkPage method
+func NewTrashCoworkPageRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkPageRequest constructs an http.Request for the GetCoworkPage method
+func NewGetCoworkPageRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeCoworkPageRequest calls the generic ChangeCoworkPage builder with application/json body
+func NewChangeCoworkPageRequest(server string, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeCoworkPageRequestWithBody(server, org, coworkPageID, "application/json", bodyReader)
+}
+
+// NewChangeCoworkPageRequestWithBody constructs an http.Request for the ChangeCoworkPage method, with any body, and a specified content type
+func NewChangeCoworkPageRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListCoworkPageBacklinksRequest constructs an http.Request for the ListCoworkPageBacklinks method
+func NewListCoworkPageBacklinksRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/backlinks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutCoworkPageFileRequestWithBody constructs an http.Request for the PutCoworkPageFile method, with any body, and a specified content type
+func NewPutCoworkPageFileRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/file"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPushCoworkPageLiveRequest calls the generic PushCoworkPageLive builder with application/json body
+func NewPushCoworkPageLiveRequest(server string, org Org, coworkPageID CoworkPageID, body PushCoworkPageLiveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPushCoworkPageLiveRequestWithBody(server, org, coworkPageID, "application/json", bodyReader)
+}
+
+// NewPushCoworkPageLiveRequestWithBody constructs an http.Request for the PushCoworkPageLive method, with any body, and a specified content type
+func NewPushCoworkPageLiveRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/live/updates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMoveCoworkPageRequest calls the generic MoveCoworkPage builder with application/json body
+func NewMoveCoworkPageRequest(server string, org Org, coworkPageID CoworkPageID, body MoveCoworkPageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveCoworkPageRequestWithBody(server, org, coworkPageID, "application/json", bodyReader)
+}
+
+// NewMoveCoworkPageRequestWithBody constructs an http.Request for the MoveCoworkPage method, with any body, and a specified content type
+func NewMoveCoworkPageRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/move"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetCoworkPagePropertiesRequest calls the generic SetCoworkPageProperties builder with application/json body
+func NewSetCoworkPagePropertiesRequest(server string, org Org, coworkPageID CoworkPageID, body SetCoworkPagePropertiesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetCoworkPagePropertiesRequestWithBody(server, org, coworkPageID, "application/json", bodyReader)
+}
+
+// NewSetCoworkPagePropertiesRequestWithBody constructs an http.Request for the SetCoworkPageProperties method, with any body, and a specified content type
+func NewSetCoworkPagePropertiesRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/properties"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRestoreCoworkPageRequest constructs an http.Request for the RestoreCoworkPage method
+func NewRestoreCoworkPageRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/restore"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartCoworkPageMeetingRequest calls the generic StartCoworkPageMeeting builder with application/json body
+func NewStartCoworkPageMeetingRequest(server string, org Org, coworkPageID CoworkPageID, body StartCoworkPageMeetingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartCoworkPageMeetingRequestWithBody(server, org, coworkPageID, "application/json", bodyReader)
+}
+
+// NewStartCoworkPageMeetingRequestWithBody constructs an http.Request for the StartCoworkPageMeeting method, with any body, and a specified content type
+func NewStartCoworkPageMeetingRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/room/meetings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAddCoworkPageActionItemRequest calls the generic AddCoworkPageActionItem builder with application/json body
+func NewAddCoworkPageActionItemRequest(server string, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, body AddCoworkPageActionItemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddCoworkPageActionItemRequestWithBody(server, org, coworkPageID, coworkMeetingID, "application/json", bodyReader)
+}
+
+// NewAddCoworkPageActionItemRequestWithBody constructs an http.Request for the AddCoworkPageActionItem method, with any body, and a specified content type
+func NewAddCoworkPageActionItemRequestWithBody(server string, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "meeting", coworkMeetingID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/room/meetings/" + pathParam2 + "/action-items"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewChangeCoworkPageSheetRequest calls the generic ChangeCoworkPageSheet builder with application/json body
+func NewChangeCoworkPageSheetRequest(server string, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageSheetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeCoworkPageSheetRequestWithBody(server, org, coworkPageID, "application/json", bodyReader)
+}
+
+// NewChangeCoworkPageSheetRequestWithBody constructs an http.Request for the ChangeCoworkPageSheet method, with any body, and a specified content type
+func NewChangeCoworkPageSheetRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/sheet"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListCoworkPageVersionsRequest constructs an http.Request for the ListCoworkPageVersions method
+func NewListCoworkPageVersionsRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/versions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkPageVersionRequest constructs an http.Request for the GetCoworkPageVersion method
+func NewGetCoworkPageVersionRequest(server string, org Org, coworkPageID CoworkPageID, version int) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/versions/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewQueryCoworkViewRequest calls the generic QueryCoworkView builder with application/json body
+func NewQueryCoworkViewRequest(server string, org Org, coworkPageID CoworkPageID, coworkViewID CoworkViewID, body QueryCoworkViewJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewQueryCoworkViewRequestWithBody(server, org, coworkPageID, coworkViewID, "application/json", bodyReader)
+}
+
+// NewQueryCoworkViewRequestWithBody constructs an http.Request for the QueryCoworkView method, with any body, and a specified content type
+func NewQueryCoworkViewRequestWithBody(server string, org Org, coworkPageID CoworkPageID, coworkViewID CoworkViewID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "view", coworkViewID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/views/" + pathParam2 + "/query"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListPinnedCoworkPagesRequest constructs an http.Request for the ListPinnedCoworkPages method
+func NewListPinnedCoworkPagesRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pinned-pages"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -30033,6 +33420,67 @@ func NewRecordCoworkTodoRunRequestWithBody(server string, org Org, registeredBot
 	return req, nil
 }
 
+// NewRecordCoworkPageRunRequest calls the generic RecordCoworkPageRun builder with application/json body
+func NewRecordCoworkPageRunRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body RecordCoworkPageRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRecordCoworkPageRunRequestWithBody(server, org, registeredBotSlug, coworkPageID, "application/json", bodyReader)
+}
+
+// NewRecordCoworkPageRunRequestWithBody constructs an http.Request for the RecordCoworkPageRun method, with any body, and a specified content type
+func NewRecordCoworkPageRunRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/cowork/pages/" + pathParam2 + "/runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListBotCoworkSharedRequest constructs an http.Request for the ListBotCoworkShared method
 func NewListBotCoworkSharedRequest(server string, org Org, registeredBotSlug RegisteredBotSlug) (*http.Request, error) {
 	var err error
@@ -32808,31 +36256,109 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
 	PutConnectionAllowListWithResponse(ctx context.Context, org Org, connectionName ConnectionName, body PutConnectionAllowListJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectionAllowListResponse, error)
 
+	// ListMyAssignedCoworkPagesWithResponse The pages of the organization's Cowork the caller is to do. Requires `iam:document.read`.
+	//
+	// The pages of the whole Cowork, outside the trash and the bots' memory, whose `assignee` or `accountable` is the caller and whose `status` is not `done`, filtered and ordered by the server: the earliest `due` first, the undated last, then the latest change. At most 200 at a time, without their bodies, each with the ways it names the caller (ADR-0356, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/agenda/assigned (the `ListMyAssignedCoworkPages` operationId).
+	ListMyAssignedCoworkPagesWithResponse(ctx context.Context, org Org, params *ListMyAssignedCoworkPagesParams, reqEditors ...RequestEditorFn) (*ListMyAssignedCoworkPagesResponse, error)
+
+	// ListMyScheduledCoworkPagesWithResponse The pages of the organization's Cowork the caller is to attend, by time. Requires `iam:document.read`.
+	//
+	// The pages of the whole Cowork, outside the trash and the bots' memory, whose `when` meets the span from `from` to `to` and whose `attendees` or `assignee` name the caller, filtered and ordered by the server: the earliest start first. At most 200 at a time, without their bodies, each with the ways it names the caller. A span longer than 92 days is refused with 400 (ADR-0356, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/agenda/scheduled (the `ListMyScheduledCoworkPages` operationId).
+	ListMyScheduledCoworkPagesWithResponse(ctx context.Context, org Org, params *ListMyScheduledCoworkPagesParams, reqEditors ...RequestEditorFn) (*ListMyScheduledCoworkPagesResponse, error)
+
+	// ListCoworkMemoryPagesWithResponse List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
+	//
+	// The children of the page `parent` names in the bot's own memory page, of the bot's page itself where absent, in their order and without their bodies; with `q`, the pages under it whose title or body holds `q`, the latest change first, at most 50. The bot's page is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/memory-pages/{bot} (the `ListCoworkMemoryPages` operationId).
+	ListCoworkMemoryPagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryPagesParams, reqEditors ...RequestEditorFn) (*ListCoworkMemoryPagesResponse, error)
+
+	// RememberCoworkPageWithBodyWithResponse Make a page in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// The bot is its author, and `parent` is a page in the bot's own memory page, that page itself where absent. The page follows the rules of every page, counts against the organization's Cowork limit and wakes nobody (ADR-0295, ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot} (the `RememberCoworkPage` operationId).
+	RememberCoworkPageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RememberCoworkPageResponse, error)
+
+	// RememberCoworkPageWithResponse Make a page in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// The bot is its author, and `parent` is a page in the bot's own memory page, that page itself where absent. The page follows the rules of every page, counts against the organization's Cowork limit and wakes nobody (ADR-0295, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot} (the `RememberCoworkPage` operationId).
+	RememberCoworkPageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*RememberCoworkPageResponse, error)
+
+	// GetCoworkMemoryPageWithResponse Read a page of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+	//
+	// The page with its body. A page outside the bot's own memory page is answered as one that does not exist (ADR-0295, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/memory-pages/{bot}/{page} (the `GetCoworkMemoryPage` operationId).
+	GetCoworkMemoryPageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*GetCoworkMemoryPageResponse, error)
+
+	// ChangeCoworkMemoryPageWithBodyWithResponse Change a page of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// As `changeCoworkPage`, inside the bot's own memory page; that page itself is not changed (ADR-0295, ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/memory-pages/{bot}/{page} (the `ChangeCoworkMemoryPage` operationId).
+	ChangeCoworkMemoryPageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkMemoryPageResponse, error)
+
+	// ChangeCoworkMemoryPageWithResponse Change a page of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// As `changeCoworkPage`, inside the bot's own memory page; that page itself is not changed (ADR-0295, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/memory-pages/{bot}/{page} (the `ChangeCoworkMemoryPage` operationId).
+	ChangeCoworkMemoryPageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body ChangeCoworkMemoryPageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkMemoryPageResponse, error)
+
 	// ListCoworkMemoryWithResponse List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 	//
-	// The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
+	// Deprecated: `listCoworkMemoryPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/memory/{bot} (the `ListCoworkMemory` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryParams, reqEditors ...RequestEditorFn) (*ListCoworkMemoryResponse, error)
 
 	// RememberCoworkWithBodyWithResponse Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 	//
-	// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+	// Deprecated: `rememberCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RememberCoworkWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RememberCoworkResponse, error)
 
 	// RememberCoworkWithResponse Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 	//
-	// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+	// Deprecated: `rememberCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RememberCoworkWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkJSONRequestBody, reqEditors ...RequestEditorFn) (*RememberCoworkResponse, error)
 
 	// ForgetCoworkMemoryWithResponse Delete a node of a registered bot's own memory for good. Requires being the bot, and `iam:document.write`.
@@ -32846,119 +36372,145 @@ type ClientWithResponsesInterface interface {
 
 	// GetCoworkMemoryWithResponse Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 	//
-	// The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
+	// Deprecated: `getCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/memory/{bot}/{node} (the `GetCoworkMemory` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkMemoryResponse, error)
 
 	// ChangeCoworkMemoryWithBodyWithResponse Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 	//
-	// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+	// Deprecated: `changeCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ChangeCoworkMemoryWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkMemoryResponse, error)
 
 	// ChangeCoworkMemoryWithResponse Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 	//
-	// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+	// Deprecated: `changeCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ChangeCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body ChangeCoworkMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkMemoryResponse, error)
 
 	// ListMyCoworkScheduleWithResponse The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
+	// Deprecated: `listMyScheduledCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/my-schedule (the `ListMyCoworkSchedule` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListMyCoworkScheduleWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListMyCoworkScheduleResponse, error)
 
 	// ListMyCoworkTodosWithResponse The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
+	// Deprecated: `listMyAssignedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/my-todos (the `ListMyCoworkTodos` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListMyCoworkTodosWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListMyCoworkTodosResponse, error)
 
 	// ListCoworkNodesWithResponse List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+	// Deprecated: `listCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListCoworkNodesWithResponse(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*ListCoworkNodesResponse, error)
 
 	// CreateCoworkNodeWithBodyWithResponse Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
 	//
-	// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+	// Deprecated: `createCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CreateCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCoworkNodeResponse, error)
 
 	// CreateCoworkNodeWithResponse Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
 	//
-	// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+	// Deprecated: `createCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CreateCoworkNodeWithResponse(ctx context.Context, org Org, body CreateCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCoworkNodeResponse, error)
 
 	// TrashCoworkNodeWithResponse Move a node and what it holds to the trash. Requires `iam:document.write`.
 	//
-	// The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+	// Deprecated: `trashCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/cowork/nodes/{node} (the `TrashCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	TrashCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*TrashCoworkNodeResponse, error)
 
 	// GetCoworkNodeWithResponse Read a node of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+	// Deprecated: `getCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node} (the `GetCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkNodeResponse, error)
 
 	// ChangeCoworkNodeWithBodyWithResponse Change a node's body, properties or drawer. Requires `iam:document.write`.
 	//
-	// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+	// Deprecated: `changeCoworkPage`, `setCoworkPageProperties` and `changeCoworkPageSheet` replace it, and it goes when the node shapes do (ADR-0363). Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ChangeCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error)
 
 	// ChangeCoworkNodeWithResponse Change a node's body, properties or drawer. Requires `iam:document.write`.
 	//
-	// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+	// Deprecated: `changeCoworkPage`, `setCoworkPageProperties` and `changeCoworkPageSheet` replace it, and it goes when the node shapes do (ADR-0363). Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ChangeCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error)
 
 	// ListCoworkBacklinksWithResponse The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
+	// Deprecated: `listCoworkPageBacklinks` replaces it, and it goes when the node shapes do (ADR-0363). The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListCoworkBacklinksWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkBacklinksResponse, error)
 
 	// CheckCoworkBotReadWithBodyWithResponse Ask whether a bot may be handed a node to read. Requires `iam:document.read`.
@@ -33026,11 +36578,13 @@ type ClientWithResponsesInterface interface {
 
 	// PutCoworkFileWithBodyWithResponse Keep a file in a file node. Requires `iam:document.write`.
 	//
-	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+	// Deprecated: `putCoworkPageFile` replaces it, and it goes when the node shapes do (ADR-0363). The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PutCoworkFileWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkFileResponse, error)
 
 	// JoinCoworkLiveWithResponse Open a page or a canvas for live editing. Requires `iam:document.write`.
@@ -33072,38 +36626,46 @@ type ClientWithResponsesInterface interface {
 
 	// PushCoworkLiveWithBodyWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 	//
-	// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	// Deprecated: `pushCoworkPageLive` replaces it, and it goes when the node shapes do (ADR-0363). Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PushCoworkLiveWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PushCoworkLiveResponse, error)
 
 	// PushCoworkLiveWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 	//
-	// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	// Deprecated: `pushCoworkPageLive` replaces it, and it goes when the node shapes do (ADR-0363). Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PushCoworkLiveWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PushCoworkLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*PushCoworkLiveResponse, error)
 
 	// MoveCoworkNodeWithBodyWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
 	//
-	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+	// Deprecated: `moveCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	MoveCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error)
 
 	// MoveCoworkNodeWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
 	//
-	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+	// Deprecated: `moveCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	MoveCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error)
 
 	// UnpinCoworkNodeWithResponse Unpin a node. Requires `iam:document.write`.
@@ -33153,11 +36715,13 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreCoworkNodeWithResponse Bring a node back from the trash. Requires `iam:document.write`.
 	//
-	// A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+	// Deprecated: `restoreCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RestoreCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*RestoreCoworkNodeResponse, error)
 
 	// GetCoworkRoomWithResponse Who is in a chat room and its meetings. Requires `iam:document.read`.
@@ -33171,20 +36735,24 @@ type ClientWithResponsesInterface interface {
 
 	// StartCoworkMeetingWithBodyWithResponse Start a meeting in a chat room. Requires `iam:document.write`.
 	//
-	// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+	// Deprecated: `startCoworkPageMeeting` replaces it, and it goes when the node shapes do (ADR-0363). Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartCoworkMeetingWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartCoworkMeetingResponse, error)
 
 	// StartCoworkMeetingWithResponse Start a meeting in a chat room. Requires `iam:document.write`.
 	//
-	// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+	// Deprecated: `startCoworkPageMeeting` replaces it, and it goes when the node shapes do (ADR-0363). Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartCoworkMeetingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*StartCoworkMeetingResponse, error)
 
 	// EndCoworkMeetingWithResponse End a meeting of a chat room. Requires `iam:document.write`.
@@ -33198,20 +36766,24 @@ type ClientWithResponsesInterface interface {
 
 	// AddCoworkMeetingTodoWithBodyWithResponse Add an action item of a meeting. Requires `iam:document.write`.
 	//
-	// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+	// Deprecated: `addCoworkPageActionItem` replaces it, and it goes when the node shapes do (ADR-0363). Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	AddCoworkMeetingTodoWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddCoworkMeetingTodoResponse, error)
 
 	// AddCoworkMeetingTodoWithResponse Add an action item of a meeting. Requires `iam:document.write`.
 	//
-	// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+	// Deprecated: `addCoworkPageActionItem` replaces it, and it goes when the node shapes do (ADR-0363). Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	AddCoworkMeetingTodoWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*AddCoworkMeetingTodoResponse, error)
 
 	// SetCoworkRoomMembersWithBodyWithResponse Set who is in a chat room. Requires `iam:document.write`.
@@ -33288,47 +36860,318 @@ type ClientWithResponsesInterface interface {
 
 	// ListCoworkNodeVersionsWithResponse List a node's versions. Requires `iam:document.read`.
 	//
-	// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+	// Deprecated: `listCoworkPageVersions` replaces it, and it goes when the node shapes do (ADR-0363). Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/versions (the `ListCoworkNodeVersions` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListCoworkNodeVersionsWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkNodeVersionsResponse, error)
 
 	// GetCoworkNodeVersionWithResponse Read one version of a node. Requires `iam:document.read`.
 	//
-	// The version with its body, properties and drawer (ADR-0287).
+	// Deprecated: `getCoworkPageVersion` replaces it, and it goes when the node shapes do (ADR-0363). The version with its body, properties and drawer (ADR-0287).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetCoworkNodeVersionWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*GetCoworkNodeVersionResponse, error)
+
+	// SearchCoworkPagesWithResponse Search the pages of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The pages the caller may read whose title starts with a word of `q` or whose body holds it, the latest change first, at most 50, without their bodies. `under` keeps the descendants of one page; the whole Cowork where absent. The bots' memory is never searched, and the trash only when `under` is a page in it (ADR-0356, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/page-search (the `SearchCoworkPages` operationId).
+	SearchCoworkPagesWithResponse(ctx context.Context, org Org, params *SearchCoworkPagesParams, reqEditors ...RequestEditorFn) (*SearchCoworkPagesResponse, error)
+
+	// GetCoworkPageTreeWithResponse The pages of the organization's Cowork as a tree, without bodies. Requires `iam:document.read`.
+	//
+	// The pages outside the trash and the bots' memory that the caller may read, each with its parent and its place among its siblings, at most 2,000, a parent before its children; a page past that bound is read with `listCoworkPages` (ADR-0288, ADR-0356, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/page-tree (the `GetCoworkPageTree` operationId).
+	GetCoworkPageTreeWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkPageTreeResponse, error)
+
+	// ListCoworkPagesWithResponse List the children of a page of the organization's Cowork, or its trash. Requires `iam:document.read`.
+	//
+	// The children of the page `parent` names, the top pages where absent, in their order and without their bodies, 200 to a page. A page in the trash is not listed under its parent; with `trashed`, the pages in the trash whose parent is not are listed instead, the latest trashed first. Only what the caller may read is listed, and nothing of the bots' memory (ADR-0356, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages (the `ListCoworkPages` operationId).
+	ListCoworkPagesWithResponse(ctx context.Context, org Org, params *ListCoworkPagesParams, reqEditors ...RequestEditorFn) (*ListCoworkPagesResponse, error)
+
+	// CreateCoworkPageWithBodyWithResponse Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
+	//
+	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar. A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages (the `CreateCoworkPage` operationId).
+	CreateCoworkPageWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCoworkPageResponse, error)
+
+	// CreateCoworkPageWithResponse Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
+	//
+	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar. A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages (the `CreateCoworkPage` operationId).
+	CreateCoworkPageWithResponse(ctx context.Context, org Org, body CreateCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCoworkPageResponse, error)
+
+	// TrashCoworkPageWithResponse Put a page and its children in the trash. Requires `iam:document.write`.
+	//
+	// Marks the page trashed, keeping its parent and its place, so who may read it does not change; its children go with it. It leaves its parent's lists and views, and `purgeCoworkNode` deletes it for good (ADR-0356, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/cowork/pages/{page} (the `TrashCoworkPage` operationId).
+	TrashCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*TrashCoworkPageResponse, error)
+
+	// GetCoworkPageWithResponse Read a page of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The page with its body, its values and its sheet. A page of another organization, or of the bots' memory, is answered as one that does not exist (ADR-0356, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page} (the `GetCoworkPage` operationId).
+	GetCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*GetCoworkPageResponse, error)
+
+	// ChangeCoworkPageWithBodyWithResponse Change a page's title or body. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed over `version`, and the change is a version. A body is merged into what others wrote since: where they changed the same place the answer is 409. A title written over a version that is not the latest is 409. A page's values are set by `setCoworkPageProperties` and its sheet by `changeCoworkPageSheet`. A change that changes nothing is 400, and a page in the trash is restored before it is changed (ADR-0356, ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page} (the `ChangeCoworkPage` operationId).
+	ChangeCoworkPageWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkPageResponse, error)
+
+	// ChangeCoworkPageWithResponse Change a page's title or body. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed over `version`, and the change is a version. A body is merged into what others wrote since: where they changed the same place the answer is 409. A title written over a version that is not the latest is 409. A page's values are set by `setCoworkPageProperties` and its sheet by `changeCoworkPageSheet`. A change that changes nothing is 400, and a page in the trash is restored before it is changed (ADR-0356, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page} (the `ChangeCoworkPage` operationId).
+	ChangeCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkPageResponse, error)
+
+	// ListCoworkPageBacklinksWithResponse The pages that link a page of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The pages outside the trash and the bots' memory, that the caller may read, whose body links the page as `[title](node:<id>)` or one of its views as `[title](view:<id>/<view>)`, without their bodies, at most 200 (ADR-0298, ADR-0356, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/backlinks (the `ListCoworkPageBacklinks` operationId).
+	ListCoworkPageBacklinksWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkPageBacklinksResponse, error)
+
+	// PutCoworkPageFileWithBodyWithResponse Keep a file in a page of kind file. Requires `iam:document.write`.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file` (ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/file (the `PutCoworkPageFile` operationId).
+	PutCoworkPageFileWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkPageFileResponse, error)
+
+	// PushCoworkPageLiveWithBodyWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+	//
+	// As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/live/updates (the `PushCoworkPageLive` operationId).
+	PushCoworkPageLiveWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PushCoworkPageLiveResponse, error)
+
+	// PushCoworkPageLiveWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+	//
+	// As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/live/updates (the `PushCoworkPageLive` operationId).
+	PushCoworkPageLiveWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body PushCoworkPageLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*PushCoworkPageLiveResponse, error)
+
+	// MoveCoworkPageWithBodyWithResponse Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
+	//
+	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
+	MoveCoworkPageWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveCoworkPageResponse, error)
+
+	// MoveCoworkPageWithResponse Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
+	//
+	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
+	MoveCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body MoveCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCoworkPageResponse, error)
+
+	// SetCoworkPagePropertiesWithBodyWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
+	//
+	// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page}/properties (the `SetCoworkPageProperties` operationId).
+	SetCoworkPagePropertiesWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoworkPagePropertiesResponse, error)
+
+	// SetCoworkPagePropertiesWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
+	//
+	// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page}/properties (the `SetCoworkPageProperties` operationId).
+	SetCoworkPagePropertiesWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body SetCoworkPagePropertiesJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoworkPagePropertiesResponse, error)
+
+	// RestoreCoworkPageWithResponse Bring a page back from the trash. Requires `iam:document.write`.
+	//
+	// Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place. A page whose parent is still in the trash is refused with 400 `cowork.parent_trashed` (ADR-0356, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/restore (the `RestoreCoworkPage` operationId).
+	RestoreCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*RestoreCoworkPageResponse, error)
+
+	// StartCoworkPageMeetingWithBodyWithResponse Start a meeting in a chat room page. Requires `iam:document.write`.
+	//
+	// As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings (the `StartCoworkPageMeeting` operationId).
+	StartCoworkPageMeetingWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartCoworkPageMeetingResponse, error)
+
+	// StartCoworkPageMeetingWithResponse Start a meeting in a chat room page. Requires `iam:document.write`.
+	//
+	// As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings (the `StartCoworkPageMeeting` operationId).
+	StartCoworkPageMeetingWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body StartCoworkPageMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*StartCoworkPageMeetingResponse, error)
+
+	// AddCoworkPageActionItemWithBodyWithResponse Add an action item of a meeting as a page. Requires `iam:document.write`.
+	//
+	// Makes a page under the meeting page, or under the page `parent` names, with the values the item gives, and adds the line `- [ ] [title](node:<id>)` linking it at the end of the meeting's notes, as a version of the meeting page (ADR-0293, ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items (the `AddCoworkPageActionItem` operationId).
+	AddCoworkPageActionItemWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddCoworkPageActionItemResponse, error)
+
+	// AddCoworkPageActionItemWithResponse Add an action item of a meeting as a page. Requires `iam:document.write`.
+	//
+	// Makes a page under the meeting page, or under the page `parent` names, with the values the item gives, and adds the line `- [ ] [title](node:<id>)` linking it at the end of the meeting's notes, as a version of the meeting page (ADR-0293, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items (the `AddCoworkPageActionItem` operationId).
+	AddCoworkPageActionItemWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, body AddCoworkPageActionItemJSONRequestBody, reqEditors ...RequestEditorFn) (*AddCoworkPageActionItemResponse, error)
+
+	// ChangeCoworkPageSheetWithBodyWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
+	//
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/sheet (the `ChangeCoworkPageSheet` operationId).
+	ChangeCoworkPageSheetWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkPageSheetResponse, error)
+
+	// ChangeCoworkPageSheetWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
+	//
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/sheet (the `ChangeCoworkPageSheet` operationId).
+	ChangeCoworkPageSheetWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageSheetJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkPageSheetResponse, error)
+
+	// ListCoworkPageVersionsWithResponse List a page's versions. Requires `iam:document.read`.
+	//
+	// Every version of the page, the latest first, without their bodies: what kind of change made it, the parent it stood under, who made it and when (ADR-0356, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/versions (the `ListCoworkPageVersions` operationId).
+	ListCoworkPageVersionsWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkPageVersionsResponse, error)
+
+	// GetCoworkPageVersionWithResponse Read one version of a page. Requires `iam:document.read`.
+	//
+	// The version with its title, body, values and sheet (ADR-0356, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/versions/{version} (the `GetCoworkPageVersion` operationId).
+	GetCoworkPageVersionWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, version int, reqEditors ...RequestEditorFn) (*GetCoworkPageVersionResponse, error)
+
+	// QueryCoworkViewWithBodyWithResponse Read a view of a page's children, filtered and sorted. Requires `iam:document.read`.
+	//
+	// The children of the page outside the trash that the caller may read, filtered and sorted by the server: by the view's filter and sort, or by the ones the query gives in their place, then by their order among their siblings and their ID. A board answers its rows column after column, in the order of its status or select property, with the size of each column; a calendar answers the rows its date property places between `from` and `to`. A day is read in `timeZone`, and a person condition may name `me`, the caller. At most 200 rows are answered at a time, without their bodies, and `pageToken` reads on after the last row answered even where it has since changed. A condition or a sort its kind does not allow is refused with 400 `cowork.filter` or `cowork.sort`, and a token no page of this query answered with 400 `cowork.cursor` (ADR-0356, ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/views/{view}/query (the `QueryCoworkView` operationId).
+	QueryCoworkViewWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkViewID CoworkViewID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueryCoworkViewResponse, error)
+
+	// QueryCoworkViewWithResponse Read a view of a page's children, filtered and sorted. Requires `iam:document.read`.
+	//
+	// The children of the page outside the trash that the caller may read, filtered and sorted by the server: by the view's filter and sort, or by the ones the query gives in their place, then by their order among their siblings and their ID. A board answers its rows column after column, in the order of its status or select property, with the size of each column; a calendar answers the rows its date property places between `from` and `to`. A day is read in `timeZone`, and a person condition may name `me`, the caller. At most 200 rows are answered at a time, without their bodies, and `pageToken` reads on after the last row answered even where it has since changed. A condition or a sort its kind does not allow is refused with 400 `cowork.filter` or `cowork.sort`, and a token no page of this query answered with 400 `cowork.cursor` (ADR-0356, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/views/{view}/query (the `QueryCoworkView` operationId).
+	QueryCoworkViewWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkViewID CoworkViewID, body QueryCoworkViewJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryCoworkViewResponse, error)
+
+	// ListPinnedCoworkPagesWithResponse The organization's pinned pages. Requires `iam:document.read`.
+	//
+	// The pinned pages outside the trash that the caller may read, without bodies, first pinned first (ADR-0288, ADR-0363).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pinned-pages (the `ListPinnedCoworkPages` operationId).
+	ListPinnedCoworkPagesWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListPinnedCoworkPagesResponse, error)
 
 	// ListCoworkPinsWithResponse The organization's pinned nodes. Requires `iam:document.read`.
 	//
-	// The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+	// Deprecated: `listPinnedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/pins (the `ListCoworkPins` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListCoworkPinsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListCoworkPinsResponse, error)
 
 	// SearchCoworkWithResponse Search the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+	// Deprecated: `searchCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/search (the `SearchCowork` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	SearchCoworkWithResponse(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*SearchCoworkResponse, error)
 
 	// GetCoworkTreeWithResponse Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
 	//
-	// The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+	// Deprecated: `getCoworkPageTree` replaces it, and it goes when the node shapes do (ADR-0363). The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/tree (the `GetCoworkTree` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetCoworkTreeWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkTreeResponse, error)
 
 	// GetCoworkUsageWithResponse How much the organization's Cowork holds. Requires `iam:document.read`.
@@ -34873,21 +38716,43 @@ type ClientWithResponsesInterface interface {
 
 	// RecordCoworkTodoRunWithBodyWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 	//
-	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
+	// Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RecordCoworkTodoRunWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordCoworkTodoRunResponse, error)
 
 	// RecordCoworkTodoRunWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 	//
-	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
+	// Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RecordCoworkTodoRunWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body RecordCoworkTodoRunJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordCoworkTodoRunResponse, error)
+
+	// RecordCoworkPageRunWithBodyWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+	//
+	// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs (the `RecordCoworkPageRun` operationId).
+	RecordCoworkPageRunWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordCoworkPageRunResponse, error)
+
+	// RecordCoworkPageRunWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+	//
+	// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs (the `RecordCoworkPageRun` operationId).
+	RecordCoworkPageRunWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body RecordCoworkPageRunJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordCoworkPageRunResponse, error)
 
 	// ListBotCoworkSharedWithResponse The pages shared with the registered bot. Presents the bot's credential.
 	//
@@ -41197,6 +45062,469 @@ func (r PutConnectionAllowListResponse) ContentType() string {
 	return ""
 }
 
+type ListMyAssignedCoworkPagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkAgenda
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyAssignedCoworkPagesResponse) GetJSON200() *CoworkAgenda {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyAssignedCoworkPagesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyAssignedCoworkPagesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMyAssignedCoworkPagesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyAssignedCoworkPagesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyAssignedCoworkPagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyAssignedCoworkPagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyAssignedCoworkPagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyAssignedCoworkPagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyScheduledCoworkPagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkAgenda
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyScheduledCoworkPagesResponse) GetJSON200() *CoworkAgenda {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyScheduledCoworkPagesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyScheduledCoworkPagesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMyScheduledCoworkPagesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyScheduledCoworkPagesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyScheduledCoworkPagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyScheduledCoworkPagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyScheduledCoworkPagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyScheduledCoworkPagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkMemoryPagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkMemoryPagesResponse) GetJSON200() *CoworkPageList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListCoworkMemoryPagesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListCoworkMemoryPagesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListCoworkMemoryPagesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListCoworkMemoryPagesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListCoworkMemoryPagesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkMemoryPagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkMemoryPagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkMemoryPagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkMemoryPagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RememberCoworkPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RememberCoworkPageResponse) GetJSON201() *CoworkPage {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RememberCoworkPageResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RememberCoworkPageResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RememberCoworkPageResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RememberCoworkPageResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RememberCoworkPageResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r RememberCoworkPageResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r RememberCoworkPageResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RememberCoworkPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RememberCoworkPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RememberCoworkPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RememberCoworkPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkMemoryPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPage
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkMemoryPageResponse) GetJSON200() *CoworkPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetCoworkMemoryPageResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetCoworkMemoryPageResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetCoworkMemoryPageResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetCoworkMemoryPageResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkMemoryPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkMemoryPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkMemoryPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkMemoryPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeCoworkMemoryPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeCoworkMemoryPageResponse) GetJSON200() *CoworkPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeCoworkMemoryPageResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeCoworkMemoryPageResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeCoworkMemoryPageResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ChangeCoworkMemoryPageResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ChangeCoworkMemoryPageResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ChangeCoworkMemoryPageResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ChangeCoworkMemoryPageResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeCoworkMemoryPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeCoworkMemoryPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeCoworkMemoryPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeCoworkMemoryPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListCoworkMemoryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -44307,6 +48635,1575 @@ func (r GetCoworkNodeVersionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetCoworkNodeVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SearchCoworkPagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchCoworkPagesResponse) GetJSON200() *CoworkPageList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SearchCoworkPagesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SearchCoworkPagesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SearchCoworkPagesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SearchCoworkPagesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchCoworkPagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchCoworkPagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchCoworkPagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchCoworkPagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkPageTreeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkPageTreeResponse) GetJSON200() *CoworkPageList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetCoworkPageTreeResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetCoworkPageTreeResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetCoworkPageTreeResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkPageTreeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkPageTreeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkPageTreeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkPageTreeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkPagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkPagesResponse) GetJSON200() *CoworkPageList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListCoworkPagesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListCoworkPagesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListCoworkPagesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListCoworkPagesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListCoworkPagesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkPagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkPagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkPagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkPagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateCoworkPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateCoworkPageResponse) GetJSON201() *CoworkPage {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateCoworkPageResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CreateCoworkPageResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateCoworkPageResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CreateCoworkPageResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateCoworkPageResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CreateCoworkPageResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CreateCoworkPageResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateCoworkPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateCoworkPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateCoworkPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateCoworkPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TrashCoworkPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPage
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TrashCoworkPageResponse) GetJSON200() *CoworkPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TrashCoworkPageResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TrashCoworkPageResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r TrashCoworkPageResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r TrashCoworkPageResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TrashCoworkPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TrashCoworkPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TrashCoworkPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TrashCoworkPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPage
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkPageResponse) GetJSON200() *CoworkPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetCoworkPageResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetCoworkPageResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetCoworkPageResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetCoworkPageResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeCoworkPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeCoworkPageResponse) GetJSON200() *CoworkPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeCoworkPageResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeCoworkPageResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeCoworkPageResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ChangeCoworkPageResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ChangeCoworkPageResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ChangeCoworkPageResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ChangeCoworkPageResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeCoworkPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeCoworkPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeCoworkPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeCoworkPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkPageBacklinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkPageBacklinksResponse) GetJSON200() *CoworkPageList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListCoworkPageBacklinksResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListCoworkPageBacklinksResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListCoworkPageBacklinksResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListCoworkPageBacklinksResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkPageBacklinksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkPageBacklinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkPageBacklinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkPageBacklinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutCoworkPageFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutCoworkPageFileResponse) GetJSON200() *CoworkPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutCoworkPageFileResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutCoworkPageFileResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutCoworkPageFileResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutCoworkPageFileResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r PutCoworkPageFileResponse) GetApplicationproblemJSON413() *Error {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r PutCoworkPageFileResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutCoworkPageFileResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutCoworkPageFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutCoworkPageFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutCoworkPageFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutCoworkPageFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PushCoworkPageLiveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageLivePush
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PushCoworkPageLiveResponse) GetJSON200() *CoworkPageLivePush {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PushCoworkPageLiveResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PushCoworkPageLiveResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PushCoworkPageLiveResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PushCoworkPageLiveResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r PushCoworkPageLiveResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PushCoworkPageLiveResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PushCoworkPageLiveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PushCoworkPageLiveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PushCoworkPageLiveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PushCoworkPageLiveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveCoworkPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveCoworkPageResponse) GetJSON200() *CoworkPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r MoveCoworkPageResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r MoveCoworkPageResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r MoveCoworkPageResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r MoveCoworkPageResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r MoveCoworkPageResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r MoveCoworkPageResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveCoworkPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveCoworkPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveCoworkPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveCoworkPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetCoworkPagePropertiesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetCoworkPagePropertiesResponse) GetJSON200() *CoworkPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetCoworkPagePropertiesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetCoworkPagePropertiesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetCoworkPagePropertiesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetCoworkPagePropertiesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r SetCoworkPagePropertiesResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetCoworkPagePropertiesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetCoworkPagePropertiesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetCoworkPagePropertiesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetCoworkPagePropertiesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetCoworkPagePropertiesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestoreCoworkPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreCoworkPageResponse) GetJSON200() *CoworkPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RestoreCoworkPageResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RestoreCoworkPageResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RestoreCoworkPageResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RestoreCoworkPageResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r RestoreCoworkPageResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreCoworkPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreCoworkPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreCoworkPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreCoworkPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartCoworkPageMeetingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkMeeting
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r StartCoworkPageMeetingResponse) GetJSON201() *CoworkMeeting {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r StartCoworkPageMeetingResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r StartCoworkPageMeetingResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r StartCoworkPageMeetingResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r StartCoworkPageMeetingResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r StartCoworkPageMeetingResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r StartCoworkPageMeetingResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r StartCoworkPageMeetingResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r StartCoworkPageMeetingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartCoworkPageMeetingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartCoworkPageMeetingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartCoworkPageMeetingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddCoworkPageActionItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddCoworkPageActionItemResponse) GetJSON201() *CoworkPage {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AddCoworkPageActionItemResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AddCoworkPageActionItemResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AddCoworkPageActionItemResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AddCoworkPageActionItemResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AddCoworkPageActionItemResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r AddCoworkPageActionItemResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r AddCoworkPageActionItemResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AddCoworkPageActionItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddCoworkPageActionItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddCoworkPageActionItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddCoworkPageActionItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeCoworkPageSheetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeCoworkPageSheetResponse) GetJSON200() *CoworkPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeCoworkPageSheetResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeCoworkPageSheetResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeCoworkPageSheetResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ChangeCoworkPageSheetResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ChangeCoworkPageSheetResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ChangeCoworkPageSheetResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ChangeCoworkPageSheetResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeCoworkPageSheetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeCoworkPageSheetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeCoworkPageSheetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeCoworkPageSheetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkPageVersionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageVersionList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkPageVersionsResponse) GetJSON200() *CoworkPageVersionList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListCoworkPageVersionsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListCoworkPageVersionsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListCoworkPageVersionsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListCoworkPageVersionsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkPageVersionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkPageVersionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkPageVersionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkPageVersionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkPageVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageVersion
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkPageVersionResponse) GetJSON200() *CoworkPageVersion {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetCoworkPageVersionResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetCoworkPageVersionResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetCoworkPageVersionResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetCoworkPageVersionResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetCoworkPageVersionResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkPageVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkPageVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkPageVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkPageVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type QueryCoworkViewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkViewAnswer
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r QueryCoworkViewResponse) GetJSON200() *CoworkViewAnswer {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r QueryCoworkViewResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r QueryCoworkViewResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r QueryCoworkViewResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r QueryCoworkViewResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r QueryCoworkViewResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r QueryCoworkViewResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r QueryCoworkViewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r QueryCoworkViewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r QueryCoworkViewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r QueryCoworkViewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPinnedCoworkPagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPinnedCoworkPagesResponse) GetJSON200() *CoworkPageList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListPinnedCoworkPagesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListPinnedCoworkPagesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListPinnedCoworkPagesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPinnedCoworkPagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPinnedCoworkPagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPinnedCoworkPagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPinnedCoworkPagesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -53621,6 +59518,89 @@ func (r RecordCoworkTodoRunResponse) ContentType() string {
 	return ""
 }
 
+type RecordCoworkPageRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RecordCoworkPageRunResponse) GetJSON200() *CoworkPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RecordCoworkPageRunResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RecordCoworkPageRunResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RecordCoworkPageRunResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RecordCoworkPageRunResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r RecordCoworkPageRunResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r RecordCoworkPageRunResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RecordCoworkPageRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RecordCoworkPageRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RecordCoworkPageRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RecordCoworkPageRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListBotCoworkSharedResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -57826,13 +63806,135 @@ func (c *ClientWithResponses) PutConnectionAllowListWithResponse(ctx context.Con
 	return ParsePutConnectionAllowListResponse(rsp)
 }
 
+// ListMyAssignedCoworkPagesWithResponse The pages of the organization's Cowork the caller is to do. Requires `iam:document.read`.
+//
+// The pages of the whole Cowork, outside the trash and the bots' memory, whose `assignee` or `accountable` is the caller and whose `status` is not `done`, filtered and ordered by the server: the earliest `due` first, the undated last, then the latest change. At most 200 at a time, without their bodies, each with the ways it names the caller (ADR-0356, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/agenda/assigned (the `ListMyAssignedCoworkPages` operationId).
+func (c *ClientWithResponses) ListMyAssignedCoworkPagesWithResponse(ctx context.Context, org Org, params *ListMyAssignedCoworkPagesParams, reqEditors ...RequestEditorFn) (*ListMyAssignedCoworkPagesResponse, error) {
+	rsp, err := c.ListMyAssignedCoworkPages(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyAssignedCoworkPagesResponse(rsp)
+}
+
+// ListMyScheduledCoworkPagesWithResponse The pages of the organization's Cowork the caller is to attend, by time. Requires `iam:document.read`.
+//
+// The pages of the whole Cowork, outside the trash and the bots' memory, whose `when` meets the span from `from` to `to` and whose `attendees` or `assignee` name the caller, filtered and ordered by the server: the earliest start first. At most 200 at a time, without their bodies, each with the ways it names the caller. A span longer than 92 days is refused with 400 (ADR-0356, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/agenda/scheduled (the `ListMyScheduledCoworkPages` operationId).
+func (c *ClientWithResponses) ListMyScheduledCoworkPagesWithResponse(ctx context.Context, org Org, params *ListMyScheduledCoworkPagesParams, reqEditors ...RequestEditorFn) (*ListMyScheduledCoworkPagesResponse, error) {
+	rsp, err := c.ListMyScheduledCoworkPages(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyScheduledCoworkPagesResponse(rsp)
+}
+
+// ListCoworkMemoryPagesWithResponse List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
+//
+// The children of the page `parent` names in the bot's own memory page, of the bot's page itself where absent, in their order and without their bodies; with `q`, the pages under it whose title or body holds `q`, the latest change first, at most 50. The bot's page is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/memory-pages/{bot} (the `ListCoworkMemoryPages` operationId).
+func (c *ClientWithResponses) ListCoworkMemoryPagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryPagesParams, reqEditors ...RequestEditorFn) (*ListCoworkMemoryPagesResponse, error) {
+	rsp, err := c.ListCoworkMemoryPages(ctx, org, registeredBotSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkMemoryPagesResponse(rsp)
+}
+
+// RememberCoworkPageWithBodyWithResponse Make a page in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// The bot is its author, and `parent` is a page in the bot's own memory page, that page itself where absent. The page follows the rules of every page, counts against the organization's Cowork limit and wakes nobody (ADR-0295, ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot} (the `RememberCoworkPage` operationId).
+func (c *ClientWithResponses) RememberCoworkPageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RememberCoworkPageResponse, error) {
+	rsp, err := c.RememberCoworkPageWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRememberCoworkPageResponse(rsp)
+}
+
+// RememberCoworkPageWithResponse Make a page in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// The bot is its author, and `parent` is a page in the bot's own memory page, that page itself where absent. The page follows the rules of every page, counts against the organization's Cowork limit and wakes nobody (ADR-0295, ADR-0363).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot} (the `RememberCoworkPage` operationId).
+func (c *ClientWithResponses) RememberCoworkPageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*RememberCoworkPageResponse, error) {
+	rsp, err := c.RememberCoworkPage(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRememberCoworkPageResponse(rsp)
+}
+
+// GetCoworkMemoryPageWithResponse Read a page of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+//
+// The page with its body. A page outside the bot's own memory page is answered as one that does not exist (ADR-0295, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/memory-pages/{bot}/{page} (the `GetCoworkMemoryPage` operationId).
+func (c *ClientWithResponses) GetCoworkMemoryPageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*GetCoworkMemoryPageResponse, error) {
+	rsp, err := c.GetCoworkMemoryPage(ctx, org, registeredBotSlug, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkMemoryPageResponse(rsp)
+}
+
+// ChangeCoworkMemoryPageWithBodyWithResponse Change a page of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// As `changeCoworkPage`, inside the bot's own memory page; that page itself is not changed (ADR-0295, ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/memory-pages/{bot}/{page} (the `ChangeCoworkMemoryPage` operationId).
+func (c *ClientWithResponses) ChangeCoworkMemoryPageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkMemoryPageResponse, error) {
+	rsp, err := c.ChangeCoworkMemoryPageWithBody(ctx, org, registeredBotSlug, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkMemoryPageResponse(rsp)
+}
+
+// ChangeCoworkMemoryPageWithResponse Change a page of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// As `changeCoworkPage`, inside the bot's own memory page; that page itself is not changed (ADR-0295, ADR-0363).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/memory-pages/{bot}/{page} (the `ChangeCoworkMemoryPage` operationId).
+func (c *ClientWithResponses) ChangeCoworkMemoryPageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body ChangeCoworkMemoryPageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkMemoryPageResponse, error) {
+	rsp, err := c.ChangeCoworkMemoryPage(ctx, org, registeredBotSlug, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkMemoryPageResponse(rsp)
+}
+
 // ListCoworkMemoryWithResponse List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 //
-// The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
+// Deprecated: `listCoworkMemoryPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/memory/{bot} (the `ListCoworkMemory` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryParams, reqEditors ...RequestEditorFn) (*ListCoworkMemoryResponse, error) {
 	rsp, err := c.ListCoworkMemory(ctx, org, registeredBotSlug, params, reqEditors...)
 	if err != nil {
@@ -57843,11 +63945,13 @@ func (c *ClientWithResponses) ListCoworkMemoryWithResponse(ctx context.Context, 
 
 // RememberCoworkWithBodyWithResponse Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 //
-// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+// Deprecated: `rememberCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) RememberCoworkWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RememberCoworkResponse, error) {
 	rsp, err := c.RememberCoworkWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
 	if err != nil {
@@ -57858,11 +63962,12 @@ func (c *ClientWithResponses) RememberCoworkWithBodyWithResponse(ctx context.Con
 
 // RememberCoworkWithResponse Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 //
-// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+// Deprecated: `rememberCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) RememberCoworkWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkJSONRequestBody, reqEditors ...RequestEditorFn) (*RememberCoworkResponse, error) {
 	rsp, err := c.RememberCowork(ctx, org, registeredBotSlug, body, reqEditors...)
 	if err != nil {
@@ -57888,11 +63993,13 @@ func (c *ClientWithResponses) ForgetCoworkMemoryWithResponse(ctx context.Context
 
 // GetCoworkMemoryWithResponse Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 //
-// The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
+// Deprecated: `getCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/memory/{bot}/{node} (the `GetCoworkMemory` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) GetCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkMemoryResponse, error) {
 	rsp, err := c.GetCoworkMemory(ctx, org, registeredBotSlug, coworkNodeID, reqEditors...)
 	if err != nil {
@@ -57903,11 +64010,13 @@ func (c *ClientWithResponses) GetCoworkMemoryWithResponse(ctx context.Context, o
 
 // ChangeCoworkMemoryWithBodyWithResponse Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 //
-// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+// Deprecated: `changeCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /v1/orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ChangeCoworkMemoryWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkMemoryResponse, error) {
 	rsp, err := c.ChangeCoworkMemoryWithBody(ctx, org, registeredBotSlug, coworkNodeID, contentType, body, reqEditors...)
 	if err != nil {
@@ -57918,11 +64027,12 @@ func (c *ClientWithResponses) ChangeCoworkMemoryWithBodyWithResponse(ctx context
 
 // ChangeCoworkMemoryWithResponse Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
 //
-// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+// Deprecated: `changeCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /v1/orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ChangeCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body ChangeCoworkMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkMemoryResponse, error) {
 	rsp, err := c.ChangeCoworkMemory(ctx, org, registeredBotSlug, coworkNodeID, body, reqEditors...)
 	if err != nil {
@@ -57933,11 +64043,13 @@ func (c *ClientWithResponses) ChangeCoworkMemoryWithResponse(ctx context.Context
 
 // ListMyCoworkScheduleWithResponse The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
 //
-// The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
+// Deprecated: `listMyScheduledCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/my-schedule (the `ListMyCoworkSchedule` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListMyCoworkScheduleWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListMyCoworkScheduleResponse, error) {
 	rsp, err := c.ListMyCoworkSchedule(ctx, org, reqEditors...)
 	if err != nil {
@@ -57948,11 +64060,13 @@ func (c *ClientWithResponses) ListMyCoworkScheduleWithResponse(ctx context.Conte
 
 // ListMyCoworkTodosWithResponse The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
 //
-// The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
+// Deprecated: `listMyAssignedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/my-todos (the `ListMyCoworkTodos` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListMyCoworkTodosWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListMyCoworkTodosResponse, error) {
 	rsp, err := c.ListMyCoworkTodos(ctx, org, reqEditors...)
 	if err != nil {
@@ -57963,11 +64077,13 @@ func (c *ClientWithResponses) ListMyCoworkTodosWithResponse(ctx context.Context,
 
 // ListCoworkNodesWithResponse List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 //
-// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+// Deprecated: `listCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListCoworkNodesWithResponse(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*ListCoworkNodesResponse, error) {
 	rsp, err := c.ListCoworkNodes(ctx, org, params, reqEditors...)
 	if err != nil {
@@ -57978,11 +64094,13 @@ func (c *ClientWithResponses) ListCoworkNodesWithResponse(ctx context.Context, o
 
 // CreateCoworkNodeWithBodyWithResponse Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
 //
-// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+// Deprecated: `createCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) CreateCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCoworkNodeResponse, error) {
 	rsp, err := c.CreateCoworkNodeWithBody(ctx, org, contentType, body, reqEditors...)
 	if err != nil {
@@ -57993,11 +64111,12 @@ func (c *ClientWithResponses) CreateCoworkNodeWithBodyWithResponse(ctx context.C
 
 // CreateCoworkNodeWithResponse Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
 //
-// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+// Deprecated: `createCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) CreateCoworkNodeWithResponse(ctx context.Context, org Org, body CreateCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCoworkNodeResponse, error) {
 	rsp, err := c.CreateCoworkNode(ctx, org, body, reqEditors...)
 	if err != nil {
@@ -58008,11 +64127,13 @@ func (c *ClientWithResponses) CreateCoworkNodeWithResponse(ctx context.Context, 
 
 // TrashCoworkNodeWithResponse Move a node and what it holds to the trash. Requires `iam:document.write`.
 //
-// The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+// Deprecated: `trashCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /v1/orgs/{org}/cowork/nodes/{node} (the `TrashCoworkNode` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) TrashCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*TrashCoworkNodeResponse, error) {
 	rsp, err := c.TrashCoworkNode(ctx, org, coworkNodeID, reqEditors...)
 	if err != nil {
@@ -58023,11 +64144,13 @@ func (c *ClientWithResponses) TrashCoworkNodeWithResponse(ctx context.Context, o
 
 // GetCoworkNodeWithResponse Read a node of the organization's Cowork. Requires `iam:document.read`.
 //
-// The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+// Deprecated: `getCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node} (the `GetCoworkNode` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) GetCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkNodeResponse, error) {
 	rsp, err := c.GetCoworkNode(ctx, org, coworkNodeID, reqEditors...)
 	if err != nil {
@@ -58038,11 +64161,13 @@ func (c *ClientWithResponses) GetCoworkNodeWithResponse(ctx context.Context, org
 
 // ChangeCoworkNodeWithBodyWithResponse Change a node's body, properties or drawer. Requires `iam:document.write`.
 //
-// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+// Deprecated: `changeCoworkPage`, `setCoworkPageProperties` and `changeCoworkPageSheet` replace it, and it goes when the node shapes do (ADR-0363). Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ChangeCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error) {
 	rsp, err := c.ChangeCoworkNodeWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
 	if err != nil {
@@ -58053,11 +64178,12 @@ func (c *ClientWithResponses) ChangeCoworkNodeWithBodyWithResponse(ctx context.C
 
 // ChangeCoworkNodeWithResponse Change a node's body, properties or drawer. Requires `iam:document.write`.
 //
-// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+// Deprecated: `changeCoworkPage`, `setCoworkPageProperties` and `changeCoworkPageSheet` replace it, and it goes when the node shapes do (ADR-0363). Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ChangeCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error) {
 	rsp, err := c.ChangeCoworkNode(ctx, org, coworkNodeID, body, reqEditors...)
 	if err != nil {
@@ -58068,11 +64194,13 @@ func (c *ClientWithResponses) ChangeCoworkNodeWithResponse(ctx context.Context, 
 
 // ListCoworkBacklinksWithResponse The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
 //
-// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
+// Deprecated: `listCoworkPageBacklinks` replaces it, and it goes when the node shapes do (ADR-0363). The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListCoworkBacklinksWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkBacklinksResponse, error) {
 	rsp, err := c.ListCoworkBacklinks(ctx, org, coworkNodeID, reqEditors...)
 	if err != nil {
@@ -58188,11 +64316,13 @@ func (c *ClientWithResponses) GetCoworkFileWithResponse(ctx context.Context, org
 
 // PutCoworkFileWithBodyWithResponse Keep a file in a file node. Requires `iam:document.write`.
 //
-// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+// Deprecated: `putCoworkPageFile` replaces it, and it goes when the node shapes do (ADR-0363). The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) PutCoworkFileWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkFileResponse, error) {
 	rsp, err := c.PutCoworkFileWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
 	if err != nil {
@@ -58264,11 +64394,13 @@ func (c *ClientWithResponses) StreamCoworkLiveWithResponse(ctx context.Context, 
 
 // PushCoworkLiveWithBodyWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 //
-// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+// Deprecated: `pushCoworkPageLive` replaces it, and it goes when the node shapes do (ADR-0363). Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) PushCoworkLiveWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PushCoworkLiveResponse, error) {
 	rsp, err := c.PushCoworkLiveWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
 	if err != nil {
@@ -58279,11 +64411,12 @@ func (c *ClientWithResponses) PushCoworkLiveWithBodyWithResponse(ctx context.Con
 
 // PushCoworkLiveWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 //
-// Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+// Deprecated: `pushCoworkPageLive` replaces it, and it goes when the node shapes do (ADR-0363). Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/live/updates (the `PushCoworkLive` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) PushCoworkLiveWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PushCoworkLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*PushCoworkLiveResponse, error) {
 	rsp, err := c.PushCoworkLive(ctx, org, coworkNodeID, body, reqEditors...)
 	if err != nil {
@@ -58294,11 +64427,13 @@ func (c *ClientWithResponses) PushCoworkLiveWithResponse(ctx context.Context, or
 
 // MoveCoworkNodeWithBodyWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
 //
-// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+// Deprecated: `moveCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) MoveCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error) {
 	rsp, err := c.MoveCoworkNodeWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
 	if err != nil {
@@ -58309,11 +64444,12 @@ func (c *ClientWithResponses) MoveCoworkNodeWithBodyWithResponse(ctx context.Con
 
 // MoveCoworkNodeWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
 //
-// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+// Deprecated: `moveCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) MoveCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error) {
 	rsp, err := c.MoveCoworkNode(ctx, org, coworkNodeID, body, reqEditors...)
 	if err != nil {
@@ -58399,11 +64535,13 @@ func (c *ClientWithResponses) PurgeCoworkNodeWithResponse(ctx context.Context, o
 
 // RestoreCoworkNodeWithResponse Bring a node back from the trash. Requires `iam:document.write`.
 //
-// A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+// Deprecated: `restoreCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) RestoreCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*RestoreCoworkNodeResponse, error) {
 	rsp, err := c.RestoreCoworkNode(ctx, org, coworkNodeID, reqEditors...)
 	if err != nil {
@@ -58429,11 +64567,13 @@ func (c *ClientWithResponses) GetCoworkRoomWithResponse(ctx context.Context, org
 
 // StartCoworkMeetingWithBodyWithResponse Start a meeting in a chat room. Requires `iam:document.write`.
 //
-// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+// Deprecated: `startCoworkPageMeeting` replaces it, and it goes when the node shapes do (ADR-0363). Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) StartCoworkMeetingWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartCoworkMeetingResponse, error) {
 	rsp, err := c.StartCoworkMeetingWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
 	if err != nil {
@@ -58444,11 +64584,12 @@ func (c *ClientWithResponses) StartCoworkMeetingWithBodyWithResponse(ctx context
 
 // StartCoworkMeetingWithResponse Start a meeting in a chat room. Requires `iam:document.write`.
 //
-// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+// Deprecated: `startCoworkPageMeeting` replaces it, and it goes when the node shapes do (ADR-0363). Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) StartCoworkMeetingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*StartCoworkMeetingResponse, error) {
 	rsp, err := c.StartCoworkMeeting(ctx, org, coworkNodeID, body, reqEditors...)
 	if err != nil {
@@ -58474,11 +64615,13 @@ func (c *ClientWithResponses) EndCoworkMeetingWithResponse(ctx context.Context, 
 
 // AddCoworkMeetingTodoWithBodyWithResponse Add an action item of a meeting. Requires `iam:document.write`.
 //
-// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+// Deprecated: `addCoworkPageActionItem` replaces it, and it goes when the node shapes do (ADR-0363). Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) AddCoworkMeetingTodoWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddCoworkMeetingTodoResponse, error) {
 	rsp, err := c.AddCoworkMeetingTodoWithBody(ctx, org, coworkNodeID, coworkMeetingID, contentType, body, reqEditors...)
 	if err != nil {
@@ -58489,11 +64632,12 @@ func (c *ClientWithResponses) AddCoworkMeetingTodoWithBodyWithResponse(ctx conte
 
 // AddCoworkMeetingTodoWithResponse Add an action item of a meeting. Requires `iam:document.write`.
 //
-// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+// Deprecated: `addCoworkPageActionItem` replaces it, and it goes when the node shapes do (ADR-0363). Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) AddCoworkMeetingTodoWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*AddCoworkMeetingTodoResponse, error) {
 	rsp, err := c.AddCoworkMeetingTodo(ctx, org, coworkNodeID, coworkMeetingID, body, reqEditors...)
 	if err != nil {
@@ -58624,11 +64768,13 @@ func (c *ClientWithResponses) SetCoworkSharesWithResponse(ctx context.Context, o
 
 // ListCoworkNodeVersionsWithResponse List a node's versions. Requires `iam:document.read`.
 //
-// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+// Deprecated: `listCoworkPageVersions` replaces it, and it goes when the node shapes do (ADR-0363). Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/versions (the `ListCoworkNodeVersions` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListCoworkNodeVersionsWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkNodeVersionsResponse, error) {
 	rsp, err := c.ListCoworkNodeVersions(ctx, org, coworkNodeID, reqEditors...)
 	if err != nil {
@@ -58639,11 +64785,13 @@ func (c *ClientWithResponses) ListCoworkNodeVersionsWithResponse(ctx context.Con
 
 // GetCoworkNodeVersionWithResponse Read one version of a node. Requires `iam:document.read`.
 //
-// The version with its body, properties and drawer (ADR-0287).
+// Deprecated: `getCoworkPageVersion` replaces it, and it goes when the node shapes do (ADR-0363). The version with its body, properties and drawer (ADR-0287).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) GetCoworkNodeVersionWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*GetCoworkNodeVersionResponse, error) {
 	rsp, err := c.GetCoworkNodeVersion(ctx, org, coworkNodeID, version, reqEditors...)
 	if err != nil {
@@ -58652,13 +64800,450 @@ func (c *ClientWithResponses) GetCoworkNodeVersionWithResponse(ctx context.Conte
 	return ParseGetCoworkNodeVersionResponse(rsp)
 }
 
+// SearchCoworkPagesWithResponse Search the pages of the organization's Cowork. Requires `iam:document.read`.
+//
+// The pages the caller may read whose title starts with a word of `q` or whose body holds it, the latest change first, at most 50, without their bodies. `under` keeps the descendants of one page; the whole Cowork where absent. The bots' memory is never searched, and the trash only when `under` is a page in it (ADR-0356, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/page-search (the `SearchCoworkPages` operationId).
+func (c *ClientWithResponses) SearchCoworkPagesWithResponse(ctx context.Context, org Org, params *SearchCoworkPagesParams, reqEditors ...RequestEditorFn) (*SearchCoworkPagesResponse, error) {
+	rsp, err := c.SearchCoworkPages(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchCoworkPagesResponse(rsp)
+}
+
+// GetCoworkPageTreeWithResponse The pages of the organization's Cowork as a tree, without bodies. Requires `iam:document.read`.
+//
+// The pages outside the trash and the bots' memory that the caller may read, each with its parent and its place among its siblings, at most 2,000, a parent before its children; a page past that bound is read with `listCoworkPages` (ADR-0288, ADR-0356, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/page-tree (the `GetCoworkPageTree` operationId).
+func (c *ClientWithResponses) GetCoworkPageTreeWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkPageTreeResponse, error) {
+	rsp, err := c.GetCoworkPageTree(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkPageTreeResponse(rsp)
+}
+
+// ListCoworkPagesWithResponse List the children of a page of the organization's Cowork, or its trash. Requires `iam:document.read`.
+//
+// The children of the page `parent` names, the top pages where absent, in their order and without their bodies, 200 to a page. A page in the trash is not listed under its parent; with `trashed`, the pages in the trash whose parent is not are listed instead, the latest trashed first. Only what the caller may read is listed, and nothing of the bots' memory (ADR-0356, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages (the `ListCoworkPages` operationId).
+func (c *ClientWithResponses) ListCoworkPagesWithResponse(ctx context.Context, org Org, params *ListCoworkPagesParams, reqEditors ...RequestEditorFn) (*ListCoworkPagesResponse, error) {
+	rsp, err := c.ListCoworkPages(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkPagesResponse(rsp)
+}
+
+// CreateCoworkPageWithBodyWithResponse Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
+//
+// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar. A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages (the `CreateCoworkPage` operationId).
+func (c *ClientWithResponses) CreateCoworkPageWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCoworkPageResponse, error) {
+	rsp, err := c.CreateCoworkPageWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCoworkPageResponse(rsp)
+}
+
+// CreateCoworkPageWithResponse Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
+//
+// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar. A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages (the `CreateCoworkPage` operationId).
+func (c *ClientWithResponses) CreateCoworkPageWithResponse(ctx context.Context, org Org, body CreateCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCoworkPageResponse, error) {
+	rsp, err := c.CreateCoworkPage(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCoworkPageResponse(rsp)
+}
+
+// TrashCoworkPageWithResponse Put a page and its children in the trash. Requires `iam:document.write`.
+//
+// Marks the page trashed, keeping its parent and its place, so who may read it does not change; its children go with it. It leaves its parent's lists and views, and `purgeCoworkNode` deletes it for good (ADR-0356, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/cowork/pages/{page} (the `TrashCoworkPage` operationId).
+func (c *ClientWithResponses) TrashCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*TrashCoworkPageResponse, error) {
+	rsp, err := c.TrashCoworkPage(ctx, org, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTrashCoworkPageResponse(rsp)
+}
+
+// GetCoworkPageWithResponse Read a page of the organization's Cowork. Requires `iam:document.read`.
+//
+// The page with its body, its values and its sheet. A page of another organization, or of the bots' memory, is answered as one that does not exist (ADR-0356, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page} (the `GetCoworkPage` operationId).
+func (c *ClientWithResponses) GetCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*GetCoworkPageResponse, error) {
+	rsp, err := c.GetCoworkPage(ctx, org, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkPageResponse(rsp)
+}
+
+// ChangeCoworkPageWithBodyWithResponse Change a page's title or body. Requires `iam:document.write`.
+//
+// Each field that is present is changed over `version`, and the change is a version. A body is merged into what others wrote since: where they changed the same place the answer is 409. A title written over a version that is not the latest is 409. A page's values are set by `setCoworkPageProperties` and its sheet by `changeCoworkPageSheet`. A change that changes nothing is 400, and a page in the trash is restored before it is changed (ADR-0356, ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page} (the `ChangeCoworkPage` operationId).
+func (c *ClientWithResponses) ChangeCoworkPageWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkPageResponse, error) {
+	rsp, err := c.ChangeCoworkPageWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkPageResponse(rsp)
+}
+
+// ChangeCoworkPageWithResponse Change a page's title or body. Requires `iam:document.write`.
+//
+// Each field that is present is changed over `version`, and the change is a version. A body is merged into what others wrote since: where they changed the same place the answer is 409. A title written over a version that is not the latest is 409. A page's values are set by `setCoworkPageProperties` and its sheet by `changeCoworkPageSheet`. A change that changes nothing is 400, and a page in the trash is restored before it is changed (ADR-0356, ADR-0363).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page} (the `ChangeCoworkPage` operationId).
+func (c *ClientWithResponses) ChangeCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkPageResponse, error) {
+	rsp, err := c.ChangeCoworkPage(ctx, org, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkPageResponse(rsp)
+}
+
+// ListCoworkPageBacklinksWithResponse The pages that link a page of the organization's Cowork. Requires `iam:document.read`.
+//
+// The pages outside the trash and the bots' memory, that the caller may read, whose body links the page as `[title](node:<id>)` or one of its views as `[title](view:<id>/<view>)`, without their bodies, at most 200 (ADR-0298, ADR-0356, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/backlinks (the `ListCoworkPageBacklinks` operationId).
+func (c *ClientWithResponses) ListCoworkPageBacklinksWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkPageBacklinksResponse, error) {
+	rsp, err := c.ListCoworkPageBacklinks(ctx, org, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkPageBacklinksResponse(rsp)
+}
+
+// PutCoworkPageFileWithBodyWithResponse Keep a file in a page of kind file. Requires `iam:document.write`.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file` (ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/file (the `PutCoworkPageFile` operationId).
+func (c *ClientWithResponses) PutCoworkPageFileWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkPageFileResponse, error) {
+	rsp, err := c.PutCoworkPageFileWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutCoworkPageFileResponse(rsp)
+}
+
+// PushCoworkPageLiveWithBodyWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+//
+// As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/live/updates (the `PushCoworkPageLive` operationId).
+func (c *ClientWithResponses) PushCoworkPageLiveWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PushCoworkPageLiveResponse, error) {
+	rsp, err := c.PushCoworkPageLiveWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePushCoworkPageLiveResponse(rsp)
+}
+
+// PushCoworkPageLiveWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+//
+// As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/live/updates (the `PushCoworkPageLive` operationId).
+func (c *ClientWithResponses) PushCoworkPageLiveWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body PushCoworkPageLiveJSONRequestBody, reqEditors ...RequestEditorFn) (*PushCoworkPageLiveResponse, error) {
+	rsp, err := c.PushCoworkPageLive(ctx, org, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePushCoworkPageLiveResponse(rsp)
+}
+
+// MoveCoworkPageWithBodyWithResponse Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
+//
+// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
+func (c *ClientWithResponses) MoveCoworkPageWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveCoworkPageResponse, error) {
+	rsp, err := c.MoveCoworkPageWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveCoworkPageResponse(rsp)
+}
+
+// MoveCoworkPageWithResponse Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
+//
+// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
+func (c *ClientWithResponses) MoveCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body MoveCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCoworkPageResponse, error) {
+	rsp, err := c.MoveCoworkPage(ctx, org, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveCoworkPageResponse(rsp)
+}
+
+// SetCoworkPagePropertiesWithBodyWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
+//
+// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page}/properties (the `SetCoworkPageProperties` operationId).
+func (c *ClientWithResponses) SetCoworkPagePropertiesWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoworkPagePropertiesResponse, error) {
+	rsp, err := c.SetCoworkPagePropertiesWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetCoworkPagePropertiesResponse(rsp)
+}
+
+// SetCoworkPagePropertiesWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
+//
+// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page}/properties (the `SetCoworkPageProperties` operationId).
+func (c *ClientWithResponses) SetCoworkPagePropertiesWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body SetCoworkPagePropertiesJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoworkPagePropertiesResponse, error) {
+	rsp, err := c.SetCoworkPageProperties(ctx, org, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetCoworkPagePropertiesResponse(rsp)
+}
+
+// RestoreCoworkPageWithResponse Bring a page back from the trash. Requires `iam:document.write`.
+//
+// Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place. A page whose parent is still in the trash is refused with 400 `cowork.parent_trashed` (ADR-0356, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/restore (the `RestoreCoworkPage` operationId).
+func (c *ClientWithResponses) RestoreCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*RestoreCoworkPageResponse, error) {
+	rsp, err := c.RestoreCoworkPage(ctx, org, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreCoworkPageResponse(rsp)
+}
+
+// StartCoworkPageMeetingWithBodyWithResponse Start a meeting in a chat room page. Requires `iam:document.write`.
+//
+// As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings (the `StartCoworkPageMeeting` operationId).
+func (c *ClientWithResponses) StartCoworkPageMeetingWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartCoworkPageMeetingResponse, error) {
+	rsp, err := c.StartCoworkPageMeetingWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartCoworkPageMeetingResponse(rsp)
+}
+
+// StartCoworkPageMeetingWithResponse Start a meeting in a chat room page. Requires `iam:document.write`.
+//
+// As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings (the `StartCoworkPageMeeting` operationId).
+func (c *ClientWithResponses) StartCoworkPageMeetingWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body StartCoworkPageMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*StartCoworkPageMeetingResponse, error) {
+	rsp, err := c.StartCoworkPageMeeting(ctx, org, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartCoworkPageMeetingResponse(rsp)
+}
+
+// AddCoworkPageActionItemWithBodyWithResponse Add an action item of a meeting as a page. Requires `iam:document.write`.
+//
+// Makes a page under the meeting page, or under the page `parent` names, with the values the item gives, and adds the line `- [ ] [title](node:<id>)` linking it at the end of the meeting's notes, as a version of the meeting page (ADR-0293, ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items (the `AddCoworkPageActionItem` operationId).
+func (c *ClientWithResponses) AddCoworkPageActionItemWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddCoworkPageActionItemResponse, error) {
+	rsp, err := c.AddCoworkPageActionItemWithBody(ctx, org, coworkPageID, coworkMeetingID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddCoworkPageActionItemResponse(rsp)
+}
+
+// AddCoworkPageActionItemWithResponse Add an action item of a meeting as a page. Requires `iam:document.write`.
+//
+// Makes a page under the meeting page, or under the page `parent` names, with the values the item gives, and adds the line `- [ ] [title](node:<id>)` linking it at the end of the meeting's notes, as a version of the meeting page (ADR-0293, ADR-0363).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items (the `AddCoworkPageActionItem` operationId).
+func (c *ClientWithResponses) AddCoworkPageActionItemWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, body AddCoworkPageActionItemJSONRequestBody, reqEditors ...RequestEditorFn) (*AddCoworkPageActionItemResponse, error) {
+	rsp, err := c.AddCoworkPageActionItem(ctx, org, coworkPageID, coworkMeetingID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddCoworkPageActionItemResponse(rsp)
+}
+
+// ChangeCoworkPageSheetWithBodyWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
+//
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/sheet (the `ChangeCoworkPageSheet` operationId).
+func (c *ClientWithResponses) ChangeCoworkPageSheetWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkPageSheetResponse, error) {
+	rsp, err := c.ChangeCoworkPageSheetWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkPageSheetResponse(rsp)
+}
+
+// ChangeCoworkPageSheetWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
+//
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/sheet (the `ChangeCoworkPageSheet` operationId).
+func (c *ClientWithResponses) ChangeCoworkPageSheetWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageSheetJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkPageSheetResponse, error) {
+	rsp, err := c.ChangeCoworkPageSheet(ctx, org, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkPageSheetResponse(rsp)
+}
+
+// ListCoworkPageVersionsWithResponse List a page's versions. Requires `iam:document.read`.
+//
+// Every version of the page, the latest first, without their bodies: what kind of change made it, the parent it stood under, who made it and when (ADR-0356, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/versions (the `ListCoworkPageVersions` operationId).
+func (c *ClientWithResponses) ListCoworkPageVersionsWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkPageVersionsResponse, error) {
+	rsp, err := c.ListCoworkPageVersions(ctx, org, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkPageVersionsResponse(rsp)
+}
+
+// GetCoworkPageVersionWithResponse Read one version of a page. Requires `iam:document.read`.
+//
+// The version with its title, body, values and sheet (ADR-0356, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/versions/{version} (the `GetCoworkPageVersion` operationId).
+func (c *ClientWithResponses) GetCoworkPageVersionWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, version int, reqEditors ...RequestEditorFn) (*GetCoworkPageVersionResponse, error) {
+	rsp, err := c.GetCoworkPageVersion(ctx, org, coworkPageID, version, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkPageVersionResponse(rsp)
+}
+
+// QueryCoworkViewWithBodyWithResponse Read a view of a page's children, filtered and sorted. Requires `iam:document.read`.
+//
+// The children of the page outside the trash that the caller may read, filtered and sorted by the server: by the view's filter and sort, or by the ones the query gives in their place, then by their order among their siblings and their ID. A board answers its rows column after column, in the order of its status or select property, with the size of each column; a calendar answers the rows its date property places between `from` and `to`. A day is read in `timeZone`, and a person condition may name `me`, the caller. At most 200 rows are answered at a time, without their bodies, and `pageToken` reads on after the last row answered even where it has since changed. A condition or a sort its kind does not allow is refused with 400 `cowork.filter` or `cowork.sort`, and a token no page of this query answered with 400 `cowork.cursor` (ADR-0356, ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/views/{view}/query (the `QueryCoworkView` operationId).
+func (c *ClientWithResponses) QueryCoworkViewWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkViewID CoworkViewID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueryCoworkViewResponse, error) {
+	rsp, err := c.QueryCoworkViewWithBody(ctx, org, coworkPageID, coworkViewID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseQueryCoworkViewResponse(rsp)
+}
+
+// QueryCoworkViewWithResponse Read a view of a page's children, filtered and sorted. Requires `iam:document.read`.
+//
+// The children of the page outside the trash that the caller may read, filtered and sorted by the server: by the view's filter and sort, or by the ones the query gives in their place, then by their order among their siblings and their ID. A board answers its rows column after column, in the order of its status or select property, with the size of each column; a calendar answers the rows its date property places between `from` and `to`. A day is read in `timeZone`, and a person condition may name `me`, the caller. At most 200 rows are answered at a time, without their bodies, and `pageToken` reads on after the last row answered even where it has since changed. A condition or a sort its kind does not allow is refused with 400 `cowork.filter` or `cowork.sort`, and a token no page of this query answered with 400 `cowork.cursor` (ADR-0356, ADR-0363).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/views/{view}/query (the `QueryCoworkView` operationId).
+func (c *ClientWithResponses) QueryCoworkViewWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkViewID CoworkViewID, body QueryCoworkViewJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryCoworkViewResponse, error) {
+	rsp, err := c.QueryCoworkView(ctx, org, coworkPageID, coworkViewID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseQueryCoworkViewResponse(rsp)
+}
+
+// ListPinnedCoworkPagesWithResponse The organization's pinned pages. Requires `iam:document.read`.
+//
+// The pinned pages outside the trash that the caller may read, without bodies, first pinned first (ADR-0288, ADR-0363).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pinned-pages (the `ListPinnedCoworkPages` operationId).
+func (c *ClientWithResponses) ListPinnedCoworkPagesWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListPinnedCoworkPagesResponse, error) {
+	rsp, err := c.ListPinnedCoworkPages(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPinnedCoworkPagesResponse(rsp)
+}
+
 // ListCoworkPinsWithResponse The organization's pinned nodes. Requires `iam:document.read`.
 //
-// The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+// Deprecated: `listPinnedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/pins (the `ListCoworkPins` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListCoworkPinsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListCoworkPinsResponse, error) {
 	rsp, err := c.ListCoworkPins(ctx, org, reqEditors...)
 	if err != nil {
@@ -58669,11 +65254,13 @@ func (c *ClientWithResponses) ListCoworkPinsWithResponse(ctx context.Context, or
 
 // SearchCoworkWithResponse Search the organization's Cowork. Requires `iam:document.read`.
 //
-// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+// Deprecated: `searchCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/search (the `SearchCowork` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) SearchCoworkWithResponse(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*SearchCoworkResponse, error) {
 	rsp, err := c.SearchCowork(ctx, org, params, reqEditors...)
 	if err != nil {
@@ -58684,11 +65271,13 @@ func (c *ClientWithResponses) SearchCoworkWithResponse(ctx context.Context, org 
 
 // GetCoworkTreeWithResponse Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
 //
-// The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+// Deprecated: `getCoworkPageTree` replaces it, and it goes when the node shapes do (ADR-0363). The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/tree (the `GetCoworkTree` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) GetCoworkTreeWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkTreeResponse, error) {
 	rsp, err := c.GetCoworkTree(ctx, org, reqEditors...)
 	if err != nil {
@@ -61265,11 +67854,13 @@ func (c *ClientWithResponses) PostBotCoworkRoomMessageWithResponse(ctx context.C
 
 // RecordCoworkTodoRunWithBodyWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 //
-// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
+// Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) RecordCoworkTodoRunWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordCoworkTodoRunResponse, error) {
 	rsp, err := c.RecordCoworkTodoRunWithBody(ctx, org, registeredBotSlug, coworkNodeID, contentType, body, reqEditors...)
 	if err != nil {
@@ -61280,17 +67871,48 @@ func (c *ClientWithResponses) RecordCoworkTodoRunWithBodyWithResponse(ctx contex
 
 // RecordCoworkTodoRunWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 //
-// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
+// Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) RecordCoworkTodoRunWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body RecordCoworkTodoRunJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordCoworkTodoRunResponse, error) {
 	rsp, err := c.RecordCoworkTodoRun(ctx, org, registeredBotSlug, coworkNodeID, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseRecordCoworkTodoRunResponse(rsp)
+}
+
+// RecordCoworkPageRunWithBodyWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+//
+// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs (the `RecordCoworkPageRun` operationId).
+func (c *ClientWithResponses) RecordCoworkPageRunWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordCoworkPageRunResponse, error) {
+	rsp, err := c.RecordCoworkPageRunWithBody(ctx, org, registeredBotSlug, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRecordCoworkPageRunResponse(rsp)
+}
+
+// RecordCoworkPageRunWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+//
+// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs (the `RecordCoworkPageRun` operationId).
+func (c *ClientWithResponses) RecordCoworkPageRunWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body RecordCoworkPageRunJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordCoworkPageRunResponse, error) {
+	rsp, err := c.RecordCoworkPageRun(ctx, org, registeredBotSlug, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRecordCoworkPageRunResponse(rsp)
 }
 
 // ListBotCoworkSharedWithResponse The pages shared with the registered bot. Presents the bot's credential.
@@ -66661,6 +73283,379 @@ func ParsePutConnectionAllowListResponse(rsp *http.Response) (*PutConnectionAllo
 	return response, nil
 }
 
+// ParseListMyAssignedCoworkPagesResponse parses an HTTP response from a ListMyAssignedCoworkPagesWithResponse call
+func ParseListMyAssignedCoworkPagesResponse(rsp *http.Response) (*ListMyAssignedCoworkPagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyAssignedCoworkPagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkAgenda
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyScheduledCoworkPagesResponse parses an HTTP response from a ListMyScheduledCoworkPagesWithResponse call
+func ParseListMyScheduledCoworkPagesResponse(rsp *http.Response) (*ListMyScheduledCoworkPagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyScheduledCoworkPagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkAgenda
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkMemoryPagesResponse parses an HTTP response from a ListCoworkMemoryPagesWithResponse call
+func ParseListCoworkMemoryPagesResponse(rsp *http.Response) (*ListCoworkMemoryPagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkMemoryPagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRememberCoworkPageResponse parses an HTTP response from a RememberCoworkPageWithResponse call
+func ParseRememberCoworkPageResponse(rsp *http.Response) (*RememberCoworkPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RememberCoworkPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkMemoryPageResponse parses an HTTP response from a GetCoworkMemoryPageWithResponse call
+func ParseGetCoworkMemoryPageResponse(rsp *http.Response) (*GetCoworkMemoryPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkMemoryPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeCoworkMemoryPageResponse parses an HTTP response from a ChangeCoworkMemoryPageWithResponse call
+func ParseChangeCoworkMemoryPageResponse(rsp *http.Response) (*ChangeCoworkMemoryPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeCoworkMemoryPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListCoworkMemoryResponse parses an HTTP response from a ListCoworkMemoryWithResponse call
 func ParseListCoworkMemoryResponse(rsp *http.Response) (*ListCoworkMemoryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -69164,6 +76159,1275 @@ func ParseGetCoworkNodeVersionResponse(rsp *http.Response) (*GetCoworkNodeVersio
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchCoworkPagesResponse parses an HTTP response from a SearchCoworkPagesWithResponse call
+func ParseSearchCoworkPagesResponse(rsp *http.Response) (*SearchCoworkPagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchCoworkPagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkPageTreeResponse parses an HTTP response from a GetCoworkPageTreeWithResponse call
+func ParseGetCoworkPageTreeResponse(rsp *http.Response) (*GetCoworkPageTreeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkPageTreeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkPagesResponse parses an HTTP response from a ListCoworkPagesWithResponse call
+func ParseListCoworkPagesResponse(rsp *http.Response) (*ListCoworkPagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkPagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateCoworkPageResponse parses an HTTP response from a CreateCoworkPageWithResponse call
+func ParseCreateCoworkPageResponse(rsp *http.Response) (*CreateCoworkPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateCoworkPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTrashCoworkPageResponse parses an HTTP response from a TrashCoworkPageWithResponse call
+func ParseTrashCoworkPageResponse(rsp *http.Response) (*TrashCoworkPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TrashCoworkPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkPageResponse parses an HTTP response from a GetCoworkPageWithResponse call
+func ParseGetCoworkPageResponse(rsp *http.Response) (*GetCoworkPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeCoworkPageResponse parses an HTTP response from a ChangeCoworkPageWithResponse call
+func ParseChangeCoworkPageResponse(rsp *http.Response) (*ChangeCoworkPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeCoworkPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkPageBacklinksResponse parses an HTTP response from a ListCoworkPageBacklinksWithResponse call
+func ParseListCoworkPageBacklinksResponse(rsp *http.Response) (*ListCoworkPageBacklinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkPageBacklinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutCoworkPageFileResponse parses an HTTP response from a PutCoworkPageFileWithResponse call
+func ParsePutCoworkPageFileResponse(rsp *http.Response) (*PutCoworkPageFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutCoworkPageFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePushCoworkPageLiveResponse parses an HTTP response from a PushCoworkPageLiveWithResponse call
+func ParsePushCoworkPageLiveResponse(rsp *http.Response) (*PushCoworkPageLiveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PushCoworkPageLiveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageLivePush
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveCoworkPageResponse parses an HTTP response from a MoveCoworkPageWithResponse call
+func ParseMoveCoworkPageResponse(rsp *http.Response) (*MoveCoworkPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveCoworkPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetCoworkPagePropertiesResponse parses an HTTP response from a SetCoworkPagePropertiesWithResponse call
+func ParseSetCoworkPagePropertiesResponse(rsp *http.Response) (*SetCoworkPagePropertiesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetCoworkPagePropertiesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreCoworkPageResponse parses an HTTP response from a RestoreCoworkPageWithResponse call
+func ParseRestoreCoworkPageResponse(rsp *http.Response) (*RestoreCoworkPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreCoworkPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartCoworkPageMeetingResponse parses an HTTP response from a StartCoworkPageMeetingWithResponse call
+func ParseStartCoworkPageMeetingResponse(rsp *http.Response) (*StartCoworkPageMeetingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartCoworkPageMeetingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkMeeting
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddCoworkPageActionItemResponse parses an HTTP response from a AddCoworkPageActionItemWithResponse call
+func ParseAddCoworkPageActionItemResponse(rsp *http.Response) (*AddCoworkPageActionItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddCoworkPageActionItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeCoworkPageSheetResponse parses an HTTP response from a ChangeCoworkPageSheetWithResponse call
+func ParseChangeCoworkPageSheetResponse(rsp *http.Response) (*ChangeCoworkPageSheetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeCoworkPageSheetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkPageVersionsResponse parses an HTTP response from a ListCoworkPageVersionsWithResponse call
+func ParseListCoworkPageVersionsResponse(rsp *http.Response) (*ListCoworkPageVersionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkPageVersionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageVersionList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkPageVersionResponse parses an HTTP response from a GetCoworkPageVersionWithResponse call
+func ParseGetCoworkPageVersionResponse(rsp *http.Response) (*GetCoworkPageVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkPageVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageVersion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseQueryCoworkViewResponse parses an HTTP response from a QueryCoworkViewWithResponse call
+func ParseQueryCoworkViewResponse(rsp *http.Response) (*QueryCoworkViewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &QueryCoworkViewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkViewAnswer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPinnedCoworkPagesResponse parses an HTTP response from a ListPinnedCoworkPagesWithResponse call
+func ParseListPinnedCoworkPagesResponse(rsp *http.Response) (*ListPinnedCoworkPagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPinnedCoworkPagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -76729,6 +84993,74 @@ func ParseRecordCoworkTodoRunResponse(rsp *http.Response) (*RecordCoworkTodoRunR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRecordCoworkPageRunResponse parses an HTTP response from a RecordCoworkPageRunWithResponse call
+func ParseRecordCoworkPageRunResponse(rsp *http.Response) (*RecordCoworkPageRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RecordCoworkPageRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

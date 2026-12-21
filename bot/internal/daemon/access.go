@@ -121,11 +121,9 @@ type AccessOptions struct {
 	// directory per workspace that its provider binds into it (ADR 0063). Empty, or with a provider
 	// that binds none (interface 3's SOCK-1), a Bot's controller-mode tools are unavailable to it.
 	ToolSockets string
-	// Screens starts the browsers of the Bots' screen targets, and ScreenRound is how often a running
-	// one is checked against its Bot's declaration (DefaultScreenRound where zero). The daemon serves
-	// no screen tools where Screens is nil.
-	Screens     ScreenLauncher
-	ScreenRound time.Duration
+	// Screens holds the Bots' screen targets, which start their browsers and are checked against the
+	// Bots' declarations every round. The daemon serves no screen tools where Screens is nil.
+	Screens *ScreenHub
 	// ScreenPeers are the uids besides the daemon's own that may use a Bot's screen socket, which is
 	// the daemon's alone where none is named.
 	ScreenPeers []int
@@ -257,7 +255,10 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 	}
 	if opts.ToolSockets != "" {
 		s.tools = newToolSockets(opts.ToolSockets, s.log)
-		s.tools.screens, s.tools.round, s.tools.screenPeers = opts.Screens, opts.ScreenRound, opts.ScreenPeers
+		s.tools.screens, s.tools.screenPeers = opts.Screens, opts.ScreenPeers
+		if opts.Screens != nil {
+			opts.Screens.log = s.log
+		}
 	}
 	mux := http.NewServeMux()
 	ws := access.WorkspacesPath + "{attachment}"

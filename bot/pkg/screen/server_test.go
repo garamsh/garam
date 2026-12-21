@@ -70,6 +70,14 @@ func (f *fake) Type(_ context.Context, _ string, _ int64, text string) error {
 	return nil
 }
 
+func (f *fake) Insert(_ context.Context, _ string, text string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.typed = append(f.typed, "insert:"+text)
+
+	return nil
+}
+
 func (f *fake) Scroll(context.Context, string, float64, float64) error { return nil }
 func (f *fake) Close() error                                           { f.closed.Store(true); return nil }
 
@@ -304,4 +312,73 @@ func elementsOf(t *testing.T, text string) []Element {
 	require.NoError(t, json.Unmarshal([]byte(text), &got), text)
 
 	return got.Elements
+}
+
+// TestScreen_ATakeOverAnswersTheBotTakenOverUntilHandBack holds that a call of the Bot during a take over answers taken-over
+// and reaches nothing, that the person's input reaches the target while held and is refused when not, and that the
+// Bot's calls work again after a hand back with the refs of before it stale.
+func TestScreen_ATakeOverAnswersTheBotTakenOverUntilHandBack(t *testing.T) {
+	f := newFake()
+	m := NewManager(&source{target: f}, allow)
+	cs := session(t, m)
+	ctx := context.Background()
+	_, _ = call(t, cs, "screen_open", map[string]any{"target": "browser", "url": "https://allowed.test/"})
+	_, _ = call(t, cs, "screen_read", map[string]any{"target": "browser"})
+
+	require.ErrorIs(t, m.Do(ctx, "browser", Input{Type: InputText, Text: "x"}), ErrNotHeld, "control: no input before a take over")
+	require.NoError(t, m.Hold(ctx, "browser"))
+	assert.ErrorIs(t, m.Hold(ctx, "browser"), ErrHeld)
+	for tool, args := range map[string]map[string]any{
+		"screen_read": {}, "screen_click": {"ref": "e1"}, "screen_type": {"ref": "e1", "text": "x"}, "screen_open": {"url": "https://allowed.test/"},
+	} {
+		args["target"] = "browser"
+		text, isErr := call(t, cs, tool, args)
+		assert.True(t, isErr, tool)
+		assert.True(t, strings.HasPrefix(text, CodeTakenOver+":"), "%s answered %q", tool, text)
+	}
+	assert.Empty(t, f.clicked)
+	states := m.States(ctx)
+	require.Len(t, states, 1)
+	assert.True(t, states[0].Held)
+
+	require.NoError(t, m.Do(ctx, "browser", Input{Type: InputText, Text: "hello"}))
+	require.NoError(t, m.Do(ctx, "browser", Input{Type: InputClick, X: 1, Y: 2}))
+	require.NoError(t, m.Do(ctx, "browser", Input{Type: InputScroll, DY: 5}))
+	assert.Error(t, m.Do(ctx, "browser", Input{Type: "drag"}))
+	assert.Equal(t, []string{"insert:hello"}, f.typed)
+	png, err := m.Frame(ctx, "browser")
+	require.NoError(t, err)
+	assert.Equal(t, []byte("png"), png)
+
+	require.NoError(t, m.Release(ctx, "browser"))
+	assert.ErrorIs(t, m.Release(ctx, "browser"), ErrNotHeld)
+	assert.ErrorIs(t, m.Do(ctx, "browser", Input{Type: InputText, Text: "x"}), ErrNotHeld)
+	text, isErr := call(t, cs, "screen_click", map[string]any{"target": "browser", "ref": "e1"})
+	assert.True(t, isErr)
+	assert.True(t, strings.HasPrefix(text, CodeStaleRef+":"), "the page may have changed during the take over: %q", text)
+	text, isErr = call(t, cs, "screen_read", map[string]any{"target": "browser"})
+	assert.False(t, isErr, text)
+
+	assert.ErrorIs(t, m.Hold(ctx, "phone"), ErrNoTarget)
+}
+
+type clearingSource struct {
+	source
+	cleared atomic.Int32
+}
+
+func (c *clearingSource) Clear(context.Context, Info) error { c.cleared.Add(1); return nil }
+
+// TestScreen_ClearEndsTheBrowserAndEmptiesItsProfile holds that Clear closes a running target and asks its source to
+// empty the profile, and that a source that cannot says so.
+func TestScreen_ClearEndsTheBrowserAndEmptiesItsProfile(t *testing.T) {
+	f := newFake()
+	src := &clearingSource{source: source{target: f}}
+	m := NewManager(src, allow)
+	cs := session(t, m)
+	_, _ = call(t, cs, "screen_open", map[string]any{"target": "browser", "url": "https://allowed.test/"})
+	require.NoError(t, m.Clear(context.Background(), "browser", nil))
+	assert.True(t, f.closed.Load())
+	assert.EqualValues(t, 1, src.cleared.Load())
+	assert.ErrorIs(t, NewManager(&source{target: f}, allow).Clear(context.Background(), "browser", nil), ErrNoClear)
 }

@@ -30,6 +30,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/screen"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
@@ -81,7 +82,9 @@ type fixturePlace struct {
 	homes *homeProvider
 	// claude and signer stand in for Claude Code's own sign-in on the host and in a Bot's workspace
 	// (LOGIN-4, LOGIN-11), and accounts keeps the folders it signs in, all of which outlive a restart.
-	claude   *fixtureClaude
+	claude *fixtureClaude
+	// screens holds the targets of the Bots the fixture declares one on, which run a stand-in browser.
+	screens  *daemon.ScreenHub
 	signer   *fixtureWorkspaceSigner
 	accounts *accounts.Store
 	// offset moves the place's clock, so a task is recorded as ended in the past.
@@ -138,10 +141,15 @@ func (f *fixturePlace) start(ctx context.Context) error {
 		f.stopRun()
 	}
 	f.svc, f.stopRun, f.tasks = svc, stopRun, map[string]string{}
+	if f.screens != nil {
+		f.screens.Close()
+	}
+	f.screens = daemon.NewScreenHub(fixtureScreens{}, time.Hour)
+	screens := daemon.WithScreens(f.screens)
 	memory := daemon.WithMemory(daemon.NewMemory(svc, []daemon.WorkspaceProvider{{Name: "container", Provider: f.homes}}))
-	f.api = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()}, f.logger, memory)
-	f.denied = daemon.NewHandler(svc, func() []int { return nil }, nil, f.logger, memory)
-	f.controller = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{fixtureControllerOwner()}, f.logger, memory)
+	f.api = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()}, f.logger, memory, screens)
+	f.denied = daemon.NewHandler(svc, func() []int { return nil }, nil, f.logger, memory, screens)
+	f.controller = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{fixtureControllerOwner()}, f.logger, memory, screens)
 	return nil
 }
 
@@ -484,3 +492,38 @@ func (h *homeProvider) ReadFileBounded(ctx context.Context, name workspace.Name,
 	}
 	return h.Provider.ReadFileBounded(ctx, name, file, limit)
 }
+
+// fixtureScreens starts the stand-in of a Bot's browser: no browser runs in the fixture, and its tab is a
+// page of one frame, so the conformance suite reads what the daemon does with a target and not a browser.
+type fixtureScreens struct{}
+
+func (fixtureScreens) Launch(context.Context, string, []string) (screen.Target, error) {
+	return &fixtureBrowser{}, nil
+}
+
+// Clear has nothing to empty: the stand-in keeps no profile.
+func (fixtureScreens) Clear(context.Context, string) error { return nil }
+
+type fixtureBrowser struct{}
+
+var fixtureFrame = []byte("\x89PNG\r\n\x1a\n")
+
+func (*fixtureBrowser) Tabs(context.Context) ([]screen.Tab, error) {
+	return []screen.Tab{{ID: "t1", URL: "about:blank"}}, nil
+}
+func (*fixtureBrowser) Open(_ context.Context, url string) (screen.Tab, error) {
+	return screen.Tab{ID: "t1", URL: url}, nil
+}
+func (*fixtureBrowser) Navigate(context.Context, string, string) error { return nil }
+func (*fixtureBrowser) Read(context.Context, string) (screen.Reading, error) {
+	return screen.Reading{}, nil
+}
+func (*fixtureBrowser) Screenshot(context.Context, string) ([]byte, error) { return fixtureFrame, nil }
+func (*fixtureBrowser) Click(context.Context, string, int64) error         { return nil }
+func (*fixtureBrowser) ClickAt(context.Context, string, float64, float64) (int64, error) {
+	return 0, nil
+}
+func (*fixtureBrowser) Type(context.Context, string, int64, string) error      { return nil }
+func (*fixtureBrowser) Insert(context.Context, string, string) error           { return nil }
+func (*fixtureBrowser) Scroll(context.Context, string, float64, float64) error { return nil }
+func (*fixtureBrowser) Close() error                                           { return nil }

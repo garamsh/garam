@@ -406,3 +406,44 @@ type MemoryEdit struct {
 	// Text is the line's new text, one line and not empty; absent, the line is dropped.
 	Text string `json:"text,omitempty"`
 }
+
+// A Bot's screen (SCREEN-1 to SCREEN-9): what the place owner sees of its screen targets and does at them.
+const (
+	// ScreenReady, ScreenRunning and ScreenStopped are a target's states (SCREEN-1).
+	ScreenReady   = "ready"
+	ScreenRunning = "running"
+	ScreenStopped = "stopped"
+	// ScreenClick, ScreenText and ScreenScroll are the types of a ScreenInput (SCREEN-5).
+	ScreenClick  = "click"
+	ScreenText   = "text"
+	ScreenScroll = "scroll"
+)
+
+// ScreenTarget is one screen target of a Bot as the owner is shown it (SCREEN-1). Since 0.25.0.
+type ScreenTarget struct {
+	Target string `json:"target"`
+	State  string `json:"state"`
+	// Held is true while the owner has taken the target over (SCREEN-4).
+	Held bool `json:"held"`
+}
+
+// ScreenTargets is a Bot's screen targets (SCREEN-1).
+type ScreenTargets struct {
+	Targets []ScreenTarget `json:"targets"`
+}
+
+// ScreenFrame is one event of a target's stream: its current tab as a PNG (SCREEN-3).
+type ScreenFrame struct {
+	// PNG is the image, base64 encoded.
+	PNG string `json:"png"`
+}
+
+// ScreenInput is what the owner does at a target they hold (SCREEN-5).
+type ScreenInput struct {
+	Type string  `json:"type"`
+	X    float64 `json:"x,omitempty"`
+	Y    float64 `json:"y,omitempty"`
+	Text string  `json:"text,omitempty"`
+	DX   float64 `json:"dx,omitempty"`
+	DY   float64 `json:"dy,omitempty"`
+}

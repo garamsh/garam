@@ -790,7 +790,11 @@ hub decides is how a bot reaches them:
   those the organization denies, kept beside the owner's list in the
   Bot's `garam.sh/declared-egress` annotation; a bot is made declaring
   none and a decision that cannot be read declares none, bot ADR 0083). The same edit narrows the hosts of each of the Bot's screen
-  targets, which the owner's list keeps in the `garam.sh/declared-screen-egress` annotation (bot ADR 0106).
+  targets, which the owner's list keeps in the `garam.sh/declared-screen-egress` annotation (bot ADR 0106). The same round asks the
+  organization's decision on the connector `screen-browser` and has the place declare a forbid in the Bot's
+  `bot.garam.sh/tool-call-forbidden` annotation, before the narrowing, with no wait for the Bot's task, since a
+  forbid is a stop: the daemon reads it at each call and each round, so it closes the Bot's browser within one round
+  (garam ADR 0366). A decision that cannot be read forbids it.
 - `permission.Check` keeps a registered bot's chat, mail and wake to its
   organization's channel (the participant `org:<org>`): the bot sends
   to nothing else, is sent to by the owner and that channel alone, and an

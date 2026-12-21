@@ -95,6 +95,8 @@ type Server struct {
 	homes map[string]map[string]string
 	// fifos holds the memory files, by Bot and file, that are not regular files.
 	fifos map[string]bool
+	// held holds the screen targets the owner took over, by Bot and target (SCREEN-4); a restart drops them.
+	held  map[string]bool
 	tools tools
 	key   *ecdsa.PrivateKey
 	kid   string
@@ -166,6 +168,7 @@ func (s *Server) start() {
 	s.wake = make(chan struct{})
 	s.registrations = map[string]*registration{}
 	s.activity = map[string]*v1alpha1.Activity{}
+	s.held = map[string]bool{}
 	s.restartToolsLocked()
 	for _, l := range s.slotsLocked() {
 		l.Session, l.code = nil, ""
@@ -226,6 +229,13 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: ownerMemory(owners, s.changeMemory(true))})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: ownerMemory(owners, s.changeMemory(false))})
 	route(p+"/objects/Bot/{name}/memory/{topic}", map[string]http.HandlerFunc{http.MethodGet: ownerMemory(owners, s.getMemory)})
+	route(p+"/objects/Bot/{name}/screen", map[string]http.HandlerFunc{http.MethodGet: ownerScreen(owners, s.listScreen)})
+	route(p+"/objects/Bot/{name}/screen/{target}/frames", map[string]http.HandlerFunc{http.MethodGet: ownerScreen(owners, s.screenFrames)})
+	route(p+"/objects/Bot/{name}/screen/{target}/takeover", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenHold(true))})
+	route(p+"/objects/Bot/{name}/screen/{target}/handback", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenHold(false))})
+	route(p+"/objects/Bot/{name}/screen/{target}/input", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenInput)})
+	route(p+"/objects/Bot/{name}/screen/confirm-task", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenConfirm)})
+	route(p+"/objects/Bot/{name}/screen/{target}/clear-profile", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenClear)})
 	route(p+"/objects/Bot/{name}/tools/{tool}", map[string]http.HandlerFunc{
 		http.MethodPut: ownerTools(owners, s.putToolList), http.MethodGet: ownerTools(owners, s.getToolList),
 		http.MethodDelete: ownerTools(owners, s.deleteToolList),
@@ -565,6 +575,11 @@ func (s *Server) deleteObject(w http.ResponseWriter, r *http.Request) {
 		delete(s.stopping, name)
 		delete(s.messages, name)
 		delete(s.activity, name)
+		for key := range s.held {
+			if strings.HasPrefix(key, name+"/") {
+				delete(s.held, key)
+			}
+		}
 		s.pruneToolsLocked(name)
 	}
 	s.changed(v1alpha1.ChangeObject, kind+"/"+name)

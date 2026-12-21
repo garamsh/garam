@@ -72,9 +72,8 @@ type HostRunnerOptions struct {
 	// ToolSockets is the host directory each workspace's tool sockets are made under, none where
 	// empty (ADR 0063).
 	ToolSockets string
-	// Screens and ScreenRound are AccessOptions' of the same names.
-	Screens     ScreenLauncher
-	ScreenRound time.Duration
+	// Screens and ScreenPeers are AccessOptions' of the same names.
+	Screens     *ScreenHub
 	ScreenPeers []int
 }
 
@@ -119,7 +118,7 @@ func NewHostRunner(svc Service, opts HostRunnerOptions) (HostRunner, error) {
 	}
 	r.handler, err = NewHostingHandler(hosting)
 	if err == nil && len(opts.Workspaces) > 0 {
-		r.access, err = NewAccessServer(AccessOptions{Places: HostWorkspaces(svc), Workspaces: opts.Workspaces, ToolSockets: opts.ToolSockets, Screens: opts.Screens, ScreenRound: opts.ScreenRound, ScreenPeers: opts.ScreenPeers, Origin: origin, Logger: opts.Logger})
+		r.access, err = NewAccessServer(AccessOptions{Places: HostWorkspaces(svc), Workspaces: opts.Workspaces, ToolSockets: opts.ToolSockets, Screens: opts.Screens, ScreenPeers: opts.ScreenPeers, Origin: origin, Logger: opts.Logger})
 		if err == nil {
 			// Both interfaces are one listener, apart by their paths.
 			mux := http.NewServeMux()

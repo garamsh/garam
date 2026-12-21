@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -18,6 +19,7 @@ import (
 type EgressPlace interface {
 	Describe(ctx context.Context, name string) (place.Described, error)
 	NarrowEgress(ctx context.Context, name string, denied []string) error
+	ForbidToolCalls(ctx context.Context, name string, connectors []string) error
 }
 
 var _ EgressPlace = (*place.Client)(nil)
@@ -69,6 +71,15 @@ func (n *EgressNarrower) narrow(ctx context.Context, bot string) error {
 	if err != nil {
 		return err
 	}
+	// The decision on the screen's tool calls is a stop and not a setting, so it is declared first and at
+	// once: it waits for no task, which the narrowing of the hosts below does.
+	forbidden, err := n.forbidden(ctx, bot)
+	if err != nil {
+		return err
+	}
+	if err := n.place.ForbidToolCalls(ctx, bot, forbidden); err != nil {
+		return err
+	}
 	hosts := checked(described)
 	// Whatever keeps the decision from being read leaves the bot with no
 	// declared host rather than with the ones it had.
@@ -78,6 +89,24 @@ func (n *EgressNarrower) narrow(ctx context.Context, bot string) error {
 		return n.place.NarrowEgress(ctx, bot, hosts)
 	}
 	return n.place.NarrowEgress(ctx, bot, denied)
+}
+
+// forbidden answers the connectors of the screen the organization forbids the bot. Whatever keeps the
+// decision from being read forbids them, as it leaves the bot no declared host.
+func (n *EgressNarrower) forbidden(ctx context.Context, bot string) ([]string, error) {
+	view, err := n.decisions.View(ctx, bot, []orgpolicy.Check{{Action: orgpolicy.ToolCall, Target: v1alpha1.ScreenConnector}})
+	if err != nil {
+		slog.Warn("an organization's decision on a registered bot's screen could not be read; it is forbidden", "error", err)
+		return []string{v1alpha1.ScreenConnector}, nil
+	}
+	for _, o := range view.Organizations {
+		for _, v := range o.Decisions {
+			if !v.Allow {
+				return []string{v1alpha1.ScreenConnector}, nil
+			}
+		}
+	}
+	return nil, nil
 }
 
 // denied answers the hosts the organization denies of hosts.

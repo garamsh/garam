@@ -20,7 +20,6 @@ import (
 
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam/bot/pkg/screen"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
@@ -37,14 +36,10 @@ const maxSocketPath = 107
 type toolSockets struct {
 	root string
 	log  *slog.Logger
-	// screens starts the targets of a Bot's screen tools, and is nil where the daemon serves none.
-	screens ScreenLauncher
-	// round is how often a running target is checked against the Bot's declaration.
-	round time.Duration
+	// screens holds the managers of the Bots' screen tools, and is nil where the daemon serves none.
+	screens *ScreenHub
 	// screenPeers are the accounts besides the daemon's that may use the screen socket.
 	screenPeers []int
-	// confirms holds the owner's per-task confirmations of the screen's use.
-	confirms *taskConfirms
 
 	mu sync.Mutex
 	// controllers is each place's tool surface, by its namespace, made with a key of its own at the
@@ -60,13 +55,10 @@ type socketSet struct {
 	bot, uid string
 	dir      string
 	servers  map[string]*http.Server
-	// manager runs the Bot's screen targets while its socket is served, and stop ends it.
-	manager *screen.Manager
-	stop    context.CancelFunc
 }
 
 func newToolSockets(root string, log *slog.Logger) *toolSockets {
-	return &toolSockets{root: root, log: log, confirms: newTaskConfirms(), controllers: map[string]*toolproxy.Controller{}, sets: map[workspace.Name]*socketSet{}}
+	return &toolSockets{root: root, log: log, controllers: map[string]*toolproxy.Controller{}, sets: map[workspace.Name]*socketSet{}}
 }
 
 // dirOf is the host directory of the workspace's sockets.
@@ -202,6 +194,9 @@ func (t *toolSockets) prune() {
 			continue
 		case !ok || bot.UID != set.uid:
 			set.close(nil)
+			if t.screens != nil {
+				t.screens.drop(set.bot)
+			}
 			if err := os.RemoveAll(set.dir); err != nil {
 				t.log.Warn("remove a gone Bot's tool sockets", "bot", set.bot, "error", err)
 			}
@@ -228,10 +223,6 @@ func (s *socketSet) close(keep []string) {
 		if !slices.Contains(keep, entry) {
 			_ = server.Close()
 			delete(s.servers, entry)
-			if entry == ScreenEntry && s.stop != nil {
-				s.stop()
-				s.stop, s.manager = nil, nil
-			}
 		}
 	}
 }
@@ -246,6 +237,9 @@ func keeping(entries []string, screens bool) []string {
 
 // confirmTask confirms the screen's use for the task in hand of the Bot named, or its next one.
 func (t *toolSockets) confirmTask(bot string) (bool, error) {
+	if t.screens == nil {
+		return false, nil
+	}
 	t.mu.Lock()
 	var place Service
 	for _, set := range t.sets {
@@ -261,6 +255,6 @@ func (t *toolSockets) confirmTask(bot string) (bool, error) {
 	if err != nil || !ok {
 		return false, err
 	}
-	t.confirms.confirm(b.UID, b.Task)
+	t.screens.confirms.confirm(b.UID, b.Task)
 	return true, nil
 }

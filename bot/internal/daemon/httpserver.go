@@ -57,6 +57,13 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.editMemory)})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.forgetMemory)})
+	route(p+"/objects/Bot/{name}/screen", map[string]http.HandlerFunc{http.MethodGet: h.screenOwner(owners, h.listScreen)})
+	route(p+"/objects/Bot/{name}/screen/{target}/frames", map[string]http.HandlerFunc{http.MethodGet: h.screenOwner(owners, h.framesScreen)})
+	route(p+"/objects/Bot/{name}/screen/{target}/takeover", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.holdScreen(true))})
+	route(p+"/objects/Bot/{name}/screen/{target}/handback", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.holdScreen(false))})
+	route(p+"/objects/Bot/{name}/screen/{target}/input", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.inputScreen)})
+	route(p+"/objects/Bot/{name}/screen/confirm-task", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.confirmScreen)})
+	route(p+"/objects/Bot/{name}/screen/{target}/clear-profile", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.clearScreen)})
 	route(p+"/objects/Bot/{name}/memory/{topic}", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/tools/{tool}", map[string]http.HandlerFunc{
 		http.MethodPut: h.toolOwner(owners, h.putToolList), http.MethodGet: h.toolOwner(owners, h.getToolList),
@@ -137,6 +144,8 @@ type handler struct {
 	log    *slog.Logger
 	// memory serves the Bots' memory, nil where the daemon links no workspace provider.
 	memory Memory
+	// screens holds the Bots' screen targets, nil where the daemon runs none.
+	screens *ScreenHub
 }
 
 // traceKey is the context key a request's trace_id is kept under.
@@ -160,6 +169,13 @@ func (r *recorder) Write(b []byte) (int, error) {
 		r.status = http.StatusOK
 	}
 	return r.ResponseWriter.Write(b)
+}
+
+// Flush sends what is written, which a stream does.
+func (r *recorder) Flush() {
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
 }
 
 // Hijack takes the connection over, which an upgrade does.
@@ -247,6 +263,11 @@ var refusals = []refusal{
 	{ErrMemoryTooLarge, http.StatusRequestEntityTooLarge, v1alpha1.ErrMemoryTooLarge},
 	{ErrMemoryForbidden, http.StatusForbidden, v1alpha1.ErrMemoryForbidden},
 	{ErrMemoryChanged, http.StatusConflict, v1alpha1.ErrMemoryChanged},
+	{ErrScreenForbidden, http.StatusForbidden, v1alpha1.ErrScreenForbidden},
+	{ErrScreenHeld, http.StatusConflict, v1alpha1.ErrScreenHeld},
+	{ErrScreenNotHeld, http.StatusConflict, v1alpha1.ErrScreenNotHeld},
+	{ErrScreenStopped, http.StatusConflict, v1alpha1.ErrScreenStopped},
+	{ErrBotBusy, http.StatusConflict, v1alpha1.ErrBotBusy},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no

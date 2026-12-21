@@ -66,6 +66,8 @@ type Target interface {
 	ClickAt(ctx context.Context, tab string, x, y float64) (int64, error)
 	// Type puts text in the element of handle.
 	Type(ctx context.Context, tab string, handle int64, text string) error
+	// Insert puts text where the page has its focus, as a person typing does.
+	Insert(ctx context.Context, tab, text string) error
 	// Scroll moves the tab by dx and dy pixels.
 	Scroll(ctx context.Context, tab string, dx, dy float64) error
 	// Close ends the target and all it holds.

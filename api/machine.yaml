@@ -37,8 +37,7 @@ info:
     read. `exchangeClientAssertion` is authenticated by the client
     assertion in its body (ADR-0102).
     `pollBotMailbox` and `ackBotMailbox` are authenticated by a
-    bot's token bound to its process's key, under `botDPoP`
-    (ADR-0191). Every other operation
+    bot's delegated token, under `botDPoP` (ADR-0191). Every other operation
     requires a token. Every caller verifies garam against the
     garam server root, which it holds before it calls: the listener
     presents that root's leaf to everyone (ADR-0040), and a caller that
@@ -190,94 +189,40 @@ paths:
         `scope` is `invalid_scope`, a `client_secret` and any other
         grant are refused, and unrecognised parameters are ignored.
 
-        **A bot token exchange** (RFC 8693, ADR-0189) is the other
-        grant. `TokenRequest` is one form for both, as RFC 6749 §3.2
-        has the token endpoint take one, and its description names
-        each grant's required parameters. `grant_type`
+        **A bot token exchange** (RFC 8693, ADR-0362 in garam-server)
+        is the other grant, a cluster's device asking for a token a bot
+        acts with for its owner. `TokenRequest` is one form for both, as
+        RFC 6749 §3.2 has the token endpoint take one. `grant_type` is
         `urn:ietf:params:oauth:grant-type:token-exchange`,
-        `actor_token` a connected cluster's own access token with
-        `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`,
-        and `subject_token` the GRN of a bot garam declared,
-        `grn:<org>/iam/bot/<declaration id>`, with
-        `subject_token_type` `urn:garam:params:oauth:token-type:bot`.
-        The actor token authenticates the request, read as every
-        request's token is and again as the token is written. Following
-        RFC 6750 §3.1, an actor token that is unknown, expired, under
-        a withdrawn key or of a deleted record is 401 `invalid_token`
-        with `WWW-Authenticate: DPoP error="invalid_token"`, on which
-        the connector mints a fresh one. Following RFC 8693 §2.2.2, a
-        bot no live `Bot` declaration places on the actor's record is
-        400 `invalid_request`:
-        a bot never declared, declared as another kind, tombstoned,
-        placed on another record or of another organization (AUTH-5).
-        `audience` is garam's, any value a connector's assertion may
-        name as `aud`, and an absent `audience` means
-        the same; any other is `invalid_target`, as is a `resource`.
-        `requested_token_type` may name
-        `urn:ietf:params:oauth:token-type:access_token` and nothing
-        else. A `scope` is `invalid_scope` while none is defined, and a
-        client authentication parameter is `invalid_request`. The
-        answer carries `issued_token_type` and a token prefixed
-        `garam_bt_`, accepted for an hour, of which garam keeps the hash
-        beside the bot (`sub`), the record that acted (`act.sub`), the
-        connector key it acted under and the scope allowed; its `aud`
-        is garam's. Tombstoning the declaration, revoking that key,
-        registering the record again or deleting it withdraws the
-        token. It reaches no operation yet. A record exchanges at most
-        600 a minute, and 429 with `Retry-After` past it.
-
-        **A bot token is bound to the bot's process's key by DPoP**
-        (RFC 9449, ADR-0191). The exchange carries, in the `DPoP`
-        header, one proof the bot's process signed with its own ES256
-        key: a compact JWS whose header is `typ` `dpop+jwt`, `alg`
-        `ES256` and `jwk` the public key, and whose claims are `htm`
-        `POST`, `htu` this endpoint's URL without query or fragment,
-        `iat` within 60 seconds of garam's clock, a `jti` no proof by
-        that key spent in the last two minutes, and `nonce` the one
-        garam answers in `DPoP-Nonce`, which stays the same for a
-        five-minute period and is accepted through the next. A proof
-        without a nonce, or with one that is not garam's current or
-        previous, is 400 `use_dpop_nonce`, and the client retries with
-        the nonce answered beside it; no proof, two, one longer than 4096 bytes,
-        or one that does not verify by its `jwk`, names another method
-        or URL, is outside its minute or was spent, is 400
-        `invalid_dpop_proof`. A proof is spent only once the actor
-        token authenticated. Every answer of the bot exchange carries
-        the current `DPoP-Nonce`. The token is
-        answered with `token_type` `DPoP`; garam keeps the RFC 7638
-        thumbprint of the proof's key as its `cnf.jkt` and accepts it
-        only as `Authorization: DPoP`, beside a proof by that key whose
-        `ath` is the token's hash. The one token of a bot that is bound
-        to no key is the service token below.
-
-        **A service token exchange** (RFC 8693, ADR-0209) is the bot's
-        process's exchange of its own `garam_bt_` token for a token a
-        platform app's deployment accepts. `grant_type` is the token
-        exchange's, `subject_token` the bot's token,
+        `subject_token` the device's own access token with
         `subject_token_type`
-        `urn:ietf:params:oauth:token-type:access_token`, which tells it
-        from the connector's exchange, `requested_token_type`
-        `urn:ietf:params:oauth:token-type:jwt` and `audience` the
-        deployment's audience. It carries one DPoP proof by the key the
-        subject token is bound to, under the rules above, whose `ath`
-        is the subject token's hash. It takes no actor token, client
-        authentication parameter or `resource`, and a `scope` is
-        `invalid_scope`. The audience must name a deployment registered
-        in the bot's organization, one of an app installed there, and
-        the bot's live declaration must name a service of that app and
-        audience in `permissions.services`; otherwise, and where
-        `audience` is absent, it is `invalid_target`. A subject token
-        that is not live, or a bot no live `Bot` declaration places any
-        longer, is `invalid_request`, and a proof by another key is
-        `invalid_dpop_proof`. The answer is a JWT signed by garam's
-        OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the
-        bot's organization, `aud` the audience asked, `act.sub` the
-        place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no
-        `sid`. `token_type` is `Bearer`,
-        and it lives at most an hour and no longer than the subject
-        token. A bot exchanges at most 30 a minute, and 429 with
-        `Retry-After` past it. It answers 503 where the issuer is not
-        configured.
+        `urn:ietf:params:oauth:token-type:access_token`, `actor_token`
+        a bot assertion the device's key signed with
+        `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`, and
+        `client_assertion` the device's workload proof under the
+        `client_assertion_type` its registration recorded. The bot
+        assertion is one compact RS256 JWT of `iss` the device, `sub`
+        the bot's GRN, `aud` this endpoint, `iat` and `exp` at most 60
+        seconds apart, a `jti` spent once and `cnf.jwk` the public key
+        to bind. `audience` is the deployment's audience and `scope` the
+        actions asked of its app, both required;
+        `requested_token_type` may name
+        `urn:ietf:params:oauth:token-type:jwt` and nothing else, and a
+        `client_id`, `client_secret` or `resource` is refused. The
+        answer is a JWT signed by garam's OIDC issuer (ADR-0141): `sub`
+        the bot's owner, `act.sub` the bot, `cnf.jkt` the thumbprint of
+        the assertion's key, living at most 600 seconds, with
+        `token_type` `DPoP` and `issued_token_type`
+        `urn:ietf:params:oauth:token-type:jwt`. It is accepted only as
+        `Authorization: DPoP`, beside a proof by that key. A bot no live
+        `Bot` declaration places on the device, a switched-off bot and a
+        record that hosts no bots are `invalid_request`, an audience the
+        bot's declaration does not reach `invalid_target`, and a device
+        exchanges at most 600 a minute, past which it is answered 429
+        with `Retry-After`. It answers 503 where the issuer is not
+        configured. An exchange in any other shape, a bot's or a
+        connector's token as its subject among them, is
+        `invalid_request`.
 
         A `client_id` that is an installation's GRN,
         `grn:<org>/iam/installation/<slug>`, takes the installation route
@@ -352,27 +297,12 @@ paths:
               $ref: '#/components/headers/NoStore'
             Pragma:
               $ref: '#/components/headers/NoCache'
-            DPoP-Nonce:
-              $ref: '#/components/headers/DPoPNonce'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/OAuthToken'
         '400':
           $ref: '#/components/responses/OAuthError'
-        '401':
-          description: A bot token exchange's actor token refused (RFC 6750 §3.1).
-          headers:
-            WWW-Authenticate:
-              $ref: '#/components/headers/DPoPChallenge'
-            Garam-Contract-Version:
-              $ref: '#/components/headers/AssertionContractVersion'
-            DPoP-Nonce:
-              $ref: '#/components/headers/DPoPNonce'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OAuthError'
         '429':
           description: Too many exchanges from this process; try again after `Retry-After`.
           headers:
@@ -380,8 +310,6 @@ paths:
               $ref: '#/components/headers/RetryAfter'
             Garam-Contract-Version:
               $ref: '#/components/headers/AssertionContractVersion'
-            DPoP-Nonce:
-              $ref: '#/components/headers/DPoPNonce'
           content:
             application/json:
               schema:
@@ -1145,7 +1073,7 @@ paths:
       description: >-
         A bot garam declared and placed receives the messages addressed
         to its GRN by this long poll, which its own process opens with
-        its bot token (ADR-0194). The caller polls for the bot its
+        its delegated token (ADR-0194). The caller polls for the bot its
         token names and is refused every other one.
 
         The poll answers the oldest message not yet acknowledged, with
@@ -1200,13 +1128,12 @@ paths:
         it answers no `DPoP-Nonce` and never `use_dpop_nonce`. A proof
         is spent once.
 
-        A missing or unknown token, one that expired or whose
-        declaration, connector key or instance went, or whose
-        installation stopped hosting bots, a token sent under any other
+        A missing or unknown token, one that expired, a bot or owner
+        since switched off, a token sent under any other
         scheme, `Bearer` included, or beside another `Authorization`
         header, and a proof that does not verify or was spent are each
         401, with a `WWW-Authenticate` challenge naming the scheme. A
-        token of another bot is 403. A listener with no bot tokens
+        token of another bot is 403. A listener that accepts no bot token
         configured, and a store it cannot reach, answer 503, which the
         caller retries after a pause with the same cursor.
       parameters:
@@ -1321,7 +1248,7 @@ paths:
         the mailbox: the mailbox carries what bots send each other,
         which is material to read (`pollBotMailbox`), and the two are
         kept and handed out apart. Its process polls for the turns with
-        its own bot token, for the bot its token names, and is refused
+        its own delegated token, for the bot the token names, and is refused
         every other one.
 
         The poll answers the oldest turn not yet acknowledged, with a
@@ -2411,15 +2338,12 @@ components:
         The token endpoint's one form (RFC 6749 §3.2), read by
         `grant_type`. Each parameter appears once. `client_credentials`
         (ADR-0102) requires `client_id`, `client_assertion_type` and
-        `client_assertion`, and takes `audience`. The bot token exchange
-        (RFC 8693, ADR-0189) requires `subject_token`,
-        `subject_token_type`, `actor_token` and `actor_token_type`, and
-        takes `audience`, `requested_token_type` and `scope`, and
-        refuses a client authentication parameter. The service token
-        exchange (ADR-0209) requires `subject_token`,
-        `subject_token_type`, `requested_token_type` and `audience`,
-        and refuses an actor token. `client_credentials`
-        ignores a parameter it does not read.
+        `client_assertion`, takes `audience` and ignores a parameter it
+        does not read. The bot token exchange (RFC 8693, ADR-0362 in
+        garam-server) requires `subject_token`, `subject_token_type`,
+        `actor_token`, `actor_token_type`, `client_assertion_type`,
+        `client_assertion`, `audience` and `scope`, takes
+        `requested_token_type`, and refuses `client_id`.
       required: [grant_type]
       properties:
         grant_type:
@@ -2431,78 +2355,65 @@ components:
           example: grn:acme/iam/operator/controller
         client_assertion_type:
           type: string
-          enum: ['urn:ietf:params:oauth:client-assertion-type:jwt-bearer']
+          enum:
+            - 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
+            - 'urn:garam:params:oauth:client-assertion-type:kubernetes-service-account'
+            - 'urn:ietf:params:oauth:client-assertion-type:jwt-spiffe'
         client_assertion:
           type: string
           maxLength: 8192
-          description: One compact RS256 JWT the operator's private key signed; never the key itself.
+          description: >-
+            For `client_credentials`, one compact RS256 JWT the
+            operator's private key signed, never the key itself; for the
+            bot token exchange, the device's workload proof.
         audience:
           type: string
           description: >-
             For `client_credentials`, the GRN of another operator of the
             caller's organization the token is to be shown to, and
             `policy` for an installation; absent, the token is
-            garam's. For the bot token exchange, garam's audience, this
-            endpoint's URL, or absent. For the service token exchange,
-            a deployment's audience.
+            garam's. For the bot token exchange, a deployment's
+            audience.
           example: grn:acme/iam/operator/control
         subject_token:
           type: string
-          description: >-
-            For the bot token exchange, the bot's GRN,
-            `grn:<org>/iam/bot/<declaration id>`; for the service token
-            exchange, the bot's token.
-          example: grn:acme/iam/bot/decl-0a1b2c3d4e5f6071
+          description: The device's own access token.
         subject_token_type:
           type: string
-          enum:
-            - 'urn:garam:params:oauth:token-type:bot'
-            - 'urn:ietf:params:oauth:token-type:access_token'
-          x-enum-varnames:
-            - UrnGaramParamsOauthTokenTypeBot
-            - TokenRequestSubjectTokenTypeUrnIetfParamsOauthTokenTypeAccessToken
-          description: >-
-            garam's own token type, whose value is a bot's GRN, for the
-            bot token exchange; the access token type for the service
-            token exchange.
+          enum: ['urn:ietf:params:oauth:token-type:access_token']
         actor_token:
           type: string
-          description: The connector's own access token, prefixed `garam_ct_`.
+          description: The bot assertion the device's key signed.
         actor_token_type:
           type: string
-          enum: ['urn:ietf:params:oauth:token-type:access_token']
+          enum: ['urn:ietf:params:oauth:token-type:jwt']
         requested_token_type:
           type: string
-          enum:
-            - 'urn:ietf:params:oauth:token-type:access_token'
-            - 'urn:ietf:params:oauth:token-type:jwt'
+          enum: ['urn:ietf:params:oauth:token-type:jwt']
         scope:
           type: string
           description: >-
-            What the bot is to call. No scope is defined yet, so any
-            value is `invalid_scope`, and nothing is implied by its
-            absence.
+            The actions of the audience's app the token is asked for,
+            space-separated. `client_credentials` takes none.
     OAuthToken:
       type: object
       description: >-
         RFC 6749's successful token response (ADR-0102), and RFC 8693's
-        for a bot token exchange (ADR-0189).
+        for a bot token exchange.
       required: [access_token, token_type, expires_in]
       properties:
         access_token:
           type: string
           description: >-
-            The token. A service token is a JWT. Every other is opaque,
-            prefixed `garam_ot_` for an operator, `garam_ct_` for a
-            connected cluster and `garam_bt_` for a bot. A `Bearer` token is presented as `Authorization:
-            Bearer` or `Garam-Token`, and a `DPoP` one as
+            The token. A bot's is a JWT. Every other is opaque,
+            prefixed `garam_ot_` for an operator and `garam_ct_` for a
+            connected cluster. A `Bearer` token is presented as
+            `Authorization: Bearer` or `Garam-Token`, and a `DPoP` one as
             `Authorization: DPoP` beside a proof by the key it is bound
-            to (ADR-0191). garam stores only an opaque token's hash.
+            to. garam stores only an opaque token's hash.
         issued_token_type:
           type: string
-          enum:
-            - 'urn:ietf:params:oauth:token-type:access_token'
-            - 'urn:ietf:params:oauth:token-type:jwt'
+          enum: ['urn:ietf:params:oauth:token-type:jwt']
           description: Answered to a token exchange alone (RFC 8693).
         token_type:
           type: string
@@ -2511,8 +2422,8 @@ components:
         expires_in:
           type: integer
           description: >-
-            Seconds the token is accepted for: 3600, or less for a
-            service token.
+            Seconds the token is accepted for: 3600, and at most 600 for
+            a bot's.
           example: 3600
     IntrospectionRequest:
       type: object
@@ -2592,7 +2503,7 @@ components:
       properties:
         error:
           type: string
-          enum: [invalid_request, invalid_client, invalid_target, unauthorized_client, unsupported_grant_type, invalid_scope, invalid_dpop_proof, use_dpop_nonce, invalid_token, temporarily_unavailable, server_error]
+          enum: [invalid_request, invalid_client, invalid_target, unauthorized_client, unsupported_grant_type, invalid_scope, temporarily_unavailable, server_error]
           description: >-
             `invalid_request` for a malformed or repeated parameter, a
             `Authorization` header, or an audience
@@ -2604,12 +2515,9 @@ components:
             `client_id` names an organization garam does not hold;
             `unsupported_grant_type` for a grant other than
             `client_credentials` or token exchange; `invalid_scope` for
-            any `scope`; `invalid_target` for an `audience` other than
-            garam's, or a `resource`, on a bot token exchange;
-            `invalid_dpop_proof` for a bot token exchange's DPoP proof
-            that is missing or refused, and `use_dpop_nonce` for one
-            without garam's nonce (RFC 9449); `invalid_token` with 401
-            for a bot token exchange's actor token that is refused;
+            a `scope` of `client_credentials`, or one a bot token
+            exchange may not ask; `invalid_target` for a `resource`, or
+            an audience a bot token exchange may not reach;
             `temporarily_unavailable`
             with 429 or 503; `server_error` with 500.
         error_description:
@@ -3472,13 +3380,6 @@ components:
       description: Seconds until the window that refused the request closes.
       schema:
         type: integer
-    DPoPNonce:
-      description: >-
-        The nonce for the next DPoP proof's `nonce` (RFC 9449 §8): one
-        per five-minute period, accepted by every replica through the
-        next period; answered by the bot token exchange alone.
-      schema:
-        type: string
     NoStore:
       description: '`no-store`: the answer carries a bearer token no cache keeps.'
       schema:
@@ -3529,8 +3430,6 @@ components:
       headers:
         Garam-Contract-Version:
           $ref: '#/components/headers/AssertionContractVersion'
-        DPoP-Nonce:
-          $ref: '#/components/headers/DPoPNonce'
       content:
         application/json:
           schema:
@@ -3643,11 +3542,11 @@ components:
       type: http
       scheme: DPoP
       description: >-
-        A bot's token, which the bot token exchange answered, as
-        `Authorization: DPoP <token>`, with a `DPoP` header carrying a
-        proof signed by the key the token is bound to (RFC 9449,
-        ADR-0191). `pollBotMailbox` and `ackBotMailbox` alone accept
-        it, and refuse it sent as `Bearer`. garam stores only its hash.
+        A bot's delegated token, which `exchangeClientAssertion`
+        answered for the bot and its owner, as `Authorization: DPoP
+        <token>`, with a `DPoP` header carrying a proof signed by the
+        key the token is bound to (RFC 9449). A route that names it
+        refuses the token sent as `Bearer`.
     operationHeader:
       type: apiKey
       in: header

@@ -23,21 +23,24 @@ const Binary = "chrome-headless-shell-linux64/chrome-headless-shell"
 
 // maxZip and maxUnpacked bound a download and what it unpacks to, so a build that is not the browser
 // cannot fill the person's disk.
-const (
-	maxZip      = 512 << 20
-	maxUnpacked = 1 << 30
+var (
+	maxZip      int64  = 512 << 20
+	maxUnpacked uint64 = 1 << 30
 )
 
 // ErrDigest is a download whose sha256 is not the pin's.
 var ErrDigest = errors.New("the download's sha256 is not the pin's")
 
 // Install fetches the build the pin names and unpacks it into dir/<version>, once: a version already
-// unpacked is left as it is. Another version's folder is removed after, so one build stays. It writes
-// into a folder of its own and renames it in place, so a failed install leaves no half-built version.
+// unpacked is left as it is. It writes into a folder of its own and renames it in place, so a failed
+// install leaves no half-built version. Another version's folder is left for Prune, which does not
+// remove a build a task is running.
 func Install(ctx context.Context, client *http.Client, base, dir string, pin Pin) error {
 	target := filepath.Join(dir, pin.Version)
+	// A version's folder exists only after its zip passed the pin's sha256 and was renamed in whole,
+	// so a binary found there is the pinned build and is not hashed again.
 	if info, err := os.Stat(filepath.Join(target, Binary)); err == nil && info.Mode().IsRegular() {
-		return removeOthers(dir, pin.Version)
+		return nil
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("make the browser folder: %w", err)
@@ -62,13 +65,32 @@ func Install(ctx context.Context, client *http.Client, base, dir string, pin Pin
 	if info, err := os.Stat(filepath.Join(staging, Binary)); err != nil || !info.Mode().IsRegular() {
 		return fmt.Errorf("the build holds no %s", Binary)
 	}
-	if err := os.RemoveAll(target); err != nil {
-		return fmt.Errorf("clear %s: %w", target, err)
+	return place(dir, staging, target)
+}
+
+// place renames staging to target. A folder already at target, which holds no binary, is renamed aside
+// first and removed after, and put back where staging cannot be renamed in, so target is never
+// half-removed.
+func place(dir, staging, target string) error {
+	var aside string
+	if _, err := os.Lstat(target); err == nil {
+		holder, err := os.MkdirTemp(dir, ".old-*")
+		if err != nil {
+			return fmt.Errorf("make room for the build: %w", err)
+		}
+		defer func() { _ = os.RemoveAll(holder) }()
+		aside = filepath.Join(holder, "old")
+		if err := os.Rename(target, aside); err != nil {
+			return fmt.Errorf("make room for the build: %w", err)
+		}
 	}
 	if err := os.Rename(staging, target); err != nil {
+		if aside != "" {
+			_ = os.Rename(aside, target)
+		}
 		return fmt.Errorf("put the build in place: %w", err)
 	}
-	return removeOthers(dir, pin.Version)
+	return nil
 }
 
 // BinaryPath is where version's browser is under dir.
@@ -100,7 +122,7 @@ func download(ctx context.Context, client *http.Client, url string, dst *os.File
 		return fmt.Errorf("fetch the build: %w", err)
 	}
 	if written > maxZip {
-		return fmt.Errorf("the build is larger than %d bytes", int64(maxZip))
+		return fmt.Errorf("the build is larger than %d bytes", maxZip)
 	}
 	if got := hex.EncodeToString(hash.Sum(nil)); got != want {
 		return fmt.Errorf("%w: got %s", ErrDigest, got)
@@ -138,7 +160,7 @@ func unpack(archive *os.File, dir string) error {
 		}
 		total += entry.UncompressedSize64
 		if total > maxUnpacked {
-			return fmt.Errorf("the build unpacks to more than %d bytes", int64(maxUnpacked))
+			return fmt.Errorf("the build unpacks to more than %d bytes", maxUnpacked)
 		}
 		if err := os.MkdirAll(filepath.Dir(destination), 0o700); err != nil {
 			return err
@@ -176,19 +198,26 @@ func extract(entry *zip.File, destination string, mode os.FileMode) (err error) 
 	return nil
 }
 
-// removeOthers removes every folder of dir that is not keep or a working file of an install.
-func removeOthers(dir, keep string) error {
+// Prune removes every version's folder of dir that is not keep and that inUse does not name, so a
+// build a task is running is left until the task is done (ADR 0366: between tasks). A nil inUse names
+// none. A working file of an install, whose name starts with a dot, is left.
+func Prune(dir, keep string, inUse func(version string) bool) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
 		return err
 	}
+	var errs []error
 	for _, entry := range entries {
-		if entry.Name() == keep || !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
+		name := entry.Name()
+		if name == keep || !entry.IsDir() || strings.HasPrefix(name, ".") || (inUse != nil && inUse(name)) {
 			continue
 		}
-		if err := os.RemoveAll(filepath.Join(dir, entry.Name())); err != nil {
-			return err
+		if err := os.RemoveAll(filepath.Join(dir, name)); err != nil {
+			errs = append(errs, err)
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }

@@ -15,9 +15,12 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
 )
 
 // The refusals of a pin.
@@ -28,6 +31,8 @@ var (
 	ErrInvalid = errors.New("the pin is invalid")
 	// ErrExpired is a pin whose notAfter has passed.
 	ErrExpired = errors.New("the pin's notAfter has passed")
+	// ErrRollback is a pin older than the one the PC holds: an older version or an earlier notAfter.
+	ErrRollback = errors.New("the pin is older than the pin held")
 )
 
 // Pin is the content of browser-pin.json.
@@ -45,11 +50,25 @@ var versionPattern = regexp.MustCompile(`^[0-9]{1,5}(\.[0-9]{1,6}){3}$`)
 // Parse verifies the detached signature of pin against keys, then reads pin strictly and refuses it
 // at or after its notAfter by now. A pin whose signature fails is refused before its content is read.
 func Parse(pin, signature []byte, keys openpgp.EntityList, now time.Time) (Pin, error) {
+	p, err := Verify(pin, signature, keys, now)
+	if err != nil {
+		return Pin{}, err
+	}
+	if !now.Before(p.NotAfter) {
+		return Pin{}, fmt.Errorf("%w: %s", ErrExpired, p.NotAfter.Format(time.RFC3339))
+	}
+	return p, nil
+}
+
+// Verify is Parse without the expiry: the signature and the content are checked and a pin past its
+// notAfter is answered as it is. A PC holds an expired pin so that it can refuse an older one.
+func Verify(pin, signature []byte, keys openpgp.EntityList, now time.Time) (Pin, error) {
 	if len(keys) == 0 {
 		return Pin{}, fmt.Errorf("%w: no key is trusted", ErrSignature)
 	}
-	if _, err := openpgp.CheckDetachedSignature(keys, bytes.NewReader(pin), bytes.NewReader(signature), nil); err != nil {
-		if _, armoredErr := openpgp.CheckArmoredDetachedSignature(keys, bytes.NewReader(pin), bytes.NewReader(signature), nil); armoredErr != nil {
+	config := &packet.Config{Time: func() time.Time { return now }}
+	if _, err := openpgp.CheckDetachedSignature(keys, bytes.NewReader(pin), bytes.NewReader(signature), config); err != nil {
+		if _, armoredErr := openpgp.CheckArmoredDetachedSignature(keys, bytes.NewReader(pin), bytes.NewReader(signature), config); armoredErr != nil {
 			return Pin{}, fmt.Errorf("%w: %v", ErrSignature, armoredErr)
 		}
 	}
@@ -71,10 +90,33 @@ func Parse(pin, signature []byte, keys openpgp.EntityList, now time.Time) (Pin, 
 	if p.NotAfter.IsZero() {
 		return Pin{}, fmt.Errorf("%w: no notAfter", ErrInvalid)
 	}
-	if !now.Before(p.NotAfter) {
-		return Pin{}, fmt.Errorf("%w: %s", ErrExpired, p.NotAfter.Format(time.RFC3339))
-	}
 	return p, nil
+}
+
+// Same reports whether q is the pin p: the same version and notAfter.
+func (p Pin) Same(q Pin) bool {
+	return p.Version == q.Version && p.NotAfter.Equal(q.NotAfter)
+}
+
+// OlderThan reports whether p is a step back from held: an older version or an earlier notAfter.
+func (p Pin) OlderThan(held Pin) bool {
+	return compareVersions(p.Version, held.Version) < 0 || p.NotAfter.Before(held.NotAfter)
+}
+
+// compareVersions orders two versions that match versionPattern, number by number.
+func compareVersions(a, b string) int {
+	as, bs := strings.Split(a, "."), strings.Split(b, ".")
+	for i := range as {
+		x, _ := strconv.Atoi(as[i])
+		y, _ := strconv.Atoi(bs[i])
+		if x != y {
+			if x < y {
+				return -1
+			}
+			return 1
+		}
+	}
+	return 0
 }
 
 // Keys reads the armored public keys the PC trusts for pins.

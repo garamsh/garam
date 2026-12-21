@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -40,6 +42,27 @@ func TestWantsBrowser_IsTrueOnlyForAnEnabledBrowserTarget(t *testing.T) {
 
 func TestStartBrowserPin_ReadsNothingWhereNoPinAddressIsSet(t *testing.T) {
 	require.NoError(t, startBrowserPin(t.Context(), browserConfig{}, nil, nil))
-	assert.Error(t, startBrowserPin(t.Context(), browserConfig{pinURL: "https://example.invalid/browser-pin.json", keysFile: "/nonexistent"}, nil, nil),
-		"a pin address with no keys to check it by is refused at the start")
+}
+
+func TestStartBrowserPin_AMissingKeysFileStartsNothingAndAKeysFileThatIsNoKeyIsRefused(t *testing.T) {
+	missing := browserConfig{pinURL: "https://example.invalid/browser-pin.json", keysFile: filepath.Join(t.TempDir(), "none.asc")}
+	assert.NoError(t, startBrowserPin(t.Context(), missing, nil, nil), "the daemon runs on without a pin")
+
+	junk := filepath.Join(t.TempDir(), "keys.asc")
+	require.NoError(t, os.WriteFile(junk, []byte("not a key"), 0o600))
+	assert.Error(t, startBrowserPin(t.Context(), browserConfig{pinURL: missing.pinURL, keysFile: junk}, nil, nil))
+}
+
+func TestDaemonFlags_BrowserPinDefaults(t *testing.T) {
+	flags := newDaemonCommand().Flags()
+
+	url, err := flags.GetString("browser-pin-url")
+	require.NoError(t, err)
+	assert.Equal(t, "https://dl.garam.sh/browser/browser-pin.json", url)
+	keys, err := flags.GetString("browser-pin-keys")
+	require.NoError(t, err)
+	assert.Equal(t, "/usr/share/garam/packages-key.asc", keys)
+	dir, err := flags.GetString("browser-dir")
+	require.NoError(t, err)
+	assert.Equal(t, "browser", filepath.Base(dir), "the builds are kept in the daemon's state folder")
 }

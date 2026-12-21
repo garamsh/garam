@@ -3,13 +3,22 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/browserpin"
+)
+
+// The defaults of the browser pin's flags: where garam publishes browser-pin.json, and where the
+// desktop package puts the garam packages public key.
+const (
+	defaultBrowserPinURL  = "https://dl.garam.sh/browser/browser-pin.json"
+	defaultBrowserPinKeys = "/usr/share/garam/packages-key.asc"
 )
 
 // browserConfig is what the browser target's pin is read with (bot ADR 0106 decision 4). With no pin
@@ -29,12 +38,21 @@ type objectLister interface {
 }
 
 // startBrowserPin starts the daily reading of the pin, which runs while some Bot declares an enabled
-// browser target, until ctx ends. It starts nothing where no pin address is set.
+// browser target, until ctx ends. It starts nothing where no pin address is set or the keys file is
+// missing, and refuses a keys file that is there and unreadable or holds no key.
 func startBrowserPin(ctx context.Context, cfg browserConfig, svc objectLister, logger *slog.Logger) error {
 	if cfg.pinURL == "" {
 		return nil
 	}
 	armored, err := os.ReadFile(cfg.keysFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		// The key ships in the desktop package; a daemon on a PC without it has no way to trust a pin,
+		// so it reads none and a browser target has no browser. It is not a reason to stop the daemon.
+		if logger != nil {
+			logger.Warn("no browser pin is read: the trusted keys file is missing", "file", cfg.keysFile)
+		}
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("read the pin's trusted keys: %w", err)
 	}

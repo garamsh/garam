@@ -1,0 +1,158 @@
+// The shapes the shared Cowork screens draw: a page under a parent, its
+// lines, the values its sheet defines for its children, who may do what
+// with it and the versions it keeps (garam-server ADR 0356, garam ADR
+// 0363). A port answers in these; each app maps its own source onto
+// them.
+
+export type Kind =
+  "text" | "number" | "checkbox" | "date" | "person" | "status" | "select";
+
+export const STATUSES = [
+  "planned",
+  "doing",
+  "waiting",
+  "review",
+  "done",
+] as const;
+export type Status = (typeof STATUSES)[number];
+
+export interface Option {
+  id: string;
+  name: string;
+}
+
+export interface PropDef {
+  id: string;
+  name: string;
+  kind: Kind;
+  options?: Option[];
+}
+
+// A date is a span, as ADR-0363 decision 4 has it: a start and an
+// optional end, each a `YYYY-MM-DD` day or a `YYYY-MM-DDTHH:mm` time.
+export interface Span {
+  start: string;
+  end?: string;
+}
+
+// A person is a person's ID, a status one of STATUSES and a select an
+// option's ID.
+export type Value = string | number | boolean | null | Span;
+
+export type BlockType =
+  | "p"
+  | "h1"
+  | "h2"
+  | "h3"
+  | "bullet"
+  | "number"
+  | "todo"
+  | "quote"
+  | "divider"
+  | "page"
+  | "bot"
+  | "canvas"
+  | "table"
+  | "file";
+
+export interface Block {
+  id: string;
+  type: BlockType;
+  // Inline HTML of the few marks the editor makes: b, i, s, code.
+  text: string;
+  checked?: boolean;
+  // A page block's page.
+  ref?: string;
+  // A bot block: who was asked, what, and whether it is done.
+  bot?: {
+    who: string;
+    ask: string;
+    state: "asking" | "working" | "done";
+    // A finished task: how many lines it wrote, and when it ended.
+    lines?: number;
+    doneAt?: number;
+  };
+  by: string;
+  // A table: its header row first, then a row for each line of the
+  // page it was made from.
+  rows?: string[][];
+  // A canvas: what was drawn on it, one SVG path a stroke.
+  strokes?: string[];
+  // A file dropped on the page. An image small enough keeps its
+  // picture here; the platform keeps a file's bytes as the file node.
+  file?: { name: string; size: number; type: string; data?: string };
+  // The bot writing this line now: the server's few-minute mark that
+  // keeps a second bot off it. A person sees it and is not stopped.
+  writing?: string;
+}
+
+export type ViewType = "list" | "table" | "board" | "calendar";
+
+// What a person, a bot or a team may do with a page.
+export const ROLES = ["view", "comment", "edit", "manage"] as const;
+export type Role = (typeof ROLES)[number];
+
+export interface Grant {
+  // A person's, a bot's or a team's ID: one rule for each.
+  who: string;
+  role: Role;
+}
+
+export interface Page {
+  id: string;
+  parent: string | null;
+  title: string;
+  blocks: Block[];
+  values: Record<string, Value>;
+  // Who set each value last.
+  valueBy: Record<string, string>;
+  // The properties of this page's children.
+  sheet: PropDef[];
+  view: ViewType;
+  // Shows the children as a collection even before there are any.
+  collection: boolean;
+  group?: string;
+  dateProp?: string;
+  // A board's columns in the order they were dragged into.
+  columns?: string[];
+  order: number;
+  by: string;
+  at: number;
+  trashed?: boolean;
+  // Who may do what here. Absent, the page takes its parent's grants.
+  share?: Grant[];
+  // Set where this page narrows what the organization's members get:
+  // only the grants here reach it.
+  restricted?: boolean;
+  // Anyone with the link may read it.
+  publicLink?: boolean;
+  // The role the organization's members have on this page and the
+  // pages under it, where it differs from the organization's default.
+  orgRole?: Role;
+}
+
+// A page as it stood. One is kept after every five minutes of
+// changes or every 50 changed lines, whichever comes first, and one
+// whenever someone names it.
+export interface Version {
+  at: number;
+  // Who changed the page since the version before, the last first.
+  by: string;
+  authors: string[];
+  // The work the change was for: a bot's task, or a restore.
+  cause?: string;
+  // A name someone gave this version.
+  tag?: string;
+  // Where a bot's task starts and ends: the history shows the versions
+  // between as one line.
+  task?: "start" | "end";
+  title: string;
+  blocks: Block[];
+  values: Record<string, Value>;
+}
+
+// The pages a screen holds, by ID: what a step of the undo history
+// reads and writes.
+export interface Pages {
+  pages: Record<string, Page>;
+}

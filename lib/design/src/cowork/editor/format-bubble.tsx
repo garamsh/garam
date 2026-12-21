@@ -1,0 +1,244 @@
+import { cn } from "../../lib/utils";
+import {
+  BoldIcon,
+  CodeIcon,
+  FileTextIcon,
+  GlobeIcon,
+  ItalicIcon,
+  LinkIcon,
+  StrikethroughIcon,
+} from "lucide-react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
+import { safeHref } from "./caret";
+import { composing } from "./composing";
+
+// The words the bubble says, in the reader's language.
+export type FormatWord =
+  | "bold"
+  | "italic"
+  | "strike"
+  | "code"
+  | "link.make"
+  | "link.where"
+  | "untitled";
+
+// A page a link may name.
+export interface LinkTarget {
+  id: string;
+  title: string;
+}
+
+interface Words {
+  t: (word: FormatWord) => string;
+  // The live pages whose title holds `query`, newest first, at most
+  // five.
+  findPages: (query: string) => LinkTarget[];
+}
+
+// What a link is being made of: the words chosen, kept while the
+// field that names the target has the focus.
+interface Linking {
+  range: Range;
+  line: HTMLElement;
+}
+
+// Marks for the words chosen: shown only while text in a line that can
+// carry marks is selected, above the selection, and gone the moment
+// the selection is. Ctrl+B and Ctrl+I do the same without it. A link
+// names a page by its title or the web by an address.
+export function FormatBubble({ t, findPages }: Words) {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [linking, setLinking] = useState<Linking | null>(null);
+  const holding = useRef(false);
+
+  useEffect(() => {
+    const follow = () => {
+      if (holding.current) return;
+      // A character being composed is shown as a selection by some
+      // input methods; it is not words chosen.
+      if (composing.on) return composing.after(follow, follow);
+      const sel = getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return setAt(null);
+      const node = sel.anchorNode;
+      const el = node instanceof Element ? node : node?.parentElement;
+      const line = el?.closest("[data-marks][contenteditable=true]");
+      if (!line || !line.contains(sel.focusNode)) return setAt(null);
+      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      setAt({ x: rect.left + rect.width / 2, y: rect.top });
+    };
+    document.addEventListener("selectionchange", follow);
+    return () => document.removeEventListener("selectionchange", follow);
+  }, []);
+
+  if (!at) return null;
+
+  const mark = (command: string) => {
+    if (command === "code") {
+      const text = getSelection()?.toString() ?? "";
+      const div = document.createElement("div");
+      div.textContent = text;
+      document.execCommand(
+        "insertHTML",
+        false,
+        `<code>${div.innerHTML}</code>`,
+      );
+    } else {
+      document.execCommand(command);
+    }
+  };
+  const startLink = () => {
+    const sel = getSelection();
+    if (!sel?.rangeCount) return;
+    const range = sel.getRangeAt(0).cloneRange();
+    const host = range.commonAncestorContainer;
+    const el = host instanceof Element ? host : host.parentElement;
+    const line = el?.closest<HTMLElement>("[data-marks]");
+    if (!line) return;
+    holding.current = true;
+    setLinking({ range, line });
+  };
+  const endLink = (href?: string) => {
+    const was = linking;
+    holding.current = false;
+    setLinking(null);
+    if (!was) return;
+    was.line.focus();
+    const sel = getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(was.range);
+    if (href) document.execCommand("createLink", false, href);
+  };
+  const marks = [
+    ["bold", BoldIcon, t("bold")],
+    ["italic", ItalicIcon, t("italic")],
+    ["strikeThrough", StrikethroughIcon, t("strike")],
+    ["code", CodeIcon, t("code")],
+  ] as const;
+
+  return createPortal(
+    <div
+      role="toolbar"
+      style={{ left: at.x, top: at.y - 8 }}
+      className="fixed z-50 flex -translate-x-1/2 -translate-y-full animate-in gap-0.5 rounded-lg border bg-popover p-0.5 shadow-md duration-100 fade-in-0"
+      // Pressing a mark must not take the selection away; the link's
+      // field is the one place that takes the focus.
+      onMouseDown={(e) => {
+        if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+      }}
+    >
+      {linking ? (
+        <LinkField done={endLink} t={t} findPages={findPages} />
+      ) : (
+        <>
+          {marks.map(([command, Icon, label]) => (
+            <button
+              key={command}
+              type="button"
+              aria-label={label}
+              title={label}
+              onClick={() => mark(command)}
+              className={cn(
+                "flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground touch:size-11",
+              )}
+            >
+              <Icon className="size-4" />
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-label={t("link.make")}
+            title={t("link.make")}
+            onClick={startLink}
+            className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground touch:size-11"
+          >
+            <LinkIcon className="size-4" />
+          </button>
+        </>
+      )}
+    </div>,
+    document.body,
+  );
+}
+
+// Where the link goes: a page found by its title, or an address typed
+// whole. Enter takes the first, Escape leaves the words as they were.
+function LinkField({
+  done,
+  t,
+  findPages,
+}: Words & { done: (href?: string) => void }) {
+  const [q, setQ] = useState("");
+  const [chosen, setChosen] = useState(0);
+  const query = q.trim();
+  const web = /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(query)
+    ? `https://${query}`
+    : query;
+  const pages = findPages(query);
+  const targets: { href: string; label: string; page: boolean }[] = [
+    ...(safeHref(web) ? [{ href: web, label: web, page: false }] : []),
+    ...pages.map((p) => ({
+      href: `#/p/${p.id}`,
+      label: p.title || t("untitled"),
+      page: true,
+    })),
+  ];
+  const keys = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = targets.length || 1;
+      setChosen((c) => (c + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      done(targets[chosen]?.href);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      done();
+    }
+  };
+  return (
+    <div className="flex w-72 flex-col p-1">
+      <input
+        autoFocus
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setChosen(0);
+        }}
+        onKeyDown={keys}
+        onBlur={() => done()}
+        placeholder={t("link.where")}
+        aria-label={t("link.where")}
+        className="h-8 rounded-md bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground"
+      />
+      {targets.length > 0 && (
+        <ul role="listbox" className="mt-1 flex flex-col border-t pt-1">
+          {targets.map((x, i) => (
+            <li key={x.href} role="option" aria-selected={i === chosen}>
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  done(x.href);
+                }}
+                className={cn(
+                  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-muted touch:h-11",
+                  i === chosen && "bg-muted",
+                )}
+              >
+                {x.page ? (
+                  <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
+                ) : (
+                  <GlobeIcon className="size-4 shrink-0 text-muted-foreground" />
+                )}
+                <span className="truncate">{x.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

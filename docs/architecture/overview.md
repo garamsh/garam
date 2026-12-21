@@ -95,7 +95,8 @@ unit is responsible for.
 - `lib/grn/` and `lib/errorx/` — the identifier and the typed errors.
 - `lib/pluginregistry/` — a workspace plugin's versions and garam's
   default plugin list.
-- `lib/design/` — the design package the web pages share.
+- `lib/design/` — the design package the web pages share, and the
+  Cowork screens both apps mount.
 - `packaging/` — the `garam` package.
 
 ## Core abstractions

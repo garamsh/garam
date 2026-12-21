@@ -13498,11 +13498,11 @@ components:
           description: The user a membership change is about, or the organization for its creation.
         change:
           type: string
-          enum: [org_created, member_added, member_removed, member_role_changed]
-          x-enum-varnames: [ChangeEventOrgCreated, ChangeEventMemberAdded, ChangeEventMemberRemoved, ChangeEventMemberRoleChanged]
+          enum: [org_created, member_added, member_removed, member_role_changed, member_suspended, member_resumed]
+          x-enum-varnames: [ChangeEventOrgCreated, ChangeEventMemberAdded, ChangeEventMemberRemoved, ChangeEventMemberRoleChanged, ChangeEventMemberSuspended, ChangeEventMemberResumed]
         roleBefore:
           type: string
-          description: The role the member held before; absent where it held none.
+          description: The role the member held before; absent where it held none. A suspension or a resumption names the role the member keeps.
         roleAfter:
           type: string
           description: The role the member holds after; absent where it holds none.

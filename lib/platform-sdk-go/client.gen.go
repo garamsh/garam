@@ -489,7 +489,9 @@ func (e BotUsageNoticesKind) Valid() bool {
 const (
 	ChangeEventMemberAdded       ChangeEventChange = "member_added"
 	ChangeEventMemberRemoved     ChangeEventChange = "member_removed"
+	ChangeEventMemberResumed     ChangeEventChange = "member_resumed"
 	ChangeEventMemberRoleChanged ChangeEventChange = "member_role_changed"
+	ChangeEventMemberSuspended   ChangeEventChange = "member_suspended"
 	ChangeEventOrgCreated        ChangeEventChange = "org_created"
 )
 
@@ -500,7 +502,11 @@ func (e ChangeEventChange) Valid() bool {
 		return true
 	case ChangeEventMemberRemoved:
 		return true
+	case ChangeEventMemberResumed:
+		return true
 	case ChangeEventMemberRoleChanged:
+		return true
+	case ChangeEventMemberSuspended:
 		return true
 	case ChangeEventOrgCreated:
 		return true
@@ -3257,7 +3263,7 @@ type ChangeEvent struct {
 	// RoleAfter The role the member holds after; absent where it holds none.
 	RoleAfter *string `json:"roleAfter,omitempty"`
 
-	// RoleBefore The role the member held before; absent where it held none.
+	// RoleBefore The role the member held before; absent where it held none. A suspension or a resumption names the role the member keeps.
 	RoleBefore *string `json:"roleBefore,omitempty"`
 
 	// SubjectGrn The user a membership change is about, or the organization for its creation.

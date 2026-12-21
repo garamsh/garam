@@ -31,8 +31,9 @@ func TestRoom_KeepsItsLogBesideTheNodeAndPagesItsMessages(t *testing.T) {
 	}
 	_, err = s.PostRoomMessage(ctx, room.ID, "theo", "hello")
 	require.NoError(t, err)
-	_, err = os.Stat(filepath.Join(root, "Ops", "Room"))
-	require.NoError(t, err, "the log is the file beside Room.md")
+	log, err := os.ReadFile(filepath.Join(root, room.ID+".log.cw"))
+	require.NoError(t, err, "the log is a sealed file of the room's ID")
+	assert.NotContains(t, string(log), "hello")
 
 	latest, err := s.RoomMessages(ctx, room.ID, "")
 	require.NoError(t, err)

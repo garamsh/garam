@@ -1,6 +1,6 @@
 # ADR 0290: A personal space keeps its Cowork on this PC as markdown node files, in the organization's node format
 
-> Status: accepted
+> Status: superseded by ADR-0371
 > Date: 2026-12-13
 
 Drafted for #2882, under #2460 and the owner's mockup 14 (screens `03`

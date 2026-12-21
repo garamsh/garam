@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,7 +72,7 @@ func TestMoveDocuments_FoldersBecomeDrawersAndDocumentsPagesWithTheirHistory(t *
 	require.NoError(t, err)
 
 	root := filepath.Join(t.TempDir(), "cowork")
-	cowork, err := disk.Open(root, now)
+	cowork, err := disk.Open(t.Context(), root, &pagetest.Keyring{}, now)
 	require.NoError(t, err)
 	require.NoError(t, app.MoveDocuments(ctx, docs, cowork))
 
@@ -121,7 +122,7 @@ func TestMoveDocuments_AMoveCutShortMovesWhatIsLeft(t *testing.T) {
 	docs := documentsHub(t, time.Now)
 	d, err := docs.Create(ctx, participant.OwnerID, document.Draft{Title: strings.Repeat("a", 120), Format: document.FormatMarkdown, Content: "x"})
 	require.NoError(t, err)
-	cowork, err := disk.Open(filepath.Join(t.TempDir(), "cowork"), time.Now)
+	cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	kept, err := cowork.Keep(document.Node{ID: d.ID, Name: "Kept", Type: document.NodePage, Version: 1}, nil)
 	require.NoError(t, err)

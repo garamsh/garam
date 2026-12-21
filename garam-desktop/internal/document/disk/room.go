@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"os"
 	"slices"
 	"strconv"
 	"time"
@@ -78,12 +77,12 @@ func (s *Store) openRoom(id string) (document.Node, error) {
 // readLog reads the log of the room n.
 func (s *Store) readLog(n document.Node) (roomLog, error) {
 	out := roomLog{members: []string{}}
-	data, err := os.ReadFile(s.place(n.Path))
+	data, err := s.vault.Log(n.ID)
 	if errors.Is(err, fs.ErrNotExist) {
 		return out, nil
 	}
 	if err != nil {
-		return roomLog{}, errorx.Wrap(err, "read a room")
+		return roomLog{}, err
 	}
 	lines := bufio.NewScanner(bytes.NewReader(data))
 	lines.Buffer(make([]byte, 0, 64<<10), 1<<20)
@@ -118,25 +117,21 @@ func (s *Store) readLog(n document.Node) (roomLog, error) {
 
 // appendLog adds events at the end of the room n's log.
 func (s *Store) appendLog(n document.Node, events ...event) error {
-	f, err := os.OpenFile(s.place(n.Path), os.O_WRONLY|os.O_CREATE|os.O_APPEND, fileMode)
-	if err != nil {
-		return errorx.Wrap(err, "write a room")
+	data, err := s.vault.Log(n.ID)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 	var buf bytes.Buffer
+	buf.Write(data)
 	for _, e := range events {
 		line, err := json.Marshal(e)
 		if err != nil {
-			_ = f.Close()
 			return errorx.Wrap(err, "write a room")
 		}
 		buf.Write(line)
 		buf.WriteByte('\n')
 	}
-	if _, err := f.Write(buf.Bytes()); err != nil {
-		_ = f.Close()
-		return errorx.Wrap(err, "write a room")
-	}
-	return errorx.Wrap(f.Close(), "write a room")
+	return s.vault.PutLog(n.ID, buf.Bytes())
 }
 
 // joined answers the log's members with member, and whether it was not

@@ -664,15 +664,22 @@ keyring, and calls the connectors' servers itself.
 - A personal space's Cowork is on this PC alone, in
   `$XDG_DATA_HOME/garam/desktop/cowork/` (`~/.local/share` where that
   is unset or relative), beside `hub.db`, the folder 0700 and its
-  files 0600. The node at path `a/b` is the file `a/b.md`, its
-  properties and its ID, type, author, editor, version and times on
-  top between `---` lines as `key: value` with a JSON value, its body
-  below; a drawer's children are in the folder `a/b` and a file node's
-  file is the file `a/b`. The trash and the bots' memory are `.trash`
-  and `.memory`, and each version of a node is a file under
-  `.history/<node id>/`. The person's bots on this PC read the tree
-  there as it stands, and the app offers no other place to keep it
-  ([ADR-0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)).
+  files 0600. It is `lib/cowork` pages, each sealed (AES-256-GCM under a
+  per-page key derived from a 32-byte space key that the Secret Service
+  keychain holds as `cowork-space-key/1`, the page ID, column and number
+  bound in) in a file named by its ID alone: a page, each of its
+  versions, a file node's bytes, a chat room's log and the share state.
+  No title, body, property or link is in a file or a file name. At the
+  first start the markdown tree of ADR-0290 is read, sealed, read back
+  and only then removed; a value with no slot is kept verbatim. With no
+  keychain, an unreadable key, or a key missing over sealed files, the
+  Cowork is held in memory for the session and nothing on disk is read,
+  written or removed. The rest of the desktop still reaches pages
+  through a projection onto nodes by path (`.trash` and `.memory` are
+  two reserved pages), and a bot reaches them through `bottool`; moving
+  those onto IDs is unbuilt
+  ([ADR-0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md),
+  which supersedes ADR-0290).
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,
@@ -888,6 +895,9 @@ account's places and bots are is the platform's.
 - [ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
   — the Cowork screens: the node tree in the column, pins kept on the
   PC, the type picker and a drawer's four views
+- [ADR-0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md)
+  — a personal space's Cowork kept on this PC as sealed pages in files
+  named by ID, superseding ADR-0290
 - [ADR-0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)
   — a personal space's Cowork kept on this PC as markdown node files
   in the organization's node format

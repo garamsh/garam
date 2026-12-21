@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"path/filepath"
 	"testing"
 	"time"
@@ -50,7 +51,7 @@ func meetingsDrawer(t *testing.T, s *app.CoworkService) {
 // node the owner writes wakes, by a chat from the owner, each bot it
 // newly mentions or names, once.
 func TestCoworkService_AnOwnersWriteWakesTheBotsItNewlyNames(t *testing.T) {
-	store, err := disk.Open(filepath.Join(t.TempDir(), "cowork"), time.Now)
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	sent := &chats{}
 	s := app.WakingBots(app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {}),
@@ -72,7 +73,7 @@ func TestCoworkService_AnOwnersWriteWakesTheBotsItNewlyNames(t *testing.T) {
 // sweep wakes the bots a meeting names when its start has come since
 // the sweep before, and none for a meeting that started earlier.
 func TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts(t *testing.T) {
-	store, err := disk.Open(filepath.Join(t.TempDir(), "cowork"), time.Now)
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	s := app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {})
 	meetingsDrawer(t, s)

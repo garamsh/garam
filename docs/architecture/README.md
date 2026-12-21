@@ -2752,3 +2752,8 @@ ADRs:
   versions) that the console implements over `lib/platform-sdk-ts` and
   the desktop over its Wails bindings; words and identity come in as
   arguments; pairs with 0363 decision 8; accepted
+- [0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md)
+  — a personal space keeps its Cowork on this PC as `lib/cowork` pages
+  sealed under a key in the keychain, in files named by ID; the old
+  tree is reshaped at the first start and nothing is written without a
+  keychain; supersedes 0290; accepted

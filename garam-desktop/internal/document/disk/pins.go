@@ -99,3 +99,27 @@ func (p *Pins) Unpin(_ context.Context, space, node string) error {
 	}
 	return p.write(all)
 }
+
+// atomic writes data to path through a file beside it, so a reader
+// finds the old file or the new one and never a part.
+func atomic(path string, data []byte) (err error) {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
+	if err != nil {
+		return errorx.Wrap(err, "write a Cowork file")
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, os.Remove(tmp.Name()))
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		return errors.Join(errorx.Wrap(err, "write a Cowork file"), tmp.Close())
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		return errors.Join(errorx.Wrap(err, "write a Cowork file"), tmp.Close())
+	}
+	if err := tmp.Close(); err != nil {
+		return errorx.Wrap(err, "write a Cowork file")
+	}
+	return errorx.Wrap(os.Rename(tmp.Name(), path), "write a Cowork file")
+}

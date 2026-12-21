@@ -3,6 +3,7 @@ package bottool_test
 import (
 	"context"
 	"encoding/json"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"path/filepath"
 	"testing"
 	"time"
@@ -20,7 +21,7 @@ import (
 // in a new folder, with the messages it sends.
 func personalCowork(t *testing.T) (bottool.Service, *disk.Store, *messages) {
 	t.Helper()
-	store, err := disk.Open(filepath.Join(t.TempDir(), "cowork"), time.Now)
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	sent := &messages{}
 	s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(),

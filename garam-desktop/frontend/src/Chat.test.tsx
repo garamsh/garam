@@ -950,7 +950,8 @@ test("an organization's chat offers the bots on its clusters by name and place, 
   const everyone = await screen.findByRole("list", { name: "Bots" });
   const row = await within(everyone).findByRole("button", { name: /^Cleo/ });
   expect(chatBots).toHaveBeenCalledWith("acme");
-  expect(row.textContent).toBe("Cleolab-1");
+  // Where it runs is read after the list.
+  await waitFor(() => expect(row.textContent).toBe("Cleolab-1"));
   expect(within(everyone).queryByRole("button", { name: /Ada/ })).toBeNull();
 
   fireEvent.click(row);

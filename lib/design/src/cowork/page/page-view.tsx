@@ -39,7 +39,7 @@ import {
 } from "../tree/tree";
 import { type SaveState, PageHeader } from "./header";
 import { MarkdownView } from "./markdown-view";
-import { moreItems } from "./more";
+import { type MoreItem, moreItems } from "./more";
 import { Templates } from "./templates";
 
 // What a page's screen does to the data around it: each call is one
@@ -59,12 +59,15 @@ export interface PageActions {
   // Takes the page to the trash and says so, with the way back.
   trash: () => void;
   duplicate: () => void;
-  saveTemplate: () => void;
+  // Absent where the app keeps no templates.
+  saveTemplate?: () => void;
   applyTemplate: (id: string) => void;
   askBot: () => void;
   setShare: (grants: Grant[] | undefined, restricted?: boolean) => void;
-  setOrgRole: (role: Role) => void;
-  setPublicLink: (on: boolean) => void;
+  // Absent where the app has no role for the organization at large, or
+  // no link anyone may open: Share then leaves the line out.
+  setOrgRole?: (role: Role) => void;
+  setPublicLink?: (on: boolean) => void;
   retrySave: () => void;
   resolveSave: (keep: "mine" | "theirs") => void;
   toggleChat: () => void;
@@ -94,6 +97,9 @@ export function PageView({
   actions,
   body,
   inside,
+  footer,
+  moreExtra,
+  restrictable,
 }: {
   page: Page;
   // Every page the screen holds: the path above this one, its pages
@@ -125,6 +131,13 @@ export function PageView({
   body: (blocks: Block[], readOnly: boolean) => ReactNode;
   // The pages inside, shown below the text where there are any.
   inside: (readOnly: boolean) => ReactNode;
+  // What the app shows below the lines: comments, say.
+  footer?: ReactNode;
+  // Items the app adds to the ⋯; with the trash it stays within
+  // MORE_LIMIT.
+  moreExtra?: MoreItem[];
+  // False where the app cannot narrow who a page reaches.
+  restrictable?: boolean;
 }) {
   const { t } = useT();
   const { viewer } = useEnv();
@@ -158,12 +171,17 @@ export function PageView({
       holdFocus(() => document.querySelector<HTMLElement>("[data-page-more]")),
     );
   }
-  const more = moreItems(t, readOnly, {
-    history: openHistory && showHistory,
-    markdown: () => setMarkdown(true),
-    saveTemplate: actions.saveTemplate,
-    duplicate: actions.duplicate,
-  });
+  const more = moreItems(
+    t,
+    readOnly,
+    {
+      history: openHistory && showHistory,
+      markdown: () => setMarkdown(true),
+      saveTemplate: actions.saveTemplate,
+      duplicate: actions.duplicate,
+    },
+    moreExtra,
+  );
   const latestMore = useRef(more);
   useLayoutEffect(() => {
     latestMore.current = more;
@@ -308,7 +326,7 @@ export function PageView({
               })}
             </span>
           )}
-          {readOnly && (
+          {readOnly && askWho && (
             <span className="block pt-1 text-xs text-muted-foreground">
               {t("readOnlyWhy", { who: askWho })}
             </span>
@@ -361,6 +379,7 @@ export function PageView({
         <div className="mt-6">
           {body(preview ? preview.blocks : page.blocks, readOnly)}
         </div>
+        {footer}
 
         {blank && !readOnly && (
           <Templates
@@ -392,6 +411,7 @@ export function PageView({
         setShare={actions.setShare}
         setOrgRole={actions.setOrgRole}
         setPublicLink={actions.setPublicLink}
+        restrictable={restrictable}
       />
       <MarkdownView
         blocks={page.blocks}

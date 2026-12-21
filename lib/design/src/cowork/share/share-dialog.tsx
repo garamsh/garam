@@ -88,6 +88,7 @@ export function ShareDialog({
   setShare,
   setOrgRole,
   setPublicLink,
+  restrictable = true,
 }: {
   page: Page;
   // The pages the screen holds, which the page's grants are read from.
@@ -106,8 +107,12 @@ export function ShareDialog({
   // Writes the page's own grants, narrowing them to those named where
   // `restricted`; undefined drops them ("same as above").
   setShare: (grants: Grant[] | undefined, restricted?: boolean) => void;
-  setOrgRole: (role: Role) => void;
-  setPublicLink: (on: boolean) => void;
+  // Each absent leaves its line out.
+  setOrgRole?: (role: Role) => void;
+  setPublicLink?: (on: boolean) => void;
+  // False where the app cannot narrow who a page reaches, nor go back
+  // to what it takes from above.
+  restrictable?: boolean;
 }) {
   const { t } = useT();
   const { teams, people } = useEnv();
@@ -194,36 +199,43 @@ export function ShareDialog({
         )}
 
         <ul className="flex flex-col gap-0.5">
-          <li className="flex items-center gap-2 py-1 text-sm">
-            <UsersIcon className="size-[18px] text-muted-foreground" />
-            <span className="flex-1">
-              {restricted ? t("share.restrictedHere") : t("share.org")}
-              <span className="block text-xs text-muted-foreground">
-                {own
-                  ? restricted
-                    ? t("share.narrowed")
-                    : t("share.orgDefault")
-                  : from
-                    ? t("share.inherited", { page: parentTitle(from) })
-                    : t("share.orgDefault")}
-                {" · "}
-                {t("share.orgDefaultWhere")}
+          {setOrgRole && (
+            <li className="flex items-center gap-2 py-1 text-sm">
+              <UsersIcon className="size-[18px] text-muted-foreground" />
+              <span className="flex-1">
+                {restricted ? t("share.restrictedHere") : t("share.org")}
+                <span className="block text-xs text-muted-foreground">
+                  {own
+                    ? restricted
+                      ? t("share.narrowed")
+                      : t("share.orgDefault")
+                    : from
+                      ? t("share.inherited", { page: parentTitle(from) })
+                      : t("share.orgDefault")}
+                  {" · "}
+                  {t("share.orgDefaultWhere")}
+                </span>
               </span>
-            </span>
-            {!restricted &&
-              (manages ? (
-                <RolePick role={from?.orgRole ?? orgDefault} set={setOrgRole} />
-              ) : (
-                <RoleText role={from?.orgRole ?? orgDefault} />
-              ))}
-          </li>
-          <li className="flex items-center gap-2 py-1 text-sm">
-            <Face id={owner} />
-            <span className="flex-1">{label(owner)}</span>
-            <span className="px-2 text-sm text-muted-foreground">
-              {t("role.manage")}
-            </span>
-          </li>
+              {!restricted &&
+                (manages ? (
+                  <RolePick
+                    role={from?.orgRole ?? orgDefault}
+                    set={setOrgRole}
+                  />
+                ) : (
+                  <RoleText role={from?.orgRole ?? orgDefault} />
+                ))}
+            </li>
+          )}
+          {owner && (
+            <li className="flex items-center gap-2 py-1 text-sm">
+              <Face id={owner} />
+              <span className="flex-1">{label(owner)}</span>
+              <span className="px-2 text-sm text-muted-foreground">
+                {t("role.manage")}
+              </span>
+            </li>
+          )}
           {grants.map((g) => (
             <li key={g.who} className="flex items-center gap-2 py-1 text-sm">
               {teams.some((x) => x.id === g.who) ? (
@@ -263,33 +275,37 @@ export function ShareDialog({
 
         {manages && (
           <div className="flex flex-col gap-2 border-t pt-3 text-sm">
-            <label className="flex min-h-7 items-center gap-2 touch:min-h-11">
-              <input
-                type="checkbox"
-                checked={own && restricted}
-                onChange={(e) => write(grants, e.target.checked)}
-                className="size-4 accent-primary"
-              />
-              <span className="flex-1">
-                {t("share.restrict")}
-                <span className="block text-xs text-muted-foreground">
-                  {t("share.restrictAbout")}
+            {restrictable && (
+              <label className="flex min-h-7 items-center gap-2 touch:min-h-11">
+                <input
+                  type="checkbox"
+                  checked={own && restricted}
+                  onChange={(e) => write(grants, e.target.checked)}
+                  className="size-4 accent-primary"
+                />
+                <span className="flex-1">
+                  {t("share.restrict")}
+                  <span className="block text-xs text-muted-foreground">
+                    {t("share.restrictAbout")}
+                  </span>
                 </span>
-              </span>
-            </label>
-            <label className="flex min-h-7 items-center gap-2 touch:min-h-11">
-              <input
-                type="checkbox"
-                checked={!!page.publicLink}
-                onChange={(e) => setPublicLink(e.target.checked)}
-                className="size-4 accent-primary"
-              />
-              <span className="flex flex-1 items-center gap-1.5">
-                <LinkIcon className="size-3.5" />
-                {t("share.publicLink")}
-              </span>
-            </label>
-            {own && (
+              </label>
+            )}
+            {setPublicLink && (
+              <label className="flex min-h-7 items-center gap-2 touch:min-h-11">
+                <input
+                  type="checkbox"
+                  checked={!!page.publicLink}
+                  onChange={(e) => setPublicLink(e.target.checked)}
+                  className="size-4 accent-primary"
+                />
+                <span className="flex flex-1 items-center gap-1.5">
+                  <LinkIcon className="size-3.5" />
+                  {t("share.publicLink")}
+                </span>
+              </label>
+            )}
+            {restrictable && own && (
               <button
                 type="button"
                 onClick={() => setShare(undefined)}

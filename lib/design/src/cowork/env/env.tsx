@@ -4,6 +4,7 @@ import { BotAvatar } from "../../components/bot-avatar";
 import type { BotLook } from "../../lib/bot-look";
 import { cn } from "../../lib/utils";
 import { DEFAULT_DESIGN, type Design } from "./design";
+import type { BlockType } from "../port/model";
 import type { Word } from "./words";
 
 export type Lang = "ko" | "en";
@@ -35,6 +36,9 @@ export interface CoworkEnv {
   people: Person[];
   teams: Team[];
   design?: Design;
+  // The kinds of line the app cannot keep: the menu does not offer
+  // them, and with "file" a dropped or pasted file is not taken.
+  omit?: BlockType[];
 }
 
 const EnvContext = createContext<CoworkEnv | null>(null);

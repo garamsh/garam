@@ -33,6 +33,9 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 - **ISS-30.** On a cluster, a broker request whose workload credential is not that of a registered gateway of a registered cluster is refused. That covers an SVID that is not under the registered trust bundle, and a ServiceAccount token with an unregistered issuer or subject, a wrong audience or an expired `exp`.
 - **ISS-16.** A bot ID matches `grn:<scope>/iam/bot/<value>`, and a device ID matches `grn:<scope>/iam/device/<value>`, per the grammar of spec Section 5. Neither contains the owner's name or email. Neither changes when the bot's owner changes, and a deleted ID is not issued again.
 - **ISS-17.** The issuer shows each owner their devices and bots, with the state of each, and offers the three switches.
+- **ISS-31.** A token whose owner is an organisation or a team is refused for an audience that is not recorded as level 2.
+- **ISS-32.** A token request with no scope is refused. Every issued scope value is an action name of the audience.
+- **ISS-33.** The issued token's `sub` is the owner in the issuer's record of the bot. The request does not choose it, and a request that names another owner is refused.
 
 ### Level 1
 
@@ -55,9 +58,11 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 
 ### Level 0
 
-- **DEV-1.** A desktop registers once, as its own client with its own key. Two desktops of the same owner have different client IDs, device IDs and keys.
+- **DEV-1.** Withdrawn in 0.1.0. Replaced by DEV-10.
+- **DEV-10.** A desktop has one key-bound login session of its own, with its own key. Two desktops of the same owner have different client IDs, device IDs and keys.
 - **DEV-2.** The device key cannot be exported from the TPM, secure enclave or platform keychain.
-- **DEV-3.** The desktop refresh token is stored only in the platform keychain. It appears in no file, log, environment variable or workspace.
+- **DEV-3.** Withdrawn in 0.1.0. Replaced by DEV-9.
+- **DEV-9.** The desktop refresh token is in no log, environment variable or workspace, and in no place a bot can read. It is stored in the platform keychain or TPM-backed storage (RECOMMENDED).
 - **DEV-4.** No token issued to the owner, and no refresh token, is given to a bot or a workspace.
 - **DEV-5.** Withdrawn in 0.1.0. Replaced by DEV-8.
 - **DEV-8.** A cluster is registered once, with its attestation kind (`k8s-sa` or `spiffe`), what verifies its gateways' credentials (the ServiceAccount issuer keys and gateway ServiceAccounts, or the trust bundle and gateways' SPIFFE IDs) and its owning organisation. No owner secret is stored in the cluster. No bot has a SPIFFE ID.

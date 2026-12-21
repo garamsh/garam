@@ -27,15 +27,15 @@ Grammar is ABNF [RFC5234]. JSON examples are not normative.
 - How a person proves who they are to the issuer. This spec covers only what happens after they do.
 - Identities for jobs that act for no one, such as a server calling another server. Those are workloads, not bots.
 - The policy language an app uses.
-- A bot misled into misusing authority it legitimately holds ([Section 17.10](#1710-a-misled-bot)).
+- A bot misled into misusing authority it legitimately holds ([Section 17.11](#1711-a-misled-bot)).
 
 ## 2. Terms
 
 - **Principal**: an entity the issuer can name in a token's `sub`.
 - **Owner**: the principal a bot acts for. It is a person or an organisation. A team is an organisation-type principal, and the issuer MAY give it its own type, so `sub` may be a person, an organisation or a team. Every bot has exactly one owner at a time.
 - **Bot**: an actor declared under an owner. It has no account, password, key or token of its own.
-- **Device**: a place where bots run that has registered with the issuer once. It has a device ID, a non-exportable key and a kind ([Section 6](#6-devices)). Desktops and clusters are devices.
-- **Daemon**: the per-desktop process that is the desktop's device. It holds the device registration, declares bots and is the desktop's gateway.
+- **Device**: a place where bots run that has authenticated to the issuer once. It has a device ID, a non-exportable key and a kind ([Section 6](#6-devices)). Desktops and clusters are devices. A desktop is a key-bound login session of its owner, which is not necessarily a new client registration ([Section 6.4](#64-registering-a-desktop)).
+- **Daemon**: the per-desktop process that is the desktop's device. It is part of the desktop app, which is the app that launches bots on a desktop and in which the owner logs in. The daemon holds the device's login session, declares bots and is the desktop's gateway.
 - **Gateway**: the component on a device that holds a key for each bot, obtains tokens for that bot from a broker, and puts them into the bot's outgoing requests. On a desktop the daemon is the gateway. On a cluster the gateway runs on each node.
 - **Workspace**: the isolated environment one bot runs in. On a cluster it is a Sandbox [SANDBOX-CAP]. On a desktop it is whatever the daemon starts the bot in. A workspace has an ID that is unique on its device.
 - **Issuer**: the OAuth 2.0 authorization server that knows owners, devices and bots, issues bot tokens, and runs the switches. It is the token exchange endpoint (an STS in [RFC8693] terms).
@@ -75,6 +75,8 @@ The owner is a person or an organisation. A team is an organisation-type princip
 
 A bot that needs more authority than one person has MUST be owned by an organisation. It MUST NOT be given authority beyond its owner's by any other means.
 
+A token whose owner is an organisation or a team MUST be issued only for an audience that is an app at level 2 ([Section 14](#14-app-levels)). An app below level 2 decides by `sub` alone, so it would give the bot the whole organisation's authority. The issuer records the level of each audience, as the app's operator states it. Tokens whose owner is a person MAY go to apps at any level.
+
 The owner exists for accountability and control. The issuer MUST show each bot's owner to people who can see the bot. The owner MUST be able to switch the bot off ([Section 13](#13-switches)). For an organisation, this means the people the issuer allows to act for the organisation.
 
 A bot's owner MAY change, for example when a person hands a bot over to their organisation. The bot ID stays the same ([Section 5.3](#53-rules-for-both)). Tokens issued before the change keep the old owner as `sub` until they expire.
@@ -95,7 +97,7 @@ Example: `grn:acme/iam/bot/0193f1d4-7c4e-7b2a-9d61-3f0c2a8e5b17`.
 
 ```
 device-id  = "grn:" grn-scope "/iam/device/" grn-value
-grn-scope  = 1*grn-char          ; assigned by the issuer
+grn-scope  = 1*grn-char          ; assigned by the issuer, see Section 5.3
 grn-value  = 1*grn-char          ; opaque, unique
 grn-char   = ALPHA / DIGIT / "-" / "." / "_" / "~" / ":" / "@" / "+" / "="
 ```
@@ -106,8 +108,8 @@ Example: `grn:acme/iam/device/0193f1d2-0a7b-7f11-8c3d-5e6f7a8b9c0d`.
 
 1. The issuer assigns the ID when the bot is declared or the device registers. Nobody else chooses it.
 2. An ID is at most 255 characters long.
-3. `grn-value` is opaque. It MUST NOT contain or be derived from a name, an email address, a host name or any other personal or descriptive data. A UUID [RFC9562] is RECOMMENDED. Version 7 is RECOMMENDED, and version 4 MAY be used.
-4. `grn-scope` is assigned by the issuer. Only the issuer may give it meaning or parse it. It MUST NOT change when the owner changes, so it MUST NOT name an owner who is a person.
+3. `grn-value` is opaque. It MUST NOT contain or be derived from a name, an email address, a host name or any other personal or descriptive data. A UUID [RFC9562] is RECOMMENDED. Version 7 is RECOMMENDED, and version 4 MAY be used. A bot ID is never a meaningful name. A name that an organisation gives a bot is a separate display alias attribute of the bot's record, and it MUST NOT be used as, or inside, `grn-value`.
+4. `grn-scope` is assigned by the issuer. It is the slug of the organisation that owns the bot or device, and `root` for a personal bot or device outside any organisation. It MUST NOT name a person. It is fixed when the ID is assigned and MUST NOT change when the owner changes, so after a hand-over it can differ from the new owner's slug. Apps and gateways MUST NOT parse it or give it meaning.
 5. An ID never changes and is never reassigned, not even after the bot or device is deleted.
 6. An ID is unique within its issuer. In a token, the canonical actor identifier is the pair (`act.iss`, `act.sub`), as in [I-D.ietf-oauth-actor-profile] Section 3.4.
 7. IDs are compared as exact, case-sensitive strings.
@@ -184,9 +186,9 @@ It is still a draft. This version pins revision -12 and will follow later revisi
 ### 6.4 Registering a desktop
 
 1. The owner logs in once through the daemon. The daemon uses the authorization code grant with PKCE in the system browser [RFC8252]. On a device without a browser, it uses the device authorization grant [RFC8628].
-2. The daemon registers as its own OAuth client with its device key, using Dynamic Client Registration [RFC7591] or an equivalent issuer-specific step. The issuer assigns the device ID, and the device ID is the `client_id` of that client. Two desktops never share a client ID, a device ID or a key.
+2. The daemon binds its device key to the login, so that the desktop has a key-bound login session of its own. This is not necessarily a new client registration. The issuer MAY register a new OAuth client with Dynamic Client Registration [RFC7591] or an equivalent issuer-specific step, or MAY make a key-bound session of an existing client. Either way, the issuer assigns the device ID, and the device ID is the `client_id` of the session's tokens. Two desktops never share a client ID, a device ID or a key.
 3. The issuer gives the daemon a refresh token whose subject is the owner, bound to the device key. The binding is either DPoP [RFC9449] Section 5 or client authentication with that key, so that the refresh token alone is useless ([RFC9700] Section 2.2.2).
-4. The daemon stores the refresh token in the platform keychain. It MUST NOT write the token anywhere else. It MUST NOT give the token, or any token issued to the owner, to a bot or a workspace.
+4. The daemon SHOULD store the refresh token in the platform keychain or in storage held by a TPM. It MUST NOT put the token in a place that a bot or a workspace can read, in a log or in an environment variable. It MUST NOT give the token, or any token issued to the owner, to a bot or a workspace.
 5. **Idle expiry.** The issuer MUST invalidate a desktop's refresh token after 90 days in which it was not used. Using it means a refresh grant, or a token exchange authenticated with that device key. After that, the owner logs in again.
 
 An organisation registers a managed desktop through a person whom the issuer allows to act for it. The registration's owner, and so the subject of its refresh token, is the organisation.
@@ -250,8 +252,8 @@ A bot token is a JWT access token [RFC9068], signed by the issuer, with the JOSE
 | `aud` | REQUIRED. Exactly one audience, as a JSON string, never as an array. |
 | `exp`, `iat` | REQUIRED. `exp` minus `iat` MUST NOT be more than 600 seconds (10 minutes). |
 | `jti` | REQUIRED. Unique per token. |
-| `client_id` | REQUIRED. The client that asked for the token [RFC8693] Section 4.3, [RFC9068] Section 2.2. It MUST be the device ID of the device the token was obtained for, so it MUST equal `device.id`. On a desktop, the device ID is the daemon's client identifier ([Section 6.4](#64-registering-a-desktop)). On a cluster, every node gateway authenticates on its own, but all of them share the cluster device's client identifier. A level 1 app MAY read `client_id` as the device. A level 2 app reads `device.*` ([Section 14.3](#143-level-2-aware)). |
-| `scope` | REQUIRED. Narrowed as described in [Section 10.6](#106-scope). It is never empty. |
+| `client_id` | REQUIRED. The client that asked for the token [RFC8693] Section 4.3, [RFC9068] Section 2.2. It MUST be the device ID of the device the token was obtained for, so it MUST equal `device.id`. On a desktop, the device ID is the daemon's client identifier ([Section 6.4](#64-registering-a-desktop)). On a cluster, every node gateway authenticates on its own, but all of them share the cluster device's client identifier. The place of a call is this claim. It is not recorded in `authorization_details` or in any other claim. A level 1 app MAY read `client_id` as the device. A level 2 app reads `device.*` ([Section 14.3](#143-level-2-aware)). |
+| `scope` | REQUIRED. Narrowed as described in [Section 10.6](#106-scope). It is never empty. Its values are the action names of the target service ([Section 10.6](#106-scope)). |
 | `act` | REQUIRED. The bot ([Section 7.3](#73-the-act-claim)). |
 | `device` | REQUIRED. The device the token was obtained for, as a JSON object with the attributes of [Section 6.3](#63-device-attestation): `id`, `kind`, `attestation` and `managed`. `device.id` MUST equal `client_id`. It records the device for audit, and gives policy the device's conditions ([Section 15](#15-authzen)). It MUST NOT be used as, or instead of, `sub` or `act`. |
 | `cnf` | REQUIRED. Exactly one of two members ([Section 9](#9-sender-constraint-the-gateway-held-key)): `{"jkt": ...}`, the DPoP key thumbprint [RFC9449] (the default), or `{"x5t#S256": ...}`, the thumbprint of the client certificate [RFC8705]. Both are made from the key the gateway holds for this bot. |
@@ -357,12 +359,14 @@ The daemon obtains the token from the issuer by token exchange [RFC8693]. It aut
 | Parameter | Value |
 |---|---|
 | `grant_type` | `urn:ietf:params:oauth:grant-type:token-exchange` |
-| `subject_token` | An access token for the owner, issued to this daemon and bound to the device key. The daemon obtains it with its refresh token. |
+| `subject_token` | The device's access token. On a desktop it is the access token of the owner's session, issued to this daemon and bound to the device key. The daemon obtains it with its refresh token. |
 | `subject_token_type` | `urn:ietf:params:oauth:token-type:access_token` |
-| `actor_token` | A bot assertion (below) |
+| `actor_token` | A bot assertion (below), which identifies the bot by its bot ID |
 | `actor_token_type` | `urn:ietf:params:oauth:token-type:jwt` |
 | `resource` or `audience` | Exactly one value, naming the app ([RFC8707]) |
 | `scope` | The scope needed |
+
+The request does not name the owner. The issuer reads the owner from its own record of the bot, and the issued token's `sub` is that owner ([Section 10.7](#107-issuer-checks)). The device's access token proves which device asks, and does not decide the owner. An organisation never logs in, so a bot owned by an organisation uses the same flow: the device's token is the daemon's own, and the owner comes from the record. A cluster uses the same two inputs ([Section 10.4](#104-cluster)).
 
 The **bot assertion** is a JWT signed with the device key, with the JOSE header `typ` set to `bot-assertion+jwt`:
 
@@ -390,21 +394,23 @@ The broker then:
 1. verifies the credential as above, and that it belongs to a registered gateway of a registered cluster;
 2. verifies that the Sandbox named by the UID runs on that cluster and carries that principal, according to its own record. The issuer's side keeps this record when the Sandbox is created for the bot. The gateway's word alone is not enough.
 3. verifies that the bot is owned by the organisation that registered the cluster;
-4. performs the token exchange with the issuer for owner, bot, device, audience and scope, with `cnf` set from the key or certificate in the request ([Section 9](#9-sender-constraint-the-gateway-held-key)). The token's `client_id` is the cluster device's ID, whichever node gateway asked.
+4. performs the token exchange with the issuer, with the registered cluster device's access token as `subject_token` and the bot ID as the actor, for audience and scope. The issuer reads the owner from its record of the bot. It sets the token's device, and sets `cnf` from the key or certificate in the request ([Section 9](#9-sender-constraint-the-gateway-held-key)). The token's `client_id` is the cluster device's ID, whichever node gateway asked.
 
 The workload in the Sandbox has no workload identity of its own, and plays no part in this.
 
 ### 10.5 External connections
 
-When the connection is an external service, the broker answers the owner's access token for that service, instead of a bot token ([Section 16](#16-external-services)). The bot never receives it.
+When the connection is an external service, the owner, a person or an organisation, has connected it, and the bot presents nothing. The gateway asks the broker, and the broker answers the owner's access token for that service, instead of a bot token ([Section 16](#16-external-services)). The bot never receives it.
 
 ### 10.6 Scope
 
 The issued scope MUST be a subset of each of:
 
 1. the scope requested,
-2. the subject token's scope (on a desktop) or the owner's authority (on a cluster),
+2. the scope of the subject token, which is the device's access token, and the owner's authority,
 3. the bot's delegation limit for that audience.
+
+Scope values are the action names of the target service, for example `repo.read`. The issuer includes only those requested actions that the bot's delegation limit and the owner's authority allow. A token request with no scope is refused (`invalid_scope`).
 
 For a re-exchange ([Section 8](#8-delegation-chains)), item 2 is the scope of the token being exchanged. If nothing is left, the issuer refuses. [RFC8693] does not require narrowing. This spec does.
 
@@ -413,13 +419,14 @@ For a re-exchange ([Section 8](#8-delegation-chains)), item 2 is the scope of th
 The issuer, including its broker, MUST issue a bot token only if all of the following hold. Otherwise it MUST refuse. For a token exchange, it refuses with `invalid_grant`, or with `invalid_target` for an audience problem ([RFC8693] Section 2.2.2).
 
 1. The device authenticated with its device key or its workload credential, and it is connected ([Section 13](#13-switches)). Any Client Attestation it sent is valid.
-2. The owner is not suspended. On a desktop, the subject token is valid, was issued to this client, and is bound to this device key.
+2. The owner is not suspended. The subject token is the device's access token: it is valid and was issued to this client, and on a desktop it is bound to this device key.
 3. On a desktop, the bot assertion is valid, signed by this device key and not replayed. On a cluster, the Sandbox check of [Section 10.4](#104-cluster) passed.
-4. The bot exists, is on, and is owned by the owner. On a desktop, the bot was declared by, or permitted on, this device.
+4. The bot exists and is on. The issuer's record names its owner, and the token's `sub` is that owner. On a desktop, the bot was declared by, or permitted on, this device.
 5. The connection and its single audience are within the bot's delegation limit.
 6. The device attributes meet every device condition in the bot's delegation limit ([Section 11](#11-declaring-bots)).
 7. The scope rule of [Section 10.6](#106-scope) leaves a non-empty scope.
 8. For a re-exchange, the current actor of the token being exchanged is not switched off, and the depth limit holds.
+9. When the owner is an organisation or a team, the audience is an app that the issuer has recorded as level 2 ([Section 4.2](#42-owners)).
 
 ## 11. Declaring bots
 
@@ -452,7 +459,7 @@ There are three switches. Each takes effect at the issuer immediately.
 | **Device disconnected** | The owner of the device | A desktop's refresh token is invalid, or a cluster's registration is removed. Every token request from that device is refused. Only that device's bots stop. |
 | **Bot off** | The bot's owner | Every token request for that bot ID is refused, whether the bot is the new actor or the current actor of a token being exchanged. The bot can be switched on again. |
 
-Tokens already issued stay valid until they expire. A gateway MUST NOT keep a token longer than 5 minutes, nor past its `exp`. So after a switch, a gateway may still use a cached token for up to 5 minutes. Anyone who holds a copy of the token can use it until it expires, which is at most 10 minutes. The issuer SHOULD offer token introspection [RFC7662] that reflects the switches at once. An app that needs faster stopping SHOULD introspect.
+The issuer's own paths, which read its records on each request, MAY check the three switches every time and block a token at once. A token that another system accepts stays valid there until it expires, at most 10 minutes. A gateway MUST NOT keep a token longer than 5 minutes, nor past its `exp`. So after a switch, a gateway may still use a cached token for up to 5 minutes, and may reuse a token for that long. Anyone who holds a copy of the token can use it at another system until it expires, which is at most 10 minutes. The issuer SHOULD offer token introspection [RFC7662] that reflects the switches at once. An app that needs faster stopping SHOULD introspect.
 
 Deleting a bot or a device switches it off for good. Its ID is not reused.
 
@@ -474,7 +481,7 @@ A first-party app, meaning one built by an organisation that follows this spec, 
 - MUST NOT pass on a token it received. It exchanges the token instead ([Section 8](#8-delegation-chains)).
 - SHOULD cap the lifetime it accepts at 10 minutes, if it has such a setting.
 
-At this level, the bot has the owner's full authority in this app for the token's lifetime. Only the audience and the lifetime limit it.
+At this level, the bot has the owner's full authority in this app for the token's lifetime. Only the audience and the lifetime limit it. For this reason the issuer gives such an app only tokens whose owner is a person ([Section 4.2](#42-owners)).
 
 ### 14.2 Level 1: records
 
@@ -521,6 +528,8 @@ The AuthZEN Authorization API 1.0 [AuthZEN] has no member for an actor or a devi
 4. Nested actors and `bot_run` MUST NOT be sent.
 5. A policy decision point MUST NOT permit, because of `context.actor` or `context.device`, what it would deny for the same request without them. They can only narrow.
 
+`context.actor` is the wire format. How a policy decision point uses it is its own business. As a non-normative implementation example, a decision service whose policy language has no member for an actor MAY evaluate the same request twice, once with the owner as the subject and once with the bot as the subject, and allow only when both evaluations allow. The answer for the bot is then the bot's delegation limit, and the service does not put `context.actor` into the policy context.
+
 The workspace node API of [SANDBOX-CAP] carries `context.actor` as that spec's `node-api.md` defines. That definition is normative there, not here.
 
 If a later AuthZEN version defines members for these, a later version of this spec will move to them.
@@ -531,7 +540,7 @@ An external service does not accept the issuer's tokens. In such a service the b
 
 ### 16.1 Connections
 
-1. The owner connects the service once, through that service's OAuth flow. The issuer's side keeps the resulting tokens.
+1. The owner, a person or an organisation, connects the service once, through that service's OAuth flow. The issuer's side keeps the resulting tokens. The bot connects nothing and presents nothing. The gateway asks the broker.
 2. A broker request for that connection is checked as in [Section 10.7](#107-issuer-checks), including the bot's delegation limit for the connection. The broker then answers a short-lived access token for the service, and the hosts it may be sent to.
 3. The gateway puts the token only into requests to hosts that both the answer and the workspace's egress policy allow.
 4. Neither the bot nor its workspace ever receives the token, the owner's refresh token for the service, or any other long-lived credential of the service.
@@ -575,7 +584,7 @@ trailer = "Acted-By: " bot-id
 
 ### 17.1 Privilege escalation through exchange
 
-A device or gateway could ask for a wider scope, another audience or another bot. The checks in [Section 10.7](#107-issuer-checks) prevent this. Scope is intersected with the owner's authority and the delegation limit. There is exactly one audience, and it must be in the limit. A re-exchange never widens. On a cluster, the Sandbox and principal are checked against the issuer's own record. Because `sub` is always the owner, no exchange can produce authority the owner lacks. A bot that needs more is owned by an organisation.
+A device or gateway could ask for a wider scope, another audience or another bot. The checks in [Section 10.7](#107-issuer-checks) prevent this. Scope is intersected with the owner's authority and the delegation limit. There is exactly one audience, and it must be in the limit. A re-exchange never widens. On a cluster, the Sandbox and principal are checked against the issuer's own record. Because `sub` is always the owner, no exchange can produce authority the owner lacks. A bot that needs more is owned by an organisation, and then its tokens go only to level 2 apps ([Section 4.2](#42-owners)).
 
 ### 17.2 Forged `act` or `device`
 
@@ -609,7 +618,11 @@ With attestation `none`, the issuer knows only that a device holds its key. It d
 
 The default delegation limit decides how much a bot can do before anyone narrows it. Issuers SHOULD default to a narrow limit, and SHOULD let owners see and narrow limits easily.
 
-### 17.10 A misled bot
+### 17.10 Organisation-owned tokens at unaware apps
+
+An app below level 2 decides by `sub`. If the token's owner is an organisation, the app would decide for the organisation, and the bot would have the authority of the whole organisation in that app, not only what was delegated to it. So the issuer MUST issue a token whose owner is an organisation or a team only for level 2 audiences ([Section 10.7](#107-issuer-checks) item 9). A level 2 app narrows the decision to the bot's limit ([Section 15](#15-authzen)). An issuer that cannot tell the level of an audience MUST treat it as below level 2.
+
+### 17.11 A misled bot
 
 A bot can be tricked into misusing authority it legitimately holds. Identity cannot prevent that. Narrow delegation limits and device conditions reduce the damage, and level 1 records show what happened. Asking the owner to confirm risky actions out of band is a possible later addition.
 
@@ -623,14 +636,14 @@ A bot can be tricked into misusing authority it legitimately holds. Identity can
 | Audience | [RFC8707] | One audience per bot token |
 | Sender constraint | [RFC9449], [RFC8705], [RFC7638] | Two `cnf` profiles, DPoP (default) and mutual TLS, both made from the gateway-held key: a key per (workspace, bot, connection) in gateway memory only, with its restart and snapshot rules. Level 2 apps enforce whichever is present. |
 | Fine-grained authorisation | [RFC9396] | Nothing; optional |
-| Owner login on a desktop | [RFC8252], [RFC8628], [RFC7591], [RFC7523], [RFC9700] | One registration per device. The refresh token bound to the device key. The 90-day idle expiry. The bot assertion. |
+| Owner login on a desktop | [RFC8252], [RFC8628], [RFC7591], [RFC7523], [RFC9700] | One key-bound login session per device. The refresh token bound to the device key. The 90-day idle expiry. The bot assertion. |
 | Cluster identity | [K8S-SA], [K8S-SA-DISCOVERY], [SPIFFE-ID], [I-D.ietf-oauth-spiffe-client-auth] (draft) | The cluster registration. The two accepted workload credentials, a projected ServiceAccount token and an SVID. The gateway proving Sandbox and principal, checked against the issuer's record. |
 | Device attestation | [RFC9334], [RFC9711], [I-D.ietf-oauth-attestation-based-client-auth] (draft) | The attestation slot, the kinds `none`, `spiffe` and `k8s-sa`, and the device attributes |
-| Revocation and introspection | [RFC7662], [RFC7009] | The three switches, and the 5-minute gateway cache limit |
+| Revocation and introspection | [RFC7662], [RFC7009] | The three switches, the 5-minute gateway cache limit, and the 10-minute bound for other systems |
 | Authorisation requests | [AuthZEN] | `context.actor` and `context.device` |
 | Resource metadata | [RFC9728] | That level 2 apps say which binding they require |
 | Sandbox names | [SANDBOX-CAP] | That the principal annotation holds the bot ID |
-| Identifiers | GRN | The bot ID and device ID forms and their rules |
+| Identifiers | GRN | The bot ID and device ID forms and their rules, including the scope values `root` and the organisation slug |
 | Device and attestation kinds | none | The open value sets of [Section 6](#6-devices) |
 | Broker request and answer | none | Their content ([Section 10.2](#102-broker-request-and-answer)) |
 | Per-bot channel | none | A socket pair per bot on a desktop, and the Sandbox on a cluster |

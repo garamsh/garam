@@ -119,9 +119,11 @@ A Bot on Codex or opencode runs at the PC on your own login for it, the one you 
 
 ## Claude accounts
 
-A Claude account is a Claude Code configuration folder you sign in to with Claude Code's own `claude auth login`. The daemon never reads, copies, stages or renames a file in it, and keeps no Claude token of its own (bot ADR 0077). A `claude-code` Bot's workspace sees the one folder of the account the daemon chose for it, read-write, at `/claude-account` with `CLAUDE_CONFIG_DIR` naming it, so Claude Code writes its sign-in and its sessions there itself.
+A Claude account is a Claude Code configuration folder you sign in to with Claude Code's own `claude auth login`. The daemon never reads, copies, stages or renames a file in it, and keeps no Claude token of its own (bot ADR 0077). A `claude-code` Bot's workspace sees the one folder of the account the daemon chose for it, read-write, at `.claude` below the Bot's own home, where Claude Code looks for it, so Claude Code writes its sign-in and its sessions there itself.
 
 The default account is your own Claude login. Your own daemon, the packaged unit, whose socket admits your account alone, takes `~/.claude` as that folder where it exists when the daemon starts, and serves the login to your own uid, with no flag ([ADR 0099](../architecture/adr/0099-a-desktop-bots-engine-runs-unmodified-on-the-pcs-own-login-with-the-whole-process-in-an-os-sandbox.md) decision 1). Sign in with `claude auth login` before the daemon starts, or restart it after: a daemon that found no folder logs `no Claude login is found` and its `claude-code` Bots are refused their sessions.
+
+On the default account the Bot's workspace can read and write the whole of `~/.claude`, your sign-in and your sessions included, except its settings, instructions, skills, plugins and hooks, which it can read and not change (ADR 0099).
 
 To give the Bots another folder as the default account, sign in to it and name it in `~/.config/garam-bot/daemon.env`:
 

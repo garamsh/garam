@@ -86,7 +86,7 @@ func TestDefinitionParse_HoldsWhatEachKindHolds(t *testing.T) {
 		{
 			name:    "status",
 			def:     cowork.Definition{Kind: cowork.KindStatus},
-			holds:   []string{`"planned"`, `"doing"`, `"waiting"`, `"done"`},
+			holds:   []string{`"planned"`, `"doing"`, `"waiting"`, `"review"`, `"done"`},
 			refuses: []string{`"started"`, `""`},
 		},
 		{

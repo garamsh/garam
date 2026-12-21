@@ -44,16 +44,19 @@ var Kinds = []Kind{KindStatus, KindPerson, KindPeople, KindDate, KindSelect, Kin
 // Status is the value of a status property.
 type Status string
 
-// The statuses, in their order.
+// The statuses, in their order. Waiting waits on something outside,
+// and review on a person: a bot's item set to review tells its owner
+// (ADR-0363 decision 10).
 const (
 	StatusPlanned Status = "planned"
 	StatusDoing   Status = "doing"
 	StatusWaiting Status = "waiting"
+	StatusReview  Status = "review"
 	StatusDone    Status = "done"
 )
 
 // Statuses are the values a status takes, in order.
-var Statuses = []Status{StatusPlanned, StatusDoing, StatusWaiting, StatusDone}
+var Statuses = []Status{StatusPlanned, StatusDoing, StatusWaiting, StatusReview, StatusDone}
 
 // Color is the colour of a select option.
 type Color string

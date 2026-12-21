@@ -2969,6 +2969,213 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /v1/me/bots:
+    get:
+      operationId: listPersonalBots
+      tags: [bot]
+      summary: List the signed-in person's personal bots.
+      description: >-
+        The bots the person declared under `root` with
+        `declarePersonalBot`, oldest first, at most 50. A personal bot
+        is the person's own and no organization's (garam-server
+        ADR-0362 decision 1).
+      responses:
+        '200':
+          description: The person's personal bots.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalBotList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: declarePersonalBot
+      tags: [bot]
+      summary: Declare a personal bot of the signed-in person.
+      description: >-
+        Records a bot the person owns, outside any organization, and
+        answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam
+        draws and which carries no meaning. The GRN does not change and
+        is never given to another bot, the one of a deleted bot
+        included. The person's device exchanges for the bot's token
+        under it (garam-server ADR-0362). A person holds at most 50:
+        429 past that.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonalBotDeclaration'
+      responses:
+        '201':
+          description: The bot as recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/bots/{bot}:
+    delete:
+      operationId: deletePersonalBot
+      tags: [bot]
+      summary: Delete one of the signed-in person's personal bots.
+      description: >-
+        Removes the record, so no exchange is answered for the bot
+        again. A token issued for it before lives to its `exp`. A bot
+        that is not the person's is 404, as one that does not exist is.
+      parameters:
+        - $ref: '#/components/parameters/personalBot'
+      responses:
+        '204':
+          description: The bot is deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/bots/{bot}/switch-off:
+    put:
+      operationId: switchOffPersonalBot
+      tags: [bot]
+      summary: Switch one of the signed-in person's personal bots off.
+      description: >-
+        Refuses every later exchange for the bot until it is switched on
+        again (garam-server ADR-0362 decision 9). A token issued for it
+        before lives to its `exp`, at most ten minutes. Switching off a
+        bot that is off changes nothing. A bot that is not the person's
+        is 404.
+      parameters:
+        - $ref: '#/components/parameters/personalBot'
+      responses:
+        '200':
+          description: The bot as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalBot'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: switchOnPersonalBot
+      tags: [bot]
+      summary: Switch one of the signed-in person's personal bots on again.
+      description: >-
+        Lets the bot be exchanged for again. Switching on a bot that is
+        on changes nothing. A bot that is not the person's is 404.
+      parameters:
+        - $ref: '#/components/parameters/personalBot'
+      responses:
+        '200':
+          description: The bot as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalBot'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/switch-off:
+    get:
+      operationId: getBotSwitch
+      tags: [bot]
+      summary: Read whether an organization's bot is switched off. Requires `iam:bot.register` on the bot.
+      description: >-
+        The bot is one the organization declared on a cluster, by a
+        live declaration, or a personal bot registered with it whose
+        registration has not ended. Any other identifier is 404.
+        Authorized as `iam:bot.register` asked of the bot, which the
+        owner and administrator roles hold and `role-bot-owner` holds on
+        the one bot for the member who registered it.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      responses:
+        '200':
+          description: The bot's switch.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSwitch'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: switchOffBot
+      tags: [bot]
+      summary: Switch an organization's bot off. Requires `iam:bot.register` on the bot.
+      description: >-
+        Refuses every later exchange for the bot until it is switched on
+        again, and leaves the organization's other bots and the device
+        the bot runs on working (garam-server ADR-0362 decision 9). A
+        token issued for it before lives to its `exp`, at most ten
+        minutes. Switching off a bot that is off changes nothing. Which
+        bots and who may are as `getBotSwitch` says.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      responses:
+        '200':
+          description: The bot's switch as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSwitch'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: switchOnBot
+      tags: [bot]
+      summary: Switch an organization's bot on again. Requires `iam:bot.register` on the bot.
+      description: >-
+        Lets the bot be exchanged for again. Switching on a bot that is
+        on changes nothing. Which bots and who may are as
+        `getBotSwitch` says.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      responses:
+        '200':
+          description: The bot's switch as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSwitch'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/me/bot-replies:
     get:
       operationId: listMyBotReplies
@@ -9662,6 +9869,14 @@ components:
       x-go-name: ProductItemID
       schema:
         type: string
+    personalBot:
+      name: bot
+      in: path
+      required: true
+      description: A personal bot's identifier (the last GRN segment).
+      x-go-name: PersonalBotSlug
+      schema:
+        type: string
     registeredBotSlug:
       name: bot
       in: path
@@ -12293,6 +12508,55 @@ components:
         endedAt:
           type: string
           format: date-time
+    PersonalBotDeclaration:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: What the person calls the bot. Not part of its GRN.
+    PersonalBot:
+      type: object
+      required: [grn, name, createdAt]
+      properties:
+        grn:
+          type: string
+          description: '`grn:root/iam/bot/<id>`, `<id>` drawn by garam.'
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        switchedOffAt:
+          type: string
+          format: date-time
+          description: >-
+            When the bot was switched off (`switchOffPersonalBot`).
+            Omitted while it is on.
+    PersonalBotList:
+      type: object
+      required: [bots]
+      properties:
+        bots:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/PersonalBot'
+    BotSwitch:
+      type: object
+      required: [bot]
+      properties:
+        bot:
+          type: string
+          description: The bot's GRN.
+        switchedOffAt:
+          type: string
+          format: date-time
+          description: >-
+            When the bot was switched off (`switchOffBot`). Omitted
+            while it is on.
     RegisteredBotList:
       type: object
       required: [bots]

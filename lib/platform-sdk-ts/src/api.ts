@@ -1334,6 +1334,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/bots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the signed-in person's personal bots.
+         * @description The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1).
+         */
+        get: operations["listPersonalBots"];
+        put?: never;
+        /**
+         * Declare a personal bot of the signed-in person.
+         * @description Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+         */
+        post: operations["declarePersonalBot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/bots/{bot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one of the signed-in person's personal bots.
+         * @description Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is.
+         */
+        delete: operations["deletePersonalBot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/bots/{bot}/switch-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch one of the signed-in person's personal bots off.
+         * @description Refuses every later exchange for the bot until it is switched on again (garam-server ADR-0362 decision 9). A token issued for it before lives to its `exp`, at most ten minutes. Switching off a bot that is off changes nothing. A bot that is not the person's is 404.
+         */
+        put: operations["switchOffPersonalBot"];
+        post?: never;
+        /**
+         * Switch one of the signed-in person's personal bots on again.
+         * @description Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. A bot that is not the person's is 404.
+         */
+        delete: operations["switchOnPersonalBot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/switch-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether an organization's bot is switched off. Requires `iam:bot.register` on the bot.
+         * @description The bot is one the organization declared on a cluster, by a live declaration, or a personal bot registered with it whose registration has not ended. Any other identifier is 404. Authorized as `iam:bot.register` asked of the bot, which the owner and administrator roles hold and `role-bot-owner` holds on the one bot for the member who registered it.
+         */
+        get: operations["getBotSwitch"];
+        /**
+         * Switch an organization's bot off. Requires `iam:bot.register` on the bot.
+         * @description Refuses every later exchange for the bot until it is switched on again, and leaves the organization's other bots and the device the bot runs on working (garam-server ADR-0362 decision 9). A token issued for it before lives to its `exp`, at most ten minutes. Switching off a bot that is off changes nothing. Which bots and who may are as `getBotSwitch` says.
+         */
+        put: operations["switchOffBot"];
+        post?: never;
+        /**
+         * Switch an organization's bot on again. Requires `iam:bot.register` on the bot.
+         * @description Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. Which bots and who may are as `getBotSwitch` says.
+         */
+        delete: operations["switchOnBot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/bot-replies": {
         parameters: {
             query?: never;
@@ -5778,6 +5874,34 @@ export interface components {
             /** Format: date-time */
             endedAt?: string;
         };
+        PersonalBotDeclaration: {
+            /** @description What the person calls the bot. Not part of its GRN. */
+            name: string;
+        };
+        PersonalBot: {
+            /** @description `grn:root/iam/bot/<id>`, `<id>` drawn by garam. */
+            grn: string;
+            name: string;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the bot was switched off (`switchOffPersonalBot`). Omitted while it is on.
+             */
+            switchedOffAt?: string;
+        };
+        PersonalBotList: {
+            bots: components["schemas"]["PersonalBot"][];
+        };
+        BotSwitch: {
+            /** @description The bot's GRN. */
+            bot: string;
+            /**
+             * Format: date-time
+             * @description When the bot was switched off (`switchOffBot`). Omitted while it is on.
+             */
+            switchedOffAt?: string;
+        };
         RegisteredBotList: {
             bots: components["schemas"]["RegisteredBot"][];
         };
@@ -7361,6 +7485,8 @@ export interface components {
         productProcess: string;
         /** @description A product item's identifier. */
         productItem: string;
+        /** @description A personal bot's identifier (the last GRN segment). */
+        personalBot: string;
         /** @description A registered bot's identifier (the last GRN segment). */
         registeredBotSlug: string;
         /** @description Organization identifier (the last GRN segment). */
@@ -10050,6 +10176,219 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    listPersonalBots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person's personal bots. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalBotList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    declarePersonalBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalBotDeclaration"];
+            };
+        };
+        responses: {
+            /** @description The bot as recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deletePersonalBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A personal bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["personalBot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    switchOffPersonalBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A personal bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["personalBot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalBot"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    switchOnPersonalBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A personal bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["personalBot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalBot"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot's switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSwitch"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    switchOffBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot's switch as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSwitch"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    switchOnBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot's switch as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSwitch"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listMyBotReplies: {

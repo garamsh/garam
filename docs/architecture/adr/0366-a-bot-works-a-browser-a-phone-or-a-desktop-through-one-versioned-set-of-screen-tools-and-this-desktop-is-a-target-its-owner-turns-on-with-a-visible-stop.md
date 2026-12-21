@@ -315,13 +315,25 @@ adapter alone speaks the raw protocol and holds the raw endpoint.
     nested user namespaces allowed.
   Bot ADR 0099 records that the helper's Landlock domain refuses the
   mount-namespace calls bubblewrap makes. Chromium's sandbox makes
-  none, and it came up under that domain. Ubuntu 24.04 and 26.04 are
-  not measured. Their AppArmor profile for garam's bubblewrap is
-  attached by path (`profile garam-bwrap /usr/lib/garam/bwrap
-  flags=(unconfined) { userns, }`), and whether Chromium started under
-  it may make a user namespace is unknown. If it may not, the way out
-  is ADR-0361's: a profile attached to the browser's own path, which
-  needs the browser at a fixed path root owns, so in a package rather
+  none, and it came up under that domain. Ubuntu 24.04.5 was measured, on 2026-12-21, on a GitHub-hosted
+  runner (kernel 7.0.0-1018-aws, `kernel.apparmor_restrict_unprivileged_userns=1`,
+  bubblewrap 0.9.0, the browser above, `.github/workflows/measure-chromium-apparmor.yml`):
+  the browser ran under the same two bubblewrap stages and the helper,
+  through `/usr/lib/garam/bwrap` under the path-attached profile of
+  ADR-0361 (`profile garam-bwrap /usr/lib/garam/bwrap flags=(unconfined)
+  { userns, }`), with no `--no-sandbox` and with Landlock on and off
+  alike. It served `about:blank` over DevTools; its zygote made a user
+  and a pid namespace of its own, and its renderer, GPU and broker
+  processes ran with seccomp mode 2. No AppArmor line denied anything
+  of the run. As a control, the same stages through `/usr/bin/bwrap`
+  stopped at the loopback (`bwrap: loopback: Failed RTM_NEWADDR`) with
+  `apparmor="DENIED" ... profile="unprivileged_userns" capname="net_admin"`,
+  so the restriction was in force and the profile is what lifts it. So
+  the profile needs no rule for the browser, and the browser needs no
+  path of its own. Ubuntu 26.04 is not measured: no GitHub-hosted
+  runner carries it, and its `unpriv_bwrap` profile stacks what
+  bubblewrap starts, which a path-attached profile of the copy
+  replaces (ADR-0361).
   than in a download. No PC ships the target with `--no-sandbox`.
 - **The cookie jar is the bot's own browser profile**, never a
   person's. On the PC it is a folder of the bot's state, bound into
@@ -925,10 +937,11 @@ For sauce:
 
 To measure:
 
-2. Chromium's own sandbox on Ubuntu 24.04 and 26.04, under garam's
-   two-stage sandbox and the path-attached AppArmor profile of
-   ADR-0361 (§2). This is measured before the first edition's work is
-   handed out.
+2. Chromium's own sandbox on Ubuntu 26.04, under garam's two-stage
+   sandbox and the path-attached AppArmor profile of ADR-0361 (§2).
+   Ubuntu 24.04 came up with no rule added (the browser bullet
+   above). This is measured before the first
+   edition's work is handed out.
 3. Whether a GlobalShortcuts trigger fires while a window holds the
    keyboard-shortcuts inhibitor, on GNOME and on KDE.
 4. The minimum GNOME and KDE Plasma versions with RemoteDesktop

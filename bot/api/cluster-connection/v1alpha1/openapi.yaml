@@ -13,7 +13,7 @@ paths:
   /cluster-connection/v1alpha1/registrations:
     post:
       operationId: register
-      summary: Spend a one-time registration token and bind the connector's public key (REG-1 to REG-7).
+      summary: Spend a one-time registration token and bind the connector's public key, and its workload identity where it sends one (REG-1 to REG-9).
       security: []
       requestBody:
         required: true
@@ -48,6 +48,25 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Throttled" }
+  /cluster-connection/v1alpha1/clusters/self/workload-identity:
+    put:
+      operationId: setWorkloadIdentity
+      summary: Replace what the cluster's workload proves itself by at garam's bot-token exchange, signed by a live key of the record (WID-1 to WID-3).
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkloadIdentityRequest" }
+      responses:
+        "200":
+          description: The identity the record now holds.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkloadIdentityAnswer" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Throttled" }
   /cluster-connection/v1alpha1/clusters/self/declarations:
     get:
@@ -180,6 +199,7 @@ components:
         registrationToken: { type: string, minLength: 1, maxLength: 512 }
         jwk: { $ref: "#/components/schemas/PublicJwk" }
         connector: { $ref: "#/components/schemas/Connector" }
+        workloadIdentity: { $ref: "#/components/schemas/WorkloadIdentity" }
     Registration:
       type: object
       required: [cluster, clientId, tokenUrl]
@@ -194,6 +214,30 @@ components:
         jwk: { $ref: "#/components/schemas/PublicJwk" }
         authorization: { type: string, description: "Compact JWS, typ key-rotation+jwt, signed by a live key of the record, its jkt the successor's thumbprint (ROT-1)." }
         proof: { type: string, description: "Compact JWS, typ key-proof+jwt, signed by the successor (ROT-1)." }
+    WorkloadIdentity:
+      type: object
+      description: What the cluster's workload proves itself by at garam's bot-token exchange (WID-1). README.md states each member's form.
+      required: [kind, issuer, subject, jwks]
+      properties:
+        kind: { enum: [kubernetes, spiffe] }
+        issuer: { type: string, minLength: 1, maxLength: 2048, description: "kubernetes: the ServiceAccount token issuer, an https URL. spiffe: spiffe://<trust domain>." }
+        subject: { type: string, minLength: 1, maxLength: 2048, description: "kubernetes: system:serviceaccount:<namespace>:<name>. spiffe: the workload's SPIFFE ID in the trust domain." }
+        jwks:
+          type: object
+          description: An RFC 7517 JWK Set of the issuer's or the trust domain's public signing keys, each with its own kid, RSA of at least 2048 bits or EC on P-256 or P-384.
+          required: [keys]
+          properties:
+            keys: { type: array, minItems: 1, maxItems: 8, items: { type: object, required: [kty, kid] } }
+    WorkloadIdentityRequest:
+      type: object
+      required: [authorization]
+      properties:
+        authorization: { type: string, description: "Compact JWS, typ workload-identity+jwt, signed by a live key of the record, its claim workloadIdentity the identity to hold (WID-2)." }
+    WorkloadIdentityAnswer:
+      type: object
+      required: [workloadIdentity]
+      properties:
+        workloadIdentity: { $ref: "#/components/schemas/WorkloadIdentity" }
     KeyRotation:
       type: object
       required: [kid, predecessorRetiresAt]

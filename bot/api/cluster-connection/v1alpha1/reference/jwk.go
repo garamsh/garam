@@ -11,6 +11,8 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
+
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 )
 
 // keyID is a key's RFC 7638 SHA-256 thumbprint, base64url without padding: the kid every JWS here names.
@@ -79,10 +81,12 @@ func thumbprint(key crypto.PublicKey) (keyID, error) {
 	return keyID(base64.RawURLEncoding.EncodeToString(sum)), nil
 }
 
-// signedClaims are the claims of a JWS this server verifies: the registered ones, and ROT-1's jkt.
+// signedClaims are the claims of a JWS this server verifies: the registered ones, ROT-1's jkt and
+// WID-2's workloadIdentity.
 type signedClaims struct {
 	jwt.Claims
-	JKT string `json:"jkt,omitempty"`
+	JKT              string                       `json:"jkt,omitempty"`
+	WorkloadIdentity *connection.WorkloadIdentity `json:"workloadIdentity,omitempty"`
 }
 
 // expectedJWS is what a compact JWS must hold to verify.

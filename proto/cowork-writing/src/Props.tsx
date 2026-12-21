@@ -406,8 +406,12 @@ export function AddProp({
   const [picked, setPicked] = useState<Kind | null>(null);
   const kind = picked ?? kindFromName(name);
   const finish = (keep: boolean) => {
-    if (keep && name.trim())
-      onAdded?.(act.addProp(owner, name.trim(), kind).id);
+    // Made first: an optional call skips its argument where there is
+    // no one to tell.
+    if (keep && name.trim()) {
+      const made = act.addProp(owner, name.trim(), kind);
+      onAdded?.(made.id);
+    }
     setNaming(false);
     setName("");
     setPicked(null);

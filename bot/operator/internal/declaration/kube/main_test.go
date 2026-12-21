@@ -179,7 +179,7 @@ const (
 	statusKey    = "status"
 )
 
-// trustPolicyDefinition is a stand-in for the TrustPolicy CustomResourceDefinition of garamsh/sandbox-capabilities:
+// trustPolicyDefinition is a stand-in for the TrustPolicy CustomResourceDefinition of specs/sandbox-capabilities:
 // its group, kind and scope, with a spec whose fields are kept as written.
 func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
 	preserve := true
@@ -201,7 +201,7 @@ func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
 	}
 }
 
-// egressRouteDefinition is a stand-in for the EgressRoute CustomResourceDefinition of garamsh/sandbox-capabilities:
+// egressRouteDefinition is a stand-in for the EgressRoute CustomResourceDefinition of specs/sandbox-capabilities:
 // its group, kind and scope, with a spec and a status subresource whose fields are kept as written.
 func egressRouteDefinition() *apiextv1.CustomResourceDefinition {
 	preserve := true

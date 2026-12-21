@@ -13,7 +13,7 @@ import (
 )
 
 // AnnotationNodeEndpoint is the Sandbox annotation the sandbox implementation writes its node API's base
-// URL in (garamsh/sandbox-capabilities).
+// URL in (specs/sandbox-capabilities).
 const AnnotationNodeEndpoint = "sandbox.garam.sh/node-endpoint"
 
 // AppliedBot is a Bot this record applied from a declaration it still holds.

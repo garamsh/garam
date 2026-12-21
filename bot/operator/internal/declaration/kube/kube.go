@@ -163,11 +163,11 @@ func (o *Objects) DefinitionReleases(ctx context.Context) (map[string]string, er
 	return releases, nil
 }
 
-// trustPolicy is the cluster-scoped TrustPolicy (garamsh/sandbox-capabilities), which the connector reads and writes as an
+// trustPolicy is the cluster-scoped TrustPolicy (specs/sandbox-capabilities), which the connector reads and writes as an
 // unstructured object, by its CRD's field names, so the connector pins no module of an implementation's.
 var trustPolicy = schema.GroupVersionKind{Group: "sandbox.garam.sh", Version: "v1alpha1", Kind: "TrustPolicy"}
 
-// trustPolicyName is the name of a cluster's one TrustPolicy (garamsh/sandbox-capabilities).
+// trustPolicyName is the name of a cluster's one TrustPolicy (specs/sandbox-capabilities).
 const trustPolicyName = "default"
 
 // TrustPolicy reads the cluster's TrustPolicy named default, by name and from the API server: it is

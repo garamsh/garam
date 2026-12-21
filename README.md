@@ -40,6 +40,9 @@ Each root folder is an executable unit or what supports one
   `machine.yaml`, the machine API, with the return-path test vectors.
   The clients here generate from them, and garam-server serves them
   (ADR-0334);
+- `specs/` — the neutral, versioned public specs (`bot-identity`,
+  `sandbox-capabilities`) that garam, mvmd and other implementations
+  follow ([specs/README.md](./specs/README.md));
 - `garam-desktop/` — the Linux desktop app;
 - `garam-cli/` — `garam`, the one client CLI
   ([ADR-0133](./docs/architecture/adr/0133-garam-is-the-one-client-cli-and-carries-every-services-commands-from-garam-cli.md));

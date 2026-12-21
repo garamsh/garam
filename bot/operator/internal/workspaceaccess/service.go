@@ -49,7 +49,7 @@ type Place struct {
 	// Principals names whom each of its workspaces acts for, for the egress gateway's token broker, and
 	// is nil at a place whose gateway asks no broker (garam root ADR-0344).
 	Principals PrincipalHost
-	// Announced answers whether the cluster announces a capability of garamsh/sandbox-capabilities that
+	// Announced answers whether the cluster announces a capability of specs/sandbox-capabilities that
 	// garam knows (cluster-connection REP-16), by name. Model needs egress and Plugins needs plugins: a
 	// place whose cluster does not announce one acts as a place with none. Nil answers every
 	// capability, which is a place whose cluster's announcement is not read.

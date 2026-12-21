@@ -17,6 +17,51 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccessEntryStanding.
+const (
+	AccessHeld              AccessEntryStanding = "held"
+	AccessOwnerNotInProject AccessEntryStanding = "ownerNotInProject"
+	AccessOwnerNotInTeam    AccessEntryStanding = "ownerNotInTeam"
+	AccessSuspended         AccessEntryStanding = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the AccessEntryStanding enum.
+func (e AccessEntryStanding) Valid() bool {
+	switch e {
+	case AccessHeld:
+		return true
+	case AccessOwnerNotInProject:
+		return true
+	case AccessOwnerNotInTeam:
+		return true
+	case AccessSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessSourceKind.
+const (
+	AccessFromGroup      AccessSourceKind = "group"
+	AccessFromMembership AccessSourceKind = "membership"
+	AccessFromProject    AccessSourceKind = "project"
+)
+
+// Valid indicates whether the value is a known member of the AccessSourceKind enum.
+func (e AccessSourceKind) Valid() bool {
+	switch e {
+	case AccessFromGroup:
+		return true
+	case AccessFromMembership:
+		return true
+	case AccessFromProject:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AppDelivery.
 const (
 	AppDeliveryPull AppDelivery = "pull"
@@ -1424,6 +1469,24 @@ func (e FoundKindKind) Valid() bool {
 	}
 }
 
+// Defines values for GrantRole.
+const (
+	GrantRoleAdmin  GrantRole = "admin"
+	GrantRoleMember GrantRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the GrantRole enum.
+func (e GrantRole) Valid() bool {
+	switch e {
+	case GrantRoleAdmin:
+		return true
+	case GrantRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IamPolicyKind.
 const (
 	Guardrail IamPolicyKind = "guardrail"
@@ -2554,6 +2617,34 @@ func (e ListGroupsParamsMember) Valid() bool {
 		return false
 	}
 }
+
+// AccessEntry defines model for AccessEntry.
+type AccessEntry struct {
+	// ResourceGrn The organization, a project or a team.
+	ResourceGrn  string       `json:"resourceGrn"`
+	ResourceName string       `json:"resourceName"`
+	Role         Role         `json:"role"`
+	Source       AccessSource `json:"source"`
+
+	// Standing `held` where the member holds the role. A registered bot's entry from a team is `ownerNotInTeam`, and from a project `ownerNotInProject`, and not held, while its owner is not in that team or project (garam-server ADR-0363). `suspended` is every entry of a suspended member, and of a registered bot whose owner is suspended, none of which is held until the member is resumed.
+	Standing AccessEntryStanding `json:"standing"`
+}
+
+// AccessEntryStanding `held` where the member holds the role. A registered bot's entry from a team is `ownerNotInTeam`, and from a project `ownerNotInProject`, and not held, while its owner is not in that team or project (garam-server ADR-0363). `suspended` is every entry of a suspended member, and of a registered bot whose owner is suspended, none of which is held until the member is resumed.
+type AccessEntryStanding string
+
+// AccessSource defines model for AccessSource.
+type AccessSource struct {
+	// Grn The organization, team or project the role comes through.
+	Grn string `json:"grn"`
+
+	// Kind `membership` is the member's own role in the organization; `group` a team the member is in, by a grant or by the team's own roles; `project` a project the member is in, by the project's own roles.
+	Kind AccessSourceKind `json:"kind"`
+	Name string           `json:"name"`
+}
+
+// AccessSourceKind `membership` is the member's own role in the organization; `group` a team the member is in, by a grant or by the team's own roles; `project` a project the member is in, by the project's own roles.
+type AccessSourceKind string
 
 // App An app's record (ADR-0192 decision 2). Every difference between apps is one of these settings.
 type App struct {
@@ -4867,6 +4958,9 @@ type FoundObject struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// GrantRole A role a team can be given; `owner` is a person's alone.
+type GrantRole string
+
 // GrnDescription defines model for GrnDescription.
 type GrnDescription struct {
 	// Actions The names of the actions whose resource types name `entityType`, sorted. `getRegistry` says what each applies to.
@@ -4902,6 +4996,9 @@ type GrnDescription struct {
 
 // Group defines model for Group.
 type Group struct {
+	// Grants The roles the team gives its members on the organization and its projects, ordered by resource GRN.
+	Grants []GroupGrant `json:"grants"`
+
 	// Grn Example: grn:acme/iam/group/eng
 	Grn    string `json:"grn"`
 	Name   string `json:"name"`
@@ -4917,6 +5014,31 @@ type GroupCreate struct {
 
 	// Roles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.
 	Roles *ScopedRoles `json:"roles,omitempty"`
+}
+
+// GroupGrant defines model for GroupGrant.
+type GroupGrant struct {
+	GrantedAt time.Time `json:"grantedAt"`
+
+	// GrantedBy GRN of the person who gave the grant.
+	GrantedBy string `json:"grantedBy"`
+
+	// ResourceGrn The organization or a project of it.
+	//
+	// Example: grn:root/iam/org/acme
+	ResourceGrn  string `json:"resourceGrn"`
+	ResourceName string `json:"resourceName"`
+
+	// Role A role a team can be given; `owner` is a person's alone.
+	Role GrantRole `json:"role"`
+}
+
+// GroupGrantPut defines model for GroupGrantPut.
+type GroupGrantPut struct {
+	ResourceGrn string `json:"resourceGrn"`
+
+	// Role A role a team can be given; `owner` is a person's alone.
+	Role GrantRole `json:"role"`
 }
 
 // GroupPage defines model for GroupPage.
@@ -5371,6 +5493,13 @@ type Member struct {
 	// SuspendedAt When the member was suspended (`suspendOrgMember`). Omitted while they are not.
 	SuspendedAt *time.Time `json:"suspendedAt,omitempty"`
 	UserGrn     string     `json:"userGrn"`
+}
+
+// MemberAccess defines model for MemberAccess.
+type MemberAccess struct {
+	// Entries One entry per role and source, ordered by resource GRN and then by source GRN. The same role from two sources is two entries; the highest role on a resource is the one that counts.
+	Entries   []AccessEntry `json:"entries"`
+	MemberGrn string        `json:"memberGrn"`
 }
 
 // MemberRef A group or project member, addressed by GRN.
@@ -6890,6 +7019,9 @@ type DeclarationID = string
 // FileName defines model for fileName.
 type FileName = string
 
+// GrantResourceGrn defines model for grantResource.
+type GrantResourceGrn = string
+
 // GroupSlug defines model for group.
 type GroupSlug = string
 
@@ -7652,6 +7784,9 @@ type CreateGroupJSONRequestBody = GroupCreate
 
 // UpdateGroupJSONRequestBody defines body for UpdateGroup for application/json ContentType.
 type UpdateGroupJSONRequestBody = GroupPatch
+
+// PutGroupGrantJSONRequestBody defines body for PutGroupGrant for application/json ContentType.
+type PutGroupGrantJSONRequestBody = GroupGrantPut
 
 // AddGroupMemberJSONRequestBody defines body for AddGroupMember for application/json ContentType.
 type AddGroupMemberJSONRequestBody = MemberRef
@@ -10005,23 +10140,48 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/groups/{group} (the `UpdateGroup` operationId).
 	UpdateGroup(ctx context.Context, org Org, groupSlug GroupSlug, body UpdateGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PutGroupGrantWithBody Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+	//
+	// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/groups/{group}/grants (the `PutGroupGrant` operationId).
+	PutGroupGrantWithBody(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutGroupGrant Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+	//
+	// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/groups/{group}/grants (the `PutGroupGrant` operationId).
+	PutGroupGrant(ctx context.Context, org Org, groupSlug GroupSlug, body PutGroupGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteGroupGrant Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.
+	//
+	// Every member of the team loses the role the grant gave them; what they hold from elsewhere stays. A resource the team holds no grant on is 404, and so is a team that is not one of the organization's, including a team of another organization, and an organization the caller may not read. The answer waits until the policy service no longer holds the grant; at the bound it is 503 `change_not_applied` with the grant removed, and repeating the delete is safe: it answers 404, the grant being gone.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/groups/{group}/grants/{resource} (the `DeleteGroupGrant` operationId).
+	DeleteGroupGrant(ctx context.Context, org Org, groupSlug GroupSlug, grantResourceGrn GrantResourceGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListGroupMembers List a group's members. Requires the `member` role.
 	//
 	// Corresponds with GET /v1/orgs/{org}/groups/{group}/members (the `ListGroupMembers` operationId).
 	ListGroupMembers(ctx context.Context, org Org, groupSlug GroupSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddGroupMemberWithBody Add a member to a group. Requires the `admin` role.
+	// AddGroupMemberWithBody Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
 	//
-	// A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
+	// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/groups/{group}/members (the `AddGroupMember` operationId).
 	AddGroupMemberWithBody(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddGroupMember Add a member to a group. Requires the `admin` role.
+	// AddGroupMember Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
 	//
-	// A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
+	// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10410,6 +10570,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 	UpdateOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMemberAccess Say what roles a person or a bot holds and where each comes from. Requires `iam:org.member-list` on the organization.
+	//
+	// Authorized on `iam:org.member-list` on the organization, the action that lists the members and their roles. Each entry is one role held on the organization, a project or a team, with its source: the membership itself, a team the member is in, or a project the member is in. An entry that comes through a team or a project the caller may not read is left out, as the lists leave that team or project out, so the answer names no team or project the caller could not otherwise see. A registered bot holds a team's or a project's role only while its owner is in the same team or project (garam-server ADR-0363); an entry the bot would hold otherwise, and every entry of a suspended member or of a bot whose owner is suspended, is answered with the standing that holds it back, so the console can say why. Guardrails may still forbid what a role permits, and are not listed here. A GRN that names no member, bot or registration of the organization is 404.
+	//
+	// Corresponds with GET /v1/orgs/{org}/members/{member}/access (the `GetMemberAccess` operationId).
+	GetMemberAccess(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ResumeOrgMember Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
 	//
@@ -16010,6 +16177,61 @@ func (c *Client) UpdateGroup(ctx context.Context, org Org, groupSlug GroupSlug, 
 	return c.Client.Do(req)
 }
 
+// PutGroupGrantWithBody Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+//
+// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/groups/{group}/grants (the `PutGroupGrant` operationId).
+func (c *Client) PutGroupGrantWithBody(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutGroupGrantRequestWithBody(c.Server, org, groupSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutGroupGrant Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+//
+// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/groups/{group}/grants (the `PutGroupGrant` operationId).
+func (c *Client) PutGroupGrant(ctx context.Context, org Org, groupSlug GroupSlug, body PutGroupGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutGroupGrantRequest(c.Server, org, groupSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteGroupGrant Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.
+//
+// Every member of the team loses the role the grant gave them; what they hold from elsewhere stays. A resource the team holds no grant on is 404, and so is a team that is not one of the organization's, including a team of another organization, and an organization the caller may not read. The answer waits until the policy service no longer holds the grant; at the bound it is 503 `change_not_applied` with the grant removed, and repeating the delete is safe: it answers 404, the grant being gone.
+//
+// Corresponds with DELETE /v1/orgs/{org}/groups/{group}/grants/{resource} (the `DeleteGroupGrant` operationId).
+func (c *Client) DeleteGroupGrant(ctx context.Context, org Org, groupSlug GroupSlug, grantResourceGrn GrantResourceGrn, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteGroupGrantRequest(c.Server, org, groupSlug, grantResourceGrn)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListGroupMembers List a group's members. Requires the `member` role.
 //
 // Corresponds with GET /v1/orgs/{org}/groups/{group}/members (the `ListGroupMembers` operationId).
@@ -16025,9 +16247,9 @@ func (c *Client) ListGroupMembers(ctx context.Context, org Org, groupSlug GroupS
 	return c.Client.Do(req)
 }
 
-// AddGroupMemberWithBody Add a member to a group. Requires the `admin` role.
+// AddGroupMemberWithBody Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
 //
-// A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
+// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16044,9 +16266,9 @@ func (c *Client) AddGroupMemberWithBody(ctx context.Context, org Org, groupSlug 
 	return c.Client.Do(req)
 }
 
-// AddGroupMember Add a member to a group. Requires the `admin` role.
+// AddGroupMember Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
 //
-// A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
+// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16926,6 +17148,23 @@ func (c *Client) UpdateOrgMemberWithBody(ctx context.Context, org Org, memberGrn
 // Corresponds with PATCH /v1/orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 func (c *Client) UpdateOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateOrgMemberRequest(c.Server, org, memberGrn, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMemberAccess Say what roles a person or a bot holds and where each comes from. Requires `iam:org.member-list` on the organization.
+//
+// Authorized on `iam:org.member-list` on the organization, the action that lists the members and their roles. Each entry is one role held on the organization, a project or a team, with its source: the membership itself, a team the member is in, or a project the member is in. An entry that comes through a team or a project the caller may not read is left out, as the lists leave that team or project out, so the answer names no team or project the caller could not otherwise see. A registered bot holds a team's or a project's role only while its owner is in the same team or project (garam-server ADR-0363); an entry the bot would hold otherwise, and every entry of a suspended member or of a bot whose owner is suspended, is answered with the standing that holds it back, so the console can say why. Guardrails may still forbid what a role permits, and are not listed here. A GRN that names no member, bot or registration of the organization is 404.
+//
+// Corresponds with GET /v1/orgs/{org}/members/{member}/access (the `GetMemberAccess` operationId).
+func (c *Client) GetMemberAccess(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMemberAccessRequest(c.Server, org, memberGrn)
 	if err != nil {
 		return nil, err
 	}
@@ -28424,6 +28663,108 @@ func NewUpdateGroupRequestWithBody(server string, org Org, groupSlug GroupSlug, 
 	return req, nil
 }
 
+// NewPutGroupGrantRequest calls the generic PutGroupGrant builder with application/json body
+func NewPutGroupGrantRequest(server string, org Org, groupSlug GroupSlug, body PutGroupGrantJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutGroupGrantRequestWithBody(server, org, groupSlug, "application/json", bodyReader)
+}
+
+// NewPutGroupGrantRequestWithBody constructs an http.Request for the PutGroupGrant method, with any body, and a specified content type
+func NewPutGroupGrantRequestWithBody(server string, org Org, groupSlug GroupSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "group", groupSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/groups/" + pathParam1 + "/grants"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteGroupGrantRequest constructs an http.Request for the DeleteGroupGrant method
+func NewDeleteGroupGrantRequest(server string, org Org, groupSlug GroupSlug, grantResourceGrn GrantResourceGrn) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "group", groupSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "resource", grantResourceGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/groups/" + pathParam1 + "/grants/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListGroupMembersRequest constructs an http.Request for the ListGroupMembers method
 func NewListGroupMembersRequest(server string, org Org, groupSlug GroupSlug) (*http.Request, error) {
 	var err error
@@ -30283,6 +30624,47 @@ func NewUpdateOrgMemberRequestWithBody(server string, org Org, memberGrn MemberG
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetMemberAccessRequest constructs an http.Request for the GetMemberAccess method
+func NewGetMemberAccessRequest(server string, org Org, memberGrn MemberGrn) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "member", memberGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/members/" + pathParam1 + "/access"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -38210,6 +38592,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/groups/{group} (the `UpdateGroup` operationId).
 	UpdateGroupWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, body UpdateGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGroupResponse, error)
 
+	// PutGroupGrantWithBodyWithResponse Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+	//
+	// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/groups/{group}/grants (the `PutGroupGrant` operationId).
+	PutGroupGrantWithBodyWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutGroupGrantResponse, error)
+
+	// PutGroupGrantWithResponse Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+	//
+	// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/groups/{group}/grants (the `PutGroupGrant` operationId).
+	PutGroupGrantWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, body PutGroupGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*PutGroupGrantResponse, error)
+
+	// DeleteGroupGrantWithResponse Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.
+	//
+	// Every member of the team loses the role the grant gave them; what they hold from elsewhere stays. A resource the team holds no grant on is 404, and so is a team that is not one of the organization's, including a team of another organization, and an organization the caller may not read. The answer waits until the policy service no longer holds the grant; at the bound it is 503 `change_not_applied` with the grant removed, and repeating the delete is safe: it answers 404, the grant being gone.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/groups/{group}/grants/{resource} (the `DeleteGroupGrant` operationId).
+	DeleteGroupGrantWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, grantResourceGrn GrantResourceGrn, reqEditors ...RequestEditorFn) (*DeleteGroupGrantResponse, error)
+
 	// ListGroupMembersWithResponse List a group's members. Requires the `member` role.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -38217,18 +38626,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/groups/{group}/members (the `ListGroupMembers` operationId).
 	ListGroupMembersWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, reqEditors ...RequestEditorFn) (*ListGroupMembersResponse, error)
 
-	// AddGroupMemberWithBodyWithResponse Add a member to a group. Requires the `admin` role.
+	// AddGroupMemberWithBodyWithResponse Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
 	//
-	// A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
+	// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/groups/{group}/members (the `AddGroupMember` operationId).
 	AddGroupMemberWithBodyWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddGroupMemberResponse, error)
 
-	// AddGroupMemberWithResponse Add a member to a group. Requires the `admin` role.
+	// AddGroupMemberWithResponse Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
 	//
-	// A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
+	// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38667,6 +39076,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 	UpdateOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrgMemberResponse, error)
+
+	// GetMemberAccessWithResponse Say what roles a person or a bot holds and where each comes from. Requires `iam:org.member-list` on the organization.
+	//
+	// Authorized on `iam:org.member-list` on the organization, the action that lists the members and their roles. Each entry is one role held on the organization, a project or a team, with its source: the membership itself, a team the member is in, or a project the member is in. An entry that comes through a team or a project the caller may not read is left out, as the lists leave that team or project out, so the answer names no team or project the caller could not otherwise see. A registered bot holds a team's or a project's role only while its owner is in the same team or project (garam-server ADR-0363); an entry the bot would hold otherwise, and every entry of a suspended member or of a bot whose owner is suspended, is answered with the standing that holds it back, so the console can say why. Guardrails may still forbid what a role permits, and are not listed here. A GRN that names no member, bot or registration of the organization is 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/members/{member}/access (the `GetMemberAccess` operationId).
+	GetMemberAccessWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*GetMemberAccessResponse, error)
 
 	// ResumeOrgMemberWithResponse Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
 	//
@@ -52331,6 +52749,151 @@ func (r UpdateGroupResponse) ContentType() string {
 	return ""
 }
 
+type PutGroupGrantResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Group
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutGroupGrantResponse) GetJSON200() *Group {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutGroupGrantResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutGroupGrantResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutGroupGrantResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutGroupGrantResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutGroupGrantResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutGroupGrantResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutGroupGrantResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutGroupGrantResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutGroupGrantResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteGroupGrantResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteGroupGrantResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteGroupGrantResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteGroupGrantResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteGroupGrantResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteGroupGrantResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteGroupGrantResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteGroupGrantResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteGroupGrantResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteGroupGrantResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListGroupMembersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -55121,6 +55684,75 @@ func (r UpdateOrgMemberResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateOrgMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMemberAccessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MemberAccess
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMemberAccessResponse) GetJSON200() *MemberAccess {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetMemberAccessResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetMemberAccessResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetMemberAccessResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetMemberAccessResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMemberAccessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMemberAccessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMemberAccessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMemberAccessResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -66926,6 +67558,51 @@ func (c *ClientWithResponses) UpdateGroupWithResponse(ctx context.Context, org O
 	return ParseUpdateGroupResponse(rsp)
 }
 
+// PutGroupGrantWithBodyWithResponse Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+//
+// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/groups/{group}/grants (the `PutGroupGrant` operationId).
+func (c *ClientWithResponses) PutGroupGrantWithBodyWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutGroupGrantResponse, error) {
+	rsp, err := c.PutGroupGrantWithBody(ctx, org, groupSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutGroupGrantResponse(rsp)
+}
+
+// PutGroupGrantWithResponse Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+//
+// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/groups/{group}/grants (the `PutGroupGrant` operationId).
+func (c *ClientWithResponses) PutGroupGrantWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, body PutGroupGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*PutGroupGrantResponse, error) {
+	rsp, err := c.PutGroupGrant(ctx, org, groupSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutGroupGrantResponse(rsp)
+}
+
+// DeleteGroupGrantWithResponse Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.
+//
+// Every member of the team loses the role the grant gave them; what they hold from elsewhere stays. A resource the team holds no grant on is 404, and so is a team that is not one of the organization's, including a team of another organization, and an organization the caller may not read. The answer waits until the policy service no longer holds the grant; at the bound it is 503 `change_not_applied` with the grant removed, and repeating the delete is safe: it answers 404, the grant being gone.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/groups/{group}/grants/{resource} (the `DeleteGroupGrant` operationId).
+func (c *ClientWithResponses) DeleteGroupGrantWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, grantResourceGrn GrantResourceGrn, reqEditors ...RequestEditorFn) (*DeleteGroupGrantResponse, error) {
+	rsp, err := c.DeleteGroupGrant(ctx, org, groupSlug, grantResourceGrn, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteGroupGrantResponse(rsp)
+}
+
 // ListGroupMembersWithResponse List a group's members. Requires the `member` role.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -66939,9 +67616,9 @@ func (c *ClientWithResponses) ListGroupMembersWithResponse(ctx context.Context, 
 	return ParseListGroupMembersResponse(rsp)
 }
 
-// AddGroupMemberWithBodyWithResponse Add a member to a group. Requires the `admin` role.
+// AddGroupMemberWithBodyWithResponse Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
 //
-// A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
+// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -66954,9 +67631,9 @@ func (c *ClientWithResponses) AddGroupMemberWithBodyWithResponse(ctx context.Con
 	return ParseAddGroupMemberResponse(rsp)
 }
 
-// AddGroupMemberWithResponse Add a member to a group. Requires the `admin` role.
+// AddGroupMemberWithResponse Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
 //
-// A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
+// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -67694,6 +68371,21 @@ func (c *ClientWithResponses) UpdateOrgMemberWithResponse(ctx context.Context, o
 		return nil, err
 	}
 	return ParseUpdateOrgMemberResponse(rsp)
+}
+
+// GetMemberAccessWithResponse Say what roles a person or a bot holds and where each comes from. Requires `iam:org.member-list` on the organization.
+//
+// Authorized on `iam:org.member-list` on the organization, the action that lists the members and their roles. Each entry is one role held on the organization, a project or a team, with its source: the membership itself, a team the member is in, or a project the member is in. An entry that comes through a team or a project the caller may not read is left out, as the lists leave that team or project out, so the answer names no team or project the caller could not otherwise see. A registered bot holds a team's or a project's role only while its owner is in the same team or project (garam-server ADR-0363); an entry the bot would hold otherwise, and every entry of a suspended member or of a bot whose owner is suspended, is answered with the standing that holds it back, so the console can say why. Guardrails may still forbid what a role permits, and are not listed here. A GRN that names no member, bot or registration of the organization is 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/members/{member}/access (the `GetMemberAccess` operationId).
+func (c *ClientWithResponses) GetMemberAccessWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*GetMemberAccessResponse, error) {
+	rsp, err := c.GetMemberAccess(ctx, org, memberGrn, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMemberAccessResponse(rsp)
 }
 
 // ResumeOrgMemberWithResponse Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
@@ -79851,6 +80543,124 @@ func ParseUpdateGroupResponse(rsp *http.Response) (*UpdateGroupResponse, error) 
 	return response, nil
 }
 
+// ParsePutGroupGrantResponse parses an HTTP response from a PutGroupGrantWithResponse call
+func ParsePutGroupGrantResponse(rsp *http.Response) (*PutGroupGrantResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutGroupGrantResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Group
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteGroupGrantResponse parses an HTTP response from a DeleteGroupGrantWithResponse call
+func ParseDeleteGroupGrantResponse(rsp *http.Response) (*DeleteGroupGrantResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteGroupGrantResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListGroupMembersResponse parses an HTTP response from a ListGroupMembersWithResponse call
 func ParseListGroupMembersResponse(rsp *http.Response) (*ListGroupMembersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -82107,6 +82917,60 @@ func ParseUpdateOrgMemberResponse(rsp *http.Response) (*UpdateOrgMemberResponse,
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMemberAccessResponse parses an HTTP response from a GetMemberAccessWithResponse call
+func ParseGetMemberAccessResponse(rsp *http.Response) (*GetMemberAccessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMemberAccessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MemberAccess
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	}
 

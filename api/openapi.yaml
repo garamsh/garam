@@ -1509,6 +1509,46 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/members/{member}/access:
+    get:
+      operationId: getMemberAccess
+      tags: [org]
+      summary: Say what roles a person or a bot holds and where each comes from. Requires `iam:org.member-list` on the organization.
+      description: >-
+        Authorized on `iam:org.member-list` on the organization, the
+        action that lists the members and their roles. Each entry is
+        one role held on the organization, a project or a team, with
+        its source: the membership itself, a team the member is in,
+        or a project the member is in. An entry that comes through a
+        team or a project the caller may not read is left out, as the
+        lists leave that team or project out, so the answer names no
+        team or project the caller could not otherwise see. A
+        registered bot holds a team's or a project's role only while
+        its owner is in the same team or project (garam-server
+        ADR-0363); an entry the bot would hold otherwise, and every
+        entry of a suspended member or of a bot whose owner is
+        suspended, is answered with the standing that holds it back,
+        so the console can say why. Guardrails may still forbid what
+        a role permits, and are not listed here. A GRN that names no
+        member, bot or registration of the organization is 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/member'
+      responses:
+        '200':
+          description: The roles held, with their sources.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberAccess'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/leave:
     post:
       operationId: leaveOrg
@@ -1727,8 +1767,16 @@ paths:
     post:
       operationId: addGroupMember
       tags: [org]
-      summary: Add a member to a group. Requires the `admin` role.
+      summary: Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
       description: >-
+        A team's membership is authorized on the team itself
+        (`iam:group.member-add`). A member added holds the team's own
+        roles and every grant the team holds (`putGroupGrant`), so
+        adding someone to a team that holds a grant also gives them
+        that grant: it also requires `iam:policy.attach` on the
+        organization, the action that gives a grant, and is 403
+        without it (garam-server ADR-0363). The rule holds for the
+        caller adding themself, and for a person and a bot alike.
         A member GRN whose organization segment names another
         organization is refused with 409 `failed_precondition`, and
         nothing is stored. A root-owned GRN, such as a user's, belongs
@@ -1778,6 +1826,87 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/groups/{group}/grants:
+    put:
+      operationId: putGroupGrant
+      tags: [org]
+      summary: Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+      description: >-
+        Every member of the team, people and bots, holds the role on
+        the resource while they are in the team (garam-server
+        ADR-0363). A team holds one role on a resource, so a second
+        put on the same resource replaces the role. The resource is
+        the organization or a project of it; anything else is 400.
+        `owner` is not given to a team and is 400. Who is in the team
+        is changed on the team (`addGroupMember`, `removeGroupMember`,
+        authorized on the team), and each member added holds the
+        team's grants with it; for that reason adding a member to a
+        team that holds a grant also requires `iam:policy.attach`.
+        A team that is not one of the organization's, including a
+        team of another organization, is 404, as is an organization
+        the caller may not read. The answer waits until the policy
+        service holds the grant, as a membership change does; at the
+        bound it is 503 `change_not_applied` with the grant stored,
+        and repeating the same put is safe: it stores the same row
+        and changes nothing more.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/group'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupGrantPut'
+      responses:
+        '200':
+          description: The team with its grants as they now stand.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/groups/{group}/grants/{resource}:
+    delete:
+      operationId: deleteGroupGrant
+      tags: [org]
+      summary: Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.
+      description: >-
+        Every member of the team loses the role the grant gave them;
+        what they hold from elsewhere stays. A resource the team
+        holds no grant on is 404, and so is a team that is not one of
+        the organization's, including a team of another organization,
+        and an organization the caller may not read. The answer waits
+        until the policy service no longer holds the grant; at the
+        bound it is 503 `change_not_applied` with the grant removed,
+        and repeating the delete is safe: it answers 404, the grant
+        being gone.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/group'
+        - $ref: '#/components/parameters/grantResource'
+      responses:
+        '204':
+          description: Grant removed.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/projects:
     post:
@@ -11311,6 +11440,14 @@ components:
       x-go-name: MemberGrn
       schema:
         type: string
+    grantResource:
+      name: resource
+      in: path
+      required: true
+      description: GRN of the organization or project a team's grant is on.
+      x-go-name: GrantResourceGrn
+      schema:
+        type: string
     iamPolicy:
       name: iamPolicy
       in: path
@@ -12151,7 +12288,7 @@ components:
         owners and admins (ADR-0363 decision 9).
     Group:
       type: object
-      required: [grn, name, orgGrn, roles]
+      required: [grn, name, orgGrn, roles, grants]
       properties:
         grn:
           type: string
@@ -12162,6 +12299,101 @@ components:
           type: string
         roles:
           $ref: '#/components/schemas/ScopedRoles'
+        grants:
+          type: array
+          description: >-
+            The roles the team gives its members on the organization
+            and its projects, ordered by resource GRN.
+          items:
+            $ref: '#/components/schemas/GroupGrant'
+    GrantRole:
+      type: string
+      description: A role a team can be given; `owner` is a person's alone.
+      enum: [admin, member]
+    GroupGrant:
+      type: object
+      required: [resourceGrn, resourceName, role, grantedBy, grantedAt]
+      properties:
+        resourceGrn:
+          type: string
+          description: The organization or a project of it.
+          example: grn:root/iam/org/acme
+        resourceName:
+          type: string
+        role:
+          $ref: '#/components/schemas/GrantRole'
+        grantedBy:
+          type: string
+          description: GRN of the person who gave the grant.
+        grantedAt:
+          type: string
+          format: date-time
+    GroupGrantPut:
+      type: object
+      required: [resourceGrn, role]
+      properties:
+        resourceGrn:
+          type: string
+        role:
+          $ref: '#/components/schemas/GrantRole'
+    MemberAccess:
+      type: object
+      required: [memberGrn, entries]
+      properties:
+        memberGrn:
+          type: string
+        entries:
+          type: array
+          description: >-
+            One entry per role and source, ordered by resource GRN and
+            then by source GRN. The same role from two sources is two
+            entries; the highest role on a resource is the one that
+            counts.
+          items:
+            $ref: '#/components/schemas/AccessEntry'
+    AccessEntry:
+      type: object
+      required: [resourceGrn, resourceName, role, source, standing]
+      properties:
+        resourceGrn:
+          type: string
+          description: The organization, a project or a team.
+        resourceName:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        source:
+          $ref: '#/components/schemas/AccessSource'
+        standing:
+          type: string
+          description: >-
+            `held` where the member holds the role. A registered bot's
+            entry from a team is `ownerNotInTeam`, and from a project
+            `ownerNotInProject`, and not held, while its owner is not
+            in that team or project (garam-server ADR-0363).
+            `suspended` is every entry of a suspended member, and of a
+            registered bot whose owner is suspended, none of which is
+            held until the member is resumed.
+          enum: [held, ownerNotInTeam, ownerNotInProject, suspended]
+          x-enum-varnames: [AccessHeld, AccessOwnerNotInTeam, AccessOwnerNotInProject, AccessSuspended]
+    AccessSource:
+      type: object
+      required: [kind, grn, name]
+      properties:
+        kind:
+          type: string
+          description: >-
+            `membership` is the member's own role in the organization;
+            `group` a team the member is in, by a grant or by the
+            team's own roles; `project` a project the member is in, by
+            the project's own roles.
+          enum: [membership, group, project]
+          x-enum-varnames: [AccessFromMembership, AccessFromGroup, AccessFromProject]
+        grn:
+          type: string
+          description: The organization, team or project the role comes through.
+        name:
+          type: string
     GroupCreate:
       type: object
       required: [name]

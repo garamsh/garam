@@ -194,6 +194,16 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "getMemberAccess", Method: "GET", Path: "/v1/orgs/{org}/members/{member}/access",
+		Words: []string{"members", "access"}, Verb: "get", Short: "Say what roles a person or a bot holds and where each comes from. Requires `iam:org.member-list` on the organization.",
+		Args: []string{"member"}, FromOrg: true,
+		Columns: []string{"resourceGrn", "resourceName", "role", "source.kind", "source.grn", "source.name", "standing"},
+		Rows:    "entries",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetMemberAccessRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "leaveOrg", Method: "POST", Path: "/v1/orgs/{org}/leave",
 		Words: []string{"leave"}, Verb: "leave", Short: "Leave the organization. Requires membership.",
 		Args: []string(nil), FromOrg: true,
@@ -284,7 +294,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "addGroupMember", Method: "POST", Path: "/v1/orgs/{org}/groups/{group}/members",
-		Words: []string{"groups", "members"}, Verb: "add", Short: "Add a member to a group. Requires the `admin` role.",
+		Words: []string{"groups", "members"}, Verb: "add", Short: "Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.",
 		Args: []string{"group"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "memberGrn", In: "body", Kind: "string", Required: true, Help: ""},
@@ -300,6 +310,28 @@ var apiOperations = []apiOperation{
 		Args: []string{"group", "member"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRemoveGroupMemberRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "putGroupGrant", Method: "PUT", Path: "/v1/orgs/{org}/groups/{group}/grants",
+		Words: []string{"groups", "grants"}, Verb: "put", Short: "Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.",
+		Args: []string{"group"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "resourceGrn", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "role", In: "body", Kind: "string", Required: true, Help: "A role a team can be given; `owner` is a person's alone."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "orgGrn"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPutGroupGrantRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "deleteGroupGrant", Method: "DELETE", Path: "/v1/orgs/{org}/groups/{group}/grants/{resource}",
+		Words: []string{"groups", "grants"}, Verb: "delete", Short: "Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.",
+		Args: []string{"group", "resource"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteGroupGrantRequest(server, path[0], path[1], path[2])
 		},
 	},
 	{

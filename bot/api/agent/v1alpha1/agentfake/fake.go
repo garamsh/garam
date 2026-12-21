@@ -351,7 +351,7 @@ func (a *Adapter) work(s *session, task, text string) {
 		a.subagent(s, task)
 	}
 	if err != nil {
-		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeFailed})
+		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeFailed, Reason: err.Error()})
 		return
 	}
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventMessage, Text: text})

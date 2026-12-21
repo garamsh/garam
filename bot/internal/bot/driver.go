@@ -487,6 +487,9 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		}
 		if event.Type == agent.EventTaskDone {
 			d.ended[event.Task] = event.Outcome
+			if event.Outcome == agent.OutcomeFailed {
+				d.cfg.Logger.Warn("task failed", "task", event.Task, "reason", failureReason(event.Reason))
+			}
 		}
 	}
 	if outcome, ok := d.ended[d.run]; ok && d.given {

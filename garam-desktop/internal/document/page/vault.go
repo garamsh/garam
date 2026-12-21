@@ -32,7 +32,10 @@ type Vault struct {
 	// kept is nil where the files are on the disk; otherwise it is why
 	// the session holds them in memory alone.
 	kept error
-	mu   sync.Mutex
+	// Fault, where set, is asked before each write and removal of a file
+	// and refuses it with its error: a test's way to stop a run partway.
+	Fault func(op, name string) error
+	mu    sync.Mutex
 }
 
 // Open opens the sealed files in root under the space key the keychain
@@ -111,7 +114,21 @@ func (v *Vault) put(name, id, column string, number int, plain []byte) error {
 	if err != nil {
 		return err
 	}
+	if v.Fault != nil {
+		if err := v.Fault("write", name); err != nil {
+			return err
+		}
+	}
 	return v.files.write(name, sealed)
+}
+
+func (v *Vault) removeFile(name string) error {
+	if v.Fault != nil {
+		if err := v.Fault("remove", name); err != nil {
+			return err
+		}
+	}
+	return v.files.remove(name)
 }
 
 // get opens a file: fs.ErrNotExist where there is none.
@@ -145,14 +162,16 @@ func (v *Vault) Get(id string) (Page, error) {
 	return p, nil
 }
 
-// All opens every page. A file that does not open stops it with
-// ErrSealed.
+// All opens every page. A file that does not open is skipped and
+// logged, and all of them come back as the one error beside the pages
+// that did open, so one corrupt file does not stop the Cowork.
 func (v *Vault) All() ([]Page, error) {
 	names, err := v.files.names()
 	if err != nil {
 		return nil, err
 	}
 	var out []Page
+	var bad []error
 	for _, n := range names {
 		id, ok := strings.CutSuffix(n, ext)
 		if !ok || strings.Contains(id, ".") {
@@ -160,11 +179,13 @@ func (v *Vault) All() ([]Page, error) {
 		}
 		p, err := v.Get(id)
 		if err != nil {
-			return nil, err
+			slog.Warn("a Cowork file does not open and is skipped", "file", n, "error", err)
+			bad = append(bad, errorx.Wrap(err, "open the Cowork file "+n))
+			continue
 		}
 		out = append(out, p)
 	}
-	return out, nil
+	return out, errors.Join(bad...)
 }
 
 // PutVersion seals a version of a page.
@@ -225,20 +246,40 @@ func (v *Vault) PutLog(id string, data []byte) error {
 func (v *Vault) Log(id string) ([]byte, error) { return v.get(logName(id), id, "log", 0) }
 
 // Remove deletes every file of the page id: its page, versions, file
-// and log.
+// and log, and no file of another ID.
 func (v *Vault) Remove(id string) error {
 	names, err := v.files.names()
 	if err != nil {
 		return err
 	}
 	for _, n := range names {
-		if n == pageName(id) || strings.HasPrefix(n, id+".") {
-			if err := v.files.remove(n); err != nil {
-				return err
-			}
+		if !ownedBy(id, n) {
+			continue
+		}
+		if err := v.removeFile(n); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// ownedBy says whether the file name is one of the page id's: the page,
+// a version "<id>.v<n>.cw", its file or its log.
+func ownedBy(id, name string) bool {
+	switch name {
+	case pageName(id), fileName(id), logName(id):
+		return true
+	}
+	rest, ok := strings.CutPrefix(name, id+".v")
+	if !ok {
+		return false
+	}
+	num, ok := strings.CutSuffix(rest, ext)
+	if !ok {
+		return false
+	}
+	_, err := strconv.Atoi(num)
+	return err == nil
 }
 
 // Exists says whether the page id has a file.

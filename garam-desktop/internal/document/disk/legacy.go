@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/google/uuid"
@@ -121,7 +122,8 @@ type legacyNode struct {
 }
 
 // readLegacy reads every node file under root outside .history, a folder
-// before what it holds.
+// before what it holds. It goes into every folder, a drawer's or not, so
+// a node whose drawer's file is already gone is found where it was left.
 func readLegacy(root, dir string) ([]legacyNode, error) {
 	entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(dir)))
 	if err != nil {
@@ -129,8 +131,25 @@ func readLegacy(root, dir string) ([]legacyNode, error) {
 	}
 	var out []legacyNode
 	for _, e := range entries {
+		if dir == "" && e.Name() == legacyHistory {
+			continue
+		}
+		if e.IsDir() {
+			// A drawer's own file is read first, so the folder below it
+			// follows what it holds. A folder whose file is gone follows
+			// the files beside it.
+			if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(document.Join(dir, e.Name()))+legacyExt)); err == nil {
+				continue
+			}
+			below, err := readLegacy(root, document.Join(dir, e.Name()))
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, below...)
+			continue
+		}
 		name, ok := strings.CutSuffix(e.Name(), legacyExt)
-		if !ok || !e.Type().IsRegular() || dir == "" && e.Name() == legacyHistory {
+		if !ok || !e.Type().IsRegular() {
 			continue
 		}
 		p := document.Join(dir, name)
@@ -143,19 +162,20 @@ func readLegacy(root, dir string) ([]legacyNode, error) {
 			continue
 		}
 		out = append(out, legacyNode{path: p, head: h, extra: extra, body: body})
-		if h.Type == document.NodeDrawer {
-			below, err := readLegacy(root, p)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, below...)
+		if st, err := os.Stat(filepath.Join(root, filepath.FromSlash(p))); err != nil || !st.IsDir() {
+			continue
 		}
+		below, err := readLegacy(root, p)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, below...)
 	}
 	return out, nil
 }
 
-// hasLegacy says whether root holds a tree of an earlier release: any
-// markdown file or a history folder.
+// hasLegacy says whether root holds a tree of an earlier release: a
+// markdown file at any depth, a history folder or the shares file.
 func hasLegacy(root string) bool {
 	if _, err := os.Lstat(filepath.Join(root, legacyHistory)); err == nil {
 		return true
@@ -163,13 +183,15 @@ func hasLegacy(root string) bool {
 	if _, err := os.Lstat(filepath.Join(filepath.Dir(root), legacyShares)); err == nil {
 		return true
 	}
-	entries, _ := os.ReadDir(root)
-	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), legacyExt) {
-			return true
+	found := false
+	_ = filepath.WalkDir(root, func(p string, e fs.DirEntry, err error) error {
+		if err == nil && !e.IsDir() && strings.HasSuffix(e.Name(), legacyExt) {
+			found = true
+			return fs.SkipAll
 		}
-	}
-	return false
+		return nil
+	})
+	return found
 }
 
 // reshape moves an earlier release's tree into sealed pages and removes
@@ -188,9 +210,16 @@ func (s *Store) reshape(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// A page's file goes last, after its file, log and versions, so a page
+	// that exists is whole and a start cut short skips it by its ID rather
+	// than sealing it again over what the person may have changed since.
 	for _, p := range pages {
-		if err := s.vault.Put(p.Page); err != nil {
+		have, err := s.vault.Exists(p.ID)
+		if err != nil {
 			return err
+		}
+		if have {
+			continue
 		}
 		if p.file != nil {
 			if err := s.vault.PutFile(p.ID, p.file); err != nil {
@@ -207,17 +236,23 @@ func (s *Store) reshape(ctx context.Context) error {
 				return err
 			}
 		}
+		if err := s.vault.Put(p.Page); err != nil {
+			return err
+		}
 	}
-	if err := s.reshapeShares(); err != nil {
-		return err
-	}
-	// Every page reads back before the plaintext goes.
+	// Every page reads back before the plaintext goes. Each write has
+	// reached the disk, its folder entry included, by then.
 	for _, p := range pages {
 		if _, err := s.vault.Get(p.ID); err != nil {
 			return err
 		}
 	}
-	s.removeLegacy(ctx, nodes)
+	if err := s.reshapeShares(); err != nil {
+		return err
+	}
+	if err := s.removeLegacy(nodes); err != nil {
+		return err
+	}
 	slog.InfoContext(ctx, "the personal Cowork was sealed", "pages", len(pages))
 	return nil
 }
@@ -232,35 +267,78 @@ func (s *Store) reshapeShares() error {
 	if err != nil {
 		return errorx.Wrap(err, "read the shared pages of the earlier Cowork")
 	}
-	if err := s.vault.PutBlob(sharesBlob, data); err != nil {
+	if _, err := s.vault.Blob(sharesBlob); errors.Is(err, fs.ErrNotExist) {
+		if err := s.vault.PutBlob(sharesBlob, data); err != nil {
+			return err
+		}
+		if _, err := s.vault.Blob(sharesBlob); err != nil {
+			return err
+		}
+	} else if err != nil {
 		return err
 	}
-	if _, err := s.vault.Blob(sharesBlob); err != nil {
-		return err
-	}
-	return errorx.Wrap(os.Remove(path), "remove the shared pages of the earlier Cowork")
+	return errorx.Wrap(s.unlinkOnce(path), "remove the shared pages of the earlier Cowork")
 }
 
-// removeLegacy removes what reshape sealed: each node file, a file node's
-// file and a room's log, the history, and the drawer folders that are
-// empty then. A file that is no node file stays where it is.
-func (s *Store) removeLegacy(ctx context.Context, nodes []legacyNode) {
+// removeLegacy removes what reshape sealed, deepest first so a drawer's
+// file goes after what is below it: each node's file, a file node's file
+// or a room's log, the drawer's folder where it is empty then, and last
+// the history. A file that is no node file stays where it is, and the
+// folder that holds it. An error stops it: what is left is read again at
+// the next start.
+func (s *Store) removeLegacy(nodes []legacyNode) error {
+	slices.SortStableFunc(nodes, func(a, b legacyNode) int { return strings.Count(b.path, "/") - strings.Count(a.path, "/") })
 	for _, n := range nodes {
 		at := filepath.Join(s.root, filepath.FromSlash(n.path))
-		_ = os.Remove(at + legacyExt)
 		if n.head.Type == document.NodeFile || n.head.Type == document.NodeChatRoom {
-			_ = os.Remove(at)
+			if err := s.unlinkOnce(at); err != nil {
+				return errorx.Wrap(err, "remove a file of the earlier Cowork")
+			}
 		}
-	}
-	if err := os.RemoveAll(filepath.Join(s.root, legacyHistory)); err != nil {
-		slog.WarnContext(ctx, "the history of the earlier Cowork was not removed", "error", err)
-	}
-	slices.SortFunc(nodes, func(a, b legacyNode) int { return strings.Count(b.path, "/") - strings.Count(a.path, "/") })
-	for _, n := range nodes {
+		if err := s.unlinkOnce(at + legacyExt); err != nil {
+			return errorx.Wrap(err, "remove a node of the earlier Cowork")
+		}
 		if n.head.Type == document.NodeDrawer {
-			_ = os.Remove(filepath.Join(s.root, filepath.FromSlash(n.path)))
+			// Only an empty folder goes: what else is in it is not ours.
+			if err := s.unlinkOnce(at); err != nil && !errors.Is(err, syscall.ENOTEMPTY) && !errors.Is(err, syscall.EEXIST) {
+				return errorx.Wrap(err, "remove a drawer of the earlier Cowork")
+			}
 		}
 	}
+	return errorx.Wrap(s.removeTree(filepath.Join(s.root, legacyHistory)), "remove the history of the earlier Cowork")
+}
+
+// unlinkOnce removes one file, and is not an error where it is gone.
+func (s *Store) unlinkOnce(path string) error {
+	if err := s.unlink(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// removeTree removes the history folder, version by version, so each
+// removal goes through unlink.
+func (s *Store) removeTree(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		at := filepath.Join(dir, e.Name())
+		if e.IsDir() {
+			if err := s.removeTree(at); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := s.unlinkOnce(at); err != nil {
+			return err
+		}
+	}
+	return s.unlinkOnce(dir)
 }
 
 // sealedPage is a page made from a legacy node with what is kept beside

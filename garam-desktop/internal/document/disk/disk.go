@@ -17,7 +17,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -41,6 +43,11 @@ type Store struct {
 	root  string
 	now   func() time.Time
 	vault *page.Vault
+	// unlink removes a file of the earlier release's tree; os.Remove
+	// outside a test.
+	unlink  func(string) error
+	notice  string
+	damaged error
 
 	mu    sync.Mutex
 	pages map[string]page.Page
@@ -63,19 +70,37 @@ func Root(hubPath string) string {
 // answers no key, the Cowork is held in memory for the session and no
 // file is read or written (see page.Open).
 func Open(ctx context.Context, root string, ring secret.Keyring, now func() time.Time) (*Store, error) {
+	return open(ctx, root, ring, now, nil)
+}
+
+// open is Open with a step run on the store before the earlier release's
+// tree is reshaped: a test's way in to stop that partway.
+func open(ctx context.Context, root string, ring secret.Keyring, now func() time.Time, before func(*Store)) (*Store, error) {
 	vault, err := page.Open(ctx, root, ring)
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{root: root, now: now, vault: vault, pages: map[string]page.Page{}}
+	s := &Store{root: root, now: now, vault: vault, unlink: os.Remove, pages: map[string]page.Page{}}
+	if before != nil {
+		before(s)
+	}
 	if vault.Kept() == nil {
 		if err := s.reshape(ctx); err != nil {
 			return nil, err
 		}
 	}
 	all, err := vault.All()
-	if err != nil {
+	if err != nil && len(all) == 0 {
+		// Nothing opens: the key is not this Cowork's, not one file's fault.
 		return nil, err
+	}
+	s.damaged = err
+	if err != nil {
+		slog.WarnContext(ctx, "some files of the personal Cowork do not open and are left out", "error", err)
+	}
+	if vault.Kept() != nil && hasLegacy(root) {
+		s.notice = noKeychainNotice
+		slog.WarnContext(ctx, noKeychainNotice, "folder", root)
 	}
 	for _, p := range all {
 		s.pages[p.ID] = p
@@ -105,6 +130,19 @@ func (s *Store) Location() string { return s.root }
 // Kept is nil where the Cowork is on the disk and otherwise the reason
 // it is held in memory for this session.
 func (s *Store) Kept() error { return s.vault.Kept() }
+
+// noKeychainNotice is what the person is told where an earlier release's
+// notes are on the disk and no keychain answers. The files are left as
+// they are.
+const noKeychainNotice = "there is no keychain, so old notes cannot be opened"
+
+// Notice is a line to show the person, or empty: set where an earlier
+// release's notes wait on the disk and the Cowork is held in memory.
+func (s *Store) Notice() string { return s.notice }
+
+// Damaged is nil, or one error naming each file of the Cowork that did
+// not open and was left out of this session.
+func (s *Store) Damaged() error { return s.damaged }
 
 // reservedID is the ID of the reserved page of that mark, "" where
 // there is none.

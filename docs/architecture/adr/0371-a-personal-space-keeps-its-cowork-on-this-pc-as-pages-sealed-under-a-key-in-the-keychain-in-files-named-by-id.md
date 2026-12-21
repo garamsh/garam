@@ -53,16 +53,23 @@ API and cannot all move in one change.
    seals it as pages, reads every one back, and only then removes the
    plaintext. A value with no slot goes verbatim to the page's `Extra`,
    so none is dropped. A repeated ID gets an ID derived from its path. A
-   file that is not a node file is left alone. A start cut short is
-   taken up at the next, since the plaintext goes last.
+   file that is not a node file is left alone. Each file is written
+   to a temporary file, synced, renamed and its folder synced, so a page
+   that exists is whole; its file, log and versions are written before
+   it. The plaintext goes last, deepest first, and a failed removal stops
+   the start with an error. A start cut short is taken up at the next,
+   which skips every page already sealed by its ID and finds a node
+   whose drawer's file is already gone.
 4. **Without a keychain nothing is written.** If no keychain answers,
    or its key cannot be read, or its key is missing while sealed files
    exist, the Cowork is held in memory for the session: no file is
    read, written, sealed or removed, and the old tree is untouched. A
    missing key over existing files is `page.ErrKeyLost`, and no new key
    is made over them, since one would make the files unreadable for
-   good. `Store.Kept` states why; the app shows the Cowork as not
-   saved. Nothing falls back to a key in a file.
+   good. `Store.Kept` states why. Where old notes wait on the disk, `Store.Notice`
+   is the line "there is no keychain, so old notes cannot be opened".
+   A file that does not open is skipped and logged, and `Store.Damaged`
+   names them; where none opens, the start fails. Nothing falls back to a key in a file.
 5. **Bots reach the Cowork through `bottool`.** The plaintext tree a
    bot could read is gone; a bot on this PC is served by the same
    operations as the person.

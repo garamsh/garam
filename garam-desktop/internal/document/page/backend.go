@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -55,17 +56,41 @@ func (d dirBackend) write(name string, data []byte) (err error) {
 	if err := tmp.Chmod(fileMode); err != nil {
 		return errors.Join(errorx.Wrap(err, "write a Cowork file"), tmp.Close())
 	}
+	// The bytes reach the disk before the name does, and the name before
+	// write returns: a caller may delete what it replaced after it.
+	if err := tmp.Sync(); err != nil {
+		return errors.Join(errorx.Wrap(err, "write a Cowork file"), tmp.Close())
+	}
 	if err := tmp.Close(); err != nil {
 		return errorx.Wrap(err, "write a Cowork file")
 	}
-	return errorx.Wrap(os.Rename(tmp.Name(), filepath.Join(d.root, name)), "write a Cowork file")
+	if err := os.Rename(tmp.Name(), filepath.Join(d.root, name)); err != nil {
+		return errorx.Wrap(err, "write a Cowork file")
+	}
+	return d.syncDir()
 }
 
 func (d dirBackend) remove(name string) error {
-	if err := os.Remove(filepath.Join(d.root, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := os.Remove(filepath.Join(d.root, name)); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 		return errorx.Wrap(err, "remove a Cowork file")
 	}
-	return nil
+	return d.syncDir()
+}
+
+// syncDir makes the folder's entries durable. Windows keeps no folder
+// handle to sync, and its rename is already durable.
+func (d dirBackend) syncDir() error {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	dir, err := os.Open(d.root)
+	if err != nil {
+		return errorx.Wrap(err, "sync the Cowork folder")
+	}
+	return errors.Join(errorx.Wrap(dir.Sync(), "sync the Cowork folder"), dir.Close())
 }
 
 func (d dirBackend) names() ([]string, error) {

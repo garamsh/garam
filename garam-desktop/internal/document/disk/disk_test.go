@@ -439,8 +439,13 @@ func TestSealing_AFileMovedToAnotherPagesNameDoesNotOpen(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(root, b.ID+".cw"), data, 0o600))
 
-	_, err = disk.Open(t.Context(), root, ringOf(t, root), time.Now)
-	assert.ErrorIs(t, err, page.ErrSealed, "a value moved to another page's file does not open")
+	again, err := disk.Open(t.Context(), root, ringOf(t, root), time.Now)
+	require.NoError(t, err, "one file that does not open does not stop the Cowork")
+	assert.ErrorIs(t, again.Damaged(), page.ErrSealed, "a value moved to another page's file does not open")
+	_, err = again.Node(t.Context(), a.ID)
+	assert.NoError(t, err, "the page whose file is whole still opens")
+	_, err = again.Node(t.Context(), b.ID)
+	assert.Error(t, err, "the page whose file was swapped is left out")
 }
 
 func TestSealing_AnotherKeyOpensNothing(t *testing.T) {

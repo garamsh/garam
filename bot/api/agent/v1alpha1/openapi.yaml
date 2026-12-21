@@ -187,7 +187,7 @@ components:
         services:
           type: array
           items: { $ref: "#/components/schemas/Service" }
-          description: The services the harness reaches with its own client and a token file (SVC-1). Added in release 0.5.0.
+          description: The services the harness reaches with its own client, through the egress gateway's connection of the service's name (SVC-1). Added in release 0.5.0.
         home: { $ref: "#/components/schemas/Home" }
     Home:
       type: object
@@ -230,12 +230,11 @@ components:
         trustFile: { type: string, description: "The workspace file holding the PEM roots the server's certificate is verified against (TOOL-2). Added in release 0.3.0." }
     Service:
       type: object
-      required: [name, url, tokenFile]
-      description: A service the harness reaches directly with its own client, not as an MCP server (SVC-1). Added in release 0.5.0.
+      required: [name, url]
+      description: A service the harness reaches directly with its own client, not as an MCP server (SVC-1). Added in release 0.5.0; release 0.12.0 removed its tokenFile.
       properties:
         name: { type: string, enum: [codehub], description: "The service, which says how the adapter presents it (SVC-1)." }
         url: { type: string, description: "The service's https base URL." }
-        tokenFile: { type: string, description: "The workspace file holding the short-lived bearer token the service takes (CRED-1)." }
     SessionState:
       type: string
       enum: [idle, working, unknown]

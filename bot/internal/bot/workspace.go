@@ -42,9 +42,6 @@ const ModelKeyPath = access.TokenDir + "model/key"
 // ToolTokenPath is the workspace's token file of the tool named tool (interface 2's TOOL-1).
 func ToolTokenPath(tool string) string { return access.TokenDir + "tools/" + tool + "/token" }
 
-// ServiceTokenPath is the workspace's token file of the service named service (interface 2's SVC-1).
-func ServiceTokenPath(service string) string { return agent.ServiceTokenDir + service + "/token" }
-
 // ToolTrustPath is the workspace's file of the roots the tool proxy's certificate is verified against
 // for the tool named tool, where the place gives that tool's trust (interface 7's TRUST-2).
 func ToolTrustPath(tool string) string { return access.TokenDir + "tools/" + tool + "/trust.pem" }
@@ -76,9 +73,6 @@ type WorkspaceConfig struct {
 	Key *ecdsa.PrivateKey
 	// Services are the services the Bot's declaration names in permissions.services.
 	Services []v1alpha1.ServicePermission
-	// Identity exchanges the bot's controller token for each service's token. Nil, the Bot runs under
-	// no controller binding, and every service is held unavailable.
-	Identity ServiceExchanger
 	Now      func() time.Time
 	// Sleep waits d, or until ctx ends, and answers ctx's error then. Time's own where nil.
 	Sleep func(ctx context.Context, d time.Duration) error
@@ -116,11 +110,6 @@ type Workspace struct {
 	// ready is set once the session's tokens are written after the latest acquire.
 	ready  bool
 	status WorkspaceStatus
-	// held names, for each service no session presents, the reason (interface 1's SVC-2).
-	held map[string]string
-
-	// serviceRetry is the wait before a failed exchange is made again. Run's goroutine alone holds it.
-	serviceRetry backoff
 }
 
 // WorkspaceStatus is what the status file says of the workspace: its phase and reason as the connector
@@ -135,7 +124,6 @@ type WorkspaceStatus struct {
 	MachineLimited    bool            `json:"machineLimited,omitempty"`
 	TokensWrittenAt   time.Time       `json:"tokensWrittenAt,omitzero"`
 	Refusal           string          `json:"refusal,omitempty"`
-	Services          []ServiceStatus `json:"services,omitempty"`
 }
 
 // NewWorkspace returns a Workspace reaching the connector under cfg.
@@ -154,9 +142,7 @@ func NewWorkspace(cfg WorkspaceConfig) (*Workspace, error) {
 		trust: placeTrust{file: cfg.TrustFile}, reacquire: make(chan struct{}, 1),
 		rewrite: make(chan struct{}, 1),
 		status:  WorkspaceStatus{Attachment: cfg.Attachment},
-		held:    map[string]string{},
 	}
-	w.holdServices()
 	return w, nil
 }
 
@@ -176,7 +162,6 @@ func (w *Workspace) Status() WorkspaceStatus {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	status := w.status
-	status.Services = slices.Clone(status.Services)
 	return status
 }
 
@@ -451,28 +436,10 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 	if tokens == nil {
 		stand = renewEvery
 	}
-	serviceFiles, serviceStand, serviceErr := w.exchangeServices(ctx)
-	if err := w.write(ctx, adapter, append(files, serviceFiles...)); err != nil {
+	if err := w.write(ctx, adapter, files); err != nil {
 		return 0, err
 	}
-	if serviceStand > 0 {
-		stand = min(stand, serviceStand)
-	}
-	if serviceErr == nil {
-		w.serviceRetry.reset()
-		return stand, nil
-	}
-	report(serviceErr)
-	// Nothing a retry changes: the endpoint is asked again with the next write.
-	if errors.Is(serviceErr, ErrEndpointRefused) {
-		return stand, nil
-	}
-	retry := w.serviceRetry.next(serviceErr)
-	var asked waitError
-	if errors.As(serviceErr, &asked) {
-		retry = min(max(retry, asked.after), lastWait)
-	}
-	return min(stand, retry), nil
+	return stand, nil
 }
 
 // sessionTokens makes the session tokens call for tools, and keeps whether the place's gateway is

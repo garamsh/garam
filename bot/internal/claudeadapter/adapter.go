@@ -63,6 +63,8 @@ type session struct {
 	cfg  Config
 	spec v1alpha1.SessionSpec
 	dir  string
+	// services is the environment that names each presented service to its client (SVC-1).
+	services []string
 
 	model  *harnessproxy.Proxy
 	tools  map[string]*harnessproxy.Proxy
@@ -127,6 +129,9 @@ func (s *session) start() (err error) {
 		if err := os.Mkdir(filepath.Join(s.dir, d), 0o700); err != nil {
 			return err
 		}
+	}
+	if s.services, err = harnessproxy.ServiceEnv(s.dir, s.spec.Services); err != nil {
+		return err
 	}
 	if !s.spec.Model.UserLogin {
 		if s.model, err = harnessproxy.Start(s.spec.Model.BaseURL, s.spec.Model.KeyFile, "", false, s.cfg.Log); err != nil {
@@ -339,15 +344,9 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 		)
 	}
 
-	// ch reads its token file on each call and talks to codehub itself (SVC-1). It is given no
-	// exchange setting of its own.
-	for _, service := range s.spec.Services {
-		if service.Name == v1alpha1.ServiceCodehub {
-			env = append(env, "CH_SERVER="+service.URL, "CH_TOKEN_FILE="+service.TokenFile)
-		}
-	}
-
-	return append(append(env, harnessproxy.EgressEnv()...), s.cfg.Env...)
+	// ch talks to codehub itself, with the connection's placeholder the egress gateway replaces
+	// (SVC-1). It is given no exchange setting of its own.
+	return append(append(append(env, s.services...), harnessproxy.EgressEnv()...), s.cfg.Env...)
 }
 
 // hasUserHome reports whether the adapter runs with a home directory a user's login can be in.

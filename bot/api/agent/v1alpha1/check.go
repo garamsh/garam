@@ -165,7 +165,7 @@ func CheckPresented(spec SessionSpec, presented []string) error {
 }
 
 // checkServices holds each service to a name of the release, named once, an https URL and an
-// absolute token file (SES-1).
+// (SES-1).
 func checkServices(services []Service) error {
 	names := map[string]bool{}
 	for _, s := range services {
@@ -175,9 +175,6 @@ func checkServices(services []Service) error {
 		names[s.Name] = true
 		if u, err := url.Parse(s.URL); err != nil || u.Scheme != "https" || u.Host == "" {
 			return fmt.Errorf("service %s URL %q is not an absolute https URL", s.Name, s.URL)
-		}
-		if !absolute(s.TokenFile) {
-			return fmt.Errorf("service %s tokenFile %q is not an absolute, clean path", s.Name, s.TokenFile)
 		}
 	}
 

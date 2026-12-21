@@ -136,10 +136,7 @@ func servicesPresented(t *testing.T, s *Subject) {
 	r.want(t, "GET info", http.StatusOK, "")
 	r.decode(t, "GET info", &i)
 	spec := s.spec("services")
-	spec.Services = []v1alpha1.Service{{
-		Name: v1alpha1.ServiceCodehub, URL: "https://codehub.conformance.invalid",
-		TokenFile: v1alpha1.ServiceTokenDir + v1alpha1.ServiceCodehub + "/token",
-	}}
+	spec.Services = []v1alpha1.Service{{Name: v1alpha1.ServiceCodehub, URL: "https://codehub.conformance.invalid"}}
 	if slices.Contains(i.Services, v1alpha1.ServiceCodehub) {
 		s.call(t, http.MethodPut, "sessions/services", spec).want(t, "PUT codehub, which info presents", http.StatusCreated, "")
 		return

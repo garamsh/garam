@@ -239,12 +239,12 @@ func (s *session) prepare() (err error) {
 	}
 	s.pre = env
 	env = nil
-	// ch reads its token file on each call and talks to codehub itself (SVC-1).
-	for _, service := range s.spec.Services {
-		if service.Name == v1alpha1.ServiceCodehub {
-			env = append(env, "CH_SERVER="+service.URL, "CH_TOKEN_FILE="+service.TokenFile)
-		}
+	// ch talks to codehub itself, with the connection's placeholder the egress gateway replaces (SVC-1).
+	services, err := harnessproxy.ServiceEnv(s.dir, s.spec.Services)
+	if err != nil {
+		return err
 	}
+	env = append(env, services...)
 	s.post = append(append(env, harnessproxy.EgressEnv()...), s.cfg.Env...)
 
 	return nil

@@ -3,7 +3,7 @@ package v1alpha1
 import "encoding/json"
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.11.0"
+const SpecRelease = "0.12.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -45,8 +45,8 @@ type SessionSpec struct {
 	Tools []Tool `json:"tools,omitempty"`
 	// WorkingDir is where the harness works, the workspace's data volume when empty.
 	WorkingDir string `json:"workingDir,omitempty"`
-	// Services are the services the harness reaches with its own client and a token file (SVC-1).
-	// Added in release 0.5.0.
+	// Services are the services the harness reaches with its own client through the egress gateway's
+	// connection of the service's name (SVC-1). Added in release 0.5.0.
 	Services []Service `json:"services,omitempty"`
 	// Home carries the Bot's definition and has the adapter work in the Bot's home: a worktree and a
 	// new conversation for each task, from the Bot's SOUL and memory (HOME-1). With it, Instructions
@@ -122,18 +122,18 @@ const ServiceCodehub = "codehub"
 // ServiceNames are the names of the services this release presents (SVC-1).
 var ServiceNames = []string{ServiceCodehub}
 
-// ServiceTokenDir is the directory of the service token files, each named by its service.
-const ServiceTokenDir = "/run/garam-bot/services/"
+// ServicePlaceholder is what a service's client sends where it takes a token: the name of the egress
+// gateway's connection of the service, which the gateway replaces with the connection's own token
+// (SVC-1). It is no secret and names no token.
+func ServicePlaceholder(name string) string { return "{{connection:" + name + "}}" }
 
 // Service is one service the harness reaches directly, with its own client, not as an MCP server.
-// Added in release 0.5.0.
+// Added in release 0.5.0. Release 0.12.0 removed its token file: the egress gateway holds the token.
 type Service struct {
 	// Name is one of ServiceNames, which says how the adapter presents the service (SVC-1).
 	Name string `json:"name"`
 	// URL is the service's https base URL.
 	URL string `json:"url"`
-	// TokenFile is the workspace file holding the short-lived bearer token the service takes (CRED-1).
-	TokenFile string `json:"tokenFile"`
 }
 
 // SessionState is where a session is.

@@ -529,14 +529,17 @@ func TestAdapter_RefusesTheGatewayForAProfileThatCannotPointItsAgentAtOne(t *tes
 func TestAdapter_PresentsCodehubToTheAgentAsChReadsIt(t *testing.T) {
 	r := newRig(t, fakeProfile())
 	spec := r.spec
-	spec.Services = []v1alpha1.Service{{Name: "codehub", URL: "https://codehub.example", TokenFile: "/run/garam-bot/services/codehub/token"}}
+	spec.Services = []v1alpha1.Service{{Name: "codehub", URL: "https://codehub.example"}}
 	r.start("s", spec)
 	seen := r.seen("s", "env")
 
 	server, _ := envOf(seen.Env, "CH_SERVER")
 	tokenFile, _ := envOf(seen.Env, "CH_TOKEN_FILE")
 	assert.Equal(t, "https://codehub.example", server)
-	assert.Equal(t, "/run/garam-bot/services/codehub/token", tokenFile)
+	held, err := os.ReadFile(tokenFile)
+	require.NoError(t, err)
+	assert.Equal(t, "{{connection:codehub}}", string(held), "the file holds the connection's placeholder and no token")
+	assert.NotContains(t, tokenFile, "/run/garam-bot/", "the caller's token directory holds no service token")
 }
 
 func TestAdapter_DeleteStopsTheAgentAndRemovesTheSessionsFiles(t *testing.T) {

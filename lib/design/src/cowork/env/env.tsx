@@ -1,0 +1,131 @@
+import { createContext, type ReactNode, useContext } from "react";
+
+import { BotAvatar } from "../../components/bot-avatar";
+import type { BotLook } from "../../lib/bot-look";
+import { cn } from "../../lib/utils";
+import { DEFAULT_DESIGN, type Design } from "./design";
+import type { Word } from "./words";
+
+export type Lang = "ko" | "en";
+
+export type T = (word: Word, vars?: Record<string, string | number>) => string;
+
+// Who a page may name: a person or a bot, in the name the app shows.
+export interface Person {
+  id: string;
+  name: string;
+  bot: boolean;
+  look?: BotLook;
+}
+
+// A group a page may be shared with, as one rule.
+export interface Team {
+  id: string;
+  name: string;
+  members: string[];
+}
+
+// What a screen asks of the app that mounts it (ADR-0370 decision 3):
+// its words, its language, who the person is and whom a page may name.
+export interface CoworkEnv {
+  t: T;
+  lang: Lang;
+  // The person's own ID.
+  viewer: string;
+  people: Person[];
+  teams: Team[];
+  design?: Design;
+}
+
+const EnvContext = createContext<CoworkEnv | null>(null);
+
+export function CoworkProvider({
+  env,
+  children,
+}: {
+  env: CoworkEnv;
+  children: ReactNode;
+}) {
+  return <EnvContext.Provider value={env}>{children}</EnvContext.Provider>;
+}
+
+export function useEnv(): CoworkEnv {
+  const env = useContext(EnvContext);
+  if (!env) throw new Error("a Cowork screen outside CoworkProvider");
+  return env;
+}
+
+export const useT = () => {
+  const { t, lang } = useEnv();
+  return { t, lang };
+};
+
+export const useDesign = () => useEnv().design ?? DEFAULT_DESIGN;
+
+// The name of a person, a bot or a team; an ID nobody knows shows as it
+// is.
+export function useName() {
+  const { people, teams } = useEnv();
+  return (id: string) =>
+    people.find((p) => p.id === id)?.name ??
+    teams.find((x) => x.id === id)?.name ??
+    id;
+}
+
+export function usePerson() {
+  const { people } = useEnv();
+  return (id: string) => people.find((p) => p.id === id);
+}
+
+// A person's colour, so a person reads as a colleague beside a bot's
+// face and not as a grey placeholder. Each pair clears 4.5:1.
+const TINTS = [
+  "bg-sky-500/15 text-sky-800 dark:text-sky-200",
+  "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200",
+  "bg-amber-500/20 text-amber-900 dark:text-amber-200",
+  "bg-rose-500/15 text-rose-800 dark:text-rose-200",
+  "bg-indigo-500/15 text-indigo-800 dark:text-indigo-200",
+];
+const tint = (id: string) =>
+  TINTS[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length];
+
+// A person's face: a bot's own look, a person's initial.
+export function Face({ id, size = 18 }: { id: string; size?: number }) {
+  const name = useName();
+  const who = usePerson()(id);
+  if (who?.bot)
+    return (
+      <BotAvatar botId={id} look={who.look} size={size} className="shrink-0" />
+    );
+  return (
+    <span
+      aria-hidden
+      style={{ width: size, height: size, fontSize: size * 0.55 }}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
+        tint(id),
+      )}
+    >
+      {name(id).slice(0, 1)}
+    </span>
+  );
+}
+
+export function PersonChip({ id }: { id: string }) {
+  const name = useName();
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Face id={id} />
+      {name(id)}
+    </span>
+  );
+}
+
+// How long ago, in the words of the language.
+export const ago = (t: T, at: number) => {
+  const minutes = Math.floor((Date.now() - at) / 60000);
+  if (minutes < 1) return t("justNow");
+  if (minutes < 60) return t("minutesAgo", { n: minutes });
+  if (minutes < 60 * 24) return t("hoursAgo", { n: Math.floor(minutes / 60) });
+  return t("daysAgo", { n: Math.floor(minutes / 1440) });
+};

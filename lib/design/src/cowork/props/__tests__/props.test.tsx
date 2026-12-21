@@ -1,0 +1,274 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { expectTouchSized, makePage, mount } from "../../../testing/cowork";
+import type { PropDef } from "../../port/model";
+import { AddProp } from "../add-prop";
+import { kindFromName } from "../kinds";
+import { PropName } from "../prop-name";
+import { PropValue } from "../prop-value";
+import { ValueText } from "../value-text";
+
+const def = (over: Partial<PropDef>): PropDef => ({
+  id: "p",
+  name: "Field",
+  kind: "text",
+  ...over,
+});
+
+function value(d: PropDef, v: unknown, by = "me") {
+  const page = makePage("pg", {
+    values: { p: v as never },
+    valueBy: { p: by },
+  });
+  const set = vi.fn();
+  const addOption = vi.fn(() => "new-id");
+  const handTo = vi.fn();
+  mount(
+    <PropValue
+      def={d}
+      page={page}
+      set={set}
+      addOption={addOption}
+      handTo={handTo}
+      empty="empty"
+    />,
+  );
+  return { set, addOption, handTo };
+}
+
+describe("a property's value", () => {
+  it("is written in place and kept when the field is left", async () => {
+    const { set } = value(def({}), "old");
+    await userEvent.click(screen.getByRole("button", { name: "old" }));
+    const field = screen.getByRole("textbox", { name: "Field" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "new{Enter}");
+    expect(set).toHaveBeenCalledWith("new");
+  });
+
+  it("is left alone where nothing changed, and Escape drops what was typed", async () => {
+    const { set } = value(def({}), "old");
+    await userEvent.click(screen.getByRole("button", { name: "old" }));
+    await userEvent.keyboard("{Enter}");
+    expect(set).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "old" }));
+    await userEvent.type(screen.getByRole("textbox"), "x{Escape}");
+    expect(set).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "old" })).toBeVisible();
+  });
+
+  it("keeps a number as a number, and an empty field as no value", async () => {
+    const { set } = value(def({ kind: "number" }), 4);
+    await userEvent.click(screen.getByRole("button", { name: "4" }));
+    const field = screen.getByRole("spinbutton");
+    await userEvent.clear(field);
+    await userEvent.type(field, "12{Enter}");
+    expect(set).toHaveBeenLastCalledWith(12);
+    await userEvent.click(screen.getByRole("button", { name: "4" }));
+    await userEvent.clear(screen.getByRole("spinbutton"));
+    await userEvent.keyboard("{Enter}");
+    expect(set).toHaveBeenLastCalledWith(null);
+  });
+
+  it("toggles a checkbox with one press", async () => {
+    const { set } = value(def({ kind: "checkbox" }), false);
+    await userEvent.click(screen.getByRole("button"));
+    expect(set).toHaveBeenCalledWith(true);
+  });
+
+  it("offers a status its five words and keeps the one chosen", async () => {
+    const { set } = value(def({ kind: "status" }), "doing");
+    await userEvent.click(screen.getByRole("button", { name: /status.doing/ }));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "status.planned",
+      "status.doing",
+      "status.waiting",
+      "status.review",
+      "status.done",
+      "noValue",
+    ]);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "status.done" }),
+    );
+    expect(set).toHaveBeenCalledWith("done");
+  });
+
+  it("clears a value from its menu", async () => {
+    const { set } = value(def({ kind: "status" }), "doing");
+    await userEvent.click(screen.getByRole("button", { name: /status.doing/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "noValue" }));
+    expect(set).toHaveBeenCalledWith(null);
+  });
+
+  it("hands a card to a bot only where the bot is newly picked", async () => {
+    const { set, handTo } = value(def({ kind: "person" }), "minji");
+    await userEvent.click(screen.getByRole("button", { name: /Minji/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Loa" }));
+    expect(set).toHaveBeenCalledWith("loa");
+    expect(handTo).toHaveBeenCalledWith("loa");
+  });
+
+  it("does not hand the card on when a person is picked, or the bot already held it", async () => {
+    const { handTo } = value(def({ kind: "person" }), "loa");
+    await userEvent.click(screen.getByRole("button", { name: /Loa/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Loa" }));
+    await userEvent.click(screen.getByRole("button", { name: /Loa/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Minji" }));
+    expect(handTo).not.toHaveBeenCalled();
+  });
+
+  it("shows which bot changed a value, and not a person's own change", () => {
+    value(def({ kind: "status" }), "doing", "loa");
+    expect(screen.getByTitle("botChanged bot=Loa prop=Field")).toBeVisible();
+  });
+
+  it("makes a new option of a select by typing its name, and takes it", async () => {
+    const { set, addOption } = value(
+      def({ kind: "select", options: [{ id: "o1", name: "Red" }] }),
+      null,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "empty" }));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Field" }),
+      "Blue",
+    );
+    expect(screen.queryByRole("menuitem", { name: "Red" })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "newOption name=Blue" }),
+    );
+    expect(addOption).toHaveBeenCalledWith("Blue");
+    await vi.waitFor(() => expect(set).toHaveBeenCalledWith("new-id"));
+  });
+
+  it("makes no second option of a name that is there", async () => {
+    value(def({ kind: "select", options: [{ id: "o1", name: "Red" }] }), null);
+    await userEvent.click(screen.getByRole("button", { name: "empty" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Field" }), "Red");
+    expect(screen.queryByRole("menuitem", { name: /newOption/ })).toBeNull();
+  });
+
+  it("keeps a date as a span, an end only where one is added", async () => {
+    const { set } = value(def({ kind: "date" }), { start: "2026-12-24" });
+    await userEvent.click(screen.getByRole("button", { name: /Dec/ }));
+    await userEvent.click(screen.getByRole("button", { name: /dateEnd/ }));
+    expect(set).toHaveBeenCalledWith({
+      start: "2026-12-24",
+      end: "2026-12-24",
+    });
+  });
+
+  it("gives a time to a day, and takes it away", async () => {
+    const { set } = value(def({ kind: "date" }), { start: "2026-12-24" });
+    await userEvent.click(screen.getByRole("button", { name: /Dec/ }));
+    await userEvent.click(screen.getByRole("button", { name: /dateTime/ }));
+    expect(set).toHaveBeenLastCalledWith({
+      start: "2026-12-24T09:00",
+      end: undefined,
+    });
+  });
+
+  it("gives every press 44px with a finger", async () => {
+    const { set } = value(def({ kind: "date" }), { start: "2026-12-24" });
+    expectTouchSized(document.body);
+    await userEvent.click(screen.getByRole("button", { name: /Dec/ }));
+    expectTouchSized(document.body);
+    expect(set).not.toHaveBeenCalled();
+  });
+});
+
+describe("a value as it reads", () => {
+  const read = (d: PropDef, v: Parameters<typeof ValueText>[0]["value"]) => {
+    const { container } = mount(<ValueText def={d} value={v} />);
+    return container.textContent;
+  };
+
+  it("is nothing where there is no value", () => {
+    expect(read(def({}), null)).toBe("");
+    expect(read(def({}), "")).toBe("");
+  });
+
+  it("names a status, a person and a select's option, and shows a span of days", () => {
+    expect(read(def({ kind: "status" }), "review")).toBe("status.review");
+    expect(read(def({ kind: "person" }), "minji")).toBe("MMinji");
+    expect(
+      read(def({ kind: "select", options: [{ id: "o", name: "Red" }] }), "o"),
+    ).toBe("Red");
+    expect(read(def({ kind: "date" }), { start: "2026-12-24" })).toMatch(/Dec/);
+    expect(
+      read(def({ kind: "date" }), {
+        start: "2026-12-24T09:00",
+        end: "2026-12-24T10:30",
+      }),
+    ).toMatch(/09:00–10:30/);
+    expect(
+      read(def({ kind: "date" }), { start: "2026-12-24", end: "2026-12-26" }),
+    ).toContain("→");
+  });
+});
+
+describe("a property's name", () => {
+  it("opens renaming and removing, and says its kind", async () => {
+    const rename = vi.fn();
+    const remove = vi.fn();
+    mount(
+      <PropName def={def({ kind: "date" })} rename={rename} remove={remove} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Field" }));
+    expect(screen.getByText("kind.date")).toBeVisible();
+    await userEvent.click(screen.getByRole("menuitem", { name: "removeProp" }));
+    expect(remove).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "Field" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "rename" }));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "rename" }),
+      "{Control>}a{/Control}Renamed{Enter}",
+    );
+    expect(rename).toHaveBeenCalledWith("Renamed");
+  });
+});
+
+describe("a property added by its name", () => {
+  it("guesses the kind from the name and makes the property with it", async () => {
+    const add = vi.fn();
+    mount(<AddProp add={add} />);
+    await userEvent.click(screen.getByRole("button", { name: /addProperty/ }));
+    await userEvent.type(screen.getByRole("textbox"), "Due date{Enter}");
+    expect(add).toHaveBeenCalledWith("Due date", "date");
+  });
+
+  it("makes it of the kind picked instead", async () => {
+    const add = vi.fn();
+    mount(<AddProp add={add} />);
+    await userEvent.click(screen.getByRole("button", { name: /addProperty/ }));
+    await userEvent.type(screen.getByRole("textbox"), "Notes");
+    await userEvent.click(screen.getByRole("button", { name: "kind.text" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "kind.number" }),
+    );
+    await userEvent.type(screen.getByRole("textbox"), "{Enter}");
+    expect(add).toHaveBeenCalledWith("Notes", "number");
+  });
+
+  it("makes nothing of an empty name or of Escape", async () => {
+    const add = vi.fn();
+    mount(<AddProp add={add} />);
+    await userEvent.click(screen.getByRole("button", { name: /addProperty/ }));
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: /addProperty/ }));
+    await userEvent.type(screen.getByRole("textbox"), "x{Escape}");
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it("reads a kind from a name in either language", () => {
+    expect(kindFromName("상태")).toBe("status");
+    expect(kindFromName("Assignee")).toBe("person");
+    expect(kindFromName("마감일")).toBe("date");
+    expect(kindFromName("Done?")).toBe("checkbox");
+    expect(kindFromName("완료 여부")).toBe("checkbox");
+    expect(kindFromName("Price")).toBe("number");
+    expect(kindFromName("Category")).toBe("select");
+    expect(kindFromName("Notes")).toBe("text");
+  });
+});

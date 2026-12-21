@@ -1,0 +1,404 @@
+import { EyeIcon } from "lucide-react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+import { cn } from "../../lib/utils";
+import { holdFocus } from "../editor/caret";
+import { Editable } from "../editor/editable";
+import { VIEWS } from "../editor/keys";
+import { ago, Face, useEnv, useName, useT } from "../env/env";
+import { AddProp } from "../props/add-prop";
+import { PropName } from "../props/prop-name";
+import { PropValue } from "../props/prop-value";
+import { ValueText } from "../props/value-text";
+import { ShareDialog } from "../share/share-dialog";
+import { shareSummary } from "../share/summary";
+import type {
+  Block,
+  Grant,
+  Kind,
+  Page,
+  PropDef,
+  Role,
+  Value,
+  Version,
+  ViewType,
+} from "../port/model";
+import {
+  ancestors,
+  canEdit,
+  childrenOf,
+  grantsOf,
+  type Pages,
+} from "../tree/tree";
+import { type SaveState, PageHeader } from "./header";
+import { MarkdownView } from "./markdown-view";
+import { moreItems } from "./more";
+import { Templates } from "./templates";
+
+// What a page's screen does to the data around it: each call is one
+// change the app keeps through its port.
+export interface PageActions {
+  go: (id: string) => void;
+  setTitle: (title: string) => void;
+  setBlocks: (blocks: Block[]) => void;
+  setView: (view: ViewType) => void;
+  setValue: (prop: string, value: Value) => void;
+  // Hands the page to a bot, which then writes in it.
+  handTo: (bot: string) => void;
+  addOption: (prop: string, name: string) => string | Promise<string>;
+  addProp: (name: string, kind: Kind) => void;
+  renameProp: (prop: string, name: string) => void;
+  removeProp: (prop: string) => void;
+  // Takes the page to the trash and says so, with the way back.
+  trash: () => void;
+  duplicate: () => void;
+  saveTemplate: () => void;
+  applyTemplate: (id: string) => void;
+  askBot: () => void;
+  setShare: (grants: Grant[] | undefined, restricted?: boolean) => void;
+  setOrgRole: (role: Role) => void;
+  setPublicLink: (on: boolean) => void;
+  retrySave: () => void;
+  toggleChat: () => void;
+}
+
+// One page, written where it is read. Its header keeps the few things
+// that have no place in the text, always in sight: who changed it and
+// when, whether it is saved, who else is here, Share, and one ⋯. The
+// lines and the pages inside are drawn by the app's own parts, given as
+// `body` and `inside`.
+export function PageView({
+  page,
+  pages,
+  sheet,
+  role,
+  orgDefault,
+  owner,
+  save,
+  here,
+  chats,
+  chatOpen,
+  preview,
+  openHistory,
+  closePreview,
+  templates,
+  titleRef,
+  actions,
+  body,
+  inside,
+}: {
+  page: Page;
+  // Every page the screen holds: the path above this one, its pages
+  // below and the grants it goes by are read from them.
+  pages: Pages;
+  // The properties of this page, which its parent defines.
+  sheet: PropDef[];
+  role: Role | null;
+  orgDefault: Role;
+  owner: string;
+  save: SaveState;
+  // Who else has the page open now, bots writing in it included.
+  here: string[];
+  // How many lines its conversation holds.
+  chats: number;
+  chatOpen: boolean;
+  // The version picked in the history: the page behind it shows that
+  // version, read-only, while it is picked.
+  preview: Version | null;
+  // Absent where the app keeps no history.
+  // It is given what puts the focus back where the history was opened
+  // from, for when the history closes.
+  openHistory?: (restoreFocus: () => void) => void;
+  closePreview: () => void;
+  templates: { id: string; name: string }[];
+  titleRef: RefObject<HTMLDivElement | null>;
+  actions: PageActions;
+  // The page's lines, as the page (or the version) shows them.
+  body: (blocks: Block[], readOnly: boolean) => ReactNode;
+  // The pages inside, shown below the text where there are any.
+  inside: (readOnly: boolean) => ReactNode;
+}) {
+  const { t } = useT();
+  const { viewer } = useEnv();
+  const name = useName();
+  const [sharing, setSharing] = useState(false);
+  const [markdown, setMarkdown] = useState(false);
+  // A window that closes gives the focus back to where it was opened
+  // from: the ⋯ for its menu, the Share button for sharing.
+  const shareButton = useRef<HTMLButtonElement>(null);
+  const readOnly = !canEdit(role) || preview !== null;
+  const children = childrenOf(pages, page.id);
+  const gathers = children.length > 0 || !!page.collection;
+  const blank =
+    page.blocks.length === 1 &&
+    page.blocks[0].type === "p" &&
+    page.blocks[0].text === "" &&
+    children.length === 0 &&
+    !page.collection;
+  const access = grantsOf(pages, page);
+  const visitors = here.filter(
+    (who, i, all) => who !== viewer && all.indexOf(who) === i,
+  );
+
+  // Whom a reader asks for more: a manager the page names, or else the
+  // space's owner.
+  const manager = access.grants.find((g) => g.role === "manage")?.who;
+  const askWho = manager && manager !== viewer ? name(manager) : name(owner);
+
+  function showHistory() {
+    openHistory?.(
+      holdFocus(() => document.querySelector<HTMLElement>("[data-page-more]")),
+    );
+  }
+  const more = moreItems(t, readOnly, {
+    history: openHistory && showHistory,
+    markdown: () => setMarkdown(true),
+    saveTemplate: actions.saveTemplate,
+    duplicate: actions.duplicate,
+  });
+  const latestMore = useRef(more);
+  useLayoutEffect(() => {
+    latestMore.current = more;
+  });
+  const { setView } = actions;
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !e.altKey || e.shiftKey) return;
+      if (e.isComposing) return;
+      // Ctrl+Alt+1 to 4 shows the pages inside as a list, a table, a
+      // board or a calendar.
+      const digit = /^Digit([1-4])$/.exec(e.code)?.[1];
+      if (digit && !readOnly) {
+        e.preventDefault();
+        setView(VIEWS[Number(digit) - 1]);
+        return;
+      }
+      const letter = /^Key([A-Z])$/.exec(e.code)?.[1]?.toLowerCase();
+      const item = latestMore.current.find((m) => m.key === letter);
+      if (!item) return;
+      e.preventDefault();
+      item.run();
+    };
+    addEventListener("keydown", keys);
+    return () => removeEventListener("keydown", keys);
+  }, [setView, readOnly]);
+
+  // After a page goes to the trash the focus goes to the next row of
+  // the tree, or the one above it, not to the top of the screen.
+  const afterTrash = useRef<string | null>(null);
+  const trash = () => {
+    const siblings = childrenOf(pages, page.parent);
+    const at = siblings.findIndex((x) => x.id === page.id);
+    afterTrash.current =
+      (siblings[at + 1] ?? siblings[at - 1])?.id ?? page.parent;
+    actions.trash();
+    const row = afterTrash.current;
+    // The menu that held the command gives its focus back after the
+    // page has gone, so the row is claimed again until the focus stays.
+    const claim = () => {
+      const el =
+        document.querySelector<HTMLElement>(`[data-tree-row="${row}"]`) ??
+        document.querySelector<HTMLElement>("[data-tree-row]");
+      const now = document.activeElement;
+      if (el && (!now || now === document.body || !el.contains(now)))
+        if (!now?.closest?.("[data-tree-row]")) el.focus();
+    };
+    for (const ms of [0, 60, 200, 450]) setTimeout(claim, ms);
+  };
+
+  return (
+    <div className="group/page flex min-h-full flex-col">
+      <PageHeader
+        page={page}
+        trail={ancestors(pages, page)}
+        here={visitors}
+        save={save}
+        retrySave={actions.retrySave}
+        chats={chats}
+        chatOpen={chatOpen}
+        toggleChat={actions.toggleChat}
+        shareLabel={shareSummary(t, access)}
+        openShare={() => setSharing(true)}
+        shareButton={shareButton}
+        more={more}
+        canTrash={!readOnly}
+        trash={trash}
+        onCloseMenu={(e) => {
+          // Not back to the ⋯ of a page that is gone.
+          if (afterTrash.current) {
+            e.preventDefault();
+            afterTrash.current = null;
+          }
+        }}
+        go={actions.go}
+      />
+
+      <article
+        className={cn(
+          // 40.5rem less the margins is the 35rem measure. A page that
+          // holds others keeps its text on the same left line as the
+          // pages below it, not centred above them.
+          "w-full max-w-[40.5rem] px-6 pt-12 pointer:pl-16",
+          gathers ? "mx-0 pb-0" : "mx-auto pb-40",
+        )}
+      >
+        {preview && (
+          <p
+            role="status"
+            className="-mt-6 mb-4 flex min-h-8 items-center gap-2 rounded bg-muted px-3 text-sm touch:min-h-11"
+          >
+            <span className="min-w-0 flex-1 truncate">
+              {t("viewing", { when: ago(t, preview.at) })}
+            </span>
+            <button
+              type="button"
+              onClick={closePreview}
+              className="inline-flex min-h-7 items-center rounded px-2 font-medium underline underline-offset-2 hover:bg-background touch:min-h-11"
+            >
+              {t("backToNow")}
+            </button>
+          </p>
+        )}
+        <Editable
+          plain
+          ref={titleRef}
+          readOnly={readOnly}
+          html={preview ? preview.title : page.title}
+          label={t("title")}
+          placeholder={t("untitled")}
+          onChange={actions.setTitle}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+            if (e.key === "Enter" || e.key === "ArrowDown") {
+              e.preventDefault();
+              const first = document.querySelector<HTMLElement>(
+                "article [role=textbox][aria-multiline=true]",
+              );
+              first?.focus();
+            }
+          }}
+          className="screen-title data-[empty=true]:before:content-[attr(data-placeholder)]"
+        />
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          {/* Who changed it last opens what changed: the versions. */}
+          <button
+            type="button"
+            onClick={showHistory}
+            disabled={!openHistory}
+            title={t("history")}
+            className="-mx-1 inline-flex h-7 items-center gap-1.5 rounded px-1 hover:bg-muted hover:text-foreground touch:h-11"
+          >
+            <Face id={page.by} size={16} />
+            {t("editedBy", { who: name(page.by), when: ago(t, page.at) })}
+          </button>
+          {readOnly && (
+            <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-px text-xs text-foreground/80">
+              <EyeIcon className="size-3.5" />
+              {t("readOnly", {
+                role: role ? t(`role.${role}`) : t("role.none"),
+              })}
+            </span>
+          )}
+          {readOnly && (
+            <span className="block pt-1 text-xs text-muted-foreground">
+              {t("readOnlyWhy", { who: askWho })}
+            </span>
+          )}
+        </p>
+
+        {(sheet.length > 0 || !readOnly) && (
+          <dl className="mt-5 grid grid-cols-[9rem_1fr] items-center gap-x-2 gap-y-0.5">
+            {sheet.map((d) => (
+              <div key={d.id} className="contents">
+                <dt>
+                  {readOnly ? (
+                    <span className="px-1.5 text-sm text-muted-foreground">
+                      {d.name}
+                    </span>
+                  ) : (
+                    <PropName
+                      def={d}
+                      rename={(n) => actions.renameProp(d.id, n)}
+                      remove={() => actions.removeProp(d.id)}
+                    />
+                  )}
+                </dt>
+                <dd>
+                  {readOnly ? (
+                    <span className="px-1.5 text-sm">
+                      <ValueText def={d} value={page.values[d.id] ?? null} />
+                    </span>
+                  ) : (
+                    <PropValue
+                      def={d}
+                      page={page}
+                      empty={t("empty")}
+                      set={(v) => actions.setValue(d.id, v)}
+                      addOption={(n) => actions.addOption(d.id, n)}
+                      handTo={actions.handTo}
+                    />
+                  )}
+                </dd>
+              </div>
+            ))}
+            {!readOnly && (
+              <dd className="col-span-2">
+                <AddProp add={actions.addProp} className="-ml-1.5" />
+              </dd>
+            )}
+          </dl>
+        )}
+
+        <div className="mt-6">
+          {body(preview ? preview.blocks : page.blocks, readOnly)}
+        </div>
+
+        {blank && !readOnly && (
+          <Templates
+            templates={templates}
+            apply={actions.applyTemplate}
+            askBot={actions.askBot}
+          />
+        )}
+      </article>
+
+      {/* The pages inside take the whole width beside the column, 24
+          pixels from each edge: a board shows its five columns at 1440
+          pixels. The 35rem measure stays with the text above. */}
+      {gathers && (
+        <section className="w-full px-6 pb-40 pointer:pl-16">
+          {inside(readOnly)}
+        </section>
+      )}
+
+      <ShareDialog
+        page={page}
+        pages={pages}
+        orgDefault={orgDefault}
+        owner={owner}
+        open={sharing}
+        close={() => setSharing(false)}
+        closed={() => shareButton.current?.focus()}
+        role={role}
+        setShare={actions.setShare}
+        setOrgRole={actions.setOrgRole}
+        setPublicLink={actions.setPublicLink}
+      />
+      <MarkdownView
+        blocks={page.blocks}
+        titleOf={(id) => pages[id]?.title || t("untitled")}
+        open={markdown}
+        close={() => setMarkdown(false)}
+        readOnly={readOnly}
+        apply={actions.setBlocks}
+      />
+    </div>
+  );
+}

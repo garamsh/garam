@@ -1,0 +1,190 @@
+import { FileTextIcon, PlusIcon, RotateCcwIcon, ZapIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import {
+  Command,
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandShortcut,
+} from "../../ui/command";
+import { useT } from "../env/env";
+import type { Pages } from "../tree/tree";
+import { findPages, findTrashed, pathOf } from "./search";
+
+export interface PaletteCommand {
+  id: string;
+  label: string;
+  run: () => void;
+  shortcut?: string;
+}
+
+// One field that finds a page, goes to it, makes one and runs any
+// command, so nothing else needs a button of its own. Asked to pick a
+// page, it answers with the page instead of opening it.
+export function Palette({
+  pages: held,
+  open,
+  picking,
+  close,
+  go,
+  pick,
+  make,
+  restore,
+  commands,
+  start = "",
+}: {
+  // The pages the screen holds, trashed ones too.
+  pages: Pages;
+  open: boolean;
+  picking: boolean;
+  close: () => void;
+  go: (id: string) => void;
+  pick: (page: string | { title: string }) => void;
+  make: (title: string) => void;
+  restore: (id: string) => void;
+  commands: PaletteCommand[];
+  // What the field holds as it opens.
+  start?: string;
+}) {
+  const { t } = useT();
+  const [query, setQuery] = useState(start);
+  const q = query.trim().toLowerCase();
+
+  const pages = useMemo(() => findPages(held, q, t("untitled")), [held, q, t]);
+  const { pages: trashed, all: trashWord } = findTrashed(held, q, t("trash"));
+  const shownCommands = picking
+    ? []
+    : commands.filter((c) => !q || c.label.toLowerCase().includes(q));
+
+  // Where the focus was before the window opened. Closing it without
+  // going anywhere gives the focus back there; going to a page puts it
+  // in that page's title (App's `go` here).
+  const before = useRef<Element | null>(null);
+  if (before.current === null) before.current = document.activeElement;
+  useEffect(() => {
+    const from = before.current;
+    return () => {
+      requestAnimationFrame(() => {
+        const lost = () =>
+          !document.activeElement || document.activeElement === document.body;
+        if (!lost()) return;
+        if (from instanceof HTMLElement && document.contains(from))
+          from.focus();
+        // What held the focus may be out of sight by now (the folded
+        // column's Find): its button takes the focus instead, or the
+        // page's title.
+        if (lost())
+          (
+            [
+              ...document.querySelectorAll<HTMLElement>(
+                "[data-nav-button], main [role=textbox]",
+              ),
+            ].find((el) => el.offsetParent !== null) ?? null
+          )?.focus();
+      });
+    };
+  }, []);
+
+  const done = (fn: () => void) => {
+    setQuery("");
+    close();
+    fn();
+  };
+
+  return (
+    <CommandDialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) {
+          setQuery("");
+          close();
+        }
+      }}
+      title={t("search")}
+      description={t("searchHint")}
+      className="sm:max-w-xl"
+    >
+      <Command shouldFilter={false} loop>
+        <CommandInput
+          value={query}
+          onValueChange={setQuery}
+          placeholder={picking ? t("linkTo") : t("searchHint")}
+        />
+        <CommandList className="max-h-96">
+          <CommandEmpty>
+            {trashWord ? t("trashEmpty") : t("nothingFound")}
+          </CommandEmpty>
+          {pages.length > 0 && (
+            <CommandGroup heading={t("pages")}>
+              {pages.map((p) => (
+                <CommandItem
+                  key={p.id}
+                  value={`page-${p.id}`}
+                  onSelect={() => done(() => (picking ? pick(p.id) : go(p.id)))}
+                >
+                  <FileTextIcon />
+                  <span className="truncate">{p.title || t("untitled")}</span>
+                  <CommandShortcut className="max-w-[45%] truncate pl-3">
+                    {pathOf(held, p, t("untitled"))}
+                  </CommandShortcut>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {q && !trashWord && (
+            <CommandGroup heading={t("make")}>
+              <CommandItem
+                value="make"
+                onSelect={() =>
+                  done(() =>
+                    picking
+                      ? pick({ title: query.trim() })
+                      : make(query.trim()),
+                  )
+                }
+              >
+                <PlusIcon />
+                {t("newPageNamed", { name: query.trim() })}
+              </CommandItem>
+            </CommandGroup>
+          )}
+          {shownCommands.length > 0 && (
+            <CommandGroup heading={t("commands")}>
+              {shownCommands.map((c) => (
+                <CommandItem
+                  key={c.id}
+                  value={c.id}
+                  onSelect={() => done(c.run)}
+                >
+                  <ZapIcon />
+                  {c.label}
+                  {c.shortcut && (
+                    <CommandShortcut>{c.shortcut}</CommandShortcut>
+                  )}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {!picking && trashed.length > 0 && (
+            <CommandGroup heading={t("trash")}>
+              {trashed.map((p) => (
+                <CommandItem
+                  key={p.id}
+                  value={`trash-${p.id}`}
+                  onSelect={() => done(() => restore(p.id))}
+                >
+                  <RotateCcwIcon />
+                  {t("restore")}: {p.title || t("untitled")}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+        </CommandList>
+      </Command>
+    </CommandDialog>
+  );
+}

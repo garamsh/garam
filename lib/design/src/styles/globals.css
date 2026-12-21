@@ -22,6 +22,16 @@
   }
 }
 
+/* A fine pointer: the opposite of `touch`, so a page can keep a wider
+   left margin where a mouse is. */
+@custom-variant pointer {
+  @media (pointer: fine) {
+    &:not(:where([data-touch] *)) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -208,6 +218,40 @@
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.025em;
+}
+
+/* A page's text and headings (ADR-0364 decision 4). The body is 16px
+   on a 40rem measure, 40 to 45 Korean characters a line (ADR-0363
+   decision 8). */
+@theme {
+  --text-page: 1rem;
+  --text-page--line-height: 1.7;
+  --text-heading-1: 1.4375rem;
+  --text-heading-2: 1.125rem;
+}
+
+/* An empty line's placeholder goes the moment the line holds anything,
+   read off the line itself: a character being composed is in the line
+   before the page hears of it (composing.ts). */
+[data-empty="true"]:not(:empty)::before {
+  content: none;
+}
+
+/* With a finger every menu item and every Ctrl+K row is 44px high
+   (WCAG 2.5.5). */
+@media (pointer: coarse) {
+  [data-slot="command-item"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-sub-trigger"] {
+    min-height: 2.75rem;
+  }
+}
+[data-touch] [data-slot="command-item"],
+[data-touch] [data-slot="dropdown-menu-item"],
+[data-touch] [data-slot="dropdown-menu-checkbox-item"],
+[data-touch] [data-slot="dropdown-menu-sub-trigger"] {
+  min-height: 2.75rem;
 }
 
 @layer base {

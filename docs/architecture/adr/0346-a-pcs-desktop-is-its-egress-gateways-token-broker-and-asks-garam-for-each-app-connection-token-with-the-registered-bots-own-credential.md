@@ -1,6 +1,9 @@
 # ADR 0346: A PC's desktop is its egress gateway's token broker, and asks garam for each app connection token with the registered bot's own credential
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0367](./0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
+> (decisions 2 and 3: every bot is named, and garam is asked with an
+> exchanged token)
 > Date: 2026-12-19
 
 Drafted for #2991. The issue asked for a PC section added to ADR-0344;

@@ -628,6 +628,14 @@ on a desktop connected to it, with no default cluster offered
   process, model gateway or remote place, and calls no API the console
   and the CLI do not.
 
+**Unbuilt: the session is bound to a key and kept in the keyring.**
+[ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
+has the app make a key at sign-in, prove it at each refresh and keep
+the key and the refresh token in the Secret Service keyring, with no
+credentials file; a PC where no keyring answers keeps the session in
+memory. That session is the device a bot's token is obtained from,
+lapses after 90 days unused, and is revoked to cut this PC alone.
+
 The local hub changes this: it keeps its own records
 in the person's data directory and its connectors' tokens in the
 keyring, and calls the connectors' servers itself.

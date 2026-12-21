@@ -362,6 +362,18 @@ and its place's connector obtains its token. The claims are garam-bot's
   which lives no longer than it (ADR-0141), and bound to the same key
   (ADR-0191 decision 1, #2027). Each waits for the first consumer.
 
+## A bot's delegated token
+
+**Unbuilt.** A bot's tokens are §A declared bot's token's until it is
+built. garam-server ADR-0362 decides the token, `sub` its owner and
+`act` the bot, and garam-server's `machine-identity.md` §A bot's
+delegated token holds its current state.
+[ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
+decides the side of the units here: the connector's and the desktop's
+brokers make the exchange, `api/machine.yaml` §exchangeClientAssertion
+carries its form, the gateway holds the key, and no token is written
+into a workspace.
+
 ## The issuer
 
 **Built for a CLI session (#1757).**

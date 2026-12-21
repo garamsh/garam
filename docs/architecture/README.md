@@ -2709,3 +2709,13 @@ ADRs:
   the first edition is the PC's browser and the Screen tab; bot ADR
   0106 is its bot-domain half; amends decision 3 of 0248, taking
   `screen-this-desktop` out of the system permit; accepted
+- [0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
+  — a bot's token is obtained by its device, the connector on a
+  cluster and the desktop's core on a PC, by the exchange of
+  garam-server ADR-0362, and held by its egress gateway under a key
+  the gateway keeps in memory for each bot; nothing of garam's is
+  written into a workspace; a PC's device is the person's session
+  bound to a key in the keyring, lapsing after 90 days unused; each
+  bot has its own gateway sockets; the desktop declares a bot when it
+  makes one; three switches; a registered bot's credential goes;
+  supersedes 0340 and 0346 in part; accepted

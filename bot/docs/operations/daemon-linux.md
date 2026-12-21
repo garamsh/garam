@@ -151,6 +151,22 @@ Know what this grants:
 - A workspace whose account's folder is gone is refused at its start rather than started without it.
 - An older install holds `oauth-token` or `.credentials.json` in the login folder: the daemon no longer reads either. Remove the token file and sign in with `claude auth login`.
 
+## The browser target's pin
+
+A Bot that declares an enabled `browser` screen target (interface 1 `spec.screenTargets`) makes the daemon read the pin of its Chromium (garam ADR 0366 §2, bot ADR 0106 decision 4). Set in `DAEMON_EXTRA_FLAGS`:
+
+| Flag | Meaning |
+|---|---|
+| `--browser-pin-url` | the address of `browser-pin.json` in garam's release storage, by default `https://dl.garam.sh/browser/browser-pin.json`; its detached signature is at the same address plus `.sig`. Empty, the daemon reads no pin and a browser target has no browser |
+| `--browser-pin-keys` | a file of armored OpenPGP public keys, the garam packages key, by default `/usr/share/garam/packages-key.asc`; a pin whose signature is not one of them is refused. Where the file is missing the daemon starts and reads no pin |
+| `--browser-dir` | where the build is unpacked and the pin last read is kept; by default `browser` in the state directory |
+
+- The pin holds `version`, `sha256` of the Chrome for Testing `linux64` `chrome-headless-shell` zip, and `notAfter` (RFC 3339), and nothing else. The daemon fetches the zip from Chrome for Testing's public storage at the address its version names, so a pin cannot name another host.
+- It reads the pin when a browser target is first declared and then every 24 hours; a read that fails is tried again after a minute, doubling to an hour. It keeps the last verified pin, with its signature in one file, across a restart, and verifies it again at the start.
+- A pin older than the one held, by version or by `notAfter`, is refused, and one identical to it is ignored. A failed read, a bad signature or an expired pin leaves the held pin and its build as they were.
+- A build the pin no longer names is removed once no task runs it.
+- Past the pin's `notAfter`, or with no pin read, there is no browser, and the daemon says which.
+
 ## Who reaches the socket
 
 The socket admits the person whose daemon it is, by the peer's uid, and nobody else: no group shares it and no `--admit-dir` is given (T-3, T-4). Check it with:

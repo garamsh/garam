@@ -1,0 +1,225 @@
+package daemon
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/screen"
+)
+
+// ScreenEntry is the name of the screen tools' socket in a Bot's tool socket directory (SOCK-1): the
+// engine is given it as one of its MCP servers (bot ADR 0106 decision 3). The daemon serves it, and
+// a Bot may not declare a tool of its own by this name.
+const ScreenEntry = "screen"
+
+// DefaultScreenRound is how often a running screen target is checked against the Bot's declaration:
+// the desktop's round, within which an organization's forbid reaches the Bot (garam ADR 0366).
+const DefaultScreenRound = 30 * time.Second
+
+// ScreenLauncher starts the browser a Bot's screen target is, with the hosts it reaches and no
+// others, and answers it as a target. The daemon holds it as long as the Bot's declaration keeps the
+// target on.
+type ScreenLauncher interface {
+	Launch(ctx context.Context, bot string, hosts []string) (screen.Target, error)
+}
+
+// ForbidAnnotation is the annotation of a Bot's declaration that lists, comma separated, the
+// connectors whose tool calls an organization's decision forbids it (garam ADR 0366): the screen's
+// is ScreenConnector. The desktop writes it as it narrows the declaration, and the daemon reads it at
+// each call and each round, so a forbid closes the Bot's session within one round.
+const ForbidAnnotation = "bot.garam.sh/tool-call-forbidden"
+
+// ScreenConnector is the connector name the screen browser's tool calls are decided by.
+const ScreenConnector = "screen-browser"
+
+// taskConfirms holds the owner's confirmations of the screen's use, one per task (garam ADR 0366): a
+// task the owner has not confirmed has no screen call answered. It is held in memory alone, so a
+// restart asks again.
+type taskConfirms struct {
+	mu sync.Mutex
+	// tasks are the confirmed tasks, by the Bot's uid and the task's identifier.
+	tasks map[[2]string]struct{}
+	// next holds the Bots whose next task is confirmed in advance: the person gave it at the PC.
+	next map[string]struct{}
+}
+
+func newTaskConfirms() *taskConfirms {
+	return &taskConfirms{tasks: map[[2]string]struct{}{}, next: map[string]struct{}{}}
+}
+
+// confirmed reports whether the Bot's task in hand is confirmed. A task that has none is not, and a
+// task that is the first since the Bot was confirmed ahead takes that confirmation.
+func (c *taskConfirms) confirmed(uid, task string) bool {
+	if c == nil || task == "" {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	key := [2]string{uid, task}
+	if _, ok := c.tasks[key]; ok {
+		return true
+	}
+	if _, ok := c.next[uid]; ok {
+		delete(c.next, uid)
+		c.tasks[key] = struct{}{}
+		return true
+	}
+	return false
+}
+
+// confirm confirms the task now in hand of the Bot, and ahead confirms its next one instead where it
+// has none in hand.
+func (c *taskConfirms) confirm(uid, task string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if task == "" {
+		c.next[uid] = struct{}{}
+		return
+	}
+	c.tasks[[2]string{uid, task}] = struct{}{}
+}
+
+// ConfirmScreenTask is the owner's confirmation that the Bot may use the screen for the task it has in
+// hand, or for its next where it has none (a task given at the PC). It reports whether the Bot is one
+// the daemon serves screen tools of.
+func (s *accessServer) ConfirmScreenTask(bot string) (bool, error) {
+	if s.tools == nil {
+		return false, nil
+	}
+	return s.tools.confirmTask(bot)
+}
+
+// screenSource is the Bot's declaration as the screen tools' source: what it declares on, now, and
+// the owner's confirmation of the task it works.
+type screenSource struct {
+	place    Service
+	bot, uid string
+	launcher ScreenLauncher
+	confirms *taskConfirms
+}
+
+// permitted reports whether the Bot's tool-call decision allows its connector: the declaration's
+// forbid list does not name it, and the declaration is still the one the socket was made for.
+func (s screenSource) permitted(connector string) bool {
+	bot, ok, err := s.place.AccessBot(s.bot)
+	if err != nil || !ok || bot.UID != s.uid {
+		return false
+	}
+	return !slices.Contains(bot.Forbidden, connector)
+}
+
+// Confirmed reports whether the owner confirmed the task the Bot now works for its use of the
+// screen (garam ADR 0366): a task started at the PC is confirmed by the person starting it there.
+func (s screenSource) Confirmed(context.Context) bool {
+	bot, ok, err := s.place.AccessBot(s.bot)
+	if err != nil || !ok || bot.UID != s.uid {
+		return false
+	}
+	return s.confirms.confirmed(bot.UID, bot.Task)
+}
+
+func (s screenSource) current() ([]declaration.ScreenTarget, bool) {
+	bot, ok, err := s.place.AccessBot(s.bot)
+	if err != nil || !ok || bot.UID != s.uid {
+		return nil, false
+	}
+	return bot.ScreenTargets, true
+}
+
+func (s screenSource) Targets(context.Context) []screen.Info {
+	targets, _ := s.current()
+	out := make([]screen.Info, 0, len(targets))
+	for _, t := range targets {
+		hosts := make([]string, 0, len(t.Hosts))
+		for _, h := range t.Hosts {
+			hosts = append(hosts, h.Host)
+		}
+		out = append(out, screen.Info{Kind: t.Kind, Hosts: hosts})
+	}
+	return out
+}
+
+func (s screenSource) Start(ctx context.Context, info screen.Info) (screen.Target, error) {
+	return s.launcher.Launch(ctx, s.bot, info.Hosts)
+}
+
+// listenScreen serves the Bot's screen tools at the screen socket of its directory, which any account of
+// the workspace may reach (SOCK-1): the socket is the Bot's own, as its directory is. A target is
+// started at its first call, and a round closes the one the declaration no longer keeps on.
+func (t *toolSockets) listenScreen(set *socketSet, place Service) (*http.Server, error) {
+	src := screenSource{place: place, bot: set.bot, uid: set.uid, launcher: t.screens, confirms: t.confirms}
+	// The declaration is the permission: a Bot that no longer declares the target on has none, and the
+	// source answers no target for it. The decision of the organization is asked at each call and each
+	// round: a connector the declaration lists forbidden is stopped, and the round closes what runs.
+	manager := screen.NewManager(src, func(_ context.Context, connector string) bool { return src.permitted(connector) }).Log(t.log)
+	server, err := listenOn(filepath.Join(set.dir, ScreenEntry), manager.Handler(), screenMode(t.screenPeers), screenAllowed(t.screenPeers))
+	if err != nil {
+		return nil, err
+	}
+	round := t.round
+	if round <= 0 {
+		round = DefaultScreenRound
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	go manager.Run(ctx, round)
+	set.manager, set.stop = manager, stop
+
+	return server, nil
+}
+
+// screenMode is the mode of the screen socket: the daemon's account alone reaches it where no other
+// account is named, and the named ones' reach it by a mode that lets them connect, where the peer's uid
+// is what admits them.
+func screenMode(peers []int) os.FileMode {
+	if len(peers) == 0 {
+		return 0o600
+	}
+	return 0o666
+}
+
+// screenAllowed is the accounts the screen socket admits: the daemon's own and the named ones.
+func screenAllowed(peers []int) []int { return append([]int{os.Geteuid()}, peers...) }
+
+// listenOn serves handler at a Unix socket at socket, with mode. Where allowed is not nil, a
+// connection of an account it does not list is refused (T-4).
+func listenOn(socket string, handler http.Handler, mode os.FileMode, allowed []int) (*http.Server, error) {
+	if len(socket) > maxSocketPath {
+		return nil, fmt.Errorf("the tool socket %s is longer than a Unix socket's path holds", socket)
+	}
+	// A socket left by a daemon that ended without closing it is made again.
+	if err := os.Remove(socket); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("remove the earlier tool socket: %w", err)
+	}
+	listener, err := net.Listen("unix", socket)
+	if err != nil {
+		return nil, fmt.Errorf("listen at the tool socket: %w", err)
+	}
+	if err := os.Chmod(socket, mode); err != nil {
+		return nil, errors.Join(fmt.Errorf("set the tool socket's mode: %w", err), listener.Close())
+	}
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	if allowed != nil {
+		inner := handler
+		server.ConnContext = v1alpha1.ConnContext
+		server.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !v1alpha1.Admitted(r.Context(), allowed) {
+				http.Error(w, "this account may not reach the tool socket", http.StatusForbidden)
+				return
+			}
+			inner.ServeHTTP(w, r)
+		})
+	}
+	go func() { _ = server.Serve(listener) }()
+
+	return server, nil
+}

@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -24,6 +25,14 @@ type AccessBot struct {
 	// no tool proxy for, and ControllerTools names its controller-mode entries, which it serves at sockets.
 	ServerTools     bool
 	ControllerTools []string
+	// ScreenTargets are the Bot's screen targets that are on and that the daemon runs: the browser's,
+	// as the declaration stands now, narrowed as the desktop narrowed it.
+	ScreenTargets []declaration.ScreenTarget
+	// Forbidden names the connectors whose tool calls an organization's decision forbids the Bot, as
+	// its declaration's ForbidAnnotation lists them.
+	Forbidden []string
+	// Task is the identifier of the task the Bot has in hand, and empty where it has none.
+	Task string
 	// AuthKind is how the Bot reaches its model (OBJ-9): v1alpha1.AuthKindSubscription where the place
 	// keeps a login for its harness, and AuthKindAPIKey, the model gateway, otherwise.
 	AuthKind string
@@ -68,8 +77,21 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 		Egress:      len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
 		Subscription: bot.Spec.Agent.Auth == declaration.AuthSubscription,
 	}
+	for _, c := range strings.Split(bot.Annotations[ForbidAnnotation], ",") {
+		if c = strings.TrimSpace(c); c != "" {
+			answer.Forbidden = append(answer.Forbidden, c)
+		}
+	}
+	if a := s.activity[name]; a.busy() {
+		answer.Task = a.currentID
+	}
 	if bot.Spec.WorkspaceStart != nil {
 		answer.WorkspaceStart = bot.Spec.WorkspaceStart.Time
+	}
+	for _, t := range bot.Spec.ScreenTargets {
+		if t.Enabled && t.Kind == declaration.ScreenBrowser {
+			answer.ScreenTargets = append(answer.ScreenTargets, t)
+		}
 	}
 	for _, t := range bot.Spec.Permissions.Tools {
 		if t.Server == "" {

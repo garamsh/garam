@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -20,6 +21,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/internal/hostnet"
 )
 
 // browserBuildVariable names the pinned chrome-headless-shell the browser tests run; they skip
@@ -63,15 +66,15 @@ func newOutside(t *testing.T) *outside {
 	return o
 }
 
-func (o *outside) network() egressNet {
-	return egressNet{
-		lookupIP: func(_ context.Context, host string) ([]netip.Addr, error) {
+func (o *outside) network() hostnet.Net {
+	return hostnet.Net{
+		LookupIP: func(_ context.Context, host string) ([]netip.Addr, error) {
 			if addrs, ok := o.names[host]; ok {
 				return addrs, nil
 			}
 			return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
 		},
-		dialAddr: func(ctx context.Context, addr netip.AddrPort) (net.Conn, error) {
+		DialAddr: func(ctx context.Context, addr netip.AddrPort) (net.Conn, error) {
 			o.mu.Lock()
 			o.dialed = append(o.dialed, addr)
 			o.mu.Unlock()
@@ -187,7 +190,7 @@ func TestBrowser_HasNoWayOutButItsHosts(t *testing.T) {
 	o.names["private.test"] = []netip.Addr{netip.MustParseAddr("10.1.2.3")}
 	o.names["other.test"] = []netip.Addr{publicAddr}
 	spec := browserSpec(t, publicName, "private.test")
-	spec.network = o.network()
+	spec.Network = o.network()
 	log := &lockedBuffer{}
 	spec.Log = log
 	// bash's /dev/tcp opens a connection with no proxy: the sandbox's own network is loopback alone.
@@ -291,7 +294,10 @@ func TestBrowser_CloseEndsTheWholeProcessGroup(t *testing.T) {
 	default:
 		t.Fatal("Close returned before the sandbox ended")
 	}
-	assert.ErrorIs(t, syscall.Kill(-b.pid, 0), syscall.ESRCH, "no process of the group is left")
+	// The leader is reaped, and the rest of the group is killed with it but is reaped by init in its own
+	// time: a member that is dying still answers signal 0, so the group is waited on until it is gone.
+	assert.Eventually(t, func() bool { return errors.Is(syscall.Kill(-b.pid, 0), syscall.ESRCH) },
+		10*time.Second, 20*time.Millisecond, "no process of the group is left")
 	var exit *exec.ExitError
 	require.ErrorAs(t, b.Err(), &exit)
 	assert.True(t, exit.Sys().(syscall.WaitStatus).Signaled(), "the sandbox was killed")
@@ -419,7 +425,7 @@ func TestBrowser_ServesAPageFromAnAllowedHost(t *testing.T) {
 	s := newBrowserSandbox(t)
 	o := newOutside(t)
 	spec := browserSpec(t, publicName)
-	spec.network = o.network()
+	spec.Network = o.network()
 	d := startBrowser(t, s, spec)
 
 	errorText, text := d.visit(d.page(), "http://"+publicName+"/")
@@ -457,7 +463,7 @@ func TestBrowser_RefusesWhatItsRulesDoNot(t *testing.T) {
 	o.names["node.test"] = []netip.Addr{node}
 	o.names["other.test"] = []netip.Addr{publicAddr}
 	spec := browserSpec(t, publicName, "loopback.test", "private.test", "node.test")
-	spec.network = o.network()
+	spec.Network = o.network()
 	d := startBrowser(t, s, spec)
 	session := d.page()
 

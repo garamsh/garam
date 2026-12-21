@@ -320,7 +320,7 @@ func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target,
 	return nil
 }
 
-// toolsOf is the tools the Bot reaches in ws: its controller-mode entries, each at its socket, where the
+// toolsOf is the tools the Bot reaches in ws: its controller-mode entries, and the daemon's screen tools where it declares a target on, each at its socket, where the
 // daemon serves tool sockets and ws binds their directory, and none otherwise, as tools the place
 // holds unavailable (WS-1). They are in order of name, as the cluster's connector answers them, so a
 // Bot's harness is given its MCP servers in the same order at a PC and at a cluster (bot ADR 0099
@@ -330,7 +330,7 @@ func (s *accessServer) toolsOf(c caller, ws workspace.Workspace) ([]access.Tool,
 	if c.bot.ServerTools {
 		return nil, waiting("the place holds no view of the bot's tools")
 	}
-	if len(c.bot.ControllerTools) == 0 || s.tools == nil || !s.tools.served(ws) {
+	if s.tools == nil || !s.tools.served(ws) || len(c.bot.ControllerTools) == 0 && (s.tools.screens == nil || len(c.bot.ScreenTargets) == 0) {
 		return []access.Tool{}, nil
 	}
 	return s.tools.serve(c, ws.Name, slices.Sorted(slices.Values(c.bot.ControllerTools)))
@@ -487,6 +487,12 @@ func (s *accessServer) tokens(w http.ResponseWriter, r *http.Request, c caller) 
 		tokens.Model = access.Token{Token: model.Placeholder, ExpiresIn: modelKeyLife}
 	}
 	for _, tool := range tools {
+		if tool.Name == ScreenEntry {
+			// The screen socket is the Bot's own, as its directory is, and admits no token; the harness's
+			// proxy sends one all the same, so it is given one that names nothing.
+			tokens.Tools[tool.Name] = access.Token{Token: "screen-socket", ExpiresIn: int64(time.Hour / time.Second)}
+			continue
+		}
 		token, err := s.tools.issue(r.Context(), c, tool.Name)
 		if err != nil {
 			return err

@@ -4,7 +4,7 @@ How a bot works a browser, a phone or a desktop: the `screen` tools,
 the targets behind them, who watches and stops them, and what each
 placement needs.
 
-**None of this is built.** It is the direction
+**The browser target's `screen` tools are built** (`bot/pkg/screen`, served by the daemon at the Bot's socket); the Screen tab, the other targets and the rest of this are not. Each call is put to the organization's decision, carried to the daemon as the declaration annotation `bot.garam.sh/tool-call-forbidden` (the desktop writing it is a follow-up), and no call is answered for a task its owner has not confirmed, except one the person started at the PC; the socket admits the daemon's uid alone. It is the direction
 [ADR-0366](./adr/0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md)
 took, with bot ADR 0106 for the bot domain's half. The first edition
 is the browser on the PC and the Screen tab, by Theo's decision

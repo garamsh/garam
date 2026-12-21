@@ -46,6 +46,10 @@ func labelsOf(r Release, bot Bot, uid, attachment string) map[string]string {
 	}
 }
 
+// loopbackNames is what a workspace's NO_PROXY holds: the names of its own host, which a forward proxy
+// outside it cannot reach.
+const loopbackNames = "127.0.0.1,localhost,::1"
+
 func digest(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
@@ -54,8 +58,10 @@ func digest(s string) string {
 // specOf is the interface 3 spec of a workspace of class for the Bot's harness at place: the harness's
 // image, interface 2's port, and the egress the place gives that provider's workspaces (WS-1). Where the
 // provider serves gateway hosts and the place names its gateway's proxy, the workspace reaches
-// the place's gateway hosts through that proxy alone: its HTTPS_PROXY names it, and NO_PROXY is left
-// unset, since a name the workspace reaches directly it cannot reach at all.
+// the place's gateway hosts through that proxy alone: its HTTPS_PROXY names it, and NO_PROXY holds the
+// loopback names alone, which the workspace reaches directly and the proxy cannot (the adapter's own
+// listener for its harness is one). No other name is in it, since a name the workspace reaches
+// directly it cannot reach at all.
 func specOf(image string, class Class, place Place, caps workspace.Capabilities) workspace.Spec {
 	spec := workspace.Spec{
 		Image:     image,
@@ -65,7 +71,10 @@ func specOf(image string, class Class, place Place, caps workspace.Capabilities)
 	}
 	if caps.GatewayHosts && place.GatewayProxyURL != "" {
 		spec.GatewayHosts = slices.Clone(place.GatewayHosts)
-		spec.Env = map[string]string{"HTTPS_PROXY": place.GatewayProxyURL, "https_proxy": place.GatewayProxyURL}
+		spec.Env = map[string]string{
+			"HTTPS_PROXY": place.GatewayProxyURL, "https_proxy": place.GatewayProxyURL,
+			"NO_PROXY": loopbackNames, "no_proxy": loopbackNames,
+		}
 	}
 
 	return spec

@@ -92,7 +92,7 @@ func TestAcquire_BindsNoRouteOfABotThatAllowsNoPaidKey(t *testing.T) {
 }
 
 // A workspace of a provider that serves gateway hosts reaches the place's tool proxy through the egress
-// gateway's proxy alone, so it is given the proxy, no NO_PROXY and the tool proxy's host (GATE-1).
+// gateway's proxy alone, so it is given the proxy, a NO_PROXY of the loopback names alone and the tool proxy's host (GATE-1).
 func TestAcquire_GivesAGatewayHostsWorkspaceTheProxyAndTheToolProxysHost(t *testing.T) {
 	h := newHarness(t, options{gatewayHosts: true})
 	declared := h.bot()
@@ -106,8 +106,11 @@ func TestAcquire_GivesAGatewayHostsWorkspaceTheProxyAndTheToolProxysHost(t *test
 	require.NoError(t, err)
 	require.Len(t, held, 1)
 	assert.Equal(t, []string{gatewayToolHost}, held[0].Spec.GatewayHosts)
-	// A read answers each value redacted (LIFE-2), so the names alone are read back, and no NO_PROXY.
-	assert.Equal(t, map[string]string{"HTTPS_PROXY": workspace.Redacted, "https_proxy": workspace.Redacted}, held[0].Spec.Env)
+	// A read answers each value redacted (LIFE-2), so the names alone are read back.
+	assert.Equal(t, map[string]string{
+		"HTTPS_PROXY": workspace.Redacted, "https_proxy": workspace.Redacted,
+		"NO_PROXY": workspace.Redacted, "no_proxy": workspace.Redacted,
+	}, held[0].Spec.Env)
 }
 
 func TestAcquire_GivesAWorkspaceOfAProviderWithoutGatewayHostsNeitherProxyNorHost(t *testing.T) {

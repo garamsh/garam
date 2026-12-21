@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 20
     env:
       OUT: ${{ github.workspace }}/measurement
-      CHROME_VERSION: ${{ inputs.chrome_version }}
+      CHROME_VERSION: ${{ inputs.chrome_version || '159.0.8154.112' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -4,7 +4,7 @@ The spec's own versions, [semver](https://semver.org/). Capability versions are 
 
 ## 1.0.0-rc.5
 
-- Node API: when the caller's token carries an `act` claim, an AuthZEN Access Evaluation request carries `context.actor` with the issuer and subject of the outermost `act` only; a nested `act` is not passed on. A token without `act` gives a request without `context.actor`, and the subject is unchanged either way. No capability's version changes.
+- Node API: when the caller's token carries an `act` claim, an AuthZEN Access Evaluation request carries `context.actor`, built from the outermost `act` only (a nested `act` is not passed on): `{"type": "bot", "id": "<act.sub>", "properties": {"iss": "<act.iss>"}}`, with `properties` left out when that `act` carries no `iss`. A token without `act` gives a request without `context.actor`, and the subject is unchanged either way. No capability's version changes.
 
 ## 1.0.0-rc.4
 

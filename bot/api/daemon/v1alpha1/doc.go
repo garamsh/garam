@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.24.0"
+const SpecRelease = "0.25.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -88,6 +88,10 @@ const (
 	ErrMemoryTooLarge         = "memory_too_large"
 	ErrMemoryForbidden        = "memory_forbidden"
 	ErrMemoryChanged          = "memory_changed"
+	ErrScreenForbidden        = "screen_forbidden"
+	ErrScreenHeld             = "screen_held"
+	ErrScreenNotHeld          = "screen_not_held"
+	ErrBotBusy                = "bot_busy"
 )
 
 // ConditionAvailable is a Bot's condition that STA-2 of interface 1 sets, and ReasonStopped the reason

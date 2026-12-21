@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -31,6 +32,11 @@ const DefaultScreenRound = 30 * time.Second
 // target on.
 type ScreenLauncher interface {
 	Launch(ctx context.Context, bot string, hosts []string) (screen.Target, error)
+}
+
+// ScreenClearer is a ScreenLauncher that can empty the profile of a Bot's browser (SCREEN-7).
+type ScreenClearer interface {
+	Clear(ctx context.Context, bot string) error
 }
 
 // ForbidAnnotation is the annotation of a Bot's declaration that lists, comma separated, the
@@ -153,28 +159,96 @@ func (s screenSource) Start(ctx context.Context, info screen.Info) (screen.Targe
 	return s.launcher.Launch(ctx, s.bot, info.Hosts)
 }
 
+// Clear empties the Bot's profile, where the launcher can (SCREEN-7).
+func (s screenSource) Clear(ctx context.Context, _ screen.Info) error {
+	c, ok := s.launcher.(ScreenClearer)
+	if !ok {
+		return screen.ErrNoClear
+	}
+	return c.Clear(ctx, s.bot)
+}
+
+// ScreenHub holds one screen.Manager for each Bot that has screen targets, which the Bot's tool socket
+// and the owner's Screen calls (interface 12's SCREEN-1 to SCREEN-9) share: a take over made by the
+// owner is what the Bot's next call finds, and the owner's confirmation of a task is what its next
+// call is answered by. It runs each manager's round until it is closed.
+type ScreenHub struct {
+	launcher ScreenLauncher
+	round    time.Duration
+	log      *slog.Logger
+	confirms *taskConfirms
+
+	mu      sync.Mutex
+	entries map[string]*hubEntry
+	closed  bool
+}
+
+type hubEntry struct {
+	uid     string
+	manager *screen.Manager
+	stop    context.CancelFunc
+}
+
+// NewScreenHub makes a hub that starts targets through launcher and checks the running ones against the
+// Bots' declarations every round (DefaultScreenRound where zero).
+func NewScreenHub(launcher ScreenLauncher, round time.Duration) *ScreenHub {
+	if round <= 0 {
+		round = DefaultScreenRound
+	}
+	return &ScreenHub{launcher: launcher, round: round, log: slog.New(slog.DiscardHandler), confirms: newTaskConfirms(), entries: map[string]*hubEntry{}}
+}
+
+// manager is the Bot's manager, made at its first use. The declaration is the permission: a Bot that no
+// longer declares a target on has none, and the source answers no target for it. The decision of the
+// organization is asked at each call and each round: a connector the declaration lists forbidden is
+// stopped, and the round closes what runs.
+func (h *ScreenHub) manager(place Service, bot, uid string) *screen.Manager {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if e, ok := h.entries[bot]; ok {
+		if e.uid == uid {
+			return e.manager
+		}
+		e.stop()
+		delete(h.entries, bot)
+	}
+	src := screenSource{place: place, bot: bot, uid: uid, launcher: h.launcher, confirms: h.confirms}
+	m := screen.NewManager(src, func(_ context.Context, connector string) bool { return src.permitted(connector) }).Log(h.log)
+	ctx, stop := context.WithCancel(context.Background())
+	if h.closed {
+		stop()
+	}
+	go m.Run(ctx, h.round)
+	h.entries[bot] = &hubEntry{uid: uid, manager: m, stop: stop}
+	return m
+}
+
+// drop ends the Bot's manager, and the browsers it runs.
+func (h *ScreenHub) drop(bot string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if e, ok := h.entries[bot]; ok {
+		e.stop()
+		delete(h.entries, bot)
+	}
+}
+
+// Close ends every manager.
+func (h *ScreenHub) Close() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.closed = true
+	for bot, e := range h.entries {
+		e.stop()
+		delete(h.entries, bot)
+	}
+}
+
 // listenScreen serves the Bot's screen tools at the screen socket of its directory, which any account of
 // the workspace may reach (SOCK-1): the socket is the Bot's own, as its directory is. A target is
 // started at its first call, and a round closes the one the declaration no longer keeps on.
 func (t *toolSockets) listenScreen(set *socketSet, place Service) (*http.Server, error) {
-	src := screenSource{place: place, bot: set.bot, uid: set.uid, launcher: t.screens, confirms: t.confirms}
-	// The declaration is the permission: a Bot that no longer declares the target on has none, and the
-	// source answers no target for it. The decision of the organization is asked at each call and each
-	// round: a connector the declaration lists forbidden is stopped, and the round closes what runs.
-	manager := screen.NewManager(src, func(_ context.Context, connector string) bool { return src.permitted(connector) }).Log(t.log)
-	server, err := listenOn(filepath.Join(set.dir, ScreenEntry), manager.Handler(), screenMode(t.screenPeers), screenAllowed(t.screenPeers))
-	if err != nil {
-		return nil, err
-	}
-	round := t.round
-	if round <= 0 {
-		round = DefaultScreenRound
-	}
-	ctx, stop := context.WithCancel(context.Background())
-	go manager.Run(ctx, round)
-	set.manager, set.stop = manager, stop
-
-	return server, nil
+	return listenOn(filepath.Join(set.dir, ScreenEntry), t.screens.manager(place, set.bot, set.uid).Handler(), screenMode(t.screenPeers), screenAllowed(t.screenPeers))
 }
 
 // screenMode is the mode of the screen socket: the daemon's account alone reaches it where no other

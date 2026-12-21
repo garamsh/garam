@@ -351,10 +351,11 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	}
 	// The browser of a Bot's screen target runs in a sandbox of the host sandbox's own kind, so it is
 	// offered where that provider is linked; the pin's manager is given it once the pin is read.
-	var screens daemon.ScreenLauncher
+	var screens *daemon.ScreenHub
 	launcher := newBrowserLauncher(cfg)
 	if slices.ContainsFunc(workspaces, func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }) {
-		screens = launcher
+		screens = daemon.NewScreenHub(launcher, daemon.DefaultScreenRound)
+		defer screens.Close()
 	}
 	host, err := daemon.NewHostRunner(svc, daemon.HostRunnerOptions{
 		Screens:     screens,
@@ -398,7 +399,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	admission.Refresh()
 	go admission.Run(ctx)
 	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
-		daemon.WithMemory(daemon.NewMemory(svc, workspaces))))
+		daemon.WithMemory(daemon.NewMemory(svc, workspaces)), daemon.WithScreens(screens)))
 }
 
 // switchersOf is each linked provider that seeds a running workspace from another engine account, the

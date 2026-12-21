@@ -63,6 +63,8 @@ type Manager struct {
 
 	mu      sync.Mutex
 	running map[string]*running
+	// held is the targets the person has taken over, until a hand back.
+	held map[string]bool
 }
 
 type running struct {
@@ -76,7 +78,7 @@ type running struct {
 
 // NewManager returns a Manager over src, each call and round checked with permit.
 func NewManager(src Source, permit Permit) *Manager {
-	return &Manager{src: src, permit: permit, log: slog.New(slog.DiscardHandler), running: map[string]*running{}}
+	return &Manager{src: src, permit: permit, log: slog.New(slog.DiscardHandler), running: map[string]*running{}, held: map[string]bool{}}
 }
 
 // Log has the Manager write a line for each call it serves to log: the tool, the target, how long it
@@ -96,6 +98,12 @@ func (m *Manager) Sweep(ctx context.Context) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	for kind := range m.held {
+		// A take over of a target the declaration no longer keeps on ends with it.
+		if !on[kind] {
+			delete(m.held, kind)
+		}
+	}
 	for kind, r := range m.running {
 		if !on[kind] {
 			_ = r.target.Close()
@@ -153,6 +161,9 @@ func (m *Manager) pick(ctx context.Context, kind string) (*running, error) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.held[kind] {
+		return nil, refuse(CodeTakenOver, "the person has taken over the target %q and has not handed it back", kind)
+	}
 	if !m.permit(ctx, ConnectorOf(kind)) {
 		if r, ok := m.running[kind]; ok {
 			_ = r.target.Close()

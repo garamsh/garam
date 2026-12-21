@@ -51,6 +51,8 @@ type TargetState struct {
 	Kind   string   `json:"kind"`
 	State  string   `json:"state"`
 	Hosts  []string `json:"hosts"`
+	// Held is whether the person has taken the target over.
+	Held bool `json:"held"`
 }
 
 // Targets is screen_targets' answer.
@@ -103,7 +105,7 @@ func (m *Manager) register(s *mcp.Server) {
 				state = "running"
 			}
 			m.mu.Unlock()
-			out.Targets = append(out.Targets, TargetState{Target: info.Kind, Kind: info.Kind, State: state, Hosts: append([]string{}, info.Hosts...)})
+			out.Targets = append(out.Targets, TargetState{Target: info.Kind, Kind: info.Kind, State: state, Hosts: append([]string{}, info.Hosts...), Held: m.isHeld(info.Kind)})
 		}
 
 		return nil, out, nil

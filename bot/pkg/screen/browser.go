@@ -485,6 +485,15 @@ func (b *Browser) Type(ctx context.Context, tab string, handle int64, text strin
 	return b.c.call(ctx, session, "Input.insertText", map[string]any{"text": text}, nil)
 }
 
+func (b *Browser) Insert(ctx context.Context, tab, text string) error {
+	session, err := b.session(tab)
+	if err != nil {
+		return err
+	}
+
+	return b.c.call(ctx, session, "Input.insertText", map[string]any{"text": text}, nil)
+}
+
 func (b *Browser) Scroll(ctx context.Context, tab string, dx, dy float64) error {
 	session, err := b.session(tab)
 	if err != nil {

@@ -40,10 +40,7 @@ func (l *browserLauncher) Launch(ctx context.Context, bot string, hosts []string
 	if err != nil {
 		return nil, err
 	}
-	// A folder of the Bot's by a name that is the same for each of its starts, so its profile, and a
-	// sign-in made in it, stay; the name is a digest, as a Bot's name is no path.
-	sum := sha256.Sum256([]byte(bot))
-	own := filepath.Join(l.cfg.browser.dir, "bots", hex.EncodeToString(sum[:])[:16])
+	own := l.own(bot)
 	spec := hostworkspace.BrowserSpec{Executable: build, Profile: filepath.Join(own, "profile"), Downloads: filepath.Join(own, "downloads"), Hosts: hosts}
 	for _, d := range []string{spec.Profile, spec.Downloads} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -64,4 +61,23 @@ func (l *browserLauncher) Launch(ctx context.Context, bot string, hosts []string
 	}
 
 	return target, nil
+}
+
+// own is the folder of the Bot's by a name that is the same for each of its starts, so its profile, and a
+// sign-in made in it, stay; the name is a digest, as a Bot's name is no path.
+func (l *browserLauncher) own(bot string) string {
+	sum := sha256.Sum256([]byte(bot))
+	return filepath.Join(l.cfg.browser.dir, "bots", hex.EncodeToString(sum[:])[:16])
+}
+
+// Clear empties the Bot's profile: its cookies, its sign-ins and what its pages stored (SCREEN-7). Its
+// downloads stay, as they are files the Bot was given and not what a page remembers. The browser is
+// closed before, which the screen manager does.
+func (l *browserLauncher) Clear(_ context.Context, bot string) error {
+	profile := filepath.Join(l.own(bot), "profile")
+	if err := os.RemoveAll(profile); err != nil {
+		return fmt.Errorf("empty the Bot's browser profile: %w", err)
+	}
+
+	return os.MkdirAll(profile, 0o700)
 }

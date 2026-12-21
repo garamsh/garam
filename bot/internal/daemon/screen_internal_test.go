@@ -4,13 +4,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -41,6 +46,7 @@ func (f *screenTarget) Navigate(context.Context, string, string) error { return 
 func (f *screenTarget) Read(context.Context, string) (screen.Reading, error) {
 	return screen.Reading{Host: "allowed.test"}, nil
 }
+func (f *screenTarget) Insert(context.Context, string, string) error       { return nil }
 func (f *screenTarget) Screenshot(context.Context, string) ([]byte, error) { return nil, nil }
 func (f *screenTarget) Click(context.Context, string, int64) error         { return nil }
 func (f *screenTarget) ClickAt(context.Context, string, float64, float64) (int64, error) {
@@ -51,13 +57,27 @@ func (f *screenTarget) Scroll(context.Context, string, float64, float64) error {
 func (f *screenTarget) Close() error                                           { f.closed.Store(true); return nil }
 
 type screenLauncher struct {
-	target *screenTarget
-	hosts  atomic.Value // []string of the last start
+	target  *screenTarget
+	cleared atomic.Value // the Bot of the last clear
+	hosts   atomic.Value // []string of the last start
+}
+
+func (l *screenLauncher) Clear(_ context.Context, bot string) error {
+	l.cleared.Store(bot)
+	return nil
 }
 
 func (l *screenLauncher) Launch(_ context.Context, _ string, hosts []string) (screen.Target, error) {
 	l.hosts.Store(hosts)
 	return l.target, nil
+}
+
+// hubOf is a hub over launcher that ends with the test.
+func hubOf(t *testing.T, launcher ScreenLauncher, round time.Duration) *ScreenHub {
+	t.Helper()
+	hub := NewScreenHub(launcher, round)
+	t.Cleanup(hub.Close)
+	return hub
 }
 
 func screenBot(enabled string) string {
@@ -89,7 +109,7 @@ func screenCall(t *testing.T, socket, tool string, args map[string]any) (string,
 func TestScreenSocket_ServesAnEnabledBrowserTargetAtTheBotsSocketAndClosesItWhenTheDeclarationDropsIt(t *testing.T) {
 	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, screenBot("true"))
 	launcher := &screenLauncher{target: &screenTarget{}}
-	s.tools.screens, s.tools.round = launcher, 20*time.Millisecond
+	s.tools.screens = NewScreenHub(launcher, 20*time.Millisecond)
 	key := newKey(t)
 
 	s.tools.log = slog.New(slog.DiscardHandler)
@@ -137,7 +157,7 @@ func TestScreenSocket_ServesNothingWhereNoTargetIsOnOrNoLauncherIsLinked(t *test
 	assert.Empty(t, acquired(t, s, place, newKey(t)).Tools, "no launcher")
 
 	s, place, _, _ = socketAccess(t, v1alpha1.PlacePC, screenBot("false"))
-	s.tools.screens = &screenLauncher{target: &screenTarget{}}
+	s.tools.screens = NewScreenHub(&screenLauncher{target: &screenTarget{}}, 0)
 	assert.Empty(t, acquired(t, s, place, newKey(t)).Tools, "a target that is off")
 }
 
@@ -182,7 +202,7 @@ func screenSocketOf(t *testing.T, s *accessServer, place *onePlace, provider *wo
 func TestScreenSocket_ATaskTheOwnerHasNotConfirmedHasNoScreenCallAnswered(t *testing.T) {
 	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, screenBot("true"))
 	launcher := &screenLauncher{target: &screenTarget{}}
-	s.tools.screens = launcher
+	s.tools.screens = hubOf(t, launcher, time.Hour)
 	socket := screenSocketOf(t, s, place, provider)
 	open := map[string]any{"target": "browser", "url": "https://allowed.test/"}
 
@@ -221,7 +241,7 @@ func TestScreenSocket_ATaskTheOwnerHasNotConfirmedHasNoScreenCallAnswered(t *tes
 func TestScreenSocket_AForbidOfTheOrganizationStopsTheCallsAndClosesTheBrowserWithinARound(t *testing.T) {
 	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, screenBot("true"))
 	launcher := &screenLauncher{target: &screenTarget{}}
-	s.tools.screens, s.tools.round = launcher, 20*time.Millisecond
+	s.tools.screens = hubOf(t, launcher, 20*time.Millisecond)
 	socket := screenSocketOf(t, s, place, provider)
 	taskInHand(t, svc, "task-1")
 	_, err := s.ConfirmScreenTask("ada")
@@ -242,7 +262,7 @@ func TestScreenSocket_AForbidOfTheOrganizationStopsTheCallsAndClosesTheBrowserWi
 // screen's is not another's.
 func TestScreenSocket_AForbidOfAnotherConnectorStopsNothing(t *testing.T) {
 	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, screenBot("true"))
-	s.tools.screens = &screenLauncher{target: &screenTarget{}}
+	s.tools.screens = hubOf(t, &screenLauncher{target: &screenTarget{}}, time.Hour)
 	socket := screenSocketOf(t, s, place, provider)
 	taskInHand(t, svc, "task-1")
 	_, err := s.ConfirmScreenTask("ada")
@@ -258,7 +278,7 @@ func TestScreenSocket_AForbidOfAnotherConnectorStopsNothing(t *testing.T) {
 // socket's mode and its peer check.
 func TestScreenSocket_IsTheDaemonsAloneAndRefusesAnAccountItDoesNotListOverARealConnection(t *testing.T) {
 	s, place, provider, _ := socketAccess(t, v1alpha1.PlacePC, screenBot("true"))
-	s.tools.screens = &screenLauncher{target: &screenTarget{}}
+	s.tools.screens = hubOf(t, &screenLauncher{target: &screenTarget{}}, time.Hour)
 	socket := screenSocketOf(t, s, place, provider)
 	info, err := os.Stat(socket)
 	require.NoError(t, err)
@@ -297,8 +317,9 @@ func TestScreenSocket_IsTheDaemonsAloneAndRefusesAnAccountItDoesNotListOverAReal
 func TestScreenSocket_TheDaemonsLogHoldsTheCallAndNotTheTextTyped(t *testing.T) {
 	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, screenBot("true"))
 	var logs bytes.Buffer
-	s.tools.log = slog.New(slog.NewTextHandler(&logs, nil))
-	s.tools.screens = &screenLauncher{target: &screenTarget{}}
+	hub := hubOf(t, &screenLauncher{target: &screenTarget{}}, time.Hour)
+	hub.log = slog.New(slog.NewTextHandler(&logs, nil))
+	s.tools.screens = hub
 	socket := screenSocketOf(t, s, place, provider)
 	taskInHand(t, svc, "task-1")
 	_, err := s.ConfirmScreenTask("ada")
@@ -309,4 +330,87 @@ func TestScreenSocket_TheDaemonsLogHoldsTheCallAndNotTheTextTyped(t *testing.T) 
 
 	assert.Contains(t, logs.String(), "screen_type")
 	assert.NotContains(t, logs.String(), "correct-horse-battery")
+}
+
+// screenPeer is a request context whose connection's peer is this process, as T-4 reads one.
+func screenPeer(t *testing.T) context.Context {
+	t.Helper()
+	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	require.NoError(t, err)
+	var conns []net.Conn
+	for i, fd := range fds {
+		file := os.NewFile(uintptr(fd), fmt.Sprintf("screen-peer-%d", i))
+		conn, err := net.FileConn(file)
+		require.NoError(t, err)
+		require.NoError(t, file.Close())
+		conns = append(conns, conn)
+	}
+	t.Cleanup(func() {
+		for _, c := range conns {
+			_ = c.Close()
+		}
+	})
+	return v1alpha1.ConnContext(context.Background(), conns[0])
+}
+
+func screenRoute(t *testing.T, h http.Handler, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	r := httptest.NewRequestWithContext(screenPeer(t), method, v1alpha1.Prefix+"/objects/Bot/ada/screen"+path, strings.NewReader(body))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+// TestScreenCalls_ATakeOverAnswersTheBotTakenOverUntilHandBackAndRefusesASecondAccount holds that the owner's take
+// over, made through the daemon's API, is what the Bot's next call at its socket finds (SCREEN-4, SCREEN-8): the
+// Bot's call answers taken-over until the hand back and works after it, input is taken while held alone, an
+// account that is not the owner's is refused each route, and the profile is emptied through the launcher.
+func TestScreenCalls_ATakeOverAnswersTheBotTakenOverUntilHandBackAndRefusesASecondAccount(t *testing.T) {
+	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, screenBot("true"))
+	launcher := &screenLauncher{target: &screenTarget{}}
+	hub := hubOf(t, launcher, time.Hour)
+	s.tools.screens = hub
+	acquired(t, s, place, newKey(t))
+	made, err := provider.List(t.Context())
+	require.NoError(t, err)
+	socket := filepath.Join(made[0].Spec.SocketDirs[0].Host, ScreenEntry)
+	owner := NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()}, slog.New(slog.NewTextHandler(io.Discard, nil)), WithScreens(hub))
+	other := NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid() + 1}, slog.New(slog.NewTextHandler(io.Discard, nil)), WithScreens(hub))
+
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, ""}, {http.MethodGet, "/browser/frames"}, {http.MethodPost, "/browser/takeover"},
+		{http.MethodPost, "/browser/handback"}, {http.MethodPost, "/browser/input"}, {http.MethodPost, "/browser/clear-profile"},
+	} {
+		got := screenRoute(t, other, route.method, route.path, `{"type":"click"}`)
+		assert.Equal(t, http.StatusForbidden, got.Code, "%s %s: %s", route.method, route.path, got.Body)
+		assert.Contains(t, got.Body.String(), v1alpha1.ErrScreenForbidden)
+	}
+	assert.Nil(t, launcher.hosts.Load(), "a refused account starts no browser")
+	list := screenRoute(t, owner, http.MethodGet, "", "")
+	require.Equal(t, http.StatusOK, list.Code, list.Body.String())
+	assert.JSONEq(t, `{"targets":[{"target":"browser","state":"ready","held":false}]}`, list.Body.String())
+
+	assert.Equal(t, http.StatusConflict, screenRoute(t, owner, http.MethodPost, "/browser/input", `{"type":"click","x":1,"y":1}`).Code, "no input while the Bot has it")
+	text, isErr := screenCall(t, socket, "screen_open", map[string]any{"target": "browser", "url": "https://allowed.test/"})
+	require.False(t, isErr, text)
+
+	require.Equal(t, http.StatusNoContent, screenRoute(t, owner, http.MethodPost, "/browser/takeover", "").Code)
+	assert.Equal(t, http.StatusConflict, screenRoute(t, owner, http.MethodPost, "/browser/takeover", "").Code, "a second take over")
+	text, isErr = screenCall(t, socket, "screen_open", map[string]any{"target": "browser", "url": "https://allowed.test/"})
+	assert.True(t, isErr)
+	assert.Contains(t, text, "taken-over", "the Bot's call while the owner holds the target")
+	_, isErr = screenCall(t, socket, "screen_targets", map[string]any{})
+	assert.False(t, isErr, "the Bot can still list its targets")
+	for _, body := range []string{`{"type":"click","x":1,"y":1}`, `{"type":"text","text":"hi"}`, `{"type":"scroll","dy":5}`} {
+		assert.Equal(t, http.StatusNoContent, screenRoute(t, owner, http.MethodPost, "/browser/input", body).Code, body)
+	}
+	assert.Equal(t, http.StatusBadRequest, screenRoute(t, owner, http.MethodPost, "/browser/input", `{"type":"drag"}`).Code)
+
+	require.Equal(t, http.StatusNoContent, screenRoute(t, owner, http.MethodPost, "/browser/handback", "").Code)
+	text, isErr = screenCall(t, socket, "screen_open", map[string]any{"target": "browser", "url": "https://allowed.test/"})
+	assert.False(t, isErr, "the Bot's call after the hand back: %s", text)
+
+	require.Equal(t, http.StatusNoContent, screenRoute(t, owner, http.MethodPost, "/browser/clear-profile", "").Code)
+	assert.Equal(t, "ada", launcher.cleared.Load(), "the profile of the Bot was emptied")
+	assert.True(t, launcher.target.closed.Load(), "its browser ended with it")
 }

@@ -9,6 +9,8 @@ name: measure chromium apparmor
 # container.
 
 on:
+  push:
+    branches: [sauce-git/apparmor-path-profile-measurement]
   workflow_dispatch:
     inputs:
       chrome_version:

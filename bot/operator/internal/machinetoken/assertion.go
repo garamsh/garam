@@ -22,6 +22,11 @@ const jtiBytes = 32
 // sign makes one assertion over id's key, naming the kid of that same key, a jti fresh from random,
 // and iat at now.
 func sign(id Signer, now time.Time, random io.Reader) (string, error) {
+	return signAs(id, id.ClientID, nil, now, random)
+}
+
+// signAs is sign for an assertion whose sub is subject, carrying the claims extra beside the registered ones.
+func signAs(id Signer, subject string, extra any, now time.Time, random io.Reader) (string, error) {
 	kid, err := thumbprint(&id.Key.PublicKey)
 	if err != nil {
 		return "", err
@@ -38,14 +43,18 @@ func sign(id Signer, now time.Time, random io.Reader) (string, error) {
 		return "", fmt.Errorf("prepare the assertion's signer: %w", err)
 	}
 	issued := now.Truncate(time.Second)
-	return jwt.Signed(signer).Claims(jwt.Claims{
+	builder := jwt.Signed(signer).Claims(jwt.Claims{
 		Issuer:   id.ClientID,
-		Subject:  id.ClientID,
+		Subject:  subject,
 		Audience: jwt.Audience{id.TokenURL},
 		IssuedAt: jwt.NewNumericDate(issued),
 		Expiry:   jwt.NewNumericDate(issued.Add(assertionLifetime)),
 		ID:       base64.RawURLEncoding.EncodeToString(nonce),
-	}).Serialize()
+	})
+	if extra != nil {
+		builder = builder.Claims(extra)
+	}
+	return builder.Serialize()
 }
 
 // thumbprint is the key's RFC 7638 SHA-256 thumbprint, base64url without padding.

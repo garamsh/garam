@@ -4,6 +4,8 @@ package server
 
 import (
 	"net/http"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -258,4 +260,27 @@ func carriesWritingRequestsTraceparent(t *testing.T) {
 	untraced := target.Poll(t, bearer, page.Cursor, 0).Page(t)
 	require.Len(t, untraced.Changes, 1)
 	assert.Empty(t, untraced.Changes[0].Traceparent, "DECL-18: a revision written with none carries none")
+}
+
+// carriesResourceGRN requires each apply change to carry the GRN of its declared resource, the one the
+// fixture says the server named it by, in the record's organization and of the declared kind, in the full
+// set and in a later change (DECL-19).
+func carriesResourceGRN(t *testing.T) {
+	record, bearer := target.Connect(t)
+	id, named := target.DeclareNamed(t, record.Cluster, "", bot("a"))
+	org, _, ok := strings.Cut(strings.TrimPrefix(record.Cluster, "grn:"), "/")
+	require.True(t, ok, "the record's GRN names its organization")
+	require.Regexp(t, "^grn:"+regexp.QuoteMeta(org)+"/iam/bot/[^/]+$", named, "DECL-19: the fixture names the Bot by its GRN")
+
+	full := target.FullSet(t, bearer)
+	require.Len(t, full[0].Changes, 1)
+	assert.Equal(t, named, full[0].Changes[0].GRN, "DECL-19: the full set carries the resource's GRN")
+
+	cursor := lastCursor(full)
+	again, renamed := target.DeclareNamed(t, record.Cluster, id, bot("a"))
+	assert.Equal(t, named, renamed, "DECL-19: a next generation keeps the resource's GRN")
+	page := target.Poll(t, bearer, cursor, 0).Page(t)
+	require.Len(t, page.Changes, 1)
+	assert.Equal(t, again, page.Changes[0].ID)
+	assert.Equal(t, named, page.Changes[0].GRN, "DECL-19: a later change carries the same GRN")
 }

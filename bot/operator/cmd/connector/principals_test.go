@@ -47,6 +47,20 @@ func (appliedOnly) Bot(namespace, name string) (declaration.AppliedBot, bool) {
 	return declaration.AppliedBot{}, false
 }
 
+// appliedWithGRN is a declarations domain that applied team-a/mira for the declaration b-1, under the GRN
+// garam drew.
+type appliedWithGRN struct{ declaration.Service }
+
+func (appliedWithGRN) Bot(string, string) (declaration.AppliedBot, bool) {
+	return declaration.AppliedBot{DeclarationID: "b-1", UID: brokerBotUID, GRN: "grn:acme/iam/bot/drawn-7"}, true
+}
+
+func TestBotPrincipals_AreTheGRNGaramDrewWhereItSentOne(t *testing.T) {
+	principals := &botPrincipals{record: "grn:acme/iam/cluster/c-1", declarations: appliedWithGRN{}}
+	assert.Equal(t, "grn:acme/iam/bot/drawn-7",
+		principals.of(workspaceaccess.Bot{Namespace: brokerBotNamespace, Name: brokerBot}))
+}
+
 func TestBotPrincipals_AreTheGRNsOfTheBotsThisRecordApplied(t *testing.T) {
 	principals := &botPrincipals{}
 	mira := workspaceaccess.Bot{Namespace: brokerBotNamespace, Name: brokerBot}

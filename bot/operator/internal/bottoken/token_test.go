@@ -61,6 +61,23 @@ func TestServe_AnswersATokenBoundToTheKeyThatSignedTheProof(t *testing.T) {
 	}
 }
 
+func TestServe_NamesTheBotByTheGRNGaramDrewForIt(t *testing.T) {
+	s := start(t)
+	s.placeGRN(watched, mira, "decl-mira", "grn:acme/iam/bot/drawn-7")
+	p := newProcess(t)
+	credential := s.api.credentialFor(t, watched, mira)
+	relayed := s.call(t, credential, p.proof(t, s.mint.server.URL+"/oauth/token", ""))
+	require.Equal(t, useNonce, relayed.code())
+
+	answered := s.call(t, credential, p.proof(t, s.mint.server.URL+"/oauth/token", relayed.nonce))
+
+	require.Equal(t, http.StatusOK, answered.status, answered.body)
+	exchanges := s.mint.read()
+	require.NotEmpty(t, exchanges)
+	assert.Equal(t, "grn:acme/iam/bot/drawn-7", exchanges[len(exchanges)-1].form["subject_token"],
+		"the principal is the bot's GRN, not the declaration's id")
+}
+
 func TestServe_AnswersTheNonceItHoldsWithoutAskingGaram(t *testing.T) {
 	s := start(t)
 	first := s.obtain(t, s.api.credentialFor(t, watched, mira), newProcess(t))

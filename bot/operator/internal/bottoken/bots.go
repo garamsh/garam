@@ -7,6 +7,8 @@ import "context"
 type Applied struct {
 	DeclarationID string
 	UID           string
+	// GRN is the Bot's GRN where garam named it (DECL-19), and empty where its declaration identifier makes it.
+	GRN string
 }
 
 // Bots answers the Bots the connector applied, from what it holds of its own writes. No object's marker

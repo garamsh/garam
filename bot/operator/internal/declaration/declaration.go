@@ -47,6 +47,9 @@ type Result struct {
 type AppliedBot struct {
 	DeclarationID string
 	UID           string
+	// GRN is the Bot's GRN as the declaration's change named it (DECL-19), empty where the server named
+	// none: the Bot is then known by the GRN its declaration identifier makes.
+	GRN string
 }
 
 // Ref names one object of a declared kind.

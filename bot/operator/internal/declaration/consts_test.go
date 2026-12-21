@@ -5,3 +5,6 @@ const kindBot = "Bot"
 
 // releaseBot is the release the tests report for Bot.
 const releaseBot = "0.16.0"
+
+// opApply is the op of a change that applies.
+const opApply = "apply"

@@ -2,145 +2,67 @@ package bottoken
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"net/url"
-	"strings"
-	"sync"
+	"time"
+
+	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 )
 
-// The RFC 8693 names garam's bot token exchange takes (garam's api/machine.yaml
-// §exchangeClientAssertion, at garam 371af83ebcc3a3af033929578e0b12abf54ed872).
 const (
-	grantTokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange"
-	tokenTypeBot       = "urn:garam:params:oauth:token-type:bot"
-	tokenTypeAccess    = "urn:ietf:params:oauth:token-type:access_token"
-	tokenTypeDPoP      = "DPoP"
-	headerProof        = "DPoP"
-	// headerBot is interface 6's Garam-Bot header, which the pinned api module does not name yet.
+	tokenTypeDPoP = "DPoP"
+	// headerProof, headerBot and headerNonce are interface 6's header names, which the pinned api module
+	// does not name.
+	headerProof      = "DPoP"
 	headerBot        = "Garam-Bot"
 	headerNonce      = "DPoP-Nonce"
 	headerRetryAfter = "Retry-After"
-	// maxAnswer bounds what is read of garam's answer.
-	maxAnswer = 64 << 10
+	// scopeMessage is the one scope the process's token asks for: the action of garam's mailbox, chat,
+	// room and presence routes (garam-server ADR 0374 decision 8).
+	scopeMessage = "iam:message.send"
 )
 
-// Token is garam's bot token, bound to the key that signed the proof it was exchanged with.
+// Token is garam's delegated token for the bot, bound to the key that signed the proof it was exchanged
+// with.
 type Token struct {
 	AccessToken string `json:"access_token"`
 	TokenType   string `json:"token_type"`
 	ExpiresIn   int64  `json:"expires_in"`
 }
 
-// exchanger makes garam's bot token exchange under the cluster's token, and keeps the DPoP nonce garam
-// last answered (NONCE-1).
-type exchanger struct {
-	http       *http.Client
-	tokenURL   func() string
-	actor      func(ctx context.Context) (string, error)
-	invalidate func(token string)
-
-	mu    sync.Mutex
-	nonce string
+// Delegator is the delegation exchange of garam-server ADR 0362 as the connector makes it: the instance's
+// access token is the subject, an assertion for the bot carrying jwk is the actor. It checks the answer's
+// lifetime, DPoP type, cnf.jkt and act.sub (machinetoken.Delegation is the one implementation).
+type Delegator interface {
+	Exchange(ctx context.Context, bot string, jwk any, jkt, audience string, scope []string) (machinetoken.Delegated, error)
 }
 
-// currentNonce is the nonce garam last answered, empty before its first answer.
-func (e *exchanger) currentNonce() string {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.nonce
-}
-
-// exchange asks garam for bot's token, bound to the key that signed proof, which is sent unchanged
-// (PROOF-2, EXCH-1). Where garam answers 401, the cluster's token is dropped and the exchange made
-// once more under a fresh one, with the same proof: garam spends a proof only once the actor token
-// authenticated. A second 401 is garam's to cure, and the bot is answered unavailable.
-func (e *exchanger) exchange(ctx context.Context, bot GRN, proof string) (Token, error) {
-	for attempt := 1; ; attempt++ {
-		actor, err := e.actor(ctx)
-		if err != nil {
-			return Token{}, fmt.Errorf("%w: the cluster's token is not held: %w", errUnavailable, err)
-		}
-		token, err := e.send(ctx, bot, actor, proof)
-		if !errors.Is(err, errActorRefused) {
-			return token, err
-		}
-		e.invalidate(actor)
-		if attempt == 2 {
-			return Token{}, fmt.Errorf("%w: %w twice", errUnavailable, err)
-		}
-	}
-}
-
-// errActorRefused is garam's 401: the cluster's token, the actor_token, did not authenticate.
-var errActorRefused = errors.New("garam refused the cluster's token")
-
-// send is one exchange under actor.
-func (e *exchanger) send(ctx context.Context, bot GRN, actor, proof string) (Token, error) {
-	form := url.Values{
-		"grant_type":         {grantTokenExchange},
-		"subject_token":      {string(bot)},
-		"subject_token_type": {tokenTypeBot},
-		"actor_token":        {actor},
-		"actor_token_type":   {tokenTypeAccess},
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, e.tokenURL(), strings.NewReader(form.Encode()))
+// exchange asks garam for bot's delegated token, bound to the key of the verified proof (EXCH-1).
+func (s *service) exchange(ctx context.Context, bot GRN, key proofKey) (Token, error) {
+	delegated, err := s.cfg.Delegation.Exchange(ctx, string(bot), key.jwk, key.thumbprint, s.cfg.GaramAudience,
+		[]string{scopeMessage})
 	if err != nil {
-		return Token{}, fmt.Errorf("%w: %w", errUnavailable, err)
+		return Token{}, mapDelegation(err)
 	}
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	request.Header.Set(headerProof, proof)
-	response, err := e.http.Do(request)
-	if err != nil {
-		// The error names the URL and the failure, never the form.
-		return Token{}, fmt.Errorf("%w: %w", errUnavailable, err)
-	}
-	defer func() { _ = response.Body.Close() }()
-	if nonce := response.Header.Get(headerNonce); nonce != "" {
-		e.mu.Lock()
-		e.nonce = nonce
-		e.mu.Unlock()
-	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
-	if err != nil {
-		return Token{}, fmt.Errorf("%w: read garam's answer: %w", errUnavailable, err)
-	}
-	return answerOf(response, body)
+	return Token{
+		AccessToken: delegated.AccessToken,
+		TokenType:   tokenTypeDPoP,
+		ExpiresIn:   int64(delegated.ExpiresIn / time.Second),
+	}, nil
 }
 
-// answerOf reads garam's answer to the exchange (BOT-2, TOK-1).
-func answerOf(response *http.Response, body []byte) (Token, error) {
-	status := response.StatusCode
-	switch status {
-	case http.StatusOK:
-		var token Token
-		if err := json.Unmarshal(body, &token); err != nil {
-			return Token{}, fmt.Errorf("%w: garam's token is not JSON", errUnavailable)
-		}
-		if token.AccessToken == "" || token.TokenType != tokenTypeDPoP || token.ExpiresIn <= 0 {
-			return Token{}, fmt.Errorf("%w: garam answered no DPoP token", errUnavailable)
-		}
-		return token, nil
-	case http.StatusTooManyRequests:
-		return Token{}, limitedError{retryAfter: response.Header.Get(headerRetryAfter)}
-	case http.StatusUnauthorized:
-		return Token{}, errActorRefused
-	}
-	var refusal struct {
-		Error string `json:"error"`
-	}
-	_ = json.Unmarshal(body, &refusal)
+// mapDelegation reads garam's refusal of the exchange (BOT-2): a refusal of the bot is the bot's to see,
+// a throttle is relayed, and anything else is garam's or the connector's to cure.
+func mapDelegation(err error) error {
+	var failed *machinetoken.DelegationError
 	switch {
-	case refusal.Error == codeUseNonce || refusal.Error == codeInvalidProof:
-		return Token{}, proofError{code: refusal.Error}
-	case status == http.StatusBadRequest && (refusal.Error == "invalid_request" || refusal.Error == "invalid_grant"):
-		// garam's refusal of the bot: no bot of that GRN, or none placed at this record. The code names
-		// what garam refused and carries nothing of the request.
-		return Token{}, fmt.Errorf("%w: garam answered %d %q", errRefused, status, refusal.Error)
+	case !errors.As(err, &failed):
+		return fmt.Errorf("%w: %w", errUnavailable, err)
+	case failed.Refused():
+		return fmt.Errorf("%w: garam answered %d %q", errRefused, failed.Status, failed.Code)
+	case failed.Status == http.StatusTooManyRequests:
+		return limitedError{}
 	}
-	// Anything else is garam's or the connector's to cure, not the bot's.
-	return Token{}, fmt.Errorf("%w: garam answered %d %q", errUnavailable, status, refusal.Error)
+	return fmt.Errorf("%w: %w", errUnavailable, err)
 }

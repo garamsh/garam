@@ -16,9 +16,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
+	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 )
 
-func TestServe_AnswersATokenBoundToTheKeyThatSignedTheProof(t *testing.T) {
+func TestServe_AnswersADelegatedTokenBoundToTheKeyThatSignedTheProof(t *testing.T) {
 	s := start(t)
 	p := newProcess(t)
 	credential := s.api.credentialFor(t, watched, mira)
@@ -26,37 +27,30 @@ func TestServe_AnswersATokenBoundToTheKeyThatSignedTheProof(t *testing.T) {
 	asked := s.call(t, credential, "")
 	require.Equal(t, http.StatusBadRequest, asked.status)
 	assert.Equal(t, useNonce, asked.code())
-	assert.Equal(t, s.mint.server.URL+"/oauth/token", asked.body["htu"], "the proof's htu is garam's token endpoint")
+	assert.Equal(t, s.url, asked.body["htu"], "the proof's htu is the connector's own URL")
+	assert.NotEmpty(t, asked.nonce, "the connector answers the nonce itself")
 	assert.Empty(t, s.mint.read(), "no proof was given, so garam is not asked")
 
-	relayed := s.call(t, credential, p.proof(t, s.mint.server.URL+"/oauth/token", ""))
-	require.Equal(t, useNonce, relayed.code(), "garam's nonce refusal is relayed")
-	assert.Equal(t, s.mint.nonce, relayed.nonce)
-	assert.Equal(t, s.mint.server.URL+"/oauth/token", relayed.body["htu"])
+	unnonced := s.call(t, credential, p.proof(t, s.url, ""))
+	require.Equal(t, useNonce, unnonced.code(), "a proof without a nonce is asked for one")
+	assert.Equal(t, asked.nonce, unnonced.nonce)
+	assert.Empty(t, s.mint.read())
 
-	proof := p.proof(t, s.mint.server.URL+"/oauth/token", relayed.nonce)
+	proof := p.proof(t, s.url, asked.nonce)
 	answered := s.call(t, credential, proof)
 	require.Equal(t, http.StatusOK, answered.status, answered.body)
 	token, _ := answered.body["access_token"].(string)
 	assert.Equal(t, "DPoP", answered.body["token_type"])
-	assert.EqualValues(t, 3600, answered.body["expires_in"])
+	assert.EqualValues(t, 600, answered.body["expires_in"])
 	assert.Equal(t, p.thumbprint(), s.mint.boundTo(token), "the token is bound to the process's key")
 
-	exchanges := s.mint.read()
-	require.Len(t, exchanges, 2)
-	last := exchanges[1]
-	assert.Equal(t, proof, last.proof, "the proof reaches garam unchanged")
-	assert.Equal(t, map[string]string{
-		"grant_type":         "urn:ietf:params:oauth:grant-type:token-exchange",
-		"subject_token":      "grn:acme/iam/bot/decl-mira",
-		"subject_token_type": "urn:garam:params:oauth:token-type:bot",
-		"actor_token":        actor,
-		"actor_token_type":   "urn:ietf:params:oauth:token-type:access_token",
-	}, last.form, "the exchange names the bot and the cluster's token, and no scope")
+	assert.Equal(t, []exchange{{bot: "grn:acme/iam/bot/decl-mira", jkt: p.thumbprint(), audience: garamAudience,
+		scope: []string{"iam:message.send"}}}, s.mint.read(),
+		"garam is asked for the bot's token for its own audience and the mailbox's scope, bound to the process's key")
 
 	logs := s.logs.String()
 	require.Contains(t, logs, "bot token answered", "the log was written")
-	for name, secret := range map[string]string{"credential": credential, "proof": proof, "token": token, "actor": actor} {
+	for name, secret := range map[string]string{"credential": credential, "proof": proof, "token": token} {
 		assert.NotContains(t, logs, secret, "the %s is logged", name)
 	}
 }
@@ -64,44 +58,65 @@ func TestServe_AnswersATokenBoundToTheKeyThatSignedTheProof(t *testing.T) {
 func TestServe_NamesTheBotByTheGRNGaramDrewForIt(t *testing.T) {
 	s := start(t)
 	s.placeGRN(watched, mira, "decl-mira", "grn:acme/iam/bot/drawn-7")
-	p := newProcess(t)
-	credential := s.api.credentialFor(t, watched, mira)
-	relayed := s.call(t, credential, p.proof(t, s.mint.server.URL+"/oauth/token", ""))
-	require.Equal(t, useNonce, relayed.code())
 
-	answered := s.call(t, credential, p.proof(t, s.mint.server.URL+"/oauth/token", relayed.nonce))
+	answered := s.obtain(t, s.api.credentialFor(t, watched, mira), newProcess(t))
 
 	require.Equal(t, http.StatusOK, answered.status, answered.body)
 	exchanges := s.mint.read()
 	require.NotEmpty(t, exchanges)
-	assert.Equal(t, "grn:acme/iam/bot/drawn-7", exchanges[len(exchanges)-1].form["subject_token"],
+	assert.Equal(t, "grn:acme/iam/bot/drawn-7", exchanges[len(exchanges)-1].bot,
 		"the principal is the bot's GRN, not the declaration's id")
 }
 
-func TestServe_AnswersTheNonceItHoldsWithoutAskingGaram(t *testing.T) {
+func TestServe_RefusesAProofThatDoesNotVerifyForThisCall(t *testing.T) {
+	s := start(t)
+	p := newProcess(t)
+	nonce := s.nonce(t)
+	stale := "AAAA" + nonce
+
+	spent := p.proof(t, s.url, nonce)
+	require.Equal(t, http.StatusOK, s.call(t, s.api.credentialFor(t, watched, mira), spent).status)
+	for name, proof := range map[string]string{
+		"a jti already taken":     spent,
+		"another URL":             p.proof(t, "https://other.example/bot-token/v1alpha1/token", nonce),
+		"a nonce it did not give": p.proof(t, s.url, stale),
+		"no JWT at all":           "not-a-jwt",
+	} {
+		refused := s.call(t, s.api.credentialFor(t, watched, mira), proof)
+		assert.Equal(t, http.StatusBadRequest, refused.status, name)
+		if name == "a nonce it did not give" {
+			assert.Equal(t, useNonce, refused.code(), name)
+			assert.NotEmpty(t, refused.nonce, name)
+			continue
+		}
+		assert.Equal(t, invalidProof, refused.code(), name)
+	}
+	assert.Len(t, s.mint.read(), 1, "a refused proof does not reach garam")
+}
+
+func TestServe_AnswersTheNonceItHolds(t *testing.T) {
 	s := start(t)
 	first := s.obtain(t, s.api.credentialFor(t, watched, mira), newProcess(t))
 	require.Equal(t, http.StatusOK, first.status, first.body)
 	asked := len(s.mint.read())
 
-	p := newProcess(t)
-	again := s.call(t, s.api.credentialFor(t, watched, mira), p.proof(t, s.mint.server.URL+"/oauth/token", ""))
+	again := s.call(t, s.api.credentialFor(t, watched, mira), newProcess(t).proof(t, s.url, ""))
 
 	assert.Equal(t, useNonce, again.code())
-	assert.Equal(t, s.mint.nonce, again.nonce, "the nonce garam last answered is answered")
-	assert.Len(t, s.mint.read(), asked, "garam is not asked for a nonce the server holds")
+	assert.Equal(t, s.nonce(t), again.nonce, "the connector's current nonce is answered")
+	assert.Len(t, s.mint.read(), asked, "garam is not asked for a nonce")
 }
 
 func TestServe_RefusesAGaramBotHeaderThatNamesAnotherBot(t *testing.T) {
 	s := start(t)
 	p := newProcess(t)
-	htu := s.mint.server.URL + "/oauth/token"
+	htu := s.url
 	require.Equal(t, http.StatusOK, s.obtain(t, s.api.credentialFor(t, watched, mira), p).status) // setup: a nonce is held
 	credential := s.api.credentialFor(t, watched, mira)
 	asked := len(s.mint.read())
 
 	for _, named := range [][]string{{"another"}, {""}, {mira, mira}} {
-		refused := s.call(t, credential, p.proof(t, htu, s.mint.nonce), named...)
+		refused := s.call(t, credential, p.proof(t, htu, s.nonce(t)), named...)
 
 		assert.Equal(t, http.StatusForbidden, refused.status, "%q: %v", named, refused.body)
 		assert.Equal(t, "unknown_bot", refused.code(), "%q", named)
@@ -109,7 +124,7 @@ func TestServe_RefusesAGaramBotHeaderThatNamesAnotherBot(t *testing.T) {
 	assert.Len(t, s.mint.read(), asked, "a refused request does not reach garam")
 
 	// Control: the same credential, unspent by the refusals, obtains a token naming its own Bot.
-	answered := s.call(t, credential, p.proof(t, htu, s.mint.nonce), mira)
+	answered := s.call(t, credential, p.proof(t, htu, s.nonce(t)), mira)
 	assert.Equal(t, http.StatusOK, answered.status, answered.body)
 }
 
@@ -119,12 +134,12 @@ func TestServe_RefusesASpentCredentialWhateverKeySignsItsProof(t *testing.T) {
 	require.Equal(t, http.StatusOK, s.obtain(t, credential, newProcess(t)).status)
 
 	other := newProcess(t)
-	replayed := s.call(t, credential, other.proof(t, s.mint.server.URL+"/oauth/token", s.mint.nonce))
+	replayed := s.call(t, credential, other.proof(t, s.url, s.nonce(t)))
 	assert.Equal(t, http.StatusUnauthorized, replayed.status)
 	assert.Equal(t, "invalid_credential", replayed.code())
 
 	// Control: a fresh credential of the same ServiceAccount, with the same other key, obtains a token.
-	fresh := s.call(t, s.api.credentialFor(t, watched, mira), other.proof(t, s.mint.server.URL+"/oauth/token", s.mint.nonce))
+	fresh := s.call(t, s.api.credentialFor(t, watched, mira), other.proof(t, s.url, s.nonce(t)))
 	require.Equal(t, http.StatusOK, fresh.status, fresh.body)
 	token, _ := fresh.body["access_token"].(string)
 	assert.Equal(t, other.thumbprint(), s.mint.boundTo(token))
@@ -141,7 +156,7 @@ func TestServe_ACredentialTakenBeforeItsUseObtainsOneTokenBoundToTheTakersKeyAlo
 	assert.Equal(t, taker.thumbprint(), s.mint.boundTo(token), "the taker's token is bound to the taker's key")
 	assert.NotEqual(t, rightful.thumbprint(), s.mint.boundTo(token), "the rightful process's key is not reached")
 
-	refused := s.call(t, credential, rightful.proof(t, s.mint.server.URL+"/oauth/token", s.mint.nonce))
+	refused := s.call(t, credential, rightful.proof(t, s.url, s.nonce(t)))
 	assert.Equal(t, http.StatusUnauthorized, refused.status, "the rightful process's request is refused, which shows the theft")
 }
 
@@ -156,7 +171,7 @@ func TestServe_AnswersOneTokenForACredentialSentTwiceAtOnce(t *testing.T) {
 	for i := range statuses {
 		wg.Go(func() {
 			p := newProcess(t)
-			statuses[i] = s.call(t, credential, p.proof(t, s.mint.server.URL+"/oauth/token", s.mint.nonce)).status
+			statuses[i] = s.call(t, credential, p.proof(t, s.url, s.nonce(t))).status
 		})
 	}
 	wg.Wait()
@@ -296,21 +311,17 @@ func TestServe_LimitsEachBotsExchangesAloneBeforeGaram(t *testing.T) {
 	s := start(t)
 	s.place(watched, "nova", "decl-nova")
 	p := newProcess(t)
-	htu := s.mint.server.URL + "/oauth/token"
-	s.mint.set(func(w http.ResponseWriter) bool {
-		writeAnswer(w, http.StatusBadRequest, map[string]string{errorKey: invalidProof})
-		return true
-	}, 0)
+	s.mint.set(&machinetoken.DelegationError{Status: http.StatusForbidden, Code: "access_denied"}, 0)
 	credential := s.api.credentialFor(t, watched, mira)
 
-	// mira's process sends proof after failed proof; each reaches garam until mira's limit is spent.
+	// mira's process sends proof after refused proof; each reaches garam until mira's limit is spent.
 	answered := make([]int, 0, 6)
 	for range 6 {
-		answered = append(answered, s.call(t, credential, p.proof(t, htu, s.mint.nonce)).status)
+		answered = append(answered, s.call(t, credential, p.proof(t, s.url, s.nonce(t))).status)
 	}
-	limited := s.call(t, credential, p.proof(t, htu, s.mint.nonce))
+	limited := s.call(t, credential, p.proof(t, s.url, s.nonce(t)))
 
-	assert.Equal(t, []int{400, 400, 400, 400, 400, 429}, answered)
+	assert.Equal(t, []int{403, 403, 403, 403, 403, 429}, answered)
 	assert.Equal(t, http.StatusTooManyRequests, limited.status)
 	assert.Equal(t, unavailable, limited.code())
 	assert.NotEmpty(t, limited.retryAfter)
@@ -320,105 +331,53 @@ func TestServe_LimitsEachBotsExchangesAloneBeforeGaram(t *testing.T) {
 		"another Bot's calls are not limited by mira's")
 }
 
-func TestServe_RelaysGaramsRefusalsAndSpendsNoCredentialOnThem(t *testing.T) {
+func TestServe_AnswersGaramsRefusalsAndSpendsNoCredentialOnThem(t *testing.T) {
 	tests := []struct {
-		name       string
-		refuse     func(w http.ResponseWriter) bool
-		status     int
-		code       string
-		retryAfter string
+		name   string
+		fail   error
+		status int
+		code   string
 	}{
-		{name: "bot not placed", status: http.StatusForbidden, code: "refused", refuse: func(w http.ResponseWriter) bool {
-			writeAnswer(w, http.StatusBadRequest, map[string]string{errorKey: "invalid_request"})
-			return true
-		}},
-		{name: "grant refused", status: http.StatusForbidden, code: "refused", refuse: func(w http.ResponseWriter) bool {
-			writeAnswer(w, http.StatusBadRequest, map[string]string{errorKey: "invalid_grant"})
-			return true
-		}},
-		{name: "another 400", status: http.StatusServiceUnavailable, code: unavailable, refuse: func(w http.ResponseWriter) bool {
-			writeAnswer(w, http.StatusBadRequest, map[string]string{errorKey: "invalid_scope"})
-			return true
-		}},
-		{name: "403", status: http.StatusServiceUnavailable, code: unavailable, refuse: func(w http.ResponseWriter) bool {
-			writeAnswer(w, http.StatusForbidden, map[string]string{errorKey: "access_denied"})
-			return true
-		}},
-		{name: "cluster's token refused", status: http.StatusServiceUnavailable, code: unavailable,
-			refuse: func(w http.ResponseWriter) bool {
-				writeAnswer(w, http.StatusUnauthorized, map[string]string{errorKey: "invalid_token"})
-				return true
-			}},
-		{name: "proof refused", status: http.StatusBadRequest, code: invalidProof, refuse: func(w http.ResponseWriter) bool {
-			writeAnswer(w, http.StatusBadRequest, map[string]string{errorKey: invalidProof})
-			return true
-		}},
-		{name: "limited", status: http.StatusTooManyRequests, code: unavailable, retryAfter: "7",
-			refuse: func(w http.ResponseWriter) bool {
-				w.Header().Set("Retry-After", "7")
-				writeAnswer(w, http.StatusTooManyRequests, map[string]string{errorKey: unavailable})
-				return true
-			}},
-		{name: "failing", status: http.StatusServiceUnavailable, code: unavailable, refuse: func(w http.ResponseWriter) bool {
-			writeAnswer(w, http.StatusInternalServerError, map[string]string{errorKey: "server_error"})
-			return true
-		}},
+		{name: "bot not placed", status: http.StatusForbidden, code: "refused",
+			fail: &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_request"}},
+		{name: "403", status: http.StatusForbidden, code: "refused",
+			fail: &machinetoken.DelegationError{Status: http.StatusForbidden, Code: "access_denied"}},
+		{name: "the instance's token refused", status: http.StatusServiceUnavailable, code: unavailable,
+			fail: &machinetoken.DelegationError{Status: http.StatusUnauthorized, Code: "invalid_token"}},
+		{name: "limited by garam", status: http.StatusTooManyRequests, code: unavailable,
+			fail: &machinetoken.DelegationError{Status: http.StatusTooManyRequests}},
+		{name: "failing", status: http.StatusServiceUnavailable, code: unavailable,
+			fail: &machinetoken.DelegationError{Status: http.StatusInternalServerError}},
+		{name: "the instance's token not held", status: http.StatusServiceUnavailable, code: unavailable,
+			fail: &machinetoken.DelegationError{Err: errors.New("no garam token is held")}},
+		{name: "an answer that is not the exchange asked for", status: http.StatusServiceUnavailable, code: unavailable,
+			fail: &machinetoken.DelegationError{Err: errors.New("garam's token is not bound to the key the request carried")}},
+		{name: "a failure that is no DelegationError", status: http.StatusServiceUnavailable, code: unavailable,
+			fail: errors.New("broken")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := start(t)
 			p := newProcess(t)
 			credential := s.api.credentialFor(t, watched, mira)
-			s.mint.set(tt.refuse, 0)
+			s.mint.set(tt.fail, 0)
 
-			refused := s.call(t, credential, p.proof(t, s.mint.server.URL+"/oauth/token", s.mint.nonce))
+			refused := s.call(t, credential, p.proof(t, s.url, s.nonce(t)))
 			assert.Equal(t, tt.status, refused.status)
 			assert.Equal(t, tt.code, refused.code())
-			if tt.code == invalidProof {
-				assert.Equal(t, s.mint.nonce, refused.nonce, "garam's nonce is relayed with its refusal of the proof")
-			}
-			assert.Equal(t, tt.retryAfter, refused.retryAfter)
 
 			s.mint.set(nil, 0)
-			again := s.call(t, credential, p.proof(t, s.mint.server.URL+"/oauth/token", s.mint.nonce))
+			again := s.call(t, credential, p.proof(t, s.url, s.nonce(t)))
 			assert.Equal(t, http.StatusOK, again.status, "the credential was not spent by the refusal")
 		})
 	}
 }
 
-func TestServe_AnswersUnavailableWhileTheClustersTokenIsNotHeld(t *testing.T) {
-	s := start(t, func(c *bottoken.Config) {
-		c.Actor = func(context.Context) (string, error) { return "", errors.New("no garam token is held") }
-	})
-	p := newProcess(t)
-
-	refused := s.call(t, s.api.credentialFor(t, watched, mira), p.proof(t, s.mint.server.URL+"/oauth/token", "n"))
-
-	assert.Equal(t, http.StatusServiceUnavailable, refused.status)
-	assert.Equal(t, unavailable, refused.code())
-	assert.Empty(t, s.mint.read())
-}
-
-func TestServe_ExchangesOnceMoreUnderAFreshClusterTokenOn401(t *testing.T) {
+func TestServe_AnswersATokenOfTheLifetimeGaramGave(t *testing.T) {
 	s := start(t)
-	p := newProcess(t)
-	refusedOnce := false
-	s.mint.set(func(w http.ResponseWriter) bool {
-		if refusedOnce {
-			return false
-		}
-		refusedOnce = true
-		writeAnswer(w, http.StatusUnauthorized, map[string]string{errorKey: "invalid_token"})
-		return true
-	}, 0)
-
-	obtained := s.call(t, s.api.credentialFor(t, watched, mira), p.proof(t, s.mint.server.URL+"/oauth/token", s.mint.nonce))
-
-	assert.Equal(t, http.StatusOK, obtained.status)
-	assert.Equal(t, []string{actor}, s.invalidated.all(), "the refused cluster token is dropped")
-	exchanges := s.mint.read()
-	require.Len(t, exchanges, 2)
-	assert.Equal(t, exchanges[0].proof, exchanges[1].proof, "the same proof, which garam did not spend")
+	answered := s.obtain(t, s.api.credentialFor(t, watched, mira), newProcess(t))
+	require.Equal(t, http.StatusOK, answered.status, answered.body)
+	assert.EqualValues(t, 600, answered.body["expires_in"], "garam's lifetime, which is no more than 10 minutes")
 }
 
 func TestServe_AnswersUnavailableToAPanic(t *testing.T) {
@@ -434,21 +393,12 @@ type panicking struct{}
 
 func (panicking) Pod(context.Context, string, string) (bottoken.Pod, bool, error) { panic("a bug") }
 
-func TestServe_NamesTheTokenURLGaramNamesNow(t *testing.T) {
-	var mu sync.Mutex
-	tokenURL := "https://garam.example/oauth/token"
-	s := start(t, func(c *bottoken.Config) {
-		c.TokenURL = func() string { mu.Lock(); defer mu.Unlock(); return tokenURL }
-	})
-	first := s.call(t, s.api.credentialFor(t, watched, mira), "")
-	mu.Lock()
-	tokenURL = "https://garam.example/v2/oauth/token"
-	mu.Unlock()
+func TestServe_NamesItsOwnURLAsTheProofsHTU(t *testing.T) {
+	s := start(t)
 
-	second := s.call(t, s.api.credentialFor(t, watched, mira), "")
+	asked := s.call(t, s.api.credentialFor(t, watched, mira), "")
 
-	assert.Equal(t, "https://garam.example/oauth/token", first.body["htu"])
-	assert.Equal(t, "https://garam.example/v2/oauth/token", second.body["htu"], "read for each call, as a rotation may change it")
+	assert.Equal(t, s.url, asked.body["htu"], "the URL the process reached the connector at, not garam's")
 }
 
 func TestServe_ReadsTheAPIServersKeysOnceForCredentialsArrivingAtOnce(t *testing.T) {
@@ -518,7 +468,7 @@ func TestServe_AnswersEveryOtherPathFromBesideAndInterface6sOwnAlone(t *testing.
 
 func TestServe_AnswersUnknownBotToEveryCallWhileGaramIsOff(t *testing.T) {
 	garamOff := func(c *bottoken.Config) {
-		c.HTTP, c.TokenURL, c.Actor, c.Invalidate = nil, nil, nil, nil
+		c.Delegation = nil
 		c.Beside = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
 	}
 	// Control: with garam on, the Bot the connector applied obtains a token.

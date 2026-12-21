@@ -67,6 +67,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/transport/refuses-tls-below-1.3", transportRefusesOldTLS)
 	t.Run("server/token/bound-to-the-proofs-key", tokenBoundToTheProofsKey)
 	t.Run("server/token/asks-for-a-nonce-with-htu", tokenAsksForANonce)
+	t.Run("server/proof/verified-by-the-server", proofVerifiedByTheServer)
 	t.Run("server/credential/refuses-missing-or-unverifiable", credentialRefusesUnverifiable)
 	t.Run("server/credential/spent-whatever-key", credentialSpentWhateverKey)
 	t.Run("server/credential/one-token-at-once", credentialOneTokenAtOnce)
@@ -111,6 +112,7 @@ func tokenBoundToTheProofsKey(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(answered.raw), &token))
 	assert.Equal(t, v1alpha1.TokenTypeDPoP, token.TokenType)
 	assert.Positive(t, token.ExpiresIn)
+	assert.LessOrEqual(t, token.ExpiresIn, int64(600), "the token lives no more than 10 minutes (TOK-1)")
 	assert.Equal(t, p.thumbprint(t), binding(t, token.AccessToken), "the token is bound to the key that signed the proof")
 }
 
@@ -122,11 +124,36 @@ func tokenAsksForANonce(t *testing.T) {
 
 	require.Equal(t, http.StatusBadRequest, asked.status)
 	assert.Equal(t, v1alpha1.CodeUseDPoPNonce, asked.code)
-	assert.NotEmpty(t, asked.body.HTU, "the answer names the htu a proof is signed for (NONCE-1)")
+	assert.Equal(t, baseURL+v1alpha1.TokenPath, asked.body.HTU, "the htu a proof is signed for is the server's own URL (NONCE-1)")
 	p := newProcess(t)
 	withoutNonce := call(t, credential, p.proof(t, asked.body.HTU, ""))
 	assert.Equal(t, v1alpha1.CodeUseDPoPNonce, withoutNonce.code, "a proof without a nonce is asked for one")
 	assert.NotEmpty(t, withoutNonce.nonce, "the nonce is answered")
+}
+
+func proofVerifiedByTheServer(t *testing.T) {
+	namespace, name := garamBot(t)
+	p := newProcess(t)
+	held := credential(t, namespace, name)
+	a := p.ask(t, held)
+
+	other := p.call(t, held, p.proof(t, "https://other.example"+v1alpha1.TokenPath, a.nonce))
+	assert.Equal(t, v1alpha1.CodeInvalidDPoPProof, other.code, "a proof for another URL is refused (PROOF-2)")
+	stale := p.call(t, held, p.proof(t, a.htu, a.nonce+"-not-the-servers"))
+	assert.Equal(t, v1alpha1.CodeUseDPoPNonce, stale.code, "a nonce the server did not give is asked again (NONCE-1)")
+	assert.NotEmpty(t, stale.nonce)
+	garbage := p.call(t, held, "not-a-proof")
+	assert.Equal(t, v1alpha1.CodeInvalidDPoPProof, garbage.code, "what is no proof is refused (PROOF-2)")
+
+	// Control: the same credential, spent by none of the refusals, obtains a token with a proof of its own,
+	// and that proof, taken once, is refused when sent again by another credential.
+	proof := p.proof(t, a.htu, a.nonce)
+	answered := p.call(t, held, proof)
+	require.Equal(t, http.StatusOK, answered.status, answered.raw)
+	namespace2, name2 := garamBot(t)
+	again := credential(t, namespace2, name2)
+	replayed := p.call(t, again, proof)
+	assert.Equal(t, v1alpha1.CodeInvalidDPoPProof, replayed.code, "a proof is taken once (PROOF-2)")
 }
 
 func credentialRefusesUnverifiable(t *testing.T) {

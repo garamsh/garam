@@ -8,7 +8,7 @@
 {{- $node := and $garam .Values.workspaces.namespace $sandbox.namespace $sandbox.nodeAPI.caConfigMap.name -}}
 {{- $mounts := or $garam $tools -}}
 {{- $wid := $c.workloadIdentity -}}
-{{- $delegating := and $garam $c.tokenBroker.senders $c.tokenBroker.services -}}
+{{- $delegating := $garam -}}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -84,6 +84,7 @@ spec:
           args:
             {{- if $garam }}
             - --garam-url={{ $c.garamURL }}
+            - --garam-audience={{ required "connector.garamAudience is required where garam is on: garam's issuer identifier" $c.garamAudience }}
             - --garam-root-file=/etc/garam-connector/garam-root/{{ $c.garamRoot.key }}
             - --registration-token-file=/etc/garam-connector/registration/{{ $c.registrationToken.key }}
             - --report-only={{ $c.reportOnly }}
@@ -112,7 +113,9 @@ spec:
             {{- end }}
             {{- end }}
             {{- if $delegating }}
+            {{- if $c.tokenBroker.services }}
             - --token-broker-services={{ toJson $c.tokenBroker.services }}
+            {{- end }}
             - --workload-proof={{ include "garam-connector.workloadProof" $ }}
             - --workload-proof-file={{ include "garam-connector.workloadProofFile" $ }}
             {{- end }}
@@ -230,7 +233,7 @@ spec:
           projected:
             sources:
               - serviceAccountToken:
-                  audience: {{ required "connector.workloadIdentity.audience is required where connector.tokenBroker.services is set: it is the token URL garam named at registration" $wid.audience | quote }}
+                  audience: {{ required "connector.workloadIdentity.audience is required where garam is on: it is the token URL garam named at registration" $wid.audience | quote }}
                   expirationSeconds: 3600
                   path: token
           {{- end }}

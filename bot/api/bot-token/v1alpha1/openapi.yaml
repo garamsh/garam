@@ -4,7 +4,7 @@ openapi: 3.1.0
 info:
   title: bot-token
   version: v1alpha1
-  description: The place's server that exchanges a bot's place credential for garam's DPoP-bound token.
+  description: The place's server that exchanges a bot's place credential for the controller's delegated, DPoP-bound token.
 servers:
   - url: "{base}"
     variables:
@@ -14,13 +14,13 @@ paths:
   /bot-token/v1alpha1/token:
     post:
       operationId: exchangeToken
-      summary: Exchange the bot's place credential for garam's token, bound to the proof's key.
+      summary: Exchange the bot's place credential for the controller's delegated token, bound to the proof's key.
       security: [{ credential: [] }]
       parameters:
         - name: DPoP
           in: header
           required: true
-          description: "A DPoP proof (RFC 9449) signed with the bot's key for garam's token endpoint, the URL htu names, with the nonce DPoP-Nonce gave (PROOF-1, NONCE-1)."
+          description: "A DPoP proof (RFC 9449) signed with the bot's key for this server's own URL, the htu the server answered, with the nonce DPoP-Nonce gave; the server verifies it (PROOF-1, PROOF-2, NONCE-1)."
           schema: { type: string }
         - name: Garam-Bot
           in: header
@@ -29,12 +29,12 @@ paths:
           schema: { type: string, minLength: 1 }
       responses:
         "200":
-          description: "garam's token, bound to the proof's key."
+          description: "The delegated token, bound to the proof's key, living 600 seconds at most."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Token" }
         "400":
-          description: A nonce to sign the proof with (use_dpop_nonce, with DPoP-Nonce), or a proof garam refused (invalid_dpop_proof).
+          description: A nonce to sign the proof with (use_dpop_nonce, with DPoP-Nonce), or a proof the server refused (invalid_dpop_proof).
           headers:
             DPoP-Nonce:
               required: false
@@ -75,7 +75,7 @@ components:
       properties:
         access_token: { type: string }
         token_type: { type: string, const: DPoP }
-        expires_in: { type: integer, minimum: 1, description: The seconds the token lives. }
+        expires_in: { type: integer, minimum: 1, maximum: 600, description: The seconds the token lives (TOK-1). }
     Code:
       type: string
       enum: [use_dpop_nonce, invalid_dpop_proof, invalid_credential, unknown_bot, refused, temporarily_unavailable]

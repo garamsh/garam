@@ -51,11 +51,9 @@ const (
 	Audience = "bot-token-reference"
 	// issuer is the iss of the place's credentials.
 	issuer = "bot-token-reference"
-	// TokenEndpoint is the path, below the base URL, of the token endpoint the reference stands in for
-	// garam with. A proof names it as its htu.
-	TokenEndpoint = "/oauth/token"
-	// lifetime is how long a token answered is accepted for.
-	lifetime = time.Hour
+	// lifetime is how long a token answered is accepted for: the 10 minutes garam's delegation allows
+	// (TOK-1).
+	lifetime = 10 * time.Minute
 	// proofWindow is how far a proof's iat may be from the server's clock.
 	proofWindow = time.Minute
 	// maxCredentialLife bounds a credential's exp - iat (CRED-2).
@@ -227,7 +225,7 @@ func (s *server) botOf(subject string, named []string) (string, error) {
 }
 
 func (s *server) askNonce(w http.ResponseWriter) {
-	refuse(w, http.StatusBadRequest, v1alpha1.ErrorBody{Error: v1alpha1.CodeUseDPoPNonce, HTU: s.baseURL + TokenEndpoint})
+	refuse(w, http.StatusBadRequest, v1alpha1.ErrorBody{Error: v1alpha1.CodeUseDPoPNonce, HTU: s.baseURL + v1alpha1.TokenPath})
 }
 
 // verify answers the bot a credential names, "<namespace>/<name>", or the host, "host:<id>", where it is one the server signed
@@ -262,7 +260,7 @@ type nonceError struct{}
 
 func (nonceError) Error() string { return "the proof carries no current nonce" }
 
-// proofKey verifies the one proof as garam's token endpoint does, and answers its key's thumbprint.
+// proofKey verifies the one proof for this server's own URL (PROOF-2), and answers its key's thumbprint.
 func (s *server) proofKey(proofs []string) (string, error) {
 	if len(proofs) != 1 || len(proofs[0]) > 4096 {
 		return "", errors.New("not one proof")
@@ -290,7 +288,7 @@ func (s *server) proofKey(proofs []string) (string, error) {
 		return "", err
 	}
 	iat := time.Unix(claims.IAT, 0)
-	if claims.HTM != http.MethodPost || claims.HTU != s.baseURL+TokenEndpoint || claims.JTI == "" ||
+	if claims.HTM != http.MethodPost || claims.HTU != s.baseURL+v1alpha1.TokenPath || claims.JTI == "" ||
 		time.Since(iat).Abs() > proofWindow {
 		return "", errors.New("the proof names another method or URL, or is outside its minute")
 	}

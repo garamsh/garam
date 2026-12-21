@@ -50,6 +50,9 @@ connector:
   # nothing, and serves the bots' workspaces alone (ADR 0099 decision 3). The chart refuses one set
   # without the other, and a proxy with garam off.
   garamURL: ""
+  # garamAudience is garam's issuer identifier (GARAM_IDENTITY_ISSUER, https://<host>/api): the audience of
+  # the token a bot's process presents to garam's mailbox. Required with garamURL.
+  garamAudience: ""
   # garamRoot is the ConfigMap holding the PEM root garam's certificate chains to, under key.
   garamRoot:
     configMap: ""

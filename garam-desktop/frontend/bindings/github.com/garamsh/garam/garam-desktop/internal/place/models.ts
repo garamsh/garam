@@ -310,11 +310,30 @@ export interface Isolation {
 export type Login = v1alpha1$0.Login;
 
 /**
+ * ScreenSetting is the settings entry of the browser target, which a
+ * plugin's install declares and the owner turns on and gives hosts
+ * (bot ADR 0106): whether the target is on, and the hosts the owner
+ * chose for it. Where an organization has narrowed the Bot, Hosts are
+ * the owner's and the daemon is declared the narrowed ones.
+ */
+export interface ScreenSetting {
+    "enabled": boolean;
+    "hosts": string[] | null;
+}
+
+/**
  * Settings is what the New bot and Settings forms edit.
  */
 export interface Settings {
     "definition": Definition;
     "environment": Environment;
+
+    /**
+     * Screen is the browser target's settings entry. Nil on a write
+     * leaves the Bot's screen targets as they are; on a read it is nil
+     * where the Bot declares no browser target.
+     */
+    "screen"?: ScreenSetting | null;
 }
 
 /**

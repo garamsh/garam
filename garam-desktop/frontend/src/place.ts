@@ -10,6 +10,7 @@ import {
   ParticipantService,
   PlaceService,
   RegisteredBotService,
+  ScreenService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as app from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as engine from "../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
@@ -46,6 +47,10 @@ export type Listing = app.Listing;
 export type DaemonStatus = app.DaemonStatus;
 export type DaemonStart = app.DaemonStart;
 export type MemoryView = app.MemoryView;
+// A target of a Bot that shows a screen, and what the owner does at one
+// they hold (interface 12's SCREEN-1, SCREEN-5).
+export type ScreenTarget = daemon.ScreenTarget;
+export type ScreenInput = daemon.ScreenInput;
 export type DaemonAdmit = app.DaemonAdmit;
 export type DaemonDeveloperMode = app.DaemonDeveloperMode;
 export type StopAnswer = app.StopAnswer;
@@ -105,6 +110,10 @@ export function openedChat(data: unknown): OpenedChat | undefined {
     return undefined;
   return { participant, message };
 }
+
+// What the core tells the page of a watch of a Bot's screen.
+const SCREEN_FRAME = "screen:frame";
+const SCREEN_ENDED = "screen:ended";
 
 // What the page asks of the core. The page holds no socket and no
 // token: the core reaches the daemon.
@@ -203,6 +212,55 @@ export const core = {
     number: number,
     was: string,
   ) => await MemoryService.ForgetMemoryLine(name, file, number, was),
+  // The targets of the Bot that show a screen.
+  screenTargets: async (name: string) =>
+    (await ScreenService.ScreenTargets(name)) ?? [],
+  // Holds the target for the owner; the Bot is told it is taken over.
+  takeOver: async (name: string, target: string) => {
+    await ScreenService.TakeOver(name, target);
+  },
+  // Gives the held target back to the Bot.
+  handBack: async (name: string, target: string) => {
+    await ScreenService.HandBack(name, target);
+  },
+  // One click, text or scroll at a held target.
+  screenInput: async (name: string, target: string, input: ScreenInput) => {
+    await ScreenService.Input(name, target, input);
+  },
+  // Empties the target's browser profile, which the Bot signs in with.
+  clearProfile: async (name: string, target: string) => {
+    await ScreenService.ClearProfile(name, target);
+  },
+  // Watches the target: frame gets each frame as a PNG data URL, ended
+  // the end of the stream. Answers what stops the watch.
+  watchScreen: async (
+    name: string,
+    target: string,
+    frame: (png: string) => void,
+    ended: (detail: string) => void,
+  ) => {
+    const watch = `${name}/${target}/${Date.now()}-${Math.random()}`;
+    const offFrame = Events.On(SCREEN_FRAME, (event) => {
+      const data = event.data as { watch: string; png: string };
+      if (data.watch === watch) frame(`data:image/png;base64,${data.png}`);
+    });
+    const offEnded = Events.On(SCREEN_ENDED, (event) => {
+      const data = event.data as { watch: string; detail?: string };
+      if (data.watch === watch) ended(data.detail ?? "");
+    });
+    const stop = () => {
+      offFrame();
+      offEnded();
+      void ScreenService.Unwatch(watch);
+    };
+    try {
+      await ScreenService.Watch(name, target, watch);
+    } catch (error) {
+      stop();
+      throw error;
+    }
+    return stop;
+  },
   // Whether a change of the Bot waits for its current task.
   changePending: async (name: string) => await PlaceService.ChangePending(name),
   // Drops the change that waits; the task goes on and the bot stays as

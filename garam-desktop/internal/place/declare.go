@@ -106,6 +106,10 @@ type Environment struct {
 type Settings struct {
 	Definition  Definition  `json:"definition"`
 	Environment Environment `json:"environment"`
+	// Screen is the browser target's settings entry. Nil on a write
+	// leaves the Bot's screen targets as they are; on a read it is nil
+	// where the Bot declares no browser target.
+	Screen *ScreenSetting `json:"screen,omitempty"`
 }
 
 // Described is a Bot the place holds, with the whole of what a form
@@ -147,6 +151,7 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 	if hosts, ok := declaredEgress(bot); ok {
 		settings.Environment.Internet = hosts
 	}
+	settings.Screen = screenSettingOf(bot)
 	return Described{
 		Name:        bot.Name,
 		Held:        heldOf(entry),
@@ -334,10 +339,16 @@ func (d Described) own() error {
 // left alone. Whatever fails after the stop, ctx ending while the task
 // runs among it, starts the Bot again on the spec it had.
 func (c *Client) UpdateBot(ctx context.Context, name string, s Settings) error {
+	if s.Screen != nil {
+		if err := checkScreenHosts(s.Screen.Hosts); err != nil {
+			return err
+		}
+	}
 	return c.editObject(ctx, name, func() error { return c.ensureClass(ctx, s.Environment.Size) }, nil,
 		func(bot *declared.Bot) {
 			_, narrowedBefore := declaredEgress(*bot)
 			before := egressOf(bot.Spec)
+			screen := screenBefore(*bot)
 			apply(&bot.Spec, s)
 			delete(bot.Annotations, AnnotationDeclaredEgress)
 			if narrowedBefore {
@@ -345,6 +356,7 @@ func (c *Client) UpdateBot(ctx context.Context, name string, s Settings) error {
 				// owner's hosts and the Bot stays as narrowed as it was.
 				keepNarrowed(bot, before)
 			}
+			applyScreen(bot, s.Screen, screen)
 		})
 }
 

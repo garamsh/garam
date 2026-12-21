@@ -132,8 +132,10 @@ test("keeps one thread for each counterpart, marks it read as it opens and repli
   const sendMail = vi.fn(async () => {});
   const exchanged = vi.fn(async () => all);
   render(<Inbox core={chatOf({ exchanged, markRead, sendMail })} />);
+  // The list is on the page, holding its place, before the Inbox is read,
+  // so the rows are waited for and not looked for as the list appears.
   const list = await screen.findByRole("list", { name: "Messages" });
-  const rows = within(list).getAllByRole("button");
+  const rows = await within(list).findAllByRole("button");
   expect(rows.map((one) => one.textContent)).toEqual([
     expect.stringContaining("From Bo"),
     expect.stringContaining("The report is ready"),

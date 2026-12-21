@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // AnnotationDeclaredEgress holds the hosts the owner declared for a Bot
@@ -300,4 +303,102 @@ func forbiddenList(connectors []string) string {
 	list := slices.Clone(connectors)
 	slices.Sort(list)
 	return strings.Join(slices.Compact(list), ",")
+}
+
+// ScreenSetting is the settings entry of the browser target, which a
+// plugin's install declares and the owner turns on and gives hosts
+// (bot ADR 0106): whether the target is on, and the hosts the owner
+// chose for it. Where an organization has narrowed the Bot, Hosts are
+// the owner's and the daemon is declared the narrowed ones.
+type ScreenSetting struct {
+	Enabled bool     `json:"enabled"`
+	Hosts   []string `json:"hosts"`
+}
+
+// browserTarget is the index of bot's browser target, or -1.
+func browserTarget(spec declared.BotSpec) int {
+	return slices.IndexFunc(spec.ScreenTargets, func(t declared.ScreenTarget) bool { return t.Kind == declared.ScreenBrowser })
+}
+
+// screenSettingOf is the browser target's entry as the owner set it,
+// nil where the Bot declares no browser target.
+func screenSettingOf(bot declared.Bot) *ScreenSetting {
+	i := browserTarget(bot.Spec)
+	if i < 0 {
+		return nil
+	}
+	owner, recorded := screenOwner(bot)
+	t := bot.Spec.ScreenTargets[i]
+	return &ScreenSetting{Enabled: t.Enabled, Hosts: ownerHostsOf(owner, recorded, t)}
+}
+
+// checkScreenHosts refuses a host the declaration would refuse, or
+// more than a target declares, so a form is told and not trimmed.
+func checkScreenHosts(hosts []string) error {
+	if len(hosts) > maxScreenHosts {
+		return errorx.Wrap(ErrInvalid, fmt.Sprintf("a screen target declares at most %d hosts", maxScreenHosts))
+	}
+	for _, h := range hosts {
+		if len(h) > 253 || !screenHostPattern.MatchString(h) {
+			return errorx.Wrap(ErrInvalid, fmt.Sprintf("%q is not a host a screen target may reach", h))
+		}
+	}
+	return nil
+}
+
+// screenBefore is the hosts each screen target of bot declares, by its
+// key, before a form is applied.
+func screenBefore(bot declared.Bot) map[string][]string {
+	out := map[string][]string{}
+	for _, t := range bot.Spec.ScreenTargets {
+		out[screenKey(t)] = hostsOfTarget(t)
+	}
+	return out
+}
+
+// applyScreen writes the form's browser target onto bot, leaving every
+// other target as it was; a nil form changes nothing. Where an
+// organization has narrowed the Bot's screen targets, the target
+// declares of the owner's hosts only those it declared before, and the
+// record keeps the owner's, as keepNarrowed does for egress: a host the
+// organization denied stays out, and a host added waits for the next
+// narrowing's decision.
+func applyScreen(bot *declared.Bot, form *ScreenSetting, before map[string][]string) {
+	if form == nil {
+		return
+	}
+	hosts := slices.Clone(form.Hosts)
+	if hosts == nil {
+		hosts = []string{}
+	}
+	i := browserTarget(bot.Spec)
+	if i < 0 {
+		if !form.Enabled && len(hosts) == 0 {
+			return
+		}
+		bot.Spec.ScreenTargets = append(bot.Spec.ScreenTargets, declared.ScreenTarget{Kind: declared.ScreenBrowser})
+		i = len(bot.Spec.ScreenTargets) - 1
+	}
+	owner, recorded := screenOwner(*bot)
+	target := &bot.Spec.ScreenTargets[i]
+	target.Enabled = form.Enabled
+	declare := hosts
+	if recorded {
+		declare = []string{}
+		for _, h := range hosts {
+			if slices.Contains(before[screenKey(*target)], h) {
+				declare = append(declare, h)
+			}
+		}
+		if owner == nil {
+			owner = map[string][]string{}
+		}
+		owner[screenKey(*target)] = hosts
+		raw, _ := json.Marshal(owner)
+		bot.Annotations[AnnotationDeclaredScreenEgress] = string(raw)
+	}
+	target.Hosts = nil
+	for _, h := range declare {
+		target.Hosts = append(target.Hosts, declared.EgressPermission{Host: h})
+	}
 }

@@ -28,6 +28,7 @@ import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
 import * as PlaceService from "./placeservice.js";
 import * as RegisteredBotService from "./registeredbotservice.js";
+import * as ScreenService from "./screenservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as ShopService from "./shopservice.js";
@@ -60,6 +61,7 @@ export {
     ParticipantService,
     PlaceService,
     RegisteredBotService,
+    ScreenService,
     SecretService,
     SettingsService,
     ShopService,

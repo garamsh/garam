@@ -157,6 +157,31 @@ export interface Provider {
 }
 
 /**
+ * ScreenInput is what the owner does at a target they hold (SCREEN-5).
+ */
+export interface ScreenInput {
+    "type": string;
+    "x"?: number;
+    "y"?: number;
+    "text"?: string;
+    "dx"?: number;
+    "dy"?: number;
+}
+
+/**
+ * ScreenTarget is one screen target of a Bot as the owner is shown it (SCREEN-1). Since 0.25.0.
+ */
+export interface ScreenTarget {
+    "target": string;
+    "state": string;
+
+    /**
+     * Held is true while the owner has taken the target over (SCREEN-4).
+     */
+    "held": boolean;
+}
+
+/**
  * WorkItem is one item a worker or subagent of a Bot's task works on (ACT-9). Since 0.19.0.
  */
 export interface WorkItem {

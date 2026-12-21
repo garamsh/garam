@@ -75,6 +75,12 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
     files: [],
   }),
   forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
+  screenTargets: async () => [],
+  takeOver: async () => {},
+  handBack: async () => {},
+  screenInput: async () => {},
+  clearProfile: async () => {},
+  watchScreen: async () => () => {},
   openLink: () => {},
   ...over,
 });

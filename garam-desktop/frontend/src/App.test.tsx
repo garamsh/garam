@@ -132,6 +132,12 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   deleteBot: async () => ({ deleted: true, afterCurrentUnsupported: false }),
   memory: async () => ({ state: MemoryState.MemoryRead, lines: [], files: [] }),
   forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
+  screenTargets: async () => [],
+  takeOver: async () => {},
+  handBack: async () => {},
+  screenInput: async () => {},
+  clearProfile: async () => {},
+  watchScreen: async () => () => {},
   openLink: () => {},
 });
 

@@ -1289,11 +1289,13 @@ const (
 	AuthorizationPending OAuthErrorError = "authorization_pending"
 	ExpiredToken         OAuthErrorError = "expired_token"
 	InvalidClient        OAuthErrorError = "invalid_client"
+	InvalidDpopProof     OAuthErrorError = "invalid_dpop_proof"
 	InvalidGrant         OAuthErrorError = "invalid_grant"
 	InvalidRequest       OAuthErrorError = "invalid_request"
 	InvalidTarget        OAuthErrorError = "invalid_target"
 	SlowDown             OAuthErrorError = "slow_down"
 	UnsupportedGrantType OAuthErrorError = "unsupported_grant_type"
+	UseDpopNonce         OAuthErrorError = "use_dpop_nonce"
 )
 
 // Valid indicates whether the value is a known member of the OAuthErrorError enum.
@@ -1307,6 +1309,8 @@ func (e OAuthErrorError) Valid() bool {
 		return true
 	case InvalidClient:
 		return true
+	case InvalidDpopProof:
+		return true
 	case InvalidGrant:
 		return true
 	case InvalidRequest:
@@ -1316,6 +1320,8 @@ func (e OAuthErrorError) Valid() bool {
 	case SlowDown:
 		return true
 	case UnsupportedGrantType:
+		return true
+	case UseDpopNonce:
 		return true
 	default:
 		return false
@@ -2299,8 +2305,11 @@ type AuthorizationCodeTokenRequest struct {
 	Code string `json:"code"`
 
 	// CodeVerifier 43 to 128 characters of RFC 7636's unreserved set.
-	CodeVerifier string                                 `json:"code_verifier"`
-	GrantType    AuthorizationCodeTokenRequestGrantType `json:"grant_type"`
+	CodeVerifier string `json:"code_verifier"`
+
+	// DeviceName What a native client runs on, shown on the session it opens. A web client's is ignored.
+	DeviceName *string                                `json:"device_name,omitempty"`
+	GrantType  AuthorizationCodeTokenRequestGrantType `json:"grant_type"`
 
 	// RedirectUri The same `redirect_uri` the authorization request sent.
 	RedirectUri string `json:"redirect_uri"`
@@ -4406,7 +4415,7 @@ type NotificationsPatch struct {
 
 // OAuthError RFC 6749's error response, with RFC 8628's codes (ADR-0120).
 type OAuthError struct {
-	// Error `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141). At the issuer's token endpoint `invalid_client` is a `client_id` no registered client has, and `invalid_grant` an authorization code or refresh token that is not live for that client or whose verifier does not match (ADR-0340).
+	// Error `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141). At the issuer's token endpoint `invalid_client` is a `client_id` no registered client has, and `invalid_grant` an authorization code or refresh token that is not live for that client or whose verifier does not match (ADR-0340). `invalid_dpop_proof` and `use_dpop_nonce` are RFC 9449's, of a native client's token request (ADR-0370).
 	Error            OAuthErrorError `json:"error"`
 	ErrorDescription *string         `json:"error_description,omitempty"`
 
@@ -4414,7 +4423,7 @@ type OAuthError struct {
 	Interval *int `json:"interval,omitempty"`
 }
 
-// OAuthErrorError `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141). At the issuer's token endpoint `invalid_client` is a `client_id` no registered client has, and `invalid_grant` an authorization code or refresh token that is not live for that client or whose verifier does not match (ADR-0340).
+// OAuthErrorError `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141). At the issuer's token endpoint `invalid_client` is a `client_id` no registered client has, and `invalid_grant` an authorization code or refresh token that is not live for that client or whose verifier does not match (ADR-0340). `invalid_dpop_proof` and `use_dpop_nonce` are RFC 9449's, of a native client's token request (ADR-0370).
 type OAuthErrorError string
 
 // OAuthFormCallback defines model for OAuthFormCallback.
@@ -5562,7 +5571,10 @@ type Session struct {
 	Id        string      `json:"id"`
 	Kind      SessionKind `json:"kind"`
 
-	// Name What a CLI said it runs on, absent where it said nothing.
+	// LastUsedAt When a native client's session was last redeemed or refreshed, which its 90-day lapse counts from; absent for a browser's and a CLI's.
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+
+	// Name What a CLI said it runs on, or the `device_name` a native client's session was opened with, absent where it said nothing.
 	Name *string `json:"name,omitempty"`
 }
 
@@ -5928,6 +5940,12 @@ type AuthorizeParamsCodeChallengeMethod string
 // RequestIssuerTokenFormdataBody defines body for RequestIssuerToken for application/x-www-form-urlencoded ContentType.
 type RequestIssuerTokenFormdataBody struct {
 	union json.RawMessage
+}
+
+// RequestIssuerTokenParams defines parameters for RequestIssuerToken.
+type RequestIssuerTokenParams struct {
+	// DPoP RFC 9449's proof, required by a native client's `authorization_code` and `refresh_token` requests and read by no other grant.
+	DPoP *string `json:"DPoP,omitempty"`
 }
 
 // RequestIssuerToken200JSONResponseBody defines the 200 response body for RequestIssuerToken for application/json ContentType.
@@ -6895,24 +6913,26 @@ type ClientInterface interface {
 	// The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
 	// `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
 	// `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+	// **A native client's session is bound to a key** (garam-server ADR-0362 decision 8, ADR-0370). Its code redemption and each of its refreshes carry one `DPoP` proof (RFC 9449) with a nonce garam issued. At the redemption the proof's key is the session's key, and garam keeps its RFC 7638 thumbprint on the session; at a refresh the proof must be by that same key, and a refresh token presented with another key's proof answers `invalid_grant` and is not spent. A proof missing, malformed, spent before or naming another request answers `invalid_dpop_proof`; one without a current nonce answers `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client sends the request again with it. A `web` client's redemption carries no proof and ignores one. A native client's refresh token lapses 90 days after the session's last use, each refresh moving the lapse, where the CLI's device grant keeps its 30.
 	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
-	RequestIssuerTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RequestIssuerTokenWithBody(ctx context.Context, params *RequestIssuerTokenParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RequestIssuerTokenWithFormdataBody Redeem an authorization code, refresh a client's session, or exchange a CLI session's access token.
 	//
 	// The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
 	// `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
 	// `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+	// **A native client's session is bound to a key** (garam-server ADR-0362 decision 8, ADR-0370). Its code redemption and each of its refreshes carry one `DPoP` proof (RFC 9449) with a nonce garam issued. At the redemption the proof's key is the session's key, and garam keeps its RFC 7638 thumbprint on the session; at a refresh the proof must be by that same key, and a refresh token presented with another key's proof answers `invalid_grant` and is not spent. A proof missing, malformed, spent before or naming another request answers `invalid_dpop_proof`; one without a current nonce answers `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client sends the request again with it. A `web` client's redemption carries no proof and ignores one. A native client's refresh token lapses 90 days after the session's last use, each refresh moving the lapse, where the CLI's device grant keeps its 30.
 	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
 	//
 	// Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
-	RequestIssuerTokenWithFormdataBody(ctx context.Context, body RequestIssuerTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RequestIssuerTokenWithFormdataBody(ctx context.Context, params *RequestIssuerTokenParams, body RequestIssuerTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetUserInfo Read who a session's access token signs in.
 	//
@@ -10060,13 +10080,14 @@ func (c *Client) GetIssuerKeys(ctx context.Context, reqEditors ...RequestEditorF
 // The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
 // `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
 // `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+// **A native client's session is bound to a key** (garam-server ADR-0362 decision 8, ADR-0370). Its code redemption and each of its refreshes carry one `DPoP` proof (RFC 9449) with a nonce garam issued. At the redemption the proof's key is the session's key, and garam keeps its RFC 7638 thumbprint on the session; at a refresh the proof must be by that same key, and a refresh token presented with another key's proof answers `invalid_grant` and is not spent. A proof missing, malformed, spent before or naming another request answers `invalid_dpop_proof`; one without a current nonce answers `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client sends the request again with it. A `web` client's redemption carries no proof and ignores one. A native client's refresh token lapses 90 days after the session's last use, each refresh moving the lapse, where the CLI's device grant keeps its 30.
 // `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
-func (c *Client) RequestIssuerTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRequestIssuerTokenRequestWithBody(c.Server, contentType, body)
+func (c *Client) RequestIssuerTokenWithBody(ctx context.Context, params *RequestIssuerTokenParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestIssuerTokenRequestWithBody(c.Server, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10082,13 +10103,14 @@ func (c *Client) RequestIssuerTokenWithBody(ctx context.Context, contentType str
 // The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
 // `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
 // `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+// **A native client's session is bound to a key** (garam-server ADR-0362 decision 8, ADR-0370). Its code redemption and each of its refreshes carry one `DPoP` proof (RFC 9449) with a nonce garam issued. At the redemption the proof's key is the session's key, and garam keeps its RFC 7638 thumbprint on the session; at a refresh the proof must be by that same key, and a refresh token presented with another key's proof answers `invalid_grant` and is not spent. A proof missing, malformed, spent before or naming another request answers `invalid_dpop_proof`; one without a current nonce answers `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client sends the request again with it. A `web` client's redemption carries no proof and ignores one. A native client's refresh token lapses 90 days after the session's last use, each refresh moving the lapse, where the CLI's device grant keeps its 30.
 // `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type.
 //
 // Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
-func (c *Client) RequestIssuerTokenWithFormdataBody(ctx context.Context, body RequestIssuerTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRequestIssuerTokenRequestWithFormdataBody(c.Server, body)
+func (c *Client) RequestIssuerTokenWithFormdataBody(ctx context.Context, params *RequestIssuerTokenParams, body RequestIssuerTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestIssuerTokenRequestWithFormdataBody(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17223,18 +17245,18 @@ func NewGetIssuerKeysRequest(server string) (*http.Request, error) {
 }
 
 // NewRequestIssuerTokenRequestWithFormdataBody calls the generic RequestIssuerToken builder with application/x-www-form-urlencoded body
-func NewRequestIssuerTokenRequestWithFormdataBody(server string, body RequestIssuerTokenFormdataRequestBody) (*http.Request, error) {
+func NewRequestIssuerTokenRequestWithFormdataBody(server string, params *RequestIssuerTokenParams, body RequestIssuerTokenFormdataRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	bodyStr, err := runtime.MarshalForm(body, nil)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = strings.NewReader(bodyStr.Encode())
-	return NewRequestIssuerTokenRequestWithBody(server, "application/x-www-form-urlencoded", bodyReader)
+	return NewRequestIssuerTokenRequestWithBody(server, params, "application/x-www-form-urlencoded", bodyReader)
 }
 
 // NewRequestIssuerTokenRequestWithBody constructs an http.Request for the RequestIssuerToken method, with any body, and a specified content type
-func NewRequestIssuerTokenRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+func NewRequestIssuerTokenRequestWithBody(server string, params *RequestIssuerTokenParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -17258,6 +17280,21 @@ func NewRequestIssuerTokenRequestWithBody(server string, contentType string, bod
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.DPoP != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "DPoP", *params.DPoP, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("DPoP", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -31075,24 +31112,26 @@ type ClientWithResponsesInterface interface {
 	// The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
 	// `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
 	// `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+	// **A native client's session is bound to a key** (garam-server ADR-0362 decision 8, ADR-0370). Its code redemption and each of its refreshes carry one `DPoP` proof (RFC 9449) with a nonce garam issued. At the redemption the proof's key is the session's key, and garam keeps its RFC 7638 thumbprint on the session; at a refresh the proof must be by that same key, and a refresh token presented with another key's proof answers `invalid_grant` and is not spent. A proof missing, malformed, spent before or naming another request answers `invalid_dpop_proof`; one without a current nonce answers `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client sends the request again with it. A `web` client's redemption carries no proof and ignores one. A native client's refresh token lapses 90 days after the session's last use, each refresh moving the lapse, where the CLI's device grant keeps its 30.
 	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
-	RequestIssuerTokenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestIssuerTokenResponse, error)
+	RequestIssuerTokenWithBodyWithResponse(ctx context.Context, params *RequestIssuerTokenParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestIssuerTokenResponse, error)
 
 	// RequestIssuerTokenWithFormdataBodyWithResponse Redeem an authorization code, refresh a client's session, or exchange a CLI session's access token.
 	//
 	// The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
 	// `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
 	// `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+	// **A native client's session is bound to a key** (garam-server ADR-0362 decision 8, ADR-0370). Its code redemption and each of its refreshes carry one `DPoP` proof (RFC 9449) with a nonce garam issued. At the redemption the proof's key is the session's key, and garam keeps its RFC 7638 thumbprint on the session; at a refresh the proof must be by that same key, and a refresh token presented with another key's proof answers `invalid_grant` and is not spent. A proof missing, malformed, spent before or naming another request answers `invalid_dpop_proof`; one without a current nonce answers `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client sends the request again with it. A `web` client's redemption carries no proof and ignores one. A native client's refresh token lapses 90 days after the session's last use, each refresh moving the lapse, where the CLI's device grant keeps its 30.
 	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
-	RequestIssuerTokenWithFormdataBodyWithResponse(ctx context.Context, body RequestIssuerTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*RequestIssuerTokenResponse, error)
+	RequestIssuerTokenWithFormdataBodyWithResponse(ctx context.Context, params *RequestIssuerTokenParams, body RequestIssuerTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*RequestIssuerTokenResponse, error)
 
 	// GetUserInfoWithResponse Read who a session's access token signs in.
 	//
@@ -34671,6 +34710,11 @@ type RequestIssuerTokenResponse200Headers struct {
 	CacheControl *string
 }
 
+// RequestIssuerTokenResponse400Headers the declared response headers of an HTTP 400 response for RequestIssuerToken
+type RequestIssuerTokenResponse400Headers struct {
+	DPoPNonce *string
+}
+
 type RequestIssuerTokenResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -34680,6 +34724,8 @@ type RequestIssuerTokenResponse struct {
 	JSON400 *OAuthError
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *RequestIssuerTokenResponse200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *RequestIssuerTokenResponse400Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -54637,13 +54683,14 @@ func (c *ClientWithResponses) GetIssuerKeysWithResponse(ctx context.Context, req
 // The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
 // `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
 // `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+// **A native client's session is bound to a key** (garam-server ADR-0362 decision 8, ADR-0370). Its code redemption and each of its refreshes carry one `DPoP` proof (RFC 9449) with a nonce garam issued. At the redemption the proof's key is the session's key, and garam keeps its RFC 7638 thumbprint on the session; at a refresh the proof must be by that same key, and a refresh token presented with another key's proof answers `invalid_grant` and is not spent. A proof missing, malformed, spent before or naming another request answers `invalid_dpop_proof`; one without a current nonce answers `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client sends the request again with it. A `web` client's redemption carries no proof and ignores one. A native client's refresh token lapses 90 days after the session's last use, each refresh moving the lapse, where the CLI's device grant keeps its 30.
 // `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
-func (c *ClientWithResponses) RequestIssuerTokenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestIssuerTokenResponse, error) {
-	rsp, err := c.RequestIssuerTokenWithBody(ctx, contentType, body, reqEditors...)
+func (c *ClientWithResponses) RequestIssuerTokenWithBodyWithResponse(ctx context.Context, params *RequestIssuerTokenParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestIssuerTokenResponse, error) {
+	rsp, err := c.RequestIssuerTokenWithBody(ctx, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -54655,13 +54702,14 @@ func (c *ClientWithResponses) RequestIssuerTokenWithBodyWithResponse(ctx context
 // The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
 // `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
 // `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+// **A native client's session is bound to a key** (garam-server ADR-0362 decision 8, ADR-0370). Its code redemption and each of its refreshes carry one `DPoP` proof (RFC 9449) with a nonce garam issued. At the redemption the proof's key is the session's key, and garam keeps its RFC 7638 thumbprint on the session; at a refresh the proof must be by that same key, and a refresh token presented with another key's proof answers `invalid_grant` and is not spent. A proof missing, malformed, spent before or naming another request answers `invalid_dpop_proof`; one without a current nonce answers `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client sends the request again with it. A `web` client's redemption carries no proof and ignores one. A native client's refresh token lapses 90 days after the session's last use, each refresh moving the lapse, where the CLI's device grant keeps its 30.
 // `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /oauth/token (the `RequestIssuerToken` operationId).
-func (c *ClientWithResponses) RequestIssuerTokenWithFormdataBodyWithResponse(ctx context.Context, body RequestIssuerTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*RequestIssuerTokenResponse, error) {
-	rsp, err := c.RequestIssuerTokenWithFormdataBody(ctx, body, reqEditors...)
+func (c *ClientWithResponses) RequestIssuerTokenWithFormdataBodyWithResponse(ctx context.Context, params *RequestIssuerTokenParams, body RequestIssuerTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*RequestIssuerTokenResponse, error) {
+	rsp, err := c.RequestIssuerTokenWithFormdataBody(ctx, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -60560,6 +60608,16 @@ func ParseRequestIssuerTokenResponse(rsp *http.Response) (*RequestIssuerTokenRes
 			headers.CacheControl = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers RequestIssuerTokenResponse400Headers
+		if values := rsp.Header.Values("DPoP-Nonce"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "DPoP-Nonce", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.DPoPNonce = &value
+		}
+		response.Headers400 = &headers
 	}
 
 	return response, nil

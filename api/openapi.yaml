@@ -669,6 +669,22 @@ paths:
         next pair in one write, as the CLI's refresh does, and answers
         no ID token.
 
+        **A native client's session is bound to a key** (garam-server
+        ADR-0362 decision 8, ADR-0370). Its code redemption and each of
+        its refreshes carry one `DPoP` proof (RFC 9449) with a nonce
+        garam issued. At the redemption the proof's key is the session's
+        key, and garam keeps its RFC 7638 thumbprint on the session; at
+        a refresh the proof must be by that same key, and a refresh
+        token presented with another key's proof answers
+        `invalid_grant` and is not spent. A proof missing,
+        malformed, spent before or naming another request answers
+        `invalid_dpop_proof`; one without a current nonce answers
+        `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client
+        sends the request again with it. A `web` client's redemption
+        carries no proof and ignores one. A native client's refresh
+        token lapses 90 days after the session's last use, each refresh
+        moving the lapse, where the CLI's device grant keeps its 30.
+
         `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's
         exchange (ADR-0141). The `subject_token` is the access token of
         a live CLI session, named by `subject_token_type`
@@ -685,6 +701,16 @@ paths:
         `invalid_target`. The form takes no `scope`, `resource` or actor
         token.
       security: []
+      parameters:
+        - name: DPoP
+          in: header
+          required: false
+          description: >-
+            RFC 9449's proof, required by a native client's
+            `authorization_code` and `refresh_token` requests and read
+            by no other grant.
+          schema:
+            type: string
       requestBody:
         required: true
         content:
@@ -707,7 +733,18 @@ paths:
                   - $ref: '#/components/schemas/ClientTokenResponse'
                   - $ref: '#/components/schemas/TokenExchangeResponse'
         '400':
-          $ref: '#/components/responses/OAuthError'
+          description: >-
+            RFC 6749's error response. `use_dpop_nonce` carries the nonce
+            to send in `DPoP-Nonce`.
+          headers:
+            DPoP-Nonce:
+              description: The nonce garam currently accepts, sent with `use_dpop_nonce`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthError'
         '404':
           description: The issuer is not configured here.
   /oauth/userinfo:
@@ -10043,6 +10080,13 @@ components:
         code_verifier:
           type: string
           description: 43 to 128 characters of RFC 7636's unreserved set.
+        device_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: >-
+            What a native client runs on, shown on the session it opens.
+            A web client's is ignored.
     ClientRefreshTokenRequest:
       type: object
       description: RFC 6749's refresh request of a native client (ADR-0340).
@@ -10144,7 +10188,7 @@ components:
       properties:
         error:
           type: string
-          enum: [invalid_request, invalid_client, invalid_grant, invalid_target, unsupported_grant_type, authorization_pending, slow_down, access_denied, expired_token]
+          enum: [invalid_request, invalid_client, invalid_grant, invalid_target, unsupported_grant_type, authorization_pending, slow_down, access_denied, expired_token, invalid_dpop_proof, use_dpop_nonce]
           description: >-
             `invalid_request` for a missing or malformed parameter;
             `invalid_client` for a `client_id` other than `garam-cli`;
@@ -10156,7 +10200,9 @@ components:
             token endpoint `invalid_client` is a `client_id` no
             registered client has, and `invalid_grant` an authorization
             code or refresh token that is not live for that client or
-            whose verifier does not match (ADR-0340).
+            whose verifier does not match (ADR-0340). `invalid_dpop_proof`
+            and `use_dpop_nonce` are RFC 9449's, of a native client's
+            token request (ADR-0370).
         error_description:
           type: string
         interval:
@@ -10184,7 +10230,17 @@ components:
           enum: [browser, cli]
         name:
           type: string
-          description: What a CLI said it runs on, absent where it said nothing.
+          description: >-
+            What a CLI said it runs on, or the `device_name` a native
+            client's session was opened with, absent where it said
+            nothing.
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: >-
+            When a native client's session was last redeemed or
+            refreshed, which its 90-day lapse counts from; absent for a
+            browser's and a CLI's.
         createdAt:
           type: string
           format: date-time

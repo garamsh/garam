@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/hostnet"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -55,8 +56,9 @@ type BrowserSpec struct {
 	Log io.Writer
 
 	// Network is how the egress proxy reaches the outside, the system's where zero. A test of what runs
-	// over a browser gives it names that resolve to a server of its own.
-	Network EgressNet
+	// over a browser gives it names that resolve to a server of its own; the type is of this module's
+	// internal packages, so no code outside it makes one.
+	Network hostnet.Net
 }
 
 func cleanAbsolute(what, path string) error {

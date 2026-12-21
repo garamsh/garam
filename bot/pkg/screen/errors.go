@@ -15,6 +15,11 @@ const (
 	CodeSiteRefused = "site-refused"
 	// CodeStopped is a target the owner or an organization has stopped.
 	CodeStopped = "stopped"
+	// CodeNotConfirmed is a task of the Bot that the owner has not confirmed for the screen: a task
+	// the person gave at the PC is its own confirmation, and any other is asked about once.
+	CodeNotConfirmed = "not-confirmed"
+	// CodeInvalidArgument is a call that lacks what it needs, or whose arguments contradict each other.
+	CodeInvalidArgument = "invalid-argument"
 )
 
 // Error is a refusal a tool answers, named by one of the codes.

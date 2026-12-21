@@ -36,7 +36,7 @@ type Browser struct {
 // NewBrowser takes the pipe of a browser that has started. hosts are the names the target reaches.
 func NewBrowser(ctx context.Context, pipe io.ReadWriteCloser, hosts []string) (*Browser, error) {
 	b := &Browser{
-		hosts: slices.Clone(hosts), pages: map[string]string{}, ready: map[string]chan struct{}{},
+		hosts: lowered(hosts), pages: map[string]string{}, ready: map[string]chan struct{}{},
 		loaded: map[string]chan struct{}{}, refused: map[string]string{},
 	}
 	b.c = newCDP(pipe, b.onEvent)
@@ -46,6 +46,16 @@ func NewBrowser(ctx context.Context, pipe io.ReadWriteCloser, hosts []string) (*
 	}
 
 	return b, nil
+}
+
+// lowered is hosts in lower case.
+func lowered(hosts []string) []string {
+	out := slices.Clone(hosts)
+	for i, h := range out {
+		out[i] = strings.ToLower(h)
+	}
+
+	return out
 }
 
 var autoAttach = map[string]any{"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true}
@@ -66,8 +76,12 @@ func (b *Browser) onEvent(session, method string, params json.RawMessage) {
 			return
 		}
 		// Each target is held at its start until its requests pass the filter: a page, a frame of
-		// its own or a worker.
-		_ = b.c.call(ctx, e.SessionID, "Fetch.enable", map[string]any{"patterns": []map[string]string{{"urlPattern": "*"}}}, nil)
+		// its own or a worker. One the filter cannot be installed in is closed and never let run: the
+		// filter is what refuses a scheme or a host, so no filter is no target.
+		if err := b.c.call(ctx, e.SessionID, "Fetch.enable", map[string]any{"patterns": []map[string]string{{"urlPattern": "*"}}}, nil); err != nil {
+			_ = b.c.call(ctx, "", "Target.closeTarget", map[string]any{"targetId": e.TargetInfo.TargetID}, nil)
+			return
+		}
 		_ = b.c.call(ctx, e.SessionID, "Target.setAutoAttach", autoAttach, nil)
 		if e.TargetInfo.Type == "page" {
 			_ = b.c.call(ctx, e.SessionID, "Page.enable", map[string]any{}, nil)
@@ -408,6 +422,10 @@ func (b *Browser) Screenshot(ctx context.Context, tab string) ([]byte, error) {
 	}
 	if err := b.c.call(ctx, session, "Page.captureScreenshot", map[string]any{"format": "png"}, &shot); err != nil {
 		return nil, err
+	}
+	// The answer is bounded before it is decoded, so a page does not choose how much is held.
+	if base64.StdEncoding.DecodedLen(len(shot.Data)) > MaxScreenshot {
+		return nil, fmt.Errorf("the screenshot is larger than %d bytes; scroll or read the tab instead", MaxScreenshot)
 	}
 
 	return base64.StdEncoding.DecodeString(shot.Data)

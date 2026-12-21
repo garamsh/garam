@@ -21,6 +21,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/internal/hostnet"
 )
 
 // browserBuildVariable names the pinned chrome-headless-shell the browser tests run; they skip
@@ -64,8 +66,8 @@ func newOutside(t *testing.T) *outside {
 	return o
 }
 
-func (o *outside) network() EgressNet {
-	return EgressNet{
+func (o *outside) network() hostnet.Net {
+	return hostnet.Net{
 		LookupIP: func(_ context.Context, host string) ([]netip.Addr, error) {
 			if addrs, ok := o.names[host]; ok {
 				return addrs, nil

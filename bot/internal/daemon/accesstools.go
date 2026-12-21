@@ -41,6 +41,10 @@ type toolSockets struct {
 	screens ScreenLauncher
 	// round is how often a running target is checked against the Bot's declaration.
 	round time.Duration
+	// screenPeers are the accounts besides the daemon's that may use the screen socket.
+	screenPeers []int
+	// confirms holds the owner's per-task confirmations of the screen's use.
+	confirms *taskConfirms
 
 	mu sync.Mutex
 	// controllers is each place's tool surface, by its namespace, made with a key of its own at the
@@ -62,7 +66,7 @@ type socketSet struct {
 }
 
 func newToolSockets(root string, log *slog.Logger) *toolSockets {
-	return &toolSockets{root: root, log: log, controllers: map[string]*toolproxy.Controller{}, sets: map[workspace.Name]*socketSet{}}
+	return &toolSockets{root: root, log: log, confirms: newTaskConfirms(), controllers: map[string]*toolproxy.Controller{}, sets: map[workspace.Name]*socketSet{}}
 }
 
 // dirOf is the host directory of the workspace's sockets.
@@ -169,7 +173,7 @@ func (t *toolSockets) serve(c caller, ws workspace.Name, entries []string) ([]ac
 // listen serves entry's surface at its socket in dir, which any account of the workspace may
 // connect to (SOCK-1): the tool token, not the socket, is what admits a call (CTRL-2).
 func (t *toolSockets) listen(g *toolproxy.Controller, dir, entry string) (*http.Server, error) {
-	return listenOn(filepath.Join(dir, entry), g.Socket(entry))
+	return listenOn(filepath.Join(dir, entry), g.Socket(entry), 0o666, nil)
 }
 
 // issue is a tool token of the caller's controller-mode entry, issued by the place's own issuer (interface
@@ -238,4 +242,25 @@ func keeping(entries []string, screens bool) []string {
 		return entries
 	}
 	return append(slices.Clone(entries), ScreenEntry)
+}
+
+// confirmTask confirms the screen's use for the task in hand of the Bot named, or its next one.
+func (t *toolSockets) confirmTask(bot string) (bool, error) {
+	t.mu.Lock()
+	var place Service
+	for _, set := range t.sets {
+		if set.bot == bot {
+			place = set.place
+		}
+	}
+	t.mu.Unlock()
+	if place == nil {
+		return false, nil
+	}
+	b, ok, err := place.AccessBot(bot)
+	if err != nil || !ok {
+		return false, err
+	}
+	t.confirms.confirm(b.UID, b.Task)
+	return true, nil
 }

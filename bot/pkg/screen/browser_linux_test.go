@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/internal/hostnet"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
@@ -98,8 +99,8 @@ func (s *site) asked() []string {
 }
 
 // network resolves the two test names to the public address, where the test's own server answers.
-func (s *site) network() hostworkspace.EgressNet {
-	return hostworkspace.EgressNet{
+func (s *site) network() hostnet.Net {
+	return hostnet.Net{
 		LookupIP: func(_ context.Context, host string) ([]netip.Addr, error) {
 			if host == allowedHost || host == otherHost {
 				return []netip.Addr{publicAddr}, nil

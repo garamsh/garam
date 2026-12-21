@@ -126,6 +126,9 @@ type AccessOptions struct {
 	// no screen tools where Screens is nil.
 	Screens     ScreenLauncher
 	ScreenRound time.Duration
+	// ScreenPeers are the uids besides the daemon's own that may use a Bot's screen socket, which is
+	// the daemon's alone where none is named.
+	ScreenPeers []int
 	// Origin is the URL the server is reached at, which a proof's htu names (PROOF-1).
 	Origin string
 	// MaxDials answers the most dials held open at once; DefaultMaxDials where nil.
@@ -144,6 +147,10 @@ type AccessServer interface {
 	// socket. It also drops the pins and limits of instances and Bots that are gone (PIN-1), and the
 	// tool sockets of Bots gone or of entries no longer declared.
 	Run(ctx context.Context)
+	// ConfirmScreenTask is the owner's confirmation of the screen's use for the Bot's task in hand,
+	// or for its next where it has none, and reports whether the daemon serves the Bot's screen
+	// tools (garam ADR 0366).
+	ConfirmScreenTask(bot string) (bool, error)
 }
 
 type accessServer struct {
@@ -250,7 +257,7 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 	}
 	if opts.ToolSockets != "" {
 		s.tools = newToolSockets(opts.ToolSockets, s.log)
-		s.tools.screens, s.tools.round = opts.Screens, opts.ScreenRound
+		s.tools.screens, s.tools.round, s.tools.screenPeers = opts.Screens, opts.ScreenRound, opts.ScreenPeers
 	}
 	mux := http.NewServeMux()
 	ws := access.WorkspacesPath + "{attachment}"

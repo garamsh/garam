@@ -44,7 +44,9 @@ func checkSite(raw string, hosts []string) error {
 		return nil
 	}
 	u, _ := url.Parse(raw)
-	if host := strings.ToLower(u.Hostname()); !slices.Contains(hosts, host) {
+	// Host names are compared without regard to case: the declaration's grammar is lower case, and
+	// an address may be written in any.
+	if host := strings.ToLower(u.Hostname()); !slices.ContainsFunc(hosts, func(h string) bool { return strings.EqualFold(h, host) }) {
 		return refuse(CodeSiteRefused, "the target does not reach %s", host)
 	}
 

@@ -3,6 +3,7 @@ package screen
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -23,13 +24,17 @@ func (m *Manager) screenshot(ctx context.Context, req *mcp.CallToolRequest) (*mc
 	if err := json.Unmarshal(req.Params.Arguments, &a); err != nil {
 		return failed(err), nil
 	}
-	r, tab, err := m.aim(ctx, a)
+	r, tab, release, err := m.aim(ctx, a)
 	if err != nil {
 		return failed(err), nil
 	}
+	defer release()
 	png, err := r.target.Screenshot(ctx, tab)
 	if err != nil {
 		return failed(err), nil
+	}
+	if len(png) > MaxScreenshot {
+		return failed(fmt.Errorf("the screenshot is larger than %d bytes; scroll or read the tab instead", MaxScreenshot)), nil
 	}
 
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.ImageContent{Data: png, MIMEType: "image/png"}}}, nil

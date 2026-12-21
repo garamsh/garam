@@ -20,6 +20,7 @@ import (
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/bot/api/publicaddr"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/hostnet"
 )
 
 // errRefused is a destination the workspace's rules do not allow.
@@ -155,18 +156,18 @@ type egressProxy struct {
 	// rules have a gateway.
 	llm       *httputil.ReverseProxy
 	log       *slog.Logger
-	net       EgressNet
+	net       hostnet.Net
 	tunnels   sync.WaitGroup
 	closeOnce sync.Once
 }
 
 // startEgress serves the proxy on a Unix socket at path.
 func startEgress(path string, rules egressRules, log *slog.Logger) (*egressProxy, error) {
-	return startEgressVia(path, rules, log, EgressNet{})
+	return startEgressVia(path, rules, log, hostnet.Net{})
 }
 
 // startEgressVia serves the proxy as startEgress does, reaching the outside through network.
-func startEgressVia(path string, rules egressRules, log *slog.Logger, network EgressNet) (*egressProxy, error) {
+func startEgressVia(path string, rules egressRules, log *slog.Logger, network hostnet.Net) (*egressProxy, error) {
 	listener, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, err
@@ -308,7 +309,7 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 	var addrs []netip.Addr
 	if addr, err := netip.ParseAddr(host); err == nil {
 		addrs = []netip.Addr{addr}
-	} else if addrs, err = e.net.lookup(ctx, host); err != nil {
+	} else if addrs, err = e.net.Lookup(ctx, host); err != nil {
 		return nil, err
 	}
 	refused := true
@@ -318,7 +319,7 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 			continue
 		}
 		refused = false
-		conn, err := e.net.dial(ctx, netip.AddrPortFrom(addr.Unmap(), uint16(port)))
+		conn, err := e.net.Dial(ctx, netip.AddrPortFrom(addr.Unmap(), uint16(port)))
 		if err == nil {
 			return conn, nil
 		}
@@ -426,32 +427,4 @@ func (g *gatewayRoute) dial(ctx context.Context, address string) (net.Conn, erro
 	}
 
 	return &bufferedConn{Conn: conn, reader: reader}, nil
-}
-
-// EgressNet is how the proxy reaches the outside: the name lookup and the connection it makes, which
-// are the system's where a field is nil. A test of the browser sandbox gives it a name that
-// resolves to a public address and a connection to a server of its own, so that the rules above
-// them are what is under test.
-type EgressNet struct {
-	// LookupIP resolves a name.
-	LookupIP func(ctx context.Context, host string) ([]netip.Addr, error)
-	// DialAddr connects to an address the rules passed.
-	DialAddr func(ctx context.Context, addr netip.AddrPort) (net.Conn, error)
-}
-
-func (n EgressNet) lookup(ctx context.Context, host string) ([]netip.Addr, error) {
-	if n.LookupIP != nil {
-		return n.LookupIP(ctx, host)
-	}
-
-	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-}
-
-func (n EgressNet) dial(ctx context.Context, addr netip.AddrPort) (net.Conn, error) {
-	if n.DialAddr != nil {
-		return n.DialAddr(ctx, addr)
-	}
-	var d net.Dialer
-
-	return d.DialContext(ctx, "tcp", addr.String())
 }

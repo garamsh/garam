@@ -2,10 +2,13 @@ package screen
 
 import (
 	"context"
+	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -33,6 +36,21 @@ type Source interface {
 	Start(ctx context.Context, info Info) (Target, error)
 }
 
+// Confirming is a Source that holds a Bot's calls until the owner has confirmed the task they are of
+// (garam ADR 0366): the first call of a task that nobody confirmed is refused not-confirmed, and a task the
+// person gave at the PC is its own confirmation.
+type Confirming interface {
+	// Confirmed reports whether the Bot's task in hand may use the screen.
+	Confirmed(ctx context.Context) bool
+}
+
+// MaxText is the most bytes of an element's name or value that screen_read answers, and
+// MaxScreenshot the most bytes of a screenshot's PNG: a page chooses both, so the tool bounds them.
+const (
+	MaxText       = 1024
+	MaxScreenshot = 4 << 20
+)
+
 // Permit is the tool-call decision of a connector name. It is asked on each call, and again each round.
 type Permit func(ctx context.Context, connector string) bool
 
@@ -40,12 +58,17 @@ type Permit func(ctx context.Context, connector string) bool
 type Manager struct {
 	src    Source
 	permit Permit
+	// log receives one line for each call, with the tool and the target and no argument.
+	log *slog.Logger
 
 	mu      sync.Mutex
 	running map[string]*running
 }
 
 type running struct {
+	// sem holds the one call a target takes at a time: a browser's tab has one state, which two calls
+	// at once would tear.
+	sem     chan struct{}
 	target  Target
 	current string // the tab a call without a tab means
 	refs    map[string]map[string]int64
@@ -53,7 +76,15 @@ type running struct {
 
 // NewManager returns a Manager over src, each call and round checked with permit.
 func NewManager(src Source, permit Permit) *Manager {
-	return &Manager{src: src, permit: permit, running: map[string]*running{}}
+	return &Manager{src: src, permit: permit, log: slog.New(slog.DiscardHandler), running: map[string]*running{}}
+}
+
+// Log has the Manager write a line for each call it serves to log: the tool, the target, how long it
+// took and the refusal's code. A call's arguments, the text typed among them, are never written.
+func (m *Manager) Log(log *slog.Logger) *Manager {
+	m.log = log
+
+	return m
 }
 
 // Sweep closes each running target that the Bot no longer declares on, or that permit now refuses.
@@ -129,6 +160,9 @@ func (m *Manager) pick(ctx context.Context, kind string) (*running, error) {
 		}
 		return nil, refuse(CodeStopped, "the target %q is stopped", kind)
 	}
+	if c, ok := m.src.(Confirming); ok && !c.Confirmed(ctx) {
+		return nil, refuse(CodeNotConfirmed, "the owner has not confirmed this task for the screen; it is asked about once for each task")
+	}
 	if r, ok := m.running[kind]; ok {
 		return r, nil
 	}
@@ -136,10 +170,39 @@ func (m *Manager) pick(ctx context.Context, kind string) (*running, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &running{target: t, refs: map[string]map[string]int64{}}
+	r := &running{sem: make(chan struct{}, 1), target: t, refs: map[string]map[string]int64{}}
 	m.running[kind] = r
 
 	return r, nil
+}
+
+// pickLocked is pick, and then the target's one call: it waits its turn behind a call in hand, and
+// answers what ends the call.
+func (m *Manager) pickLocked(ctx context.Context, kind string) (*running, func(), error) {
+	for {
+		r, err := m.pick(ctx, kind)
+		if err != nil {
+			return nil, nil, err
+		}
+		select {
+		case r.sem <- struct{}{}:
+		case <-ctx.Done():
+			return nil, nil, ctx.Err()
+		}
+		release := func() { <-r.sem }
+		// What was decided while the call waited holds for it: a target closed meanwhile is not the one
+		// to work, and a target the owner or an organization stopped is refused.
+		again, err := m.pick(ctx, kind)
+		if err != nil {
+			release()
+
+			return nil, nil, err
+		}
+		if again == r {
+			return r, release, nil
+		}
+		release()
+	}
 }
 
 // tab is the tab of a call: the one named, or the one used last, or the first the browser has.
@@ -183,12 +246,26 @@ func (m *Manager) readTab(r *running, tab string, got Reading) []Element {
 	out := make([]Element, len(got.Nodes))
 	for i, n := range got.Nodes {
 		n.Ref = "e" + strconv.Itoa(i+1)
+		n.Name, n.Value = clip(n.Name), clip(n.Value)
 		refs[n.Ref] = n.Handle
 		out[i] = n.Element
 	}
 	r.refs[tab] = refs
 
 	return out
+}
+
+// clip is s cut to MaxText bytes at a character's end.
+func clip(s string) string {
+	if len(s) <= MaxText {
+		return s
+	}
+	cut := MaxText
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+
+	return s[:cut]
 }
 
 func (m *Manager) forget(r *running, tab string) {
@@ -212,7 +289,34 @@ func (m *Manager) refOf(r *running, tab string, handle int64) string {
 // Server is the MCP server of the tools.
 func (m *Manager) Server() *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "screen", Version: Version}, nil)
+	server.AddReceivingMiddleware(m.logCalls)
 	m.register(server)
 
 	return server
+}
+
+// logCalls writes a line for each tool call: its name, its target and its outcome. The arguments are
+// read for the target alone, and no text of theirs reaches the line.
+func (m *Manager) logCalls(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		if method != "tools/call" {
+			return next(ctx, method, req)
+		}
+		started := time.Now()
+		res, err := next(ctx, method, req)
+		tool, target := "", ""
+		if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok {
+			tool = p.Name
+			var a Where
+			_ = json.Unmarshal(p.Arguments, &a)
+			target = a.Target
+		}
+		failed := err != nil
+		if r, ok := res.(*mcp.CallToolResult); ok && r != nil && r.IsError {
+			failed = true
+		}
+		m.log.Info("screen call", "tool", tool, "target", target, "failed", failed, "took", time.Since(started).Round(time.Millisecond))
+
+		return res, err
+	}
 }

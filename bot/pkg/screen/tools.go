@@ -119,10 +119,11 @@ func (m *Manager) register(s *mcp.Server) {
 				return nil, Opened{}, err
 			}
 		}
-		r, err := m.pick(ctx, a.Target)
+		r, release, err := m.pickLocked(ctx, a.Target)
 		if err != nil {
 			return nil, Opened{}, err
 		}
+		defer release()
 		tab, err := r.target.Open(ctx, a.URL)
 		if err != nil {
 			return nil, Opened{}, err
@@ -138,10 +139,11 @@ func (m *Manager) register(s *mcp.Server) {
 		Description: "List the tabs a browser target has open.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, a Where) (*mcp.CallToolResult, Tabs, error) {
-		r, err := m.pick(ctx, a.Target)
+		r, release, err := m.pickLocked(ctx, a.Target)
 		if err != nil {
 			return nil, Tabs{}, err
 		}
+		defer release()
 		tabs, err := r.target.Tabs(ctx)
 
 		return nil, Tabs{Tabs: tabs}, err
@@ -150,10 +152,11 @@ func (m *Manager) register(s *mcp.Server) {
 		Name:        "browser_navigate",
 		Description: "Take a tab to an http or https address. A redirect to any other scheme or host is refused as an open is.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, a navigateArgs) (*mcp.CallToolResult, Opened, error) {
-		r, tab, err := m.aim(ctx, a.tabArg)
+		r, tab, release, err := m.aim(ctx, a.tabArg)
 		if err != nil {
 			return nil, Opened{}, err
 		}
+		defer release()
 		if err := CheckURL(a.URL); err != nil {
 			return nil, Opened{}, err
 		}
@@ -171,10 +174,11 @@ func (m *Manager) register(s *mcp.Server) {
 			"A ref is valid until the next screen_read of the tab.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, a tabArg) (*mcp.CallToolResult, Read, error) {
-		r, tab, err := m.aim(ctx, a)
+		r, tab, release, err := m.aim(ctx, a)
 		if err != nil {
 			return nil, Read{}, err
 		}
+		defer release()
 		got, err := r.target.Read(ctx, tab)
 		if err != nil {
 			return nil, Read{}, err
@@ -192,10 +196,11 @@ func (m *Manager) register(s *mcp.Server) {
 		Name:        "screen_click",
 		Description: "Click an element by its ref, or a point by x and y; a click by point answers the ref there.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, a clickArgs) (*mcp.CallToolResult, Clicked, error) {
-		r, tab, err := m.aim(ctx, a.tabArg)
+		r, tab, release, err := m.aim(ctx, a.tabArg)
 		if err != nil {
 			return nil, Clicked{}, err
 		}
+		defer release()
 		if a.Ref != "" {
 			h, err := m.handle(r, tab, a.Ref)
 			if err != nil {
@@ -205,7 +210,7 @@ func (m *Manager) register(s *mcp.Server) {
 			return nil, Clicked{Ref: a.Ref}, r.target.Click(ctx, tab, h)
 		}
 		if a.X == nil || a.Y == nil {
-			return nil, Clicked{}, refuse(CodeStaleRef, "name a ref from screen_read, or a point by x and y")
+			return nil, Clicked{}, refuse(CodeInvalidArgument, "name a ref from screen_read, or a point by x and y")
 		}
 		h, err := r.target.ClickAt(ctx, tab, *a.X, *a.Y)
 
@@ -215,10 +220,11 @@ func (m *Manager) register(s *mcp.Server) {
 		Name:        "screen_type",
 		Description: "Put text in the field of a ref.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, a typeArgs) (*mcp.CallToolResult, Done, error) {
-		r, tab, err := m.aim(ctx, a.tabArg)
+		r, tab, release, err := m.aim(ctx, a.tabArg)
 		if err != nil {
 			return nil, Done{}, err
 		}
+		defer release()
 		h, err := m.handle(r, tab, a.Ref)
 		if err != nil {
 			return nil, Done{}, err
@@ -230,22 +236,28 @@ func (m *Manager) register(s *mcp.Server) {
 		Name:        "screen_scroll",
 		Description: "Scroll a tab by dx and dy pixels.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, a scrollArgs) (*mcp.CallToolResult, Done, error) {
-		r, tab, err := m.aim(ctx, a.tabArg)
+		r, tab, release, err := m.aim(ctx, a.tabArg)
 		if err != nil {
 			return nil, Done{}, err
 		}
+		defer release()
 
 		return nil, Done{OK: true}, r.target.Scroll(ctx, tab, a.DX, a.DY)
 	})
 }
 
-// aim is the running target and the tab a call is of.
-func (m *Manager) aim(ctx context.Context, a tabArg) (*running, string, error) {
-	r, err := m.pick(ctx, a.Target)
+// aim is the running target, in its one call, and the tab a call is of. release ends the call.
+func (m *Manager) aim(ctx context.Context, a tabArg) (*running, string, func(), error) {
+	r, release, err := m.pickLocked(ctx, a.Target)
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	tab, err := m.tab(ctx, r, a.Tab)
+	if err != nil {
+		release()
 
-	return r, tab, err
+		return nil, "", nil, err
+	}
+
+	return r, tab, release, nil
 }

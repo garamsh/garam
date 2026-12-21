@@ -11,7 +11,9 @@ import (
 const maxFailureReason = 300
 
 var (
-	secretLabel = regexp.MustCompile(`(?i)(password|secret|api[_-]?key|token)\s*(?:[:=]|is)\s*\S+`)
+	secretLabel = regexp.MustCompile(`(?i)(password|secret|api[_-]?key|token)["']?\s*(?:[:=]|is)\s*["']?[^\s"',}]+`)
+	secretFlag  = regexp.MustCompile(`(?i)--(?:password|secret|api[_-]?key|token)(?:=|\s+)\S+`)
+	emailAddr   = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`)
 	bearerToken = regexp.MustCompile(`(?i)bearer\s+\S+`)
 	opaqueToken = regexp.MustCompile(`\b(?:sk-|ghp_|gho_|github_pat_|xox[a-z]-)[A-Za-z0-9_-]{8,}|[A-Za-z0-9_+/=-]{32,}`)
 )
@@ -28,6 +30,8 @@ func failureReason(reason string) string {
 	}, reason)
 	reason = strings.Join(strings.Fields(reason), " ")
 	reason = secretLabel.ReplaceAllString(reason, "[redacted]")
+	reason = secretFlag.ReplaceAllString(reason, "[redacted]")
+	reason = emailAddr.ReplaceAllString(reason, "[redacted]")
 	reason = bearerToken.ReplaceAllString(reason, "[redacted]")
 	reason = opaqueToken.ReplaceAllString(reason, "[redacted]")
 	if len(reason) > maxFailureReason {

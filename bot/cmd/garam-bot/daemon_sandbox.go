@@ -140,12 +140,13 @@ func loginless(cfg daemonConfig) string {
 // socket is its own account's alone. That account is the place owner's, the only one the socket
 // admits, and its Bots run on the person's own Claude login and with their own claude command, as
 // Claude Code keeps them below their home (ADR 0099 decision 1). A uid, a login folder or a folder
-// of accounts that a flag names stays as given, and so does a place that shares its socket.
-func personsOwn(cfg daemonConfig) daemonConfig {
+// of accounts that a flag names stays as given, and so does a place that shares its socket. uid is the
+// daemon's own, the one the socket admits.
+func personsOwn(cfg daemonConfig, uid int) daemonConfig {
 	if cfg.options.Kind != v1alpha1.PlacePC || cfg.socketGroup >= 0 || cfg.admitDir != "" {
 		return cfg
 	}
-	if own := []int{os.Getuid()}; len(cfg.loginUIDs) == 0 && daemon.RefuseConnectorLoginOwner(own) == nil {
+	if own := []int{uid}; len(cfg.loginUIDs) == 0 && daemon.RefuseConnectorLoginOwner(own) == nil {
 		cfg.loginUIDs = own
 	}
 	home, err := os.UserHomeDir()

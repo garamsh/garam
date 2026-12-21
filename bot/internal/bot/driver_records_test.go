@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -275,4 +276,26 @@ func TestDriver_AMessageAskedAboutBeforeAHostRestartRunsFromItsFirstRunAndEndsOn
 	assert.Equal(t, agent.OutcomeCompleted, record.Outcome)
 	assert.Empty(t, record.Retry)
 	assert.Empty(t, record.Said)
+}
+
+func TestDriver_LogsWhyATaskFailedAndNothingOfOneThatCompleted(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	writeFile(t, filepath.Join(inbox, "001-fails"), "write the release notes")
+	writeFile(t, filepath.Join(inbox, "002-works"), "and the patch notes")
+	out := &logs{}
+	waits := &sleeps{}
+	p.failFirst(1)
+	driver := runDriver(t, p, driverBot(agentfake.Harness), inbox, waits, out)
+
+	require.Eventually(t, func() bool { return driver.Status().Completed == 1 && driver.Status().Failed == 1 }, 5*time.Second, time.Millisecond)
+	var failed []string
+	for _, line := range strings.Split(out.String(), "\n") {
+		if strings.Contains(line, "task failed") {
+			failed = append(failed, line)
+		}
+	}
+	require.Len(t, failed, 1, "the one task that failed is logged once, the one that completed not at all")
+	assert.Contains(t, failed[0], "task=001-fails")
+	assert.Contains(t, failed[0], `reason="the model answered 500"`)
 }

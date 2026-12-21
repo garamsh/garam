@@ -165,12 +165,12 @@ func TestPersonsOwn_RunsOnThePersonsClaudeLoginAndCommandAndNamesThemTheOwner(t 
 	t.Setenv("HOME", home)
 	login := filepath.Join(home, ".claude")
 
-	cfg := personsOwn(aPersonsOwnService())
+	cfg := personsOwn(aPersonsOwnService(), os.Getuid())
 	assert.Empty(t, cfg.userLoginDir, "no folder, no login")
 	assert.NotEmpty(t, loginless(cfg), "and the daemon says so")
 
 	require.NoError(t, os.MkdirAll(login, 0o700))
-	cfg = personsOwn(aPersonsOwnService())
+	cfg = personsOwn(aPersonsOwnService(), os.Getuid())
 	assert.Equal(t, login, cfg.userLoginDir, "the folder Claude Code keeps the person's login in (ADR 0099 decision 1)")
 	assert.Empty(t, loginless(cfg))
 	assert.Equal(t, []int{os.Getuid()}, cfg.loginUIDs, "the one account the socket admits is the place owner's (ADR 0100)")
@@ -184,20 +184,20 @@ func TestPersonsOwn_LeavesWhatAFlagNames(t *testing.T) {
 
 	named := aPersonsOwnService()
 	named.userLoginDir, named.loginUIDs = "/var/lib/login", []int{4242}
-	cfg := personsOwn(named)
+	cfg := personsOwn(named, os.Getuid())
 	assert.Equal(t, "/var/lib/login", cfg.userLoginDir)
 	assert.Equal(t, []int{4242}, cfg.loginUIDs)
 
 	accounts := aPersonsOwnService()
 	accounts.claudeAccountsDir = "/var/lib/claude-accounts"
-	assert.Empty(t, personsOwn(accounts).userLoginDir, "a place of accounts alone has no default folder")
+	assert.Empty(t, personsOwn(accounts, os.Getuid()).userLoginDir, "a place of accounts alone has no default folder")
 }
 
 func TestPersonsOwn_GivesAPlaceThatSharesItsSocketNothing(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	require.NoError(t, os.MkdirAll(filepath.Join(home, ".claude"), 0o700))
-	require.NotEmpty(t, personsOwn(aPersonsOwnService()).userLoginDir, "control: the person's own service has the login")
+	require.NotEmpty(t, personsOwn(aPersonsOwnService(), os.Getuid()).userLoginDir, "control: the person's own service has the login")
 
 	group := aPersonsOwnService()
 	group.socketGroup = 1000
@@ -206,9 +206,52 @@ func TestPersonsOwn_GivesAPlaceThatSharesItsSocketNothing(t *testing.T) {
 	cluster := aPersonsOwnService()
 	cluster.options.Kind = "cluster"
 	for name, shared := range map[string]daemonConfig{"--socket-group": group, "--admit-dir": admitted, "no pc": cluster} {
-		cfg := personsOwn(shared)
+		cfg := personsOwn(shared, os.Getuid())
 		assert.Empty(t, cfg.userLoginDir, name)
 		assert.Empty(t, cfg.loginUIDs, name)
 		assert.Empty(t, cfg.sandbox.claudeCommand, name)
 	}
+}
+
+func TestPersonsOwn_TakesTheLoginOnlyWhereTheHomesClaudeIsAFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	login := filepath.Join(home, ".claude")
+	elsewhere := t.TempDir()
+	service := aPersonsOwnService()
+
+	require.NoError(t, os.WriteFile(login, []byte("not a folder"), 0o600))
+	cfg := personsOwn(service, os.Getuid())
+	assert.Empty(t, cfg.userLoginDir, "a regular file is no login folder")
+	assert.NotEmpty(t, loginless(cfg), "and the daemon says so")
+	assert.Equal(t, []int{os.Getuid()}, cfg.loginUIDs, "the owner is named all the same, as the folder may be made later")
+	assert.Equal(t, filepath.Join(home, ".local", "bin", "claude"), cfg.sandbox.claudeCommand)
+
+	require.NoError(t, os.Remove(login))
+	require.NoError(t, os.Symlink(filepath.Join(elsewhere, "missing"), login))
+	assert.Empty(t, personsOwn(service, os.Getuid()).userLoginDir, "a link to nothing is no login folder")
+
+	require.NoError(t, os.Remove(login))
+	require.NoError(t, os.Symlink(filepath.Join(elsewhere, "a-file"), login))
+	require.NoError(t, os.WriteFile(filepath.Join(elsewhere, "a-file"), []byte("x"), 0o600))
+	assert.Empty(t, personsOwn(service, os.Getuid()).userLoginDir, "a link to a file is no login folder")
+
+	require.NoError(t, os.Remove(login))
+	require.NoError(t, os.Symlink(elsewhere, login))
+	cfg = personsOwn(service, os.Getuid())
+	assert.Equal(t, login, cfg.userLoginDir, "control: a link to a folder is the login folder, named by the link as the person keeps it")
+	assert.Empty(t, loginless(cfg))
+}
+
+func TestPersonsOwn_NamesTheDaemonsOwnUIDEvenWhereItIsRoot(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".claude"), 0o700))
+
+	cfg := personsOwn(aPersonsOwnService(), 0)
+	assert.Equal(t, []int{0}, cfg.loginUIDs, "the one account the socket admits is root's, as the daemon runs as root")
+	assert.Equal(t, filepath.Join(home, ".claude"), cfg.userLoginDir)
+
+	cfg = personsOwn(aPersonsOwnService(), 1234)
+	assert.Equal(t, []int{1234}, cfg.loginUIDs, "control: another account's own is named as it is")
 }

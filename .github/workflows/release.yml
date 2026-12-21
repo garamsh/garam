@@ -148,6 +148,19 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         run: tooling/release-publish.sh "$VERSION" "$PRERELEASE" packaging/out/dist
+      # Cloudflare caches a 404 for four hours, so the purge comes after
+      # the files and the index are written, never before: the files
+      # first, `garam/index.json` last, then the cache of each of them.
+      # The token is a cache-purge-only key in the `releases`
+      # environment; the zone id is no secret. A purge that fails is a
+      # warning and never the release's failure: the files are
+      # published by now and a rerun cannot unpublish them.
+      - continue-on-error: true
+        env:
+          RELEASES_PUBLIC: ${{ vars.RELEASES_PUBLIC }}
+          CLOUDFLARE_ZONE_ID: 378f17032f7b9e9dff2e35d933d217a6
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+        run: tooling/release-purge.sh "$VERSION" packaging/out/dist
 
   # Releases go out on garam.sh, not GitHub Releases (discussion #10
   # §1-1, ADR-0231): this job creates no GitHub release. It writes the

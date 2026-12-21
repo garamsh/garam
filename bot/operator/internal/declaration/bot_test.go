@@ -1,6 +1,8 @@
 package declaration_test
 
 import (
+	"encoding/json"
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -41,7 +43,7 @@ func TestBot_AnswersTheBotItAppliedWithTheUIDOfTheObjectItMade(t *testing.T) {
 	got, _ := service.Bot(watched, "mira")
 	made, ok := h.objects.get(miraRef)
 	require.True(t, ok)
-	assert.Equal(t, declaration.AppliedBot{DeclarationID: botMira, UID: string(made.GetUID())}, got)
+	assert.Equal(t, declaration.AppliedBot{DeclarationID: botMira, UID: string(made.GetUID()), GRN: "grn:reference/iam/bot/" + botMira}, got)
 	_, ok = service.Bot(other, "mira")
 	assert.False(t, ok, "a Bot of the same name in another namespace is not it")
 }
@@ -163,7 +165,7 @@ func TestBotOf_AnswersTheBotOfAHeldDeclarationAndNoOther(t *testing.T) {
 	made, ok := h.objects.get(miraRef)
 	require.True(t, ok)
 	assert.Equal(t, miraRef, ref)
-	assert.Equal(t, declaration.AppliedBot{DeclarationID: botMira, UID: string(made.GetUID())}, got)
+	assert.Equal(t, declaration.AppliedBot{DeclarationID: botMira, UID: string(made.GetUID()), GRN: "grn:reference/iam/bot/" + botMira}, got)
 	_, _, ok = service.BotOf("bot-nobody")
 	assert.False(t, ok, "an identifier no declaration held names is no Bot")
 
@@ -175,4 +177,54 @@ func TestBotOf_AnswersTheBotOfAHeldDeclarationAndNoOther(t *testing.T) {
 		"a tombstoned declaration's Bot is no longer answered, before any pass")
 	_, left := h.objects.get(miraRef)
 	assert.True(t, left, "the object is still there, so the refusal is the tombstone's")
+}
+
+// injectGRN answers the first full set with the reference server's, plus one apply change for object that
+// carries grn.
+func injectGRN(t *testing.T, id, grn string, object map[string]any) func(http.ResponseWriter, *http.Request, http.Handler) bool {
+	return func(w http.ResponseWriter, r *http.Request, next http.Handler) bool {
+		if r.URL.Path != declPath || r.URL.Query().Get("after") != "" {
+			return false
+		}
+		got := serveJSON(t, next, r)
+		encoded, err := json.Marshal(object)
+		require.NoError(t, err)
+		got["changes"] = append(got["changes"].([]any),
+			map[string]any{"op": "apply", "id": id, "grn": grn, memberGeneration: 1, "object": json.RawMessage(encoded)})
+		writeJSON(t, w, got)
+		return true
+	}
+}
+
+func TestBot_TakesTheGRNTheChangeCarriesAndRefusesAGRNThatIsNotTheBots(t *testing.T) {
+	t.Run("a GRN garam drew apart from the id (DECL-19)", func(t *testing.T) {
+		h := newHarness(t)
+		h.setIntercept(injectGRN(t, botMira, "grn:reference/iam/bot/drawn-1", bot(watched, "mira")))
+		service := h.run(h.config())
+
+		h.settled(service, hasOutcome(botMira, declaration.Applied))
+		require.Eventually(t, func() bool { _, ok := service.Bot(watched, "mira"); return ok }, eventually, tick)
+		got, _ := service.Bot(watched, "mira")
+		assert.Equal(t, "grn:reference/iam/bot/drawn-1", got.GRN)
+		assert.Equal(t, botMira, got.DeclarationID, "the declaration's id stays an alias")
+	})
+	for name, grn := range map[string]string{
+		"another kind":         "grn:reference/iam/user/drawn-1",
+		"another organization": "grn:other/iam/bot/drawn-1",
+		"no identifier":        "grn:reference/iam/bot/",
+		"a path in it":         "grn:reference/iam/bot/a/b",
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			h.setIntercept(injectGRN(t, botMira, grn, bot(watched, "mira")))
+			service := h.run(h.config())
+
+			status := h.settled(service, hasOutcome(botMira, declaration.Invalid))
+			result, _ := outcome(status, botMira)
+			assert.Contains(t, result.Message, "DECL-19")
+			_, ok := service.Bot(watched, "mira")
+			assert.False(t, ok)
+			assert.Empty(t, h.objects.written(), "DECL-12: nothing of it is applied")
+		})
+	}
 }

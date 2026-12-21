@@ -197,6 +197,13 @@ func (s *server) place(namespace, name, id string) {
 		bottoken.Pod{UID: podUID(name), ServiceAccount: name, BotUID: botUID(name)}, true)
 }
 
+// placeGRN is place for a Bot garam drew grn for, apart from the declaration's id.
+func (s *server) placeGRN(namespace, name, id, grn string) {
+	s.place(namespace, name, id)
+	s.bots.set(bottoken.Bot{Namespace: namespace, Name: name},
+		bottoken.Applied{DeclarationID: id, UID: botUID(name), GRN: grn}, true)
+}
+
 // trust stands in for the trust ConfigMap: every bundle published, in order.
 type trust struct {
 	mu      sync.Mutex

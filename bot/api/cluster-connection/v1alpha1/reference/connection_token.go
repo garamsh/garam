@@ -38,6 +38,10 @@ type ConnectionFile struct {
 	Header      connection.ConnectionTokenHeader `json:"header"`
 	AllowAll    bool                             `json:"allowAll"`
 	Allowed     []string                         `json:"allowed"`
+	// TokenType and UserAgentComment are what a server answers with a token bound to a request's proofJwk
+	// (CTOK-7, CTOK-8): it answers neither to a request that carries none.
+	TokenType        string `json:"tokenType,omitempty"`
+	UserAgentComment string `json:"userAgentComment,omitempty"`
 }
 
 // ConnectionKept is the fixture's answer to connection.
@@ -53,7 +57,8 @@ func (s *Server) keepConnection(grn GRN, raw json.RawMessage) (ConnectionKept, e
 	if err := json.Unmarshal(raw, &held); err != nil {
 		return ConnectionKept{}, refuse(http.StatusBadRequest, codeInvalidRequest, "the connection file does not read")
 	}
-	token := connection.ConnectionToken{AccessToken: held.AccessToken, ExpiresAt: held.ExpiresAt, Hosts: held.Hosts, Header: held.Header}
+	token := connection.ConnectionToken{AccessToken: held.AccessToken, ExpiresAt: held.ExpiresAt, Hosts: held.Hosts,
+		Header: held.Header, TokenType: held.TokenType, UserAgentComment: held.UserAgentComment}
 	if held.Name == "" || !slices.Contains([]string{connectionConnected, connectionReconnectNeeded}, held.Status) ||
 		connection.CheckConnectionToken(token, s.cfg.Now()) != nil {
 		return ConnectionKept{}, refuse(http.StatusBadRequest, codeInvalidRequest,
@@ -93,7 +98,12 @@ func (s *Server) issueConnectionToken(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return err
 	}
+	// The Bot is named by its declaration identifier, and is known by the GRN its declaration's change carries
+	// (DECL-19), which the principal must be (CTOK-3).
 	grn := "grn:" + org + "/iam/bot/" + q.Bot
+	if d, ok := s.declarations[q.Bot]; ok && d.grn != "" {
+		grn = d.grn
+	}
 	if !s.places(c.grn, grn) || q.Principal != grn {
 		return notAllowed
 	}
@@ -106,6 +116,12 @@ func (s *Server) issueConnectionToken(w http.ResponseWriter, r *http.Request) er
 	case held.status != connectionConnected:
 		return refuse(http.StatusConflict, connection.CodeConnectionUnusable, "the connection must be connected again")
 	}
-	writeJSON(w, http.StatusOK, held.token)
+	// The token is bound where the request carries a key and the connection's token is one a server binds
+	// (CTOK-7); the comment goes with a bound token alone, as the fixture's file names it.
+	answer := held.token
+	if q.ProofKey == nil {
+		answer.TokenType, answer.UserAgentComment = "", ""
+	}
+	writeJSON(w, http.StatusOK, answer)
 	return nil
 }

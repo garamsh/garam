@@ -20,6 +20,9 @@ type FixtureRequest struct {
 	Object  json.RawMessage `json:"object,omitempty"`
 	// Traceparent is declare's stand-in for the traceparent of the request that wrote the declaration (DECL-18).
 	Traceparent string `json:"traceparent,omitempty"`
+	// Resource is declare's stand-in for the identifier a server draws for a resource whose declaration
+	// identifier is an alias (DECL-19): the GRN's identifier, which is the declaration's where it is empty.
+	Resource string `json:"resource,omitempty"`
 	// TrustPolicy is trust-policy's setting, null to clear it.
 	TrustPolicy json.RawMessage `json:"trustPolicy,omitempty"`
 	// Connection is connection's file, a ConnectionFile.
@@ -42,8 +45,10 @@ type ClusterChanged struct {
 func (s *Server) Fixture() http.Handler {
 	actions := map[string]func(FixtureRequest) (any, error){
 		"mint-token": func(q FixtureRequest) (any, error) { return s.mintToken(q.Cluster, q.Expired) },
-		"declare":    func(q FixtureRequest) (any, error) { return s.declare(q.Cluster, q.ID, q.Traceparent, q.Object) },
-		"tombstone":  func(q FixtureRequest) (any, error) { return s.tombstone(q.ID) },
+		"declare": func(q FixtureRequest) (any, error) {
+			return s.declare(q.Cluster, q.ID, q.Resource, q.Traceparent, q.Object)
+		},
+		"tombstone": func(q FixtureRequest) (any, error) { return s.tombstone(q.ID) },
 		"latest-report": func(q FixtureRequest) (any, error) {
 			return s.latestReport(q.Cluster)
 		},

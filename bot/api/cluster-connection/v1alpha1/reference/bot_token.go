@@ -215,14 +215,15 @@ func (s *Server) checkProof(values []string) (proof, string, error) {
 // places reports whether subject is the GRN of a bot a live declaration places on the record
 // (AUTH-5): grn:<the record's organization>/iam/bot/<declaration id>. The caller holds s.mu.
 func (s *Server) places(record GRN, subject string) bool {
-	id, ok := strings.CutPrefix(subject, "grn:"+org+"/iam/bot/")
-	if !ok {
+	if !strings.HasPrefix(subject, "grn:"+org+"/iam/bot/") {
 		return false
 	}
-	d, ok := s.declarations[id]
-	if !ok || d.tombstoned || d.cluster != record {
-		return false
+	for _, d := range s.declarations {
+		if d.grn != subject || d.tombstoned || d.cluster != record {
+			continue
+		}
+		var object declaredObject
+		return json.Unmarshal(d.object, &object) == nil && object.Kind == "Bot"
 	}
-	var object declaredObject
-	return json.Unmarshal(d.object, &object) == nil && object.Kind == "Bot"
+	return false
 }

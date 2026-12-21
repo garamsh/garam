@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 )
 
 const (
@@ -66,6 +68,9 @@ type Connection interface {
 	// way a 401 to a token carried in a body is answered.
 	Invalidate(token string)
 	TokenURL() string
+	// Signer is the machinetoken.Identity of the record: its current key, the client_id it names and the
+	// tokenUrl every assertion names as its audience. The delegation exchange signs the bot assertion with it.
+	Signer() (machinetoken.Signer, error)
 	// Rotate replaces the record's key now (ROT-1 to ROT-5). One rotation runs at a time.
 	Rotate(ctx context.Context) error
 	// Run resolves a rotation a restart interrupted (ROT-5), then rotates the key every 30 days, until ctx

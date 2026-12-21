@@ -13,6 +13,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
@@ -73,5 +75,36 @@ func TestBrokerWorkspace_NamesTheBotOfASandboxThisReleaseMadeInTheAgentSandboxNa
 			require.NoError(t, err)
 			assert.False(t, ok)
 		})
+	}
+}
+
+func TestBrokerDelegation_ReadsTheServicesAndHowTheWorkloadIsProved(t *testing.T) {
+	const services = `{"garam":{"audience":"https://api.garam.example","scope":["pages:read"],` +
+		`"hosts":["api.garam.example"],"header":{"name":"Authorization","scheme":"DPoP"}}}`
+
+	got, workload, err := brokerDelegation(options{
+		tokenBrokerServices: services, workloadProof: workloadProofSPIFFE, workloadProofFile: "/run/svid/token",
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, machinetoken.SPIFFEProof("/run/svid/token"), workload)
+	assert.Equal(t, tokenbroker.Service{
+		Audience: "https://api.garam.example", Scope: []string{"pages:read"}, Hosts: []string{"api.garam.example"},
+		Header: connection.ConnectionTokenHeader{Name: "Authorization", Scheme: "DPoP"},
+	}, got["garam"])
+
+	_, workload, err = brokerDelegation(options{workloadProofFile: defaultWorkloadProofFile})
+	require.NoError(t, err)
+	assert.Equal(t, machinetoken.KubernetesProof(defaultWorkloadProofFile), workload,
+		"the projected ServiceAccount token is the default")
+
+	for name, bad := range map[string]options{
+		"a proof of neither way":      {workloadProof: "oidc", workloadProofFile: "f"},
+		"services that are no object": {tokenBrokerServices: "[]", workloadProofFile: "f"},
+		"a field it does not know":    {tokenBrokerServices: `{"a":{"token":"x"}}`, workloadProofFile: "f"},
+		"a service without a scope":   {tokenBrokerServices: `{"a":{"audience":"x","hosts":["h"],"header":{"name":"A"}}}`, workloadProofFile: "f"},
+	} {
+		_, _, err := brokerDelegation(bad)
+		assert.Error(t, err, name)
 	}
 }

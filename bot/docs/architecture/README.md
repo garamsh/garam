@@ -145,6 +145,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0104` — An agent-sandbox place's Pod holds the file helper as an image volume, and no init container
 - `0105` — A chat turn garam hands a cluster bot is the person's instruction, polled beside its mailbox, and its answer is posted back
 - `0106` — A Bot declares its screen targets with hosts of their own, and the daemon serves their tools and the Screen tab at its own socket
+- `0107` — A cluster's connector obtains a bot's token by garam's delegation exchange under the bot's GRN, proving its workload by a projected ServiceAccount token or an SVID
 
 ### Modules
 

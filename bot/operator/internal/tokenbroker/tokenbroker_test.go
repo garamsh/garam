@@ -152,7 +152,7 @@ func (h *harness) logged() string {
 // newHarness is a broker whose release made the Sandbox garam-sandboxes/ws of uid sandboxUID for the
 // Bot team-a/mira, which this record applied from the declaration b-1, served over TLS and HTTP/2 as
 // the connector serves it, with garam behind it.
-func newHarness(t *testing.T) *harness {
+func newHarness(t *testing.T, options ...func(*tokenbroker.Config)) *harness {
 	t.Helper()
 	g := &garam{answer: issued}
 	garamServer := httptest.NewTLSServer(g)
@@ -162,7 +162,7 @@ func newHarness(t *testing.T) *harness {
 
 	h := &harness{garam: g, log: &bytes.Buffer{}, logMu: &sync.Mutex{},
 		reviews: &reviewer{tokens: map[string]string{gatewayToken: gatewayUser, "other-token": "system:serviceaccount:team-a:default"}}}
-	broker := tokenbroker.New(tokenbroker.Config{
+	config := tokenbroker.Config{
 		Senders: []string{"egress-gateway/sluice"},
 		Reviews: h.reviews,
 		Workspace: func(_ context.Context, namespace, name string) (tokenbroker.Workspace, bool, error) {
@@ -171,15 +171,19 @@ func newHarness(t *testing.T) *harness {
 			}
 			return tokenbroker.Workspace{UID: sandboxUID, BotNamespace: botNamespace, BotName: "mira", BotUID: "mira-uid"}, true, nil
 		},
-		Bot: func(namespace, name string) (string, string, bool) {
+		Bot: func(namespace, name string) (tokenbroker.Bot, bool) {
 			if namespace == botNamespace && name == "mira" {
-				return "b-1", "mira-uid", true
+				return tokenbroker.Bot{DeclarationID: "b-1", GRN: principal, UID: "mira-uid"}, true
 			}
-			return "", "", false
+			return tokenbroker.Bot{}, false
 		},
 		Garam: tokenbroker.HTTPGaram{BaseURL: garamServer.URL, Client: garamClient},
 		Log:   slog.New(slog.NewJSONHandler(lockedWriter{mu: h.logMu, buf: h.log}, &slog.HandlerOptions{Level: slog.LevelDebug})),
-	})
+	}
+	for _, option := range options {
+		option(&config)
+	}
+	broker := tokenbroker.New(config)
 	server := httptest.NewUnstartedServer(broker)
 	server.EnableHTTP2 = true
 	server.StartTLS()

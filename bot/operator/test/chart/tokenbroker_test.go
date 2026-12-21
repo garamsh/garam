@@ -233,3 +233,97 @@ func TestChart_RefusesATokenBrokerCANamespaceNoGatewayMounts(t *testing.T) {
 		})
 	}
 }
+
+// brokerServices names one connection the broker exchanges for itself (bot ADR 0107).
+const brokerServices = `--set-json=connector.tokenBroker.services=` +
+	`{"garam":{"audience":"https://api.garam.example","scope":["pages:read"],"hosts":["api.garam.example"],` +
+	`"header":{"name":"Authorization","scheme":"DPoP"}}}`
+
+// workloadVolume is the volume the connector proves its workload by, and its mount.
+func workloadVolume(t *testing.T, connector appsv1.Deployment) (corev1.Volume, corev1.VolumeMount) {
+	t.Helper()
+	var volume corev1.Volume
+	var mount corev1.VolumeMount
+	for _, v := range connector.Spec.Template.Spec.Volumes {
+		if v.Name == "workload-identity" {
+			volume = v
+		}
+	}
+	for _, m := range connector.Spec.Template.Spec.Containers[0].VolumeMounts {
+		if m.Name == "workload-identity" {
+			mount = m
+		}
+	}
+	if volume.Name == "" || mount.Name == "" {
+		t.Fatalf("the connector holds volume %+v and mount %+v of its workload identity, want both", volume, mount)
+	}
+	return volume, mount
+}
+
+// With connector.tokenBroker.services the connector proves its workload to garam by a projected ServiceAccount
+// token of garam's token URL by default, and by a SPIFFE SVID where the chart is told so.
+func TestChart_ProvesTheWorkloadByEitherMethod(t *testing.T) {
+	t.Run("a projected ServiceAccount token", func(t *testing.T) {
+		objects := render(t, append(slices.Clone(brokerValues), brokerServices,
+			`--set=connector.workloadIdentity.audience=https://garam.example/oauth/token`)...)
+		connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
+		args := connector.Spec.Template.Spec.Containers[0].Args
+		for _, want := range []string{"--workload-proof=kubernetes",
+			"--workload-proof-file=/var/run/secrets/garam/workload-identity/token"} {
+			if !slices.Contains(args, want) {
+				t.Errorf("the connector's arguments = %q, want %s", args, want)
+			}
+		}
+		if !slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--token-broker-services={") }) {
+			t.Errorf("the connector's arguments = %q, want --token-broker-services", args)
+		}
+		volume, _ := workloadVolume(t, connector)
+		sources := volume.Projected.Sources
+		if len(sources) != 1 || sources[0].ServiceAccountToken == nil ||
+			sources[0].ServiceAccountToken.Audience != "https://garam.example/oauth/token" {
+			t.Errorf("the workload identity volume = %+v, want a projected token of garam's token URL", volume)
+		}
+	})
+	t.Run("a SPIFFE SVID", func(t *testing.T) {
+		objects := render(t, append(slices.Clone(brokerValues), brokerServices,
+			`--set=connector.workloadIdentity.method=spiffe`,
+			`--set-json=connector.workloadIdentity.spiffe.volume={"csi":{"driver":"csi.spiffe.io","readOnly":true}}`)...)
+		connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
+		args := connector.Spec.Template.Spec.Containers[0].Args
+		for _, want := range []string{"--workload-proof=spiffe", "--workload-proof-file=/run/spiffe/jwt_svid.token"} {
+			if !slices.Contains(args, want) {
+				t.Errorf("the connector's arguments = %q, want %s", args, want)
+			}
+		}
+		volume, mount := workloadVolume(t, connector)
+		if volume.CSI == nil || volume.CSI.Driver != "csi.spiffe.io" || mount.MountPath != "/run/spiffe" {
+			t.Errorf("the workload identity volume = %+v mounted at %s, want the CSI driver's at /run/spiffe", volume, mount.MountPath)
+		}
+	})
+	for name, test := range map[string]struct {
+		args []string
+		want string
+	}{
+		"services without a token URL audience": {append(slices.Clone(brokerValues), brokerServices),
+			"connector.workloadIdentity.audience is required"},
+		"spiffe without a volume": {append(slices.Clone(brokerValues), brokerServices,
+			`--set=connector.workloadIdentity.method=spiffe`), "spiffe.volume is required"},
+		"a method that is neither": {append(slices.Clone(brokerValues), brokerServices,
+			`--set=connector.workloadIdentity.method=oidc`), "must be kubernetes or spiffe"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := template(t, test.args...); err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("helm template = %v, want refused: %s", err, test.want)
+			}
+		})
+	}
+	t.Run("no services", func(t *testing.T) {
+		objects := render(t, brokerValues...)
+		connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
+		for _, arg := range connector.Spec.Template.Spec.Containers[0].Args {
+			if strings.HasPrefix(arg, "--workload-proof") || strings.HasPrefix(arg, "--token-broker-services") {
+				t.Errorf("without services the connector is given %s", arg)
+			}
+		}
+	})
+}

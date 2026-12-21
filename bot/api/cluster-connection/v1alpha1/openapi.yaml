@@ -267,6 +267,12 @@ components:
         op: { enum: [apply, delete] }
         id: { type: string, minLength: 1, maxLength: 128 }
         generation: { type: integer, minimum: 1 }
+        grn:
+          allOf: [{ $ref: "#/components/schemas/Grn" }]
+          description: >-
+            The GRN of the declared resource, grn:<org>/iam/<kind, lower case>/<identifier> (release 0.18.0, DECL-19).
+            Present on apply. For a Bot it is the Bot's GRN, whose identifier the server may have drawn itself, and id
+            stays the declaration identifier the organization gave: an alias.
         traceparent:
           type: string
           maxLength: 55
@@ -512,6 +518,16 @@ components:
             name: { type: string, minLength: 1, maxLength: 253 }
             uid: { type: string, minLength: 1 }
         principal: { type: string, minLength: 1, maxLength: 1024, description: "The Sandbox's sandbox.garam.sh/principal as the gateway passed it; compared with the Bot's GRN alone (CTOK-3)." }
+        proofJwk:
+          type: object
+          description: "The public half of the key the gateway made for this token, an EC key on P-256 (release 0.18.0, CTOK-7). Absent asks for a token bound to no key."
+          required: [kty, crv, x, y]
+          additionalProperties: false
+          properties:
+            kty: { const: EC }
+            crv: { const: P-256 }
+            x: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+            y: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
     ConnectionToken:
       type: object
       required: [accessToken, expiresAt, hosts, header]
@@ -529,3 +545,5 @@ components:
           properties:
             name: { type: string, minLength: 1, description: "The HTTP field the token goes in." }
             scheme: { type: string, description: "Put before the token and a space; empty puts the token alone." }
+        tokenType: { type: string, enum: [DPoP, Bearer], description: "DPoP where the token is bound to the request's proofJwk (cnf.jkt), Bearer or absent where it is not (release 0.18.0, CTOK-7). A client compares it without case." }
+        userAgentComment: { type: string, maxLength: 256, pattern: "^[\\x21-\\x27\\x2a-\\x5b\\x5d-\\x7e]+( [\\x21-\\x27\\x2a-\\x5b\\x5d-\\x7e]+)*$", description: "The comment the gateway appends to the User-Agent of each request it puts the token in; absent for none (release 0.18.0, CTOK-8)." }

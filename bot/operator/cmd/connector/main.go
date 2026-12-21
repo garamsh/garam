@@ -44,6 +44,7 @@ import (
 	kubeobjects "github.com/garamsh/garam/bot/operator/internal/declaration/kube"
 	credentialkube "github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
 	"github.com/garamsh/garam/bot/operator/internal/livechannel"
+	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
 	"github.com/garamsh/garam/bot/operator/internal/usage"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
@@ -86,7 +87,12 @@ type options struct {
 	// namespaces (garam#3131).
 	tokenBrokerCANamespaces string
 	tokenBrokerCAConfigMap  string
-	workspaces              workspaceOptions
+	// tokenBrokerServices names the connections the broker exchanges for itself, and workloadProof and
+	// workloadProofFile how the connector proves its workload to garam at that exchange (bot ADR 0107).
+	tokenBrokerServices string
+	workloadProof       string
+	workloadProofFile   string
+	workspaces          workspaceOptions
 }
 
 // trustKey is the key of the trust ConfigMap the serving certificates are published under.
@@ -145,6 +151,17 @@ func main() {
 	flag.StringVar(&o.tokenBrokerCAConfigMap, "token-broker-ca-configmap", "",
 		"The ConfigMap in each --token-broker-ca-namespaces namespace the serving certificates are published "+
 			"to. The chart creates it.")
+	flag.StringVar(&o.tokenBrokerServices, "token-broker-services", "",
+		"A JSON object of the connections the token broker exchanges for itself under garam's delegation "+
+			"exchange, by connection name: {\"<name>\":{\"audience\":\"...\",\"scope\":[\"...\"],\"hosts\":[\"...\"],"+
+			"\"header\":{\"name\":\"Authorization\",\"scheme\":\"DPoP\"}}}. Every other connection is asked of "+
+			"garam by its connection token call. Empty, there are none.")
+	flag.StringVar(&o.workloadProof, "workload-proof", workloadProofKubernetes,
+		"How the connector proves its workload to garam at the delegation exchange: "+workloadProofKubernetes+
+			" (a projected ServiceAccount token) or "+workloadProofSPIFFE+" (a JWT-SVID).")
+	flag.StringVar(&o.workloadProofFile, "workload-proof-file", defaultWorkloadProofFile,
+		"The file holding the workload proof the cluster keeps fresh: the projected ServiceAccount token volume "+
+			"with the garam token URL as its audience, or the JWT-SVID a SPIFFE helper writes.")
 	o.workspaces.register(flag.CommandLine)
 	flag.Parse()
 	o.workspaces.visit(flag.CommandLine)
@@ -193,6 +210,9 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	}
 	gatewayTrust, err := tokenBrokerCA(o, garamOn)
 	if err != nil {
+		return err
+	}
+	if _, _, err := brokerDelegation(o); err != nil {
 		return err
 	}
 	if o.rotationPeriod <= 0 {
@@ -415,9 +435,17 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		env.log.Info("the egress gateways' usage is taken", "senders", senders)
 	}
 	if len(brokerSenders) > 0 {
+		services, workload, err := brokerDelegation(o)
+		if err != nil {
+			return err
+		}
 		broker := tokenBroker(o, o.workspaces, brokerEnv{
 			kube: env.kube, dynamic: dynamicClient, release: env.release, declarations: declarations,
-			garamURL: o.garamURL, garam: link.Client(), log: env.log,
+			garamURL: o.garamURL, garam: link.Client(), log: env.log, record: string(link.Cluster()), services: services,
+			delegation: machinetoken.NewDelegation(machinetoken.DelegationConfig{
+				Endpoint: link.TokenURL(), Identity: link, Token: link.Token, Invalidate: link.Invalidate,
+				Workload: workload, HTTP: env.link.Client,
+			}),
 		}, brokerSenders)
 		tokens.Beside = besideWith(tokens.Beside, tokenbroker.PathPrefix, broker)
 		env.log.Info("the app connection token broker is served", "senders", brokerSenders)
@@ -458,7 +486,7 @@ type appliedBots struct {
 
 func (a appliedBots) Applied(bot bottoken.Bot) (bottoken.Applied, bool) {
 	applied, ok := a.declarations.Bot(bot.Namespace, bot.Name)
-	return bottoken.Applied{DeclarationID: applied.DeclarationID, UID: applied.UID}, ok
+	return bottoken.Applied{DeclarationID: applied.DeclarationID, UID: applied.UID, GRN: applied.GRN}, ok
 }
 
 // botPrincipals answers whom a Bot's workspaces act for: the bot's GRN, where this record applied the Bot
@@ -476,6 +504,9 @@ func (p *botPrincipals) of(bot workspaceaccess.Bot) string {
 	applied, ok := p.declarations.Bot(bot.Namespace, bot.Name)
 	if !ok {
 		return ""
+	}
+	if applied.GRN != "" {
+		return applied.GRN
 	}
 	grn, err := bottoken.BotGRN(p.record, applied.DeclarationID)
 	if err != nil {

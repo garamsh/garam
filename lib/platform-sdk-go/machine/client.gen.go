@@ -680,6 +680,53 @@ type BotAvailability struct {
 // BotAvailabilityStatus `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
 type BotAvailabilityStatus string
 
+// BotChatDelivery One chat turn handed to a bot's process, and the cursor that acknowledges it.
+type BotChatDelivery struct {
+	// Attempt Which hand-out of this turn this is: delivery is at-least-once, so this tells a first delivery from a repeat.
+	Attempt int `json:"attempt"`
+
+	// Cursor What the next chat poll names to acknowledge this turn.
+	Cursor string `json:"cursor"`
+
+	// Turn A message a person posted to the bot in the organization's chat, which the bot takes as that person's instruction.
+	Turn BotChatTurn `json:"turn"`
+}
+
+// BotChatReply The chat message a bot's answer to a turn is.
+type BotChatReply struct {
+	// Id The chat message's identifier.
+	Id     string    `json:"id"`
+	SentAt time.Time `json:"sentAt"`
+}
+
+// BotChatReplySubmission defines model for BotChatReplySubmission.
+type BotChatReplySubmission struct {
+	// Body The bot's answer, UTF-8 of at most 32 KiB.
+	Body string `json:"body"`
+}
+
+// BotChatTurn A message a person posted to the bot in the organization's chat, which the bot takes as that person's instruction.
+type BotChatTurn struct {
+	// Body What the person wrote.
+	Body string `json:"body"`
+
+	// Conversation The GRN of the person the conversation is with, which is where the bot's answer goes.
+	Conversation string `json:"conversation"`
+
+	// Id The turn's identifier, which `replyBotChat` names and which stays the same across its hand-outs.
+	Id string `json:"id"`
+
+	// Message The identifier of the chat message the turn is, which the answer replies to.
+	Message string `json:"message"`
+
+	// Sender The GRN of the person who posted the message.
+	Sender string    `json:"sender"`
+	SentAt time.Time `json:"sentAt"`
+
+	// Traceparent The W3C traceparent of the request the message was posted in, where that request was traced.
+	Traceparent *string `json:"traceparent,omitempty"`
+}
+
 // BotDelivery One message handed to a bot's process, the cursor that acknowledges it, and garam's signature over it (ADR-0101).
 type BotDelivery struct {
 	// Attempt Which hand-out of this message this is. Delivery is at-least-once (ADR-0018), so this tells a first delivery from a repeat.
@@ -1294,6 +1341,18 @@ type GetBotAvailabilityParams struct {
 	Wait *int `form:"wait,omitempty" json:"wait,omitempty"`
 }
 
+// PollBotChatParams defines parameters for PollBotChat.
+type PollBotChatParams struct {
+	// Cursor The `cursor` the previous poll for this bot answered, which acknowledges its turn. Absent acknowledges nothing.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// AckBotChatParams defines parameters for AckBotChat.
+type AckBotChatParams struct {
+	// Cursor The `cursor` a chat poll for this bot answered.
+	Cursor string `form:"cursor" json:"cursor"`
+}
+
 // RecoverBotCredentialParams defines parameters for RecoverBotCredential.
 type RecoverBotCredentialParams struct {
 	// ExecutionContractVersion `execution-fence.v2` (ADR-0100, ADR-0118); any other value is refused with 400 naming it.
@@ -1362,6 +1421,9 @@ type AdmitBotEnrollmentJSONRequestBody = BotEnrollmentBinding
 
 // ActivateBotJSONRequestBody defines body for ActivateBot for application/json ContentType.
 type ActivateBotJSONRequestBody = ActivationRequest
+
+// ReplyBotChatJSONRequestBody defines body for ReplyBotChat for application/json ContentType.
+type ReplyBotChatJSONRequestBody = BotChatReplySubmission
 
 // RecoverBotCredentialJSONRequestBody defines body for RecoverBotCredential for application/json ContentType.
 type RecoverBotCredentialJSONRequestBody = CredentialRecoveryRequest
@@ -1588,6 +1650,44 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /bots/{bot}/availability (the `GetBotAvailability` operationId).
 	GetBotAvailability(ctx context.Context, botGrn BotGrn, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PollBotChat Long-poll the next chat turn a person gave a bot, acknowledging the last.
+	//
+	// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
+	// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
+	// A bot that is to take no further turn acknowledges its last one with `ackBotChat` instead of polling, and answers a turn into its conversation with `replyBotChat`.
+	// A cursor whose turn was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+	// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
+	//
+	// Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
+	PollBotChat(ctx context.Context, botGrn BotGrn, params *PollBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AckBotChat Acknowledge a bot's chat turn without claiming the next.
+	//
+	// Acknowledges the turn `cursor` names and hands out nothing, as `ackBotMailbox` does for a message. A cursor already acknowledged is answered 204 again. A cursor whose turn was handed out again since, or that names no hand-out of this bot, is answered 409 `failed_precondition`, and nothing is acknowledged. The token and the proof are sent, refused and limited as `pollBotChat` takes them; an acknowledgement takes none of the two polls held at once.
+	//
+	// Corresponds with POST /bots/{bot}/chat/ack (the `AckBotChat` operationId).
+	AckBotChat(ctx context.Context, botGrn BotGrn, params *AckBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplyBotChatWithBody Answer a chat turn in the conversation it came from.
+	//
+	// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+	ReplyBotChatWithBody(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplyBotChat Answer a chat turn in the conversation it came from.
+	//
+	// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+	ReplyBotChat(ctx context.Context, botGrn BotGrn, turn string, body ReplyBotChatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ClaimMessage Claim the next message addressed to a bot.
 	//
@@ -2177,6 +2277,84 @@ func (c *Client) DeactivateBot(ctx context.Context, botGrn BotGrn, activationId 
 // Corresponds with GET /bots/{bot}/availability (the `GetBotAvailability` operationId).
 func (c *Client) GetBotAvailability(ctx context.Context, botGrn BotGrn, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetBotAvailabilityRequest(c.Server, botGrn, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PollBotChat Long-poll the next chat turn a person gave a bot, acknowledging the last.
+//
+// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
+// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
+// A bot that is to take no further turn acknowledges its last one with `ackBotChat` instead of polling, and answers a turn into its conversation with `replyBotChat`.
+// A cursor whose turn was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
+//
+// Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
+func (c *Client) PollBotChat(ctx context.Context, botGrn BotGrn, params *PollBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPollBotChatRequest(c.Server, botGrn, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AckBotChat Acknowledge a bot's chat turn without claiming the next.
+//
+// Acknowledges the turn `cursor` names and hands out nothing, as `ackBotMailbox` does for a message. A cursor already acknowledged is answered 204 again. A cursor whose turn was handed out again since, or that names no hand-out of this bot, is answered 409 `failed_precondition`, and nothing is acknowledged. The token and the proof are sent, refused and limited as `pollBotChat` takes them; an acknowledgement takes none of the two polls held at once.
+//
+// Corresponds with POST /bots/{bot}/chat/ack (the `AckBotChat` operationId).
+func (c *Client) AckBotChat(ctx context.Context, botGrn BotGrn, params *AckBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAckBotChatRequest(c.Server, botGrn, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplyBotChatWithBody Answer a chat turn in the conversation it came from.
+//
+// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+func (c *Client) ReplyBotChatWithBody(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplyBotChatRequestWithBody(c.Server, botGrn, turn, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplyBotChat Answer a chat turn in the conversation it came from.
+//
+// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+func (c *Client) ReplyBotChat(ctx context.Context, botGrn BotGrn, turn string, body ReplyBotChatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplyBotChatRequest(c.Server, botGrn, turn, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3260,6 +3438,178 @@ func NewGetBotAvailabilityRequest(server string, botGrn BotGrn, params *GetBotAv
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewPollBotChatRequest constructs an http.Request for the PollBotChat method
+func NewPollBotChatRequest(server string, botGrn BotGrn, params *PollBotChatParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/chat"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAckBotChatRequest constructs an http.Request for the AckBotChat method
+func NewAckBotChatRequest(server string, botGrn BotGrn, params *AckBotChatParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/chat/ack"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplyBotChatRequest calls the generic ReplyBotChat builder with application/json body
+func NewReplyBotChatRequest(server string, botGrn BotGrn, turn string, body ReplyBotChatJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplyBotChatRequestWithBody(server, botGrn, turn, "application/json", bodyReader)
+}
+
+// NewReplyBotChatRequestWithBody constructs an http.Request for the ReplyBotChat method, with any body, and a specified content type
+func NewReplyBotChatRequestWithBody(server string, botGrn BotGrn, turn string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "turn", turn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/chat/turns/" + pathParam1 + "/reply"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -4505,6 +4855,48 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /bots/{bot}/availability (the `GetBotAvailability` operationId).
 	GetBotAvailabilityWithResponse(ctx context.Context, botGrn BotGrn, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*GetBotAvailabilityResponse, error)
 
+	// PollBotChatWithResponse Long-poll the next chat turn a person gave a bot, acknowledging the last.
+	//
+	// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
+	// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
+	// A bot that is to take no further turn acknowledges its last one with `ackBotChat` instead of polling, and answers a turn into its conversation with `replyBotChat`.
+	// A cursor whose turn was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+	// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
+	PollBotChatWithResponse(ctx context.Context, botGrn BotGrn, params *PollBotChatParams, reqEditors ...RequestEditorFn) (*PollBotChatResponse, error)
+
+	// AckBotChatWithResponse Acknowledge a bot's chat turn without claiming the next.
+	//
+	// Acknowledges the turn `cursor` names and hands out nothing, as `ackBotMailbox` does for a message. A cursor already acknowledged is answered 204 again. A cursor whose turn was handed out again since, or that names no hand-out of this bot, is answered 409 `failed_precondition`, and nothing is acknowledged. The token and the proof are sent, refused and limited as `pollBotChat` takes them; an acknowledgement takes none of the two polls held at once.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bots/{bot}/chat/ack (the `AckBotChat` operationId).
+	AckBotChatWithResponse(ctx context.Context, botGrn BotGrn, params *AckBotChatParams, reqEditors ...RequestEditorFn) (*AckBotChatResponse, error)
+
+	// ReplyBotChatWithBodyWithResponse Answer a chat turn in the conversation it came from.
+	//
+	// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+	ReplyBotChatWithBodyWithResponse(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyBotChatResponse, error)
+
+	// ReplyBotChatWithResponse Answer a chat turn in the conversation it came from.
+	//
+	// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+	ReplyBotChatWithResponse(ctx context.Context, botGrn BotGrn, turn string, body ReplyBotChatJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyBotChatResponse, error)
+
 	// ClaimMessageWithResponse Claim the next message addressed to a bot.
 	//
 	// A long poll: the call waits for a message rather than answering an empty queue at once, and answers 204 when none arrives in that time. The caller claims for the bot it authenticates as and is refused every other one. Exactly one caller holds a given message, under a lease that garam measures; a claim nobody completes lapses and the message is handed on, up to a bounded number of attempts (ADR-0018).
@@ -5536,6 +5928,297 @@ func (r GetBotAvailabilityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetBotAvailabilityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PollBotChatResponse401Headers the declared response headers of an HTTP 401 response for PollBotChat
+type PollBotChatResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// PollBotChatResponse429Headers the declared response headers of an HTTP 429 response for PollBotChat
+type PollBotChatResponse429Headers struct {
+	RetryAfter *int
+}
+
+type PollBotChatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotChatDelivery
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *PollBotChatResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *PollBotChatResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PollBotChatResponse) GetJSON200() *BotChatDelivery {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PollBotChatResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PollBotChatResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PollBotChatResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PollBotChatResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PollBotChatResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PollBotChatResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PollBotChatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PollBotChatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PollBotChatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PollBotChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// AckBotChatResponse401Headers the declared response headers of an HTTP 401 response for AckBotChat
+type AckBotChatResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// AckBotChatResponse429Headers the declared response headers of an HTTP 429 response for AckBotChat
+type AckBotChatResponse429Headers struct {
+	RetryAfter *int
+}
+
+type AckBotChatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *AckBotChatResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *AckBotChatResponse429Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AckBotChatResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AckBotChatResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AckBotChatResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AckBotChatResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r AckBotChatResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AckBotChatResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AckBotChatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AckBotChatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AckBotChatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AckBotChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ReplyBotChatResponse401Headers the declared response headers of an HTTP 401 response for ReplyBotChat
+type ReplyBotChatResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// ReplyBotChatResponse429Headers the declared response headers of an HTTP 429 response for ReplyBotChat
+type ReplyBotChatResponse429Headers struct {
+	RetryAfter *int
+}
+
+type ReplyBotChatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotChatReply
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BotChatReply
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ReplyBotChatResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ReplyBotChatResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReplyBotChatResponse) GetJSON200() *BotChatReply {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ReplyBotChatResponse) GetJSON201() *BotChatReply {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReplyBotChatResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReplyBotChatResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReplyBotChatResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReplyBotChatResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ReplyBotChatResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReplyBotChatResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplyBotChatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplyBotChatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplyBotChatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplyBotChatResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -7687,6 +8370,72 @@ func (c *ClientWithResponses) GetBotAvailabilityWithResponse(ctx context.Context
 	return ParseGetBotAvailabilityResponse(rsp)
 }
 
+// PollBotChatWithResponse Long-poll the next chat turn a person gave a bot, acknowledging the last.
+//
+// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
+// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
+// A bot that is to take no further turn acknowledges its last one with `ackBotChat` instead of polling, and answers a turn into its conversation with `replyBotChat`.
+// A cursor whose turn was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
+func (c *ClientWithResponses) PollBotChatWithResponse(ctx context.Context, botGrn BotGrn, params *PollBotChatParams, reqEditors ...RequestEditorFn) (*PollBotChatResponse, error) {
+	rsp, err := c.PollBotChat(ctx, botGrn, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePollBotChatResponse(rsp)
+}
+
+// AckBotChatWithResponse Acknowledge a bot's chat turn without claiming the next.
+//
+// Acknowledges the turn `cursor` names and hands out nothing, as `ackBotMailbox` does for a message. A cursor already acknowledged is answered 204 again. A cursor whose turn was handed out again since, or that names no hand-out of this bot, is answered 409 `failed_precondition`, and nothing is acknowledged. The token and the proof are sent, refused and limited as `pollBotChat` takes them; an acknowledgement takes none of the two polls held at once.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bots/{bot}/chat/ack (the `AckBotChat` operationId).
+func (c *ClientWithResponses) AckBotChatWithResponse(ctx context.Context, botGrn BotGrn, params *AckBotChatParams, reqEditors ...RequestEditorFn) (*AckBotChatResponse, error) {
+	rsp, err := c.AckBotChat(ctx, botGrn, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAckBotChatResponse(rsp)
+}
+
+// ReplyBotChatWithBodyWithResponse Answer a chat turn in the conversation it came from.
+//
+// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+func (c *ClientWithResponses) ReplyBotChatWithBodyWithResponse(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyBotChatResponse, error) {
+	rsp, err := c.ReplyBotChatWithBody(ctx, botGrn, turn, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyBotChatResponse(rsp)
+}
+
+// ReplyBotChatWithResponse Answer a chat turn in the conversation it came from.
+//
+// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+func (c *ClientWithResponses) ReplyBotChatWithResponse(ctx context.Context, botGrn BotGrn, turn string, body ReplyBotChatJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyBotChatResponse, error) {
+	rsp, err := c.ReplyBotChat(ctx, botGrn, turn, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyBotChatResponse(rsp)
+}
+
 // ClaimMessageWithResponse Claim the next message addressed to a bot.
 //
 // A long poll: the call waits for a message rather than answering an empty queue at once, and answers 204 when none arrives in that time. The caller claims for the bot it authenticates as and is refused every other one. Exactly one caller holds a given message, under a lease that garam measures; a claim nobody completes lapses and the message is handed on, up to a bounded number of attempts (ADR-0018).
@@ -8962,6 +9711,285 @@ func ParseGetBotAvailabilityResponse(rsp *http.Response) (*GetBotAvailabilityRes
 	switch {
 	case rsp.StatusCode == 429:
 		var headers GetBotAvailabilityResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePollBotChatResponse parses an HTTP response from a PollBotChatWithResponse call
+func ParsePollBotChatResponse(rsp *http.Response) (*PollBotChatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PollBotChatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotChatDelivery
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers PollBotChatResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers PollBotChatResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseAckBotChatResponse parses an HTTP response from a AckBotChatWithResponse call
+func ParseAckBotChatResponse(rsp *http.Response) (*AckBotChatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AckBotChatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers AckBotChatResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers AckBotChatResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseReplyBotChatResponse parses an HTTP response from a ReplyBotChatWithResponse call
+func ParseReplyBotChatResponse(rsp *http.Response) (*ReplyBotChatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplyBotChatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotChatReply
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BotChatReply
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ReplyBotChatResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers ReplyBotChatResponse429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {

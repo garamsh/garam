@@ -328,8 +328,8 @@ func (s *service) placeClients(bot *v1alpha1.Bot, binding *messageBinding) (*Tok
 	return token, space, nil
 }
 
-// messages is the bot's message source: the mailbox of its controller binding where it is given one,
-// the inbox where that is, and none otherwise.
+// messages is the bot's message source: the mailbox of its controller binding with its chat beside it
+// where it is given one, the inbox where that is, and none otherwise.
 func (s *service) messages(bot *v1alpha1.Bot, binding *messageBinding, token *TokenSource) (MessageSource, error) {
 	o := s.options
 	switch {
@@ -351,10 +351,15 @@ func (s *service) messages(bot *v1alpha1.Bot, binding *messageBinding, token *To
 		// A Bot its binding does not name would poll a mailbox its controller holds for another.
 		return nil, fmt.Errorf("%w: the Bot is not of the controller binding %s, so it has no source there", ErrBotInvalid, binding.Name)
 	}
-	return NewMailbox(MailboxConfig{
+	mailbox, err := NewMailbox(MailboxConfig{
 		URL: binding.MessageSourceURL, Origin: binding.MessageOrigin, RootFile: binding.TrustFile,
 		Address: source.Record, Identity: token, Now: o.Now, Logger: o.Logger,
 	})
+	if err != nil {
+		return nil, err
+	}
+	// The chat turns people give the Bot are polled beside its mailbox, on the same binding (ADR 0105).
+	return NewBeside(mailbox, NewChatSource(mailbox), o.Sleep, o.Logger), nil
 }
 
 // The controller binding's configurations that fail the start.

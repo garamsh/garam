@@ -1,0 +1,253 @@
+package bot
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+)
+
+// Chat is a chat turn: a message a person garam allows to chat with the bot posted to it in the
+// organization's chat, which is that person's instruction to the bot (ADR 0105). Its task's input is
+// what the person wrote, from them.
+type Chat struct {
+	Sender string
+	Body   string
+}
+
+func (c Chat) input() []agent.Input {
+	return []agent.Input{{From: c.Sender, Text: c.Body}}
+}
+
+// Answerer is a source a message's task answers into: the driver gives it the text the task said before
+// the message is done with.
+type Answerer interface {
+	// Answer gives m's answer: the text of its task's message events, joined, and how it ended. A source
+	// that holds no answer for m answers nil.
+	Answer(ctx context.Context, m Message, outcome agent.Outcome, said string) error
+}
+
+// ChatSource is the MessageSource of the chat turns garam hands a bot of a controller binding
+// (pollBotChat, garam-server ADR-0360), polled beside its Mailbox and on the same configuration, and
+// the Answerer that posts each turn's answer into its conversation (replyBotChat). A poll names the
+// cursor of the last turn done, which acknowledges it; a turn handed out and not acknowledged is
+// handed out again, so its task identifier is derived from the turn's identifier.
+type ChatSource struct {
+	cfg    MailboxConfig
+	client func() (*http.Client, error)
+
+	mu     sync.Mutex
+	cursor string
+	// held is the turn answered and not yet done, by its task identifier.
+	held map[string]heldTurn
+}
+
+// heldTurn is what a turn in hand is acknowledged and answered by.
+type heldTurn struct {
+	cursor, turn string
+}
+
+// NewChatSource returns the ChatSource polling beside mailbox, on its configuration and its client.
+func NewChatSource(mailbox *Mailbox) *ChatSource {
+	return &ChatSource{cfg: mailbox.cfg, client: mailbox.httpClient, held: map[string]heldTurn{}}
+}
+
+// chatDelivery is one hand-out of pollBotChat, BotChatDelivery.
+type chatDelivery struct {
+	Cursor string `json:"cursor"`
+	Turn   struct {
+		ID          string `json:"id"`
+		Sender      string `json:"sender"`
+		Body        string `json:"body"`
+		Traceparent string `json:"traceparent"`
+	} `json:"turn"`
+}
+
+// Next polls the bot's chat until it answers a turn. A poll garam answers 429 answers a *RetryLater.
+func (c *ChatSource) Next(ctx context.Context) (Message, error) {
+	for {
+		got, ok, err := c.poll(ctx)
+		if err != nil || ok {
+			return got, err
+		}
+	}
+}
+
+// poll makes one poll, and answers no turn where it is to poll again at once.
+func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
+	c.mu.Lock()
+	cursor := c.cursor
+	c.mu.Unlock()
+	query := ""
+	if cursor != "" {
+		query = "?cursor=" + url.QueryEscape(cursor)
+	}
+	status, body, err := c.call(ctx, "/chat", query, nil)
+	if err != nil {
+		return Message{}, false, err
+	}
+	switch status {
+	case http.StatusOK:
+		var d chatDelivery
+		if err := json.Unmarshal(body, &d); err != nil || d.Cursor == "" || d.Turn.ID == "" {
+			return Message{}, false, errors.New("the chat answered no turn")
+		}
+		id := messageTaskID(d.Turn.ID)
+		c.mu.Lock()
+		c.held[id] = heldTurn{cursor: d.Cursor, turn: d.Turn.ID}
+		c.mu.Unlock()
+		return Message{ID: id, Content: Chat{Sender: d.Turn.Sender, Body: d.Turn.Body}, Trace: d.Turn.Traceparent}, true, nil
+	case http.StatusNoContent:
+		return Message{}, false, nil
+	case http.StatusConflict:
+		// The turn the cursor names was handed out again since: poll with no cursor.
+		c.mu.Lock()
+		c.cursor = ""
+		c.mu.Unlock()
+		return Message{}, false, nil
+	}
+	return Message{}, false, chatRefusal(status, body, "chat poll")
+}
+
+// Answer posts the turn's answer into its conversation: what its task said, or, where it said nothing,
+// a line saying how it ended, so the person is not left with no answer. A failed post is retried
+// twice, then given up and reported, and the turn is acknowledged all the same.
+func (c *ChatSource) Answer(ctx context.Context, m Message, outcome agent.Outcome, said string) error {
+	c.mu.Lock()
+	held, ok := c.held[m.ID]
+	c.mu.Unlock()
+	if !ok {
+		return nil
+	}
+	text := strings.TrimSpace(said)
+	if text == "" {
+		text = "The task ended " + string(taskOutcome(outcome)) + " without an answer."
+	}
+	if len(text) > MaxChatAnswer {
+		text = cutUTF8(text, MaxChatAnswer)
+	}
+	payload, err := json.Marshal(map[string]string{"body": text})
+	if err != nil {
+		return err
+	}
+	var last error
+	for attempt := range chatAnswerAttempts {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(time.Duration(attempt) * time.Second):
+			}
+		}
+		status, body, err := c.call(ctx, "/chat/turns/"+url.PathEscape(held.turn)+"/reply", "", payload)
+		switch {
+		case err != nil:
+			last = err
+		case status == http.StatusOK || status == http.StatusCreated:
+			return nil
+		default:
+			last = chatRefusal(status, body, "chat reply")
+		}
+	}
+	return last
+}
+
+// The bounds of an answer.
+const (
+	// MaxChatAnswer is the longest answer garam's chat keeps, 32 KiB; a longer one is cut there.
+	MaxChatAnswer = 32 << 10
+	// chatAnswerAttempts is how many times one answer is posted before it is given up.
+	chatAnswerAttempts = 3
+)
+
+// cutUTF8 cuts s to at most n bytes, at a rune's boundary.
+func cutUTF8(s string, n int) string {
+	for n > 0 && n < len(s) && s[n]&0xC0 == 0x80 {
+		n--
+	}
+	return s[:n]
+}
+
+// Done acknowledges m on the next poll, which names its cursor, whatever its outcome.
+func (c *ChatSource) Done(_ context.Context, m Message, _ agent.Outcome) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	held, ok := c.held[m.ID]
+	if !ok {
+		return fmt.Errorf("the turn %s was not handed out by the chat", m.ID)
+	}
+	delete(c.held, m.ID)
+	c.cursor = held.cursor
+	return nil
+}
+
+// call makes one request of the bot's chat at route under its address, with the bot's token and a
+// proof of it, and answers garam's status and body.
+func (c *ChatSource) call(ctx context.Context, route, query string, payload []byte) (int, []byte, error) {
+	token := c.cfg.Identity.Token()
+	if token == "" {
+		return 0, nil, errors.New("the bot holds no controller token to reach its chat with")
+	}
+	client, err := c.client()
+	if err != nil {
+		return 0, nil, err
+	}
+	// The address is one segment, as the mailbox's is.
+	path := "/bots/" + url.PathEscape(c.cfg.Address) + route
+	proof, err := c.cfg.Identity.Proof(http.MethodPost, c.cfg.Origin+path, token)
+	if err != nil {
+		return 0, nil, err
+	}
+	var reader io.Reader
+	if payload != nil {
+		reader = bytes.NewReader(payload)
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(c.cfg.URL, "/")+path+query, reader)
+	if err != nil {
+		return 0, nil, err
+	}
+	request.Header.Set("Authorization", "DPoP "+token)
+	request.Header.Set(headerProof, proof)
+	if payload != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		// The error names no URL, so no cursor.
+		var failed *url.Error
+		if errors.As(err, &failed) {
+			err = failed.Err
+		}
+		return 0, nil, fmt.Errorf("reach the chat: %w", err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(response.Body, maxDelivery))
+	if err != nil {
+		return 0, nil, fmt.Errorf("read the chat's answer: %w", err)
+	}
+	if response.StatusCode == http.StatusUnauthorized {
+		c.cfg.Identity.Refused(token)
+	}
+	if response.StatusCode == http.StatusTooManyRequests {
+		if seconds, err := strconv.Atoi(response.Header.Get(headerRetryAfter)); err == nil && seconds > 0 {
+			return 0, nil, &RetryLater{After: time.Duration(seconds) * time.Second}
+		}
+	}
+	return response.StatusCode, body, nil
+}
+
+// chatRefusal is garam's refusal of a chat call, which names the status and the code and nothing of the
+// request or of the turn.
+func chatRefusal(status int, body []byte, what string) error {
+	return fmt.Errorf("garam refused the %s: %d %s", what, status, refusalCode(body))
+}

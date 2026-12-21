@@ -1,0 +1,253 @@
+package bot_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
+	"github.com/garamsh/garam/bot/internal/bot"
+)
+
+// person is the member who chats with the bot.
+const person = "grn:acme/iam/user/person-1"
+
+// turn is one chat turn garam holds for the bot.
+type turn struct {
+	id, sender, body string
+}
+
+// chatFake is the bot's chat at garam: the turns not yet handed out, the one handed out and not
+// acknowledged, the turns acknowledged, the answers posted, and a status every call answers where set.
+type chatFake struct {
+	queue   []turn
+	out     *turn
+	cursor  string
+	acked   []string
+	replies map[string]string
+	down    int
+}
+
+// chatPost queues turns.
+func (g *garam) chatPost(turns ...turn) {
+	g.mu.Lock()
+	g.chat.queue = append(g.chat.queue, turns...)
+	g.mu.Unlock()
+}
+
+// chatDown has every chat call answer status, or none where it is 0.
+func (g *garam) chatDown(status int) {
+	g.mu.Lock()
+	g.chat.down = status
+	g.mu.Unlock()
+}
+
+// chatRecord answers the turns acknowledged and the answers posted, by turn.
+func (g *garam) chatRecord() (acked []string, replies map[string]string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	replies = map[string]string{}
+	for k, v := range g.chat.replies {
+		replies[k] = v
+	}
+	return append([]string(nil), g.chat.acked...), replies
+}
+
+// chatPoll answers pollBotChat as the mailbox's poll answers its own: the cursor's acknowledgement,
+// then the turn handed out and not acknowledged again, or the next, or 204 after a short wait.
+func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
+	if !g.authorized(r) {
+		http.Error(w, `{"kind":"unauthenticated","message":"refused"}`, http.StatusUnauthorized)
+		return
+	}
+	g.mu.Lock()
+	if g.chat.down != 0 {
+		status := g.chat.down
+		g.mu.Unlock()
+		http.Error(w, `{"kind":"not_found","message":"no such route"}`, status)
+		return
+	}
+	if cursor := r.URL.Query().Get("cursor"); g.chat.out != nil && cursor == g.chat.cursor {
+		g.chat.acked = append(g.chat.acked, g.chat.out.id)
+		g.chat.out = nil
+	}
+	if g.chat.out == nil && len(g.chat.queue) > 0 {
+		next := g.chat.queue[0]
+		g.chat.queue, g.chat.out = g.chat.queue[1:], &next
+	}
+	if g.chat.out == nil {
+		g.mu.Unlock()
+		select {
+		case <-time.After(50 * time.Millisecond):
+		case <-r.Context().Done():
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	g.chat.cursor = "chat-cursor-" + g.chat.out.id
+	delivery := map[string]any{"cursor": g.chat.cursor, "attempt": 1, "turn": map[string]any{
+		"id": g.chat.out.id, "conversation": g.chat.out.sender, "sender": g.chat.out.sender, "message": "m-" + g.chat.out.id,
+		"body": g.chat.out.body, "sentAt": time.Now().UTC().Format(time.RFC3339Nano),
+	}}
+	g.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(delivery)
+}
+
+// chatReply answers replyBotChat: the answer kept under its turn, one per turn.
+func (g *garam) chatReply(w http.ResponseWriter, r *http.Request) {
+	if !g.authorized(r) {
+		http.Error(w, `{"kind":"unauthenticated","message":"refused"}`, http.StatusUnauthorized)
+		return
+	}
+	var submitted struct{ Body string }
+	if err := json.NewDecoder(r.Body).Decode(&submitted); err != nil {
+		http.Error(w, `{"kind":"invalid_argument","message":"body"}`, http.StatusBadRequest)
+		return
+	}
+	g.mu.Lock()
+	if g.chat.replies == nil {
+		g.chat.replies = map[string]string{}
+	}
+	g.chat.replies[r.PathValue("turn")] = submitted.Body
+	g.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_, _ = fmt.Fprint(w, `{"id":"reply-1","sentAt":"2026-12-21T00:00:00Z"}`)
+}
+
+// chatBot is the source of a Bot of a controller binding at g: its mailbox with its chat beside it.
+func chatBot(t *testing.T, g *garam, out *logs) bot.MessageSource {
+	t.Helper()
+	mailbox := mailboxOf(t, g, time.Now, out)
+	return bot.NewBeside(mailbox, bot.NewChatSource(mailbox), (&sleeps{}).sleep, slog.New(slog.NewTextHandler(out, nil)))
+}
+
+func TestChatSource_GivesEachTurnAsThePersonsInstructionAndAnswersItIntoItsConversation(t *testing.T) {
+	g := startGaram(t, time.Now)
+	out := &logs{}
+	source := chatBot(t, g, out)
+	p := startAdapter(t)
+	driver := runDriverOn(t, p, driverBot(agentfake.Harness), source, &sleeps{}, out)
+
+	g.chatPost(turn{id: "turn-1", sender: person, body: "ping"}, turn{id: "turn-2", sender: person, body: "and again"})
+	require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 10*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { acked, _ := g.chatRecord(); return len(acked) == 2 }, 10*time.Second, time.Millisecond,
+		"the last turn is not acknowledged by the next poll")
+
+	acked, replies := g.chatRecord()
+	assert.Equal(t, []string{"turn-1", "turn-2"}, acked)
+	assert.Equal(t, map[string]string{"turn-1": "ping", "turn-2": "and again"}, replies,
+		"each turn's answer is what its task said, posted to that turn")
+	tasks := p.tasksGiven()
+	require.Len(t, tasks, 2)
+	assert.Equal(t, []agent.Input{{From: person, Text: "ping"}}, tasks[0].Input,
+		"a chat turn is the person's instruction, given as they wrote it and from them")
+	assert.Equal(t, "turn-1", tasks[0].ID)
+	assert.NotContains(t, out.String(), "ping", "a turn's content is logged")
+	assert.NotContains(t, out.String(), botToken)
+}
+
+func TestBeside_KeepsAMailboxMessageMaterialAndAnswersNothingOfIt(t *testing.T) {
+	g := startGaram(t, time.Now)
+	source := chatBot(t, g, &logs{})
+	p := startAdapter(t)
+	driver := runDriverOn(t, p, driverBot(agentfake.Harness), source, &sleeps{}, &logs{})
+
+	g.post(posted{id: "msg-1", body: injection})
+	g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
+	require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 10*time.Second, time.Millisecond)
+
+	byID := map[string]agent.TaskRequest{}
+	for _, task := range p.tasksGiven() {
+		byID[task.ID] = task
+	}
+	require.Contains(t, byID, "msg-1")
+	assert.Equal(t, bot.ReceivedTask, byID["msg-1"].Input[0].Text, "a mailbox message stays material after the fixed task")
+	_, replies := g.chatRecord()
+	assert.Equal(t, map[string]string{"turn-1": "ping"}, replies, "a mailbox message's task posts nothing to the chat")
+}
+
+func TestBeside_TakesTheMailboxWhileTheChatCannotBeReached(t *testing.T) {
+	g := startGaram(t, time.Now)
+	out := &logs{}
+	source := chatBot(t, g, out)
+	g.chatDown(http.StatusNotFound)
+	p := startAdapter(t)
+	driver := runDriverOn(t, p, driverBot(agentfake.Harness), source, &sleeps{}, out)
+
+	g.post(posted{id: "msg-1", body: "write the release notes"})
+	require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 10*time.Second, time.Millisecond,
+		"a chat garam does not serve holds up the mailbox")
+	assert.Contains(t, out.String(), "chat failed; polling again")
+
+	g.chatDown(0)
+	g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
+	require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 10*time.Second, time.Millisecond,
+		"the chat is polled again once it answers")
+}
+
+func TestChatSource_AnswersATaskThatSaidNothingWithHowItEnded(t *testing.T) {
+	g := startGaram(t, time.Now)
+	mailbox := mailboxOf(t, g, time.Now, &logs{})
+	chat := bot.NewChatSource(mailbox)
+	g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
+	m, err := chat.Next(t.Context())
+	require.NoError(t, err)
+
+	require.NoError(t, chat.Answer(t.Context(), m, agent.OutcomeFailed, " "))
+	_, replies := g.chatRecord()
+	assert.Equal(t, "The task ended failed without an answer.", replies["turn-1"])
+}
+
+// blocking is a source whose Next answers the messages given to it, one per call, and records whether
+// two calls ever ran at once.
+type blocking struct {
+	messages chan bot.Message
+	mu       sync.Mutex
+	running  int
+	overlap  bool
+}
+
+func (b *blocking) Next(ctx context.Context) (bot.Message, error) {
+	b.mu.Lock()
+	b.running++
+	b.overlap = b.overlap || b.running > 1
+	b.mu.Unlock()
+	defer func() { b.mu.Lock(); b.running--; b.mu.Unlock() }()
+	select {
+	case m := <-b.messages:
+		return m, nil
+	case <-ctx.Done():
+		return bot.Message{}, ctx.Err()
+	}
+}
+
+func (b *blocking) Done(context.Context, bot.Message, agent.Outcome) error { return nil }
+
+func TestBeside_KeepsAMessageAnsweredAfterTheOtherWasTakenAndNeverAsksASourceTwiceAtOnce(t *testing.T) {
+	primary := &blocking{messages: make(chan bot.Message, 2)}
+	second := &blocking{messages: make(chan bot.Message, 2)}
+	source := bot.NewBeside(primary, second, nil, nil)
+	primary.messages <- bot.Message{ID: "a"}
+	second.messages <- bot.Message{ID: "b"}
+
+	var got []string
+	for range 2 {
+		m, err := source.Next(t.Context())
+		require.NoError(t, err)
+		got = append(got, m.ID)
+		require.NoError(t, source.Done(t.Context(), m, agent.OutcomeCompleted))
+	}
+	assert.ElementsMatch(t, []string{"a", "b"}, got, "a message answered beside the one taken is lost")
+	assert.False(t, primary.overlap || second.overlap)
+}

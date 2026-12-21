@@ -129,7 +129,7 @@ type Driver struct {
 	// whether the adapter has its task on the connection this serve opened. ended holds the end of each
 	// task the session's events showed, so a task that ended before it was given, or while another
 	// was current, is not waited on. said holds the text of each task's message events, where Records
-	// keeps it. refused counts the refusals of the current message's task.
+	// keeps it or the source takes an answer. refused counts the refusals of the current message's task.
 	next    uint64
 	current *Message
 	given   bool
@@ -476,7 +476,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 	for _, event := range events {
 		d.cfg.Logger.Info("event", "task", event.Task, "type", event.Type)
 		// A subagent's words are its own, not the task's answer (interface 2's SUB-1).
-		if event.Type == agent.EventMessage && d.cfg.Records != nil && event.Parent == "" {
+		if event.Type == agent.EventMessage && d.keepsSaid() && event.Parent == "" {
 			d.said[event.Task] = append(d.said[event.Task], event.Text)
 		}
 		if event.Task == d.run {
@@ -496,6 +496,13 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		return d.settle(ctx, outcome)
 	}
 	return nil
+}
+
+// keepsSaid answers whether the text of a task's message events is kept: where Records keeps it, or
+// where the source takes a task's answer (ADR 0105).
+func (d *Driver) keepsSaid() bool {
+	_, answers := d.cfg.Messages.(Answerer)
+	return d.cfg.Records != nil || answers
 }
 
 // retryPoll is how often the driver reads the record for the daemon's answer to a failed task.
@@ -711,6 +718,11 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	}
 	d.status.State = agent.SessionIdle
 	d.mu.Unlock()
+	if answerer, ok := d.cfg.Messages.(Answerer); ok {
+		if err := answerer.Answer(ctx, m, outcome, strings.Join(d.said[d.run], "\n\n")); err != nil {
+			d.cfg.Logger.Error("message not answered", "task", m.ID, "error", err)
+		}
+	}
 	if err := d.cfg.Messages.Done(ctx, m, outcome); err != nil {
 		d.cfg.Logger.Error("message not acknowledged", "task", m.ID, "error", err)
 	}

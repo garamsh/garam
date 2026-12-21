@@ -634,7 +634,8 @@ func TestChart_KeepsTheServingCertificateInAnEmptySecretTheConnectorMayGetAndUpd
 		t.Errorf("the Secret holds data %v, want none: the connector writes it", secret.Data)
 	}
 	connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
-	if args := connector.Spec.Template.Spec.Containers[0].Args; !slices.Contains(args, "--bot-token-certificate-secret="+name) {
+	args := connector.Spec.Template.Spec.Containers[0].Args
+	if !slices.Contains(args, "--bot-token-certificate-secret="+name) {
 		t.Errorf("the connector's arguments = %q, want --bot-token-certificate-secret=%s", args, name)
 	}
 	role := named[rbacv1.Role](t, objects, kindRole, releaseNamespace, releaseName+"-connector")
@@ -642,7 +643,7 @@ func TestChart_KeepsTheServingCertificateInAnEmptySecretTheConnectorMayGetAndUpd
 	for _, rule := range role.Rules {
 		if slices.Contains(rule.ResourceNames, name) {
 			found = true
-			if !slices.Equal(rule.Resources, []string{"secrets"}) || !slices.Equal(rule.Verbs, []string{"get", "update"}) {
+			if !slices.Equal(rule.Resources, []string{resourceSecrets}) || !slices.Equal(rule.Verbs, []string{"get", "update"}) {
 				t.Errorf("the connector's right on %s = %v %v, want get and update on secrets", name, rule.Resources, rule.Verbs)
 			}
 		}

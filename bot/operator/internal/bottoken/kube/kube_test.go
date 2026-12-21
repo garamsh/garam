@@ -53,7 +53,10 @@ var (
 	k8sClient client.Client
 )
 
-const record = "grn:acme/iam/cluster/c-1"
+const (
+	record        = "grn:acme/iam/cluster/c-1"
+	connectorHost = "garam-connector.garam.svc"
+)
 
 func TestMain(m *testing.M) {
 	os.Exit(run(m))
@@ -226,7 +229,7 @@ func startService(t *testing.T, namespace string, bots applied) *service {
 		HTTP: mint.Client(), TokenURL: func() string { return mint.URL + "/oauth/token" },
 		Actor:      func(context.Context) (string, error) { return "garam_ct_actor", nil },
 		Invalidate: func(string) {},
-		DNSNames:   []string{"garam-connector.garam.svc"},
+		DNSNames:   []string{connectorHost},
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -239,7 +242,7 @@ func startService(t *testing.T, namespace string, bots applied) *service {
 	roots := x509.NewCertPool()
 	require.True(t, roots.AppendCertsFromPEM(trust.load()))
 	s.client = &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{
-		RootCAs: roots, ServerName: "garam-connector.garam.svc", MinVersion: tls.VersionTLS13,
+		RootCAs: roots, ServerName: connectorHost, MinVersion: tls.VersionTLS13,
 	}}}
 	s.url = "https://" + listener.Addr().String() + bottoken.Path
 	return s

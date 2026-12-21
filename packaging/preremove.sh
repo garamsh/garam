@@ -20,6 +20,11 @@ case "${1:-}" in
 remove | 0)
 	# The daemon is no longer on for any account (ADR-0359).
 	systemctl --global disable garam-bot-daemon.service 2>/dev/null || true
+	# dpkg keeps the configuration files of a removed package and then
+	# passes the version to the next install's postinst as an upgrade,
+	# so the removal leaves the mark that makes that install a first one.
+	mkdir -p /etc/garam-bot
+	: >/etc/garam-bot/.removed
 	# The profile stays on disk until a purge, as a configuration file
 	# does, and is no longer loaded; the copy it is attached to goes
 	# (ADR-0361). No other profile was touched.

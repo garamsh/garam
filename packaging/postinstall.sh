@@ -55,6 +55,12 @@ case "${1:-}" in
 configure) [ -n "${2:-}" ] || first=yes ;;
 1) first=yes ;;
 esac
+# An install after a removal is a first one, which dpkg does not say
+# (preremove.sh leaves the mark).
+if [ -e /etc/garam-bot/.removed ]; then
+	first=yes
+	rm -f /etc/garam-bot/.removed
+fi
 
 if [ -z "$first" ]; then
 	# An upgrade from a release that carried the host connector

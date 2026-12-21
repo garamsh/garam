@@ -55,4 +55,14 @@
 // in a sandbox built by the code that builds a workspace's, with the guest helper's run stage in
 // the serve stage's place, and sends nothing out. The daemon checks with one at its start, so that
 // a host that cannot make a workspace is reported then.
+//
+// A Sandbox also starts a Bot's browser (StartBrowser, bot ADR 0106 decision 4), a sandbox of a
+// second kind built by the same code: the pinned chrome-headless-shell, its own sandbox on, in a
+// sandbox that writes its profile folder, /workspace/downloads and /tmp alone, with the helper's
+// run stage making the files it creates without the execute bit. Its DevTools pipe is the two
+// descriptors the stage passes it, which the Browser's Read and Write are the ends of. Its egress
+// socket is its own and its proxy takes a list of names alone: a name on the list, on port 80 or
+// 443, at a public address that is not the PC's own. It holds no secret, no sign-in host and no
+// trusted root, and a name that resolves to a loopback, private, link-local or node address, like
+// an address given as the host, is refused.
 package hostworkspace

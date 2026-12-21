@@ -39,7 +39,19 @@ type egressRules struct {
 	// gateway, where set, is the Bot's way through the PC's egress gateway: a destination it serves
 	// for the Bot goes through the Bot's proxy socket rather than straight out.
 	gateway *gatewayRoute
+	// names, where set, is all the rules there are: the browser's. Only a host of the list is
+	// reached, on port 80 or 443, at a public address that is not the host's own, so a name that
+	// resolves to a loopback, private, link-local or node address is refused as an address is.
+	names []string
 }
+
+// newBrowserRules are the rules of a browser sandbox, which reaches the names alone.
+func newBrowserRules(names []string) egressRules {
+	return egressRules{names: append([]string{}, names...)}
+}
+
+// browserPort reports whether port is one a browser sandbox reaches, those its target's http and https pages use.
+func browserPort(port uint16) bool { return port == 80 || port == 443 }
 
 func newEgressRules(rules []v1alpha1.EgressRule, public bool) egressRules {
 	return egressRules{rules: rules, public: public && len(rules) == 0}
@@ -83,6 +95,9 @@ func (r egressRules) allows(addr netip.Addr, port uint16) bool {
 	addr = addr.Unmap()
 	if r.any {
 		return true
+	}
+	if r.names != nil {
+		return browserPort(port) && publicaddr.Is(addr) && !hostAddress(addr)
 	}
 	if len(r.rules) > 0 {
 		for _, rule := range r.rules {
@@ -140,17 +155,23 @@ type egressProxy struct {
 	// rules have a gateway.
 	llm       *httputil.ReverseProxy
 	log       *slog.Logger
+	net       egressNet
 	tunnels   sync.WaitGroup
 	closeOnce sync.Once
 }
 
 // startEgress serves the proxy on a Unix socket at path.
 func startEgress(path string, rules egressRules, log *slog.Logger) (*egressProxy, error) {
+	return startEgressVia(path, rules, log, egressNet{})
+}
+
+// startEgressVia serves the proxy as startEgress does, reaching the outside through network.
+func startEgressVia(path string, rules egressRules, log *slog.Logger, network egressNet) (*egressProxy, error) {
 	listener, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, err
 	}
-	e := &egressProxy{rules: rules, listener: listener, log: log}
+	e := &egressProxy{rules: rules, listener: listener, log: log, net: network}
 	e.forward = &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) { r.Out.Host = r.In.Host },
 		Transport: &http.Transport{
@@ -257,6 +278,9 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 	if err != nil {
 		return nil, err
 	}
+	if e.rules.names != nil && !hostIn(e.rules.names, host) {
+		return nil, fmt.Errorf("%w: %s", errRefused, address)
+	}
 	login := e.rules.loginHost(host)
 	port, err := strconv.ParseUint(portText, 10, 16)
 	if err != nil || port == 0 {
@@ -284,10 +308,9 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 	var addrs []netip.Addr
 	if addr, err := netip.ParseAddr(host); err == nil {
 		addrs = []netip.Addr{addr}
-	} else if addrs, err = net.DefaultResolver.LookupNetIP(ctx, "ip", host); err != nil {
+	} else if addrs, err = e.net.lookup(ctx, host); err != nil {
 		return nil, err
 	}
-	var d net.Dialer
 	refused := true
 	var last error
 	for _, addr := range addrs {
@@ -295,7 +318,7 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 			continue
 		}
 		refused = false
-		conn, err := d.DialContext(ctx, "tcp", netip.AddrPortFrom(addr.Unmap(), uint16(port)).String())
+		conn, err := e.net.dial(ctx, netip.AddrPortFrom(addr.Unmap(), uint16(port)))
 		if err == nil {
 			return conn, nil
 		}
@@ -403,4 +426,30 @@ func (g *gatewayRoute) dial(ctx context.Context, address string) (net.Conn, erro
 	}
 
 	return &bufferedConn{Conn: conn, reader: reader}, nil
+}
+
+// egressNet is how the proxy reaches the outside: the name lookup and the connection it makes, which
+// are the system's where a field is nil. A test of the browser sandbox gives it a name that
+// resolves to a public address and a connection to a server of its own, so that the rules above
+// them are what is under test.
+type egressNet struct {
+	lookupIP func(ctx context.Context, host string) ([]netip.Addr, error)
+	dialAddr func(ctx context.Context, addr netip.AddrPort) (net.Conn, error)
+}
+
+func (n egressNet) lookup(ctx context.Context, host string) ([]netip.Addr, error) {
+	if n.lookupIP != nil {
+		return n.lookupIP(ctx, host)
+	}
+
+	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+}
+
+func (n egressNet) dial(ctx context.Context, addr netip.AddrPort) (net.Conn, error) {
+	if n.dialAddr != nil {
+		return n.dialAddr(ctx, addr)
+	}
+	var d net.Dialer
+
+	return d.DialContext(ctx, "tcp", addr.String())
 }

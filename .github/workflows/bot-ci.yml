@@ -97,6 +97,26 @@ jobs:
       # workspace in bubblewrap; its conformance and isolation tests need it, and
       # with GARAM_BOT_REQUIRE_USERNS below they fail rather than skip without it.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap
+      # The browser sandbox's tests (pkg/hostworkspace, bot ADR 0106) run the
+      # real chrome-headless-shell that browser/chrome-for-testing.json pins,
+      # in that sandbox, so the build is fetched here and its sha256 checked
+      # against the file's before anything runs it. GARAM_BOT_BROWSER names it
+      # to the tests, which fail rather than skip without it under
+      # GARAM_BOT_REQUIRE_USERNS below.
+      - name: Fetch the pinned browser build
+        run: |
+          version="$(node -p 'require("./browser/chrome-for-testing.json").version')"
+          want="$(node -p 'require("./browser/chrome-for-testing.json").sha256')"
+          zip="$RUNNER_TEMP/chrome-headless-shell.zip"
+          curl --fail --silent --show-error --location --retry 3 --output "$zip" \
+            "https://storage.googleapis.com/chrome-for-testing-public/$version/linux64/chrome-headless-shell-linux64.zip"
+          got="$(sha256sum "$zip" | cut -d' ' -f1)"
+          if [ "$got" != "$want" ]; then
+            echo "the zip of $version has sha256 $got, and browser/chrome-for-testing.json says $want" >&2
+            exit 1
+          fi
+          unzip -q "$zip" -d "$RUNNER_TEMP/browser"
+          echo "GARAM_BOT_BROWSER=$RUNNER_TEMP/browser/chrome-headless-shell-linux64/chrome-headless-shell" >>"$GITHUB_ENV"
       # The runner is not root, so the user-namespace cases in `make ci`
       # take the unprivileged NoNetwork path (ADR 0010), and on a contributor's
       # host that refuses the clone they skip. Here a refusal would leave the

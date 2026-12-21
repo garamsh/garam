@@ -19,7 +19,7 @@ func TestFromEnvironment_SignsInWithTheClientItBuilds(t *testing.T) {
 	t.Cleanup(server.Close)
 	env := map[string]string{"GARAM_ENDPOINT": server.URL, "XDG_CONFIG_HOME": t.TempDir()}
 	client, err := account.FromEnvironment(func(key string) string { return env[key] },
-		func() (string, error) { return t.TempDir(), nil })
+		func() (string, error) { return t.TempDir(), nil }, newRing(true))
 	require.NoError(t, err)
 
 	signIn(t, client, server)

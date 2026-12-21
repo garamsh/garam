@@ -16,6 +16,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -36,6 +37,11 @@ type Entry struct {
 	RefreshToken     string    `json:"refreshToken,omitempty"`
 	RefreshExpiresAt time.Time `json:"refreshExpiresAt,omitzero"`
 	Org              string    `json:"org,omitempty"`
+	// DeviceKey is the PKCS #8 private key of the P-256 key a native
+	// client's session is bound to (ADR-0370): it proves the session's
+	// code redemption and each refresh. Only a Vault or an owner's file
+	// holds it, and nothing prints it.
+	DeviceKey []byte `json:"deviceKey,omitempty"`
 }
 
 // SignedIn reports whether the entry holds a session a refresh can
@@ -61,17 +67,29 @@ func Path(configHome string, elem ...string) (string, error) {
 	return filepath.Join(configHome, "garam", filepath.Join(elem...), "credentials"), nil
 }
 
+// vaultName is the name a Vault holds the credentials under.
+const vaultName = "credentials"
+
+// vaultLock serializes the updates of every Vault-backed Store in the
+// process: a Vault is one process's, so no file lock is owed.
+var vaultLock sync.Mutex
+
 // Store reads and writes the credentials file at its path under an
 // exclusive lock on a file beside it, so two processes refreshing at
 // once spend the refresh token once: the second reads what the first
-// wrote.
+// wrote. Where Vault is set the credentials are its value instead, and
+// no file is read or written.
 type Store struct {
-	Path string
+	Path  string
+	Vault Vault
 }
 
 // Update runs change on the file's contents under the lock and writes
 // what it leaves when it answers true.
 func (s Store) Update(change func(*File) (bool, error)) error {
+	if s.Vault != nil {
+		return s.updateVault(change)
+	}
 	dir := filepath.Dir(s.Path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return errorx.Wrap(err, "credentials directory")
@@ -93,6 +111,40 @@ func (s Store) Update(change func(*File) (bool, error)) error {
 		return err
 	}
 	return s.write(file)
+}
+
+// updateVault is Update over the Vault: the file's JSON is the value
+// held under vaultName, and a file left holding no endpoint is
+// forgotten.
+func (s Store) updateVault(change func(*File) (bool, error)) error {
+	vaultLock.Lock()
+	defer vaultLock.Unlock()
+	file := &File{Endpoints: map[string]*Entry{}}
+	raw, err := s.Vault.Get(vaultName)
+	switch {
+	case errors.Is(err, ErrNoValue):
+	case err != nil:
+		return errorx.Wrap(err, "credentials vault")
+	default:
+		if err := json.Unmarshal(raw, file); err != nil {
+			return errorx.Wrap(err, "credentials vault", errorx.KindFailedPrecondition)
+		}
+		if file.Endpoints == nil {
+			file.Endpoints = map[string]*Entry{}
+		}
+	}
+	write, err := change(file)
+	if err != nil || !write {
+		return err
+	}
+	if len(file.Endpoints) == 0 {
+		return errorx.Wrap(s.Vault.Delete(vaultName), "credentials vault")
+	}
+	raw, err = json.Marshal(file)
+	if err != nil {
+		return errorx.Wrap(err, "credentials vault")
+	}
+	return errorx.Wrap(s.Vault.Set(vaultName, raw), "credentials vault")
 }
 
 // read answers the file's contents, empty where there is no file. A

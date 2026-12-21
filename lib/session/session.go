@@ -79,8 +79,12 @@ type Session struct {
 	Store    Store
 	HTTP     *http.Client
 	Now      func() time.Time
+	nonces   nonces
 	// SlowDown is what a slow_down adds to the polling interval.
 	SlowDown time.Duration
+	// Device is what the session opened at the issuer is named, the
+	// host name where empty.
+	Device string
 	// SignInWait is how long an authorization's listener waits for the
 	// browser; signInWait where zero.
 	SignInWait time.Duration
@@ -162,7 +166,11 @@ func (s *Session) Bearer(ctx context.Context) (string, error) {
 // endpoint otherwise.
 func (s *Session) renew(ctx context.Context, e *Entry, now time.Time) error {
 	if s.App.Client != "" {
-		tokens, err := s.refreshClient(ctx, e.RefreshToken)
+		key, err := s.deviceKeyOf(e)
+		if err != nil {
+			return err
+		}
+		tokens, err := s.refreshClient(ctx, e.RefreshToken, key)
 		if err != nil {
 			return err
 		}

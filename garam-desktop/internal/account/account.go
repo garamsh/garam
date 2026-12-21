@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
@@ -668,8 +669,10 @@ const (
 
 // FromEnvironment is the app's client of the garam GARAM_ENDPOINT
 // names (session.DefaultEndpoint where unset), keeping its session in
-// $XDG_CONFIG_HOME/garam/desktop/credentials.
-func FromEnvironment(getenv func(string) string, userHome func() (string, error)) (*Client, error) {
+// the vault NewVault makes of ring: the keyring, or memory where none
+// answers. The credentials file an earlier release kept it in,
+// $XDG_CONFIG_HOME/garam/desktop/credentials, is deleted.
+func FromEnvironment(getenv func(string) string, userHome func() (string, error), ring secret.Keyring) (*Client, error) {
 	raw := getenv(envEndpoint)
 	if raw == "" {
 		raw = session.DefaultEndpoint
@@ -690,5 +693,10 @@ func FromEnvironment(getenv func(string) string, userHome func() (string, error)
 	if err != nil {
 		return nil, err
 	}
-	return New(session.New(App, endpoint, path, nil)), nil
+	if err := removeLegacyCredentials(path); err != nil {
+		return nil, err
+	}
+	s := session.New(App, endpoint, path, nil)
+	s.Store.Vault = NewVault(context.Background(), ring)
+	return New(s), nil
 }

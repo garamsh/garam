@@ -39,7 +39,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	signedIn, err := account.FromEnvironment(os.Getenv, os.UserHomeDir)
+	signedIn, err := account.FromEnvironment(os.Getenv, os.UserHomeDir, secretkeyring.Keyring{})
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -1,6 +1,7 @@
 package hostworkspace
 
 import (
+	"errors"
 	"bufio"
 	"bytes"
 	"context"
@@ -291,7 +292,10 @@ func TestBrowser_CloseEndsTheWholeProcessGroup(t *testing.T) {
 	default:
 		t.Fatal("Close returned before the sandbox ended")
 	}
-	assert.ErrorIs(t, syscall.Kill(-b.pid, 0), syscall.ESRCH, "no process of the group is left")
+	// The leader is reaped, and the rest of the group is killed with it but is reaped by init in its own
+	// time: a member that is dying still answers signal 0, so the group is waited on until it is gone.
+	assert.Eventually(t, func() bool { return errors.Is(syscall.Kill(-b.pid, 0), syscall.ESRCH) },
+		10*time.Second, 20*time.Millisecond, "no process of the group is left")
 	var exit *exec.ExitError
 	require.ErrorAs(t, b.Err(), &exit)
 	assert.True(t, exit.Sys().(syscall.WaitStatus).Signaled(), "the sandbox was killed")

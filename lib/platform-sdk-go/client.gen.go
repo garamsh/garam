@@ -554,6 +554,27 @@ func (e CoworkBotReadCheckAnswerDecision) Valid() bool {
 	}
 }
 
+// Defines values for CoworkDefaultRole.
+const (
+	CoworkDefaultComment CoworkDefaultRole = "comment"
+	CoworkDefaultEdit    CoworkDefaultRole = "edit"
+	CoworkDefaultView    CoworkDefaultRole = "view"
+)
+
+// Valid indicates whether the value is a known member of the CoworkDefaultRole enum.
+func (e CoworkDefaultRole) Valid() bool {
+	switch e {
+	case CoworkDefaultComment:
+		return true
+	case CoworkDefaultEdit:
+		return true
+	case CoworkDefaultView:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CoworkExportFormat.
 const (
 	CoworkExportHTML     CoworkExportFormat = "html"
@@ -796,8 +817,9 @@ func (e CoworkPageReserved) Valid() bool {
 
 // Defines values for CoworkPageCauseKind.
 const (
-	CoworkPageCauseItem    CoworkPageCauseKind = "item"
-	CoworkPageCauseRestore CoworkPageCauseKind = "restore"
+	CoworkPageCauseItem     CoworkPageCauseKind = "item"
+	CoworkPageCauseRevert   CoworkPageCauseKind = "revert"
+	CoworkPageCauseTakeBack CoworkPageCauseKind = "takeBack"
 )
 
 // Valid indicates whether the value is a known member of the CoworkPageCauseKind enum.
@@ -805,7 +827,9 @@ func (e CoworkPageCauseKind) Valid() bool {
 	switch e {
 	case CoworkPageCauseItem:
 		return true
-	case CoworkPageCauseRestore:
+	case CoworkPageCauseRevert:
+		return true
+	case CoworkPageCauseTakeBack:
 		return true
 	default:
 		return false
@@ -872,6 +896,27 @@ func (e CoworkPageKind) Valid() bool {
 	}
 }
 
+// Defines values for CoworkPageRevertedOutcome.
+const (
+	CoworkPageRevertedChanged  CoworkPageRevertedOutcome = "changed"
+	CoworkPageRevertedRestored CoworkPageRevertedOutcome = "restored"
+	CoworkPageRevertedTrashed  CoworkPageRevertedOutcome = "trashed"
+)
+
+// Valid indicates whether the value is a known member of the CoworkPageRevertedOutcome enum.
+func (e CoworkPageRevertedOutcome) Valid() bool {
+	switch e {
+	case CoworkPageRevertedChanged:
+		return true
+	case CoworkPageRevertedRestored:
+		return true
+	case CoworkPageRevertedTrashed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CoworkPageVersionKind.
 const (
 	CoworkPageVersionCreate     CoworkPageVersionKind = "create"
@@ -880,8 +925,10 @@ const (
 	CoworkPageVersionMove       CoworkPageVersionKind = "move"
 	CoworkPageVersionProperties CoworkPageVersionKind = "properties"
 	CoworkPageVersionRestore    CoworkPageVersionKind = "restore"
+	CoworkPageVersionRevert     CoworkPageVersionKind = "revert"
 	CoworkPageVersionRun        CoworkPageVersionKind = "run"
 	CoworkPageVersionSheet      CoworkPageVersionKind = "sheet"
+	CoworkPageVersionTakeBack   CoworkPageVersionKind = "takeBack"
 	CoworkPageVersionTrash      CoworkPageVersionKind = "trash"
 )
 
@@ -900,9 +947,13 @@ func (e CoworkPageVersionKind) Valid() bool {
 		return true
 	case CoworkPageVersionRestore:
 		return true
+	case CoworkPageVersionRevert:
+		return true
 	case CoworkPageVersionRun:
 		return true
 	case CoworkPageVersionSheet:
+		return true
+	case CoworkPageVersionTakeBack:
 		return true
 	case CoworkPageVersionTrash:
 		return true
@@ -3386,10 +3437,20 @@ type CoworkAgendaEntry struct {
 // CoworkAgendaRole defines model for CoworkAgendaRole.
 type CoworkAgendaRole string
 
-// CoworkBlockEdit One block changed, a block being one line of the page's markdown body. With `was` and `text` the block is replaced, with `was` alone it is removed, and with `text` alone a block is put before `at`.
+// CoworkBlock One line of a page's markdown body. Its ID is the Yjs item ID of the line break that opens it, `first` for the first line, and holds while that line break stands (ADR-0363 decision 10).
+type CoworkBlock struct {
+	// Id Example: 2846113302:118
+	Id   string `json:"id"`
+	Text string `json:"text"`
+}
+
+// CoworkBlockEdit One block changed. With `block`, `was` and `text` the block is replaced, and with `block` and `was` alone it is removed. With `text` alone a new block is put after `after`, or first where `after` is absent.
 type CoworkBlockEdit struct {
-	// At The block's place in the body at the version the edit was read at, counted from 0.
-	At int `json:"at"`
+	// After The ID of the block a new one follows; absent puts it first.
+	After *string `json:"after,omitempty"`
+
+	// Block The ID of the block changed or removed, as `listCoworkPageBlocks` gave it.
+	Block *string `json:"block,omitempty"`
 
 	// Text Its new text, one line.
 	Text *string `json:"text,omitempty"`
@@ -3487,6 +3548,9 @@ type CoworkDateValue struct {
 	End   *string `json:"end,omitempty"`
 	Start string  `json:"start"`
 }
+
+// CoworkDefaultRole The role every member holds on a page where no page says otherwise, `edit` where it was never set. Manage stays with the organization's owners and admins (ADR-0363 decision 9).
+type CoworkDefaultRole string
 
 // CoworkDrawer What a drawer says of its children.
 //
@@ -3877,22 +3941,39 @@ type CoworkPageActionItem struct {
 	Title      *string               `json:"title,omitempty"`
 }
 
+// CoworkPageBlocks defines model for CoworkPageBlocks.
+type CoworkPageBlocks struct {
+	Blocks []CoworkBlock `json:"blocks"`
+
+	// Version The version the blocks were read at.
+	Version int `json:"version"`
+}
+
 // CoworkPageCause What one change in a version was for (ADR-0363 decision 10).
 type CoworkPageCause struct {
+	// At The moment the page was taken back to; set where `kind` is `revert` and no version was named.
+	At *time.Time `json:"at,omitempty"`
+
 	// By The GRN of the person or the registered bot that made the change.
 	By string `json:"by"`
 
-	// Kind `item` for work on an item, `restore` for taking the page back.
+	// Kind `item` for work on an item, `revert` for taking the page back to a version or a moment, `takeBack` for taking back one principal's changes.
 	Kind CoworkPageCauseKind `json:"kind"`
+
+	// Note The note the writer gave, where one did.
+	Note *string `json:"note,omitempty"`
 
 	// Page The ID of the item a bot was working on; set where `kind` is `item`.
 	Page *string `json:"page,omitempty"`
 
-	// Version The version the page was taken back to; set where `kind` is `restore`.
+	// Principal The GRN whose changes were taken back; set where `kind` is `takeBack`.
+	Principal *string `json:"principal,omitempty"`
+
+	// Version The version the page was taken back to where `kind` is `revert`, or the version since which a principal's changes were taken back where it is `takeBack`; absent for a revert to a moment.
 	Version *int `json:"version,omitempty"`
 }
 
-// CoworkPageCauseKind `item` for work on an item, `restore` for taking the page back.
+// CoworkPageCauseKind `item` for work on an item, `revert` for taking the page back to a version or a moment, `takeBack` for taking back one principal's changes.
 type CoworkPageCauseKind string
 
 // CoworkPageChange defines model for CoworkPageChange.
@@ -3928,14 +4009,17 @@ type CoworkPageEdit struct {
 	// Cause The ID of the item the edit is work on, recorded as the change's cause.
 	Cause *string `json:"cause,omitempty"`
 
+	// Note Why the edit was made, recorded with the change.
+	Note *string `json:"note,omitempty"`
+
 	// Version The version the blocks were read at.
 	Version int `json:"version"`
 }
 
 // CoworkPageEditAnswer defines model for CoworkPageEditAnswer.
 type CoworkPageEditAnswer struct {
-	// Blocks The places, as the edit named them, of the blocks that made it retry.
-	Blocks  *[]int                      `json:"blocks,omitempty"`
+	// Blocks The IDs of the blocks that made it retry.
+	Blocks  *[]string                   `json:"blocks,omitempty"`
 	Outcome CoworkPageEditAnswerOutcome `json:"outcome"`
 
 	// Reason Set on `retry`: `writing` where another bot is writing a block, `changed` where a block no longer holds what `was` says.
@@ -3998,6 +4082,58 @@ type CoworkPageMove struct {
 
 	// Parent The ID of the page it goes under, the top where absent.
 	Parent *string `json:"parent,omitempty"`
+}
+
+// CoworkPageRevert Where to take the page back to: `version`, a version of this page, or `at`, a moment; exactly one is set. Under the page, a version names the moment it closed.
+type CoworkPageRevert struct {
+	At *time.Time `json:"at,omitempty"`
+
+	// Note Why, recorded with the change.
+	Note *string `json:"note,omitempty"`
+
+	// Under Whether the pages under it go back too; absent takes this page alone.
+	Under   *bool `json:"under,omitempty"`
+	Version *int  `json:"version,omitempty"`
+}
+
+// CoworkPageRevertAnswer defines model for CoworkPageRevertAnswer.
+type CoworkPageRevertAnswer struct {
+	// Pages Each page the revert changed, this page first.
+	Pages []CoworkPageReverted `json:"pages"`
+}
+
+// CoworkPageReverted defines model for CoworkPageReverted.
+type CoworkPageReverted struct {
+	// Outcome `changed` where its content went back, `trashed` where it was made since, `restored` where it was trashed since.
+	Outcome CoworkPageRevertedOutcome `json:"outcome"`
+	Page    string                    `json:"page"`
+
+	// Version The version the revert made on it; set where `outcome` is `changed`.
+	Version *int `json:"version,omitempty"`
+}
+
+// CoworkPageRevertedOutcome `changed` where its content went back, `trashed` where it was made since, `restored` where it was trashed since.
+type CoworkPageRevertedOutcome string
+
+// CoworkPageTakeBack defines model for CoworkPageTakeBack.
+type CoworkPageTakeBack struct {
+	// Note Why, recorded with the change.
+	Note *string `json:"note,omitempty"`
+
+	// Principal The GRN of the person or the bot whose changes are taken back.
+	Principal string `json:"principal"`
+
+	// Since The version after which that principal's changes are taken back.
+	Since int `json:"since"`
+}
+
+// CoworkPageTakeBackAnswer defines model for CoworkPageTakeBackAnswer.
+type CoworkPageTakeBackAnswer struct {
+	// Kept The fields it left standing because someone else changed them after: `title`, `property:<id>`, `sheet:<id>` or `view:<id>`.
+	Kept []string `json:"kept"`
+
+	// Version The version it made; absent where the principal made no change since `since`.
+	Version *int `json:"version,omitempty"`
 }
 
 // CoworkPageVersion defines model for CoworkPageVersion.
@@ -5721,7 +5857,9 @@ type OrgSearch struct {
 
 // Organization defines model for Organization.
 type Organization struct {
-	CreatedAt time.Time `json:"createdAt"`
+	// CoworkDefaultRole The role every member holds on a page where no page says otherwise, `edit` where it was never set. Manage stays with the organization's owners and admins (ADR-0363 decision 9).
+	CoworkDefaultRole *CoworkDefaultRole `json:"coworkDefaultRole,omitempty"`
+	CreatedAt         time.Time          `json:"createdAt"`
 
 	// Grn Example: grn:garam/iam/org/acme
 	Grn  string `json:"grn"`
@@ -5742,7 +5880,9 @@ type OrganizationPage struct {
 
 // OrganizationPatch defines model for OrganizationPatch.
 type OrganizationPatch struct {
-	Name *string `json:"name,omitempty"`
+	// CoworkDefaultRole The role every member holds on a page where no page says otherwise, `edit` where it was never set. Manage stays with the organization's owners and admins (ADR-0363 decision 9).
+	CoworkDefaultRole *CoworkDefaultRole `json:"coworkDefaultRole,omitempty"`
+	Name              *string            `json:"name,omitempty"`
 }
 
 // OwnershipTransfer defines model for OwnershipTransfer.
@@ -7468,6 +7608,9 @@ type MoveCoworkPageJSONRequestBody = CoworkPageMove
 // SetCoworkPagePropertiesJSONRequestBody defines body for SetCoworkPageProperties for application/json ContentType.
 type SetCoworkPagePropertiesJSONRequestBody = CoworkPropertyPatch
 
+// RevertCoworkPageJSONRequestBody defines body for RevertCoworkPage for application/json ContentType.
+type RevertCoworkPageJSONRequestBody = CoworkPageRevert
+
 // StartCoworkPageMeetingJSONRequestBody defines body for StartCoworkPageMeeting for application/json ContentType.
 type StartCoworkPageMeetingJSONRequestBody = CoworkPageMeetingDraft
 
@@ -7476,6 +7619,9 @@ type AddCoworkPageActionItemJSONRequestBody = CoworkPageActionItem
 
 // ChangeCoworkPageSheetJSONRequestBody defines body for ChangeCoworkPageSheet for application/json ContentType.
 type ChangeCoworkPageSheetJSONRequestBody = CoworkSheetChange
+
+// TakeBackCoworkPageChangesJSONRequestBody defines body for TakeBackCoworkPageChanges for application/json ContentType.
+type TakeBackCoworkPageChangesJSONRequestBody = CoworkPageTakeBack
 
 // NameCoworkPageVersionJSONRequestBody defines body for NameCoworkPageVersion for application/json ContentType.
 type NameCoworkPageVersionJSONRequestBody = CoworkVersionName
@@ -9489,6 +9635,13 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/backlinks (the `ListCoworkPageBacklinks` operationId).
 	ListCoworkPageBacklinks(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListCoworkPageBlocks List a page's blocks with their IDs. Requires `iam:document.read`.
+	//
+	// The body's lines in order, each with the ID an edit names it by, at the latest version (ADR-0363 decision 10).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/blocks (the `ListCoworkPageBlocks` operationId).
+	ListCoworkPageBlocks(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// EditCoworkPageWithBody Change a page's blocks, as a bot does. Requires `iam:document.write`.
 	//
 	// The blocks are changed in the page's live document, beside whatever people are writing, and each is marked as being written by the caller for three minutes. Where another bot's mark is on a block, or a block no longer holds what `was` says, nothing is changed and the answer is `retry`; otherwise it is `applied` with the version. A person is never refused, and a bot writes at most 60 times a minute in an organization (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
@@ -9577,6 +9730,24 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/restore (the `RestoreCoworkPage` operationId).
 	RestoreCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RevertCoworkPageWithBody Take a page, or a page and the pages under it, back to a version or a moment. Requires `iam:document.write` on each page it changes.
+	//
+	// The body, title, properties, sheet and views go back to what they were, written as a new change whose cause is the revert. With `under`, each page below goes back to the same moment, the pages made under it since go to the trash and those trashed since come back; a page moved out since stays where it is (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/revert (the `RevertCoworkPage` operationId).
+	RevertCoworkPageWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevertCoworkPage Take a page, or a page and the pages under it, back to a version or a moment. Requires `iam:document.write` on each page it changes.
+	//
+	// The body, title, properties, sheet and views go back to what they were, written as a new change whose cause is the revert. With `under`, each page below goes back to the same moment, the pages made under it since go to the trash and those trashed since come back; a page moved out since stays where it is (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/revert (the `RevertCoworkPage` operationId).
+	RevertCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, body RevertCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// StartCoworkPageMeetingWithBody Start a meeting in a chat room page. Requires `iam:document.write`.
 	//
 	// As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
@@ -9630,6 +9801,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/sheet (the `ChangeCoworkPageSheet` operationId).
 	ChangeCoworkPageSheet(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageSheetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeBackCoworkPageChangesWithBody Take back one person's or one bot's changes to a page since a version. Requires `iam:document.write`.
+	//
+	// Undoes that principal's changes to the body since the version and keeps everyone else's. A title, property value, sheet entry or view that principal changed last goes back to its value before their first change since the version; one someone else changed after stays, and the answer names it (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/take-back (the `TakeBackCoworkPageChanges` operationId).
+	TakeBackCoworkPageChangesWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeBackCoworkPageChanges Take back one person's or one bot's changes to a page since a version. Requires `iam:document.write`.
+	//
+	// Undoes that principal's changes to the body since the version and keeps everyone else's. A title, property value, sheet entry or view that principal changed last goes back to its value before their first change since the version; one someone else changed after stays, and the answer names it (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/take-back (the `TakeBackCoworkPageChanges` operationId).
+	TakeBackCoworkPageChanges(ctx context.Context, org Org, coworkPageID CoworkPageID, body TakeBackCoworkPageChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCoworkPageVersions List a page's versions. Requires `iam:document.read`.
 	//
@@ -15032,6 +15221,23 @@ func (c *Client) ListCoworkPageBacklinks(ctx context.Context, org Org, coworkPag
 	return c.Client.Do(req)
 }
 
+// ListCoworkPageBlocks List a page's blocks with their IDs. Requires `iam:document.read`.
+//
+// The body's lines in order, each with the ID an edit names it by, at the latest version (ADR-0363 decision 10).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/blocks (the `ListCoworkPageBlocks` operationId).
+func (c *Client) ListCoworkPageBlocks(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkPageBlocksRequest(c.Server, org, coworkPageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // EditCoworkPageWithBody Change a page's blocks, as a bot does. Requires `iam:document.write`.
 //
 // The blocks are changed in the page's live document, beside whatever people are writing, and each is marked as being written by the caller for three minutes. Where another bot's mark is on a block, or a block no longer holds what `was` says, nothing is changed and the answer is `retry`; otherwise it is `applied` with the version. A person is never refused, and a bot writes at most 60 times a minute in an organization (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
@@ -15220,6 +15426,44 @@ func (c *Client) RestoreCoworkPage(ctx context.Context, org Org, coworkPageID Co
 	return c.Client.Do(req)
 }
 
+// RevertCoworkPageWithBody Take a page, or a page and the pages under it, back to a version or a moment. Requires `iam:document.write` on each page it changes.
+//
+// The body, title, properties, sheet and views go back to what they were, written as a new change whose cause is the revert. With `under`, each page below goes back to the same moment, the pages made under it since go to the trash and those trashed since come back; a page moved out since stays where it is (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/revert (the `RevertCoworkPage` operationId).
+func (c *Client) RevertCoworkPageWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevertCoworkPageRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevertCoworkPage Take a page, or a page and the pages under it, back to a version or a moment. Requires `iam:document.write` on each page it changes.
+//
+// The body, title, properties, sheet and views go back to what they were, written as a new change whose cause is the revert. With `under`, each page below goes back to the same moment, the pages made under it since go to the trash and those trashed since come back; a page moved out since stays where it is (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/revert (the `RevertCoworkPage` operationId).
+func (c *Client) RevertCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, body RevertCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevertCoworkPageRequest(c.Server, org, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // StartCoworkPageMeetingWithBody Start a meeting in a chat room page. Requires `iam:document.write`.
 //
 // As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
@@ -15324,6 +15568,44 @@ func (c *Client) ChangeCoworkPageSheetWithBody(ctx context.Context, org Org, cow
 // Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/sheet (the `ChangeCoworkPageSheet` operationId).
 func (c *Client) ChangeCoworkPageSheet(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageSheetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeCoworkPageSheetRequest(c.Server, org, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeBackCoworkPageChangesWithBody Take back one person's or one bot's changes to a page since a version. Requires `iam:document.write`.
+//
+// Undoes that principal's changes to the body since the version and keeps everyone else's. A title, property value, sheet entry or view that principal changed last goes back to its value before their first change since the version; one someone else changed after stays, and the answer names it (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/take-back (the `TakeBackCoworkPageChanges` operationId).
+func (c *Client) TakeBackCoworkPageChangesWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeBackCoworkPageChangesRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeBackCoworkPageChanges Take back one person's or one bot's changes to a page since a version. Requires `iam:document.write`.
+//
+// Undoes that principal's changes to the body since the version and keeps everyone else's. A title, property value, sheet entry or view that principal changed last goes back to its value before their first change since the version; one someone else changed after stays, and the answer names it (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/take-back (the `TakeBackCoworkPageChanges` operationId).
+func (c *Client) TakeBackCoworkPageChanges(ctx context.Context, org Org, coworkPageID CoworkPageID, body TakeBackCoworkPageChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeBackCoworkPageChangesRequest(c.Server, org, coworkPageID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -26615,6 +26897,47 @@ func NewListCoworkPageBacklinksRequest(server string, org Org, coworkPageID Cowo
 	return req, nil
 }
 
+// NewListCoworkPageBlocksRequest constructs an http.Request for the ListCoworkPageBlocks method
+func NewListCoworkPageBlocksRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/blocks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewEditCoworkPageRequest calls the generic EditCoworkPage builder with application/json body
 func NewEditCoworkPageRequest(server string, org Org, coworkPageID CoworkPageID, body EditCoworkPageJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -26915,6 +27238,60 @@ func NewRestoreCoworkPageRequest(server string, org Org, coworkPageID CoworkPage
 	return req, nil
 }
 
+// NewRevertCoworkPageRequest calls the generic RevertCoworkPage builder with application/json body
+func NewRevertCoworkPageRequest(server string, org Org, coworkPageID CoworkPageID, body RevertCoworkPageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRevertCoworkPageRequestWithBody(server, org, coworkPageID, "application/json", bodyReader)
+}
+
+// NewRevertCoworkPageRequestWithBody constructs an http.Request for the RevertCoworkPage method, with any body, and a specified content type
+func NewRevertCoworkPageRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/revert"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewStartCoworkPageMeetingRequest calls the generic StartCoworkPageMeeting builder with application/json body
 func NewStartCoworkPageMeetingRequest(server string, org Org, coworkPageID CoworkPageID, body StartCoworkPageMeetingJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -27075,6 +27452,60 @@ func NewChangeCoworkPageSheetRequestWithBody(server string, org Org, coworkPageI
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTakeBackCoworkPageChangesRequest calls the generic TakeBackCoworkPageChanges builder with application/json body
+func NewTakeBackCoworkPageChangesRequest(server string, org Org, coworkPageID CoworkPageID, body TakeBackCoworkPageChangesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTakeBackCoworkPageChangesRequestWithBody(server, org, coworkPageID, "application/json", bodyReader)
+}
+
+// NewTakeBackCoworkPageChangesRequestWithBody constructs an http.Request for the TakeBackCoworkPageChanges method, with any body, and a specified content type
+func NewTakeBackCoworkPageChangesRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/take-back"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -37360,6 +37791,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/backlinks (the `ListCoworkPageBacklinks` operationId).
 	ListCoworkPageBacklinksWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkPageBacklinksResponse, error)
 
+	// ListCoworkPageBlocksWithResponse List a page's blocks with their IDs. Requires `iam:document.read`.
+	//
+	// The body's lines in order, each with the ID an edit names it by, at the latest version (ADR-0363 decision 10).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/blocks (the `ListCoworkPageBlocks` operationId).
+	ListCoworkPageBlocksWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkPageBlocksResponse, error)
+
 	// EditCoworkPageWithBodyWithResponse Change a page's blocks, as a bot does. Requires `iam:document.write`.
 	//
 	// The blocks are changed in the page's live document, beside whatever people are writing, and each is marked as being written by the caller for three minutes. Where another bot's mark is on a block, or a block no longer holds what `was` says, nothing is changed and the answer is `retry`; otherwise it is `applied` with the version. A person is never refused, and a bot writes at most 60 times a minute in an organization (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
@@ -37450,6 +37890,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/restore (the `RestoreCoworkPage` operationId).
 	RestoreCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*RestoreCoworkPageResponse, error)
 
+	// RevertCoworkPageWithBodyWithResponse Take a page, or a page and the pages under it, back to a version or a moment. Requires `iam:document.write` on each page it changes.
+	//
+	// The body, title, properties, sheet and views go back to what they were, written as a new change whose cause is the revert. With `under`, each page below goes back to the same moment, the pages made under it since go to the trash and those trashed since come back; a page moved out since stays where it is (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/revert (the `RevertCoworkPage` operationId).
+	RevertCoworkPageWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RevertCoworkPageResponse, error)
+
+	// RevertCoworkPageWithResponse Take a page, or a page and the pages under it, back to a version or a moment. Requires `iam:document.write` on each page it changes.
+	//
+	// The body, title, properties, sheet and views go back to what they were, written as a new change whose cause is the revert. With `under`, each page below goes back to the same moment, the pages made under it since go to the trash and those trashed since come back; a page moved out since stays where it is (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/revert (the `RevertCoworkPage` operationId).
+	RevertCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body RevertCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*RevertCoworkPageResponse, error)
+
 	// StartCoworkPageMeetingWithBodyWithResponse Start a meeting in a chat room page. Requires `iam:document.write`.
 	//
 	// As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
@@ -37503,6 +37961,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/sheet (the `ChangeCoworkPageSheet` operationId).
 	ChangeCoworkPageSheetWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageSheetJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkPageSheetResponse, error)
+
+	// TakeBackCoworkPageChangesWithBodyWithResponse Take back one person's or one bot's changes to a page since a version. Requires `iam:document.write`.
+	//
+	// Undoes that principal's changes to the body since the version and keeps everyone else's. A title, property value, sheet entry or view that principal changed last goes back to its value before their first change since the version; one someone else changed after stays, and the answer names it (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/take-back (the `TakeBackCoworkPageChanges` operationId).
+	TakeBackCoworkPageChangesWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TakeBackCoworkPageChangesResponse, error)
+
+	// TakeBackCoworkPageChangesWithResponse Take back one person's or one bot's changes to a page since a version. Requires `iam:document.write`.
+	//
+	// Undoes that principal's changes to the body since the version and keeps everyone else's. A title, property value, sheet entry or view that principal changed last goes back to its value before their first change since the version; one someone else changed after stays, and the answer names it (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/take-back (the `TakeBackCoworkPageChanges` operationId).
+	TakeBackCoworkPageChangesWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body TakeBackCoworkPageChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*TakeBackCoworkPageChangesResponse, error)
 
 	// ListCoworkPageVersionsWithResponse List a page's versions. Requires `iam:document.read`.
 	//
@@ -49661,6 +50137,82 @@ func (r ListCoworkPageBacklinksResponse) ContentType() string {
 	return ""
 }
 
+type ListCoworkPageBlocksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageBlocks
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkPageBlocksResponse) GetJSON200() *CoworkPageBlocks {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListCoworkPageBlocksResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListCoworkPageBlocksResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListCoworkPageBlocksResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListCoworkPageBlocksResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListCoworkPageBlocksResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkPageBlocksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkPageBlocksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkPageBlocksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkPageBlocksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type EditCoworkPageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -50159,6 +50711,89 @@ func (r RestoreCoworkPageResponse) ContentType() string {
 	return ""
 }
 
+type RevertCoworkPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageRevertAnswer
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RevertCoworkPageResponse) GetJSON200() *CoworkPageRevertAnswer {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RevertCoworkPageResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RevertCoworkPageResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RevertCoworkPageResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RevertCoworkPageResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RevertCoworkPageResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r RevertCoworkPageResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RevertCoworkPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevertCoworkPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevertCoworkPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevertCoworkPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type StartCoworkPageMeetingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -50423,6 +51058,82 @@ func (r ChangeCoworkPageSheetResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangeCoworkPageSheetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeBackCoworkPageChangesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageTakeBackAnswer
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TakeBackCoworkPageChangesResponse) GetJSON200() *CoworkPageTakeBackAnswer {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r TakeBackCoworkPageChangesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TakeBackCoworkPageChangesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TakeBackCoworkPageChangesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r TakeBackCoworkPageChangesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r TakeBackCoworkPageChangesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeBackCoworkPageChangesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeBackCoworkPageChangesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeBackCoworkPageChangesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeBackCoworkPageChangesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -65535,6 +66246,21 @@ func (c *ClientWithResponses) ListCoworkPageBacklinksWithResponse(ctx context.Co
 	return ParseListCoworkPageBacklinksResponse(rsp)
 }
 
+// ListCoworkPageBlocksWithResponse List a page's blocks with their IDs. Requires `iam:document.read`.
+//
+// The body's lines in order, each with the ID an edit names it by, at the latest version (ADR-0363 decision 10).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/blocks (the `ListCoworkPageBlocks` operationId).
+func (c *ClientWithResponses) ListCoworkPageBlocksWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkPageBlocksResponse, error) {
+	rsp, err := c.ListCoworkPageBlocks(ctx, org, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkPageBlocksResponse(rsp)
+}
+
 // EditCoworkPageWithBodyWithResponse Change a page's blocks, as a bot does. Requires `iam:document.write`.
 //
 // The blocks are changed in the page's live document, beside whatever people are writing, and each is marked as being written by the caller for three minutes. Where another bot's mark is on a block, or a block no longer holds what `was` says, nothing is changed and the answer is `retry`; otherwise it is `applied` with the version. A person is never refused, and a bot writes at most 60 times a minute in an organization (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
@@ -65685,6 +66411,36 @@ func (c *ClientWithResponses) RestoreCoworkPageWithResponse(ctx context.Context,
 	return ParseRestoreCoworkPageResponse(rsp)
 }
 
+// RevertCoworkPageWithBodyWithResponse Take a page, or a page and the pages under it, back to a version or a moment. Requires `iam:document.write` on each page it changes.
+//
+// The body, title, properties, sheet and views go back to what they were, written as a new change whose cause is the revert. With `under`, each page below goes back to the same moment, the pages made under it since go to the trash and those trashed since come back; a page moved out since stays where it is (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/revert (the `RevertCoworkPage` operationId).
+func (c *ClientWithResponses) RevertCoworkPageWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RevertCoworkPageResponse, error) {
+	rsp, err := c.RevertCoworkPageWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevertCoworkPageResponse(rsp)
+}
+
+// RevertCoworkPageWithResponse Take a page, or a page and the pages under it, back to a version or a moment. Requires `iam:document.write` on each page it changes.
+//
+// The body, title, properties, sheet and views go back to what they were, written as a new change whose cause is the revert. With `under`, each page below goes back to the same moment, the pages made under it since go to the trash and those trashed since come back; a page moved out since stays where it is (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/revert (the `RevertCoworkPage` operationId).
+func (c *ClientWithResponses) RevertCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body RevertCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*RevertCoworkPageResponse, error) {
+	rsp, err := c.RevertCoworkPage(ctx, org, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevertCoworkPageResponse(rsp)
+}
+
 // StartCoworkPageMeetingWithBodyWithResponse Start a meeting in a chat room page. Requires `iam:document.write`.
 //
 // As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
@@ -65773,6 +66529,36 @@ func (c *ClientWithResponses) ChangeCoworkPageSheetWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseChangeCoworkPageSheetResponse(rsp)
+}
+
+// TakeBackCoworkPageChangesWithBodyWithResponse Take back one person's or one bot's changes to a page since a version. Requires `iam:document.write`.
+//
+// Undoes that principal's changes to the body since the version and keeps everyone else's. A title, property value, sheet entry or view that principal changed last goes back to its value before their first change since the version; one someone else changed after stays, and the answer names it (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/take-back (the `TakeBackCoworkPageChanges` operationId).
+func (c *ClientWithResponses) TakeBackCoworkPageChangesWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TakeBackCoworkPageChangesResponse, error) {
+	rsp, err := c.TakeBackCoworkPageChangesWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeBackCoworkPageChangesResponse(rsp)
+}
+
+// TakeBackCoworkPageChangesWithResponse Take back one person's or one bot's changes to a page since a version. Requires `iam:document.write`.
+//
+// Undoes that principal's changes to the body since the version and keeps everyone else's. A title, property value, sheet entry or view that principal changed last goes back to its value before their first change since the version; one someone else changed after stays, and the answer names it (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/take-back (the `TakeBackCoworkPageChanges` operationId).
+func (c *ClientWithResponses) TakeBackCoworkPageChangesWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body TakeBackCoworkPageChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*TakeBackCoworkPageChangesResponse, error) {
+	rsp, err := c.TakeBackCoworkPageChanges(ctx, org, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeBackCoworkPageChangesResponse(rsp)
 }
 
 // ListCoworkPageVersionsWithResponse List a page's versions. Requires `iam:document.read`.
@@ -77291,6 +78077,67 @@ func ParseListCoworkPageBacklinksResponse(rsp *http.Response) (*ListCoworkPageBa
 	return response, nil
 }
 
+// ParseListCoworkPageBlocksResponse parses an HTTP response from a ListCoworkPageBlocksWithResponse call
+func ParseListCoworkPageBlocksResponse(rsp *http.Response) (*ListCoworkPageBlocksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkPageBlocksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageBlocks
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseEditCoworkPageResponse parses an HTTP response from a EditCoworkPageWithResponse call
 func ParseEditCoworkPageResponse(rsp *http.Response) (*EditCoworkPageResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -77699,6 +78546,74 @@ func ParseRestoreCoworkPageResponse(rsp *http.Response) (*RestoreCoworkPageRespo
 	return response, nil
 }
 
+// ParseRevertCoworkPageResponse parses an HTTP response from a RevertCoworkPageWithResponse call
+func ParseRevertCoworkPageResponse(rsp *http.Response) (*RevertCoworkPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevertCoworkPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageRevertAnswer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseStartCoworkPageMeetingResponse parses an HTTP response from a StartCoworkPageMeetingWithResponse call
 func ParseStartCoworkPageMeetingResponse(rsp *http.Response) (*StartCoworkPageMeetingResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -77911,6 +78826,67 @@ func ParseChangeCoworkPageSheetResponse(rsp *http.Response) (*ChangeCoworkPageSh
 			return nil, err
 		}
 		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeBackCoworkPageChangesResponse parses an HTTP response from a TakeBackCoworkPageChangesWithResponse call
+func ParseTakeBackCoworkPageChangesResponse(rsp *http.Response) (*TakeBackCoworkPageChangesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeBackCoworkPageChangesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageTakeBackAnswer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

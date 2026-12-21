@@ -3867,6 +3867,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/cowork/pages/{page}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a page's blocks with their IDs. Requires `iam:document.read`.
+         * @description The body's lines in order, each with the ID an edit names it by, at the latest version (ADR-0363 decision 10).
+         */
+        get: operations["listCoworkPageBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a page, or a page and the pages under it, back to a version or a moment. Requires `iam:document.write` on each page it changes.
+         * @description The body, title, properties, sheet and views go back to what they were, written as a new change whose cause is the revert. With `under`, each page below goes back to the same moment, the pages made under it since go to the trash and those trashed since come back; a page moved out since stays where it is (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+         */
+        post: operations["revertCoworkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back one person's or one bot's changes to a page since a version. Requires `iam:document.write`.
+         * @description Undoes that principal's changes to the body since the version and keeps everyone else's. A title, property value, sheet entry or view that principal changed last goes back to its value before their first change since the version; one someone else changed after stays, and the answer names it (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+         */
+        post: operations["takeBackCoworkPageChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/cowork/pages/{page}/versions": {
         parameters: {
             query?: never;
@@ -5443,6 +5503,7 @@ export interface components {
             /** @example grn:garam/iam/org/acme */
             grn: string;
             name: string;
+            coworkDefaultRole?: components["schemas"]["CoworkDefaultRole"];
             /** Format: date-time */
             createdAt: string;
         };
@@ -5451,7 +5512,13 @@ export interface components {
         };
         OrganizationPatch: {
             name?: string;
+            coworkDefaultRole?: components["schemas"]["CoworkDefaultRole"];
         };
+        /**
+         * @description The role every member holds on a page where no page says otherwise, `edit` where it was never set. Manage stays with the organization's owners and admins (ADR-0363 decision 9).
+         * @enum {string}
+         */
+        CoworkDefaultRole: "view" | "comment" | "edit";
         Group: {
             /** @example grn:acme/iam/group/eng */
             grn: string;
@@ -8026,21 +8093,30 @@ export interface components {
             /** @description The GRN of the person or the registered bot that made the change. */
             by: string;
             /**
-             * @description `item` for work on an item, `restore` for taking the page back.
+             * @description `item` for work on an item, `revert` for taking the page back to a version or a moment, `takeBack` for taking back one principal's changes.
              * @enum {string}
              */
-            kind: "item" | "restore";
+            kind: "item" | "revert" | "takeBack";
             /** @description The ID of the item a bot was working on; set where `kind` is `item`. */
             page?: string;
-            /** @description The version the page was taken back to; set where `kind` is `restore`. */
+            /** @description The version the page was taken back to where `kind` is `revert`, or the version since which a principal's changes were taken back where it is `takeBack`; absent for a revert to a moment. */
             version?: number;
+            /**
+             * Format: date-time
+             * @description The moment the page was taken back to; set where `kind` is `revert` and no version was named.
+             */
+            at?: string;
+            /** @description The GRN whose changes were taken back; set where `kind` is `takeBack`. */
+            principal?: string;
+            /** @description The note the writer gave, where one did. */
+            note?: string;
         };
         CoworkPageVersion: {
             version: number;
             /** @description The name a person or a bot put on it; absent where none did. */
             name?: string;
             /** @enum {string} */
-            kind: "create" | "edit" | "properties" | "sheet" | "move" | "trash" | "restore" | "file" | "run";
+            kind: "create" | "edit" | "properties" | "sheet" | "move" | "trash" | "restore" | "file" | "run" | "revert" | "takeBack";
             /** @description The ID of the page it stood under; absent at the top. */
             parent?: string;
             title: string;
@@ -8060,10 +8136,23 @@ export interface components {
             /** @description The name; empty takes the name off. */
             name: string;
         };
-        /** @description One block changed, a block being one line of the page's markdown body. With `was` and `text` the block is replaced, with `was` alone it is removed, and with `text` alone a block is put before `at`. */
+        /** @description One line of a page's markdown body. Its ID is the Yjs item ID of the line break that opens it, `first` for the first line, and holds while that line break stands (ADR-0363 decision 10). */
+        CoworkBlock: {
+            /** @example 2846113302:118 */
+            id: string;
+            text: string;
+        };
+        CoworkPageBlocks: {
+            /** @description The version the blocks were read at. */
+            version: number;
+            blocks: components["schemas"]["CoworkBlock"][];
+        };
+        /** @description One block changed. With `block`, `was` and `text` the block is replaced, and with `block` and `was` alone it is removed. With `text` alone a new block is put after `after`, or first where `after` is absent. */
         CoworkBlockEdit: {
-            /** @description The block's place in the body at the version the edit was read at, counted from 0. */
-            at: number;
+            /** @description The ID of the block changed or removed, as `listCoworkPageBlocks` gave it. */
+            block?: string;
+            /** @description The ID of the block a new one follows; absent puts it first. */
+            after?: string;
             /** @description The block's text as it was read. */
             was?: string;
             /** @description Its new text, one line. */
@@ -8075,6 +8164,8 @@ export interface components {
             blocks: components["schemas"]["CoworkBlockEdit"][];
             /** @description The ID of the item the edit is work on, recorded as the change's cause. */
             cause?: string;
+            /** @description Why the edit was made, recorded with the change. */
+            note?: string;
         };
         CoworkPageEditAnswer: {
             /** @enum {string} */
@@ -8091,8 +8182,46 @@ export interface components {
              * @description When the other bot's mark ends; set where `reason` is `writing`.
              */
             retryAt?: string;
-            /** @description The places, as the edit named them, of the blocks that made it retry. */
-            blocks?: number[];
+            /** @description The IDs of the blocks that made it retry. */
+            blocks?: string[];
+        };
+        /** @description Where to take the page back to: `version`, a version of this page, or `at`, a moment; exactly one is set. Under the page, a version names the moment it closed. */
+        CoworkPageRevert: {
+            version?: number;
+            /** Format: date-time */
+            at?: string;
+            /** @description Whether the pages under it go back too; absent takes this page alone. */
+            under?: boolean;
+            /** @description Why, recorded with the change. */
+            note?: string;
+        };
+        CoworkPageRevertAnswer: {
+            /** @description Each page the revert changed, this page first. */
+            pages: components["schemas"]["CoworkPageReverted"][];
+        };
+        CoworkPageReverted: {
+            page: string;
+            /**
+             * @description `changed` where its content went back, `trashed` where it was made since, `restored` where it was trashed since.
+             * @enum {string}
+             */
+            outcome: "changed" | "trashed" | "restored";
+            /** @description The version the revert made on it; set where `outcome` is `changed`. */
+            version?: number;
+        };
+        CoworkPageTakeBack: {
+            /** @description The GRN of the person or the bot whose changes are taken back. */
+            principal: string;
+            /** @description The version after which that principal's changes are taken back. */
+            since: number;
+            /** @description Why, recorded with the change. */
+            note?: string;
+        };
+        CoworkPageTakeBackAnswer: {
+            /** @description The version it made; absent where the principal made no change since `since`. */
+            version?: number;
+            /** @description The fields it left standing because someone else changed them after: `title`, `property:<id>`, `sheet:<id>` or `view:<id>`. */
+            kept: string[];
         };
         CoworkPageVersionList: {
             versions: components["schemas"]["CoworkPageVersion"][];
@@ -16158,6 +16287,105 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkPageBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The blocks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageBlocks"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    revertCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageRevert"];
+            };
+        };
+        responses: {
+            /** @description The pages it changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageRevertAnswer"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    takeBackCoworkPageChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageTakeBack"];
+            };
+        };
+        responses: {
+            /** @description The version it made, and what it kept. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageTakeBackAnswer"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

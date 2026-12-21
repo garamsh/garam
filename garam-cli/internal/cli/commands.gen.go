@@ -86,7 +86,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"grn", "name", "createdAt"},
+		Columns: []string{"grn", "name", "coworkDefaultRole", "createdAt"},
 		Rows:    "organizations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListOrgsRequest(server, nil)
@@ -100,7 +100,7 @@ var apiOperations = []apiOperation{
 			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "createdAt"},
+		Columns:  []string{"grn", "name", "coworkDefaultRole", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateOrgRequestWithBody(server, contentType, body)
 		},
@@ -109,7 +109,7 @@ var apiOperations = []apiOperation{
 		ID: "getOrg", Method: "GET", Path: "/v1/orgs/{org}",
 		Words: []string{"orgs"}, Verb: "get", Short: "Get an organization. Requires the `member` role.",
 		Args: []string{"org"}, FromOrg: false,
-		Columns: []string{"grn", "name", "createdAt"},
+		Columns: []string{"grn", "name", "coworkDefaultRole", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetOrgRequest(server, path[0])
 		},
@@ -120,9 +120,10 @@ var apiOperations = []apiOperation{
 		Args: []string{"org"}, FromOrg: false,
 		Fields: []apiField{
 			{Name: "name", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "coworkDefaultRole", In: "body", Kind: "string", Required: false, Help: "The role every member holds on a page where no page says otherwise, `edit` where it was never set."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "createdAt"},
+		Columns:  []string{"grn", "name", "coworkDefaultRole", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUpdateOrgRequestWithBody(server, path[0], contentType, body)
 		},
@@ -2478,11 +2479,54 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version the blocks were read at."},
 			{Name: "blocks", In: "body", Kind: "json", Required: true, Help: ""},
 			{Name: "cause", In: "body", Kind: "string", Required: false, Help: "The ID of the item the edit is work on, recorded as the change's cause."},
+			{Name: "note", In: "body", Kind: "string", Required: false, Help: "Why the edit was made, recorded with the change."},
 		},
 		BodyType: "application/json",
 		Columns:  []string{"outcome", "version", "reason", "retryAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewEditCoworkPageRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "listCoworkPageBlocks", Method: "GET", Path: "/v1/orgs/{org}/cowork/pages/{page}/blocks",
+		Words: []string{"cowork", "pages", "blocks"}, Verb: "list", Short: "List a page's blocks with their IDs. Requires `iam:document.read`.",
+		Args: []string{"page"}, FromOrg: true,
+		Columns: []string{"id", "text"},
+		Rows:    "blocks",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkPageBlocksRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "revertCoworkPage", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages/{page}/revert",
+		Words: []string{"cowork", "pages"}, Verb: "revert", Short: "Take a page, or a page and the pages under it, back to a version or a moment. Requires `iam:document.write` on each page it changes.",
+		Args: []string{"page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: false, Help: ""},
+			{Name: "at", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "under", In: "body", Kind: "boolean", Required: false, Help: "Whether the pages under it go back too; absent takes this page alone."},
+			{Name: "note", In: "body", Kind: "string", Required: false, Help: "Why, recorded with the change."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"page", "outcome", "version"},
+		Rows:     "pages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRevertCoworkPageRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "takeBackCoworkPageChanges", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages/{page}/take-back",
+		Words: []string{"cowork", "pages", "take-back"}, Verb: "take", Short: "Take back one person's or one bot's changes to a page since a version. Requires `iam:document.write`.",
+		Args: []string{"page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "principal", In: "body", Kind: "string", Required: true, Help: "The GRN of the person or the bot whose changes are taken back."},
+			{Name: "since", In: "body", Kind: "integer", Required: true, Help: "The version after which that principal's changes are taken back."},
+			{Name: "note", In: "body", Kind: "string", Required: false, Help: "Why, recorded with the change."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"version"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewTakeBackCoworkPageChangesRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{

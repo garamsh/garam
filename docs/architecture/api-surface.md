@@ -507,6 +507,28 @@ and not in the same place on every surface.
   on the same `iam:group.read` on the organization. The filter names the
   caller and nobody else, because who else belongs to a group is
   `listGroupMembers`', which is decided per group.
+- **A team is given a role on its own page, and a member's roles say
+  where they come from.** `putGroupGrant` gives a team `admin` or
+  `member` on its organization or one of its projects, one role per
+  resource, and `deleteGroupGrant` takes it back; both are authorized
+  on `iam:policy.attach` on the organization, as writing a role link
+  was, and answer once the grant is delivered to the policy service,
+  so the next request is decided by it; at the bound the answer is 503
+  `change_not_applied` with the grant stored, and repeating the call is
+  safe. A team of another organization is 404. `owner` is a person's
+  alone and is refused. A `Group` carries its `grants`. Who is in the
+  team is still changed on the team, and a member added holds its
+  grants, so `addGroupMember` on a team that holds a grant also
+  requires `iam:policy.attach`, for the caller adding themself too.
+  `getMemberAccess` answers each role a person or a bot holds in the
+  organization with its source (the membership, a team, a project)
+  and a standing: `held`, or not held because a registered bot's owner
+  is not in that team (`ownerNotInTeam`) or project
+  (`ownerNotInProject`), or because the member or the bot's owner is
+  suspended (`suspended`). It is authorized on the action
+  `iam:org.member-list`, and leaves out the teams and projects the
+  caller may not read, as the lists do (garam-server ADR-0363 and its
+  `authz.md`).
 - **A name search answers each kind as its list would.** `searchOrg`
   takes `q`, 1 to 100 characters once trimmed, and finds the
   organization's people, bots, teams, policies and projects whose

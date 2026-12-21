@@ -26,7 +26,12 @@
 // socket. Every other destination is held to the rules above. Such a workspace has its proxy whatever
 // else it reaches, and its tools trust the host's roots and the CA the gateway makes for its Bot,
 // which the desktop writes beside the Bot's sockets: SSL_CERT_FILE and the like name a file of both in
-// the proxy's folder, written again when the CA changes.
+// the proxy's folder, written again when the CA changes. The proxy on the host names the Bot's sockets
+// by their paths at each connection, so it reaches the gateway's new ones once the gateway starts
+// again with new keys. No sandbox binds the gateway's folder, so a workspace connects by path to no
+// Bot's proxy or LLM socket, its own included, nor to the gateway's control socket or the desktop's
+// token broker beside them: the provider refuses a gateway folder in a folder every workspace sees,
+// and a read-only path or socket directory that holds it or lies in it.
 //
 // A workspace runs its engine on the person's own login for it (bot ADR 0099): the engine's login
 // folder, as its Profile names it, is bound read-write at the same path below the workspace's HOME,

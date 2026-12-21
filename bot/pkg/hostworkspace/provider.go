@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -122,6 +123,9 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.ClaudeAccounts != "" && (!filepath.IsAbs(cfg.ClaudeAccounts) || filepath.Clean(cfg.ClaudeAccounts) != cfg.ClaudeAccounts || cfg.ClaudeAccounts == "/" || cfg.LoginDir != "" && (cfg.ClaudeAccounts == cfg.LoginDir || strings.HasPrefix(cfg.ClaudeAccounts, cfg.LoginDir+"/"))) {
 		return nil, fmt.Errorf("hostworkspace: the Claude accounts folder %q is not a clean absolute path outside the login folder", cfg.ClaudeAccounts)
 	}
+	if err := cfg.checkEgressGateway(); err != nil {
+		return nil, err
+	}
 	for harness, e := range cfg.Engines {
 		if harness == ClaudeHarness || len(e.Entrypoint) == 0 {
 			return nil, fmt.Errorf("hostworkspace: engine %q is claude-code's or has no entrypoint", harness)
@@ -195,12 +199,14 @@ func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) 
 
 // otherPrincipalsPath answers the folder of the host that holds what belongs to more than one bot, or
 // to a bot other than the one that asks: the state folder with every workspace's data, the runtime
-// folder with their sockets and the Claude accounts' folder. It answers it where path is that folder,
-// holds it or lies in it, since a bind of such a path shows a workspace what another bot keeps. Both
-// are compared as written and as the host resolves them, since a bind follows a link at its source.
+// folder with their sockets, the Claude accounts' folder and the egress gateway's folder with every
+// Bot's proxy and LLM sockets, its control socket and the desktop's token broker. It answers it
+// where path is that folder, holds it or lies in it, since a bind of such a path shows a workspace
+// what another bot keeps. Both are compared as written and as the host resolves them, since a bind
+// follows a link at its source.
 func (c Config) otherPrincipalsPath(path string) (string, bool) {
 	paths := []string{path, resolve(path)}
-	for _, dir := range []string{c.StateDir, c.RuntimeDir, c.ClaudeAccounts} {
+	for _, dir := range []string{c.StateDir, c.RuntimeDir, c.ClaudeAccounts, c.EgressGateway} {
 		if dir == "" {
 			continue
 		}
@@ -214,6 +220,45 @@ func (c Config) otherPrincipalsPath(path string) (string, bool) {
 	}
 
 	return "", false
+}
+
+// checkEgressGateway refuses an egress gateway's folder that is not a clean absolute path below the
+// root, or that a workspace would see through a folder every sandbox binds: a system path, the login
+// folder, an engine's login folder or the Claude accounts' folder. Seen there, a workspace would
+// connect to every Bot's proxy and LLM sockets by their paths, the gateway's control socket and the
+// desktop's token broker among them, where it is to reach its own Bot's alone and through its proxy
+// (bot ADR 0096 decision 5, garam ADR-0346 decision 1). Developer mode binds the host's files whole
+// and is refused nothing here: it isolates no Bot from another (ADR 0220).
+func (c Config) checkEgressGateway() error {
+	gateway := c.EgressGateway
+	if gateway == "" {
+		return nil
+	}
+	if !filepath.IsAbs(gateway) || filepath.Clean(gateway) != gateway || gateway == "/" {
+		return fmt.Errorf("hostworkspace: the egress gateway's folder %q is not a clean absolute path below the root", gateway)
+	}
+	if c.Unsandboxed {
+		return nil
+	}
+	bound := slices.Clone(systemPaths)
+	bound = append(bound, c.LoginDir, c.ClaudeAccounts)
+	for _, e := range c.Engines {
+		bound = append(bound, e.LoginDir)
+	}
+	for _, dir := range bound {
+		if dir == "" {
+			continue
+		}
+		for _, d := range []string{dir, resolve(dir)} {
+			for _, g := range []string{gateway, resolve(gateway)} {
+				if within(g, d) {
+					return fmt.Errorf("hostworkspace: the egress gateway's folder %q lies in %q, which every workspace sees, and no workspace reaches another Bot's sockets by path", gateway, dir)
+				}
+			}
+		}
+	}
+
+	return nil
 }
 
 // resolve is path with every link of it that exists followed: its deepest existing folder is resolved

@@ -59,28 +59,38 @@ body {
   letter-spacing: 0;
 }
 
-/* Ctrl+K: the field is the head of the window, not a box inside it. A
-   line under it separates it from the list; the focus shows as the
-   line turning to the ring's colour. A shortcut or a page's place sits
-   at the right edge with no spacing between its letters. */
-[data-slot="command-input-wrapper"] {
-  padding: 0;
-}
-[data-slot="command-input-wrapper"] [data-slot="input-group"] {
-  height: 2.75rem !important;
-  border-width: 0 0 1px 0;
-  border-radius: 0 !important;
-  background: transparent;
-  box-shadow: none !important;
-}
-[data-slot="command-input-wrapper"]
-  [data-slot="input-group"]:has(:focus-visible) {
-  border-color: var(--color-ring);
-}
-[data-slot="command-input-wrapper"] [data-slot="command-input"] {
-  height: 100%;
-  min-height: 2.75rem;
-  align-self: stretch;
+/* Ctrl+K: the field is the head of the window, not a box inside it: one
+   line under it, no ring of its own (the window holds the focus). It is
+   32px high, 44px with a finger. The design library sets the group's
+   height with an important utility, which only an important rule in an
+   earlier layer than utilities outranks, so these are in components. */
+@layer components {
+  [data-slot="command-input-wrapper"] {
+    padding: 0;
+  }
+  [data-slot="command-input-wrapper"] [data-slot="input-group"] {
+    height: 2rem !important;
+    border-width: 0 0 1px 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+  [data-slot="command-input-wrapper"] [data-slot="command-input"] {
+    height: 100%;
+    min-height: 0;
+    align-self: stretch;
+    outline: none;
+    box-shadow: none;
+  }
+  @media (pointer: coarse) {
+    [data-slot="command-input-wrapper"] [data-slot="input-group"] {
+      height: 2.75rem !important;
+    }
+  }
+  [data-touch] [data-slot="command-input-wrapper"] [data-slot="input-group"] {
+    height: 2.75rem !important;
+  }
 }
 [data-slot="command-input-wrapper"] svg {
   opacity: 1;
@@ -112,19 +122,13 @@ body {
   min-height: 2.75rem;
 }
 
-/* A bot's line arriving: the words rise in over 150ms and fill in from the
-   left over 240ms. The bot's cursor (a 3px line and a name tag) stays
-   while it writes, the tag sliding in over 150ms. All of it is still
-   under reduced motion, where only the arrival's motion is dropped. */
+/* A bot's line arriving rises over 150ms; its words come character by
+   character (typing.ts). The bot's one name tag slides in over 150ms and
+   out over 150ms. Reduced motion drops all of it: lines arrive whole. */
 @keyframes bot-line-in {
   from {
     opacity: 0;
     transform: translateY(4px);
-  }
-}
-@keyframes bot-fill {
-  from {
-    clip-path: inset(0 100% 0 0);
   }
 }
 @keyframes bot-tag-in {
@@ -133,17 +137,25 @@ body {
     transform: translateX(-6px);
   }
 }
+@keyframes bot-tag-out {
+  to {
+    opacity: 0;
+  }
+}
 .bot-line-in {
-  animation:
-    bot-line-in 150ms ease-out,
-    bot-fill 240ms ease-out;
+  animation: bot-line-in 150ms ease-out;
 }
 .bot-tag {
   animation: bot-tag-in 150ms ease-out;
 }
+.bot-tag-out {
+  animation: bot-tag-out 150ms ease-out forwards;
+}
 @media (prefers-reduced-motion: reduce) {
   .bot-line-in,
-  .bot-tag {
+  .bot-tag,
+  .bot-tag-out {
     animation: none;
+    transition: none;
   }
 }

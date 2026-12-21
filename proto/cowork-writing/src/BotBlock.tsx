@@ -2,6 +2,7 @@ import { cn } from "@garam/design/lib/utils";
 import { useEffect, useState } from "react";
 
 import { escapeHtml, placeCaret } from "./caret";
+import { typing, useTyping } from "./typing";
 import { type Lang, useT } from "./i18n";
 import {
   type Block,
@@ -154,25 +155,42 @@ export async function runBot(
   if (status) act.setValue(pageId, status.id, "doing", who);
   if (assignee && !page.values[assignee.id])
     act.setValue(pageId, assignee.id, who, who);
-  // The lines arrive one at a time, 180ms apart, each with the bot's
-  // colour at its edge for a moment (WritingMark). Where the person
-  // asks for less motion they arrive together.
+  // One cursor goes down the page: each line is written character by
+  // character, 30ms a character and 900ms at most for a line, then 180ms
+  // to the next. Where the person asks for less motion the lines arrive
+  // whole and the cursor stands on the last one.
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let after = blockId;
   const lines = draft(ask, page, lang);
   const made: string[] = [];
-  for (const line of lines) {
+  typing.progress(blockId, 0, lines.length);
+  for (const [i, line] of lines.entries()) {
     const one = {
       ...block(line.type, escapeHtml(line.text), who),
       ...(line.rows ? { rows: line.rows } : {}),
       writing: who,
     };
+    const typed = !still && !line.rows;
+    if (typed) typing.show(one.id, 0);
     act.insertBlock(pageId, after, one, false);
+    typing.moveCursor(one.id);
+    typing.progress(blockId, i + 1, lines.length);
     after = one.id;
     made.push(one.id);
+    if (typed) {
+      const per = Math.max(1, Math.ceil(line.text.length / 30));
+      for (let at = per; at < line.text.length; at += per) {
+        await sleep(30);
+        typing.show(one.id, at);
+      }
+      typing.show(one.id, null);
+    }
     if (!still) await sleep(180);
   }
-  await sleep(still ? 1200 : 2400);
+  await sleep(still ? 1200 : 400);
+  typing.leave();
+  typing.endProgress(blockId);
+  typing.trail(made);
   for (const id of made)
     act.patchBlock(pageId, id, { writing: undefined }, who);
   // A bot's item ends waiting on a person, who hears of it once in
@@ -286,6 +304,7 @@ export function BotBlock({ b }: { b: Block }) {
   const name = useName();
   const [ask, setAsk] = useState("");
   const bot = b.bot!;
+  const progress = useTyping().progress[b.id];
   // For six seconds after a bot's task ends its line offers to take
   // the task back.
   const [now, setNow] = useState(Date.now);
@@ -364,7 +383,9 @@ export function BotBlock({ b }: { b: Block }) {
     >
       <Face id={bot.who} size={16} />
       {bot.state === "working"
-        ? t("botWorking", { bot: name(bot.who) })
+        ? progress && progress.at > 0
+          ? `${t("botWorking", { bot: name(bot.who) })} · ${progress.at}/${progress.of}${t("lineUnit")}`
+          : t("botWorking", { bot: name(bot.who) })
         : `${t("botDone", { bot: name(bot.who) })} · ${t("botLines", { n: bot.lines ?? 0 })} · “${bot.ask}”`}
       {recent && since && (
         <button

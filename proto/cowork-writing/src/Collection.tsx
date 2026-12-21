@@ -11,7 +11,7 @@ import { type DragEvent, useEffect, useMemo, useState } from "react";
 import { useApp } from "./app-context";
 import { reveal } from "./design";
 import { Editable } from "./Editable";
-import { useT } from "./i18n";
+import { ago, useT } from "./i18n";
 import { VIEW_KEYS, VIEWS } from "./keys";
 import {
   childrenOf,
@@ -345,7 +345,7 @@ function TableView({
       <table className="w-full min-w-max border-collapse text-sm">
         <thead>
           <tr className="group/item border-b border-border/70 text-left">
-            <th className="w-[34%] min-w-52 py-1 pr-2 font-normal text-muted-foreground">
+            <th className="w-[30%] min-w-40 py-1 pr-2 font-normal text-muted-foreground">
               <span className="px-1.5">{t("title")}</span>
             </th>
             {page.sheet.map((d) => (
@@ -374,7 +374,7 @@ function TableView({
               </th>
             ))}
             {!readOnly && (
-              <th className="w-32 py-1 font-normal">
+              <th className="w-24 py-1 font-normal">
                 <AddProp owner={page.id} />
               </th>
             )}
@@ -445,7 +445,10 @@ function TableView({
                 <td className="py-0.5">
                   {botOf(page, c) && (
                     <span
-                      title={name(botOf(page, c)!)}
+                      title={t("botEdited", {
+                        bot: name(botOf(page, c)!),
+                        when: ago(t, c.at),
+                      })}
                       className="flex pl-1.5 opacity-60"
                     >
                       <Face id={botOf(page, c)!} size={14} />
@@ -590,7 +593,7 @@ function BoardView({
             }}
             onDrop={dropCard}
             className={cn(
-              "group/item flex min-w-[11.875rem] flex-1 basis-0 flex-col gap-1.5 rounded-lg p-1.5 transition-colors",
+              "group/item flex min-w-[10.5rem] flex-1 basis-0 flex-col gap-1.5 rounded-lg p-1.5 transition-colors",
               over?.column === key && drag?.kind === "card" && "bg-muted/50",
               colOver === key && "shadow-[-2px_0_0_0_var(--color-primary)]",
               drag?.id === key && "opacity-40",

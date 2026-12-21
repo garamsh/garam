@@ -26,6 +26,7 @@ import {
   caretOffset,
   caretRect,
   collapsed,
+  escapeHtml,
   placeCaret,
   rangeOf,
   safeHref,
@@ -33,6 +34,7 @@ import {
   textLength,
 } from "./caret";
 import { reveal } from "./design";
+import { typing, useTyping } from "./typing";
 import { Editable } from "./Editable";
 import { Canvas, FileLine, fileBlock } from "./Media";
 import { useT } from "./i18n";
@@ -100,6 +102,7 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
   const { t } = useT();
   const { act } = useStore();
   const app = useApp();
+  const ty = useTyping();
   const refs = useRef(new Map<string, HTMLDivElement | null>());
   const focusNext = useRef<{ id: string; at: number | "start" | "end" } | null>(
     null,
@@ -469,11 +472,21 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
         number = b.type === "number" ? number + 1 : 0;
         const line = (
           <BlockLine
-            b={b}
+            b={
+              ty.shown[b.id] === undefined
+                ? b
+                : {
+                    ...b,
+                    text: escapeHtml(plain(b.text).slice(0, ty.shown[b.id])),
+                  }
+            }
             number={number}
-            readOnly={readOnly}
+            readOnly={readOnly || ty.shown[b.id] !== undefined}
             setRef={(el) => refs.current.set(b.id, el)}
-            onInput={(html) => onInput(b, html)}
+            onInput={(html) => {
+              typing.release(b.id);
+              onInput(b, html);
+            }}
             onKey={(e) => onKey(b, index, e)}
             onPasteLines={(lines) => pasteLines(index, lines)}
             onPasteFiles={(files) => void addFiles(files, b.id)}
@@ -550,14 +563,24 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
             )}
             {line}
             <AuthorMark by={b.by} />
-            {b.writing && (
-              <WritingMark
-                who={b.writing}
-                n={
-                  blocks
-                    .slice(0, index + 1)
-                    .filter((x) => x.writing === b.writing).length
-                }
+            {(b.writing || ty.trail[b.id]) && (
+              <span
+                aria-hidden
+                className={cn(
+                  "pointer-events-none absolute inset-y-0.5 -left-2 w-[3px] rounded bg-violet-500 transition-opacity duration-[600ms]",
+                  !b.writing && "opacity-40",
+                  ty.trail[b.id] === "fade" && "opacity-0",
+                )}
+              />
+            )}
+            {(ty.cursor === b.id || ty.leaving === b.id) && (
+              <CursorTag
+                who={b.writing ?? b.by}
+                n={index + 1}
+                at={refs.current.get(b.id) ?? null}
+                typed={ty.shown[b.id]}
+                leaving={ty.leaving === b.id}
+                block={b.type === "table"}
               />
             )}
           </div>
@@ -707,26 +730,81 @@ function AuthorMark({ by }: { by: string }) {
   );
 }
 
-// A line a bot is writing carries the bot's cursor, as a person's would:
-// a 3px line at the line's edge and the bot's name at its end, which stay
-// until the bot has finished the task. The cursor is the same on a
-// narrow screen, where the name is the only thing at the line's end.
-function WritingMark({ who, n }: { who: string; n: number }) {
+// The bot's cursor: one name tag, on the line it is writing, at the end
+// of the text written so far and moving with it, as another person's
+// cursor would. Where the line has no text to follow (a table) it stands
+// outside the line's top left. It never covers the handle a touch screen
+// shows at the line's right: a tag that would reach it goes above the
+// line instead.
+function CursorTag({
+  who,
+  n,
+  at,
+  typed,
+  leaving,
+  block,
+}: {
+  who: string;
+  n: number;
+  at: HTMLDivElement | null;
+  typed: number | undefined;
+  leaving: boolean;
+  block: boolean;
+}) {
   const name = useName();
   const { t } = useT();
+  const tag = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const row = tag.current?.parentElement;
+    if (!row || !at || block) return setPos(null);
+    // The end of the text: after its last character.
+    const walk = document.createTreeWalker(at, NodeFilter.SHOW_TEXT);
+    let last: Node | null = null;
+    while (walk.nextNode()) last = walk.currentNode;
+    const range = document.createRange();
+    if (last) range.setStart(last, last.textContent?.length ?? 0);
+    else range.setStart(at, 0);
+    range.collapse(true);
+    const rects = range.getClientRects();
+    const start = at.getBoundingClientRect();
+    const end =
+      rects[rects.length - 1] ??
+      (last ? range.getBoundingClientRect() : undefined) ??
+      start;
+    if (!end.height) {
+      setPos({
+        left: start.left - row.getBoundingClientRect().left + 8,
+        top: start.top - row.getBoundingClientRect().top,
+      });
+      return;
+    }
+    const box = row.getBoundingClientRect();
+    const width = tag.current?.offsetWidth ?? 100;
+    const room = box.width - (matchMedia("(pointer: coarse)").matches ? 52 : 0);
+    const left = end.right - box.left + 8;
+    setPos(
+      left + width <= room
+        ? { left, top: end.top - box.top - 1 }
+        : {
+            left: Math.max(0, room - width),
+            top: end.top - box.top + end.height + 2,
+          },
+    );
+  }, [at, typed, block, leaving]);
   return (
-    <>
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-y-0.5 -left-2 w-[3px] rounded bg-violet-500"
-      />
-      <span
-        aria-hidden
-        className="bot-tag pointer-events-none absolute -top-5 right-0 z-10 max-w-[60%] truncate rounded-[10px_4px_10px_10px] bg-violet-500 px-2 text-xs leading-5 whitespace-nowrap text-white"
-      >
-        {t("botCursor", { bot: name(who), n })}
-      </span>
-    </>
+    <span
+      ref={tag}
+      aria-hidden
+      style={pos ? { left: pos.left, top: pos.top } : undefined}
+      className={cn(
+        "bot-tag pointer-events-none absolute z-10 max-w-[70%] truncate rounded-[10px_4px_10px_10px] bg-violet-500 px-2 text-xs leading-5 whitespace-nowrap text-white",
+        !pos && "-top-5 -left-2",
+        leaving && "bot-tag-out",
+      )}
+    >
+      {t("botCursor", { bot: name(who), n })}
+    </span>
   );
 }
 

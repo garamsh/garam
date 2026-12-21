@@ -195,7 +195,12 @@ PM's reservation.
      New page, Share, a page's conversation, adding a property, the
      view switch, the save state and the read-only label are always
      visible. A page keeps every other action in one `⋯` of at most
-     seven entries, Move to trash last and apart.
+     seven entries, Move to trash last and apart. A bot writing on a
+     page has one cursor: a name tag at the end of the text it has
+     written, moving with it, and a faint edge on the lines it wrote
+     that a person's edit or six seconds clear. The conversation
+     screen holds a list and a thread side by side, so its title sits
+     at the thread's left edge, not on the page's axis.
    - **Moving.** Lines, blocks, cards, board columns and tree rows
      are dragged; Alt+Up and Alt+Down, and a line's menu, move a line
      without a pointer. Removing a property says "Remove property",

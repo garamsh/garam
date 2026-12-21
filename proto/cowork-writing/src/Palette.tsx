@@ -9,7 +9,7 @@ import {
   CommandShortcut,
 } from "@garam/design/ui/command";
 import { FileTextIcon, PlusIcon, RotateCcwIcon, ZapIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useT } from "./i18n";
 import { type Page, plain } from "./model";
@@ -94,6 +94,25 @@ export function Palette({
     }
     return names.join(" / ");
   };
+
+  // Where the focus was before the window opened. Closing it without
+  // going anywhere gives the focus back there; going to a page puts it
+  // in that page's title (App's `go` here).
+  const before = useRef<Element | null>(null);
+  if (before.current === null) before.current = document.activeElement;
+  useEffect(() => {
+    const from = before.current;
+    return () => {
+      requestAnimationFrame(() => {
+        if (
+          from instanceof HTMLElement &&
+          document.contains(from) &&
+          (!document.activeElement || document.activeElement === document.body)
+        )
+          from.focus();
+      });
+    };
+  }, []);
 
   const done = (fn: () => void) => {
     setQuery("");

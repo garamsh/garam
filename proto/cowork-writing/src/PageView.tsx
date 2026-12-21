@@ -193,12 +193,17 @@ export function PageView({
       },
     );
     const row = afterTrash.current;
-    if (row)
-      requestAnimationFrame(() =>
-        document
-          .querySelector<HTMLElement>(`[data-tree-row="${row}"]`)
-          ?.focus(),
-      );
+    // The menu that held the command gives its focus back after the
+    // page has gone, so the row is claimed again until the focus stays.
+    const claim = () => {
+      const el =
+        document.querySelector<HTMLElement>(`[data-tree-row="${row}"]`) ??
+        document.querySelector<HTMLElement>("[data-tree-row]");
+      const now = document.activeElement;
+      if (el && (!now || now === document.body || !el.contains(now)))
+        if (!now?.closest?.("[data-tree-row]")) el.focus();
+    };
+    for (const ms of [0, 60, 200, 450]) setTimeout(claim, ms);
   };
 
   return (
@@ -363,6 +368,23 @@ export function PageView({
           gathers ? "mx-0 pb-0" : "mx-auto pb-40",
         )}
       >
+        {preview && (
+          <p
+            role="status"
+            className="-mt-6 mb-4 flex min-h-8 items-center gap-2 rounded bg-muted px-3 text-sm touch:min-h-11"
+          >
+            <span className="min-w-0 flex-1 truncate">
+              {t("viewing", { when: ago(t, preview.at) })}
+            </span>
+            <button
+              type="button"
+              onClick={() => setHistory(false)}
+              className="inline-flex min-h-7 items-center rounded px-2 font-medium underline underline-offset-2 hover:bg-background touch:min-h-11"
+            >
+              {t("backToNow")}
+            </button>
+          </p>
+        )}
         <Editable
           plain
           ref={titleRef}

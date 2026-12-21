@@ -534,7 +534,12 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
           picking={!!palette.picking}
           start={palette.start}
           close={() => setPalette(null)}
-          go={go}
+          go={(id) => {
+            go(id);
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => titleRef.current?.focus()),
+            );
+          }}
           pick={(p) => palette.picking?.(p)}
           make={(title) => newPage(page?.parent ?? null, title)}
           commands={commands}

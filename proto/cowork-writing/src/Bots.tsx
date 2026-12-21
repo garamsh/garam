@@ -49,7 +49,7 @@ export function BotsScreen() {
       <button
         type="button"
         onClick={() => app.go(p.id)}
-        className="flex min-h-8 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted touch:min-h-11"
+        className="flex h-8 w-full items-center gap-2 rounded-md px-1.5 text-left text-sm hover:bg-muted touch:h-11"
       >
         <span className="min-w-0 flex-1 truncate">
           {p.title || t("untitled")}
@@ -106,7 +106,7 @@ export function BotsScreen() {
             const v = d && p.values[d.id];
             return typeof v === "string"
               ? t(`status.${v}` as "status.done")
-              : "";
+              : t("noStatus");
           };
           // What the bot is doing, read from the work handed to it, so
           // the line and the list under it never disagree: writing

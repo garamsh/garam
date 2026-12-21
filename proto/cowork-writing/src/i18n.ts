@@ -103,6 +103,7 @@ const en = {
   botWorking: "{bot} is writing…",
   botDone: "{bot} wrote this",
   botLines: "{n} lines",
+  lineUnit: " lines",
   botCursor: "{bot} · line {n}",
   botChanged: "{bot} changed {prop}",
   editedBy: "{who} · {when}",
@@ -130,6 +131,10 @@ const en = {
   historyAbout:
     "A version every five minutes of changes or 50 changed lines, and whenever someone names one. Bringing one back is a change too.",
   historyNone: "No earlier versions yet.",
+  viewing: "Viewing the version from {when}",
+  backToNow: "Back to now",
+  noStatus: "No status",
+  botEdited: "{bot} edited · {when}",
   restoreVersion: "Bring this version back",
   asMarkdown: "Markdown",
   asMarkdownAbout:
@@ -350,6 +355,7 @@ const ko: Record<Word, string> = {
   botWorking: "{bot}가 쓰는 중…",
   botDone: "{bot}가 썼습니다",
   botLines: "{n}줄",
+  lineUnit: "줄",
   botCursor: "{bot} · {n}번째 줄",
   botChanged: "{bot}가 {prop} 값을 바꿨습니다",
   editedBy: "{who} · {when}",
@@ -376,6 +382,10 @@ const ko: Record<Word, string> = {
   history: "판 기록",
   historyAbout:
     "바뀐 지 5분이 지나거나 50줄이 바뀌면 한 판이 남고, 누가 이름을 붙여도 남습니다. 되돌리기도 새 변경으로 남습니다.",
+  viewing: "{when} 판을 보는 중",
+  backToNow: "돌아가기",
+  noStatus: "상태 없음",
+  botEdited: "{bot}가 고침 · {when}",
   historyNone: "아직 이전 판이 없습니다.",
   restoreVersion: "이 판으로 되돌리기",
   asMarkdown: "마크다운",

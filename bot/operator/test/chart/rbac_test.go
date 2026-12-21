@@ -72,7 +72,7 @@ func configRights(t *testing.T, file string) map[right]bool {
 }
 
 // secretGet is a read of a Secret, which config/ grants the manager only for the tool copy.
-var secretGet = right{"", "secrets", verbGet}
+var secretGet = right{"", resourceSecrets, verbGet}
 
 // TestConfig_BindsTheManagerNoSecretRight checks that config/, which binds the generated ClusterRole
 // cluster-wide and runs the manager with the tool proxy off, grants it no right on Secrets (ADR 0101
@@ -197,7 +197,7 @@ func checkRule(t *testing.T, key string, watchedNamespace bool, rule rbacv1.Poli
 	namespace, _, _ := strings.Cut(key, "/")
 	for _, resource := range rule.Resources {
 		switch resource {
-		case "secrets":
+		case resourceSecrets:
 			switch {
 			case key == credentialsNamespace+"/"+proxyName+"-credentials" && fmt.Sprint(rule.Verbs) == "[get]" &&
 				len(rule.ResourceNames) == 0:

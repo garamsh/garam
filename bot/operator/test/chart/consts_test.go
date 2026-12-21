@@ -12,6 +12,8 @@ const (
 
 	kindRole = "Role"
 
+	resourceSecrets = "secrets"
+
 	podSecurityRestricted = "restricted"
 
 	connectorOffFlag = "--set=connector.enabled=false"

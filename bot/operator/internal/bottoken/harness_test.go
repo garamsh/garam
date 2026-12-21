@@ -31,12 +31,13 @@ import (
 )
 
 const (
-	record    = "grn:acme/iam/cluster/c-1"
-	issuer    = "https://kubernetes.default.svc"
-	actor     = "garam_ct_actor"
-	watched   = "game-team"
-	otherTeam = "other-team"
-	mira      = "mira"
+	connectorHost = "garam-connector.garam.svc"
+	record        = "grn:acme/iam/cluster/c-1"
+	issuer        = "https://kubernetes.default.svc"
+	actor         = "garam_ct_actor"
+	watched       = "game-team"
+	otherTeam     = "other-team"
+	mira          = "mira"
 	// The members and codes of interface 6's refusals.
 	errorKey     = "error"
 	useNonce     = "use_dpop_nonce"
@@ -416,7 +417,7 @@ func start(t *testing.T, change ...options) *server {
 		TokenURL:   func() string { return s.mint.server.URL + "/oauth/token" },
 		Actor:      func(context.Context) (string, error) { return actor, nil },
 		Invalidate: s.invalidated.add,
-		DNSNames:   []string{"garam-connector.garam.svc"},
+		DNSNames:   []string{connectorHost},
 		Log:        slog.New(slog.NewJSONHandler(s.logs, nil)),
 	}
 	for _, c := range change {
@@ -443,7 +444,7 @@ func (s *server) trusting(t *testing.T, bundle []byte) *http.Client {
 	roots := x509.NewCertPool()
 	require.True(t, roots.AppendCertsFromPEM(bundle))
 	return &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{
-		RootCAs: roots, ServerName: "garam-connector.garam.svc", MinVersion: tls.VersionTLS13,
+		RootCAs: roots, ServerName: connectorHost, MinVersion: tls.VersionTLS13,
 	}}}
 }
 

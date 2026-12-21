@@ -142,7 +142,7 @@ func TestServe_MakesANewCertificateWhereTheKeptOneCannotBeServed(t *testing.T) {
 	expiring := func(t *testing.T) *tls.Certificate {
 		t.Helper()
 		// Valid for 90 days from two thirds of a window ago: its renewal is due.
-		cert, err := certificate.Issue("garam-connector bot token", []string{"garam-connector.garam.svc"},
+		cert, err := certificate.Issue("garam-connector bot token", []string{connectorHost},
 			time.Now().Add(-70*24*time.Hour), 90*24*time.Hour)
 		require.NoError(t, err)
 		return cert
@@ -170,7 +170,7 @@ func TestServe_MakesANewCertificateWhereTheKeptOneCannotBeServed(t *testing.T) {
 
 func TestServe_ServesANewCertificateWhereTheKeptOneCannotBeReadOrWritten(t *testing.T) {
 	t.Run("not read", func(t *testing.T) {
-		stale, err := certificate.Issue("garam-connector bot token", []string{"garam-connector.garam.svc"},
+		stale, err := certificate.Issue("garam-connector bot token", []string{connectorHost},
 			time.Now(), 90*24*time.Hour)
 		require.NoError(t, err)
 		s := start(t, keeping(&certificates{kept: stale, loadErr: errors.New("the Secret is not readable")}))

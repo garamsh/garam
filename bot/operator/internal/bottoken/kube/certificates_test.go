@@ -20,7 +20,7 @@ const certificateSecret = "garam-connector-bot-token"
 func TestCertificates_KeepsTheCertificateAndItsKeyInTheSecret(t *testing.T) {
 	namespace := newNamespace(t)
 	_, err := clientset.CoreV1().Secrets(namespace).Create(t.Context(),
-		&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: certificateSecret}}, metav1.CreateOptions{})
+		&corev1.Secret{Namespace: namespace, Name: certificateSecret}, metav1.CreateOptions{})
 	require.NoError(t, err)
 	store := kube.Certificates{Kube: clientset, Namespace: namespace, Name: certificateSecret}
 
@@ -29,7 +29,7 @@ func TestCertificates_KeepsTheCertificateAndItsKeyInTheSecret(t *testing.T) {
 	assert.Nil(t, none, "the chart's empty Secret holds none")
 
 	for _, name := range []string{"first", "second"} {
-		issued, err := certificate.Issue("garam-connector bot token", []string{"garam-connector.garam.svc"},
+		issued, err := certificate.Issue("garam-connector bot token", []string{connectorHost},
 			time.Now(), time.Hour)
 		require.NoError(t, err)
 		require.NoError(t, store.Save(t.Context(), issued), name)
@@ -49,8 +49,8 @@ func TestCertificates_RefusesWhatItCannotRead(t *testing.T) {
 	assert.Error(t, store.Save(t.Context(), nil), "no certificate to keep")
 
 	_, err = clientset.CoreV1().Secrets(namespace).Create(t.Context(), &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: certificateSecret},
-		Data:       map[string][]byte{"tls.crt": []byte("not a certificate"), "tls.key": []byte("nor a key")},
+		Namespace: namespace, Name: certificateSecret,
+		Data: map[string][]byte{"tls.crt": []byte("not a certificate"), "tls.key": []byte("nor a key")},
 	}, metav1.CreateOptions{})
 	require.NoError(t, err)
 	_, err = store.Load(t.Context())

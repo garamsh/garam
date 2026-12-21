@@ -642,7 +642,7 @@ func TestChart_KeepsTheServingCertificateInAnEmptySecretTheConnectorMayGetAndUpd
 	for _, rule := range role.Rules {
 		if slices.Contains(rule.ResourceNames, name) {
 			found = true
-			if !slices.Equal(rule.Resources, []string{"secrets"}) || !slices.Equal(rule.Verbs, []string{"get", "update"}) {
+			if !slices.Equal(rule.Resources, []string{resourceSecrets}) || !slices.Equal(rule.Verbs, []string{"get", "update"}) {
 				t.Errorf("the connector's right on %s = %v %v, want get and update on secrets", name, rule.Resources, rule.Verbs)
 			}
 		}

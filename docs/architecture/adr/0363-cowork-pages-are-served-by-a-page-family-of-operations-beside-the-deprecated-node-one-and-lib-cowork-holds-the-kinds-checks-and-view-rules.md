@@ -187,9 +187,19 @@ PM's reservation.
      always shown. Ctrl+Z takes back the person's own latest change to
      the page shown, never a bot's or another page's; a bot's task goes
      back by the version named before it, and the page's versions
-     (decision 1) bring any earlier state back. Concurrent
+     (decision 1) bring any earlier state back. A version picked in
+     the history shows the page behind it as that version, read-only,
+     until the person goes back. Concurrent
      writers meet in the live document of garam-server's ADR 0338,
      so no page is locked.
+   - **A character being composed is left alone.** Between the
+     start and the end of a composition (Hangul, kana, pinyin) the
+     client changes nothing on the screen: the line's words reach the
+     page's store, the live document, the save state, the commands
+     and marks that follow the caret, and a bot's cursor only when
+     the character is finished, in one redraw. An empty line's
+     placeholder is read off the line itself, so it goes with the
+     first stroke.
    - **Commands where the caret is.** `/` on a line inserts blocks,
      a view of the children, a link, a page inside and a bot's task.
      Selected words take marks. Ctrl+K finds, goes to and makes
@@ -209,9 +219,20 @@ PM's reservation.
      view switch, the save state and the read-only label are always
      visible. A page keeps every other action in one `⋯` of at most
      seven entries, Move to trash last and apart. A bot writing on a
-     page has one cursor: a name tag at the end of the text it has
-     written, moving with it, and a faint edge on the lines it wrote
-     that a person's edit or six seconds clear. The conversation
+     page has one cursor, drawn as another person's is: a line two
+     pixels wide and one line of text high at the end of what it has
+     written, with its name tag joined to that line's right, both
+     moving with the text and neither blinking. The bot writes a line
+     character by character, for 400 milliseconds at least, and a
+     table row by row, the head first, the cursor standing in the
+     cell being written. A tag with no room at its right goes under
+     the line, and on a touch screen it keeps clear of the line's
+     handle. The lines the bot wrote keep a faint edge that a
+     person's edit or six seconds clear. The bot's own line stays,
+     naming the bot, the lines and the ask, and offers to take the
+     task back: in sight for six seconds, then on hover or focus, and
+     always on a touch screen. A window that closes gives the focus
+     back to where it was opened from. The conversation
      screen holds a list and a thread side by side, so its title sits
      at the thread's left edge, not on the page's axis.
    - **Moving.** Lines, blocks, cards, board columns and tree rows
@@ -239,7 +260,8 @@ PM's reservation.
    - **Type and space.** Titles and headings follow ADR-0364
      decision 4; the body is 16 pixels on a 35rem measure, 40 to 45
      Korean characters a line. Layers are set apart by space and size,
-     not by borders.
+     not by borders. A panel carries no sentence explaining itself,
+     and an empty state is a short label, not a sentence.
 9. **Access is one Share for every object, naming roles, and IAM
    underneath.** People, bots and teams meet the same rules, and no
    screen shows a policy.

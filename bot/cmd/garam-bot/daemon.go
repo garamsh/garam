@@ -295,7 +295,7 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 // made, so that a client never reaches a socket whose place is not read yet. It returns once the host
 // child has ended too.
 func runDaemon(ctx context.Context, cfg daemonConfig) error {
-	cfg = personsOwn(cfg)
+	cfg = personsOwn(cfg, os.Getuid())
 	on, err := developerModeFromFile(cfg.developerModeFile)
 	if err != nil {
 		return err

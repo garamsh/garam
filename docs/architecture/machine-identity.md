@@ -370,10 +370,10 @@ built. garam-server ADR-0362 decides the token, `sub` its owner and
 delegated token holds its current state.
 [ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
 decides the side of the units here: the connector's and the desktop's
-brokers make the exchange, a cluster's proving itself by its
-projected ServiceAccount token or its SPIFFE SVID, `api/machine.yaml` §exchangeClientAssertion
-carries its form, the gateway holds the key, and no token is written
-into a workspace.
+brokers make the exchange, a cluster's proving itself by its projected
+ServiceAccount token or its SPIFFE SVID, `api/machine.yaml`
+§exchangeClientAssertion carries its form, the gateway holds the key,
+and no token is written into a workspace.
 
 ## The issuer
 

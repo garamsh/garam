@@ -93,11 +93,11 @@ standard is garamsh/specs `bot-identity/` (garamsh/specs#1).
    and for an app connection are all obtained this way.
 2. **The key is the gateway's, one for each bot, in memory alone.** It
    is in no workspace, no file, no log and no answer of a control API.
-   The broker pins no bot to a key: it signs whichever JWK the
-   gateway sends into the next assertion, so a gateway that starts again goes on working with
-   its next request. The bot's runtime, `garam-bot run`, is outside
-   the workspace and keeps the proof of its own process's key for the
-   calls it makes to garam itself.
+   The broker pins no bot to a key: it signs whichever JWK the gateway
+   sends into the next assertion, so a gateway that starts again goes on
+   working with its next request. The bot's runtime, `garam-bot run`, is
+   outside the workspace and keeps the proof of its own process's key
+   for the calls it makes to garam itself.
 3. **Nothing of garam's is written into a workspace.** The token file
    `ch` reads goes (bot ADR 0054). A workspace reaches codehub through
    a connection of its gateway, as it reaches an app.

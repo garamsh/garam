@@ -177,7 +177,12 @@ func (c *Client) Invite(ctx context.Context, org, role string) (administration.I
 	if resp.JSON201 == nil {
 		return administration.Invited{}, refusal(resp.HTTPResponse, resp.Body)
 	}
-	return administration.Invited{Token: resp.JSON201.Token, Role: string(resp.JSON201.Role), ExpiresAt: resp.JSON201.ExpiresAt}, nil
+	// An invitation made with no address always carries its token; one
+	// without it is not a link this screen can show.
+	if resp.JSON201.Token == nil {
+		return administration.Invited{}, errorx.New(errorx.KindInternal, "the platform answered an invitation with no link")
+	}
+	return administration.Invited{Token: *resp.JSON201.Token, Role: string(resp.JSON201.Role), ExpiresAt: resp.JSON201.ExpiresAt}, nil
 }
 
 // Revoke deletes an invitation nobody used.

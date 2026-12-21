@@ -150,6 +150,8 @@ const BY_REASON: Record<string, () => string> = {
     "This garam doesn't serve previews of a bot's ports. Whoever runs garam sets it up.",
   plugins_unsupported: () =>
     "This bot's cluster doesn't take workspace plugins yet: its definitions are older than interface 1 release 0.15.0, or garam can't tell which they are. Whoever runs the cluster upgrades them.",
+  suspend_self: () =>
+    "You can't suspend yourself. Ask another owner or admin to do it.",
 };
 
 /** The reasons this file writes a sentence for. */

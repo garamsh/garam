@@ -310,6 +310,11 @@ func (s *Store) pageOf(n document.Node) (page.Page, error) {
 		if !ok {
 			return page.Page{}, document.ErrUnknownPath
 		}
+		// Two pages may share a title, so a page that has not moved
+		// keeps the parent it has rather than the first of that name.
+		if existed && p.TrashedAt == nil && s.pathOf(p.Parent) == n.Parent {
+			id = p.Parent
+		}
 		p.Parent, p.TrashedAt = id, nil
 	}
 	if !existed {

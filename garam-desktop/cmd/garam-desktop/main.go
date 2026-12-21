@@ -92,6 +92,12 @@ func main() {
 	if hub.Apps != nil {
 		hooks.Disconnected = hub.Apps.Unbind
 	}
+	coworkNodes := app.WakingBots(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
+		wails.Event.Emit(event, data)
+		if event == app.CoworkChanged {
+			shareSync.Touch()
+		}
+	}), hub.Messages, hub.Participants)
 	accountService := app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks)
 	wails = application.New(application.Options{
 		Name: "garam",
@@ -126,12 +132,8 @@ func main() {
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations, automations)),
 			application.NewService(app.NewDocumentService(hub.Documents)),
-			application.NewService(app.WakingBots(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
-				wails.Event.Emit(event, data)
-				if event == app.CoworkChanged {
-					shareSync.Touch()
-				}
-			}), hub.Messages, hub.Participants)),
+			application.NewService(coworkNodes),
+			application.NewService(app.NewCoworkPageService(cowork, signedIn, coworkNodes)),
 			application.NewService(shares),
 			application.NewService(&coworkShares{sync: shareSync}),
 			application.NewService(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {

@@ -140,6 +140,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "서랍은 자기 자신이나 자기가 담은 곳으로 옮길 수 없습니다.",
   "error.cowork.field":
     "서랍의 필드는 30개까지이며, 저마다 이름과 종류가 있고, 선택 필드에는 선택지가 있어야 합니다.",
+  "error.cowork.stale": "읽은 뒤에 페이지가 바뀌었습니다.",
   "error.cowork.schedule":
     "일정에는 시작, 그보다 이르지 않은 끝, 많아야 {max}명의 참석자가 한 번씩 있어야 합니다.",
   "error.cowork.room":

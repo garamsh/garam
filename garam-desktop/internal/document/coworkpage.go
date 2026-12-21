@@ -1,0 +1,57 @@
+package document
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/garamsh/garam/lib/cowork"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// The shapes the page's CoworkPort reads and writes (ADR-0370): a page
+// of either space, in the JSON of the platform's page family
+// (ADR-0363), so the two spaces answer alike.
+
+// ErrStalePage refuses a write made over a version that is no longer
+// the latest.
+var ErrStalePage = errorx.NewWithCode(errorx.KindAlreadyExists, "cowork.stale", "the page changed since the version this was written over", nil)
+
+// CoworkPage is one page.
+type CoworkPage struct {
+	ID         string                     `json:"id"`
+	Parent     string                     `json:"parent,omitempty"`
+	Title      string                     `json:"title"`
+	Body       string                     `json:"body,omitempty"`
+	Kind       cowork.PageKind            `json:"kind"`
+	Properties map[string]json.RawMessage `json:"properties"`
+	Sheet      cowork.Sheet               `json:"sheet"`
+	// Order is the place among the pages beside it, from 1.
+	Order     int        `json:"order"`
+	Editor    string     `json:"editor"`
+	ChangedAt time.Time  `json:"changedAt"`
+	Version   int        `json:"version"`
+	TrashedAt *time.Time `json:"trashedAt,omitempty"`
+	// Role is what the person may do here: view, comment, edit or
+	// manage.
+	Role string `json:"role"`
+}
+
+// CoworkPageEdit is a change of a page's title, its body or both, over
+// the version it was written over.
+type CoworkPageEdit struct {
+	Title   *string `json:"title"`
+	Body    *string `json:"body"`
+	Version int     `json:"version"`
+}
+
+// CoworkPageVersion is a page as one version left it.
+type CoworkPageVersion struct {
+	Version    int                        `json:"version"`
+	At         time.Time                  `json:"at"`
+	Editor     string                     `json:"editor"`
+	Authors    []string                   `json:"authors"`
+	Name       string                     `json:"name,omitempty"`
+	Title      string                     `json:"title"`
+	Body       string                     `json:"body,omitempty"`
+	Properties map[string]json.RawMessage `json:"properties"`
+}

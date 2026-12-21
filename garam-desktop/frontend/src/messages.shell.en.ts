@@ -143,6 +143,7 @@ export const shellEn = {
     "A drawer cannot move into itself or into what it holds.",
   "error.cowork.field":
     "A drawer has at most 30 fields, each with its own name and a kind; a choice field needs its options.",
+  "error.cowork.stale": "This page changed since you read it.",
   "error.cowork.schedule":
     "A schedule has a start, an end not before it and at most {max} attendees, each once.",
   "error.cowork.room":

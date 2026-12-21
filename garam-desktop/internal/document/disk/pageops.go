@@ -1,0 +1,624 @@
+package disk
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"maps"
+	"reflect"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
+	"github.com/garamsh/garam/lib/cowork"
+)
+
+// The operations in this file are the page family's on this PC: a page
+// is named by its ID and its parent by ID, its title may be empty or
+// shared with a sibling, and pages beside each other order by position.
+
+// The causes of a version these operations make, beside the node ones.
+const (
+	causeValues = "values"
+	causeSheet  = "sheet"
+	causeRevert = "revert"
+)
+
+// visible says whether p is one the page operations show: no reserved
+// page and none under the bots' memory.
+func (s *Store) visible(p page.Page) bool {
+	memory := s.reservedID("memory")
+	for range 64 {
+		if p.Reserved != "" || p.ID == memory {
+			return false
+		}
+		up, ok := s.pages[p.Parent]
+		if !ok {
+			return true
+		}
+		p = up
+	}
+	return true
+}
+
+// pageByID answers the page id the page operations may write.
+func (s *Store) pageByID(id string) (page.Page, error) {
+	p, ok := s.pages[id]
+	if !ok || !s.visible(p) {
+		return page.Page{}, document.ErrUnknownNode
+	}
+	return p, nil
+}
+
+func (s *Store) coworkPage(p page.Page, body bool) document.CoworkPage {
+	properties := map[string]json.RawMessage{}
+	for id, v := range p.Properties {
+		properties[string(id)] = v
+	}
+	sheet := cowork.NewSheet()
+	if p.Sheet != nil {
+		sheet = *p.Sheet
+	}
+	out := document.CoworkPage{
+		ID: p.ID, Title: p.Title, Kind: p.Kind, Properties: properties, Sheet: sheet,
+		Order: p.Position, Editor: p.Editor, ChangedAt: p.ChangedAt, Version: p.Version,
+		TrashedAt: p.TrashedAt, Role: string(cowork.RoleManage),
+	}
+	if _, ok := s.pages[p.Parent]; ok {
+		out.Parent = p.Parent
+	}
+	if body {
+		out.Body = p.Body
+	}
+	return out
+}
+
+// siblings are the pages outside the trash under parent, in order.
+func (s *Store) siblings(parent string) []page.Page {
+	var out []page.Page
+	for _, p := range s.pages {
+		if p.TrashedAt == nil && s.parentOf(p) == parent && s.visible(p) {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b page.Page) int {
+		return cmp.Or(cmp.Compare(a.Position, b.Position), cmp.Compare(a.Title, b.Title), cmp.Compare(a.ID, b.ID))
+	})
+	return out
+}
+
+// Pages answers every page outside the trash and the bots' memory, or
+// those in the trash, without their bodies, in their order.
+func (s *Store) Pages(_ context.Context, trashed bool) ([]document.CoworkPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []document.CoworkPage{}
+	for _, p := range s.pages {
+		if (p.TrashedAt != nil) == trashed && s.visible(p) {
+			out = append(out, s.coworkPage(p, false))
+		}
+	}
+	slices.SortFunc(out, func(a, b document.CoworkPage) int {
+		return cmp.Or(cmp.Compare(a.Order, b.Order), cmp.Compare(a.Title, b.Title), cmp.Compare(a.ID, b.ID))
+	})
+	return out, nil
+}
+
+// Page answers the page id with its body.
+func (s *Store) Page(_ context.Context, id string) (document.CoworkPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	return s.coworkPage(p, true), nil
+}
+
+// keepPage keeps p as its next version, made by cause.
+func (s *Store) keepPage(editor, cause string, p page.Page) (document.CoworkPage, error) {
+	p.Editor = editor
+	p.Version++
+	p.ChangedAt = s.now().UTC()
+	if err := s.put(p); err != nil {
+		return document.CoworkPage{}, err
+	}
+	if err := s.vault.PutVersion(page.Version{Page: p, Cause: cause, Path: s.pathOf(p.ID), ParentSheet: s.sheetOf(p.Parent)}); err != nil {
+		return document.CoworkPage{}, err
+	}
+	return s.coworkPage(p, true), nil
+}
+
+// place puts p under its parent after the sibling after, first where
+// empty, and numbers the siblings again.
+func (s *Store) place(p *page.Page, after string) error {
+	row := slices.DeleteFunc(s.siblings(p.Parent), func(q page.Page) bool { return q.ID == p.ID })
+	at := 0
+	if after != "" {
+		i := slices.IndexFunc(row, func(q page.Page) bool { return q.ID == after })
+		if i < 0 {
+			return document.ErrUnknownNode
+		}
+		at = i + 1
+	}
+	p.Position = at + 1
+	for i, q := range row {
+		position := i + 1
+		if i >= at {
+			position++
+		}
+		if q.Position != position {
+			q.Position = position
+			if err := s.put(q); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// CreatePage makes a blank page under parent, the top where empty,
+// after the sibling after, first where empty.
+func (s *Store) CreatePage(_ context.Context, author, parent, after string) (document.CoworkPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if parent != "" {
+		if _, err := s.pageByID(parent); err != nil {
+			return document.CoworkPage{}, err
+		}
+	}
+	id, err := uuid.NewRandom()
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	p := page.Page{
+		ID: id.String(), Parent: parent, Kind: cowork.PageKind("page"),
+		Properties: map[cowork.PropertyID]json.RawMessage{}, Author: author, CreatedAt: s.now().UTC(),
+	}
+	if err := s.place(&p, after); err != nil {
+		return document.CoworkPage{}, err
+	}
+	return s.keepPage(author, document.VersionCreate, p)
+}
+
+// ChangePage writes a page's title, body or both over e.Version.
+func (s *Store) ChangePage(_ context.Context, editor, id string, e document.CoworkPageEdit) (document.CoworkPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	if p.Version != e.Version {
+		return document.CoworkPage{}, document.ErrStalePage
+	}
+	if e.Title != nil {
+		if err := cowork.CheckTitle(*e.Title); err != nil {
+			return document.CoworkPage{}, err
+		}
+		p.Title = *e.Title
+	}
+	if e.Body != nil {
+		p.Body = *e.Body
+	}
+	return s.keepPage(editor, document.VersionEdit, p)
+}
+
+// SetPageValues sets and clears values of a page over its latest
+// version, each checked against the properties its parent gives it.
+func (s *Store) SetPageValues(_ context.Context, editor, id string, values map[string]json.RawMessage) (document.CoworkPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	defs := cowork.Definitions(s.sheetOf(p.Parent))
+	next := maps.Clone(p.Properties)
+	if next == nil {
+		next = map[cowork.PropertyID]json.RawMessage{}
+	}
+	for key, raw := range values {
+		pid := cowork.PropertyID(key)
+		patched, err := defs.Patch(cowork.Values{}, map[cowork.PropertyID]json.RawMessage{pid: raw})
+		if err != nil {
+			return document.CoworkPage{}, err
+		}
+		if _, ok := patched[pid]; !ok {
+			delete(next, pid)
+			continue
+		}
+		next[pid] = raw
+	}
+	p.Properties = next
+	return s.keepPage(editor, causeValues, p)
+}
+
+// SetPageSheet replaces what a page says of its children, over version.
+// A property or an option sent without an ID is given one.
+func (s *Store) SetPageSheet(_ context.Context, editor, id string, sheet cowork.Sheet, version int) (document.CoworkPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	if p.Version != version {
+		return document.CoworkPage{}, document.ErrStalePage
+	}
+	sheet.Properties = slices.Clone(sheet.Properties)
+	for i, d := range sheet.Properties {
+		if d.ID == "" {
+			sheet.Properties[i].ID = cowork.PropertyID(cowork.NewID())
+		}
+		sheet.Properties[i].Options = slices.Clone(d.Options)
+		for j, o := range d.Options {
+			if o.ID == "" {
+				sheet.Properties[i].Options[j].ID = cowork.NewID()
+			}
+		}
+	}
+	if err := sheet.Check(p.Sheet); err != nil {
+		return document.CoworkPage{}, err
+	}
+	p.Sheet = &sheet
+	return s.keepPage(editor, causeSheet, p)
+}
+
+// MovePage puts a page under parent, the top where empty, after the
+// sibling after, first where empty.
+func (s *Store) MovePage(_ context.Context, editor, id, parent, after string) (document.CoworkPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	for at := parent; at != ""; {
+		up, err := s.pageByID(at)
+		if err != nil {
+			return document.CoworkPage{}, err
+		}
+		if at == id {
+			return document.CoworkPage{}, document.ErrIntoItself
+		}
+		at = up.Parent
+	}
+	p.Parent = parent
+	if err := s.place(&p, after); err != nil {
+		return document.CoworkPage{}, err
+	}
+	return s.keepPage(editor, document.VersionMove, p)
+}
+
+// TrashPage moves a page, with what it holds, to the trash.
+func (s *Store) TrashPage(_ context.Context, editor, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return err
+	}
+	at := s.now().UTC()
+	p.TrashedAt = &at
+	_, err = s.keepPage(editor, document.VersionTrash, p)
+	return err
+}
+
+// RestorePage brings a page back from the trash to where it was, to the
+// top where that is gone or in the trash itself.
+func (s *Store) RestorePage(_ context.Context, editor, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return err
+	}
+	if p.TrashedAt == nil {
+		return document.ErrNotTrashed
+	}
+	if up, ok := s.pages[p.Parent]; !ok || up.TrashedAt != nil {
+		p.Parent = ""
+	}
+	p.TrashedAt = nil
+	_, err = s.keepPage(editor, document.VersionRestore, p)
+	return err
+}
+
+// PurgePage deletes for good a page in the trash and what it holds.
+func (s *Store) PurgePage(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return err
+	}
+	if p.TrashedAt == nil {
+		return document.ErrNotTrashed
+	}
+	ids := []string{id}
+	for i := 0; i < len(ids); i++ {
+		for kid, q := range s.pages {
+			if q.Parent == ids[i] {
+				ids = append(ids, kid)
+			}
+		}
+	}
+	for _, id := range ids {
+		if err := s.vault.Remove(id); err != nil {
+			return err
+		}
+		delete(s.pages, id)
+	}
+	s.kids = nil
+	return nil
+}
+
+// history reads every version of the page id, the first first.
+func (s *Store) history(id string) ([]page.Version, error) {
+	numbers, err := s.vault.Versions(id)
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(numbers)
+	out := make([]page.Version, 0, len(numbers))
+	for _, n := range numbers {
+		v, err := s.vault.Version(id, n)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+// PageVersions answers a page's versions, the first first, with their
+// bodies.
+func (s *Store) PageVersions(_ context.Context, id string) ([]document.CoworkPageVersion, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, err := s.pageByID(id); err != nil {
+		return nil, err
+	}
+	versions, err := s.history(id)
+	if err != nil {
+		return nil, err
+	}
+	out := []document.CoworkPageVersion{}
+	for _, v := range versions {
+		c := s.coworkPage(v.Page, true)
+		out = append(out, document.CoworkPageVersion{
+			Version: v.Version, At: v.ChangedAt, Editor: v.Editor, Authors: []string{v.Editor},
+			Name: v.Name, Title: v.Title, Body: c.Body, Properties: c.Properties,
+		})
+	}
+	return out, nil
+}
+
+func (s *Store) pageVersion(id string, n int) (page.Version, error) {
+	v, err := s.vault.Version(id, n)
+	if errors.Is(err, fs.ErrNotExist) {
+		return page.Version{}, document.ErrUnknownVersion
+	}
+	return v, err
+}
+
+// NamePageVersion puts a name on a version.
+func (s *Store) NamePageVersion(_ context.Context, id string, version int, name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, err := s.pageByID(id); err != nil {
+		return err
+	}
+	v, err := s.pageVersion(id, version)
+	if err != nil {
+		return err
+	}
+	v.Name = name
+	return s.vault.PutVersion(v)
+}
+
+// under answers the pages below the page id, all the way down.
+func (s *Store) under(id string) []string {
+	var out []string
+	for i, at := 0, id; ; i++ {
+		for kid, q := range s.pages {
+			if q.Parent == at {
+				out = append(out, kid)
+			}
+		}
+		if i >= len(out) {
+			return out
+		}
+		at = out[i]
+	}
+}
+
+// RevertPage takes a page back to a version: its title, body, values
+// and sheet, as a new version. With under set, the pages below go back
+// to that moment too; those made since go to the trash.
+func (s *Store) RevertPage(_ context.Context, editor, id string, version int, under bool) (document.CoworkPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	v, err := s.pageVersion(id, version)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	if under {
+		if err := s.revertUnder(editor, id, v.ChangedAt); err != nil {
+			return document.CoworkPage{}, err
+		}
+	}
+	p.Title, p.Body, p.Properties, p.Sheet = v.Title, v.Body, v.Properties, v.Sheet
+	return s.keepPage(editor, causeRevert, p)
+}
+
+func (s *Store) revertUnder(editor, id string, at time.Time) error {
+	for _, kid := range s.under(id) {
+		versions, err := s.history(kid)
+		if err != nil {
+			return err
+		}
+		var was *page.Version
+		for i := range versions {
+			if !versions[i].ChangedAt.After(at) {
+				was = &versions[i]
+			}
+		}
+		p := s.pages[kid]
+		if was == nil {
+			// Made since: a page with no history before then goes to the
+			// trash, one already there stays.
+			if len(versions) > 0 && p.TrashedAt == nil {
+				now := s.now().UTC()
+				p.TrashedAt = &now
+				if _, err := s.keepPage(editor, causeRevert, p); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		p.Title, p.Body, p.Properties, p.Sheet, p.TrashedAt = was.Title, was.Body, was.Properties, was.Sheet, was.TrashedAt
+		if _, err := s.keepPage(editor, causeRevert, p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// TakeBackPage takes back what who changed since the version since. A
+// title, a body or a value goes back to how it stood then where who was
+// the last to change it; one somebody else changed after stays.
+func (s *Store) TakeBackPage(_ context.Context, editor, id, who string, since int) (document.CoworkPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	base, err := s.pageVersion(id, since)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	versions, err := s.history(id)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	var title, body string
+	values := map[cowork.PropertyID]string{}
+	before := base.Page
+	for _, v := range versions {
+		if v.Version <= since {
+			continue
+		}
+		if v.Title != before.Title {
+			title = v.Editor
+		}
+		if v.Body != before.Body {
+			body = v.Editor
+		}
+		for _, pid := range propertyIDs(before.Properties, v.Properties) {
+			if !reflect.DeepEqual(before.Properties[pid], v.Properties[pid]) {
+				values[pid] = v.Editor
+			}
+		}
+		before = v.Page
+	}
+	if title == who {
+		p.Title = base.Title
+	}
+	if body == who {
+		p.Body = base.Body
+	}
+	next := maps.Clone(p.Properties)
+	if next == nil {
+		next = map[cowork.PropertyID]json.RawMessage{}
+	}
+	for pid, last := range values {
+		if last != who {
+			continue
+		}
+		if was, ok := base.Properties[pid]; ok {
+			next[pid] = was
+		} else {
+			delete(next, pid)
+		}
+	}
+	p.Properties = next
+	return s.keepPage(editor, causeRevert, p)
+}
+
+func propertyIDs(a, b map[cowork.PropertyID]json.RawMessage) []cowork.PropertyID {
+	all := maps.Clone(a)
+	if all == nil {
+		all = map[cowork.PropertyID]json.RawMessage{}
+	}
+	maps.Copy(all, b)
+	return slices.Collect(maps.Keys(all))
+}
+
+// QueryPageView answers a page's children as its view of layout filters
+// and sorts them, and in their order where its sheet has no such view.
+func (s *Store) QueryPageView(_ context.Context, id string, layout cowork.Layout) ([]document.CoworkPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return nil, err
+	}
+	kids := s.siblings(id)
+	defs := cowork.Definitions(p.Sheet)
+	sheet := cowork.NewSheet()
+	if p.Sheet != nil {
+		sheet = *p.Sheet
+	}
+	i := slices.IndexFunc(sheet.Views, func(v cowork.View) bool { return v.Layout == layout })
+	if i >= 0 && (len(sheet.Views[i].Filter) > 0 || len(sheet.Views[i].Sort) > 0) {
+		compiled, err := sheet.Views[i].Compile(defs, cowork.Context{})
+		if err != nil {
+			return nil, err
+		}
+		rows := make([]cowork.Row, 0, len(kids))
+		for n, k := range kids {
+			values := cowork.Values{}
+			for pid, raw := range k.Properties {
+				if d, ok := defs[pid]; ok {
+					if v, ok := d.Parse(raw); ok {
+						values[pid] = v
+					}
+				}
+			}
+			rows = append(rows, cowork.Row{ID: k.ID, Title: k.Title, Position: position(n), Values: values})
+		}
+		ordered := []page.Page{}
+		for _, row := range compiled.Apply(rows) {
+			ordered = append(ordered, s.pages[row.ID])
+		}
+		kids = ordered
+	}
+	out := []document.CoworkPage{}
+	for _, k := range kids {
+		out = append(out, s.coworkPage(k, false))
+	}
+	return out, nil
+}
+
+// position is a row's place as text that sorts in the same order.
+func position(n int) string {
+	const width = 8
+	b := []byte("00000000")
+	for i := width - 1; i >= 0 && n > 0; i-- {
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(b)
+}

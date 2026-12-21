@@ -15,6 +15,9 @@ export {
 export type {
     ActionItem,
     Comment,
+    CoworkPage,
+    CoworkPageEdit,
+    CoworkPageVersion,
     Drawer,
     ExportFile,
     Field,

@@ -64,6 +64,8 @@ type Version struct {
 	// Cause is what made it: create, edit, move, trash, restore, file
 	// or run.
 	Cause string `json:"cause"`
+	// Name is what the person called this version.
+	Name string `json:"name,omitempty"`
 	// Path is where the page lay, the titles from the top.
 	Path string `json:"path"`
 	// ParentSheet is the sheet of the page's parent when the version was

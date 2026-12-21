@@ -182,3 +182,62 @@ func refusesMalformedTokenRequest(t *testing.T) {
 		assert.Equal(t, "invalid_request", got.ErrorCode(t), why)
 	}
 }
+
+// proofKey is the public half of a P-256 key, as CTOK-1's proofJwk carries it.
+func proofKey() map[string]any {
+	return map[string]any{
+		"kty": "EC", "crv": "P-256",
+		"x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU", "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+	}
+}
+
+// bindsTokenToProofKey requires a request that carries proofJwk to be answered a DPoP token and the
+// comment the connection holds, and a request that carries none a token that is not (CTOK-7, CTOK-8).
+func bindsTokenToProofKey(t *testing.T) {
+	record, bearer := target.Connect(t)
+	id := target.MustDeclare(t, record.Cluster, "", bot("a"))
+	name := connectionName(record)
+	bound := appConnection(name, id)
+	bound["tokenType"] = "DPoP"
+	bound["userAgentComment"] = "bot " + botGRN(t, record, id) + "; owner grn:acme/iam/user/mira"
+	bound["header"] = map[string]any{"name": "Authorization", "scheme": "DPoP"}
+	target.KeepConnection(t, record.Cluster, bound)
+
+	withKey := tokenRequest(name, id, botGRN(t, record, id))
+	withKey["proofJwk"] = proofKey()
+	got := target.Post(t, wire.ConnectionTokenPath, bearer, withKey)
+	require.Equal(t, http.StatusOK, got.Status, string(got.Body))
+	assert.Equal(t, "DPoP", got.JSON(t)["tokenType"], "CTOK-7: a token asked for a key is bound to it")
+	assert.Equal(t, bound["userAgentComment"], got.JSON(t)["userAgentComment"], "CTOK-8")
+
+	plain := target.Post(t, wire.ConnectionTokenPath, bearer, tokenRequest(name, id, botGRN(t, record, id)))
+	require.Equal(t, http.StatusOK, plain.Status, string(plain.Body))
+	assert.NotEqual(t, "DPoP", plain.JSON(t)["tokenType"], "CTOK-7: a request with no key is answered no DPoP token")
+}
+
+// refusesMalformedProofKey requires a proofJwk that is no P-256 public key of the four members to be 400
+// invalid_request (CTOK-1).
+func refusesMalformedProofKey(t *testing.T) {
+	record, bearer := target.Connect(t)
+	id := target.MustDeclare(t, record.Cluster, "", bot("a"))
+	name := connectionName(record)
+	target.KeepConnection(t, record.Cluster, appConnection(name, id))
+	with := func(change func(map[string]any)) map[string]any {
+		key := proofKey()
+		change(key)
+		body := tokenRequest(name, id, botGRN(t, record, id))
+		body["proofJwk"] = key
+		return body
+	}
+
+	for why, body := range map[string]map[string]any{
+		"an RSA key":         with(func(k map[string]any) { k["kty"] = "RSA" }),
+		"a P-384 key":        with(func(k map[string]any) { k["crv"] = "P-384" }),
+		"a private member":   with(func(k map[string]any) { k["d"] = "AA" }),
+		"a short coordinate": with(func(k map[string]any) { k["x"] = "AAAA" }),
+	} {
+		got := target.Post(t, wire.ConnectionTokenPath, bearer, body)
+		assert.Equal(t, http.StatusBadRequest, got.Status, "%s: %s", why, got.Body)
+		assert.Equal(t, "invalid_request", got.ErrorCode(t), why)
+	}
+}

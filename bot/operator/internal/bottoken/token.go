@@ -76,6 +76,9 @@ func (s *service) subject(ctx context.Context, held claim) (GRN, error) {
 		return "", fmt.Errorf("%w: its pod %s/%s is not the Bot's workload", errCredential, bot.Namespace,
 			held.bound.Name)
 	}
+	if applied.GRN != "" {
+		return GRN(applied.GRN), nil
+	}
 	return BotGRN(s.cfg.Record, applied.DeclarationID)
 }
 

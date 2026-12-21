@@ -41,6 +41,8 @@ type declaration struct {
 	cluster    GRN
 	generation int64
 	object     json.RawMessage
+	// grn is the GRN of the declared resource (DECL-19).
+	grn string
 	// traceparent is the W3C traceparent of the request that wrote the latest revision, empty where none.
 	traceparent string
 	// lastSeq is the position of the declaration's latest change in its record's log.
@@ -59,6 +61,8 @@ type Change struct {
 	Op         string `json:"op"`
 	ID         string `json:"id"`
 	Generation int64  `json:"generation"`
+	// GRN is the GRN of the declared resource, on apply (DECL-19).
+	GRN string `json:"grn,omitempty"`
 	// Traceparent is the W3C traceparent of the request that wrote this revision (DECL-18).
 	Traceparent string          `json:"traceparent,omitempty"`
 	Object      json.RawMessage `json:"object,omitempty"`
@@ -228,7 +232,7 @@ func (s *Server) fullPage(c *cluster, at cursor) DeclarationPage {
 			page.Cursor = cursor{full: true, base: at.base, lastSent: at.lastSent}.String()
 			return page
 		}
-		page.Changes = append(page.Changes, Change{Op: opApply, ID: d.id, Generation: d.generation, Traceparent: d.traceparent, Object: d.object})
+		page.Changes = append(page.Changes, Change{Op: opApply, ID: d.id, Generation: d.generation, GRN: d.grn, Traceparent: d.traceparent, Object: d.object})
 		at.lastSent = d.lastSeq
 	}
 	page.Cursor = cursor{base: at.base, lastSent: at.base}.String()
@@ -242,6 +246,7 @@ func (c *cluster) write(d *declaration, op string) {
 	entry := change{seq: c.head, change: Change{Op: op, ID: d.id, Generation: d.generation}}
 	if op == opApply {
 		entry.change.Object = d.object
+		entry.change.GRN = d.grn
 		entry.change.Traceparent = d.traceparent
 	}
 	c.log = append(c.log, entry)
@@ -252,11 +257,13 @@ func (c *cluster) write(d *declaration, op string) {
 type Declared struct {
 	ID         string `json:"id"`
 	Generation int64  `json:"generation"`
+	// GRN is the GRN the server names the declared resource by (DECL-19).
+	GRN string `json:"grn,omitempty"`
 }
 
 // declare places an object on a record, as a new declaration or the next generation of the one id
 // names. It refuses an object breaking DECL-7, DECL-8 or DECL-9, so none is stored or sent.
-func (s *Server) declare(grn GRN, id, traceparent string, object json.RawMessage) (Declared, error) {
+func (s *Server) declare(grn GRN, id, resource, traceparent string, object json.RawMessage) (Declared, error) {
 	if len(id) > maxDeclarationID {
 		return Declared{}, refuse(http.StatusBadRequest, codeInvalidRequest, "id is over %d characters", maxDeclarationID)
 	}
@@ -290,11 +297,23 @@ func (s *Server) declare(grn GRN, id, traceparent string, object json.RawMessage
 	case d.tombstoned:
 		return Declared{}, refuse(http.StatusConflict, codeInvalidRequest, "declaration %s is tombstoned", id)
 	}
+	if d.grn == "" {
+		var declared declaredObject
+		if err := json.Unmarshal(normalized, &declared); err != nil {
+			return Declared{}, refuse(http.StatusBadRequest, codeInvalidRequest, "the object does not read")
+		}
+		// A server draws a Bot's identifier where the organization gave none; resource stands in for it, and a
+		// declaration identifier is the identifier otherwise.
+		if resource == "" {
+			resource = d.id
+		}
+		d.grn = "grn:" + org + "/iam/" + strings.ToLower(declared.Kind) + "/" + resource
+	}
 	d.generation++
 	d.object = normalized
 	d.traceparent = traceparent
 	c.write(d, opApply)
-	return Declared{ID: d.id, Generation: d.generation}, nil
+	return Declared{ID: d.id, Generation: d.generation, GRN: d.grn}, nil
 }
 
 // tombstone deletes a declaration by a change carrying its identifier and a generation past its last.

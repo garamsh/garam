@@ -39,6 +39,8 @@ type change struct {
 	Op         string `json:"op"`
 	ID         string `json:"id"`
 	Generation int64  `json:"generation"`
+	// GRN is the GRN of the declared resource (DECL-19), empty from a server of release 0.17.0 or earlier.
+	GRN string `json:"grn"`
 	// Traceparent is the W3C traceparent of the request that wrote the revision (DECL-18), telemetry alone.
 	Traceparent string          `json:"traceparent"`
 	Object      json.RawMessage `json:"object"`

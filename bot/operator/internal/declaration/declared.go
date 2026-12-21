@@ -3,6 +3,7 @@ package declaration
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 	"go.opentelemetry.io/otel/propagation"
@@ -18,7 +19,10 @@ const maxMessage = 1024
 type declared struct {
 	id         string
 	generation int64
-	ref        Ref
+	// grn is the GRN the change named for the declared resource (DECL-19) where it reads as the resource's,
+	// else empty, and the resource is then known by the GRN its identifier makes.
+	grn string
+	ref Ref
 	// traceparent is the declaration's DECL-18 traceparent where it reads as one, else empty.
 	traceparent string
 	// object is what is applied: the declaration's object, marked as this record's. It is nil where
@@ -42,6 +46,13 @@ func declare(record string, c change) declared {
 	}
 	kind := parsed.GetObjectKind().GroupVersionKind().Kind
 	d.ref = Ref{Kind: kind, Namespace: parsed.GetNamespace(), Name: parsed.GetName()}
+	if c.GRN != "" {
+		if !resourceGRN(record, kind, c.GRN) {
+			d.invalid = "the change's grn is not a GRN of a " + kind + " of the record's organization (DECL-19)"
+			return d
+		}
+		d.grn = c.GRN
+	}
 	if d.ref.Namespace == "" {
 		d.invalid = "the object carries no metadata.namespace (DECL-7)"
 		return d
@@ -119,4 +130,15 @@ func parentOf(ctx context.Context, traceparent string) context.Context {
 		return ctx
 	}
 	return propagation.TraceContext{}.Extract(ctx, propagation.MapCarrier{traceparentHeader: traceparent})
+}
+
+// resourceGRN reports whether grn is grn:<org>/iam/<kind, lower case>/<identifier> with org the record's
+// organization and an identifier of visible ASCII with no / (DECL-19).
+func resourceGRN(record, kind, grn string) bool {
+	org, ok := organization(record)
+	if !ok {
+		return false
+	}
+	identifier, ok := strings.CutPrefix(grn, "grn:"+org+"/iam/"+strings.ToLower(kind)+"/")
+	return ok && identifier != "" && !strings.ContainsFunc(identifier, func(r rune) bool { return r <= ' ' || r > '~' || r == '/' })
 }

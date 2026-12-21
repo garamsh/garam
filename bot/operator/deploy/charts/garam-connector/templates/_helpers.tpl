@@ -412,3 +412,37 @@ a gateway mounts it, and not the release namespace, whose gateway reads the trus
 {{- end -}}
 {{- $out | uniq | toJson -}}
 {{- end -}}
+
+{{/*
+garam-connector.workloadProof is --workload-proof: how the connector proves its workload to garam at the
+delegation exchange, kubernetes (a projected ServiceAccount token) or spiffe (a JWT-SVID).
+*/}}
+{{- define "garam-connector.workloadProof" -}}
+{{- $method := .Values.connector.workloadIdentity.method | default "kubernetes" -}}
+{{- if not (has $method (list "kubernetes" "spiffe")) -}}
+{{- fail (printf "connector.workloadIdentity.method is %s, and must be kubernetes or spiffe" $method) -}}
+{{- end -}}
+{{- $method -}}
+{{- end -}}
+
+{{/*
+garam-connector.workloadIdentityDir is where the workload proof is mounted.
+*/}}
+{{- define "garam-connector.workloadIdentityDir" -}}
+{{- if eq (include "garam-connector.workloadProof" .) "spiffe" -}}
+{{- .Values.connector.workloadIdentity.spiffe.mountPath -}}
+{{- else -}}
+/var/run/secrets/garam/workload-identity
+{{- end -}}
+{{- end -}}
+
+{{/*
+garam-connector.workloadProofFile is --workload-proof-file.
+*/}}
+{{- define "garam-connector.workloadProofFile" -}}
+{{- if eq (include "garam-connector.workloadProof" .) "spiffe" -}}
+{{- printf "%s/%s" .Values.connector.workloadIdentity.spiffe.mountPath .Values.connector.workloadIdentity.spiffe.tokenFile -}}
+{{- else -}}
+{{- include "garam-connector.workloadIdentityDir" . }}/token
+{{- end -}}
+{{- end -}}

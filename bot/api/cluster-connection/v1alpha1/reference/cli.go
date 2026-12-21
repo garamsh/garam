@@ -33,7 +33,7 @@ const usage = `usage: cluster-connection-reference --dir DIR <subcommand> [argum
 
   serve [--listen ADDR] [--host NAME] [--page-size N] [--registration-limit N]
   mint-token [--cluster GRN] [--expired]
-  declare FILE            FILE is {"cluster": GRN, "id": ID (optional), "object": DeclaredObject}
+  declare FILE            FILE is {"cluster": GRN, "id": ID (optional), "resource": the GRN's identifier (optional), "object": DeclaredObject}
   tombstone ID
   latest-report GRN
   revoke-keys GRN

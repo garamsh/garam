@@ -329,7 +329,7 @@ func (s *service) appliedBots(held map[string]declared, results map[string]Resul
 			}
 		}
 		if uid != "" {
-			bots[d.ref] = AppliedBot{DeclarationID: id, UID: uid}
+			bots[d.ref] = AppliedBot{DeclarationID: id, UID: uid, GRN: d.grn}
 		}
 	}
 	return bots

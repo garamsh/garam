@@ -1,0 +1,212 @@
+import { MessageCircleIcon, MoreHorizontalIcon } from "lucide-react";
+import { type Ref } from "react";
+
+import { Button } from "../../ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "../../ui/dropdown-menu";
+import { cn } from "../../lib/utils";
+import { Face, useDesign, useName, useT } from "../env/env";
+import type { Page } from "../port/model";
+import { keyLabel, type MoreItem } from "./more";
+
+export type SaveState = "saved" | "saving" | "failed";
+
+// The top of a page keeps the few things that have no place in the
+// text, always in sight: where the page is, who else is here, whether it
+// is saved, its conversation, Share and one ⋯.
+export function PageHeader({
+  page,
+  trail,
+  here,
+  save,
+  retrySave,
+  chats,
+  chatOpen,
+  toggleChat,
+  shareLabel,
+  openShare,
+  shareButton,
+  more,
+  canTrash,
+  trash,
+  onCloseMenu,
+  go,
+}: {
+  page: Page;
+  // The pages above it, the top one first.
+  trail: Page[];
+  // Who else has the page open now.
+  here: string[];
+  save: SaveState;
+  retrySave: () => void;
+  chats: number;
+  chatOpen: boolean;
+  toggleChat: () => void;
+  // Who the page's grants reach, in a word.
+  shareLabel: string;
+  openShare: () => void;
+  shareButton: Ref<HTMLButtonElement>;
+  more: MoreItem[];
+  canTrash: boolean;
+  trash: () => void;
+  // Called as the ⋯ closes; it may keep the focus from going back to a
+  // ⋯ whose page is gone.
+  onCloseMenu: (event: Event) => void;
+  go: (id: string) => void;
+}) {
+  const { t } = useT();
+  const name = useName();
+  const design = useDesign();
+  return (
+    <header className="sticky top-0 z-20 flex h-12 items-center gap-2 bg-background/90 px-4 backdrop-blur max-md:pl-14 touch:h-14">
+      <nav
+        aria-label={t("path")}
+        className="flex min-w-0 flex-1 items-center gap-1 text-sm text-muted-foreground"
+      >
+        {trail.map((a) => (
+          <span
+            key={a.id}
+            className="flex min-w-0 items-center gap-1 max-sm:hidden"
+          >
+            <button
+              type="button"
+              onClick={() => go(a.id)}
+              className="truncate rounded px-1 hover:bg-muted hover:text-foreground touch:min-h-11"
+            >
+              {a.title || t("untitled")}
+            </button>
+            <span aria-hidden>/</span>
+          </span>
+        ))}
+        <span className="min-w-12 truncate px-1 text-foreground/80">
+          {page.title || t("untitled")}
+        </span>
+      </nav>
+      {here.length > 0 && (
+        <span
+          title={t("hereNow", { who: here.map(name).join(", ") })}
+          className="flex -space-x-1.5"
+        >
+          {here.map((who) => (
+            <span key={who} className="rounded-full ring-2 ring-background">
+              <Face id={who} size={22} />
+            </span>
+          ))}
+        </span>
+      )}
+      <span
+        role="status"
+        className={cn(
+          "text-right text-xs",
+          save === "failed"
+            ? "text-destructive"
+            : "text-muted-foreground max-sm:sr-only",
+        )}
+      >
+        {t(`save.${save}`)}
+        {save === "failed" && (
+          <button
+            type="button"
+            onClick={retrySave}
+            className="ml-1 inline-flex h-6 items-center rounded px-1 underline underline-offset-2 hover:bg-muted touch:h-11"
+          >
+            {t("save.retry")}
+          </button>
+        )}
+      </span>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-pressed={chatOpen}
+        onClick={toggleChat}
+        title={t("chat.aboutPage")}
+        className={cn("gap-1.5 touch:h-11", chatOpen && "bg-muted")}
+      >
+        <MessageCircleIcon className="size-4" />
+        <span className="tabular-nums">{chats || ""}</span>
+        <span className="sr-only">{t("chat.aboutPage")}</span>
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        ref={shareButton}
+        onClick={openShare}
+        className="gap-1.5 touch:h-11"
+      >
+        {t("share")}
+        <span className="text-xs font-normal text-muted-foreground max-sm:hidden">
+          {shareLabel}
+        </span>
+      </Button>
+      {design.menu === "inline" ? (
+        <span className="flex items-center gap-1">
+          {more.map((m) => (
+            <Button
+              key={m.id}
+              variant="ghost"
+              size="sm"
+              onClick={m.run}
+              title={keyLabel(m.key)}
+              aria-keyshortcuts={`Control+Alt+${m.key.toUpperCase()}`}
+              className="touch:h-11"
+            >
+              {m.label}
+            </Button>
+          ))}
+          {canTrash && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={trash}
+              className="text-destructive touch:h-11"
+            >
+              {t("toTrash")}
+            </Button>
+          )}
+        </span>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            data-page-more
+            aria-label={t("more")}
+            className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted touch:size-11"
+          >
+            <MoreHorizontalIcon className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="w-auto min-w-48"
+            onCloseAutoFocus={onCloseMenu}
+          >
+            {more.map((m) => (
+              <DropdownMenuItem
+                key={m.id}
+                onSelect={m.run}
+                aria-keyshortcuts={`Control+Alt+${m.key.toUpperCase()}`}
+              >
+                {m.label}
+                <DropdownMenuShortcut className="pl-6">
+                  {keyLabel(m.key)}
+                </DropdownMenuShortcut>
+              </DropdownMenuItem>
+            ))}
+            {canTrash && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={trash}>
+                  {t("toTrash")}
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </header>
+  );
+}

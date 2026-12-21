@@ -1,6 +1,6 @@
 # ADR 0054: A bot's workspace reaches codehub with a short-lived token its process exchanges for codehub's audience and rewrites into a file `ch` reads
 
-> Status: accepted
+> Status: accepted; superseded in part by ADR 0107
 > Date: 2026-12-05
 
 A record states one current decision and is kept current: update the body when the decision evolves; delete the record when the decision stops carrying meaning. A number is never reused or changed: a record keeps its number and file name, and a deleted record's number stays unused and is listed in the index as removed (`README.md` §Rules 3). History lives in git, not in the log.

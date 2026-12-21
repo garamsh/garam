@@ -7,6 +7,8 @@
 {{- $sandbox := .Values.workspaces.agentSandbox -}}
 {{- $node := and $garam .Values.workspaces.namespace $sandbox.namespace $sandbox.nodeAPI.caConfigMap.name -}}
 {{- $mounts := or $garam $tools -}}
+{{- $wid := $c.workloadIdentity -}}
+{{- $delegating := and $garam $c.tokenBroker.senders $c.tokenBroker.services -}}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -109,6 +111,11 @@ spec:
             - --token-broker-ca-configmap={{ $.Release.Name }}-token-broker
             {{- end }}
             {{- end }}
+            {{- if $delegating }}
+            - --token-broker-services={{ toJson $c.tokenBroker.services }}
+            - --workload-proof={{ include "garam-connector.workloadProof" $ }}
+            - --workload-proof-file={{ include "garam-connector.workloadProofFile" $ }}
+            {{- end }}
             {{- if include "garam-connector.workspacesOn" . }}
             {{- with .Values.workspaces }}
             - --workspace-namespace={{ .namespace }}
@@ -178,6 +185,11 @@ spec:
               mountPath: /etc/garam-connector/registration
               readOnly: true
             {{- end }}
+            {{- if $delegating }}
+            - name: workload-identity
+              mountPath: {{ include "garam-connector.workloadIdentityDir" $ }}
+              readOnly: true
+            {{- end }}
             {{- if $tools }}
             - name: tool-proxy-credential
               mountPath: /var/run/secrets/garam-tool-proxy
@@ -203,6 +215,25 @@ spec:
           secret:
             secretName: {{ $c.registrationToken.secret }}
             optional: true
+        {{- end }}
+        {{- if $delegating }}
+        - name: workload-identity
+          {{- if eq (include "garam-connector.workloadProof" $) "spiffe" }}
+          # The JWT-SVID the cluster's SPIFFE helper or CSI driver keeps fresh.
+          {{- if not $wid.spiffe.volume }}
+          {{- fail "connector.workloadIdentity.spiffe.volume is required where connector.workloadIdentity.method is spiffe" }}
+          {{- end }}
+          {{- toYaml $wid.spiffe.volume | nindent 10 }}
+          {{- else }}
+          # A projected ServiceAccount token of the connector, whose audience is garam's token URL: the
+          # cluster's workload proof at the delegation exchange.
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: {{ required "connector.workloadIdentity.audience is required where connector.tokenBroker.services is set: it is the token URL garam named at registration" $wid.audience | quote }}
+                  expirationSeconds: 3600
+                  path: token
+          {{- end }}
         {{- end }}
         {{- if $tools }}
         # The credential the Pod place's tool issuer obtains its Bots' tool tokens with (ISS-1): a

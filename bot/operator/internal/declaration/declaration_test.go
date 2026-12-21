@@ -507,7 +507,7 @@ func injectChange(t *testing.T, id string, generation int64, object map[string]a
 		encoded, err := json.Marshal(object)
 		require.NoError(t, err)
 		got["changes"] = append(got["changes"].([]any),
-			map[string]any{"op": "apply", "id": id, memberGeneration: generation, "object": json.RawMessage(encoded)})
+			map[string]any{"op": opApply, "id": id, memberGeneration: generation, "object": json.RawMessage(encoded)})
 		writeJSON(t, w, got)
 		return true
 	}

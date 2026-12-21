@@ -905,7 +905,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "listRegisteredBotMail", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/mail",
-		Words: []string{"registered-bots", "mail"}, Verb: "list", Short: "Read the mail waiting for the registered bot. Presents the bot's credential.",
+		Words: []string{"registered-bots", "mail"}, Verb: "list", Short: "Read the mail waiting for the registered bot. Presents the bot's token.",
 		Args: []string{"bot"}, FromOrg: true,
 		Columns: []string{"standing", "id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
 		Rows:    "mail",
@@ -928,7 +928,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "listBotChats", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/chat",
-		Words: []string{"registered-bots", "chat"}, Verb: "list", Short: "List the registered bot's conversations. Presents the bot's credential.",
+		Words: []string{"registered-bots", "chat"}, Verb: "list", Short: "List the registered bot's conversations. Presents the bot's token.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
@@ -942,7 +942,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "listBotChatMessages", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/chat/messages",
-		Words: []string{"registered-bots", "chat", "messages"}, Verb: "list", Short: "Read one conversation of the registered bot. Presents the bot's credential.",
+		Words: []string{"registered-bots", "chat", "messages"}, Verb: "list", Short: "Read one conversation of the registered bot. Presents the bot's token.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
@@ -957,7 +957,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "postBotChatMessage", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/chat/messages",
-		Words: []string{"registered-bots", "chat", "messages"}, Verb: "post", Short: "Say something as the registered bot. Presents the bot's credential.",
+		Words: []string{"registered-bots", "chat", "messages"}, Verb: "post", Short: "Say something as the registered bot. Presents the bot's token.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "to", In: "body", Kind: "string", Required: true, Help: "The GRN of the other end, a bot where a member writes and a member where a bot writes (ADR-0321)."},
@@ -972,7 +972,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "readBotChat", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/chat/read",
-		Words: []string{"registered-bots", "chat"}, Verb: "read", Short: "Mark a conversation of the registered bot read. Presents the bot's credential.",
+		Words: []string{"registered-bots", "chat"}, Verb: "read", Short: "Mark a conversation of the registered bot read. Presents the bot's token.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
@@ -983,17 +983,8 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "issueRegisteredBotCredential", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/credential",
-		Words: []string{"registered-bots", "credential"}, Verb: "issue", Short: "Issue the credential a registered bot acts with. Requires the registration's owner.",
-		Args: []string{"bot"}, FromOrg: true,
-		Columns: []string{"bot", "token"},
-		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewIssueRegisteredBotCredentialRequest(server, path[0], path[1])
-		},
-	},
-	{
 		ID: "takeRegisteredBotMail", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking",
-		Words: []string{"registered-bots", "mail", "taking"}, Verb: "take", Short: "Mark mail the registered bot read as taken. Presents the bot's credential.",
+		Words: []string{"registered-bots", "mail", "taking"}, Verb: "take", Short: "Mark mail the registered bot read as taken. Presents the bot's token.",
 		Args: []string{"bot", "mail"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewTakeRegisteredBotMailRequest(server, path[0], path[1], path[2])
@@ -1001,7 +992,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "replyRegisteredBotMail", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply",
-		Words: []string{"registered-bots", "mail"}, Verb: "reply", Short: "Answer mail as the registered bot. Presents the bot's credential.",
+		Words: []string{"registered-bots", "mail"}, Verb: "reply", Short: "Answer mail as the registered bot. Presents the bot's token.",
 		Args: []string{"bot", "mail"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
@@ -1014,7 +1005,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "reportRegisteredBotPresence", Method: "PUT", Path: "/v1/orgs/{org}/registered-bots/{bot}/presence",
-		Words: []string{"registered-bots", "presence"}, Verb: "report", Short: "Report that a registered bot is online, away or offline. Presents the bot's credential.",
+		Words: []string{"registered-bots", "presence"}, Verb: "report", Short: "Report that a registered bot is online, away or offline. Presents the bot's token.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "status", In: "body", Kind: "string", Required: true, Help: ""},
@@ -1040,7 +1031,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "recordRegisteredBotAccess", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/access",
-		Words: []string{"registered-bots", "access"}, Verb: "record", Short: "Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.",
+		Words: []string{"registered-bots", "access"}, Verb: "record", Short: "Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's token.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "actor", In: "body", Kind: "string", Required: true, Help: ""},
@@ -1055,7 +1046,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "issueRegisteredBotConnectionToken", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/connections/token",
-		Words: []string{"registered-bots", "connections", "token"}, Verb: "issue", Short: "Answer an app connection's short access token for the registered bot. Presents the bot's credential.",
+		Words: []string{"registered-bots", "connections", "token"}, Verb: "issue", Short: "Answer an app connection's short access token for the registered bot. Presents the bot's token.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "connection", In: "body", Kind: "string", Required: true, Help: "The name of the organization's app connection, as the gateway's broker secret names it."},
@@ -2209,7 +2200,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "listBotCoworkRoomMessages", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages",
-		Words: []string{"registered-bots", "cowork", "nodes", "room", "messages"}, Verb: "list", Short: "Read a chat room the registered bot is in. Presents the bot's credential.",
+		Words: []string{"registered-bots", "cowork", "nodes", "room", "messages"}, Verb: "list", Short: "Read a chat room the registered bot is in. Presents the bot's token.",
 		Args: []string{"bot", "node"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
@@ -2223,7 +2214,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "postBotCoworkRoomMessage", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages",
-		Words: []string{"registered-bots", "cowork", "nodes", "room", "messages"}, Verb: "post", Short: "Say something in a chat room as the registered bot. Presents the bot's credential.",
+		Words: []string{"registered-bots", "cowork", "nodes", "room", "messages"}, Verb: "post", Short: "Say something in a chat room as the registered bot. Presents the bot's token.",
 		Args: []string{"bot", "node"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
@@ -2256,7 +2247,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "recordCoworkTodoRun", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs",
-		Words: []string{"registered-bots", "cowork", "nodes", "runs"}, Verb: "record", Short: "Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.",
+		Words: []string{"registered-bots", "cowork", "nodes", "runs"}, Verb: "record", Short: "Record a registered bot's run on the to-do assigned to it. Presents the bot's token.",
 		Args: []string{"bot", "node"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "outcome", In: "body", Kind: "string", Required: true, Help: ""},
@@ -2997,7 +2988,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "readBotCoworkNotices", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read",
-		Words: []string{"registered-bots", "cowork", "notices"}, Verb: "read", Short: "Mark a registered bot's notices read. Presents the bot's credential.",
+		Words: []string{"registered-bots", "cowork", "notices"}, Verb: "read", Short: "Mark a registered bot's notices read. Presents the bot's token.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "ids", In: "body", Kind: "strings", Required: false, Help: ""},
@@ -3069,7 +3060,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "recordCoworkPageRun", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs",
-		Words: []string{"registered-bots", "cowork", "pages", "runs"}, Verb: "record", Short: "Record a registered bot's run on a page assigned to it. Presents the bot's credential.",
+		Words: []string{"registered-bots", "cowork", "pages", "runs"}, Verb: "record", Short: "Record a registered bot's run on a page assigned to it. Presents the bot's token.",
 		Args: []string{"bot", "page"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "outcome", In: "body", Kind: "string", Required: true, Help: ""},
@@ -3360,7 +3351,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "listBotCoworkShared", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared",
-		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "list", Short: "The pages shared with the registered bot. Presents the bot's credential.",
+		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "list", Short: "The pages shared with the registered bot. Presents the bot's token.",
 		Args: []string{"bot"}, FromOrg: true,
 		Columns: []string{"share", "kind", "org", "orgName", "owner", "ownerName", "name", "body", "version", "role", "changedAt", "sharedAt", "commentsState.open", "commentsState.revision"},
 		Rows:    "pages",
@@ -3370,7 +3361,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "getBotCoworkSharedPage", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}",
-		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "get", Short: "Read a page shared with the registered bot. Presents the bot's credential.",
+		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "get", Short: "Read a page shared with the registered bot. Presents the bot's token.",
 		Args: []string{"bot", "share"}, FromOrg: true,
 		Columns: []string{"id", "thread", "author", "name", "bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		Rows:    "comments",
@@ -3380,7 +3371,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "changeBotCoworkSharedPage", Method: "PATCH", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}",
-		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "change", Short: "Change a page shared with the registered bot to edit. Presents the bot's credential.",
+		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "change", Short: "Change a page shared with the registered bot to edit. Presents the bot's token.",
 		Args: []string{"bot", "share"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
@@ -3410,7 +3401,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "commentBotCoworkSharedPage", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments",
-		Words: []string{"registered-bots", "cowork", "shared", "comments"}, Verb: "comment", Short: "Comment on a page shared with the registered bot. Presents the bot's credential.",
+		Words: []string{"registered-bots", "cowork", "shared", "comments"}, Verb: "comment", Short: "Comment on a page shared with the registered bot. Presents the bot's token.",
 		Args: []string{"bot", "share"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},

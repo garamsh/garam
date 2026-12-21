@@ -7329,15 +7329,6 @@ type RegisteredBotConnectionTokenRequest struct {
 	Connection string `json:"connection"`
 }
 
-// RegisteredBotCredential defines model for RegisteredBotCredential.
-type RegisteredBotCredential struct {
-	// Bot The registered bot's GRN.
-	Bot string `json:"bot"`
-
-	// Token The credential, presented as `Authorization: Bearer <token>` on the bot's mail, chat and access routes. Answered once.
-	Token string `json:"token"`
-}
-
 // RegisteredBotList defines model for RegisteredBotList.
 type RegisteredBotList struct {
 	Bots []RegisteredBot `json:"bots"`
@@ -12742,18 +12733,18 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/access (the `ListRegisteredBotAccess` operationId).
 	ListRegisteredBotAccess(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RecordRegisteredBotAccessWithBody Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+	// RecordRegisteredBotAccessWithBody Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's token.
 	//
-	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
 	RecordRegisteredBotAccessWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RecordRegisteredBotAccess Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+	// RecordRegisteredBotAccess Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's token.
 	//
-	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12778,21 +12769,21 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
 	ApproveBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListBotChats List the registered bot's conversations. Presents the bot's credential.
+	// ListBotChats List the registered bot's conversations. Presents the bot's token.
 	//
-	// The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
+	// The same answer `listChats` gives a member, for the bot the token stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own token reads it; a session does not, and the token of another bot is not found.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
 	ListBotChats(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListBotChatMessages Read one conversation of the registered bot. Presents the bot's credential.
+	// ListBotChatMessages Read one conversation of the registered bot. Presents the bot's token.
 	//
 	// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
 	ListBotChatMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostBotChatMessageWithBody Say something as the registered bot. Presents the bot's credential.
+	// PostBotChatMessageWithBody Say something as the registered bot. Presents the bot's token.
 	//
 	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 	//
@@ -12801,7 +12792,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
 	PostBotChatMessageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostBotChatMessage Say something as the registered bot. Presents the bot's credential.
+	// PostBotChatMessage Say something as the registered bot. Presents the bot's token.
 	//
 	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 	//
@@ -12810,39 +12801,39 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
 	PostBotChatMessage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body PostBotChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReadBotChat Mark a conversation of the registered bot read. Presents the bot's credential.
+	// ReadBotChat Mark a conversation of the registered bot read. Presents the bot's token.
 	//
 	// The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
 	ReadBotChat(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// IssueRegisteredBotConnectionTokenWithBody Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+	// IssueRegisteredBotConnectionTokenWithBody Answer an app connection's short access token for the registered bot. Presents the bot's token.
 	//
-	// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+	// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own token, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the token stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A token of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the token check is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/connections/token (the `IssueRegisteredBotConnectionToken` operationId).
 	IssueRegisteredBotConnectionTokenWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// IssueRegisteredBotConnectionToken Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+	// IssueRegisteredBotConnectionToken Answer an app connection's short access token for the registered bot. Presents the bot's token.
 	//
-	// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+	// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own token, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the token stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A token of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the token check is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/connections/token (the `IssueRegisteredBotConnectionToken` operationId).
 	IssueRegisteredBotConnectionToken(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body IssueRegisteredBotConnectionTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListBotCoworkRoomMessages Read a chat room the registered bot is in. Presents the bot's credential.
+	// ListBotCoworkRoomMessages Read a chat room the registered bot is in. Presents the bot's token.
 	//
 	// The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `ListBotCoworkRoomMessages` operationId).
 	ListBotCoworkRoomMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostBotCoworkRoomMessageWithBody Say something in a chat room as the registered bot. Presents the bot's credential.
+	// PostBotCoworkRoomMessageWithBody Say something in a chat room as the registered bot. Presents the bot's token.
 	//
 	// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
 	//
@@ -12851,7 +12842,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
 	PostBotCoworkRoomMessageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostBotCoworkRoomMessage Say something in a chat room as the registered bot. Presents the bot's credential.
+	// PostBotCoworkRoomMessage Say something in a chat room as the registered bot. Presents the bot's token.
 	//
 	// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
 	//
@@ -12860,7 +12851,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
 	PostBotCoworkRoomMessage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RecordCoworkTodoRunWithBody Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+	// RecordCoworkTodoRunWithBody Record a registered bot's run on the to-do assigned to it. Presents the bot's token.
 	//
 	// Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 	//
@@ -12871,7 +12862,7 @@ type ClientInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RecordCoworkTodoRunWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RecordCoworkTodoRun Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+	// RecordCoworkTodoRun Record a registered bot's run on the to-do assigned to it. Presents the bot's token.
 	//
 	// Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 	//
@@ -12884,12 +12875,12 @@ type ClientInterface interface {
 
 	// ListBotCoworkNotices List the comments that mention or answer a registered bot. Requires `iam:document.read`.
 	//
-	// One notice for each comment that mentions the bot, or replies in a conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Neither wakes the bot: it finds them here when it looks in its Inbox (ADR-0379).
+	// One notice for each comment that mentions the bot, or replies in a conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own token and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Neither wakes the bot: it finds them here when it looks in its Inbox (ADR-0379).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/notices (the `ListBotCoworkNotices` operationId).
 	ListBotCoworkNotices(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotCoworkNoticesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReadBotCoworkNoticesWithBody Mark a registered bot's notices read. Presents the bot's credential.
+	// ReadBotCoworkNoticesWithBody Mark a registered bot's notices read. Presents the bot's token.
 	//
 	// As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
 	//
@@ -12898,7 +12889,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read (the `ReadBotCoworkNotices` operationId).
 	ReadBotCoworkNoticesWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReadBotCoworkNotices Mark a registered bot's notices read. Presents the bot's credential.
+	// ReadBotCoworkNotices Mark a registered bot's notices read. Presents the bot's token.
 	//
 	// As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
 	//
@@ -12907,7 +12898,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read (the `ReadBotCoworkNotices` operationId).
 	ReadBotCoworkNotices(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReadBotCoworkNoticesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RecordCoworkPageRunWithBody Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+	// RecordCoworkPageRunWithBody Record a registered bot's run on a page assigned to it. Presents the bot's token.
 	//
 	// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
 	//
@@ -12916,7 +12907,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs (the `RecordCoworkPageRun` operationId).
 	RecordCoworkPageRunWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RecordCoworkPageRun Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+	// RecordCoworkPageRun Record a registered bot's run on a page assigned to it. Presents the bot's token.
 	//
 	// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
 	//
@@ -12925,19 +12916,19 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs (the `RecordCoworkPageRun` operationId).
 	RecordCoworkPageRun(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body RecordCoworkPageRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListBotCoworkShared The pages shared with the registered bot. Presents the bot's credential.
+	// ListBotCoworkShared The pages shared with the registered bot. Presents the bot's token.
 	//
 	// The same answer `listCoworkSharedWithMe` gives a person (ADR-0299).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/shared (the `ListBotCoworkShared` operationId).
 	ListBotCoworkShared(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetBotCoworkSharedPage Read a page shared with the registered bot. Presents the bot's credential.
+	// GetBotCoworkSharedPage Read a page shared with the registered bot. Presents the bot's token.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share} (the `GetBotCoworkSharedPage` operationId).
 	GetBotCoworkSharedPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ChangeBotCoworkSharedPageWithBody Change a page shared with the registered bot to edit. Presents the bot's credential.
+	// ChangeBotCoworkSharedPageWithBody Change a page shared with the registered bot to edit. Presents the bot's token.
 	//
 	// The same as `changeCoworkSharedPage` with the bot as the editor (ADR-0299).
 	//
@@ -12946,7 +12937,7 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share} (the `ChangeBotCoworkSharedPage` operationId).
 	ChangeBotCoworkSharedPageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ChangeBotCoworkSharedPage Change a page shared with the registered bot to edit. Presents the bot's credential.
+	// ChangeBotCoworkSharedPage Change a page shared with the registered bot to edit. Presents the bot's token.
 	//
 	// The same as `changeCoworkSharedPage` with the bot as the editor (ADR-0299).
 	//
@@ -12962,7 +12953,7 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments (the `ListBotCoworkSharedPageComments` operationId).
 	ListBotCoworkSharedPageComments(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, params *ListBotCoworkSharedPageCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CommentBotCoworkSharedPageWithBody Comment on a page shared with the registered bot. Presents the bot's credential.
+	// CommentBotCoworkSharedPageWithBody Comment on a page shared with the registered bot. Presents the bot's token.
 	//
 	// The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
 	//
@@ -12971,7 +12962,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments (the `CommentBotCoworkSharedPage` operationId).
 	CommentBotCoworkSharedPageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CommentBotCoworkSharedPage Comment on a page shared with the registered bot. Presents the bot's credential.
+	// CommentBotCoworkSharedPage Comment on a page shared with the registered bot. Presents the bot's token.
 	//
 	// The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
 	//
@@ -13007,17 +12998,10 @@ type ClientInterface interface {
 
 	// ListBotCoworkTasks List the tasks in a registered bot's Inbox. Requires `iam:document.read`.
 	//
-	// The tasks of the organization that name the bot as `assignee`, `next` or `requested_by`, as they stand for the bot, ordered as `listMyCoworkTasks` orders them; with `done`, the ones that are done, the latest first. At most 100 to a page. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Reading it takes nothing up and marks nothing (ADR-0377).
+	// The tasks of the organization that name the bot as `assignee`, `next` or `requested_by`, as they stand for the bot, ordered as `listMyCoworkTasks` orders them; with `done`, the ones that are done, the latest first. At most 100 to a page. The bot reads it with its own token and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Reading it takes nothing up and marks nothing (ADR-0377).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/tasks (the `ListBotCoworkTasks` operationId).
 	ListBotCoworkTasks(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// IssueRegisteredBotCredential Issue the credential a registered bot acts with. Requires the registration's owner.
-	//
-	// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail, chat and access routes and nothing else, and the owner's session reaches none of them.
-	//
-	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
-	IssueRegisteredBotCredential(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetBotIsolationWithBody Set the isolation a registered bot runs with. Requires being its owner.
 	//
@@ -13037,9 +13021,9 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
 	SetBotIsolation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential.
+	// ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's token.
 	//
-	// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own token reads it (ADR-0255): an owner's or an administrator's session does not.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
 	ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13062,7 +13046,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
 	SendRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
+	// ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's token.
 	//
 	// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
 	//
@@ -13071,7 +13055,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply (the `ReplyRegisteredBotMail` operationId).
 	ReplyRegisteredBotMailWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
+	// ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's token.
 	//
 	// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
 	//
@@ -13080,14 +13064,14 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply (the `ReplyRegisteredBotMail` operationId).
 	ReplyRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, body ReplyRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's credential.
+	// TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's token.
 	//
 	// Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 	TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReportRegisteredBotPresenceWithBody Report that a registered bot is online, away or offline. Presents the bot's credential.
+	// ReportRegisteredBotPresenceWithBody Report that a registered bot is online, away or offline. Presents the bot's token.
 	//
 	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 	//
@@ -13096,7 +13080,7 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
 	ReportRegisteredBotPresenceWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReportRegisteredBotPresence Report that a registered bot is online, away or offline. Presents the bot's credential.
+	// ReportRegisteredBotPresence Report that a registered bot is online, away or offline. Presents the bot's token.
 	//
 	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 	//
@@ -21074,9 +21058,9 @@ func (c *Client) ListRegisteredBotAccess(ctx context.Context, org Org, registere
 	return c.Client.Do(req)
 }
 
-// RecordRegisteredBotAccessWithBody Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+// RecordRegisteredBotAccessWithBody Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's token.
 //
-// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 //
 // Takes any type of body and a specified content type.
 //
@@ -21093,9 +21077,9 @@ func (c *Client) RecordRegisteredBotAccessWithBody(ctx context.Context, org Org,
 	return c.Client.Do(req)
 }
 
-// RecordRegisteredBotAccess Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+// RecordRegisteredBotAccess Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's token.
 //
-// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21150,9 +21134,9 @@ func (c *Client) ApproveBotRegistration(ctx context.Context, org Org, registered
 	return c.Client.Do(req)
 }
 
-// ListBotChats List the registered bot's conversations. Presents the bot's credential.
+// ListBotChats List the registered bot's conversations. Presents the bot's token.
 //
-// The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
+// The same answer `listChats` gives a member, for the bot the token stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own token reads it; a session does not, and the token of another bot is not found.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
 func (c *Client) ListBotChats(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21167,7 +21151,7 @@ func (c *Client) ListBotChats(ctx context.Context, org Org, registeredBotSlug Re
 	return c.Client.Do(req)
 }
 
-// ListBotChatMessages Read one conversation of the registered bot. Presents the bot's credential.
+// ListBotChatMessages Read one conversation of the registered bot. Presents the bot's token.
 //
 // The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 //
@@ -21184,7 +21168,7 @@ func (c *Client) ListBotChatMessages(ctx context.Context, org Org, registeredBot
 	return c.Client.Do(req)
 }
 
-// PostBotChatMessageWithBody Say something as the registered bot. Presents the bot's credential.
+// PostBotChatMessageWithBody Say something as the registered bot. Presents the bot's token.
 //
 // The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 //
@@ -21203,7 +21187,7 @@ func (c *Client) PostBotChatMessageWithBody(ctx context.Context, org Org, regist
 	return c.Client.Do(req)
 }
 
-// PostBotChatMessage Say something as the registered bot. Presents the bot's credential.
+// PostBotChatMessage Say something as the registered bot. Presents the bot's token.
 //
 // The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 //
@@ -21222,7 +21206,7 @@ func (c *Client) PostBotChatMessage(ctx context.Context, org Org, registeredBotS
 	return c.Client.Do(req)
 }
 
-// ReadBotChat Mark a conversation of the registered bot read. Presents the bot's credential.
+// ReadBotChat Mark a conversation of the registered bot read. Presents the bot's token.
 //
 // The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
 //
@@ -21239,9 +21223,9 @@ func (c *Client) ReadBotChat(ctx context.Context, org Org, registeredBotSlug Reg
 	return c.Client.Do(req)
 }
 
-// IssueRegisteredBotConnectionTokenWithBody Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+// IssueRegisteredBotConnectionTokenWithBody Answer an app connection's short access token for the registered bot. Presents the bot's token.
 //
-// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own token, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the token stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A token of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the token check is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
 //
 // Takes any type of body and a specified content type.
 //
@@ -21258,9 +21242,9 @@ func (c *Client) IssueRegisteredBotConnectionTokenWithBody(ctx context.Context, 
 	return c.Client.Do(req)
 }
 
-// IssueRegisteredBotConnectionToken Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+// IssueRegisteredBotConnectionToken Answer an app connection's short access token for the registered bot. Presents the bot's token.
 //
-// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own token, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the token stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A token of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the token check is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21277,7 +21261,7 @@ func (c *Client) IssueRegisteredBotConnectionToken(ctx context.Context, org Org,
 	return c.Client.Do(req)
 }
 
-// ListBotCoworkRoomMessages Read a chat room the registered bot is in. Presents the bot's credential.
+// ListBotCoworkRoomMessages Read a chat room the registered bot is in. Presents the bot's token.
 //
 // The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
 //
@@ -21294,7 +21278,7 @@ func (c *Client) ListBotCoworkRoomMessages(ctx context.Context, org Org, registe
 	return c.Client.Do(req)
 }
 
-// PostBotCoworkRoomMessageWithBody Say something in a chat room as the registered bot. Presents the bot's credential.
+// PostBotCoworkRoomMessageWithBody Say something in a chat room as the registered bot. Presents the bot's token.
 //
 // The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
 //
@@ -21313,7 +21297,7 @@ func (c *Client) PostBotCoworkRoomMessageWithBody(ctx context.Context, org Org, 
 	return c.Client.Do(req)
 }
 
-// PostBotCoworkRoomMessage Say something in a chat room as the registered bot. Presents the bot's credential.
+// PostBotCoworkRoomMessage Say something in a chat room as the registered bot. Presents the bot's token.
 //
 // The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
 //
@@ -21332,7 +21316,7 @@ func (c *Client) PostBotCoworkRoomMessage(ctx context.Context, org Org, register
 	return c.Client.Do(req)
 }
 
-// RecordCoworkTodoRunWithBody Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+// RecordCoworkTodoRunWithBody Record a registered bot's run on the to-do assigned to it. Presents the bot's token.
 //
 // Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 //
@@ -21352,7 +21336,7 @@ func (c *Client) RecordCoworkTodoRunWithBody(ctx context.Context, org Org, regis
 	return c.Client.Do(req)
 }
 
-// RecordCoworkTodoRun Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+// RecordCoworkTodoRun Record a registered bot's run on the to-do assigned to it. Presents the bot's token.
 //
 // Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 //
@@ -21374,7 +21358,7 @@ func (c *Client) RecordCoworkTodoRun(ctx context.Context, org Org, registeredBot
 
 // ListBotCoworkNotices List the comments that mention or answer a registered bot. Requires `iam:document.read`.
 //
-// One notice for each comment that mentions the bot, or replies in a conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Neither wakes the bot: it finds them here when it looks in its Inbox (ADR-0379).
+// One notice for each comment that mentions the bot, or replies in a conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own token and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Neither wakes the bot: it finds them here when it looks in its Inbox (ADR-0379).
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/notices (the `ListBotCoworkNotices` operationId).
 func (c *Client) ListBotCoworkNotices(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotCoworkNoticesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21389,7 +21373,7 @@ func (c *Client) ListBotCoworkNotices(ctx context.Context, org Org, registeredBo
 	return c.Client.Do(req)
 }
 
-// ReadBotCoworkNoticesWithBody Mark a registered bot's notices read. Presents the bot's credential.
+// ReadBotCoworkNoticesWithBody Mark a registered bot's notices read. Presents the bot's token.
 //
 // As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
 //
@@ -21408,7 +21392,7 @@ func (c *Client) ReadBotCoworkNoticesWithBody(ctx context.Context, org Org, regi
 	return c.Client.Do(req)
 }
 
-// ReadBotCoworkNotices Mark a registered bot's notices read. Presents the bot's credential.
+// ReadBotCoworkNotices Mark a registered bot's notices read. Presents the bot's token.
 //
 // As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
 //
@@ -21427,7 +21411,7 @@ func (c *Client) ReadBotCoworkNotices(ctx context.Context, org Org, registeredBo
 	return c.Client.Do(req)
 }
 
-// RecordCoworkPageRunWithBody Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+// RecordCoworkPageRunWithBody Record a registered bot's run on a page assigned to it. Presents the bot's token.
 //
 // Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
 //
@@ -21446,7 +21430,7 @@ func (c *Client) RecordCoworkPageRunWithBody(ctx context.Context, org Org, regis
 	return c.Client.Do(req)
 }
 
-// RecordCoworkPageRun Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+// RecordCoworkPageRun Record a registered bot's run on a page assigned to it. Presents the bot's token.
 //
 // Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
 //
@@ -21465,7 +21449,7 @@ func (c *Client) RecordCoworkPageRun(ctx context.Context, org Org, registeredBot
 	return c.Client.Do(req)
 }
 
-// ListBotCoworkShared The pages shared with the registered bot. Presents the bot's credential.
+// ListBotCoworkShared The pages shared with the registered bot. Presents the bot's token.
 //
 // The same answer `listCoworkSharedWithMe` gives a person (ADR-0299).
 //
@@ -21482,7 +21466,7 @@ func (c *Client) ListBotCoworkShared(ctx context.Context, org Org, registeredBot
 	return c.Client.Do(req)
 }
 
-// GetBotCoworkSharedPage Read a page shared with the registered bot. Presents the bot's credential.
+// GetBotCoworkSharedPage Read a page shared with the registered bot. Presents the bot's token.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share} (the `GetBotCoworkSharedPage` operationId).
 func (c *Client) GetBotCoworkSharedPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21497,7 +21481,7 @@ func (c *Client) GetBotCoworkSharedPage(ctx context.Context, org Org, registered
 	return c.Client.Do(req)
 }
 
-// ChangeBotCoworkSharedPageWithBody Change a page shared with the registered bot to edit. Presents the bot's credential.
+// ChangeBotCoworkSharedPageWithBody Change a page shared with the registered bot to edit. Presents the bot's token.
 //
 // The same as `changeCoworkSharedPage` with the bot as the editor (ADR-0299).
 //
@@ -21516,7 +21500,7 @@ func (c *Client) ChangeBotCoworkSharedPageWithBody(ctx context.Context, org Org,
 	return c.Client.Do(req)
 }
 
-// ChangeBotCoworkSharedPage Change a page shared with the registered bot to edit. Presents the bot's credential.
+// ChangeBotCoworkSharedPage Change a page shared with the registered bot to edit. Presents the bot's token.
 //
 // The same as `changeCoworkSharedPage` with the bot as the editor (ADR-0299).
 //
@@ -21552,7 +21536,7 @@ func (c *Client) ListBotCoworkSharedPageComments(ctx context.Context, org Org, r
 	return c.Client.Do(req)
 }
 
-// CommentBotCoworkSharedPageWithBody Comment on a page shared with the registered bot. Presents the bot's credential.
+// CommentBotCoworkSharedPageWithBody Comment on a page shared with the registered bot. Presents the bot's token.
 //
 // The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
 //
@@ -21571,7 +21555,7 @@ func (c *Client) CommentBotCoworkSharedPageWithBody(ctx context.Context, org Org
 	return c.Client.Do(req)
 }
 
-// CommentBotCoworkSharedPage Comment on a page shared with the registered bot. Presents the bot's credential.
+// CommentBotCoworkSharedPage Comment on a page shared with the registered bot. Presents the bot's token.
 //
 // The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
 //
@@ -21647,28 +21631,11 @@ func (c *Client) ChangeBotCoworkSharedPageComment(ctx context.Context, org Org, 
 
 // ListBotCoworkTasks List the tasks in a registered bot's Inbox. Requires `iam:document.read`.
 //
-// The tasks of the organization that name the bot as `assignee`, `next` or `requested_by`, as they stand for the bot, ordered as `listMyCoworkTasks` orders them; with `done`, the ones that are done, the latest first. At most 100 to a page. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Reading it takes nothing up and marks nothing (ADR-0377).
+// The tasks of the organization that name the bot as `assignee`, `next` or `requested_by`, as they stand for the bot, ordered as `listMyCoworkTasks` orders them; with `done`, the ones that are done, the latest first. At most 100 to a page. The bot reads it with its own token and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Reading it takes nothing up and marks nothing (ADR-0377).
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/tasks (the `ListBotCoworkTasks` operationId).
 func (c *Client) ListBotCoworkTasks(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotCoworkTasksRequest(c.Server, org, registeredBotSlug, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// IssueRegisteredBotCredential Issue the credential a registered bot acts with. Requires the registration's owner.
-//
-// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail, chat and access routes and nothing else, and the owner's session reaches none of them.
-//
-// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
-func (c *Client) IssueRegisteredBotCredential(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewIssueRegisteredBotCredentialRequest(c.Server, org, registeredBotSlug)
 	if err != nil {
 		return nil, err
 	}
@@ -21717,9 +21684,9 @@ func (c *Client) SetBotIsolation(ctx context.Context, org Org, registeredBotSlug
 	return c.Client.Do(req)
 }
 
-// ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential.
+// ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's token.
 //
-// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own token reads it (ADR-0255): an owner's or an administrator's session does not.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
 func (c *Client) ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21772,7 +21739,7 @@ func (c *Client) SendRegisteredBotMail(ctx context.Context, org Org, registeredB
 	return c.Client.Do(req)
 }
 
-// ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
+// ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's token.
 //
 // Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
 //
@@ -21791,7 +21758,7 @@ func (c *Client) ReplyRegisteredBotMailWithBody(ctx context.Context, org Org, re
 	return c.Client.Do(req)
 }
 
-// ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
+// ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's token.
 //
 // Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
 //
@@ -21810,7 +21777,7 @@ func (c *Client) ReplyRegisteredBotMail(ctx context.Context, org Org, registered
 	return c.Client.Do(req)
 }
 
-// TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's credential.
+// TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's token.
 //
 // Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
 //
@@ -21827,7 +21794,7 @@ func (c *Client) TakeRegisteredBotMail(ctx context.Context, org Org, registeredB
 	return c.Client.Do(req)
 }
 
-// ReportRegisteredBotPresenceWithBody Report that a registered bot is online, away or offline. Presents the bot's credential.
+// ReportRegisteredBotPresenceWithBody Report that a registered bot is online, away or offline. Presents the bot's token.
 //
 // The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 //
@@ -21846,7 +21813,7 @@ func (c *Client) ReportRegisteredBotPresenceWithBody(ctx context.Context, org Or
 	return c.Client.Do(req)
 }
 
-// ReportRegisteredBotPresence Report that a registered bot is online, away or offline. Presents the bot's credential.
+// ReportRegisteredBotPresence Report that a registered bot is online, away or offline. Presents the bot's token.
 //
 // The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 //
@@ -39497,47 +39464,6 @@ func NewListBotCoworkTasksRequest(server string, org Org, registeredBotSlug Regi
 	return req, nil
 }
 
-// NewIssueRegisteredBotCredentialRequest constructs an http.Request for the IssueRegisteredBotCredential method
-func NewIssueRegisteredBotCredentialRequest(server string, org Org, registeredBotSlug RegisteredBotSlug) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/credential"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
 // NewSetBotIsolationRequest calls the generic SetBotIsolation builder with application/json body
 func NewSetBotIsolationRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -44885,18 +44811,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/access (the `ListRegisteredBotAccess` operationId).
 	ListRegisteredBotAccessWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*ListRegisteredBotAccessResponse, error)
 
-	// RecordRegisteredBotAccessWithBodyWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+	// RecordRegisteredBotAccessWithBodyWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's token.
 	//
-	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
 	RecordRegisteredBotAccessWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordRegisteredBotAccessResponse, error)
 
-	// RecordRegisteredBotAccessWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+	// RecordRegisteredBotAccessWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's token.
 	//
-	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44921,16 +44847,16 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
 	ApproveBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBotRegistrationResponse, error)
 
-	// ListBotChatsWithResponse List the registered bot's conversations. Presents the bot's credential.
+	// ListBotChatsWithResponse List the registered bot's conversations. Presents the bot's token.
 	//
-	// The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
+	// The same answer `listChats` gives a member, for the bot the token stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own token reads it; a session does not, and the token of another bot is not found.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
 	ListBotChatsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*ListBotChatsResponse, error)
 
-	// ListBotChatMessagesWithResponse Read one conversation of the registered bot. Presents the bot's credential.
+	// ListBotChatMessagesWithResponse Read one conversation of the registered bot. Presents the bot's token.
 	//
 	// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 	//
@@ -44939,7 +44865,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
 	ListBotChatMessagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*ListBotChatMessagesResponse, error)
 
-	// PostBotChatMessageWithBodyWithResponse Say something as the registered bot. Presents the bot's credential.
+	// PostBotChatMessageWithBodyWithResponse Say something as the registered bot. Presents the bot's token.
 	//
 	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 	//
@@ -44948,7 +44874,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
 	PostBotChatMessageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBotChatMessageResponse, error)
 
-	// PostBotChatMessageWithResponse Say something as the registered bot. Presents the bot's credential.
+	// PostBotChatMessageWithResponse Say something as the registered bot. Presents the bot's token.
 	//
 	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 	//
@@ -44957,7 +44883,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
 	PostBotChatMessageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body PostBotChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostBotChatMessageResponse, error)
 
-	// ReadBotChatWithResponse Mark a conversation of the registered bot read. Presents the bot's credential.
+	// ReadBotChatWithResponse Mark a conversation of the registered bot read. Presents the bot's token.
 	//
 	// The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
 	//
@@ -44966,25 +44892,25 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
 	ReadBotChatWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*ReadBotChatResponse, error)
 
-	// IssueRegisteredBotConnectionTokenWithBodyWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+	// IssueRegisteredBotConnectionTokenWithBodyWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's token.
 	//
-	// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+	// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own token, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the token stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A token of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the token check is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/connections/token (the `IssueRegisteredBotConnectionToken` operationId).
 	IssueRegisteredBotConnectionTokenWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IssueRegisteredBotConnectionTokenResponse, error)
 
-	// IssueRegisteredBotConnectionTokenWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+	// IssueRegisteredBotConnectionTokenWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's token.
 	//
-	// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+	// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own token, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the token stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A token of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the token check is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/connections/token (the `IssueRegisteredBotConnectionToken` operationId).
 	IssueRegisteredBotConnectionTokenWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body IssueRegisteredBotConnectionTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*IssueRegisteredBotConnectionTokenResponse, error)
 
-	// ListBotCoworkRoomMessagesWithResponse Read a chat room the registered bot is in. Presents the bot's credential.
+	// ListBotCoworkRoomMessagesWithResponse Read a chat room the registered bot is in. Presents the bot's token.
 	//
 	// The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
 	//
@@ -44993,7 +44919,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `ListBotCoworkRoomMessages` operationId).
 	ListBotCoworkRoomMessagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*ListBotCoworkRoomMessagesResponse, error)
 
-	// PostBotCoworkRoomMessageWithBodyWithResponse Say something in a chat room as the registered bot. Presents the bot's credential.
+	// PostBotCoworkRoomMessageWithBodyWithResponse Say something in a chat room as the registered bot. Presents the bot's token.
 	//
 	// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
 	//
@@ -45002,7 +44928,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
 	PostBotCoworkRoomMessageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBotCoworkRoomMessageResponse, error)
 
-	// PostBotCoworkRoomMessageWithResponse Say something in a chat room as the registered bot. Presents the bot's credential.
+	// PostBotCoworkRoomMessageWithResponse Say something in a chat room as the registered bot. Presents the bot's token.
 	//
 	// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
 	//
@@ -45011,7 +44937,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
 	PostBotCoworkRoomMessageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostBotCoworkRoomMessageResponse, error)
 
-	// RecordCoworkTodoRunWithBodyWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+	// RecordCoworkTodoRunWithBodyWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's token.
 	//
 	// Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 	//
@@ -45022,7 +44948,7 @@ type ClientWithResponsesInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RecordCoworkTodoRunWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordCoworkTodoRunResponse, error)
 
-	// RecordCoworkTodoRunWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+	// RecordCoworkTodoRunWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's token.
 	//
 	// Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 	//
@@ -45035,14 +44961,14 @@ type ClientWithResponsesInterface interface {
 
 	// ListBotCoworkNoticesWithResponse List the comments that mention or answer a registered bot. Requires `iam:document.read`.
 	//
-	// One notice for each comment that mentions the bot, or replies in a conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Neither wakes the bot: it finds them here when it looks in its Inbox (ADR-0379).
+	// One notice for each comment that mentions the bot, or replies in a conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own token and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Neither wakes the bot: it finds them here when it looks in its Inbox (ADR-0379).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/notices (the `ListBotCoworkNotices` operationId).
 	ListBotCoworkNoticesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotCoworkNoticesParams, reqEditors ...RequestEditorFn) (*ListBotCoworkNoticesResponse, error)
 
-	// ReadBotCoworkNoticesWithBodyWithResponse Mark a registered bot's notices read. Presents the bot's credential.
+	// ReadBotCoworkNoticesWithBodyWithResponse Mark a registered bot's notices read. Presents the bot's token.
 	//
 	// As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
 	//
@@ -45051,7 +44977,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read (the `ReadBotCoworkNotices` operationId).
 	ReadBotCoworkNoticesWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReadBotCoworkNoticesResponse, error)
 
-	// ReadBotCoworkNoticesWithResponse Mark a registered bot's notices read. Presents the bot's credential.
+	// ReadBotCoworkNoticesWithResponse Mark a registered bot's notices read. Presents the bot's token.
 	//
 	// As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
 	//
@@ -45060,7 +44986,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read (the `ReadBotCoworkNotices` operationId).
 	ReadBotCoworkNoticesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReadBotCoworkNoticesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReadBotCoworkNoticesResponse, error)
 
-	// RecordCoworkPageRunWithBodyWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+	// RecordCoworkPageRunWithBodyWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's token.
 	//
 	// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
 	//
@@ -45069,7 +44995,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs (the `RecordCoworkPageRun` operationId).
 	RecordCoworkPageRunWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordCoworkPageRunResponse, error)
 
-	// RecordCoworkPageRunWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+	// RecordCoworkPageRunWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's token.
 	//
 	// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
 	//
@@ -45078,7 +45004,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs (the `RecordCoworkPageRun` operationId).
 	RecordCoworkPageRunWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body RecordCoworkPageRunJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordCoworkPageRunResponse, error)
 
-	// ListBotCoworkSharedWithResponse The pages shared with the registered bot. Presents the bot's credential.
+	// ListBotCoworkSharedWithResponse The pages shared with the registered bot. Presents the bot's token.
 	//
 	// The same answer `listCoworkSharedWithMe` gives a person (ADR-0299).
 	//
@@ -45087,14 +45013,14 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/shared (the `ListBotCoworkShared` operationId).
 	ListBotCoworkSharedWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*ListBotCoworkSharedResponse, error)
 
-	// GetBotCoworkSharedPageWithResponse Read a page shared with the registered bot. Presents the bot's credential.
+	// GetBotCoworkSharedPageWithResponse Read a page shared with the registered bot. Presents the bot's token.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share} (the `GetBotCoworkSharedPage` operationId).
 	GetBotCoworkSharedPageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, reqEditors ...RequestEditorFn) (*GetBotCoworkSharedPageResponse, error)
 
-	// ChangeBotCoworkSharedPageWithBodyWithResponse Change a page shared with the registered bot to edit. Presents the bot's credential.
+	// ChangeBotCoworkSharedPageWithBodyWithResponse Change a page shared with the registered bot to edit. Presents the bot's token.
 	//
 	// The same as `changeCoworkSharedPage` with the bot as the editor (ADR-0299).
 	//
@@ -45103,7 +45029,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share} (the `ChangeBotCoworkSharedPage` operationId).
 	ChangeBotCoworkSharedPageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeBotCoworkSharedPageResponse, error)
 
-	// ChangeBotCoworkSharedPageWithResponse Change a page shared with the registered bot to edit. Presents the bot's credential.
+	// ChangeBotCoworkSharedPageWithResponse Change a page shared with the registered bot to edit. Presents the bot's token.
 	//
 	// The same as `changeCoworkSharedPage` with the bot as the editor (ADR-0299).
 	//
@@ -45121,7 +45047,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments (the `ListBotCoworkSharedPageComments` operationId).
 	ListBotCoworkSharedPageCommentsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, params *ListBotCoworkSharedPageCommentsParams, reqEditors ...RequestEditorFn) (*ListBotCoworkSharedPageCommentsResponse, error)
 
-	// CommentBotCoworkSharedPageWithBodyWithResponse Comment on a page shared with the registered bot. Presents the bot's credential.
+	// CommentBotCoworkSharedPageWithBodyWithResponse Comment on a page shared with the registered bot. Presents the bot's token.
 	//
 	// The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
 	//
@@ -45130,7 +45056,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments (the `CommentBotCoworkSharedPage` operationId).
 	CommentBotCoworkSharedPageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommentBotCoworkSharedPageResponse, error)
 
-	// CommentBotCoworkSharedPageWithResponse Comment on a page shared with the registered bot. Presents the bot's credential.
+	// CommentBotCoworkSharedPageWithResponse Comment on a page shared with the registered bot. Presents the bot's token.
 	//
 	// The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
 	//
@@ -45168,21 +45094,12 @@ type ClientWithResponsesInterface interface {
 
 	// ListBotCoworkTasksWithResponse List the tasks in a registered bot's Inbox. Requires `iam:document.read`.
 	//
-	// The tasks of the organization that name the bot as `assignee`, `next` or `requested_by`, as they stand for the bot, ordered as `listMyCoworkTasks` orders them; with `done`, the ones that are done, the latest first. At most 100 to a page. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Reading it takes nothing up and marks nothing (ADR-0377).
+	// The tasks of the organization that name the bot as `assignee`, `next` or `requested_by`, as they stand for the bot, ordered as `listMyCoworkTasks` orders them; with `done`, the ones that are done, the latest first. At most 100 to a page. The bot reads it with its own token and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Reading it takes nothing up and marks nothing (ADR-0377).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/tasks (the `ListBotCoworkTasks` operationId).
 	ListBotCoworkTasksWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotCoworkTasksParams, reqEditors ...RequestEditorFn) (*ListBotCoworkTasksResponse, error)
-
-	// IssueRegisteredBotCredentialWithResponse Issue the credential a registered bot acts with. Requires the registration's owner.
-	//
-	// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail, chat and access routes and nothing else, and the owner's session reaches none of them.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
-	IssueRegisteredBotCredentialWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*IssueRegisteredBotCredentialResponse, error)
 
 	// SetBotIsolationWithBodyWithResponse Set the isolation a registered bot runs with. Requires being its owner.
 	//
@@ -45202,9 +45119,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
 	SetBotIsolationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotIsolationResponse, error)
 
-	// ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
+	// ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's token.
 	//
-	// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own token reads it (ADR-0255): an owner's or an administrator's session does not.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45229,7 +45146,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
 	SendRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendRegisteredBotMailResponse, error)
 
-	// ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
+	// ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's token.
 	//
 	// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
 	//
@@ -45238,7 +45155,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply (the `ReplyRegisteredBotMail` operationId).
 	ReplyRegisteredBotMailWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyRegisteredBotMailResponse, error)
 
-	// ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
+	// ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's token.
 	//
 	// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
 	//
@@ -45247,7 +45164,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply (the `ReplyRegisteredBotMail` operationId).
 	ReplyRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, body ReplyRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyRegisteredBotMailResponse, error)
 
-	// TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's credential.
+	// TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's token.
 	//
 	// Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
 	//
@@ -45256,7 +45173,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 	TakeRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*TakeRegisteredBotMailResponse, error)
 
-	// ReportRegisteredBotPresenceWithBodyWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
+	// ReportRegisteredBotPresenceWithBodyWithResponse Report that a registered bot is online, away or offline. Presents the bot's token.
 	//
 	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 	//
@@ -45265,7 +45182,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
 	ReportRegisteredBotPresenceWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportRegisteredBotPresenceResponse, error)
 
-	// ReportRegisteredBotPresenceWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
+	// ReportRegisteredBotPresenceWithResponse Report that a registered bot is online, away or offline. Presents the bot's token.
 	//
 	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 	//
@@ -69570,89 +69487,6 @@ func (r ListBotCoworkTasksResponse) ContentType() string {
 	return ""
 }
 
-type IssueRegisteredBotCredentialResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *RegisteredBotCredential
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *Error
-	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
-	ApplicationproblemJSON429 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r IssueRegisteredBotCredentialResponse) GetJSON201() *RegisteredBotCredential {
-	return r.JSON201
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r IssueRegisteredBotCredentialResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r IssueRegisteredBotCredentialResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r IssueRegisteredBotCredentialResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r IssueRegisteredBotCredentialResponse) GetApplicationproblemJSON409() *Error {
-	return r.ApplicationproblemJSON409
-}
-
-// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
-func (r IssueRegisteredBotCredentialResponse) GetApplicationproblemJSON429() *Error {
-	return r.ApplicationproblemJSON429
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r IssueRegisteredBotCredentialResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r IssueRegisteredBotCredentialResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r IssueRegisteredBotCredentialResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r IssueRegisteredBotCredentialResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r IssueRegisteredBotCredentialResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type SetBotIsolationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -78125,9 +77959,9 @@ func (c *ClientWithResponses) ListRegisteredBotAccessWithResponse(ctx context.Co
 	return ParseListRegisteredBotAccessResponse(rsp)
 }
 
-// RecordRegisteredBotAccessWithBodyWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+// RecordRegisteredBotAccessWithBodyWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's token.
 //
-// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -78140,9 +77974,9 @@ func (c *ClientWithResponses) RecordRegisteredBotAccessWithBodyWithResponse(ctx 
 	return ParseRecordRegisteredBotAccessResponse(rsp)
 }
 
-// RecordRegisteredBotAccessWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+// RecordRegisteredBotAccessWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's token.
 //
-// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -78185,9 +78019,9 @@ func (c *ClientWithResponses) ApproveBotRegistrationWithResponse(ctx context.Con
 	return ParseApproveBotRegistrationResponse(rsp)
 }
 
-// ListBotChatsWithResponse List the registered bot's conversations. Presents the bot's credential.
+// ListBotChatsWithResponse List the registered bot's conversations. Presents the bot's token.
 //
-// The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
+// The same answer `listChats` gives a member, for the bot the token stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own token reads it; a session does not, and the token of another bot is not found.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -78200,7 +78034,7 @@ func (c *ClientWithResponses) ListBotChatsWithResponse(ctx context.Context, org 
 	return ParseListBotChatsResponse(rsp)
 }
 
-// ListBotChatMessagesWithResponse Read one conversation of the registered bot. Presents the bot's credential.
+// ListBotChatMessagesWithResponse Read one conversation of the registered bot. Presents the bot's token.
 //
 // The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 //
@@ -78215,7 +78049,7 @@ func (c *ClientWithResponses) ListBotChatMessagesWithResponse(ctx context.Contex
 	return ParseListBotChatMessagesResponse(rsp)
 }
 
-// PostBotChatMessageWithBodyWithResponse Say something as the registered bot. Presents the bot's credential.
+// PostBotChatMessageWithBodyWithResponse Say something as the registered bot. Presents the bot's token.
 //
 // The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 //
@@ -78230,7 +78064,7 @@ func (c *ClientWithResponses) PostBotChatMessageWithBodyWithResponse(ctx context
 	return ParsePostBotChatMessageResponse(rsp)
 }
 
-// PostBotChatMessageWithResponse Say something as the registered bot. Presents the bot's credential.
+// PostBotChatMessageWithResponse Say something as the registered bot. Presents the bot's token.
 //
 // The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 //
@@ -78245,7 +78079,7 @@ func (c *ClientWithResponses) PostBotChatMessageWithResponse(ctx context.Context
 	return ParsePostBotChatMessageResponse(rsp)
 }
 
-// ReadBotChatWithResponse Mark a conversation of the registered bot read. Presents the bot's credential.
+// ReadBotChatWithResponse Mark a conversation of the registered bot read. Presents the bot's token.
 //
 // The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
 //
@@ -78260,9 +78094,9 @@ func (c *ClientWithResponses) ReadBotChatWithResponse(ctx context.Context, org O
 	return ParseReadBotChatResponse(rsp)
 }
 
-// IssueRegisteredBotConnectionTokenWithBodyWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+// IssueRegisteredBotConnectionTokenWithBodyWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's token.
 //
-// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own token, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the token stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A token of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the token check is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -78275,9 +78109,9 @@ func (c *ClientWithResponses) IssueRegisteredBotConnectionTokenWithBodyWithRespo
 	return ParseIssueRegisteredBotConnectionTokenResponse(rsp)
 }
 
-// IssueRegisteredBotConnectionTokenWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's credential.
+// IssueRegisteredBotConnectionTokenWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's token.
 //
-// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+// The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own token, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the token stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A token of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the token check is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -78290,7 +78124,7 @@ func (c *ClientWithResponses) IssueRegisteredBotConnectionTokenWithResponse(ctx 
 	return ParseIssueRegisteredBotConnectionTokenResponse(rsp)
 }
 
-// ListBotCoworkRoomMessagesWithResponse Read a chat room the registered bot is in. Presents the bot's credential.
+// ListBotCoworkRoomMessagesWithResponse Read a chat room the registered bot is in. Presents the bot's token.
 //
 // The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
 //
@@ -78305,7 +78139,7 @@ func (c *ClientWithResponses) ListBotCoworkRoomMessagesWithResponse(ctx context.
 	return ParseListBotCoworkRoomMessagesResponse(rsp)
 }
 
-// PostBotCoworkRoomMessageWithBodyWithResponse Say something in a chat room as the registered bot. Presents the bot's credential.
+// PostBotCoworkRoomMessageWithBodyWithResponse Say something in a chat room as the registered bot. Presents the bot's token.
 //
 // The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
 //
@@ -78320,7 +78154,7 @@ func (c *ClientWithResponses) PostBotCoworkRoomMessageWithBodyWithResponse(ctx c
 	return ParsePostBotCoworkRoomMessageResponse(rsp)
 }
 
-// PostBotCoworkRoomMessageWithResponse Say something in a chat room as the registered bot. Presents the bot's credential.
+// PostBotCoworkRoomMessageWithResponse Say something in a chat room as the registered bot. Presents the bot's token.
 //
 // The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
 //
@@ -78335,7 +78169,7 @@ func (c *ClientWithResponses) PostBotCoworkRoomMessageWithResponse(ctx context.C
 	return ParsePostBotCoworkRoomMessageResponse(rsp)
 }
 
-// RecordCoworkTodoRunWithBodyWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+// RecordCoworkTodoRunWithBodyWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's token.
 //
 // Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 //
@@ -78352,7 +78186,7 @@ func (c *ClientWithResponses) RecordCoworkTodoRunWithBodyWithResponse(ctx contex
 	return ParseRecordCoworkTodoRunResponse(rsp)
 }
 
-// RecordCoworkTodoRunWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+// RecordCoworkTodoRunWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's token.
 //
 // Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 //
@@ -78370,7 +78204,7 @@ func (c *ClientWithResponses) RecordCoworkTodoRunWithResponse(ctx context.Contex
 
 // ListBotCoworkNoticesWithResponse List the comments that mention or answer a registered bot. Requires `iam:document.read`.
 //
-// One notice for each comment that mentions the bot, or replies in a conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Neither wakes the bot: it finds them here when it looks in its Inbox (ADR-0379).
+// One notice for each comment that mentions the bot, or replies in a conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own token and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Neither wakes the bot: it finds them here when it looks in its Inbox (ADR-0379).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -78383,7 +78217,7 @@ func (c *ClientWithResponses) ListBotCoworkNoticesWithResponse(ctx context.Conte
 	return ParseListBotCoworkNoticesResponse(rsp)
 }
 
-// ReadBotCoworkNoticesWithBodyWithResponse Mark a registered bot's notices read. Presents the bot's credential.
+// ReadBotCoworkNoticesWithBodyWithResponse Mark a registered bot's notices read. Presents the bot's token.
 //
 // As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
 //
@@ -78398,7 +78232,7 @@ func (c *ClientWithResponses) ReadBotCoworkNoticesWithBodyWithResponse(ctx conte
 	return ParseReadBotCoworkNoticesResponse(rsp)
 }
 
-// ReadBotCoworkNoticesWithResponse Mark a registered bot's notices read. Presents the bot's credential.
+// ReadBotCoworkNoticesWithResponse Mark a registered bot's notices read. Presents the bot's token.
 //
 // As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
 //
@@ -78413,7 +78247,7 @@ func (c *ClientWithResponses) ReadBotCoworkNoticesWithResponse(ctx context.Conte
 	return ParseReadBotCoworkNoticesResponse(rsp)
 }
 
-// RecordCoworkPageRunWithBodyWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+// RecordCoworkPageRunWithBodyWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's token.
 //
 // Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
 //
@@ -78428,7 +78262,7 @@ func (c *ClientWithResponses) RecordCoworkPageRunWithBodyWithResponse(ctx contex
 	return ParseRecordCoworkPageRunResponse(rsp)
 }
 
-// RecordCoworkPageRunWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+// RecordCoworkPageRunWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's token.
 //
 // Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
 //
@@ -78443,7 +78277,7 @@ func (c *ClientWithResponses) RecordCoworkPageRunWithResponse(ctx context.Contex
 	return ParseRecordCoworkPageRunResponse(rsp)
 }
 
-// ListBotCoworkSharedWithResponse The pages shared with the registered bot. Presents the bot's credential.
+// ListBotCoworkSharedWithResponse The pages shared with the registered bot. Presents the bot's token.
 //
 // The same answer `listCoworkSharedWithMe` gives a person (ADR-0299).
 //
@@ -78458,7 +78292,7 @@ func (c *ClientWithResponses) ListBotCoworkSharedWithResponse(ctx context.Contex
 	return ParseListBotCoworkSharedResponse(rsp)
 }
 
-// GetBotCoworkSharedPageWithResponse Read a page shared with the registered bot. Presents the bot's credential.
+// GetBotCoworkSharedPageWithResponse Read a page shared with the registered bot. Presents the bot's token.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -78471,7 +78305,7 @@ func (c *ClientWithResponses) GetBotCoworkSharedPageWithResponse(ctx context.Con
 	return ParseGetBotCoworkSharedPageResponse(rsp)
 }
 
-// ChangeBotCoworkSharedPageWithBodyWithResponse Change a page shared with the registered bot to edit. Presents the bot's credential.
+// ChangeBotCoworkSharedPageWithBodyWithResponse Change a page shared with the registered bot to edit. Presents the bot's token.
 //
 // The same as `changeCoworkSharedPage` with the bot as the editor (ADR-0299).
 //
@@ -78486,7 +78320,7 @@ func (c *ClientWithResponses) ChangeBotCoworkSharedPageWithBodyWithResponse(ctx 
 	return ParseChangeBotCoworkSharedPageResponse(rsp)
 }
 
-// ChangeBotCoworkSharedPageWithResponse Change a page shared with the registered bot to edit. Presents the bot's credential.
+// ChangeBotCoworkSharedPageWithResponse Change a page shared with the registered bot to edit. Presents the bot's token.
 //
 // The same as `changeCoworkSharedPage` with the bot as the editor (ADR-0299).
 //
@@ -78516,7 +78350,7 @@ func (c *ClientWithResponses) ListBotCoworkSharedPageCommentsWithResponse(ctx co
 	return ParseListBotCoworkSharedPageCommentsResponse(rsp)
 }
 
-// CommentBotCoworkSharedPageWithBodyWithResponse Comment on a page shared with the registered bot. Presents the bot's credential.
+// CommentBotCoworkSharedPageWithBodyWithResponse Comment on a page shared with the registered bot. Presents the bot's token.
 //
 // The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
 //
@@ -78531,7 +78365,7 @@ func (c *ClientWithResponses) CommentBotCoworkSharedPageWithBodyWithResponse(ctx
 	return ParseCommentBotCoworkSharedPageResponse(rsp)
 }
 
-// CommentBotCoworkSharedPageWithResponse Comment on a page shared with the registered bot. Presents the bot's credential.
+// CommentBotCoworkSharedPageWithResponse Comment on a page shared with the registered bot. Presents the bot's token.
 //
 // The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
 //
@@ -78593,7 +78427,7 @@ func (c *ClientWithResponses) ChangeBotCoworkSharedPageCommentWithResponse(ctx c
 
 // ListBotCoworkTasksWithResponse List the tasks in a registered bot's Inbox. Requires `iam:document.read`.
 //
-// The tasks of the organization that name the bot as `assignee`, `next` or `requested_by`, as they stand for the bot, ordered as `listMyCoworkTasks` orders them; with `done`, the ones that are done, the latest first. At most 100 to a page. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Reading it takes nothing up and marks nothing (ADR-0377).
+// The tasks of the organization that name the bot as `assignee`, `next` or `requested_by`, as they stand for the bot, ordered as `listMyCoworkTasks` orders them; with `done`, the ones that are done, the latest first. At most 100 to a page. The bot reads it with its own token and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Reading it takes nothing up and marks nothing (ADR-0377).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -78604,21 +78438,6 @@ func (c *ClientWithResponses) ListBotCoworkTasksWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseListBotCoworkTasksResponse(rsp)
-}
-
-// IssueRegisteredBotCredentialWithResponse Issue the credential a registered bot acts with. Requires the registration's owner.
-//
-// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail, chat and access routes and nothing else, and the owner's session reaches none of them.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
-func (c *ClientWithResponses) IssueRegisteredBotCredentialWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*IssueRegisteredBotCredentialResponse, error) {
-	rsp, err := c.IssueRegisteredBotCredential(ctx, org, registeredBotSlug, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseIssueRegisteredBotCredentialResponse(rsp)
 }
 
 // SetBotIsolationWithBodyWithResponse Set the isolation a registered bot runs with. Requires being its owner.
@@ -78651,9 +78470,9 @@ func (c *ClientWithResponses) SetBotIsolationWithResponse(ctx context.Context, o
 	return ParseSetBotIsolationResponse(rsp)
 }
 
-// ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
+// ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's token.
 //
-// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own token reads it (ADR-0255): an owner's or an administrator's session does not.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -78696,7 +78515,7 @@ func (c *ClientWithResponses) SendRegisteredBotMailWithResponse(ctx context.Cont
 	return ParseSendRegisteredBotMailResponse(rsp)
 }
 
-// ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
+// ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's token.
 //
 // Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
 //
@@ -78711,7 +78530,7 @@ func (c *ClientWithResponses) ReplyRegisteredBotMailWithBodyWithResponse(ctx con
 	return ParseReplyRegisteredBotMailResponse(rsp)
 }
 
-// ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
+// ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's token.
 //
 // Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
 //
@@ -78726,7 +78545,7 @@ func (c *ClientWithResponses) ReplyRegisteredBotMailWithResponse(ctx context.Con
 	return ParseReplyRegisteredBotMailResponse(rsp)
 }
 
-// TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's credential.
+// TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's token.
 //
 // Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
 //
@@ -78741,7 +78560,7 @@ func (c *ClientWithResponses) TakeRegisteredBotMailWithResponse(ctx context.Cont
 	return ParseTakeRegisteredBotMailResponse(rsp)
 }
 
-// ReportRegisteredBotPresenceWithBodyWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
+// ReportRegisteredBotPresenceWithBodyWithResponse Report that a registered bot is online, away or offline. Presents the bot's token.
 //
 // The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 //
@@ -78756,7 +78575,7 @@ func (c *ClientWithResponses) ReportRegisteredBotPresenceWithBodyWithResponse(ct
 	return ParseReportRegisteredBotPresenceResponse(rsp)
 }
 
-// ReportRegisteredBotPresenceWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
+// ReportRegisteredBotPresenceWithResponse Report that a registered bot is online, away or offline. Presents the bot's token.
 //
 // The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 //
@@ -98661,74 +98480,6 @@ func ParseListBotCoworkTasksResponse(rsp *http.Response) (*ListBotCoworkTasksRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseIssueRegisteredBotCredentialResponse parses an HTTP response from a IssueRegisteredBotCredentialWithResponse call
-func ParseIssueRegisteredBotCredentialResponse(rsp *http.Response) (*IssueRegisteredBotCredentialResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &IssueRegisteredBotCredentialResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest RegisteredBotCredential
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

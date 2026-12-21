@@ -330,6 +330,7 @@ describe("what an app leaves out or adds", () => {
         footer={<p>comments here</p>}
         moreExtra={[{ id: "export", label: "Export", key: "e", run }]}
         restrictable={false}
+        shareNote="a copy is kept on the server"
       />,
     );
     const user = userEvent.setup();
@@ -341,6 +342,9 @@ describe("what an app leaves out or adds", () => {
 
     await user.click(screen.getByRole("button", { name: /share/i }));
     const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText("a copy is kept on the server"),
+    ).toBeTruthy();
     expect(within(dialog).queryAllByRole("checkbox")).toHaveLength(0);
     expect(within(dialog).queryAllByRole("listitem")).toHaveLength(0);
   });

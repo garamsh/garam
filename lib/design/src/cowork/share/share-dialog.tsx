@@ -90,6 +90,7 @@ export function ShareDialog({
   setOrgRole,
   setPublicLink,
   restrictable = true,
+  note,
 }: {
   page: Page;
   // The pages the screen holds, which the page's grants are read from.
@@ -114,6 +115,8 @@ export function ShareDialog({
   // False where the app cannot narrow who a page reaches, nor go back
   // to what it takes from above.
   restrictable?: boolean;
+  // What the app says sharing does, under the title.
+  note?: string;
 }) {
   const { t } = useT();
   const { teams, people } = useEnv();
@@ -161,6 +164,7 @@ export function ShareDialog({
           <DialogDescription className="sr-only">
             {t("share.about")}
           </DialogDescription>
+          {note && <p className="text-xs text-muted-foreground">{note}</p>}
         </DialogHeader>
 
         {manages ? (

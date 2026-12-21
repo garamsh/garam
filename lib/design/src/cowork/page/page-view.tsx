@@ -101,6 +101,7 @@ export function PageView({
   footer,
   moreExtra,
   restrictable,
+  shareNote,
 }: {
   page: Page;
   // Every page the screen holds: the path above this one, its pages
@@ -139,6 +140,8 @@ export function PageView({
   moreExtra?: MoreItem[];
   // False where the app cannot narrow who a page reaches.
   restrictable?: boolean;
+  // What the app says sharing does, in the Share dialog.
+  shareNote?: string;
 }) {
   const { t } = useT();
   const { viewer } = useEnv();
@@ -413,6 +416,7 @@ export function PageView({
         setOrgRole={actions.setOrgRole}
         setPublicLink={actions.setPublicLink}
         restrictable={restrictable}
+        note={shareNote}
       />
       <MarkdownView
         blocks={page.blocks}

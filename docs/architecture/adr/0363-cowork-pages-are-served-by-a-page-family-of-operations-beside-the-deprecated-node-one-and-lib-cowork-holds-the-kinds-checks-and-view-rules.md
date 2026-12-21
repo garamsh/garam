@@ -73,6 +73,8 @@ PM's reservation.
      sheet over a version;
    - `queryCoworkView` (decision 5) and the two agenda lists
      (decision 6);
+   - `editCoworkPage`, the one edit operation for bots, and
+     `nameCoworkPageVersion`, which names a version (decision 10);
    - one counterpart for each node operation whose shapes change:
      `listCoworkPageVersions`, `getCoworkPageVersion`,
      `pushCoworkPageLive`, `putCoworkPageFile`,
@@ -149,8 +151,9 @@ PM's reservation.
    version and the desktop's personal store by `replace`.
    - **What it holds.** The property kinds, the check of a value of
      each, a page's sheet and its check, the built-in properties, a
-     view's check, and the filter, sort, grouping, calendar span and
-     cursor `queryCoworkView` answers by.
+     view's check, the filter, sort, grouping, calendar span and
+     cursor `queryCoworkView` answers by, and the four roles of
+     decision 9 with the action each adds.
    - **New kinds.** The kinds are a table. A new kind, by an ADR as
      ADR 0356 decision 3 has it, is one entry with its parse, its
      operators and, where it orders, its comparison.
@@ -288,7 +291,7 @@ PM's reservation.
 - garam-server can implement the page family against a pinned
   revision while the node family goes on answering the desktop that
   is released.
-- `api/openapi.yaml` carries 27 operations more until the sunset
+- `api/openapi.yaml` carries 29 operations more until the sunset
   removes the 24 node operations, and the CLI derives commands for
   both families until then.
 - A view answers the same on the PC and on the platform, because both
@@ -304,12 +307,13 @@ PM's reservation.
   it.
 
 - Decisions 8 and 9 hold the desktop's next Cowork to the
-  prototype's way of writing. Decision 9 asks `api/openapi.yaml` for
-  `CoworkPage.access`, the four share roles and `document.manage` on
-  the sharing operations, and garam-server's ADR 0356 for the forbid
-  and the team principal. Decision 10 asks the spec and `lib/cowork`
-  for the `review` status, the edit operation for bots and a
-  version's name, cause and authors.
+  prototype's way of writing. For decision 9 the specification
+  carries `CoworkPage.access`, the four share roles with edit the
+  default, "only those listed" and `document.manage` on the sharing
+  operations, and garam-server's ADR 0356 owes the forbid and the team
+  principal. For decision 10 it carries the `review` status,
+  `editCoworkPage` and a version's name, causes and authors, and
+  `lib/cowork` the roles and the status.
 
 ## Signs the decision was wrong
 

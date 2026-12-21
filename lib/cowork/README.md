@@ -2,8 +2,9 @@
 
 The rules of a Cowork page that every keeper of one applies
 (ADR-0363): the kinds a property takes and the check of a value of
-each, a page's sheet and its views, and the filter, sort, grouping and
-cursor of `queryCoworkView`. The doc comments in the package are
+each, a page's sheet and its views, the filter, sort, grouping and
+cursor of `queryCoworkView`, and the roles a share names with the IAM
+action each adds (`access.go`). The doc comments in the package are
 authoritative for each rule.
 
 - **To be imported by** garam-server's `platform/`, by version, for

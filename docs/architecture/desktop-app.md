@@ -5,7 +5,7 @@ two paths it reaches the PC and the account by, what it holds, the
 releases it requires, and how it is packaged.
 
 Built so far: the folder, its gate, its page with the dashboard, a
-Bot's screen, the hub's screens (chat, inbox, settings, automations,
+Bot's profile, the hub's screens (chat, inbox, settings, automations,
 documents, connectors and products, [desktop-hub.md](./desktop-hub.md)
 §What is built) and the states of a PC whose daemon cannot be read, the
 prompt that admits the person to the daemon, the screen that signs in,
@@ -133,8 +133,9 @@ message went and what it said, with a green dot on a bot at work; the +
 on its row finds anyone, bot or person, to start a chat
 with. There is one chat for each bot or person (the default thread), and
 the page offers no topics to open, rename or close. A conversation has a
-header with the status and where the bot runs, a button to what the bot
-is doing, and a menu to its chats with other bots; its composer takes
+header with the status and where the bot runs, the bot's name as a
+button that opens its profile beside the chat (ADR-0365), and a menu to
+its chats with other bots; its composer takes
 files, sent with the message through `sendWithFiles`, and a Chat or Mail
 choice. Inbox is a pane, beside the message opened, of a mailbox choice (the owner's own, or one
 bot's, read only: opening it marks nothing read and offers no reply),
@@ -172,16 +173,16 @@ limits, advanced) and, with no organization or when asked for, Join /
 Create: joining one of the account's organizations, and a link to garam.sh,
 which makes accounts and organizations. The organization's own screens
 are its space's ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
-Bots lists the registered bots of the organization on this PC and the
-offers, invitations and requests to create a bot that wait for an answer
-(`RegisteredBotService`, `BotRequestService`), and the detail of an
-active registration holds the bot's own screen below the registration
-([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md));
-under On clusters it lists the bots placed on the organization's
-clusters (ADR-0303) with their place and their state from garam's
-`AccountService.Availability`, derived as the console derives it and
-said in `BOT_STATUS`'s words and colours, and the detail
-of one is its chat; People lists who is in it
+Bots lists in one table
+([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md))
+this PC's bots, the organization's registrations whose bot is not on
+this PC (`RegisteredBotService`), and the bots placed on its clusters
+(ADR-0303) with their state from garam's `AccountService.Availability`,
+derived as the console derives it; each row says where the bot runs as
+a tag. A bot of this PC's profile holds its registration with the
+organization, or Register with the organization, which offers it; a
+cluster bot's profile holds its name, place and state, and Chat;
+People lists who is in it
 with the person's own membership and leaving; Admin, for an owner or
 admin, holds an overview, members with the invitations to the
 organization, groups, bots and clusters, the requests of bots to join,
@@ -217,16 +218,20 @@ records and its invitations, each checked by the organization's own
 server. Usage has no screen: the core binds none of what it reads, and
 it is not listed.
 
-A bot of this PC has one screen
-([ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md),
-#2807): its one chat in the centre, and at the right, always open, a
-Work tab (the task in hand with its steps and, beside it, the items
-its workers and subagents work on, each unfolding the tools it called
+A bot is talked to in Chat alone
+([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)).
+Its details are one profile panel (`BotProfile.tsx`), opened beside the
+chat by the bot's name in the Chat header and beside the table by a row
+of Bots: its look, name, state and where it runs; Chat, which opens its
+chat; Pause, Resume or Don't pause; in an organization's Bots, its
+registration; Work (the task in hand with its steps and, beside it,
+the items its workers and subagents work on, each unfolding the tools
+it called
 ([ADR-0302](./adr/0302-the-work-tab-lists-the-items-of-a-bots-workers-and-subagents-as-the-daemon-reports-them.md),
 #2832); the automations that run next; the tasks and items done; each
-quotable into the chat) and a Settings tab
-(instructions, memory, model, workspace, connectors, who may reach it,
-restart and delete). Pause or Resume is in the header.
+quotable into the chat where the panel is beside it); and its settings
+as sections that unfold (instructions, memory, model, workspace,
+connectors, who may reach it, restart and delete).
 
 The Store is an icon at the column's foot that opens the shop window
 for the
@@ -255,30 +260,31 @@ button again. The Claude sign-in is asked after the bot is made, with
 Later, and its chat opens either way. Where the hub cannot be read, the
 app opens on Bots.
 
-Bots holds the dashboard of this PC's Bots, and its "New bot" opens the
+Bots holds one table of the space's bots, and its "New bot" opens the
 card that makes one: a name, what the bot is for, an optional note,
 the Claude login and the bot's look; behind "More settings" are the
 sites it may reach and whether it keeps its files and memory. What it
 is for is the bot's role and, with the note, its SOUL. Creating it
-opens its chat. The dashboard is one sentence on how they are doing,
-the ones that need the person (not responding, or failed to start) and the
-others.
-Each Bot shows one state, which `frontend/src/state.ts` picks from its
-stop flags, its activity and the daemon's `Available` condition. The
+opens its chat. A row of the table has a checkbox, the name, the state
+and where it runs; the chosen bots of this PC start or pause together
+from a toolbar over the table, which names a bot it could not change
+with the reason. Each Bot shows one state, which
+`frontend/src/state.ts` picks from its stop flags, its activity and the
+daemon's `Available` condition. The
 page asks for the list again 5 seconds after each answer.
 
-A row opens the Bot's screen: its state, its current task, and the
+A row opens the Bot's profile: its state, its current task, and the
 tasks it finished in the daemon's last 24 hours with their outcomes and
 links, which open in the system's browser. A link whose title or address
 stands in the task's summary is made of those words; another follows
-the summary. A row changes nothing; the stop, start and restart are on
-this screen, the start as a button on a paused Bot's state and the
-others in a menu. Pause and restart ask in a dialog first. A pause waits
-for the current task unless the person chooses now, and the dashboard
-then offers an undo, which is a start. The daemon's API has no restart:
-the core stops the Bot at once, waits the 5 seconds in which the daemon
-takes a stopped Bot from its host, and starts it. If the app ends in
-that wait, the Bot stays stopped.
+the summary. Opening a row changes nothing; the stop, start and
+restart are in the profile, the start as a button on a paused Bot's
+state and the others in a menu. Pause and restart ask in a dialog first.
+A pause waits for the current task unless the person chooses now, and
+the shell then offers an undo, which is a start. The daemon's API has no
+restart: the core stops the Bot at once, waits the 5 seconds in which
+the daemon takes a stopped Bot from its host, and starts it. If the app
+ends in that wait, the Bot stays stopped.
 
 A person who is signed out is offered the sign-in at the column's foot.
 The
@@ -342,10 +348,10 @@ for nothing else. It sends one per change: a fault that lasts is not
 repeated, and what the first read finds is not announced. Which of the
 two a Bot has is decided in `internal/place/` and carried to the page,
 so the screen and the notification agree. Clicking one raises the
-window on that Bot's screen. They go through Wails' notification
-service, over D-Bus on Linux; where that service does not start, the
-app runs without notifications and logs why. A notification server
-without actions can report a dismissal as a click.
+window on that Bot's profile in Bots. They go through Wails'
+notification service, over D-Bus on Linux; where that service does not
+start, the app runs without notifications and logs why. A notification
+server without actions can report a dismissal as a click.
 
 Which kinds are raised (chats, bot faults) is the person's
 setting, kept with the account (`preferences` of the user,
@@ -425,7 +431,7 @@ leave the core as they are.
   of one Bot run one after another; one asked of a Bot that is being
   deleted, or is stopping for a pause, is refused, so it never undoes
   either: the forms of a pausing Bot are disabled and say so. While a
-  change waits (`PlaceService.ChangePending`), the Bot's screen says so
+  change waits (`PlaceService.ChangePending`), the Bot's profile says so
   and offers to cancel it (`PlaceService.CancelChange`, which leaves
   the task running and the Bot on its old spec) apart from stopping
   the task now. A Bot that was stopped stays so. The page lists
@@ -533,7 +539,7 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
 
 - The dashboard shows the step "Sign in to Claude for your bots" where
   the login is anything but `loggedIn`, or where a Bot reports
-  `WaitingForGateway`, and a Bot's screen shows it where that Bot
+  `WaitingForGateway`, and a Bot's profile shows it where that Bot
   does.
 - The card that makes a bot holds the same step. Signed in, it offers
   this PC's login or a sign-in with another account, which replaces it:
@@ -819,6 +825,10 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)
+  — a bot talked to in Chat alone, Bots as one table of every bot of
+  the space with where each runs, the chosen bots started or paused
+  together, and one profile opened from a row and from the Chat header
 - [ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
   — empty panes of one line, the organization's home of today giving
   way to Chat, screens changing at once and dialogs growing in, the
@@ -892,7 +902,8 @@ account's places and bots are is the platform's.
 - [ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
   — the You space's Chat, Inbox and Documents, and the tab keys
 - [ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
-  — a bot's one chat beside its work and settings
+  — a bot's one chat; its screen beside the chat superseded by
+  ADR-0365
 - [ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)
   — an organization space's Chat and Documents, and the organization,
   scope and live dot the lists show

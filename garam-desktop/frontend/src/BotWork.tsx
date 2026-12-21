@@ -18,7 +18,8 @@ import { usePolled } from "./usePolled";
 // What a bot works on, as its workers and subagents carry it: the task
 // in hand with the steps taken so far and the items its workers and
 // subagents work on, each with its own steps, what its automations will
-// do next, and what it finished. An item can be quoted into the chat.
+// do next, and what it finished. An item can be quoted into the chat
+// where quote is given.
 export function BotWork({
   core,
   bot,
@@ -28,7 +29,7 @@ export function BotWork({
   core: HubCore;
   bot: Bot;
   // Puts the words of an item into the chat's box.
-  quote: (words: string) => void;
+  quote?: (words: string) => void;
   openLink: (url: string) => void;
 }) {
   const t = useT();
@@ -294,7 +295,7 @@ function ItemRow({
   quote,
 }: {
   item: WorkItem;
-  quote: (words: string) => void;
+  quote?: (words: string) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -355,9 +356,10 @@ function QuoteButton({
   quote,
 }: {
   words: string;
-  quote: (words: string) => void;
+  quote?: (words: string) => void;
 }) {
   const t = useT();
+  if (!quote) return null;
   return (
     <button
       type="button"

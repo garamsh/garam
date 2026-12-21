@@ -423,7 +423,9 @@ test("opens the screen of the bot a notification names", async () => {
 
   act(() => open("tester"));
 
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("tester");
+  expect(
+    screen.getByRole("complementary", { name: "Profile of tester" }),
+  ).toBeDefined();
 });
 
 const inKorean = (view: ReactNode) =>

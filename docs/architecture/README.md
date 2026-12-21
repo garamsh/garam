@@ -2128,8 +2128,8 @@ ADRs:
 - [0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
   — a bot has one chat, and its screen shows the chat beside its work
   and settings; topic conversations are removed and migration 0039 folds
-  them into the one chat; supersedes 0230; amended by 0302; accepted,
-  built (#2807)
+  them into the one chat; supersedes 0230; amended by 0302; decisions 3
+  and 6, and 4 in part, superseded by 0365; accepted, built (#2807)
 - [0266](./adr/0266-an-organization-keeps-products-with-processes-and-a-board-of-items-and-shows-a-promotion-in-the-store.md)
   — an organization keeps products with processes, items that move
   along them and a promotion; `iam:product.read`, `.work` and `.manage`
@@ -2171,7 +2171,7 @@ ADRs:
   the organization, read and decided through `AdministrationService`
   with the organization's own refusal standing, and an active
   registration's Bots detail embeds the registered bot's screen; amends
-  0269; accepted (#2838, #2842)
+  0269; decision 7 superseded by 0365; accepted (#2838, #2842)
 - [0274](./adr/0274-an-organization-has-a-chat-between-its-members-and-bots-that-the-console-shows-first-in-its-menu.md)
   — an organization has a chat between its members and bots, kept per
   organization and read with `iam:chat.read`; a direct message is seen
@@ -2696,6 +2696,14 @@ ADRs:
   row with a list keeps its mark folded in or out; supersedes decision
   4 and the marking of decision 3 of 0362; the web's side is
   garam-server ADR-0358; accepted (garam#3214)
+- [0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)
+  — a bot is talked to in Chat alone, and its name in the Chat header
+  opens its profile; Bots lists every bot of the space in one table
+  with where each runs as a tag, starts and pauses the chosen bots of
+  this PC together, and opens on a row the same profile, which holds
+  Chat, Pause, the registration, Work and the settings; supersedes
+  decisions 3 and 6 and part of 4 of 0265 and decision 7 of 0273;
+  accepted
 - [0366](./adr/0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md)
   — a bot works a browser, an Android or iOS phone, or a desktop
   through one MCP server, `screen`, of six versioned base tools and an

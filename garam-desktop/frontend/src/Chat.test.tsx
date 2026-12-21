@@ -132,7 +132,7 @@ test("lists the bots by name, a green dot on the one working, and opens the firs
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({
@@ -172,7 +172,7 @@ test("holds the place of the chats and the conversation while they are read, and
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({
@@ -195,7 +195,7 @@ test("holds the place of the chats and the conversation while they are read, and
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({
@@ -220,7 +220,7 @@ test("says where the open bot runs and whether it works", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({
@@ -252,24 +252,57 @@ test("says where the open bot runs and whether it works", async () => {
   expect(await screen.findByText("Idle · container")).toBeDefined();
 });
 
-test("opens the bot's settings from the header", async () => {
-  const botSettings = vi.fn();
+// A profile that names whose it is and can quote and close.
+const profileOf = (
+  bot: { id: string; cluster?: { instanceName: string } },
+  close: () => void,
+  quote: (words: string) => void,
+) => (
+  <aside aria-label={`Profile ${bot.id}`}>
+    {bot.cluster?.instanceName}
+    <button type="button" onClick={() => quote("Reviewing PR #412")}>
+      Quote
+    </button>
+    <button type="button" onClick={close}>
+      Close
+    </button>
+  </aside>
+);
+
+test("the bot's name opens its profile beside the chat, which quotes into the box and closes", async () => {
   render(
     <Chat
       finding={false}
       setFinding={() => {}}
       newBot={() => {}}
       signInToClaude={() => {}}
-      botSettings={botSettings}
+      profile={profileOf}
       core={hubOf({})}
     />,
   );
 
-  fireEvent.click(
-    await screen.findByRole("button", { name: "What it is doing" }),
-  );
+  const name = within(
+    await screen.findByRole("heading", { level: 1, name: "Ada" }),
+  ).getByRole("button");
+  expect(name.getAttribute("aria-expanded")).toBe("false");
+  expect(
+    screen.queryByRole("complementary", { name: "Profile ada" }),
+  ).toBeNull();
+  fireEvent.click(name);
 
-  expect(botSettings).toHaveBeenCalledWith("ada");
+  const profile = screen.getByRole("complementary", { name: "Profile ada" });
+  expect(name.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(within(profile).getByRole("button", { name: "Quote" }));
+  expect(
+    screen.getByRole<HTMLTextAreaElement>("textbox", {
+      name: "Message to Ada",
+    }).value,
+  ).toBe("> Reviewing PR #412\n\n");
+
+  fireEvent.click(within(profile).getByRole("button", { name: "Close" }));
+  expect(
+    screen.queryByRole("complementary", { name: "Profile ada" }),
+  ).toBeNull();
 });
 
 test("sends the draft as a chat, with no other way, and names the engine", async () => {
@@ -279,7 +312,7 @@ test("sends the draft as a chat, with no other way, and names the engine", async
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({
@@ -317,7 +350,7 @@ test("lists the tools the bot used and the answers of other bots", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({
@@ -353,7 +386,7 @@ test("lists the tools the bot used and the answers of other bots", async () => {
       })}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
 
   const list = await screen.findByRole("list", { name: "Activity" });
 
@@ -376,13 +409,13 @@ test("sends a message, waits and shows the reply as it arrives", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({ send, conversation: async () => said })}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
   const box = screen.getByLabelText("Message to Ada");
 
   vi.useFakeTimers();
@@ -414,14 +447,14 @@ test("says which message got no answer", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({ conversation })}
     />,
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
 
   expect(await screen.findByText("Ada couldn’t answer this.")).toBeDefined();
 });
@@ -434,13 +467,13 @@ test("keeps the draft of a message that was not sent", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({ send })}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
   const box = screen.getByLabelText<HTMLTextAreaElement>("Message to Ada");
 
   fireEvent.change(box, { target: { value: "Hello" } });
@@ -459,13 +492,13 @@ test("keeps what was typed while a message was being sent", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({ send })}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
   const box = screen.getByLabelText<HTMLTextAreaElement>("Message to Ada");
 
   fireEvent.change(box, { target: { value: "Hello" } });
@@ -481,7 +514,7 @@ test("offers no list of a bot's chats: a bot has one chat", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({})}
@@ -512,7 +545,7 @@ test("opens the chat a click names at its message, and at the end once another a
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({ conversation: async () => said })}
@@ -546,7 +579,7 @@ test("says so where a click names a bot not here", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({})}
@@ -574,7 +607,7 @@ test("says what could not be read about one bot and keeps the others", async () 
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({ ...two, readBot })}
@@ -593,7 +626,7 @@ test("says the engines could not be read", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({
@@ -614,7 +647,7 @@ test("shows no Idle where the place could not say which bots work", async () => 
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({
@@ -638,7 +671,7 @@ test("lists only the bots the owner runs, and no person", async () => {
     <Chat
       finding
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({
@@ -675,7 +708,7 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({
@@ -717,7 +750,7 @@ test("says no bot matches what finding was asked for", async () => {
     <Chat
       finding={true}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({})}
@@ -738,7 +771,7 @@ test("puts finding away on Escape and forgets what was typed", async () => {
     <Chat
       finding={true}
       setFinding={setFinding}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({})}
@@ -759,7 +792,7 @@ test("leaves finding open on an Escape that cancels an input method's compositio
     <Chat
       finding={true}
       setFinding={setFinding}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({})}
@@ -781,7 +814,7 @@ test("starts a chat with the bot finding names, and offers no person", async () 
     <Chat
       finding={true}
       setFinding={setFinding}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({
@@ -812,7 +845,7 @@ test("sends a file with the message", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({ sendWithFiles })}
@@ -850,7 +883,7 @@ test("has no topics to open, rename or close", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({})}
@@ -867,7 +900,7 @@ test("an organization's chat lists its bots alone, one chat with each", async ()
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       scope={{ id: "acme", name: "Acme", bots: new Set(["bo"]) }}
@@ -901,7 +934,7 @@ test("an organization's chat offers the bots on its clusters by name and place, 
     <Chat
       finding={true}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       scope={{ id: "acme", name: "Acme", bots: new Set() }}
@@ -932,13 +965,43 @@ test("an organization's chat offers the bots on its clusters by name and place, 
   );
 });
 
+test("opens the chat a bot's profile in Bots asked for, a cluster's bot too, whose profile is its own", async () => {
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={profileOf}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      opened={{ participant: "grn:acme/iam/bot/cb", message: "" }}
+      scope={{ id: "acme", name: "Acme", bots: new Set() }}
+      core={hubOf({
+        participants: async () => [ada, owner],
+        conversations: said(),
+        chatBots: async () => [placed],
+      })}
+    />,
+  );
+
+  fireEvent.click(
+    within(
+      await screen.findByRole("heading", { level: 1, name: "Cleo" }),
+    ).getByRole("button"),
+  );
+
+  expect(
+    screen.getByRole("complementary", { name: "Profile grn:acme/iam/bot/cb" })
+      .textContent,
+  ).toContain("lab-1");
+});
+
 test("an organization's chat says it could not read the bots on its clusters, and keeps the ones here", async () => {
   const bo = who("bo", Kind.KindBot, "Bo");
   render(
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       scope={{ id: "acme", name: "Acme", bots: new Set(["bo"]) }}
@@ -966,7 +1029,7 @@ test("a PC's own chat asks for no cluster's bots", async () => {
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({ chatBots })}
@@ -983,7 +1046,7 @@ test("an organization with no bot registered here says so in place of a chat", a
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
       scope={{ id: "acme", name: "Acme", bots: new Set() }}
@@ -1006,7 +1069,7 @@ test("a PC with no bot says so, as Bots does, and offers making one", async () =
     <Chat
       finding={false}
       setFinding={() => {}}
-      botSettings={() => {}}
+      profile={() => null}
       newBot={newBot}
       signInToClaude={() => {}}
       core={hubOf({
@@ -1031,7 +1094,7 @@ test("says in a bot's chat that it cannot answer until this PC signs in to Claud
       <Chat
         finding={false}
         setFinding={() => {}}
-        botSettings={() => {}}
+        profile={() => null}
         newBot={() => {}}
         signInToClaude={signInToClaude}
         core={hubOf({ login })}
@@ -1080,7 +1143,7 @@ test("says in a bot's chat that its workspace is blocked where the host sandbox 
       <Chat
         finding={false}
         setFinding={() => {}}
-        botSettings={() => {}}
+        profile={() => null}
         newBot={() => {}}
         signInToClaude={() => {}}
         core={hubOf({ daemonStatus })}

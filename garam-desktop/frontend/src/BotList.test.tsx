@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { BotList } from "./BotList";
 import { LanguageProvider } from "./i18n";
 import type { Bot } from "./place";
+import { stubCore } from "./stubCore";
 
 afterEach(cleanup);
 
@@ -29,18 +30,24 @@ test("names each bot's state in Korean where the account speaks it", async () =>
   render(
     <LanguageProvider core={language as never}>
       <BotList
+        core={stubCore()}
         bots={[
           bot("mira", { stopped: true }),
           bot("noor", { available: undefined }),
         ]}
         open={() => {}}
         newBot={() => {}}
-      >
-        {null}
-      </BotList>
+        changed={() => {}}
+        paused={() => {}}
+        chat={() => {}}
+      />
     </LanguageProvider>,
   );
 
-  expect(await screen.findByText("일시 중지됨")).toBeDefined();
-  expect(screen.getByText("알 수 없음")).toBeDefined();
+  expect(
+    (await screen.findByRole("row", { name: /mira/ })).textContent,
+  ).toContain("일시 중지됨");
+  expect(screen.getByRole("row", { name: /noor/ }).textContent).toContain(
+    "알 수 없음",
+  );
 });

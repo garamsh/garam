@@ -1,0 +1,246 @@
+import { Button } from "@garam/design/ui/button";
+import { PauseIcon, PlayIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+
+import { PlaceTag } from "./BotProfile";
+import { HubAvatar } from "./HubAvatar";
+import { useT } from "./i18n";
+import { InColumn } from "./ListColumn";
+import { message } from "./message";
+import { type Bot, type Core, StopMode } from "./place";
+
+// One bot as the Bots screen lists it, wherever it runs.
+export type BotRow = {
+  // The bot's name on this PC, its GRN on a cluster, or the id of a
+  // request to join an organization.
+  id: string;
+  name: string;
+  avatar: string;
+  // How it is: the word, and the dot drawn before it.
+  word: string;
+  dot: ReactNode;
+  // The cluster it runs on; absent for this PC.
+  where?: string;
+  // The bot of this PC the row is, which Start and Pause reach.
+  bot?: Bot;
+};
+
+// The Bots screen (ADR-0365): every bot at once, how each is and where
+// it runs, with several chosen to start or pause together. A bot is
+// opened in its profile, which children draw beside the list; there is
+// no chat here. The list also folds out under the menu's row.
+export function BotTable({
+  title,
+  rows,
+  chosen,
+  choose,
+  core,
+  changed,
+  above,
+  children,
+}: {
+  title: string;
+  rows: BotRow[];
+  // The row whose profile is open.
+  chosen?: string;
+  choose: (id: string) => void;
+  core: Pick<Core, "start" | "stop">;
+  // A bot was started or paused: the list is read again.
+  changed: () => void;
+  // What the screen says above the list.
+  above?: ReactNode;
+  children?: ReactNode;
+}) {
+  const t = useT();
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [working, setWorking] = useState(false);
+  const [failures, setFailures] = useState<string[]>([]);
+  const pickable = rows.filter((row) => row.bot);
+  // What is picked of the rows still listed.
+  const bots = pickable
+    .filter((row) => picked.has(row.id))
+    .map((row) => row.bot!);
+  const all = pickable.length > 0 && bots.length === pickable.length;
+  const toStart = bots.filter((bot) => bot.stopped || bot.stopping);
+  const toPause = bots.filter((bot) => !bot.stopped && !bot.stopping);
+  const pick = (id: string, on: boolean) =>
+    setPicked((now) => {
+      const next = new Set(now);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  // Runs act on each bot at once and says each that failed.
+  const each = async (
+    list: Bot[],
+    act: (bot: Bot) => Promise<string | undefined>,
+  ) => {
+    setWorking(true);
+    setFailures([]);
+    const results = await Promise.allSettled(list.map(act));
+    setFailures(
+      results.flatMap((result, at) => {
+        const name = list[at].name;
+        if (result.status === "rejected")
+          return [
+            t("bots.failed", { name, reason: message(result.reason, t) }),
+          ];
+        return result.value
+          ? [t("bots.failed", { name, reason: result.value })]
+          : [];
+      }),
+    );
+    setWorking(false);
+    changed();
+  };
+  const start = () =>
+    void each(toStart, async (bot) => {
+      await core.start(bot.name);
+      return undefined;
+    });
+  // A pause waits for the task in hand, as Pause's first choice does.
+  const pause = () =>
+    void each(toPause, async (bot) => {
+      const answer = await core.stop(bot.name, StopMode.StopAfterCurrent);
+      return answer.afterCurrentUnsupported ? t("pause.tooOld") : undefined;
+    });
+  return (
+    <div className="flex min-h-0 flex-1">
+      <InColumn>
+        <nav aria-label={title} className="flex shrink-0 flex-col">
+          <ul className="flex flex-col gap-0.5">
+            {rows.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  onClick={() => choose(row.id)}
+                  aria-current={row.id === chosen || undefined}
+                  className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${row.id === chosen ? "bg-sidebar-accent font-medium" : ""}`}
+                >
+                  <HubAvatar id={row.avatar} size={20} />
+                  <span className="min-w-0 flex-1 truncate">{row.name}</span>
+                  {row.dot}
+                  <span className="sr-only">{row.word}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </InColumn>
+      <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-8 py-7">
+        <div className="flex items-center gap-3">
+          <h1 className="screen-title">{title}</h1>
+          <span className="mt-1.5 text-muted-foreground">{rows.length}</span>
+        </div>
+        {above}
+        {bots.length > 0 && (
+          <div
+            role="toolbar"
+            aria-label={t("bots.picked", { count: bots.length })}
+            className="flex h-11 max-w-5xl items-center gap-2 rounded-xl border bg-muted pr-2 pl-4"
+          >
+            <span className="mr-1.5 text-sm font-semibold">
+              {t("bots.picked", { count: bots.length })}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={working || !toStart.length}
+              onClick={start}
+            >
+              <PlayIcon aria-hidden />
+              {t("bots.start")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={working || !toPause.length}
+              onClick={pause}
+            >
+              <PauseIcon aria-hidden />
+              {t("botScreen.pauseButton")}
+            </Button>
+            <span className="flex-1" />
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setPicked(new Set())}
+            >
+              {t("bots.clear")}
+            </Button>
+          </div>
+        )}
+        {failures.map((line) => (
+          <p key={line} role="alert" className="text-xs text-danger">
+            {line}
+          </p>
+        ))}
+        <table className="w-full max-w-5xl border-collapse text-sm">
+          <thead>
+            <tr className="h-9 border-b text-left text-[13px] text-muted-foreground">
+              <th className="w-10 px-3 font-medium">
+                {pickable.length > 0 && (
+                  <input
+                    type="checkbox"
+                    aria-label={t("bots.pickAll")}
+                    checked={all}
+                    onChange={(event) =>
+                      setPicked(
+                        new Set(
+                          event.target.checked
+                            ? pickable.map((row) => row.id)
+                            : [],
+                        ),
+                      )
+                    }
+                    className="size-4 accent-primary"
+                  />
+                )}
+              </th>
+              <th className="px-3 font-medium">{t("bots.name")}</th>
+              <th className="px-3 font-medium">{t("bots.state")}</th>
+              <th className="px-3 font-medium">{t("bots.where")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id} className="h-13 border-b">
+                <td className="px-3">
+                  {row.bot && (
+                    <input
+                      type="checkbox"
+                      aria-label={t("bots.pick", { name: row.name })}
+                      checked={picked.has(row.id)}
+                      onChange={(event) => pick(row.id, event.target.checked)}
+                      className="size-4 accent-primary"
+                    />
+                  )}
+                </td>
+                <td className="px-3">
+                  <button
+                    type="button"
+                    onClick={() => choose(row.id)}
+                    className="flex items-center gap-2.5 rounded-md py-1 pr-2 font-medium hover:underline"
+                  >
+                    <HubAvatar id={row.avatar} size={32} />
+                    {row.name}
+                  </button>
+                </td>
+                <td className="px-3">
+                  <span className="flex items-center gap-1.5">
+                    {row.dot}
+                    {row.word}
+                  </span>
+                </td>
+                <td className="px-3">
+                  <PlaceTag where={row.where} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {children}
+    </div>
+  );
+}

@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -12,7 +13,7 @@ import { BOT_STATUS } from "@garam/design/lib/bot-status";
 import { AvailabilityStatus } from "./hub";
 import { orgEn } from "./messages.org.en";
 import { OrgBots } from "./OrgBots";
-import type { Bot } from "./place";
+import type { Bot, Core } from "./place";
 import { RegistrationState } from "./registeredBots";
 import { stubCore } from "./stubCore";
 import { registrationOf } from "./stubRegisteredBots";
@@ -21,12 +22,30 @@ afterEach(cleanup);
 
 const org = { id: "o1", name: "Acme" };
 
-const own = (name: string) => ({ name }) as Bot;
+// A bot of this PC, at work.
+const own = (name: string, over: Partial<Bot> = {}) =>
+  ({
+    name,
+    owner: "",
+    origin: "file",
+    revision: "",
+    role: "",
+    stopped: false,
+    stopping: false,
+    available: {
+      status: "True",
+      reason: "Available",
+      since: "2026-12-05T14:02:00",
+    },
+    fault: "",
+    activity: { finished: [] },
+    ...over,
+  }) as unknown as Bot;
 
 const withBots = (names: string[]) => ({
   listBots: async () => ({
     state: "read" as never,
-    bots: names.map(own),
+    bots: names.map((name) => own(name)),
     detail: "",
     user: "",
     daemonOlder: false,
@@ -35,36 +54,88 @@ const withBots = (names: string[]) => ({
     ({ settings: { definition: { soul: "Paint." } } }) as never,
 });
 
-test("lists the active bots and the ones waiting, of this organization alone", async () => {
-  const core = stubCore({
-    registrations: async () => [
-      registrationOf({
-        id: "a",
-        name: "Painter",
-        state: RegistrationState.StateActive,
-        bot: "painter",
-      }),
-      registrationOf({ id: "b", name: "Scribe" }),
-      registrationOf({ id: "c", name: "Other", organization: "o2" }),
-    ],
-  });
+// A bot the organization placed on a cluster, as the platform lists it.
+const placed = (id: string, name: string) => ({
+  grn: `grn:o1/iam/bot/${id}`,
+  org: "o1",
+  name,
+  namespace: "team",
+  instance: "grn:o1/iam/instance/9f",
+  instanceName: "lab-1",
+});
+
+const ready = async () => ({
+  status: AvailabilityStatus.StatusTrue,
+  reason: "Ready",
+  version: 1,
+  since: "",
+  lastContactAt: null,
+});
+
+function show(
+  core: Core,
+  {
+    bots,
+    offering = false,
+    paused = () => {},
+    chat = () => {},
+    botsChanged = () => {},
+  }: {
+    bots?: Bot[];
+    offering?: boolean;
+    paused?: () => void;
+    chat?: (bot: string) => void;
+    botsChanged?: () => void;
+  } = {},
+) {
   render(
     <OrgBots
       core={core}
       org={org}
-      offering={false}
+      offering={offering}
       setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
+      bots={bots}
+      botsChanged={botsChanged}
+      paused={paused}
+      chat={chat}
     />,
   );
-  expect(await screen.findByText("Waiting to join")).toBeTruthy();
-  expect(screen.getByText("Acme bots")).toBeTruthy();
-  expect(screen.getAllByText("Scribe").length).toBeGreaterThan(0);
+}
+
+const list = () => screen.getByRole("table");
+const row = (name: RegExp) => within(list()).getByRole("row", { name });
+
+// Opens a bot's profile from the list.
+const open = async (name: string) => {
+  fireEvent.click(
+    within(await screen.findByRole("table")).getByRole("button", { name }),
+  );
+  return await screen.findByRole("complementary", {
+    name: `Profile of ${name}`,
+  });
+};
+
+test("lists this PC's bots, the requests and the cluster's bots of this organization alone in one list, each with where it runs", async () => {
+  const core = stubCore({
+    registrations: async () => [
+      registrationOf({ id: "b", name: "Scribe" }),
+      registrationOf({ id: "c", name: "Other", organization: "o2" }),
+    ],
+    chatBots: async () => [placed("c", "Cleo")],
+    chatBotAvailability: ready,
+  });
+  show(core, { bots: [own("painter")] });
+
+  await screen.findByRole("row", { name: /Cleo/ });
+  expect(row(/painter/).textContent).toBe("painterReadyThis PC");
+  expect(row(/Scribe/).textContent).toBe("ScribeWaitingThis PC");
+  expect(row(/Cleo/).textContent).toBe("CleoWorkingOrg cluster");
   expect(screen.queryByText("Other")).toBeNull();
+  // No chat is held here.
+  expect(screen.queryByRole("textbox")).toBeNull();
 });
 
-test("ends the active registration after asking", async () => {
+test("ends the active registration from the bot's profile after asking", async () => {
   const endRegistered = vi.fn(async () => {});
   const core = stubCore({
     registrations: async () => [
@@ -77,44 +148,76 @@ test("ends the active registration after asking", async () => {
     ],
     endRegistered,
   });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
+  show(core, { bots: [own("painter")] });
+
+  const profile = await open("painter");
   fireEvent.click(
-    await screen.findByRole("button", { name: "End registration" }),
+    await within(profile).findByRole("button", { name: "End registration" }),
   );
   expect(endRegistered).not.toHaveBeenCalled();
   expect(
     screen.getByText(/The bot you offered it from is not touched/),
   ).toBeTruthy();
   fireEvent.click(
-    screen.getAllByRole("button", { name: "End registration" }).at(-1)!,
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "End registration",
+    }),
   );
   await waitFor(() => expect(endRegistered).toHaveBeenCalledWith("a"));
 });
 
-test("offers a bot with its name and SOUL", async () => {
+test("registers a bot of this PC from its profile, with its name and SOUL", async () => {
   const offerBot = vi.fn(async (organization: string, name: string) =>
     registrationOf({ organization, name }),
   );
   const core = stubCore({ ...withBots(["mira"]), offerBot });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
+  show(core, { bots: [own("mira")] });
+
+  const profile = await open("mira");
+  fireEvent.click(
+    within(profile).getByRole("button", { name: "Register with Acme" }),
   );
+  fireEvent.click(within(profile).getByRole("button", { name: "Offer" }));
+
+  await waitFor(() =>
+    expect(offerBot).toHaveBeenCalledWith("o1", "mira", "Paint.", ""),
+  );
+});
+
+test("offers no registration for a bot a registration made", async () => {
+  const core = stubCore({
+    registrations: async () => [
+      registrationOf({
+        id: "a",
+        name: "Painter",
+        state: RegistrationState.StateActive,
+        bot: "painter",
+        organization: "o2",
+      }),
+    ],
+  });
+  show(core, { bots: [own("painter"), own("mira")] });
+
+  const made = await open("painter");
+  await waitFor(() =>
+    expect(within(made).getByRole("heading", { name: "Acme" })).toBeTruthy(),
+  );
+  expect(
+    within(made).queryByRole("button", { name: "Register with Acme" }),
+  ).toBeNull();
+  // Control: a bot of the person's own is offered.
+  const mine = await open("mira");
+  expect(
+    within(mine).getByRole("button", { name: "Register with Acme" }),
+  ).toBeTruthy();
+});
+
+test("offers a bot with its name and SOUL from the menu's action", async () => {
+  const offerBot = vi.fn(async (organization: string, name: string) =>
+    registrationOf({ organization, name }),
+  );
+  const core = stubCore({ ...withBots(["mira"]), offerBot });
+  show(core, { offering: true });
   await screen.findByRole("option", { name: "mira" });
   fireEvent.click(screen.getByRole("button", { name: "Offer" }));
   await waitFor(() =>
@@ -134,16 +237,7 @@ test("offers a bot into the workspace kind the person chose", async () => {
       { kind: "microvm", ready: true, message: "" },
     ],
   } as never);
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
+  show(core, { offering: true });
   await screen.findByRole("option", { name: "mira" });
   fireEvent.change(screen.getByLabelText("Where it works"), {
     target: { value: "microvm" },
@@ -154,7 +248,7 @@ test("offers a bot into the workspace kind the person chose", async () => {
   );
 });
 
-test("shows the bot an organization ended no more, and says when the registrations could not be read", async () => {
+test("shows the bot an organization ended no more, and its stops with no bot", async () => {
   const core = stubCore({
     registrations: async () => [
       registrationOf({
@@ -163,21 +257,14 @@ test("shows the bot an organization ended no more, and says when the registratio
         state: RegistrationState.StateEnded,
       }),
     ],
+    botUsage: async () => ({ period: "2026-12-01", notices: [] }),
   });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
-  expect((await screen.findAllByText("No bots yet.")).length).toBeGreaterThan(
-    0,
-  );
+  show(core);
+  expect(await screen.findByText("No bots yet.")).toBeTruthy();
   expect(screen.queryByText("Gone")).toBeNull();
+  expect(
+    await screen.findByRole("region", { name: "Bot stops" }),
+  ).toBeDefined();
 });
 
 test("says so when the registrations could not be read", async () => {
@@ -186,57 +273,13 @@ test("says so when the registrations could not be read", async () => {
       throw new Error("refused");
     },
   });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
+  show(core);
   expect((await screen.findByRole("alert")).textContent).toContain("refused");
 });
 
-test("shows the stops of the organization's bots", async () => {
-  const core = stubCore({
-    botUsage: async () => ({ period: "2026-12-01", notices: [] }),
-  });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
-  expect(
-    await screen.findByRole("region", { name: "Bot stops" }),
-  ).toBeDefined();
-});
-
-test("an active registration shows the bot's own screen, and a pause is the shell's to undo", async () => {
+test("pauses a registered bot from its profile, and the pause is the shell's to undo", async () => {
   const stop = vi.fn(async () => ({ afterCurrentUnsupported: false }));
   const paused = vi.fn();
-  const painter = {
-    name: "painter",
-    owner: "",
-    origin: "file",
-    revision: "",
-    role: "Paints",
-    stopped: false,
-    stopping: false,
-    available: {
-      status: "True",
-      reason: "Available",
-      since: "2026-12-05T14:02:00",
-    },
-    fault: "",
-    activity: { finished: [] },
-  } as unknown as Bot;
   const core = stubCore({
     registrations: async () => [
       registrationOf({
@@ -248,21 +291,10 @@ test("an active registration shows the bot's own screen, and a pause is the shel
     ],
     stop,
   });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      bots={[painter]}
-      botsChanged={() => {}}
-      paused={paused}
-    />,
-  );
+  show(core, { bots: [own("painter")], paused });
 
-  expect(await screen.findByRole("tab", { name: "Work" })).toBeTruthy();
-  expect(screen.getByRole("tab", { name: "Settings" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+  const profile = await open("painter");
+  fireEvent.click(within(profile).getByRole("button", { name: "Pause" }));
   fireEvent.click(
     await screen.findByRole("button", { name: "Pause after this task" }),
   );
@@ -284,32 +316,16 @@ test("says so where this PC no longer holds the bot of an active registration", 
       }),
     ],
   });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      bots={[]}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
+  show(core, { bots: [] });
 
-  expect(await screen.findByText(/no longer/i)).toBeTruthy();
+  const profile = await open("Painter");
+  expect(within(profile).getByText(/no longer/i)).toBeTruthy();
+  expect(
+    within(profile).getByRole("button", { name: "End registration" }),
+  ).toBeTruthy();
 });
 
-// A bot the organization placed on a cluster, as the platform lists it.
-const placed = (id: string, name: string) => ({
-  grn: `grn:o1/iam/bot/${id}`,
-  org: "o1",
-  name,
-  namespace: "team",
-  instance: "grn:o1/iam/instance/9f",
-  instanceName: "lab-1",
-});
-
-test("lists the bots on the organization's clusters with their place and state in the console's words", async () => {
+test("says the state of each bot on a cluster in the console's words", async () => {
   const chatBotAvailability = vi.fn(async (bot: { name: string }) => {
     if (bot.name === "Dot") throw new Error("refused");
     return {
@@ -330,88 +346,82 @@ test("lists the bots on the organization's clusters with their place and state i
         : [],
     chatBotAvailability,
   });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
+  show(core);
 
-  expect(await screen.findByText("On clusters")).toBeTruthy();
-  expect(
-    (await screen.findByRole("button", { name: /^Cleo/ })).textContent,
-  ).toBe("Cleolab-1Working");
-  expect(screen.getByRole("button", { name: /^Eli/ }).textContent).toBe(
-    "Elilab-1Place offline",
-  );
-  expect(screen.getByRole("button", { name: /^Dot/ }).textContent).toBe(
-    "Dotlab-1Not checked",
-  );
+  await screen.findByRole("row", { name: /Cleo/ });
+  expect(row(/Cleo/).textContent).toBe("CleoWorkingOrg cluster");
+  expect(row(/Eli/).textContent).toBe("EliPlace offlineOrg cluster");
+  expect(row(/Dot/).textContent).toBe("DotNot checkedOrg cluster");
   expect(screen.queryByText("No bots yet.")).toBeNull();
 });
 
-test("opens the chat with a bot on a cluster, named by its place and with no files", async () => {
-  const send = vi.fn(async () => {});
+test("a bot on a cluster opens in its profile, whose Chat goes to Chat", async () => {
+  const chat = vi.fn();
   const core = stubCore({
     chatBots: async () => [placed("c", "Cleo"), placed("e", "Eli")],
-    chatBotAvailability: async () => ({
-      status: AvailabilityStatus.StatusTrue,
-      reason: "Ready",
-      version: 1,
-      since: "",
-      lastContactAt: null,
-    }),
-    send,
+    chatBotAvailability: ready,
   });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
-  // The first shows with nothing chosen.
-  await screen.findByRole("heading", { level: 1, name: "Cleo" });
+  show(core, { chat });
 
-  fireEvent.click(await screen.findByRole("button", { name: /^Eli/ }));
-  await screen.findByRole("heading", { level: 1, name: "Eli" });
-  expect(screen.queryByRole("button", { name: "Attach files" })).toBeNull();
-  fireEvent.change(screen.getByLabelText("Message to Eli"), {
-    target: { value: "Hi" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await waitFor(() =>
-    expect(send).toHaveBeenCalledWith("grn:o1/iam/bot/e", "Hi"),
-  );
+  const profile = await open("Eli");
+  expect(within(profile).getByTitle("lab-1").textContent).toBe("Org cluster");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  fireEvent.click(within(profile).getByRole("button", { name: "Chat" }));
+
+  expect(chat).toHaveBeenCalledWith("grn:o1/iam/bot/e");
 });
 
-test("says so when the bots on the clusters could not be read", async () => {
+test("starts and pauses the bots chosen, and only this PC's can be chosen", async () => {
+  const stop = vi.fn(async () => ({ afterCurrentUnsupported: false }));
+  const start = vi.fn(async () => {});
+  const botsChanged = vi.fn();
   const core = stubCore({
-    chatBots: async () => {
-      throw new Error("offline");
-    },
+    chatBots: async () => [placed("c", "Cleo")],
+    chatBotAvailability: ready,
+    stop,
+    start,
   });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
+  show(core, {
+    bots: [own("ada"), own("bea"), own("cal", { stopped: true })],
+    botsChanged,
+  });
+
+  await screen.findByRole("row", { name: /Cleo/ });
+  expect(within(row(/Cleo/)).queryByRole("checkbox")).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Choose ada" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Choose cal" }));
+  const bar = screen.getByRole("toolbar", { name: "2 chosen" });
+
+  fireEvent.click(within(bar).getByRole("button", { name: "Pause" }));
+  await waitFor(() => expect(botsChanged).toHaveBeenCalled());
+  expect(stop.mock.calls).toEqual([["ada", "after-current"]]);
+
+  fireEvent.click(within(bar).getByRole("button", { name: "Start" }));
+  await waitFor(() => expect(start).toHaveBeenCalled());
+  expect(start.mock.calls).toEqual([["cal"]]);
+});
+
+test("says which bots chosen could not be paused, and pauses the rest", async () => {
+  const stop = vi.fn(async (name: string) => {
+    if (name === "ada") throw new Error("the daemon cannot be reached");
+    return { afterCurrentUnsupported: name === "bea" };
+  });
+  const core = stubCore({ stop });
+  show(core, { bots: [own("ada"), own("bea"), own("cal")] });
+
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Choose all" }));
+  fireEvent.click(
+    within(screen.getByRole("toolbar", { name: "3 chosen" })).getByRole(
+      "button",
+      { name: "Pause" },
+    ),
   );
 
-  expect(
-    await screen.findByText("Couldn’t read the bots on the clusters: offline"),
-  ).toBeTruthy();
+  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+  const lines = screen.getAllByRole("alert").map((one) => one.textContent);
+  expect(lines[0]).toContain("Couldn’t change ada");
+  expect(lines[1]).toContain("Couldn’t change bea");
+  expect(stop).toHaveBeenCalledWith("cal", "after-current");
 });
 
 test("says each state of a bot on a cluster in the word the console shows it with", () => {

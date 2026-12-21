@@ -146,6 +146,11 @@ function show(bots: Bot[]) {
   return screen.findByRole("heading", { level: 1 });
 }
 
+const pick = (name: RegExp) =>
+  within(screen.getByRole("navigation", { name: "Bots" })).getByRole("button", {
+    name,
+  });
+
 const rows = () =>
   [
     ...within(screen.getByRole("navigation", { name: "Bots" })).getByRole(
@@ -191,16 +196,17 @@ test("does not call a bot ready that is not", async () => {
   expect(rows()).toEqual(["aStarting", "bNot ready", "cPausing"]);
 });
 
-test("opens the first bot, and another on a click", async () => {
+test("opens a bot's profile on a click, and another on the next", async () => {
   await show([bot("helper"), bot("reviewer")]);
 
+  expect(screen.queryByRole("complementary")).toBeNull();
+  fireEvent.click(pick(/^helper/));
   expect(
-    (await screen.findByRole("heading", { level: 1, name: "helper" }))
-      .textContent,
-  ).toBe("helper");
-  fireEvent.click(screen.getByRole("button", { name: /^reviewer/ }));
+    screen.getByRole("complementary", { name: "Profile of helper" }),
+  ).toBeDefined();
+  fireEvent.click(pick(/^reviewer/));
   expect(
-    await screen.findByRole("heading", { level: 1, name: "reviewer" }),
+    screen.getByRole("complementary", { name: "Profile of reviewer" }),
   ).toBeDefined();
 });
 
@@ -260,9 +266,7 @@ test("shows the core's error and reads again on request", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "helper" }),
-  ).toBeDefined();
+  await waitFor(() => expect(rows()).toEqual(["helperReady"]));
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -335,13 +339,19 @@ test("carries no bot's failure to the next bot opened", async () => {
     />,
   );
   await toBots();
-  fireEvent.click(await screen.findByRole("button", { name: /^first/ }));
+  fireEvent.click(
+    await within(
+      await screen.findByRole("navigation", { name: "Bots" }),
+    ).findByRole("button", { name: /^first/ }),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
   expect((await screen.findByRole("alert")).textContent).toBe("no room");
 
   act(() => openBot("second"));
 
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("second");
+  expect(
+    screen.getByRole("complementary", { name: "Profile of second" }),
+  ).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 

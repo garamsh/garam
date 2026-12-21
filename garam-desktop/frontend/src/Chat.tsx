@@ -1,6 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { BotMessageSquareIcon } from "lucide-react";
 import {
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -43,8 +44,10 @@ export type ChatCore = HubCore &
 // The chats of the owner, one with each bot it runs, and the one
 // opened: a person, or a bot another runs, gets a message in the
 // Inbox. opened is a chat to open at its message, as a clicked
-// notification asks, a new object each click. botSettings opens a bot's
-// screen. finding shows the list of everyone to start a chat with.
+// notification asks, a new object each click. profile draws the
+// profile of the bot a chat is with beside it (ADR-0365): this PC's by
+// its name, a cluster's by itself. finding shows the list of everyone
+// to start a chat with.
 // scope narrows the chats to an organization's bots, one chat with each
 // (ADR-0270), and adds the bots it placed on its clusters that the
 // person may chat with (ADR-0303), each named by the place it runs on
@@ -52,7 +55,7 @@ export type ChatCore = HubCore &
 export function Chat({
   core,
   opened,
-  botSettings,
+  profile,
   newBot,
   signInToClaude,
   finding,
@@ -64,7 +67,11 @@ export function Chat({
   // of this PC it chats with, by id.
   scope?: { id: string; name: string; bots: ReadonlySet<string> };
   opened?: OpenedChat;
-  botSettings: (bot: string) => void;
+  profile: (
+    bot: { id: string; cluster?: ChatBot },
+    close: () => void,
+    quote: (words: string) => void,
+  ) => ReactNode;
   // Asks for the card a bot is made with.
   newBot: () => void;
   // Opens where this PC's bots are signed in to Claude.
@@ -83,6 +90,8 @@ export function Chat({
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.
   const [missing, setMissing] = useState<string>();
+  // The open chat's bot has its profile beside the chat.
+  const [profiled, setProfiled] = useState(false);
   // What was typed in each chat and not sent, by id.
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   // The opened last acted on, so a later read of the participants
@@ -274,15 +283,13 @@ export function Chat({
     if (first) setOpen(first);
   }, [open, opened, bots, chatsRead.data, chats]);
   useEffect(() => {
-    if (!opened || !all || acted.current === opened) return;
+    if (!opened || !bots || acted.current === opened) return;
     acted.current = opened;
-    const other = all.find(
-      (one) => one.kind === "bot" && one.id === opened.participant,
-    );
+    const other = bots.find((one) => one.id === opened.participant);
     setOpen(other);
     setShown(other && opened);
     setMissing(other ? undefined : opened.participant);
-  }, [opened, all]);
+  }, [opened, bots]);
   // Opens one as the owner chooses, with no message a click named.
   const choose = (one: Participant) => {
     setShown(undefined);
@@ -320,11 +327,10 @@ export function Chat({
           }
           where={where.get(open.id)}
           engine={open.harness ? engines.get(open.harness) : undefined}
-          doing={
-            open.kind === "bot" && !placed
-              ? () => botSettings(open.id)
-              : undefined
+          profile={
+            open.kind === "bot" ? () => setProfiled(!profiled) : undefined
           }
+          profiled={profiled}
           sent={chatsRead.refresh}
           notice={
             placed ? undefined : open.kind === "bot" && noSandbox ? (
@@ -399,42 +405,57 @@ export function Chat({
         choose={choose}
         reading={!failure && (!bots || !chatsRead.data)}
       />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {missing && (
-          <p role="alert" className="px-7 pt-3 text-xs text-danger">
-            {t("chat.missing", { name: missing })}
-          </p>
-        )}
-        {[
-          whereFailure && t("chat.whereFailed", { reason: whereFailure }),
-          enginesFailure && t("chat.enginesFailed", { reason: enginesFailure }),
-          clusterFailure && t("chat.clusterFailed", { reason: clusterFailure }),
-          listing.failure &&
-            t("chat.workingFailed", { reason: listing.failure }),
-          chatsRead.failure &&
-            t("chat.chatsFailed", { reason: chatsRead.failure }),
-        ]
-          .filter((line) => line)
-          .map((line) => (
-            <p
-              key={line}
-              role="alert"
-              className="px-7 pt-3 text-xs text-danger"
-            >
-              {line}
+      <div className="flex min-h-0 min-w-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {missing && (
+            <p role="alert" className="px-7 pt-3 text-xs text-danger">
+              {t("chat.missing", { name: missing })}
             </p>
-          ))}
-        {failure && (
-          <div className="flex flex-col items-start gap-2 px-7 pt-3">
-            <p role="alert" className="text-xs text-danger">
-              {t("chat.hereFailed", { reason: failure })}
-            </p>
-            <Button variant="outline" onClick={read}>
-              {t("chat.tryAgain")}
-            </Button>
-          </div>
-        )}
-        {pane()}
+          )}
+          {[
+            whereFailure && t("chat.whereFailed", { reason: whereFailure }),
+            enginesFailure &&
+              t("chat.enginesFailed", { reason: enginesFailure }),
+            clusterFailure &&
+              t("chat.clusterFailed", { reason: clusterFailure }),
+            listing.failure &&
+              t("chat.workingFailed", { reason: listing.failure }),
+            chatsRead.failure &&
+              t("chat.chatsFailed", { reason: chatsRead.failure }),
+          ]
+            .filter((line) => line)
+            .map((line) => (
+              <p
+                key={line}
+                role="alert"
+                className="px-7 pt-3 text-xs text-danger"
+              >
+                {line}
+              </p>
+            ))}
+          {failure && (
+            <div className="flex flex-col items-start gap-2 px-7 pt-3">
+              <p role="alert" className="text-xs text-danger">
+                {t("chat.hereFailed", { reason: failure })}
+              </p>
+              <Button variant="outline" onClick={read}>
+                {t("chat.tryAgain")}
+              </Button>
+            </div>
+          )}
+          {pane()}
+        </div>
+        {open?.kind === "bot" &&
+          profiled &&
+          profile(
+            { id: open.id, cluster: onCluster.get(open.id) },
+            () => setProfiled(false),
+            (words) =>
+              setDrafts((now) => ({
+                ...now,
+                [open.id]: `${now[open.id] ? `${now[open.id]}\n` : ""}> ${words}\n\n`,
+              })),
+          )}
       </div>
     </>
   );

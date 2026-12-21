@@ -1,30 +1,39 @@
 import { Button } from "@garam/design/ui/button";
 import { BotIcon } from "lucide-react";
-import type { ReactNode } from "react";
 
+import { BotProfile } from "./BotProfile";
+import { type BotRow, BotTable } from "./BotTable";
 import { Dot } from "./Dot";
 import { EmptyPane } from "./EmptyPane";
-import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
-import { InColumn } from "./ListColumn";
-import type { Bot } from "./place";
+import type { Bot, Core } from "./place";
 import { clock, stateOf } from "./state";
+import type { Undoable } from "./Toast";
 
-// The bots of this PC down the left, New bot above them, and the
-// chosen bot's screen to the right. Where the PC holds none, what to
-// do instead.
+// The bots of this PC on the person's own Bots: the list, and the
+// profile of the one opened beside it. Where the PC holds none, what
+// to do instead.
 export function BotList({
+  core,
   bots,
   selected,
   open,
   newBot,
-  children,
+  changed,
+  paused,
+  chat,
 }: {
+  core: Core;
   bots: Bot[];
+  // The bot whose profile is open.
   selected?: string;
-  open: (name: string) => void;
+  open: (name?: string) => void;
   newBot: () => void;
-  children: ReactNode;
+  // A bot was changed: the list is read again.
+  changed: () => void;
+  paused: (done: Undoable) => void;
+  // Opens the chat with a bot.
+  chat: (name: string) => void;
 }) {
   const t = useT();
   const format = useFormat();
@@ -38,36 +47,39 @@ export function BotList({
       />
     );
   }
+  const rows = bots.map((bot): BotRow => {
+    const { kind } = stateOf(bot, t, (at) => clock(at, format.time));
+    return {
+      id: bot.name,
+      name: bot.name,
+      avatar: bot.name,
+      word: t(`state.${kind}`),
+      dot: <Dot kind={kind} />,
+      bot,
+    };
+  });
   return (
-    <div className="flex min-h-0 flex-1">
-      <InColumn>
-        <nav
-          aria-label={t("chat.bots")}
-          className="flex shrink-0 flex-col gap-2"
-        >
-          <ul className="flex flex-col gap-0.5">
-            {bots.map((bot) => {
-              const state = stateOf(bot, t, (at) => clock(at, format.time));
-              return (
-                <li key={bot.name}>
-                  <button
-                    type="button"
-                    onClick={() => open(bot.name)}
-                    aria-current={bot.name === selected || undefined}
-                    className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${bot.name === selected ? "bg-sidebar-accent font-medium" : ""}`}
-                  >
-                    <HubAvatar id={bot.name} size={20} />
-                    <span className="min-w-0 flex-1 truncate">{bot.name}</span>
-                    <Dot kind={state.kind} />
-                    <span className="sr-only">{t(`state.${state.kind}`)}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-      </InColumn>
-      {children}
-    </div>
+    <BotTable
+      title={t("menu.bots")}
+      rows={rows}
+      chosen={selected}
+      choose={open}
+      core={core}
+      changed={changed}
+    >
+      {selected !== undefined && (
+        <BotProfile
+          key={selected}
+          core={core}
+          name={selected}
+          bot={bots.find((bot) => bot.name === selected)}
+          now={Date.now()}
+          changed={changed}
+          paused={paused}
+          close={() => open(undefined)}
+          chat={() => chat(selected)}
+        />
+      )}
+    </BotTable>
   );
 }

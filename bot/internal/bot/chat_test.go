@@ -35,6 +35,9 @@ type chatFake struct {
 	acked   []string
 	replies map[string]string
 	down    int
+	// delay holds a turn's answer back that long, and polls counts the polls.
+	delay time.Duration
+	polls int
 }
 
 // chatPost queues turns.
@@ -70,6 +73,7 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g.mu.Lock()
+	g.chat.polls++
 	if g.chat.down != 0 {
 		status := g.chat.down
 		g.mu.Unlock()
@@ -94,6 +98,11 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g.chat.cursor = "chat-cursor-" + g.chat.out.id
+	if delay := g.chat.delay; delay > 0 {
+		g.mu.Unlock()
+		time.Sleep(delay)
+		g.mu.Lock()
+	}
 	delivery := map[string]any{"cursor": g.chat.cursor, "attempt": 1, "turn": map[string]any{
 		"id": g.chat.out.id, "conversation": g.chat.out.sender, "sender": g.chat.out.sender, "message": "m-" + g.chat.out.id,
 		"body": g.chat.out.body, "sentAt": time.Now().UTC().Format(time.RFC3339Nano),
@@ -250,4 +259,25 @@ func TestBeside_KeepsAMessageAnsweredAfterTheOtherWasTakenAndNeverAsksASourceTwi
 	}
 	assert.ElementsMatch(t, []string{"a", "b"}, got, "a message answered beside the one taken is lost")
 	assert.False(t, primary.overlap || second.overlap)
+}
+
+func TestChatSource_GivesATurnClaimedForAPollItsCallerStoppedWaitingOnAtTheNextAsk(t *testing.T) {
+	g := startGaram(t, time.Now)
+	chat := bot.NewChatSource(mailboxOf(t, g, time.Now, &logs{}))
+	g.mu.Lock()
+	g.chat.delay = 300 * time.Millisecond
+	g.mu.Unlock()
+	g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
+
+	stopped, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	_, err := chat.Next(stopped)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+
+	m, err := chat.Next(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "turn-1", m.ID, "the turn garam claimed for the stopped poll is lost")
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	assert.Equal(t, 1, g.chat.polls, "a second poll was made while the first was under way")
 }

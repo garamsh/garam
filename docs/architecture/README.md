@@ -374,6 +374,10 @@ Responsibility documents:
   participants, a bot's creation, chat, mail and the permission check,
   products, connectors, automations, documents and the organizations
   a PC joined; not yet built
+- [screen-targets.md](./screen-targets.md) — how a bot works a
+  browser, a phone or a desktop through the `screen` tools, who
+  watches, takes over and stops it, and what each placement needs;
+  not yet built
 
 ADRs:
 
@@ -2691,3 +2695,12 @@ ADRs:
   row with a list keeps its mark folded in or out; supersedes decision
   4 and the marking of decision 3 of 0362; the web's side is
   garam-server ADR-0358; accepted (garam#3214)
+- [0366](./adr/0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md)
+  — a bot works a browser, an Android or iOS phone, or a desktop
+  through one MCP server, `screen`, of six versioned base tools and an
+  extension per target, with raw CDP, BiDi and adb in the adapter
+  alone; each target is a tool-call connector name an organization can
+  forbid; "this desktop" is an environment its owner confirms once,
+  driving the Wayland session through the portals, always shown and
+  stopped by one key; browser and android capabilities are drafted for
+  sandbox-capabilities v1; accepted

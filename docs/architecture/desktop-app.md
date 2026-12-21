@@ -590,6 +590,14 @@ for the PC, and draws no choice while one kind is all there is.
   cannot run.
 - Running with no sandbox is a developer-mode setting and is not a
   kind.
+- **Not built:** "This desktop" is an environment a bot can be made
+  with, beside the OS sandbox, which stays the default. It is no
+  workspace kind: the engine stays in the host sandbox, and the bot
+  gains the `screen-this-desktop` target, driving the person's Wayland
+  session through the portals
+  ([ADR-0366](./adr/0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md);
+  [screen-targets.md](./screen-targets.md) holds the confirmation, the
+  indicator and the stop key).
 
 ## Where a bot lives
 

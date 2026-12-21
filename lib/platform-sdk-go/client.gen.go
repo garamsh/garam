@@ -4333,6 +4333,9 @@ type CoworkPropertyKind string
 type CoworkPropertyPatch struct {
 	// Properties The values to set by property ID, each as `CoworkPropertyValues` has it, and null for one to clear.
 	Properties map[string]any `json:"properties"`
+
+	// Version The version the values were written over.
+	Version int `json:"version"`
 }
 
 // CoworkPropertyValues A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363).
@@ -7377,6 +7380,12 @@ type ListCoworkPagesParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// PutCoworkPageFileParams defines parameters for PutCoworkPageFile.
+type PutCoworkPageFileParams struct {
+	// Version The version the file was written over.
+	Version int `form:"version" json:"version"`
+}
+
 // SearchCoworkParams defines parameters for SearchCowork.
 type SearchCoworkParams struct {
 	Q string `form:"q" json:"q"`
@@ -9848,12 +9857,12 @@ type ClientInterface interface {
 
 	// PutCoworkPageFileWithBody Keep a file in a page of kind file. Requires `iam:document.write`.
 	//
-	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file` (ADR-0363).
+	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/file (the `PutCoworkPageFile` operationId).
-	PutCoworkPageFileWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	PutCoworkPageFileWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, params *PutCoworkPageFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PushCoworkPageLiveWithBody Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 	//
@@ -9893,7 +9902,7 @@ type ClientInterface interface {
 
 	// SetCoworkPagePropertiesWithBody Set or clear some of a page's values. Requires `iam:document.write`.
 	//
-	// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9902,7 +9911,7 @@ type ClientInterface interface {
 
 	// SetCoworkPageProperties Set or clear some of a page's values. Requires `iam:document.write`.
 	//
-	// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15502,13 +15511,13 @@ func (c *Client) EditCoworkPage(ctx context.Context, org Org, coworkPageID Cowor
 
 // PutCoworkPageFileWithBody Keep a file in a page of kind file. Requires `iam:document.write`.
 //
-// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file` (ADR-0363).
+// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/file (the `PutCoworkPageFile` operationId).
-func (c *Client) PutCoworkPageFileWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPutCoworkPageFileRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+func (c *Client) PutCoworkPageFileWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, params *PutCoworkPageFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCoworkPageFileRequestWithBody(c.Server, org, coworkPageID, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -15597,7 +15606,7 @@ func (c *Client) MoveCoworkPage(ctx context.Context, org Org, coworkPageID Cowor
 
 // SetCoworkPagePropertiesWithBody Set or clear some of a page's values. Requires `iam:document.write`.
 //
-// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
 //
 // Takes any type of body and a specified content type.
 //
@@ -15616,7 +15625,7 @@ func (c *Client) SetCoworkPagePropertiesWithBody(ctx context.Context, org Org, c
 
 // SetCoworkPageProperties Set or clear some of a page's values. Requires `iam:document.write`.
 //
-// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -27304,7 +27313,7 @@ func NewEditCoworkPageRequestWithBody(server string, org Org, coworkPageID Cowor
 }
 
 // NewPutCoworkPageFileRequestWithBody constructs an http.Request for the PutCoworkPageFile method, with any body, and a specified content type
-func NewPutCoworkPageFileRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+func NewPutCoworkPageFileRequestWithBody(server string, org Org, coworkPageID CoworkPageID, params *PutCoworkPageFileParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -27334,6 +27343,29 @@ func NewPutCoworkPageFileRequestWithBody(server string, org Org, coworkPageID Co
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
@@ -38280,12 +38312,12 @@ type ClientWithResponsesInterface interface {
 
 	// PutCoworkPageFileWithBodyWithResponse Keep a file in a page of kind file. Requires `iam:document.write`.
 	//
-	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file` (ADR-0363).
+	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/file (the `PutCoworkPageFile` operationId).
-	PutCoworkPageFileWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkPageFileResponse, error)
+	PutCoworkPageFileWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, params *PutCoworkPageFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkPageFileResponse, error)
 
 	// PushCoworkPageLiveWithBodyWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 	//
@@ -38325,7 +38357,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetCoworkPagePropertiesWithBodyWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 	//
-	// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38334,7 +38366,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetCoworkPagePropertiesWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 	//
-	// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -50812,6 +50844,8 @@ type PutCoworkPageFileResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
 	ApplicationproblemJSON413 *Error
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
@@ -50843,6 +50877,11 @@ func (r PutCoworkPageFileResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r PutCoworkPageFileResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutCoworkPageFileResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
@@ -51068,6 +51107,8 @@ type SetCoworkPagePropertiesResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
@@ -51097,6 +51138,11 @@ func (r SetCoworkPagePropertiesResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r SetCoworkPagePropertiesResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SetCoworkPagePropertiesResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -67016,13 +67062,13 @@ func (c *ClientWithResponses) EditCoworkPageWithResponse(ctx context.Context, or
 
 // PutCoworkPageFileWithBodyWithResponse Keep a file in a page of kind file. Requires `iam:document.write`.
 //
-// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file` (ADR-0363).
+// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/file (the `PutCoworkPageFile` operationId).
-func (c *ClientWithResponses) PutCoworkPageFileWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkPageFileResponse, error) {
-	rsp, err := c.PutCoworkPageFileWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+func (c *ClientWithResponses) PutCoworkPageFileWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, params *PutCoworkPageFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkPageFileResponse, error) {
+	rsp, err := c.PutCoworkPageFileWithBody(ctx, org, coworkPageID, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -67091,7 +67137,7 @@ func (c *ClientWithResponses) MoveCoworkPageWithResponse(ctx context.Context, or
 
 // SetCoworkPagePropertiesWithBodyWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 //
-// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -67106,7 +67152,7 @@ func (c *ClientWithResponses) SetCoworkPagePropertiesWithBodyWithResponse(ctx co
 
 // SetCoworkPagePropertiesWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 //
-// Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -79048,6 +79094,13 @@ func ParsePutCoworkPageFileResponse(rsp *http.Response) (*PutCoworkPageFileRespo
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -79258,6 +79311,13 @@ func ParseSetCoworkPagePropertiesResponse(rsp *http.Response) (*SetCoworkPagePro
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest Error

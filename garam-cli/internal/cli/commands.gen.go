@@ -2461,6 +2461,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"cowork", "pages", "properties"}, Verb: "set", Short: "Set or clear some of a page's values. Requires `iam:document.write`.",
 		Args: []string{"page"}, FromOrg: true,
 		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version the values were written over."},
 			{Name: "properties", In: "body", Kind: "json", Required: true, Help: "The values to set by property ID, each as `CoworkPropertyValues` has it, and null for one to clear."},
 		},
 		BodyType: "application/json",
@@ -2618,11 +2619,14 @@ var apiOperations = []apiOperation{
 		ID: "putCoworkPageFile", Method: "PUT", Path: "/v1/orgs/{org}/cowork/pages/{page}/file",
 		Words: []string{"cowork", "pages", "file"}, Verb: "put", Short: "Keep a file in a page of kind file. Requires `iam:document.write`.",
 		Args: []string{"page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "query", Kind: "integer", Required: true, Help: "The version the file was written over."},
+		},
 		BodyType: "application/octet-stream",
 		Columns:  []string{"bot", "at", "outcome", "note"},
 		Rows:     "runs",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewPutCoworkPageFileRequestWithBody(server, path[0], path[1], contentType, body)
+			return sdk.NewPutCoworkPageFileRequestWithBody(server, path[0], path[1], nil, contentType, body)
 		},
 	},
 	{

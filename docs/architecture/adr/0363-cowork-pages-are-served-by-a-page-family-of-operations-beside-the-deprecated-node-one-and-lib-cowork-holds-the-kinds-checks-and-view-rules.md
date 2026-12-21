@@ -396,3 +396,17 @@ PM's reservation.
   a page's `⋯` outgrows seven entries.
 - A share made in the conversation and the page's access disagree on
   who may read the page.
+
+## Errata
+
+- 2026-12-22 — §Decision's "`setCoworkPageProperties`, which sets and
+  clears values over the latest version" and the file write that
+  named no version were wrong when written: a write that names no
+  version cannot be told from one made over a page another editor has
+  changed since, so two editors writing from the same version both
+  succeed and the second silently replaces what the first saw. The
+  decision stands: a value is replaced whole and a write is a version.
+  `setCoworkPageProperties` and `putCoworkPageFile` now name the
+  version they were written over and answer 409 where it is not the
+  latest, as `changeCoworkPage` and `changeCoworkPageSheet` do. The
+  text above stays intact.

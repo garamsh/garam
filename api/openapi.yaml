@@ -8659,8 +8659,9 @@ paths:
       summary: Set or clear some of a page's values. Requires `iam:document.write`.
       description: >-
         Sets each value the write names and clears each it names as null,
-        over the page's latest version and leaving the rest as they are; a
-        value is replaced whole, so no version is named. Each names a
+        over `version` and leaving the rest as they are; a value is
+        replaced whole, and a write over a version that is not the
+        latest is 409. Each names a
         built-in property or one the page's parent defines and holds what
         its kind holds (400 `cowork.property`). An editor's writes within a
         minute make one version (ADR-0356, ADR-0363).
@@ -8687,6 +8688,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/Error'
@@ -9118,10 +9121,18 @@ paths:
         The body is the file's bytes, at most 8 MiB (413 above it); it
         replaces the file the page held and is a version. Its media type is
         read from the page's title. A page of another kind is refused with
-        400 `cowork.not_file` (ADR-0363).
+        400 `cowork.not_file`, and a file written over a version that is
+        not the latest is 409 (ADR-0363).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
+        - name: version
+          in: query
+          required: true
+          description: The version the file was written over.
+          schema:
+            type: integer
+            minimum: 1
       requestBody:
         required: true
         content:
@@ -9143,6 +9154,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '413':
           $ref: '#/components/responses/Error'
@@ -17261,8 +17274,12 @@ components:
           maxLength: 131072
     CoworkPropertyPatch:
       type: object
-      required: [properties]
+      required: [version, properties]
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version the values were written over.
         properties:
           type: object
           minProperties: 1

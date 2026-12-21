@@ -417,19 +417,21 @@ func TestAnnouncedRuntimeClass_IsTheSandboxPlacesAndNoneWhereThePlaceIsOff(t *te
 	assert.Empty(t, workspaceOptions{sandboxRuntimeClass: "sandbox-class"}.announcedRuntimeClass(), "the place is off")
 }
 
-const egressProxy = "http://10.77.255.1:3128"
+const (
+	egressProxy = "http://10.77.255.1:3128"
+	toolProxy   = "https://garam-tool-proxy.tools.svc"
+)
 
 func TestPlacesOf_GivesTheAgentSandboxPlaceTheEgressProxyAndTheToolProxysHost(t *testing.T) {
 	tests := []struct {
 		name, toolURL, proxyURL, host string
 		ok                            bool
 	}{
-		{"a Service on 443", "https://garam-tool-proxy.tools.svc", egressProxy,
-			"garam-tool-proxy.tools.svc:443", true},
+		{"a Service on 443", toolProxy, egressProxy, "garam-tool-proxy.tools.svc:443", true},
 		{"a named port", "https://garam-tool-proxy.tools.svc:8443", egressProxy,
 			"garam-tool-proxy.tools.svc:8443", true},
-		{"a proxy of no port", "https://garam-tool-proxy.tools.svc", "http://10.77.255.1", "", false},
-		{"a proxy with a credential", "https://garam-tool-proxy.tools.svc", "http://u:p@10.77.255.1:3128", "", false},
+		{"a proxy of no port", toolProxy, "http://10.77.255.1", "", false},
+		{"a proxy with a credential", toolProxy, "http://u:p@10.77.255.1:3128", "", false},
 		{"a tool proxy over http", "http://garam-tool-proxy.tools.svc", egressProxy, "", false},
 		{"a tool proxy of an upper-case name", "https://Tools.Example", egressProxy, "", false},
 		{"a tool proxy of an address", "https://10.0.0.1", egressProxy, "", false},

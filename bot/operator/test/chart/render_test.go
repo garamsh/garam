@@ -634,7 +634,8 @@ func TestChart_KeepsTheServingCertificateInAnEmptySecretTheConnectorMayGetAndUpd
 		t.Errorf("the Secret holds data %v, want none: the connector writes it", secret.Data)
 	}
 	connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
-	if args := connector.Spec.Template.Spec.Containers[0].Args; !slices.Contains(args, "--bot-token-certificate-secret="+name) {
+	args := connector.Spec.Template.Spec.Containers[0].Args
+	if !slices.Contains(args, "--bot-token-certificate-secret="+name) {
 		t.Errorf("the connector's arguments = %q, want --bot-token-certificate-secret=%s", args, name)
 	}
 	role := named[rbacv1.Role](t, objects, kindRole, releaseNamespace, releaseName+"-connector")

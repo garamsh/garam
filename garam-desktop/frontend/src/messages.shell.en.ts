@@ -61,7 +61,7 @@ export const shellEn = {
     "This connector needs signing in again: its server refused the token, or this PC holds none.",
 
   "conversation.idle": "Idle",
-  "conversation.doing": "What it is doing",
+  "conversation.profile": "Profile",
   "conversation.sendFailed": "Couldn’t send: {reason}",
   "conversation.readFailed": "Couldn’t read the conversation: {reason}",
   "conversation.empty": "Nothing said yet.",

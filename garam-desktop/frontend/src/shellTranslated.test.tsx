@@ -143,12 +143,12 @@ test("the conversation's header and composer are in Korean", () => {
       working={false}
       draft=""
       setDraft={() => {}}
-      doing={() => {}}
+      profile={() => {}}
       sent={() => {}}
     />,
   );
   screen.getByText("대기 중");
-  screen.getByRole("button", { name: "하는 일" });
+  screen.getByTitle("프로필");
   screen.getByRole("button", { name: "별표" });
   screen.getByRole("textbox", { name: "Ada에게 메시지" });
   screen.getByRole("button", { name: "보내기" });

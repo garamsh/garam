@@ -1,6 +1,11 @@
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
-import { ArrowUpIcon, PaperclipIcon, XIcon } from "lucide-react";
+import {
+  ArrowUpIcon,
+  ChevronRightIcon,
+  PaperclipIcon,
+  XIcon,
+} from "lucide-react";
 import {
   type Dispatch,
   type ReactNode,
@@ -40,8 +45,8 @@ function upload(file: File): Promise<Upload> {
 
 // The chat between the owner and other, which is the one they have.
 // shown is a message to scroll to and mark, as a clicked notification
-// asks, a new object each click. doing opens what the bot is doing,
-// where other is a bot.
+// asks, a new object each click. profile opens or closes the other's
+// profile beside the chat, where other is a bot (ADR-0365).
 export function Conversation({
   core,
   other,
@@ -51,7 +56,8 @@ export function Conversation({
   setDraft,
   where,
   engine,
-  doing,
+  profile,
+  profiled = false,
   sent,
   notice,
   files: attaches = true,
@@ -68,7 +74,9 @@ export function Conversation({
   where?: string;
   // The engine the other runs on, by name, where the catalog has it.
   engine?: string;
-  doing?: () => void;
+  profile?: () => void;
+  // The other's profile is open beside the chat.
+  profiled?: boolean;
   // Told when a message went, for the list to show it.
   sent: () => void;
   // What stops the other from answering, said above the message box.
@@ -148,7 +156,25 @@ export function Conversation({
         <div className="flex min-w-0 items-center gap-3">
           <HubAvatar id={other.id} size={36} />
           <div className="flex min-w-0 flex-col">
-            <h1 className="truncate text-base font-semibold">{other.name}</h1>
+            <h1 className="truncate text-base font-semibold">
+              {profile ? (
+                <button
+                  type="button"
+                  onClick={profile}
+                  aria-expanded={profiled}
+                  title={t("conversation.profile")}
+                  className="-mx-1.5 flex items-center gap-0.5 rounded-md px-1.5 hover:bg-muted"
+                >
+                  {other.name}
+                  <ChevronRightIcon
+                    aria-hidden
+                    className="size-4 text-muted-foreground"
+                  />
+                </button>
+              ) : (
+                other.name
+              )}
+            </h1>
             <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
               {working !== undefined && (
                 <span
@@ -171,11 +197,6 @@ export function Conversation({
         </div>
         <div className="flex items-center gap-2">
           <StarButton kind="chat" id={other.id} name={other.name} />
-          {doing && (
-            <Button variant="outline" onClick={doing}>
-              {t("conversation.doing")}
-            </Button>
-          )}
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-7 py-7">
@@ -295,7 +316,8 @@ export function Conversation({
               if (
                 event.key !== "Enter" ||
                 event.shiftKey ||
-                event.nativeEvent.isComposing
+                event.nativeEvent.isComposing ||
+                event.keyCode === 229
               )
                 return;
               event.preventDefault();

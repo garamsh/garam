@@ -13,11 +13,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
-import { BotScreen } from "./BotScreen";
 import { Cowork } from "./Cowork";
 import { Chat } from "./Chat";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { BotList } from "./BotList";
+import { BotProfile, ClusterProfile } from "./BotProfile";
 import { Inbox } from "./Inbox";
 import {
   ADMIN_SECTIONS,
@@ -446,6 +446,12 @@ export function App({ core }: { core: Core }) {
     setView(to);
   };
   const newBot = () => go("new");
+  // Opens the chat with a bot, the one place a bot is talked to
+  // (ADR-0365).
+  const chatWith = (bot: string) => {
+    go("chat");
+    setOpenedChat({ participant: bot, message: "" });
+  };
   // A bot just made opens in its chat.
   const created = (bot: Participant) => {
     setHub((all) => [...(all ?? []), bot]);
@@ -956,10 +962,28 @@ export function App({ core }: { core: Core }) {
                     )
                   }
                   scope={orgChat}
-                  botSettings={(bot) => {
-                    go("bots");
-                    setOpen(bot);
-                  }}
+                  profile={({ id, cluster }, close, quote) =>
+                    cluster ? (
+                      <ClusterProfile
+                        key={id}
+                        core={core}
+                        bot={cluster}
+                        close={close}
+                      />
+                    ) : (
+                      <BotProfile
+                        key={id}
+                        core={core}
+                        name={id}
+                        bot={state.read?.bots.find((bot) => bot.name === id)}
+                        now={Date.now()}
+                        changed={retry}
+                        paused={paused}
+                        close={close}
+                        quote={quote}
+                      />
+                    )
+                  }
                 />
               ) : shown === "inbox" ? (
                 <Inbox
@@ -1017,6 +1041,7 @@ export function App({ core }: { core: Core }) {
                   bots={state.read?.bots}
                   botsChanged={retry}
                   paused={paused}
+                  chat={chatWith}
                 />
               ) : shown === "people" && org && joined ? (
                 <OrgPeople
@@ -1030,6 +1055,7 @@ export function App({ core }: { core: Core }) {
                   }}
                   changed={readOrganizations}
                   opened={member}
+                  chat={chatWith}
                 />
               ) : shown === "admin" && org && joined ? (
                 <OrgAdmin
@@ -1071,6 +1097,7 @@ export function App({ core }: { core: Core }) {
                   setOpen={setOpen}
                   paused={paused}
                   admitAsked={admitAsked}
+                  chat={chatWith}
                 />
               )}
               <Commands
@@ -1096,6 +1123,7 @@ function Content({
   paused,
   admitAsked,
   newBot,
+  chat,
 }: {
   state: State;
   retry: () => void;
@@ -1105,6 +1133,7 @@ function Content({
   paused: (done: Undoable) => void;
   admitAsked: { current: boolean };
   newBot: () => void;
+  chat: (bot: string) => void;
 }) {
   const t = useT();
   if (blocked) {
@@ -1135,7 +1164,6 @@ function Content({
       </div>
     );
   }
-  const selected = open ?? read.bots[0]?.name;
   return (
     <>
       {failure && (
@@ -1147,23 +1175,15 @@ function Content({
         <ClaudeLogin core={core} waiting={read.bots.some(waitsForModel)} />
       </div>
       <BotList
+        core={core}
         bots={read.bots}
-        selected={selected}
+        selected={open}
         open={setOpen}
         newBot={newBot}
-      >
-        {selected !== undefined && (
-          <BotScreen
-            key={selected}
-            name={selected}
-            bot={read.bots.find((bot) => bot.name === selected)}
-            now={Date.now()}
-            core={core}
-            changed={retry}
-            paused={paused}
-          />
-        )}
-      </BotList>
+        changed={retry}
+        paused={paused}
+        chat={chat}
+      />
     </>
   );
 }

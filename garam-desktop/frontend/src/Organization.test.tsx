@@ -96,6 +96,7 @@ function leave(over: Parameters<typeof stubCore>[0] = {}) {
       admin={false}
       manage={() => {}}
       changed={changed}
+      chat={() => {}}
     />,
   );
   return { core, changed };

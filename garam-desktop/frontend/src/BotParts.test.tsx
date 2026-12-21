@@ -7,11 +7,9 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
-import { BotChat } from "./BotChat";
 import { BotMemory } from "./BotMemory";
 import { BotWork } from "./BotWork";
 import { DeleteDialog } from "./DeleteDialog";
@@ -240,53 +238,6 @@ test("says where the work could not be read", async () => {
   });
 
   expect((await screen.findByRole("alert")).textContent).toContain("hub down");
-});
-
-function chat(over: Partial<HubCore>) {
-  const core = { ...stubCore(), ...over } as never;
-  function Host() {
-    const [draft, setDraft] = useState("");
-    return <BotChat core={core} bot="ada" draft={draft} setDraft={setDraft} />;
-  }
-  render(<Host />);
-  return screen.getByRole("textbox", { name: "Message ada" });
-}
-
-test("shows the bot's face and one short line before anything is said", async () => {
-  chat({ conversation: async () => [] });
-  const pane = screen.getByRole("region", { name: /ada/ });
-
-  expect(await within(pane).findByText("Nothing said yet.")).toBeDefined();
-  expect(pane.querySelector('[data-slot="bot-avatar"]')).not.toBeNull();
-});
-
-test("sends on Enter, keeps the line on Shift+Enter, and empties the box", async () => {
-  const send = vi.fn(async () => {});
-  const box = chat({ send });
-
-  fireEvent.change(box, { target: { value: "hello" } });
-  fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
-  expect(send).not.toHaveBeenCalled();
-  fireEvent.keyDown(box, { key: "Enter" });
-
-  expect(send).toHaveBeenCalledWith("ada", "hello");
-  await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe(""));
-});
-
-test("sends nothing for an empty box, and says why a send failed", async () => {
-  const send = vi.fn(async () => {
-    throw new Error("offline");
-  });
-  const box = chat({ send });
-
-  expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled,
-  ).toBe(true);
-  fireEvent.change(box, { target: { value: "hi" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
-
-  expect((await screen.findByRole("alert")).textContent).toContain("offline");
-  expect((box as HTMLTextAreaElement).value).toBe("hi");
 });
 
 test("lists the memory lines, or says there is none, or why it failed", async () => {

@@ -567,12 +567,20 @@ test("draws a bot's saved look in the chats and saves a new one", async () => {
       })}
     />,
   );
-  const row = await screen.findByRole("button", { name: "Loa" });
+  // The chat list draws again once the chats are read.
+  const row = await waitFor(() =>
+    within(screen.getByRole("list", { name: "Chats" })).getByRole("button", {
+      name: "Loa",
+    }),
+  );
   expect(layers(row)).toEqual(["body-teal", "head-cap"]);
 
   toMenu("Bots");
-  fireEvent.click(await screen.findByRole("button", { name: /^loa/ }));
-  fireEvent.click(await screen.findByRole("tab", { name: "Settings" }));
+  fireEvent.click(
+    await within(
+      await screen.findByRole("navigation", { name: "Bots" }),
+    ).findByRole("button", { name: /^loa/ }),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
   fireEvent.click(await screen.findByRole("button", { name: "Change look" }));
   fireEvent.click(screen.getByRole("radio", { name: "Rose" }));

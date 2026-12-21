@@ -6,11 +6,12 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
-import { BotScreen } from "./BotScreen";
+import { BotProfile } from "./BotProfile";
 import { toMenu } from "./shellTesting";
 import { LanguageProvider } from "./i18n";
 import { stubAccount } from "./stubAccount";
@@ -168,19 +169,24 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
   return core;
 }
 
+// Opens the bot's profile from the list of Bots.
 async function openBot(core: Core) {
   render(<App core={core} />);
   fireEvent.click(screen.getByRole("button", { name: "Bots" }));
-  fireEvent.click(await screen.findByRole("button", { name: /^reviewer/ }));
+  fireEvent.click(
+    within(await screen.findByRole("navigation", { name: "Bots" })).getByRole(
+      "button",
+      { name: /^reviewer/ },
+    ),
+  );
 }
 
-// Opens one section of the Settings tab.
+// Opens one section of the profile's settings.
 async function settings(section: string) {
-  fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
   fireEvent.click(screen.getByRole("button", { name: section }));
 }
 
-// Pauses from the header, or restarts from the Settings tab.
+// Pauses from the profile's top, or restarts from its settings.
 async function choose(item: string) {
   if (item === "Pause…") {
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
@@ -314,8 +320,15 @@ test("pauses a registered bot from its organization's Bots, and the shell undoes
   render(<App core={core} />);
   await screen.findByRole("navigation", { name: "Acme menu" });
   toMenu("Bots");
+  fireEvent.click(
+    within(
+      await screen.findByRole("navigation", { name: "Bots of Acme" }),
+    ).getByRole("button", { name: /^reviewer/ }),
+  );
 
-  expect(await screen.findByRole("tab", { name: "Work" })).toBeDefined();
+  expect(
+    await screen.findByRole("complementary", { name: "Profile of reviewer" }),
+  ).toBeDefined();
   await choose("Pause…");
   await press("Pause after this task");
 
@@ -470,13 +483,14 @@ function inKorean(bot: Bot | undefined, core: Core) {
   };
   render(
     <LanguageProvider core={language as never}>
-      <BotScreen
+      <BotProfile
         name="reviewer"
         bot={bot}
         now={Date.parse("2026-12-05T14:10:00")}
         core={core}
         changed={() => {}}
         paused={() => {}}
+        close={() => {}}
       />
     </LanguageProvider>,
   );
@@ -492,9 +506,10 @@ test("says the state, the sections and the outcomes in Korean", async () => {
       .getAllByRole("listitem")
       .map((item) => item.textContent),
   ).toEqual(["Approved PR #40913:40", "Ran the tests실패11:12"]);
-  for (const tab of ["작업", "설정"]) {
-    expect(screen.getByRole("tab", { name: tab })).toBeDefined();
-  }
+  expect(screen.getByRole("region", { name: "작업" })).toBeDefined();
+  expect(
+    screen.getByRole("complementary", { name: "reviewer 프로필" }),
+  ).toBeDefined();
 });
 
 test("says a paused bot and Resume in Korean", async () => {
@@ -512,44 +527,82 @@ test("says a bot that left the PC in Korean", async () => {
   ).toBeDefined();
 });
 
-test("moves between the tabs by arrow keys and names the panel by its tab", async () => {
+test("opens the profile beside the list, with Chat, and closes it", async () => {
   await openBot(fake(busy));
-  const work = screen.getByRole("tab", { name: "Work" });
-  const settings = screen.getByRole("tab", { name: "Settings" });
-  expect(work.getAttribute("tabindex")).toBe("0");
-  expect(settings.getAttribute("tabindex")).toBe("-1");
+
+  const profile = screen.getByRole("complementary", {
+    name: "Profile of reviewer",
+  });
+  expect(within(profile).getByRole("button", { name: "Chat" })).toBeDefined();
+  // The list marks the bot whose profile is open, and only it.
   expect(
-    screen.getByRole("complementary", {
-      name: "Work and settings of reviewer",
-    }),
-  ).toBeDefined();
+    within(screen.getByRole("navigation", { name: "Bots" }))
+      .getByRole("button", { name: /^reviewer/ })
+      .getAttribute("aria-current"),
+  ).toBe("true");
 
-  fireEvent.keyDown(work, { key: "ArrowRight" });
+  fireEvent.click(within(profile).getByRole("button", { name: "Close" }));
 
-  expect(settings.getAttribute("aria-selected")).toBe("true");
-  expect(document.activeElement).toBe(settings);
-  const panel = document.getElementById("reviewer-panel");
-  expect(panel?.getAttribute("role")).toBe("tabpanel");
-  expect(panel?.getAttribute("aria-labelledby")).toBe(settings.id);
-  expect(settings.getAttribute("aria-controls")).toBe("reviewer-panel");
-  fireEvent.keyDown(settings, { key: "Home" });
-  expect(work.getAttribute("aria-selected")).toBe("true");
+  expect(
+    screen.queryByRole("complementary", { name: "Profile of reviewer" }),
+  ).toBeNull();
+  expect(
+    within(screen.getByRole("navigation", { name: "Bots" }))
+      .getByRole("button", { name: /^reviewer/ })
+      .getAttribute("aria-current"),
+  ).toBeNull();
 });
 
-test("quoting an item moves focus to the box with the words in it", async () => {
-  await openBot(fake(busy));
+test("the profile takes focus as it opens, Escape closes it and focus goes back to its row", async () => {
+  const user = userEvent.setup();
+  render(<App core={fake(busy)} />);
+  fireEvent.click(screen.getByRole("button", { name: "Bots" }));
+  const name = await within(await screen.findByRole("table")).findByRole(
+    "button",
+    { name: /reviewer/ },
+  );
+  await user.click(name);
+
+  const profile = screen.getByRole("complementary", {
+    name: "Profile of reviewer",
+  });
+  expect(document.activeElement).toBe(profile);
+  expect(name.getAttribute("aria-current")).toBe("true");
+
+  // An Escape that ends an input method's composition is not the
+  // person's.
+  fireEvent.keyDown(profile, { key: "Escape", keyCode: 229 });
+  expect(profile.isConnected).toBe(true);
+
+  await user.keyboard("{Escape}");
+
+  expect(
+    screen.queryByRole("complementary", { name: "Profile of reviewer" }),
+  ).toBeNull();
+  expect(document.activeElement).toBe(name);
+});
+
+test("Chat in the profile opens the chat with the bot, not a chat in Bots", async () => {
+  const core = {
+    ...fake(busy),
+    participants: async () => [
+      { id: "reviewer", kind: "bot", name: "reviewer", role: "", look: "" },
+    ],
+  };
+  await openBot(core as never);
+  expect(
+    screen.queryByRole("textbox", { name: "Message reviewer" }),
+  ).toBeNull();
 
   fireEvent.click(
-    screen.getByRole("button", {
-      name: "Quote in the chat: Reviewing PR #412",
-    }),
+    within(
+      screen.getByRole("complementary", { name: "Profile of reviewer" }),
+    ).getByRole("button", { name: "Chat" }),
   );
 
-  const box = screen.getByRole<HTMLTextAreaElement>("textbox", {
-    name: "Message reviewer",
-  });
-  expect(box.value).toBe("> Reviewing PR #412\n\n");
-  expect(document.activeElement).toBe(box);
+  expect(
+    await screen.findByRole("textbox", { name: "Message to reviewer" }),
+  ).toBeDefined();
 });
 
 // A Bot garam applied whose place stopped its workspace for its network

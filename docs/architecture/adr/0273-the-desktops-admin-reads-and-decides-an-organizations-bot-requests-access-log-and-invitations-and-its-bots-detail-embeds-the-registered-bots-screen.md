@@ -1,6 +1,6 @@
 # ADR 0273: The desktop's Admin reads and decides an organization's bot requests, access log and invitations, and its Bots detail embeds the registered bot's screen
 
-> Status: accepted; amends ADR-0269 (what Admin holds, and what an active registration's detail shows); superseded in part by [ADR-0335](./0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
+> Status: accepted; amends ADR-0269 (what Admin holds, and what an active registration's detail shows); superseded in part by [ADR-0335](./0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md); decision 7 superseded by [ADR-0365](./0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)
 > Date: 2026-12-13
 
 Decided for garamsh/garam#2838 and #2842 (part of #2808, mockup 8). Mockup 8 wins

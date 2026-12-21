@@ -46,6 +46,7 @@ test("People lists who is in the organization and what each is", async () => {
       admin={false}
       manage={() => {}}
       changed={() => {}}
+      chat={() => {}}
     />,
   );
   fireEvent.click(await screen.findByRole("button", { name: /Ada/ }));
@@ -67,6 +68,7 @@ test("People shows an administrator the way to manage the members", async () => 
       admin
       manage={manage}
       changed={() => {}}
+      chat={() => {}}
     />,
   );
   fireEvent.click(
@@ -133,6 +135,7 @@ test("People tells an administrator how many invitations wait, and a member noth
       admin
       manage={manage}
       changed={() => {}}
+      chat={() => {}}
     />,
   );
   fireEvent.click(
@@ -149,8 +152,50 @@ test("People tells an administrator how many invitations wait, and a member noth
       admin={false}
       manage={() => {}}
       changed={() => {}}
+      chat={() => {}}
     />,
   );
   await screen.findByRole("button", { name: /Ada/ });
   expect(screen.queryByText(/Invitations waiting/)).toBeNull();
+});
+
+test("People lists the bots on the organization's clusters with the others, and Chat opens one's chat", async () => {
+  const chat = vi.fn();
+  render(
+    <OrgPeople
+      core={stubCore({
+        members,
+        chatBots: async () => [
+          {
+            grn: "grn:o1/iam/bot/cb",
+            org: "o1",
+            name: "Cleo",
+            namespace: "",
+            instance: "grn:o1/iam/instance/lab",
+            instanceName: "lab-1",
+          },
+        ],
+      })}
+      org={acme}
+      role="member"
+      admin={false}
+      manage={() => {}}
+      changed={() => {}}
+      chat={chat}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /^CleoBot$/ }));
+
+  expect(screen.getByRole("heading", { name: "Cleo" })).toBeDefined();
+  // The bot chosen is the one row marked.
+  expect(
+    [...document.querySelectorAll("[aria-current]")].map((e) => e.textContent),
+  ).toEqual(["CleoBot"]);
+  expect(screen.getByTitle("lab-1").textContent).toBe("Org cluster");
+  fireEvent.click(screen.getByRole("button", { name: "People" }));
+  expect(screen.queryByRole("button", { name: /^CleoBot$/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "All" }));
+  fireEvent.click(screen.getByRole("button", { name: /^CleoBot$/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+  expect(chat).toHaveBeenCalledWith("grn:o1/iam/bot/cb");
 });

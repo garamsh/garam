@@ -452,15 +452,24 @@ func TestSandbox_ReachesNoOtherWorkspacesFolderByPath(t *testing.T) {
 	}
 }
 
-// TestSandbox_ReachesNeitherTheGatewaysControlNorItsTokenBroker holds that a workspace whose Bot
-// goes through the PC's egress gateway can connect to neither the gateway's control socket nor the
-// desktop's token broker by their paths: either would let the bot set its own table or ask for any
-// registered bot's app connection token (garam ADR-0346 decision 1).
-func TestSandbox_ReachesNeitherTheGatewaysControlNorItsTokenBroker(t *testing.T) {
+// TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone holds that a workspace whose Bot goes
+// through the PC's egress gateway connects by path to none of the gateway's sockets: not another
+// Bot's proxy or LLM socket, which would let it send as that Bot and be bound to its key, not the
+// gateway's control socket, which would let it set its own table, not the desktop's token broker,
+// which would let it ask for any bot's app connection token (garam ADR-0346 decision 1), and not its
+// own Bot's either, which it reaches through its proxy alone. Through its proxy it reaches its own
+// Bot's destinations and not another's (bot ADR 0096 decision 5).
+func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 	requireSandbox(t)
 	cfg := testConfig(t)
 	gateway := outsideTmp(t)
-	if err := os.MkdirAll(egresssocket.Sockets(gateway), 0o700); err != nil {
+	alpha := fakeGateway(t, gateway, "alpha", "")
+	beta := fakeGateway(t, gateway, "beta", "")
+	if err := egresssocket.WriteHosts(gateway, "alpha", []string{"alpha.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	// beta's destination is an address, so that alpha's refusal of it reads no resolver.
+	if err := egresssocket.WriteHosts(gateway, "beta", []string{"203.0.113.7"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{egresssocket.Control(gateway), egresssocket.TokenBroker(gateway)} {
@@ -473,13 +482,37 @@ func TestSandbox_ReachesNeitherTheGatewaysControlNorItsTokenBroker(t *testing.T)
 	cfg.EgressGateway = gateway
 	p := newTestProvider(t, cfg)
 	running(t, p, "alpha", v1alpha1.Spec{Labels: map[string]string{labelBotName: "alpha"}})
+	running(t, p, "beta", v1alpha1.Spec{Labels: map[string]string{labelBotName: "beta"}})
+
 	for name, path := range map[string]string{
-		"the control socket": egresssocket.Control(gateway),
-		"the token broker":   egresssocket.TokenBroker(gateway),
+		"beta's proxy socket":   egresssocket.Proxy(gateway, "beta"),
+		"beta's LLM socket":     egresssocket.LLM(gateway, "beta"),
+		"the control socket":    egresssocket.Control(gateway),
+		"the token broker":      egresssocket.TokenBroker(gateway),
+		"its own proxy socket":  egresssocket.Proxy(gateway, "alpha"),
+		"its own LLM socket":    egresssocket.LLM(gateway, "alpha"),
+		"the gateway's folder":  egresssocket.Sockets(gateway),
+		"beta's egress folder":  filepath.Join(cfg.egressDir("beta"), egressSocketName),
+		"beta's control socket": cfg.controlSocket("beta"),
 	} {
 		if code, out := run(t, p, "alpha", guestHelperPath, "unix-connect", path); code == 0 {
 			t.Errorf("alpha connects to %s at %s: exit 0, want a refusal; it printed %q", name, path, out)
 		}
+	}
+	if code, out := run(t, p, "alpha", "ls", egresssocket.Sockets(gateway)); code == 0 {
+		t.Errorf("alpha lists the gateway's folder: exit 0, want a refusal; it printed %q", out)
+	}
+	if code, out := run(t, p, "alpha", guestHelperPath, "egress-connect", "alpha.example.com:443"); code != 0 {
+		t.Fatalf("alpha reaches its own Bot's destination through its proxy: exit %d: %s", code, out)
+	}
+	if got := <-alpha; got != "CONNECT alpha.example.com:443" {
+		t.Errorf("alpha's proxy socket was sent %q", got)
+	}
+	if code, out := run(t, p, "alpha", guestHelperPath, "egress-connect", "203.0.113.7:443"); code != exitRefused {
+		t.Errorf("alpha reaches beta's destination: exit %d, want %d: %s", code, exitRefused, out)
+	}
+	if len(beta) != 0 {
+		t.Errorf("alpha's proxy connected to beta's proxy socket: %q", <-beta)
 	}
 }
 
@@ -490,7 +523,8 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 	requireSandbox(t)
 	base := testConfig(t)
 	base.ClaudeAccounts = filepath.Join(filepath.Dir(base.StateDir), "accounts")
-	for _, dir := range []string{base.StateDir, base.RuntimeDir, base.ClaudeAccounts} {
+	base.EgressGateway = filepath.Join(shortDir(t), "state", "garam", "egress")
+	for _, dir := range []string{base.StateDir, base.RuntimeDir, base.ClaudeAccounts, base.EgressGateway} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -512,6 +546,10 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 		"a link to the state folder":    link("state", base.StateDir),
 		"a link to the accounts folder": link("accounts", base.ClaudeAccounts),
 		"below a link to the state":     filepath.Join(link("up", base.StateDir), "later"),
+		"the egress gateway's folder":   base.EgressGateway,
+		"its sockets":                   egresssocket.Sockets(base.EgressGateway),
+		"holding the egress gateway":    filepath.Dir(filepath.Dir(base.EgressGateway)),
+		"a link to the egress gateway":  link("egress", base.EgressGateway),
 	} {
 		cfg := base
 		cfg.ReadOnly = []string{path}
@@ -522,11 +560,58 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 	}
 }
 
+// TestNew_RefusesAnEgressGatewayEveryWorkspaceSees holds that the egress gateway's folder cannot lie
+// in a folder every workspace sees, a system path or a login folder, by its path or by a link, where
+// each workspace would connect to every Bot's sockets and the token broker by their paths. Developer
+// mode, which isolates no Bot, is refused none.
+func TestNew_RefusesAnEgressGatewayEveryWorkspaceSees(t *testing.T) {
+	requireSandbox(t)
+	base := testConfig(t)
+	base.LoginDir = filepath.Join(shortDir(t), "claude")
+	links := shortDir(t)
+	toOpt := filepath.Join(links, "opt")
+	if err := os.Symlink("/opt", toOpt); err != nil {
+		t.Fatal(err)
+	}
+	for name, gateway := range map[string]string{
+		"in /opt":              "/opt/garam/egress",
+		"in /etc":              "/etc/garam/egress",
+		"in /usr":              "/usr/share/garam/egress",
+		"in the login folder":  filepath.Join(base.LoginDir, "egress"),
+		"below a link to /opt": filepath.Join(toOpt, "garam", "egress"),
+		"not absolute":         "state/garam/egress",
+		"not clean":            filepath.Join(links, "a") + "/../egress",
+		"the root":             "/",
+	} {
+		cfg := base
+		cfg.EgressGateway = gateway
+		if p, err := New(cfg); err == nil {
+			_ = p.Close()
+			t.Errorf("the egress gateway %s (%s): no refusal", name, gateway)
+		}
+	}
+	cfg := base
+	cfg.EgressGateway = filepath.Join(links, "egress")
+	p, err := New(cfg)
+	if err != nil {
+		t.Fatalf("an egress gateway apart from every bound folder: %v", err)
+	}
+	_ = p.Close()
+	cfg.EgressGateway = "/opt/garam/egress"
+	cfg.Unsandboxed = true
+	if p, err = New(cfg); err != nil {
+		t.Fatalf("developer mode's egress gateway in /opt: %v", err)
+	}
+	_ = p.Close()
+}
+
 // TestCreate_RefusesASocketDirectoryOfOtherBotsFolders holds that a spec cannot bind another bot's
-// folders, by path, by a link or by a path that is not clean and absolute, as a socket directory.
+// folders, the egress gateway's among them, by path, by a link or by a path that is not clean and
+// absolute, as a socket directory.
 func TestCreate_RefusesASocketDirectoryOfOtherBotsFolders(t *testing.T) {
 	requireSandbox(t)
 	cfg := testConfig(t)
+	cfg.EgressGateway = filepath.Join(shortDir(t), "egress")
 	p := newTestProvider(t, cfg)
 	link := filepath.Join(shortDir(t), "state")
 	if err := os.Symlink(cfg.StateDir, link); err != nil {
@@ -535,6 +620,7 @@ func TestCreate_RefusesASocketDirectoryOfOtherBotsFolders(t *testing.T) {
 	for _, host := range []string{
 		cfg.StateDir, cfg.dir("beta"), cfg.RuntimeDir, link, filepath.Join(link, "x"),
 		"relative/dir", cfg.StateDir + "/../state", "/",
+		cfg.EgressGateway, egresssocket.Sockets(cfg.EgressGateway),
 	} {
 		spec := v1alpha1.Spec{Resources: resources, SocketDirs: []v1alpha1.SocketDir{{Host: host, Path: "/run/garam-tools"}}}
 		if _, _, err := p.Create(t.Context(), "alpha", spec); !errors.Is(err, v1alpha1.ErrInvalid) {

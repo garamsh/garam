@@ -163,3 +163,30 @@ func TestAccessServer_GivesNoModelKeyToAnAntigravityBot(t *testing.T) {
 	putAdaRuns(t, svc, "opencode", "anthropic/claude-sonnet-4-5")
 	assert.Equal(t, access.Model{BaseURL: "http://egress/llm/ganthropic/"}, acquired(t, s, place, key).Model)
 }
+
+// The desktop gave bob a model key in the gateway and ada none: ada's workspace is labelled with ada
+// alone, so the host sandbox sends it through ada's sockets, it binds no folder of the gateway's, and
+// it is given no key of bob's (bot ADR 0096 decision 5).
+func TestAccessServer_GivesTheWorkspaceItsOwnBotsWayThroughTheGatewayAlone(t *testing.T) {
+	s, place, provider, _ := socketAccess(t, v1alpha1.PlacePC, "")
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	require.NoError(t, egresssocket.WriteModels(dir, "bob", []egresssocket.Model{{Provider: "anthropic", Secret: "gbob", Placeholder: "garam-secret-bob"}}))
+	s.providers["container"].EgressGateway = dir
+	key := newKey(t)
+
+	ws := acquired(t, s, place, key)
+	assert.Zero(t, ws.Model, "ada is named no model of bob's")
+	code, body := sessionTokens(t, s, place, key)
+	require.Equal(t, http.StatusOK, code, "%s", body)
+	var tokens access.SessionTokens
+	require.NoError(t, json.Unmarshal(body, &tokens))
+	assert.Zero(t, tokens.Model, "ada is given no key of bob's")
+	made, err := provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, made, 1)
+	assert.Equal(t, "ada", made[0].Spec.Labels[labelBot], "the host sandbox routes the workspace by this label")
+	for _, d := range made[0].Spec.SocketDirs {
+		assert.NotContains(t, d.Host, dir, "the workspace binds a folder of the gateway's")
+	}
+}

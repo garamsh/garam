@@ -55,7 +55,7 @@ func fakeGateway(t *testing.T, dir, bot string, refused string) chan string {
 	t.Cleanup(func() { _ = llm.Close() })
 	go func() {
 		_ = http.Serve(llm, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			_, _ = io.WriteString(w, "llm "+r.Host+" "+r.URL.Path)
+			_, _ = io.WriteString(w, "llm "+bot+" "+r.Host+" "+r.URL.Path)
 		}))
 	}()
 
@@ -134,7 +134,7 @@ func TestEgressProxy_ForwardsTheLLMHostToTheBotsLLMSocket(t *testing.T) {
 	require.NoError(t, err)
 	body, _ := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
-	assert.Equal(t, "llm egress /llm/key/v1/messages", string(body))
+	assert.Equal(t, "llm bot-a egress /llm/key/v1/messages", string(body))
 }
 
 func TestDestinationMatches(t *testing.T) {
@@ -154,4 +154,108 @@ func gatewayDir(t *testing.T) string {
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 
 	return dir
+}
+
+// TestEgressProxy_ReachesItsOwnBotsSocketsAlone holds that a workspace's proxy reaches the gateway
+// through its own Bot's proxy and LLM sockets only: a destination the gateway serves for another
+// Bot alone is no destination of this one's, and the LLM host is the Bot's own listener (bot ADR
+// 0096 decision 5).
+func TestEgressProxy_ReachesItsOwnBotsSocketsAlone(t *testing.T) {
+	dir := gatewayDir(t)
+	alpha := fakeGateway(t, dir, "alpha", "")
+	beta := fakeGateway(t, dir, "beta", "")
+	require.NoError(t, egresssocket.WriteHosts(dir, "alpha", []string{"alpha.example.com"}))
+	// beta's destination is an address, so that its refusal reads no resolver.
+	require.NoError(t, egresssocket.WriteHosts(dir, "beta", []string{"203.0.113.7"}))
+	rules := newEgressRules(nil, false)
+	rules.gateway = &gatewayRoute{dir: dir, bot: "alpha"}
+	sock := filepath.Join(dir, "egress.sock")
+	e, err := startEgress(sock, rules, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	t.Cleanup(e.close)
+
+	conn, err := e.dial(context.Background(), "tcp", "alpha.example.com:443")
+	require.NoError(t, err)
+	require.NoError(t, conn.Close())
+	assert.Equal(t, "CONNECT alpha.example.com:443", <-alpha)
+	_, err = e.dial(context.Background(), "tcp", "203.0.113.7:443")
+	require.ErrorIs(t, err, errRefused, "a destination the gateway serves for another Bot alone")
+
+	client := &http.Client{Transport: &http.Transport{
+		Proxy: http.ProxyURL(&url.URL{Scheme: "http", Host: "proxy"}),
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", sock)
+		},
+	}}
+	resp, err := client.Get("http://egress/llm/key/v1/messages")
+	require.NoError(t, err)
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	assert.Equal(t, "llm alpha egress /llm/key/v1/messages", string(body), "the LLM host is alpha's own listener")
+	assert.Empty(t, beta, "beta's proxy socket is never connected to")
+	assert.Empty(t, alpha)
+}
+
+// TestEgressProxy_ReachesTheGatewayStartedAgain holds that a workspace's proxy reaches the gateway's
+// new sockets for its Bot once the gateway is started again, which makes its keys anew: the proxy
+// keeps no connection to the old one and names the Bot's sockets by their paths at each dial.
+func TestEgressProxy_ReachesTheGatewayStartedAgain(t *testing.T) {
+	dir := gatewayDir(t)
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	require.NoError(t, egresssocket.WriteHosts(dir, "alpha", []string{"alpha.example.com"}))
+	rules := newEgressRules(nil, false)
+	rules.gateway = &gatewayRoute{dir: dir, bot: "alpha"}
+	e := &egressProxy{rules: rules, log: slog.New(slog.DiscardHandler)}
+
+	first := connectListener(t, egresssocket.Proxy(dir, "alpha"), "first")
+	conn, err := e.dial(context.Background(), "tcp", "alpha.example.com:443")
+	require.NoError(t, err)
+	require.NoError(t, conn.Close())
+	assert.Equal(t, "first", <-first.connects)
+
+	first.stop()
+	_, err = e.dial(context.Background(), "tcp", "alpha.example.com:443")
+	require.Error(t, err, "the gateway is down")
+
+	again := connectListener(t, egresssocket.Proxy(dir, "alpha"), "again")
+	conn, err = e.dial(context.Background(), "tcp", "alpha.example.com:443")
+	require.NoError(t, err)
+	require.NoError(t, conn.Close())
+	assert.Equal(t, "again", <-again.connects)
+}
+
+// gatewayRun is one run of a stand-in for the gateway's proxy socket: it answers each CONNECT 200
+// and records the run's name for it.
+type gatewayRun struct {
+	connects chan string
+	stop     func()
+}
+
+// connectListener serves a stand-in proxy socket named name at path, removing a socket left there
+// by a run that stopped, as sluice does when it starts.
+func connectListener(t *testing.T, path, name string) gatewayRun {
+	t.Helper()
+	_ = os.Remove(path)
+	l, err := net.Listen("unix", path)
+	require.NoError(t, err)
+	run := gatewayRun{connects: make(chan string, 4), stop: func() { _ = l.Close() }}
+	t.Cleanup(run.stop)
+	go func() {
+		for {
+			conn, err := l.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				if _, err := http.ReadRequest(bufio.NewReader(conn)); err != nil {
+					return
+				}
+				run.connects <- name
+				_, _ = io.WriteString(conn, "HTTP/1.1 200 OK\r\n\r\n")
+			}()
+		}
+	}()
+
+	return run
 }

@@ -7,7 +7,9 @@
 // traffic to its sockets, both name them here, so they name the same files.
 //
 // Every path is in Dir's sock folder, which the desktop makes mode 0700: a socket's mode alone does
-// not keep another of the person's processes out of it.
+// not keep another of the person's processes out of it. No workspace's sandbox binds the folder: a
+// Bot reaches its own two sockets through its sandbox's proxy alone, and no other Bot's, the control
+// socket or the token broker (package hostworkspace).
 package egresssocket
 
 import (

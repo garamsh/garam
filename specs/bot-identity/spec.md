@@ -14,7 +14,7 @@ Three parties appear in every token:
 - the **bot**, which acts, and is the token's `act`;
 - the **device**, a desktop or a cluster where the bot runs, which authenticates once and obtains tokens for its bots. The token records the device for audit and policy. The device is never the token's `sub`.
 
-The spec is assembled from existing standards: OAuth 2.0 Token Exchange and its `act` claim, JWT access tokens, DPoP, resource indicators, SPIFFE workload identity, the RATS architecture and the AuthZEN Authorization API. [Section 18](#18-defined-here-vs-left-to-the-standards) lists what this spec adds to them.
+The spec is assembled from existing standards: OAuth 2.0 Token Exchange and its `act` claim, JWT access tokens, DPoP, mutual-TLS certificate-bound tokens, resource indicators, SPIFFE workload identity, the RATS architecture and the AuthZEN Authorization API. [Section 18](#18-defined-here-vs-left-to-the-standards) lists what this spec adds to them.
 
 ### 1.1 Notational conventions
 
@@ -183,7 +183,7 @@ It is still a draft. This version pins revision -12 and will follow later revisi
 ### 6.4 Registering a desktop
 
 1. The owner logs in once through the daemon. The daemon uses the authorization code grant with PKCE in the system browser [RFC8252]. On a device without a browser, it uses the device authorization grant [RFC8628].
-2. The daemon registers as its own OAuth client with its device key, using Dynamic Client Registration [RFC7591] or an equivalent issuer-specific step. The issuer assigns the device ID. Two desktops never share a client ID, a device ID or a key.
+2. The daemon registers as its own OAuth client with its device key, using Dynamic Client Registration [RFC7591] or an equivalent issuer-specific step. The issuer assigns the device ID, and the device ID is the `client_id` of that client. Two desktops never share a client ID, a device ID or a key.
 3. The issuer gives the daemon a refresh token whose subject is the owner, bound to the device key. The binding is either DPoP [RFC9449] Section 5 or client authentication with that key, so that the refresh token alone is useless ([RFC9700] Section 2.2.2).
 4. The daemon stores the refresh token in the platform keychain. It MUST NOT write the token anywhere else. It MUST NOT give the token, or any token issued to the owner, to a bot or a workspace.
 5. **Idle expiry.** The issuer MUST invalidate a desktop's refresh token after 90 days in which it was not used. Using it means a refresh grant, or a token exchange authenticated with that device key. After that, the owner logs in again.
@@ -198,7 +198,7 @@ A cluster authenticates once, when a person allowed to act for the owning organi
 - the SPIFFE IDs of its gateways;
 - the owning organisation.
 
-The issuer assigns the device ID. After that, a node's gateway proves with its SPIFFE identity that it is a gateway of a cluster this organisation registered ([Section 10.4](#104-cluster)). The SPIFFE identity belongs to the gateway. It never belongs to a VM, a workspace or a bot. No owner secret is stored in the cluster.
+The issuer assigns the device ID, and the device ID is the cluster's `client_id`. Each node's gateway authenticates individually, but all of them act as the one cluster device and share its `client_id`. After that, a node's gateway proves with its SPIFFE identity that it is a gateway of a cluster this organisation registered ([Section 10.4](#104-cluster)). The SPIFFE identity belongs to the gateway. It never belongs to a VM, a workspace or a bot. No owner secret is stored in the cluster.
 
 ### 6.6 What the issuer shows
 
@@ -222,7 +222,7 @@ A bot token is a JWT access token [RFC9068], signed by the issuer, with the JOSE
   "exp": 1797846600,
   "iat": 1797846000,
   "jti": "5d1c0e0a-6f39-4c35-a1b9-0b1f8f2d6e44",
-  "client_id": "<the daemon's or the node gateway's client id>",
+  "client_id": "grn:acme/iam/device/0193f1d2-0a7b-7f11-8c3d-5e6f7a8b9c0d",
   "scope": "repo.read repo.write",
   "act": {
     "iss": "https://issuer.example",
@@ -248,11 +248,11 @@ A bot token is a JWT access token [RFC9068], signed by the issuer, with the JOSE
 | `aud` | REQUIRED. Exactly one audience, as a JSON string, never as an array. |
 | `exp`, `iat` | REQUIRED. `exp` minus `iat` MUST NOT be more than 600 seconds (10 minutes). |
 | `jti` | REQUIRED. Unique per token. |
-| `client_id` | REQUIRED. The client that asked for the token: the daemon, or the node gateway. |
+| `client_id` | REQUIRED. The client that asked for the token [RFC8693] Section 4.3, [RFC9068] Section 2.2. It MUST be the device ID of the device the token was obtained for, so it MUST equal `device.id`. On a desktop, the device ID is the daemon's client identifier ([Section 6.4](#64-registering-a-desktop)). On a cluster, every node gateway authenticates on its own, but all of them share the cluster device's client identifier. A level 1 app MAY read `client_id` as the device. A level 2 app reads `device.*` ([Section 14.3](#143-level-2-aware)). |
 | `scope` | REQUIRED. Narrowed as described in [Section 10.6](#106-scope). It is never empty. |
 | `act` | REQUIRED. The bot ([Section 7.3](#73-the-act-claim)). |
-| `device` | REQUIRED. The device the token was obtained for, as a JSON object with the attributes of [Section 6.3](#63-device-attestation): `id`, `kind`, `attestation` and `managed`. It records the device for audit, and gives policy the device's conditions ([Section 15](#15-authzen)). It MUST NOT be used as, or instead of, `sub` or `act`. |
-| `cnf` | REQUIRED. `{"jkt": ...}`, the thumbprint of the key the gateway holds for this bot ([Section 9](#9-key-binding-the-gateway-held-key)). |
+| `device` | REQUIRED. The device the token was obtained for, as a JSON object with the attributes of [Section 6.3](#63-device-attestation): `id`, `kind`, `attestation` and `managed`. `device.id` MUST equal `client_id`. It records the device for audit, and gives policy the device's conditions ([Section 15](#15-authzen)). It MUST NOT be used as, or instead of, `sub` or `act`. |
+| `cnf` | REQUIRED. Exactly one of two members ([Section 9](#9-sender-constraint-the-gateway-held-key)): `{"jkt": ...}`, the DPoP key thumbprint [RFC9449] (the default), or `{"x5t#S256": ...}`, the thumbprint of the client certificate [RFC8705]. Both are made from the key the gateway holds for this bot. |
 | `bot_run` | OPTIONAL. An opaque identifier of the workspace or run, at most 128 characters. It is for audit only. |
 | `authorization_details` | OPTIONAL. [RFC9396] details, when the issuer narrows by more than scope. They are defined by the app that consumes them. |
 
@@ -288,19 +288,25 @@ An app or service that holds a bot token can pass work on by exchanging that tok
 7. The `device` claim of the new token is the device the new actor's token request came from.
 8. The issuer MUST keep a record of every exchange: subject, actor, previous actor, device, audience, scope, the `jti` of the token exchanged and the `jti` of the token issued.
 
-## 9. Key binding: the gateway-held key
+## 9. Sender constraint: the gateway-held key
 
-Every bot token is bound by DPoP [RFC9449] to a key that the gateway holds for the bot. This is the only key-binding profile in this version. "The bot's key" in this spec means this key.
+Every bot token is bound to a key that the gateway holds for the bot. There are two profiles. "The bot's key" in this spec means this key.
+
+- **DPoP** [RFC9449]. The token carries `cnf.jkt`. This is the default.
+- **mutual TLS** [RFC8705]. The token carries `cnf.x5t#S256`. It is for clients that cannot send DPoP proofs, such as Git smart HTTP, an OCI registry client or npm.
+
+A token carries exactly one of the two. The broker chooses the profile from the key material in the broker request ([Section 10.2](#102-broker-request-and-answer)): a public JWK means DPoP, and a certificate means mutual TLS. The gateway uses mutual TLS only for a connection whose client cannot send DPoP proofs.
 
 A bot never holds this key or a token. A bot's workspace can be read by the bot and can be copied. A VM snapshot, for example, copies memory and disk. So a key or token inside the workspace would be readable by the bot and would be cloned with it.
 
 1. The gateway MUST generate a separate key pair for each tuple (workspace, bot, connection). On a cluster the workspace is the Sandbox, named by its UID. The key is a P-256 key, used with `ES256`.
 2. The private key MUST be held in the gateway's memory only. It MUST NOT be written to disk, logs, metrics or any API answer, and MUST NOT enter the workspace.
-3. The gateway sends only the public key (as a JWK) to the broker. The issuer sets `cnf.jkt` to its JWK SHA-256 thumbprint [RFC7638].
+3. The gateway sends only public material to the broker. For DPoP, that is the public key as a JWK, and the issuer sets `cnf.jkt` to its JWK SHA-256 thumbprint [RFC7638]. For mutual TLS, it is a self-signed X.509 certificate over the same key, and the issuer sets `cnf.x5t#S256` to the SHA-256 hash of the certificate's DER encoding ([RFC8705] Section 3.1). The certificate MUST NOT be valid for longer than the token lifetime limit of 10 minutes. The private key still stays in the gateway.
 4. The gateway binds each key to the live tuple. It MUST drop the key, and every token bound to it, when the workspace ends, when the bot changes, or when the connection is removed.
 5. **Gateway restart.** When a gateway restarts, it MUST generate new keys and obtain tokens again. Tokens bound to the old keys are unusable, because their private keys are gone.
 6. **Snapshots.** A workspace resumed from a snapshot cannot use an old key, because no key or token was ever inside it. The gateway serves the resumed workspace from the keys it holds for the live tuple. If the workspace has a new identity, for example a new Sandbox UID, the gateway uses new keys.
 7. When the token's `token_type` is `DPoP`, the gateway adds a DPoP proof to each request into which it puts the token, signed with that key (`htm`, `htu`, `ath` and, when the app asks, `nonce`).
+8. When the token type is `mTLS`, the gateway sends the token as a bearer token ([RFC8705] Section 3), and it makes the TLS connection to the app with the certificate and the key, so that the app sees the certificate whose thumbprint is in `cnf`.
 
 A desktop has the same shape. The daemon is a local gateway, with one socket pair per bot ([Section 12](#12-per-bot-channel)).
 
@@ -324,27 +330,27 @@ The broker request carries:
 | connection | The connection's name |
 | workspace | The workspace ID. On a cluster, the Sandbox's namespace, name and UID. |
 | principal | The bot ID. On a cluster, this is the value of the Sandbox's `sandbox.garam.sh/principal` annotation [SANDBOX-CAP], which the issuer's side sets to the bot ID. The gateway passes it on as an opaque string. |
-| key | The public JWK of the gateway-held key for this tuple ([Section 9](#9-key-binding-the-gateway-held-key)) |
+| key | For DPoP, the public JWK of the gateway-held key for this tuple. For mutual TLS, a self-signed certificate over that key ([Section 9](#9-sender-constraint-the-gateway-held-key)). |
 
 The broker answer carries:
 
 | Field | Value |
 |---|---|
 | token | The access token |
-| token type | `DPoP` or `Bearer`. This is the scheme the gateway uses. `DPoP` means the gateway adds a proof to each request. |
+| token type | `DPoP`, `mTLS` or `Bearer`. This is the scheme the gateway uses. `DPoP` means the gateway adds a proof to each request. `mTLS` means the gateway presents the certificate in the TLS handshake. |
 | expires in | Seconds until the token expires |
 | hosts | The hosts the token may be sent to |
 | User-Agent comment | OPTIONAL. The comment the gateway appends to `User-Agent` ([Section 16.2](#162-marking)) |
 
 The wire format of the broker request and answer is the broker's own. Examples are a local gRPC service, or an HTTP API on the issuer's side. This version fixes the content, not the encoding.
 
-The broker answers `Bearer` for apps that do not support DPoP, which are level 0 or 1 apps. The token is still bound (`cnf` is present) in that case.
+The broker answers `Bearer` for apps that do not check the binding, which are level 0 or 1 apps. The token is still bound (`cnf` is present) in that case.
 
 ### 10.3 Desktop
 
 On a desktop, the daemon is both gateway and broker. Each bot reaches it over its own socket pair, so the daemon knows the workspace and the bot from the socket ([Section 12](#12-per-bot-channel)). If a separate local gateway process is used, its broker request names the workspace ID, so that the daemon can tell two bots apart.
 
-The daemon obtains the token from the issuer by token exchange [RFC8693]. It authenticates as its own client with the device key, using `private_key_jwt` [RFC7523], and adds a Client Attestation when its attestation kind needs one ([Section 6.3](#63-device-attestation)).
+The daemon obtains the token from the issuer by token exchange [RFC8693]. It authenticates as its own client (its `client_id` is the device ID) with the device key, using `private_key_jwt` [RFC7523], and adds a Client Attestation when its attestation kind needs one ([Section 6.3](#63-device-attestation)).
 
 | Parameter | Value |
 |---|---|
@@ -360,12 +366,12 @@ The **bot assertion** is a JWT signed with the device key, with the JOSE header 
 
 | Claim | Value |
 |---|---|
-| `iss` | The daemon's client ID |
+| `iss` | The daemon's client ID, which is the device ID |
 | `sub` | The bot ID, taken from the socket, never from anything the bot says |
 | `aud` | The issuer's token endpoint URL |
 | `iat`, `exp` | `exp` at most 60 seconds after `iat` |
 | `jti` | Unique. The issuer MUST reject a `jti` it has seen before, until `exp`. |
-| `cnf` | `{"jwk": <public JWK of the gateway-held key>}` ([RFC7800]) |
+| `cnf` | `{"jwk": <public JWK of the gateway-held key>}`, or `{"x5c": [<certificate>]}` for mutual TLS ([RFC7800]) |
 | `bot_run` | OPTIONAL. The workspace ID. It is copied into the issued token. |
 
 The issuer's token response MAY include the additional parameters `user_agent_comment` ([Section 16.2](#162-marking)) and `hosts`. The daemon uses them as it uses the broker answer.
@@ -377,7 +383,7 @@ On a cluster, the node gateway sends the broker request to the issuer's broker. 
 1. verifies that the SVID is valid under a registered cluster's trust bundle, and that its SPIFFE ID is a registered gateway of that cluster;
 2. verifies that the Sandbox named by the UID runs on that cluster and carries that principal, according to its own record. The issuer's side keeps this record when the Sandbox is created for the bot. The gateway's word alone is not enough.
 3. verifies that the bot is owned by the organisation that registered the cluster;
-4. performs the token exchange with the issuer for owner, bot, device, audience and scope, with `cnf.jkt` set from the key in the request.
+4. performs the token exchange with the issuer for owner, bot, device, audience and scope, with `cnf` set from the key or certificate in the request ([Section 9](#9-sender-constraint-the-gateway-held-key)). The token's `client_id` is the cluster device's ID, whichever node gateway asked.
 
 The workload in the Sandbox has no SPIFFE identity of its own, and plays no part in this.
 
@@ -473,10 +479,10 @@ At this level, the bot has the owner's full authority in this app for the token'
 
 - Passes the actor and the device to its decisions. Where it uses AuthZEN, it does so as in [Section 15](#15-authzen).
 - Enforces `scope`. An operation outside the scope is refused, even if the owner could do it.
-- Enforces `cnf` with DPoP [RFC9449]. It refuses a bound token without a valid proof, and a DPoP-bound token sent with the `Bearer` scheme ([RFC9449] Section 7.2).
+- Enforces whichever `cnf` is present, and refuses a token with none. For `cnf.jkt` it checks the DPoP proof [RFC9449], and refuses a DPoP-bound token without a valid proof or sent with the `Bearer` scheme ([RFC9449] Section 7.2). For `cnf.x5t#S256` it requires a client certificate in the TLS connection, and refuses the token when the certificate's thumbprint differs ([RFC8705] Section 3).
 - Rejects a token whose `aud` is an array, whose `exp` minus `iat` is more than 600 seconds, or that has more `act` objects than the limit.
 - Uses only `sub`, the outermost `act` and `device` in decisions. It never uses a nested `act`, `bot_run` or `act.sub_profile`.
-- Publishes Protected Resource Metadata [RFC9728] with `dpop_bound_access_tokens_required` set to `true`, so that brokers know to answer `DPoP`.
+- Publishes Protected Resource Metadata [RFC9728] with `dpop_bound_access_tokens_required` set to `true` where it requires DPoP, and `tls_client_certificate_bound_access_tokens` set to `true` where it accepts certificate-bound tokens, so that brokers know to answer `DPoP` or `mTLS`.
 
 ## 15. AuthZEN
 
@@ -608,14 +614,14 @@ A bot can be tricked into misusing authority it legitimately holds. Identity can
 | Actor object | [I-D.ietf-oauth-actor-profile] (draft) | That `act.iss` is the issuer that assigned the bot ID. That `sub_profile` is optional and never used in decisions. |
 | Access token format | [RFC9068], [RFC7519] | Exactly one `aud` as a string. A lifetime of at most 600 seconds. The `device` and `bot_run` claims. |
 | Audience | [RFC8707] | One audience per bot token |
-| Sender constraint | [RFC9449], [RFC7638] | The gateway-held key profile: a key per (workspace, bot, connection) in gateway memory only, with its restart and snapshot rules |
+| Sender constraint | [RFC9449], [RFC8705], [RFC7638] | Two `cnf` profiles, DPoP (default) and mutual TLS, both made from the gateway-held key: a key per (workspace, bot, connection) in gateway memory only, with its restart and snapshot rules. Level 2 apps enforce whichever is present. |
 | Fine-grained authorisation | [RFC9396] | Nothing; optional |
 | Owner login on a desktop | [RFC8252], [RFC8628], [RFC7591], [RFC7523], [RFC9700] | One registration per device. The refresh token bound to the device key. The 90-day idle expiry. The bot assertion. |
 | Cluster identity | [SPIFFE-ID], [I-D.ietf-oauth-spiffe-client-auth] (draft) | The cluster registration. The gateway proving Sandbox and principal, checked against the issuer's record. |
 | Device attestation | [RFC9334], [RFC9711], [I-D.ietf-oauth-attestation-based-client-auth] (draft) | The attestation slot, the kinds `none` and `spiffe`, and the device attributes |
 | Revocation and introspection | [RFC7662], [RFC7009] | The three switches, and the 5-minute gateway cache limit |
 | Authorisation requests | [AuthZEN] | `context.actor` and `context.device` |
-| Resource metadata | [RFC9728] | That level 2 apps say they require DPoP |
+| Resource metadata | [RFC9728] | That level 2 apps say which binding they require |
 | Sandbox names | [SANDBOX-CAP] | That the principal annotation holds the bot ID |
 | Identifiers | GRN | The bot ID and device ID forms and their rules |
 | Device and attestation kinds | none | The open value sets of [Section 6](#6-devices) |

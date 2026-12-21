@@ -8,7 +8,8 @@ First version.
 
 - Delegation model. `sub` is the owner, who is a person or an organisation. `act` is the bot. The `device` claim records the desktop or cluster the token came from.
 - Bot ID `grn:<scope>/iam/bot/<value>` and device ID `grn:<scope>/iam/device/<value>`.
-- Bot token: one `aud`, at most 10 minutes, a narrowed `scope`, and `cnf` bound with DPoP to a gateway-held key per (workspace, bot, connection).
+- Bot token: one `aud`, at most 10 minutes, a narrowed `scope`, and `cnf` bound to a gateway-held key per (workspace, bot, connection). Two profiles: DPoP (`cnf.jkt`, the default) and mutual TLS (`cnf.x5t#S256`, for clients that cannot send DPoP proofs). Level 2 apps enforce whichever is present.
+- `client_id` is the device ID and equals `device.id`. On a cluster, all node gateways share the cluster device's `client_id`.
 - Devices: one registration per desktop or cluster, a non-exportable device key, open kinds (`desktop`, `cluster`), and an attestation slot following RFC 9334 (`none`, `spiffe`; `tpm` and `cloud-instance` reserved). Attestation results are carried by draft-ietf-oauth-attestation-based-client-auth-12.
 - Desktop: the owner's refresh token is bound to the device key and expires after 90 days unused. Bots are declared automatically. There is one socket pair per bot.
 - Cluster: the gateway proves its identity with SPIFFE. The broker checks the Sandbox UID and principal against its own record.

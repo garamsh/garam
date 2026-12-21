@@ -38,10 +38,12 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 - **ISS-19.** `device` has `id`, `kind`, `attestation` and `managed`. `device.id` is the device the token was requested from.
 - **ISS-20.** A re-exchange keeps `sub`, puts the new actor outermost and nests the previous `act`. It is refused when the result would have more than 4 `act` objects, or when the new actor is a bot of another owner.
 - **ISS-21.** Each issued token has a matching exchange record with subject, actor, previous actor, device, audience, scope and both `jti` values.
+- **ISS-27.** `client_id` equals `device.id`. On a cluster, tokens obtained through different node gateways of the same cluster have the same `client_id`.
 
 ### Level 2
 
 - **ISS-22.** `cnf.jkt` equals the JWK SHA-256 thumbprint of the public key in the broker request, or in the bot assertion's `cnf.jwk`.
+- **ISS-28.** A bot token has exactly one of `cnf.jkt` and `cnf.x5t#S256`. `cnf.x5t#S256` equals the SHA-256 hash of the DER encoding of the certificate in the broker request.
 - **ISS-23.** A bot assertion with a `jti` that has already been used, an `exp` more than 60 seconds after `iat`, or a signature by a key other than the device key, is refused.
 - **ISS-24.** `managed` is `true`, or `attestation` is other than `none`, only with a verified Attestation Result (carried as a Client Attestation) or a SPIFFE cluster registration.
 - **ISS-25.** A bot whose delegation limit requires `managed` gets no token on a device whose `managed` is `false`.
@@ -83,6 +85,7 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 
 - **GW-10.** The gateway generates a separate P-256 key for each (workspace, bot, connection), and sends only its public JWK.
 - **GW-11.** For a `DPoP` answer, each request carries `Authorization: DPoP` and a DPoP proof signed by that key, with `htm`, `htu` and `ath`, and with `nonce` when the app asks for one.
+- **GW-12.** For an `mTLS` answer, the gateway sends the token as a bearer token and makes the TLS connection to the app with a client certificate over its own key, whose SHA-256 thumbprint equals `cnf.x5t#S256`. It uses this only for a connection whose client cannot send DPoP proofs.
 
 ## Bot (BOT)
 
@@ -113,11 +116,13 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 
 - **APP-8.** An operation outside the token's `scope` is refused, even if the owner could do it.
 - **APP-9.** A DPoP-bound token without a valid proof, or sent with the `Bearer` scheme, is refused.
+- **APP-15.** A token whose `cnf` is `x5t#S256` is refused unless the TLS connection has a client certificate with that thumbprint. A token with no `cnf` is refused.
 - **APP-10.** A token whose `aud` is an array, whose lifetime is more than 600 seconds, or that has more than 4 `act` objects, is refused.
 - **APP-11.** Two tokens that differ only in a nested `act`, `bot_run` or `act.sub_profile` get the same decision.
 - **APP-12.** An AuthZEN request for a bot token has the owner's `subject`, unchanged, and `context.actor` and `context.device` as in spec Section 15. Without `act` there is no `context.actor`.
 - **APP-13.** No request is permitted with `context.actor` or `context.device` that would be denied without them.
-- **APP-14.** The app's Protected Resource Metadata has `dpop_bound_access_tokens_required` set to `true`.
+- **APP-14.** Withdrawn in 0.1.0. Replaced by APP-16.
+- **APP-16.** The app's Protected Resource Metadata has `dpop_bound_access_tokens_required` set to `true` where it requires DPoP, and `tls_client_certificate_bound_access_tokens` set to `true` where it accepts certificate-bound tokens.
 
 ## External services (EXT)
 

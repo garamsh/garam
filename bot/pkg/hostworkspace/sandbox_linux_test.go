@@ -499,6 +499,11 @@ func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 			t.Errorf("alpha connects to %s at %s: exit 0, want a refusal; it printed %q", name, path, out)
 		}
 	}
+	// The control: a connection by path is refused for the gateway's sockets alone, since alpha
+	// connects to its own proxy's socket.
+	if code, out := run(t, p, "alpha", guestHelperPath, "unix-connect", egressMount+"/"+egressSocketName); code != 0 {
+		t.Fatalf("alpha connects to its own proxy's socket: exit %d: %s", code, out)
+	}
 	if code, out := run(t, p, "alpha", "ls", egresssocket.Sockets(gateway)); code == 0 {
 		t.Errorf("alpha lists the gateway's folder: exit 0, want a refusal; it printed %q", out)
 	}
@@ -626,5 +631,10 @@ func TestCreate_RefusesASocketDirectoryOfOtherBotsFolders(t *testing.T) {
 		if _, _, err := p.Create(t.Context(), "alpha", spec); !errors.Is(err, v1alpha1.ErrInvalid) {
 			t.Errorf("Create with socket directory %s: %v, want ErrInvalid", host, err)
 		}
+	}
+	// The control: a socket directory apart from every bot's folders is taken.
+	spec := v1alpha1.Spec{Resources: resources, SocketDirs: []v1alpha1.SocketDir{{Host: shortDir(t), Path: "/run/garam-tools"}}}
+	if _, _, err := p.Create(t.Context(), "alpha", spec); err != nil {
+		t.Fatalf("Create with a socket directory of its own: %v", err)
 	}
 }

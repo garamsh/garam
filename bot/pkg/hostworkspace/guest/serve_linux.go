@@ -35,6 +35,8 @@ type serveConfig struct {
 	egress     string
 	proxyPort  int
 	workdir    string
+	umask      string
+	inherit    int
 	entrypoint []string
 }
 
@@ -48,6 +50,8 @@ func parseServe(args []string) (serveConfig, error) {
 	flags.StringVar(&cfg.egress, "egress", "", "the egress proxy's socket; unset, nothing listens at the proxy port")
 	flags.IntVar(&cfg.proxyPort, "proxy-port", ProxyPort, "the loopback port the egress proxy is reached at")
 	flags.StringVar(&cfg.workdir, "workdir", "/workspace", "the directory commands run in")
+	flags.StringVar(&cfg.umask, "umask", "", "run stage: the octal file-creation mask the command starts with; unset, the one the helper has")
+	flags.IntVar(&cfg.inherit, "inherit-fds", 0, "run stage: how many descriptors from 3 up the command inherits, such as a browser's two pipes")
 	if err := flags.Parse(args); err != nil {
 		return cfg, err
 	}

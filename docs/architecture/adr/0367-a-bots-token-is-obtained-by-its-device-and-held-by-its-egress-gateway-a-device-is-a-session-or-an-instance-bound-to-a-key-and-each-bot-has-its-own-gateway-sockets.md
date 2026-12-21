@@ -22,10 +22,14 @@ gateway holds in memory for each bot, on a desktop as on a cluster; a
 gateway that starts again has new keys, so the broker takes a new key
 for the same bot at any time.
 
+Decided the same day (cupa): a cluster's device authenticates by a
+SPIFFE SVID or by a projected ServiceAccount token. garam takes both,
+and the operator's default is the projected token.
+
 What garam's issuer signs and checks is garam-server ADR-0362. This
 record is the side of the programs in this repository: the desktop,
 the cluster's connector, the bot's runtime and the daemon. The draft
-standard is garamsh/specs `bot-identity/`.
+standard is garamsh/specs `bot-identity/` (garamsh/specs#1).
 
 ## Contents
 - Context
@@ -76,20 +80,21 @@ standard is garamsh/specs `bot-identity/`.
 
 ## Decision
 
-1. **The device obtains a bot's token and the bot never holds it.**
-   The party that answers the gateway's
-   `sluice.token.v1.TokenBroker/IssueToken` makes the RFC 8693
-   exchange of garam-server ADR-0362: the connector on a cluster, the
-   desktop's core on a PC. It sends its own access token as the
-   subject, the bot's GRN as the actor, one audience, the scope and
-   the public JWK the gateway sent, and answers the gateway the token,
+1. **The device obtains a bot's token and the bot never holds it.** The
+   party that answers the gateway's
+   `sluice.token.v1.TokenBroker/IssueToken` makes the RFC 8693 exchange
+   of garam-server ADR-0362: the connector on a cluster, the desktop's
+   core on a PC. It sends its own access token as the subject and, as
+   the actor, a bot assertion it signs with the device's key, which
+   names the bot's GRN and carries the public JWK the gateway sent; it
+   names one audience and the scope. It answers the gateway the token,
    whether to send it as `DPoP` with a proof or as `Bearer`, and a
-   `user_agent_comment`. A token for garam's own audience, for
-   codehub's and for an app connection are all obtained this way.
+   `user_agent_comment`. A token for garam's own audience, for codehub's
+   and for an app connection are all obtained this way.
 2. **The key is the gateway's, one for each bot, in memory alone.** It
    is in no workspace, no file, no log and no answer of a control API.
-   The broker pins no bot to a key: it passes on whichever JWK the
-   gateway sends, so a gateway that starts again goes on working with
+   The broker pins no bot to a key: it signs whichever JWK the
+   gateway sends into the next assertion, so a gateway that starts again goes on working with
    its next request. The bot's runtime, `garam-bot run`, is outside
    the workspace and keeps the proof of its own process's key for the
    calls it makes to garam itself.
@@ -107,12 +112,17 @@ standard is garamsh/specs `bot-identity/`.
    not ADR-0331's host connector: the session is the person's, and no
    organization places anything on it.
 5. **On a cluster the device is the connector's instance**, registered
-   once with a one-time token and a key it made (garam-server
-   ADR-0184). It proves that a workload is bot X by what the cluster
-   gives it: the Sandbox's uid and its principal annotation, which the
-   connector sets to the bot's GRN, and the workload's projected
-   ServiceAccount token. garam is shown none of them and trusts the
-   instance for the bots declared on it.
+   once with a one-time token (garam-server ADR-0184). It proves itself
+   to garam at an exchange by a workload identity of its cluster, one of
+   two: its projected ServiceAccount token, checked against the
+   cluster's own OIDC issuer, which is what the operator sets up by
+   default; or its SPIFFE SVID, where the installation has SPIFFE. The
+   registration names which, with the issuer's address or the trust
+   domain's bundle. It proves that a Sandbox is bot X by what the
+   cluster gives it: the Sandbox's uid and its principal annotation,
+   which the connector sets to the bot's GRN, and the gateway's own
+   projected ServiceAccount token. garam is shown none of those three
+   and trusts the instance for the bots declared on it.
 6. **Each bot's way to its gateway is its own.** On a PC the daemon
    gives each bot the proxy and LLM sockets of that bot alone and
    binds no other bot's and never the broker's. The desktop names

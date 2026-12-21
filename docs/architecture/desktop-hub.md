@@ -872,8 +872,9 @@ signs.
   (`internal/tokenbroker/`) exchanges the person's session for a token
   whose `sub` is the bot's owner and whose `act` is the bot, for one
   audience and ten minutes at most, and hands it to the gateway alone.
-- The gateway holds a key for each bot in memory and the broker passes
-  its public JWK on, pinning no bot to one.
+- The gateway holds a key for each bot in memory and the broker signs
+  its public JWK into the exchange's bot assertion, pinning no bot to
+  one.
 - Every bot's workspace is named in the gateway's table, a personal
   bot's too, and the broker reads the bot from that record.
 - The daemon gives each bot its own proxy and LLM sockets

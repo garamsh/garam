@@ -93,6 +93,14 @@ not taken.
 
 ### Design
 
+The design was reviewed on 2026-12-21 (a Fable design review of head
+4457bf4c2fb1cd52b80b23d43372f471821938fe, kept by the PM). That review
+found its five blocking points and nine fixes, which this text takes
+in. Leo (MVMD Lead) answered two rounds of questions on mvmd, sluice
+and the spec (orca mail `msg_e556b9d1304a` and `msg_f99cb97bebe5`,
+against mvmd `dev` at b4c84543 and sluice `dev` at 7667011). The
+mvmd-side decisions quoted here are his.
+
 #### 1. The tools and their version rule
 
 One MCP server, `screen`, serves every target of a bot. Version 1 has
@@ -100,8 +108,8 @@ six base tools, each served for every target kind:
 
 | Tool | Does |
 |---|---|
-| `screen_open` | Opens a URL (browser), an app by package or intent (android), a bundle id (ios), or an application by its desktop file id (desktop) |
-| `screen_read` | Answers the screen as structure: elements with a role, a name, a value, bounds and a `ref` valid until the next change; empty where the target has none |
+| `screen_open` | Opens a URL (browser), an app by package or intent (android), a bundle id (ios), or an application by its desktop file id alone, with no argument or URI (desktop) |
+| `screen_read` | Answers the screen as structure: elements with a role, a name, a value, bounds and a `ref`; empty where the target has none |
 | `screen_screenshot` | Answers an image of the screen or of one element |
 | `screen_click` | Clicks, taps or long-presses an element by `ref`, or a point |
 | `screen_type` | Types text into an element by `ref` or the focus, and presses named keys and chords |
@@ -109,27 +117,60 @@ six base tools, each served for every target kind:
 
 - **Every tool takes `target`**, the id of one of the bot's targets;
   `screen_targets` lists them with their kind and whether a person has
-  taken one over. A bot with one target may omit it.
+  taken one over. A bot with one target may omit it, and an omitted
+  `target` never means this desktop: a call that omits it while this
+  desktop is one of the bot's targets is refused with
+  `target-required`.
 - **Each target kind adds an extension**, tools named
   `<kind>_<verb>`: `browser_tabs`, `browser_navigate` (back, forward,
   reload) and `browser_upload` (a file of the workspace into a file
   chooser); `android_install` (an APK of the workspace) and
   `android_system` (back, home, recents, rotate); `desktop_windows`
-  (list and focus windows). ios's is reserved and written when the
-  target is built.
+  (list and focus windows), served by the virtual desktop alone,
+  since Wayland gives no client a way to list or focus another's
+  windows. ios's extension is reserved and written when the target is
+  built.
+- **A `ref` is valid for one answer of `screen_read`.** Any later
+  answer, or a navigation, makes the earlier refs stale, and a call
+  with a stale `ref` is refused with `stale-ref` rather than pressing
+  whatever is there now.
+- **A value of a password field is never answered**, by `screen_read`
+  or in any other answer.
+- **The errors are part of the interface:**
+
+| Error | Means |
+|---|---|
+| `target-required` | `target` was omitted where it may not be |
+| `stale-ref` | The `ref` is from an earlier answer |
+| `taken-over` | A person holds the target; the bot waits or works elsewhere |
+| `site-refused` | The gateway refused the host, named in the answer |
+| `path-refused` | A path is outside the workspace, is a link, or crosses one |
+| `stopped` | This desktop's session was closed (§6) |
+| `resumed` | The target was restored from a suspend; read it again |
+
 - **The version is the server's, not a tool's.** `serverInfo.version`
-  says `1.<minor>`. A new tool, a new optional argument or a new member
-  of an answer is a minor change; a removed or renamed tool or
-  argument, a changed type or a weaker answer is a new major, served as
-  a second server `screen2` beside `screen` for one release. This is
-  sandbox-capabilities' own version rule, so one rule covers both ends.
+  says `1.<minor>`, and a bot learns a minor change from `tools/list`,
+  which is what an engine reads. A new tool, a new optional argument, a
+  new member of an answer or a new error name is a minor change; a
+  removed or renamed tool or argument, a changed type, a changed `ref`
+  meaning or a weaker answer is a new major. A new major is served as a
+  second server, `screen2`, beside `screen` for one release, under the
+  same connector names (§4), so a new major never steps around a
+  forbid. The extensions share the server's version: an ios extension
+  is a minor change, and a breaking change to android's is a major for
+  every target. This is sandbox-capabilities' own version rule, so one
+  rule covers both ends.
 - **Structure first is in the tools, not only in the instructions.**
-  `screen_read` is answered from the accessibility tree (browser: CDP's
-  accessibility domain; android: UIAutomator's hierarchy; desktop:
-  AT-SPI where the app exposes it), and `screen_click` by `ref` is
-  exact; a point is for what has no `ref`. The tool descriptions say so,
-  and the desktop target's `screen_read` answers what AT-SPI holds, so
-  a bot reaches for a screenshot only where the tree is empty.
+  For the browser and android, `screen_read` answers the accessibility
+  tree (CDP's accessibility domain; UIAutomator's hierarchy), and
+  `screen_click` by `ref` is exact. A click by a point answers the
+  `ref` of the element at that point, so the next call can use it, and
+  the adapter counts calls by `ref` and by point per target, which is
+  what the first sign below is measured by. On this desktop structure
+  is weak and is not promised: AT-SPI on Wayland gives no screen
+  coordinates, so a `ref` cannot become a libei point, and a press by
+  `ref` would need AT-SPI's own input, which §5 forbids. There a
+  screenshot and a point are the normal path.
 
 Rejected:
 
@@ -150,167 +191,355 @@ adapter alone speaks the raw protocol and holds the raw endpoint.
 
 | Kind | Placement | Adapter speaks |
 |---|---|---|
-| browser | PC: its own sandbox beside the engine's | CDP to Chromium (Chrome for Testing, pinned by version) |
-| browser | cluster: garam's sidecar container of the bot's Sandbox, Chromium from the cluster's browser plugin | CDP to Chromium |
-| android | PC: the Android Emulator in its own sandbox | adb and UIAutomator |
-| android | cluster: redroid in a container of the Sandbox, after the aurora measurement (§7) | adb and UIAutomator |
+| browser | PC: a sandbox of its own beside the engine's | CDP to Chrome for Testing, over a pipe |
+| browser | cluster: a Sandbox of its own, after the first edition | CDP to Chromium from the cluster's browser plugin, over a pipe |
+| android | PC: the Android Emulator in a sandbox of its own | adb and UIAutomator |
+| android | cluster: redroid alone in a Sandbox of its own, after the measurement of §7 | adb and UIAutomator |
 | ios | a Mac: the Simulator | XCUITest through WebDriverAgent |
-| desktop, virtual | PC or cluster: an X server in a sandbox or the VM | XTEST, X screen reads and AT-SPI |
-| desktop, this desktop | the PC's own Wayland session | the RemoteDesktop and ScreenCast portals, libei, AT-SPI |
+| desktop, virtual | PC: Xvfb in a sandbox of its own; cluster: `display/v1` in the engine's Sandbox | XTEST, X screen reads and AT-SPI |
+| desktop, this desktop | the PC's own Wayland session | the RemoteDesktop and ScreenCast portals and libei; AT-SPI read alone, once sauce allows it (§6) |
 
-- **The engine never holds an endpoint.** On the PC the `screen` server
-  is a tool the daemon serves at a socket, as it serves its other
-  controller-mode tools; the browser and emulator run in sandboxes of
-  their own, made with the same `/usr/lib/garam/bwrap`
+- **A target that reads untrusted content is a trust domain of its
+  own.** On a cluster that is a Sandbox of its own. Leo's ruling for
+  mvmd is that one Pod is one trust domain, permanently: its containers
+  share the network, IPC and UTS namespaces, `/dev/shm` and the root
+  disk that holds every writable layer, and no seccomp or AppArmor is
+  applied in the guest (mvmd ADR 0193 items 3.2 and 3.4). The egress
+  principal is the Pod's (item 6.4), and mvmd will add no
+  per-container network, IPC or egress identity. A browser sidecar
+  beside the engine would put the engine on the browser's egress and
+  the page on the engine's loopback. So the cloud browser and the cloud
+  Android each run in a Sandbox of their own, with their own
+  `EgressPolicy`. The engine reaches their adapter only through the
+  connector's tool proxy, as a cluster serves its other tools. The
+  cloud's virtual desktop stays in the engine's Sandbox. Its apps are
+  ones the engine itself runs, so they are of the engine's trust.
+- **On the PC the browser and the emulator run in sandboxes of their
+  own**, made with the same `/usr/lib/garam/bwrap`
   ([ADR-0361](./0361-the-deb-attaches-an-apparmor-profile-to-its-own-copy-of-bubblewrap-so-the-daemons-sandbox-can-make-a-user-namespace-without-changing-any-other-programs-profile.md)),
-  and the engine's sandbox has a network namespace of its own
-  (`--unshare-net`, `bot/pkg/hostworkspace/bubblewrap.go`), so their
-  ports are out of its reach. On a cluster the adapter is a sidecar
-  container garam ships (`multi-container/v1`); the cluster's browser
-  plugin is listed for that container, so Chromium is installed there
-  and not in the engine's. The adapter serves MCP to the engine on the
-  Sandbox's loopback.
+  each with a network namespace of its own and an egress socket and
+  host list of its own (the sandbox's `egressDir` is already per
+  sandbox, `bot/pkg/hostworkspace/bubblewrap.go`). The engine's login
+  hosts, which its proxy lets through on 443 (bot ADR 0099), are not
+  in the browser's list. The `screen` server is a tool the daemon
+  serves at a Unix socket, as it serves its other controller-mode
+  tools, never on a TCP port.
 - **CDP travels a pipe, never a port.** The adapter starts Chromium
-  itself with `--remote-debugging-pipe`, so no DevTools port is opened.
-  A Sandbox's containers share one network, so a loopback port would be
-  the engine's to reach. adb has no pipe: the cloud's redroid runs with
-  `ro.adb.secure=1` and trusts the adapter's key alone.
+  itself with `--remote-debugging-pipe` and `--disable-dev-shm-usage`.
+  adb on a cluster trusts the adapter's key alone (`ro.adb.secure=1`).
+- **No request of the browser reaches a loopback, private, link-local
+  or node address**, at the top level or as a subresource. The browser
+  sends everything through its gateway, loopback included
+  (`--proxy-server` with `--proxy-bypass-list=<-loopback>`), and the
+  gateway refuses those addresses. Chromium's Local Network Access
+  prompt is not relied on.
 - **The browser is headless and its screen is a CDP screencast.** No
   display is needed, so the engine's sandbox keeps hiding the display
   (bot ADR 0099 decision 4), and a person's screen is never taken.
-- **The cookie jar is the bot's own browser profile, out of the
-  engine's sight**: on the PC a folder of the bot's state bound into the
-  browser's sandbox alone, on a cluster a path on the sidecar's root
-  disk that garam's sidecar image names. It is never a person's browser
-  profile, and the engine reads no cookie. Downloads are set by CDP to
-  the workspace's `downloads/` folder, the one folder of the workspace
-  the browser can write.
+- **Chromium's own sandbox stays on, on the PC too.** Measured on
+  2026-12-21 on Arch Linux, kernel 7.3.8, bubblewrap 0.13.1, with
+  `chrome-headless-shell` 159.0.8154.112 (Chrome for Testing). Run
+  under `bwrap --unshare-user --unshare-net`, it activated its seccomp
+  sandbox for the renderer and the GPU process and served the page.
+  Under the same command with `--disable-userns` it stopped with "No
+  usable sandbox!". So the browser's sandbox must leave nested user
+  namespaces allowed and must not carry the engine's Landlock domain,
+  which refuses them (bot ADR 0099). Ubuntu 24.04 and 26.04, whose
+  AppArmor limits user namespaces, were not measured and are an open
+  question. No PC ships the target with `--no-sandbox`.
+- **The cookie jar is the bot's own browser profile**, never a
+  person's. On the PC it is a folder of the bot's state, bound into
+  the browser's sandbox alone. On a cluster it is on the browser
+  Sandbox's disk. The engine is not offered it. The browser does not
+  trust the workspace CA that sluice opens a secret-bound host with,
+  so a bot's API credential never rides a browser request, and such a
+  host does not load in the browser.
+- **A path a tool names is resolved inside the target's sandbox, never
+  by the daemon.** The daemon runs as the person and sees the whole
+  home, and the engine can leave a link in its workspace that points
+  at a file the engine cannot read. So:
+  - The workspace, less the login folder `/workspace/.home`, is bound
+    read-only into the browser's and the emulator's sandbox.
+  - `browser_upload` and `android_install` hand the target a path
+    inside that bind. A path that is a link, or that crosses one, is
+    refused with `path-refused`. Where the daemon must read a file
+    itself, it opens it with `openat2` and `RESOLVE_BENEATH` and
+    `RESOLVE_NO_SYMLINKS` and copies it into a staging folder.
+  - Downloads land in `/workspace/downloads`, outside the work folder
+    `/workspace/repo`. The folder is refused if it is a link, and a
+    file lands with no execute bit, so a download cannot become a
+    hook or a configuration entry bot ADR 0099 decision 3 protects.
+  - On a cluster a download stays on the browser Sandbox's disk. It
+    reaches the bot's workspace only through a node API file call the
+    connector makes on the bot's request.
+- **Chromium is kept current by a deadline.** Chrome for Testing does
+  not update itself, and Google describes it for testing trusted
+  content. So:
+  - The PC's pinned build moves within 7 days of a Chrome stable
+    security release. The PM moves it, as the mover of a pin that
+    names no other (AGENTS.md).
+  - A PC whose pin is more than 14 days behind a security release
+    turns the browser target off and says why.
+  - On a cluster the browser plugin is pinned by digest. A template
+    snapshot is keyed by each plugin's manifest digest (mvmd ADR 0184
+    item 5), so an old bake is never reused for a new digest. Running
+    Sandboxes keep the old Chromium until the pinned digest changes, so
+    garam restarts the running browser Sandboxes when it moves the
+    digest for a security fix.
+  - The adapter reads the browser's version and refuses a target
+    outside the range it supports.
 
 Rejected:
 
-- **Drive the person's installed Chrome.** Its profile holds the
-  person's cookies, which decision A.6 keeps out, and its version moves
-  under the adapter.
+- **Drive the person's installed Chrome.** A profile of the bot's own
+  would be possible with `--user-data-dir`, which Chrome 136 and later
+  require for remote debugging anyway. But the browser's version would
+  move under the adapter.
+- **A browser sidecar in the engine's Sandbox.** One Pod is one trust
+  domain (above), so the page would share the engine's loopback, IPC
+  and egress.
+- **MCP on a TCP loopback port.** A page or any process of the trust
+  domain could call it. The MCP specification requires a Streamable
+  HTTP server to check `Origin` because of DNS rebinding, and a Unix
+  socket has no such surface.
 - **Run the browser inside the engine's sandbox.** The engine would
   read the profile's cookies and could start the browser with flags of
   its own, stepping around the adapter.
 - **A headful browser on `display/v1` in the cloud.** The PC has no
   display to give it, and a headless browser lets the PC and the
   cluster run one adapter.
-- **garam's sidecar image carries Chromium itself.** mvmd ships it as a
-  default plugin baked into template snapshots (mvmd ADR 0182, 0184),
-  so garam would keep a second copy current for no gain; garam's image
-  carries the adapter alone.
 - **Chromium with `--no-sandbox`.** It would be the one program of a
-  bot that reads untrusted pages with no sandbox of its own; mvmd turns
-  on seccomp and user namespaces in its guest kernel instead (§8).
+  bot that reads untrusted pages with no sandbox of its own.
 
 #### 3. Watching, taking over and handing back
 
 - **The bot's screen gains a Screen tab** beside Work and Settings,
   in the desktop and in the console alike: one view per target, live.
-  The browser and android targets stream their own screencast; a
-  virtual desktop streams `display/v1`'s VNC; this desktop shows no
-  view, since the person is looking at it.
+  The browser and android targets stream their own screencast, and a
+  virtual desktop streams `display/v1`'s VNC.
 - **Take over** sends the person's pointer and keys to the target and
-  answers every tool call of the bot on that target with
-  `taken-over` until the person presses **Hand back**. The bot is told
-  in the tool answer, and waits or works on another target.
-- **On a cluster the view is a preview** in
+  answers every tool call of the bot on that target with `taken-over`
+  until the person presses **Hand back**. The bot is told in the tool
+  answer, and waits or works on another target.
+- **While one person holds a target, the stream goes to that person
+  alone.** Everyone else who watches sees "taken over by" and the
+  person's name, so a second factor or an inbox the person opens is
+  not shown to every reader of the bot.
+- **A sign-in made during a take over becomes the bot's.** The Screen
+  tab says so before input is passed: the sign-in stays in the bot's
+  profile, and everyone who may configure the bot can use it. The tab
+  offers **Clear profile**, which empties the profile when the bot
+  holds no task.
+- **A bot asks for a take over rather than solve a CAPTCHA** or a
+  sign-in check. The tool answer says the page wants a person, and the
+  bot asks in its chat.
+- **Watching and input are separate channels, and the adapter checks
+  who is on each.** On a cluster the view is a preview in
   [ADR-0343](./0343-a-bot-workspaces-guest-port-is-previewed-at-its-own-subdomain-by-a-member-who-may-read-the-bot-under-a-session-of-that-subdomain-alone.md)'s
-  sense: watching needs `iam:bot.read`, taking over `iam:bot.configure`.
+  sense. Watching needs `iam:bot.read` and taking over
+  `iam:bot.configure`. The input channel accepts only a short token
+  the connector puts in for a person garam authorized to take over.
+  The target's Sandbox is not the engine's, so the engine cannot reach
+  the stream port of a target a person holds.
+- **This desktop shows no view**, since the person is looking at it.
+  Its stream never leaves the PC, and the console's Screen tab for
+  such a bot says only that the bot is driving its owner's desktop.
 
 Rejected:
 
 - **A separate viewer app** (a VNC client). It splits one bot's work
   over two windows and takes no part in garam's authorization.
-- **A new action for taking over.** No case yet divides who may take
-  over a bot's screen from who may change the bot; one is added when
-  one does.
+- **A new action for taking over, now.** A sign-in left by a take over
+  is the case that divides who may take over from who may change the
+  bot. It is met here by the warning and Clear profile. An action
+  `bot.screen-take-over` is the answer if organizations need the two
+  apart.
 
 #### 4. Permission, confirmation and Cedar
 
 - **Each target is a connector to the tool-call decision.** The
-  connector names are `screen-browser`, `screen-android`, `screen-ios`,
-  `screen-desktop` and `screen-this-desktop`. An organization forbids
-  one with `bot.tool-call` on `context.tool`
+  connector names are `screen-browser`, `screen-browser-upload`,
+  `screen-android`, `screen-android-install`, `screen-ios`,
+  `screen-desktop` and `screen-this-desktop`. Upload and install have
+  names of their own, so an organization can allow a target and still
+  forbid sending a file out or installing an APK. An organization
+  forbids one with `bot.tool-call` on `context.tool`
   ([ADR-0248](./0248-the-policy-service-decides-what-a-bot-does-on-its-pc-with-the-bot-as-principal-and-the-thing-it-does-it-on-as-context.md)),
   and on a PC that forbid stands over the owner's grant, deny winning
   (bot ADR 0080). No action is added to the `iam` manifest.
+- **`screen-this-desktop` is outside the system permit.** ADR-0248's
+  `bot-pc-actions` permits every tool call by default, so without a
+  change any organization's registered bot could hold an employee's
+  session with no one in the organization having decided it. The
+  system permit leaves `context.tool == "screen-this-desktop"` out. An
+  organization that wants it writes a permit. A personal bot answers to
+  no organization and needs only its owner's grant. This is one line
+  of the system policy in garam-server, which garam-server owes.
+- **An organization's forbid of a target closes its session at once.**
+  It does not wait for the end of the task, as a narrowed egress does
+  (bot ADR 0083 decision 4).
 - **A URL the browser opens is a site reach.** The gateway enforces the
-  bot's declared hosts, narrowed by the organization (bot ADR 0083), so
-  a refused host is refused there; `screen_open` answers it as
-  `site-refused` with the host. On a cluster a browser target declares
-  the bare `*` host on ports 80 and 443 (§8) only for a bot whose
-  organization forbids no site reach: sluice has no deny list, so a `*`
-  would carry no forbid of one site, and such a bot's browser reaches
-  its declared hosts alone.
+  browser's host list, the bot's declared hosts narrowed by the
+  organization (bot ADR 0083), and `screen_open` answers a refusal as
+  `site-refused` with the host. No bare `*` host is declared for any
+  target. sluice will accept one (Leo, `msg_f99cb97bebe5`), but it has
+  no deny list to carry an organization's forbid of one site. ADR-0248
+  answers allow or deny for one pair and never why, so no question
+  tells garam that an organization forbids no site.
 - **"This desktop" is confirmed once, by the owner, on this PC.** The
-  dialog says the bot will see and press anything in the session, its
-  apps' sign-ins included, and names the stop key. The answer is the
-  PC's own grant (`tool.call` on `screen-this-desktop`), kept with the
-  PC's other grants; the portal's own consent dialog follows it, and
-  its restore token is kept so the portal does not ask at every task.
-  A registered bot of an organization also needs that organization's
-  `bot.tool-call` on `screen-this-desktop` to allow it.
+  dialog says, before anything else:
+  - the bot can do anything the owner can do at the keyboard: run a
+    command in a terminal, read and write any file of the home, use
+    every sign-in;
+  - what is on the screen is sent to the engine's model provider;
+  - any notification, mail or message on the screen can carry
+    instructions to the bot, and nothing structural stops them;
+  - the screen will not lock by itself while the bot drives;
+  - which stop key is bound.
+  The answer is the PC's own grant (`tool.call` on
+  `screen-this-desktop`), kept with the PC's other grants. The
+  portal's own consent dialog follows it.
+- **While a this-desktop session is open, garam takes no grant.**
+  libei input and the person's cannot be told apart, so the only safe
+  rule is tied to the session's state. While any this-desktop session
+  is open on a PC, garam accepts none of these, from any window: a
+  grant, a confirmation of this environment, a secret grant, an
+  organization join, or a resume. The daemon holds the session, so it
+  knows.
+- **One this-desktop session per PC at a time**, so one bot cannot
+  press another bot's dialogs.
+- **A session is never opened or resumed by a tool call.** The daemon
+  could reopen one without a dialog from a restore token. It does so
+  only when a person resumes the bot (§6).
 
 Rejected:
 
 - **Confirm every action.** A bot that waits on a person per click is
-  no help; the indicator and the stop key are the control decision B.2
-  names.
+  no help. The structural limits of §2 and the session rules above
+  carry the control. Whether a class of action, or each task on this
+  desktop, needs a confirmation is an open question.
 - **A Cedar entity per target.** Nothing feeds one, as ADR-0248 found
   for a tool and a site.
+- **Leave `screen-this-desktop` in the system permit and say so.** An
+  organization would be holding its employees' sessions by default,
+  having decided nothing.
 
-#### 5. The OS sandbox and "this desktop"
+#### 5. What a page tells a bot
 
-- **The engine stays in the OS sandbox in "this desktop" too.** Its
-  files, its network and its login are what bot ADR 0099 sets; what the
-  environment adds is the `screen-this-desktop` target, whose adapter
-  runs in the daemon outside the sandbox and holds the portal session.
-  The engine reaches the session only through the `screen` socket.
-- **What that does not cover is said where the choice is made.** The
-  apps the bot drives are the person's own, with the person's sign-ins
-  and network. Decision A.6's confinement (sluice, the bot's profile,
-  the workspace) holds for the browser, android and virtual desktop
-  targets and cannot hold for this one.
+- **Every answer of `screen_read` and `screen_screenshot` is data from
+  a third party, not an instruction.** Each answer carries its source,
+  the host for the browser and the app for the others, and is marked as
+  content the bot did not write.
+- **The boundary is structural, not the model's judgement.** Prompt
+  injection is not a solved problem, so what limits an injected bot is
+  §2: the browser's own host list, the profile that holds only what a
+  person signed in to, the path rules, and the connector names an
+  organization forbids. The bot's judgement is not counted on.
+- **This desktop has no such boundary.** Every notification, mail and
+  message on the screen is a way in, and every screenshot leaves the PC
+  for the engine's model provider. The confirmation dialog (§4) says
+  both.
+
+#### 6. The OS sandbox and "this desktop"
+
+- **The engine's sandbox is no boundary in this environment.** The
+  engine process stays in the OS sandbox, but a bot on this desktop can
+  do whatever its owner can at the keyboard: run a command in a
+  terminal, read and write any file of the home, and use every
+  sign-in. Bot ADR 0099 decisions 3 and 4 do not hold for the bot
+  here. Decision A.6's confinement (sluice, the bot's profile, the
+  workspace) holds for the browser, android and virtual desktop
+  targets and not for this one.
+- **The daemon holds the portal session**, as the `garam` user service,
+  and registers through `org.freedesktop.host.portal.Registry` as the
+  desktop's app id, `garam-desktop` (its desktop entry is
+  `garam-desktop/packaging/garam-desktop.desktop`). The consent dialog
+  names garam, and the GlobalShortcuts binding is kept under that id.
+- **The portals are checked by interface version, at run time.**
+  RemoteDesktop must be version 2 or later, which carries
+  `ConnectToEIS`, `persist_mode` and `restore_token`. ScreenCast is
+  asked for the monitor source type alone: with one window chosen, the
+  bot would see that window while its keys went to whatever has focus.
+- **The restore token is single-use.** Each `Start` answers a new one,
+  which replaces the old. The token is kept beside the PC's grants,
+  where the engine cannot read it. A refused restore asks the person
+  again.
+- **The adapter asks for no clipboard.** RemoteDesktop version 2 can
+  carry the Clipboard portal, which would give the bot what the person
+  copies from a password manager.
+- **AT-SPI is read alone on this desktop.** The adapter calls no
+  `Action`, `EditableText`, `Selection` or `Component.GrabFocus`. It
+  reads only while the portal session is open, so all input passes
+  libei, where closing the session stops it. Whether reading AT-SPI is
+  inside decision B.6's "nothing else" is sauce's to say (an open
+  question). Until then the adapter reads no AT-SPI here, and its
+  `screen_read` answers empty.
 - **A virtual desktop is an X server in a sandbox of its own**: Xvfb
   on the PC, whose apps are the PC's installed ones bound read-only,
   and `display/v1` in the cloud, whose apps are the image's. Either way
   the workspace is their home and their network is the bot's gateway.
-  One adapter drives both.
+  On the PC the sandbox gets none of the person's session sockets: not
+  `$XDG_RUNTIME_DIR`, D-Bus, or the Wayland or X socket.
 - **Linux sessions on Wayland alone, through the portals.** An X11
   session is not offered: any X client injects input there without the
-  compositor's consent or indicator. A Wayland session whose portal
-  backend lacks RemoteDesktop is told so, and the environment is not
-  offered on it.
+  compositor's consent or indicator. A session without RemoteDesktop
+  version 2 or GlobalShortcuts is told so, and the environment is not
+  offered on it. As read on 2026-12-21, that leaves recent GNOME and
+  KDE Plasma 6. Their minimum versions are an open question to be
+  measured.
 
 Rejected:
 
-- **Run the engine unsandboxed in "this desktop".** The engine would
-  read every file and reach every host, where the bot needs only the
-  screen; the developer mode without a sandbox already exists for that
+- **Run the engine unsandboxed in "this desktop".** The engine process
+  would read every file and reach every host by itself, which the
+  environment does not need even though the bot can reach both through
+  the screen. Developer mode without a sandbox already exists for that
   (ADR-0220 decision 4).
+- **AT-SPI input.** It does not pass libei, so closing the session
+  would not stop it and the compositor would show nothing.
 - **XTEST or `ydotool` on the person's session.** `ydotool` writes to
   `/dev/uinput`, a device below the compositor that no portal asks
   about, and decision B.6 rules both out.
 
-#### 6. The stop key and the indicator
+#### 7. The stop key and the indicator
 
 - **While a bot drives this desktop, garam shows it always**: the
   portal's own sharing indicator, which the compositor draws, and
   garam's tray entry naming the bot, with a Stop item.
 - **The stop key is a global shortcut** registered through the
-  GlobalShortcuts portal (preferred trigger `Ctrl+Alt+Shift+Escape`; the
-  compositor may let the person bind another, and the confirmation
-  dialog names the one bound). Pressing it, or Stop, closes the
-  RemoteDesktop session at once, which ends the libei connection, and
-  holds the bot's current task as paused. Turning the environment on
-  again needs no new confirmation; using it after a stop needs the bot
-  to be resumed by a person.
-- **No GlobalShortcuts portal, no environment.** Where the portal is
-  missing, "this desktop" is not offered, since a stop that needs a
-  window to be found is not at once.
+  GlobalShortcuts portal, with the preferred trigger
+  `Ctrl+Alt+Shift+Escape`. The trigger is a hint: GNOME has the
+  person confirm the binding in its own dialog.
+- **No bound, active stop shortcut, no session.** A session opens only
+  when `BindShortcuts` answered a shortcut with a trigger. A
+  `ShortcutsChanged` that removes or changes it closes the session.
+  The confirmation dialog names the trigger actually bound.
+- **What closes the session at once:**
+  - the stop key;
+  - the tray's Stop;
+  - the session locking (logind's `LockedHint`);
+  - a switch of user;
+  - a suspend;
+  - the daemon ending, since the portal closes a session whose D-Bus
+    peer is gone, so a crash fails closed;
+  - an organization's forbid (§4).
+  Closing ends the libei connection, and the bot's tool calls answer
+  `stopped`. The bot is paused as the header's Pause pauses it: its
+  current task is held, and no other target or tool of it runs until
+  a person resumes it.
+- **Where the stop key cannot reach**, the tray's Stop and the lock
+  are what is left, and these are risks this ADR does not close:
+  - A window using the keyboard-shortcuts-inhibit protocol (a VM
+    viewer, a remote desktop client) takes the compositor's shortcuts
+    while it has focus. Both mutter and KWin implement it. Whether a
+    GlobalShortcuts trigger still fires then is not measured. A bot can
+    open such a window.
+  - A locked session fires no global shortcut. The lock closes the
+    session anyway (above).
+  - The bot's input resets the idle timer, so a PC whose person walked
+    away does not lock by itself. The dialog says so. A stop of the
+    daemon's own after the person has been idle for a while is an open
+    question.
 
 Rejected:
 
@@ -320,38 +549,57 @@ Rejected:
   are not told apart reliably by a client, so a stop would fire on the
   bot's own events.
 
-#### 7. The virtual desktop, the phone and idling in the cloud
-
-Answered by Leo (MVMD Lead) on 2026-12-21 against mvmd `dev` at
-b4c84543, sandbox-capabilities `main` at 50a55d1 and sluice `dev` at
-7667011 (orca mail `msg_e556b9d1304a`); the mvmd-side decisions are
-his.
+#### 8. The phone and idling in the cloud
 
 - **The cloud's virtual desktop is `display/v1` as it stands**: Xvfb on
   `:1` with no extension turned off, X11 and no Wayland. The adapter
   drives it from inside the VM with XTEST and X screen reads, as
-  x11vnc already does, so nothing but the person's VNC view crosses the
-  port proxy. mvmd adds a test of XTEST to its display plugin.
-- **Android in the cloud is redroid, with binder built into the guest
-  kernel.** No mvmd VM has nested KVM: neither Firecracker nor Cloud
-  Hypervisor offers it, and aurora's bot nodes are already nested, so
-  an emulator would be a third level. redroid keeps the snapshot path
-  unchanged. mvmd measures it with mvm-bench on an aurora bot node that
-  Infra Lead (Ian) provides, by four numbers: boot to the home screen,
-  resident memory per instance, frame rate over VNC, and wake time from
-  suspend. The thresholds are sauce's to set. mvmd ADR 0122 item 14
-  (the SDK with the emulator) is amended to this by mvmd.
+  x11vnc already does. mvmd adds a test of XTEST to its display plugin.
+- **Android in the cloud is redroid, alone in a Sandbox of its own,
+  never privileged.** redroid's own README runs it with
+  `docker run --privileged`, and mvmd refuses privileged containers.
+  It needs binder and binderfs in the guest kernel, memfd,
+  `CAP_SYS_ADMIN`, `NET_ADMIN` and `MKNOD`, and its own proc, sysfs,
+  cgroup and tmpfs mounts (upstream's list, still to be checked in the
+  measurement). With `CAP_SYS_ADMIN` it could mount the root disk that
+  holds every container's layer, so it shares a Sandbox with nothing.
+  mvmd builds binder and binderfs into the guest kernel and announces
+  `android/v1` as a class allowance that admission grants to a
+  single-container Pod alone: the binder devices, a writable `/proc`
+  and `/sys`, and those capabilities. Where the measurement finds that
+  redroid needs more than that allowance, cloud Android has no path in
+  this ADR, and the open questions hold the choice.
+- **Nested virtualization is not the path.** Firecracker does not
+  expose it to guests (its `docs/prod-host-setup.md` at v1.19.0).
+  Cloud Hypervisor offers it with `--cpus nested=on` (its
+  `docs/cpu.md` at v55.0). mvmd's driver passes only the boot and
+  maximum CPUs and does not turn it on, and the guest kernel has no
+  KVM. aurora's bot nodes are themselves nested, so an emulator would
+  be a third level. Leo's decision is that nested virtualization is not
+  on mvmd's plan.
+- **The measurement** runs with mvm-bench on an aurora bot node that
+  Infra Lead (Ian) provides. Two pass-or-fail conditions come first:
+  redroid starts within the allowance above, and the apps sauce names
+  run without Google Mobile Services. Then four numbers: boot to the
+  home screen, resident memory per instance, frame rate of the
+  screencast stream (redroid has no VNC, and without a GPU its default
+  is 15 frames a second), and wake time from suspend. The thresholds
+  are sauce's. mvmd amends its ADR 0122 item 14 (the SDK with the
+  emulator) to this.
 - **A suspend ends the view, not the work.** Memory is kept, but the
-  VNC WebSocket ends and the Screen tab reconnects; a restore can give
+  VNC WebSocket ends and the Screen tab reconnects. A restore can give
   the VM new addresses, so in-guest TCP connections die and a page
-  reloads; only `CLOCK_REALTIME` is set again; there is no GPU.
-- **A bot browsing is busy.** A bot that works its browser makes no
-  node API call, and a Sandbox with none is paused under mvmd's
-  `--idle-after`. The connector holds a Sandbox awake while its bot
-  holds a task, by a node API call as often as the idle time needs,
-  and a Screen tab being watched holds it by its own traffic.
+  reloads. Only `CLOCK_REALTIME` is set again, and there is no GPU.
+  The first tool answer after a restore is `resumed`, so the bot reads
+  the screen again instead of acting on what it saw.
+- **A target in use is busy.** A bot working its browser makes no node
+  API call, and mvmd pauses a Sandbox with none under its
+  `--idle-after`. The connector holds a target's Sandbox awake while
+  its bot holds a task or a person holds the target, by a node API
+  call as often as the idle time needs. A watched Screen tab holds it
+  for at most 30 minutes without a task or a take over.
 
-#### 8. sandbox-capabilities v1 entries (draft)
+#### 9. sandbox-capabilities v1 entries (draft)
 
 Proposed for garamsh/sandbox-capabilities 1.0.0-rc.4, as minor
 additions; no other capability's version changes.
@@ -361,99 +609,177 @@ additions; no other capability's version changes.
   installs a Chromium-family browser there, which is not started: the
   caller starts it, with the profile and download paths it chooses.
   The guest kernel has seccomp and user namespaces, so the browser runs
-  with its own sandbox and never with `--no-sandbox`. Without it, a
-  caller offers no cloud browser target. mvmd announces it once that
-  kernel ships.
-- **`android/v1`.** A container of the Sandbox can run redroid: binder
-  is in the guest kernel. Not announced before the measurement of §7.
+  with its own sandbox and never with `--no-sandbox`. The
+  implementation also guarantees:
+  - a path to read the browser's executable and version;
+  - a browser within two major versions of Chrome stable;
+  - a plugin digest that carries a Chrome security release within 7
+    days of it.
+  The caller refuses a version outside the range it supports. mvmd
+  announces the capability once its kernel ships. Without it, a caller
+  offers no cloud browser target.
+- **`android/v1`.** A class allowance, granted to a single-container
+  Pod alone, under which redroid runs: binder and binderfs in the guest
+  kernel, the binder devices, a writable `/proc` and `/sys`, and the
+  capabilities of §8, never privileged. Not announced before the
+  measurement of §8.
 - **`ios/v1`.** Not written into the spec: the name is reserved here
   alone, and a caller ignores a name it does not know.
 - **`display/v1`, a compatible addition.** Programs in the sandbox may
   inject input on `DISPLAY=:1` with XTEST.
-- **`egress/v1`, a compatible addition.** An `EgressPolicy` host may be
-  a bare `*` for one port, which allows every public host on it;
-  private, loopback and node addresses stay refused. Today a host is
-  a name or `*.name`, one port an entry, 256 entries at most, with no
-  deny list; QUIC and other UDP are dropped and TLS without SNI is
-  closed, so a browser falls back to TCP. A host with no bound secret
-  is tunnelled unopened (sluice ADR 0003).
+- **No `egress/v1` change is asked for.** A bare `*` host is not used
+  (§4).
 
-#### 9. Order and the first edition
+#### 10. Order and the first edition
 
-1. **First edition (next release): the browser, on the PC and on a
-   cluster.** The `screen` server version 1 with the base tools and the
-   browser extension; the PC's browser sandbox; the cluster's sidecar
-   where `browser/v1`, `multi-container/v1`, `node-api/v1` and
-   `egress/v1` are announced; the Screen tab with watch, take over and
-   hand back; the `screen-browser` connector name in the tool-call
-   decision; the plugin that turns it on.
-2. Android on the PC.
-3. The desktop target: a virtual desktop on the PC and in the cloud,
+1. **First edition (next release): the browser on the PC and the Screen
+   tab.** It carries:
+   - the `screen` server version 1, with the base tools, the error
+     table, `browser_tabs` and `browser_navigate`;
+   - the PC's browser sandbox, with its own egress list, Chromium's own
+     sandbox, the path rules of §2 and the pin deadline;
+   - the Screen tab with watch, take over, hand back and Clear profile;
+   - the connector names of §4, and the system permit's change for
+     `screen-this-desktop`;
+   - the plugin that turns the target on.
+   `browser_upload` waits for the second edition.
+2. The browser on a cluster, in a Sandbox of its own, once `browser/v1`
+   is announced.
+3. Android on the PC.
+4. The desktop target: a virtual desktop on the PC and in the cloud,
    then "this desktop" on a Linux Wayland session.
-4. Android in the cloud, once `android/v1` is announced.
-5. iOS, once a Mac host runs the Simulator.
+5. Android in the cloud, once `android/v1` is announced.
+6. iOS, once a Mac host runs the Simulator.
 
 - **The plugin is the switch.** A target is a plugin of the bot,
   listed in the bot's settings beside its other plugins; installing it
-  declares the target, and on a cluster the place writes the sidecar.
-  How the declaration is written in interface 1 is the bot domain's,
-  under `bot/`, in a bot ADR of its own.
+  declares the target, and on a cluster the place makes the target's
+  Sandbox. How the declaration is written in interface 1 is the bot
+  domain's, under `bot/`, in a bot ADR of its own.
+- **The cloud browser comes after the first edition.** Decision A.1
+  asks for desktop and cloud in the next release. The cloud browser
+  waits on mvmd's guest kernel with seccomp and user namespaces, and on
+  the browser running in a Sandbox of its own, which the first draft
+  did not have. The order of decision A.7 is unchanged.
 
 Rejected:
 
 - **Ship the browser after a common desktop target.** The browser is
   the one target decision A.7 puts first, and it needs no display.
 
+#### 11. Later
+
+Each of these is left for later, one line each:
+
+- A Sandbox that holds a browser profile is never the source of a
+  template snapshot, since the snapshot would copy the sign-ins to
+  another bot.
+- A PC virtual desktop's apps start with no settings, since the
+  workspace is their home.
+- sluice: domain fronting under a host list, sites with ECH, which the
+  browser turns off, and the browser's own DNS over HTTPS, which it
+  turns off too.
+- Whether a confirmation for a class of action replaces the rejected
+  confirm-every-action, once the stop key's gaps are measured.
+- The pull request's own convention concerns: `desktop_windows` not
+  serving this desktop is the second sign below already met. That is
+  for the PM to weigh.
+- screen-targets.md's "Confinement" and "This desktop" items follow
+  this ADR whenever it is superseded.
+
 ## Consequences
 
 - A bot reaches sites without an API, and later apps, with one set of
   tools whose names do not change between targets.
+- Every cloud target that reads untrusted content costs a Sandbox of
+  its own, and one bot's targets are several VMs.
 - The bot domain owes an interface change: the plugin that declares a
   target, and the daemon's `screen` socket.
-- garam ships a sidecar image with the adapter; Chromium's security
-  releases reach the cloud through mvmd's browser plugin, and the PC
-  through the pinned Chrome for Testing build garam moves.
-- mvmd and sluice owe, once this merges: the browser plugin and a guest
-  kernel with seccomp and user namespaces, binder in the guest kernel
-  and the redroid measurement, the bare `*` host, and the
-  sandbox-capabilities pull request of §8. Leo files them.
-- The cloud browser waits on mvmd's kernel: until `browser/v1` is
-  announced, the first edition's browser is the PC's alone.
-- "This desktop" is Linux on Wayland alone at first; macOS and Windows
-  need their own capture and input permissions and a later ADR.
+- garam-server owes the system permit's change for
+  `screen-this-desktop`.
+- garam ships the adapter. Chromium's security releases reach the PC
+  through the pin the PM moves within 7 days, and the cloud through
+  mvmd's browser plugin and garam's restart of running browser
+  Sandboxes.
+- mvmd owes, once this merges:
+  - the browser plugin and a guest kernel with seccomp and user
+    namespaces;
+  - binder and binderfs in the guest kernel, the `android/v1`
+    allowance, and the redroid measurement;
+  - the sandbox-capabilities pull request of §9.
+  Leo files them.
+- "This desktop" is Linux on Wayland alone, and in practice recent GNOME
+  and KDE Plasma 6. While a bot drives it, the screen does not lock by
+  itself. macOS and Windows need their own capture and input
+  permissions and a later ADR.
 - An organization that does not want a target forbids its connector
   name; it can do so today, before any target is built.
 
 ## Signs the decision was wrong
 
-- Bots reach for `screen_screenshot` and a point where `screen_read`
+- Bots on the browser or android reach for a point where `screen_read`
   holds the element, often enough that structure first is not what
-  happens.
+  happens, as the adapter's count of calls by `ref` and by point shows.
 - The base set grows a tool that one target kind cannot serve, which
   means the abstraction is wider than the targets share.
 - People take over a bot's screen to finish most tasks, which means
   the tools are not enough for the work.
+- Sites refuse the bot's headless browser often enough that take overs
+  are mostly for CAPTCHAs.
+- The engine reaches a host only its browser was meant to reach.
 - A bot on "this desktop" does something its owner did not expect
   before the stop key ends it, or people do not find the stop key when
   they need it.
-- Browsing through sluice breaks sites often enough that operators
-  open egress wide for the browser target, which undoes decision A.6.
+- The apps people ask for refuse to run on redroid, for want of Google
+  Mobile Services, Play Integrity or an ARM translation.
+- Browsing through sluice breaks sites often enough that operators open
+  egress wide for the browser target, which undoes decision A.6.
 
 ## Open questions
 
-The seven questions put to Leo on 2026-12-21 (`msg_a2385e82383a`) are
-answered in §2, §7 and §8. Still open:
+For sauce:
 
-- **The redroid thresholds**: the boot time, memory, frame rate and
-  wake time at which `android/v1` is announced. sauce's.
-- **Suspend with a browser running**: mvmd measures it with the browser
-  plugin's work; until then a page that reloads after a restore is the
-  expected case, not a defect.
-- **The connector's busy hold** (§7) assumes a node API call keeps a
-  Sandbox awake; whether a guest-side busy hint in `node-wake` would
-  serve better is for the spec.
-- **The PC's Android system image**: an AOSP image needs no licence
-  acceptance, a Google Play image does.
-- **An action with an effect outside the bot** (a purchase, a message
-  sent from a person's app): whether it needs a confirmation beyond
-  §4's.
+1. **The redroid thresholds.** The review's proposal is to check the
+   two pass-or-fail conditions of §8 first, with about five apps sauce
+   picks. Then: home screen within 10 seconds from a snapshot (60 from
+   a cold boot), at most 2 GiB resident when idle, at least 15 frames a
+   second, and input within 5 seconds of a wake with adb still
+   connected. The numbers are set again after the first measurement.
+2. **Is reading AT-SPI inside decision B.6's "nothing else"?** Until
+   sauce says so, this desktop reads none (§6).
+3. **A confirmation per task on this desktop.** The review proposes
+   one, shown when the bot first uses the target in a task, beside the
+   one-time confirmation of decision B.2. Whether that changes "once"
+   is sauce's.
+4. **A confirmation before an effect outside the bot.** The review
+   proposes none for the browser, android and virtual desktop targets.
+   Instead, a host where a person signed in during a take over would be
+   marked, and there the input tools run only while someone watches
+   the Screen tab.
+5. **The cloud Android path if redroid needs more than the allowance**
+   of §8, such as a Sandbox class of its own with a different runner.
+
+To measure:
+
+6. Chromium's own sandbox under garam's bwrap on Ubuntu 24.04 and
+   26.04, whose AppArmor limits user namespaces.
+7. Whether a GlobalShortcuts trigger fires while a window holds the
+   keyboard-shortcuts inhibitor, on GNOME and on KDE.
+8. The minimum GNOME and KDE Plasma versions with RemoteDesktop
+   version 2 and GlobalShortcuts.
+9. A browser across a suspend and a restore (mvmd measures it with
+   the browser plugin's work).
+
+Other:
+
+10. **The PC's Android system image.** The review proposes an AOSP
+    image by default, with no licence screen and the same surface as
+    redroid. A Google Play image would be an option the person accepts
+    the SDK licence for on their own PC, and the Screen tab would say
+    that their Google sign-in stays in the bot's emulator.
+11. **A daemon's own idle stop on this desktop.** libei input resets
+    the session's idle timer, so a stop after the person has been idle
+    for a while needs a timer of the daemon's own.
+12. **A guest-side busy hint in `node-wake`**, in place of the
+    connector's node API calls (§8). If the connector dies, a hint from
+    the adapter fails safer.

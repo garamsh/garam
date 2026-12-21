@@ -2702,5 +2702,7 @@ ADRs:
   alone; each target is a tool-call connector name an organization can
   forbid; "this desktop" is an environment its owner confirms once,
   driving the Wayland session through the portals, always shown and
-  stopped by one key; browser and android capabilities are drafted for
-  sandbox-capabilities v1; accepted
+  stopped by one key, and takes no grant while it drives; a cloud
+  target that reads untrusted content is a Sandbox of its own; browser
+  and android capabilities are drafted for sandbox-capabilities v1;
+  the first edition is the PC's browser; accepted

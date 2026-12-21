@@ -41,6 +41,7 @@ for file in \
 	/usr/lib/garam-bot/claude-adapter \
 	/usr/lib/garam-bot/acp-adapter \
 	/usr/lib/garam/sluice \
+	/usr/share/garam/packages-key.asc \
 	/etc/garam-bot/declarations/workspaceclass-container.yaml \
 	/usr/lib/systemd/user/garam-bot-daemon.service \
 	/etc/garam-bot/daemon.env
@@ -63,6 +64,10 @@ done
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
 mode /usr/lib/garam-bot/acp-adapter "755 root:root"
 mode /usr/lib/garam/sluice "755 root:root"
+mode /usr/share/garam/packages-key.asc "644 root:root"
+# The daemon trusts a browser pin by this key and only this key (ADR-0368): a public block, no secret.
+head -n 1 /usr/share/garam/packages-key.asc | grep -qx -- '-----BEGIN PGP PUBLIC KEY BLOCK-----' ||
+	fail "/usr/share/garam/packages-key.asc is not a public key block"
 rpm -q --recommends garam | grep -qx bubblewrap || fail "bubblewrap is not recommended"
 
 # The bundle also installs where none of them is present.

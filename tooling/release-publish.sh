@@ -16,15 +16,24 @@
 # other answer). The index is built from the public one: a 404 is an
 # empty list, a 200 that is not an index stops. It is written last, so
 # it never names a file the storage lacks.
+#
+# One path is replaced in place, and only one (ADR-0368): given a pin
+# directory holding browser-pin.json and browser-pin.json.sig, the script
+# writes both to garam/browser/, over what is there, with a
+# lifetime of a minute. Nothing else is ever replaced, and the rule above
+# stays for every file of a release. The pin is written after the checks
+# and before the release's files, so a pin that cannot be written stops
+# the run while a rerun is still possible.
 set -eu
 
-test $# -eq 3 ||
+{ test $# -eq 3 || test $# -eq 4; } ||
 	{
-		echo 'release-publish: takes <version> <prerelease> <dist-dir>' >&2; exit 2
+		echo 'release-publish: takes <version> <prerelease> <dist-dir> [<pin-dir>]' >&2; exit 2
 	}
 version=$1
 prerelease=$2
 dist=$3
+pin=${4:-}
 : "${RELEASES_ENDPOINT:?release-publish: RELEASES_ENDPOINT is unset}"
 : "${RELEASES_BUCKET:?release-publish: RELEASES_BUCKET is unset}"
 : "${RELEASES_PUBLIC:?release-publish: RELEASES_PUBLIC is unset}"
@@ -43,6 +52,20 @@ test "$found" = true ||
 	{
 		echo "release-publish: no file in $dist: nothing published" >&2; exit 1
 	}
+
+# The pin directory holds the pin and its signature and nothing else.
+if test -n "$pin"; then
+	for name in browser-pin.json browser-pin.json.sig; do
+		test -s "$pin/$name" ||
+			{
+				echo "release-publish: $pin holds no $name: nothing published" >&2; exit 1
+			}
+	done
+	test "$(find "$pin" -mindepth 1 | wc -l | tr -d ' ')" -eq 2 ||
+		{
+			echo "release-publish: $pin holds more than the pin and its signature: nothing published" >&2; exit 1
+		}
+fi
 
 for file in "$dist"/*; do
 	url=$RELEASES_PUBLIC/garam/$version/${file##*/}
@@ -69,6 +92,15 @@ case $status in
 	exit 1
 	;;
 esac
+
+# The one path replaced in place: a PC reads the pin once a day, so a
+# minute is all a stale edge may keep it.
+if test -n "$pin"; then
+	aws --endpoint-url "$RELEASES_ENDPOINT" s3 cp "$pin/browser-pin.json.sig" "s3://$RELEASES_BUCKET/garam/browser/browser-pin.json.sig" \
+		--content-type application/octet-stream --cache-control 'public, max-age=60'
+	aws --endpoint-url "$RELEASES_ENDPOINT" s3 cp "$pin/browser-pin.json" "s3://$RELEASES_BUCKET/garam/browser/browser-pin.json" \
+		--content-type application/json --cache-control 'public, max-age=60'
+fi
 
 # A versioned file never changes, so it is cached for a year; the index
 # changes in place, so it is cached for a minute.

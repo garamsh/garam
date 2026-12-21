@@ -58,7 +58,7 @@ func TestDaemonFlags_BrowserPinDefaults(t *testing.T) {
 
 	url, err := flags.GetString("browser-pin-url")
 	require.NoError(t, err)
-	assert.Equal(t, "https://dl.garam.sh/browser/browser-pin.json", url)
+	assert.Equal(t, "https://dl.garam.sh/garam/browser/browser-pin.json", url)
 	keys, err := flags.GetString("browser-pin-keys")
 	require.NoError(t, err)
 	assert.Equal(t, "/usr/share/garam/packages-key.asc", keys)

@@ -47,8 +47,8 @@ fail() {
 	failed=$((failed + 1))
 }
 
-# run <dist> <answers>: runs the script, leaving its status in $status
-# and what it sent in aws.log.
+# run <dist> <answers> [<pin-dir>]: runs the script, leaving its status in
+# $status and what it sent in aws.log.
 run() {
 	cases=$((cases + 1))
 	: >"$work/aws.log"
@@ -56,7 +56,7 @@ run() {
 	if env PATH="$work/bin:$PATH" STUB_DIR="$work" \
 		RELEASES_ENDPOINT=https://s3.test RELEASES_BUCKET=releases RELEASES_PUBLIC=https://dl.test \
 		AWS_ACCESS_KEY_ID=k AWS_SECRET_ACCESS_KEY=s \
-		"$script" 0.1.0 false "$1" >"$work/out" 2>&1; then
+		"$script" 0.1.0 false "$1" ${3:+"$3"} >"$work/out" 2>&1; then
 		status=0
 	else
 		status=$?
@@ -81,6 +81,21 @@ for f in garam_0.1.0_amd64.deb garam-0.1.0-x86_64.pkg.tar.zst; do
 		fail "$f was not marked immutable"
 done
 tail -n 1 "$work/aws.log" | grep -q -- "--cache-control public, max-age=60" || fail "the index was not marked max-age=60"
+
+# A pin directory: the pin is written first, over what is there and with a
+# minute's lifetime, the signature before the pin, then the release as before.
+mkdir "$work/pin"
+printf '{}' >"$work/pin/browser-pin.json"
+printf 'sig' >"$work/pin/browser-pin.json.sig"
+run "$work/dist" "${free}https://dl.test/garam/index.json 404
+" "$work/pin"
+test "$status" -eq 0 || fail "a release with a pin was refused"
+test "$(grep -c 's3 cp' "$work/aws.log")" -eq 5 || fail "expected five uploads with a pin"
+test "$(sed -n 1p "$work/aws.log" | grep -c 's3://releases/garam/browser/browser-pin.json.sig')" -eq 1 || fail "the signature was not first"
+test "$(sed -n 2p "$work/aws.log" | grep -c 's3://releases/garam/browser/browser-pin.json ')" -eq 1 || fail "the pin was not second"
+sed -n 1,2p "$work/aws.log" | grep -vc -- "--cache-control public, max-age=60" | grep -qx 0 || fail "the pin was not marked max-age=60"
+tail -n 1 "$work/aws.log" | grep -q 's3://releases/garam/index.json' || fail "the index was not last with a pin"
+grep 's3 cp' "$work/aws.log" | grep -v -e 'garam/0.1.0/' -e 'garam/index.json' -e 'garam/browser/browser-pin.json' && fail "something else was written"
 
 # A 200 index that is an index is read; the new release is added.
 run "$work/dist" "${free}https://dl.test/garam/index.json 200
@@ -113,6 +128,26 @@ printf '<html>' >"$work/index-body"
 run "$work/dist" "${free}https://dl.test/garam/index.json 200
 "
 refused "a 200 index that is not JSON"
+
+# The pin does not lift the rule for anything else: a published file still
+# stops everything, the pin too, and a pin directory that is not the pin
+# and its signature sends nothing.
+run "$work/dist" "https://dl.test/garam/0.1.0/garam_0.1.0_amd64.deb 200
+https://dl.test/garam/0.1.0/garam-0.1.0-x86_64.pkg.tar.zst 404
+https://dl.test/garam/index.json 404
+" "$work/pin"
+refused "a file already published beside a pin"
+mkdir "$work/pin-extra" "$work/pin-short"
+printf '{}' >"$work/pin-extra/browser-pin.json"
+printf 'sig' >"$work/pin-extra/browser-pin.json.sig"
+printf 'x' >"$work/pin-extra/other.json"
+run "$work/dist" "${free}https://dl.test/garam/index.json 404
+" "$work/pin-extra"
+refused "a pin directory with another file"
+printf '{}' >"$work/pin-short/browser-pin.json"
+run "$work/dist" "${free}https://dl.test/garam/index.json 404
+" "$work/pin-short"
+refused "a pin directory with no signature"
 
 if env -u AWS_SECRET_ACCESS_KEY PATH="$work/bin:$PATH" STUB_DIR="$work" \
 	RELEASES_ENDPOINT=x RELEASES_BUCKET=x RELEASES_PUBLIC=x AWS_ACCESS_KEY_ID=k \

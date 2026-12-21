@@ -2728,3 +2728,11 @@ ADRs:
   bot has its own gateway sockets; the desktop declares a bot when it
   makes one; three switches; a registered bot's credential goes;
   supersedes 0340 and 0346 in part; accepted
+- [0368](./adr/0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md)
+  — the browser target's pin is made by each release tag from a version
+  file in the repository, `bot/browser/chrome-for-testing.json`, signed
+  with the packages key and written to `garam/browser/` of the release
+  storage, the one path it overwrites, with a one-minute lifetime and a
+  purge; the package ships the public key at
+  `/usr/share/garam/packages-key.asc`, which the daemon's flags default
+  to; supersedes 0231 decision 2 in part; accepted

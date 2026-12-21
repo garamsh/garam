@@ -157,8 +157,8 @@ A Bot that declares an enabled `browser` screen target (interface 1 `spec.screen
 
 | Flag | Meaning |
 |---|---|
-| `--browser-pin-url` | the address of `browser-pin.json` in garam's release storage, by default `https://dl.garam.sh/browser/browser-pin.json`; its detached signature is at the same address plus `.sig`. Empty, the daemon reads no pin and a browser target has no browser |
-| `--browser-pin-keys` | a file of armored OpenPGP public keys, the garam packages key, by default `/usr/share/garam/packages-key.asc`; a pin whose signature is not one of them is refused. Where the file is missing the daemon starts and reads no pin |
+| `--browser-pin-url` | the address of `browser-pin.json` in garam's release storage, by default `https://dl.garam.sh/garam/browser/browser-pin.json`, which each release tag writes (garam ADR 0368); its detached signature is at the same address plus `.sig`. Empty, the daemon reads no pin and a browser target has no browser |
+| `--browser-pin-keys` | a file of armored OpenPGP public keys, the garam packages key, by default `/usr/share/garam/packages-key.asc`, which the `garam` package installs; a pin whose signature is not one of them is refused. Where the file is missing the daemon starts and reads no pin |
 | `--browser-dir` | where the build is unpacked and the pin last read is kept; by default `browser` in the state directory |
 
 - The pin holds `version`, `sha256` of the Chrome for Testing `linux64` `chrome-headless-shell` zip, and `notAfter` (RFC 3339), and nothing else. The daemon fetches the zip from Chrome for Testing's public storage at the address its version names, so a pin cannot name another host.

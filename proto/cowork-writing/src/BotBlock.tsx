@@ -172,7 +172,7 @@ export async function runBot(
     made.push(one.id);
     if (!still) await sleep(180);
   }
-  await sleep(still ? 0 : 2400);
+  await sleep(still ? 1200 : 2400);
   for (const id of made)
     act.patchBlock(pageId, id, { writing: undefined }, who);
   // A bot's item ends waiting on a person, who hears of it once in

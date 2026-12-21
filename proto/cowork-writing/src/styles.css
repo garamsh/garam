@@ -113,20 +113,13 @@ body {
 }
 
 /* A bot's line arriving: the words rise in over 150ms and fill in from the
-   left over 240ms, and the bot's 3px line at the edge fades over 2.4s. Both stop for reduced motion. */
+   left over 240ms. The bot's cursor (a 3px line and a name tag) stays
+   while it writes, the tag sliding in over 150ms. All of it is still
+   under reduced motion, where only the arrival's motion is dropped. */
 @keyframes bot-line-in {
   from {
     opacity: 0;
     transform: translateY(4px);
-  }
-}
-@keyframes bot-arrive {
-  0%,
-  40% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
   }
 }
 @keyframes bot-fill {
@@ -134,17 +127,23 @@ body {
     clip-path: inset(0 100% 0 0);
   }
 }
+@keyframes bot-tag-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
 .bot-line-in {
   animation:
     bot-line-in 150ms ease-out,
     bot-fill 240ms ease-out;
 }
-.bot-arrive {
-  animation: bot-arrive 2400ms ease-out forwards;
+.bot-tag {
+  animation: bot-tag-in 150ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   .bot-line-in,
-  .bot-arrive {
+  .bot-tag {
     animation: none;
   }
 }

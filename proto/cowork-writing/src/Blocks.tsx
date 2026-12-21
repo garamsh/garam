@@ -550,7 +550,16 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
             )}
             {line}
             <AuthorMark by={b.by} />
-            {b.writing && <WritingMark who={b.writing} />}
+            {b.writing && (
+              <WritingMark
+                who={b.writing}
+                n={
+                  blocks
+                    .slice(0, index + 1)
+                    .filter((x) => x.writing === b.writing).length
+                }
+              />
+            )}
           </div>
         );
       })}
@@ -698,17 +707,26 @@ function AuthorMark({ by }: { by: string }) {
   );
 }
 
-// A line a bot has just written arrives with the bot's colour at its
-// edge, a 2px line that fades over 1.2 seconds, never a lock. With
-// reduced motion there is no line and no fade.
-function WritingMark({ who }: { who: string }) {
+// A line a bot is writing carries the bot's cursor, as a person's would:
+// a 3px line at the line's edge and the bot's name at its end, which stay
+// until the bot has finished the task. The cursor is the same on a
+// narrow screen, where the name is the only thing at the line's end.
+function WritingMark({ who, n }: { who: string; n: number }) {
   const name = useName();
+  const { t } = useT();
   return (
-    <span
-      aria-hidden
-      title={name(who)}
-      className="bot-arrive pointer-events-none absolute inset-y-0.5 -left-2 w-[3px] rounded bg-violet-500 motion-reduce:hidden"
-    />
+    <>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0.5 -left-2 w-[3px] rounded bg-violet-500"
+      />
+      <span
+        aria-hidden
+        className="bot-tag pointer-events-none absolute -top-5 right-0 z-10 max-w-[60%] truncate rounded-[10px_4px_10px_10px] bg-violet-500 px-2 text-xs leading-5 whitespace-nowrap text-white"
+      >
+        {t("botCursor", { bot: name(who), n })}
+      </span>
+    </>
   );
 }
 

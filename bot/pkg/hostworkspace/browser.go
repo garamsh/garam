@@ -68,18 +68,27 @@ func cleanAbsolute(what, path string) error {
 
 // check refuses a spec the sandbox cannot be built from.
 func (s BrowserSpec) check() error {
-	for what, path := range map[string]string{"build": s.Executable, "profile": s.Profile, "downloads": s.Downloads, "runtime folder": s.RuntimeDir} {
-		if err := cleanAbsolute(what, path); err != nil {
+	folders := []struct{ what, path string }{{"profile", s.Profile}, {"downloads", s.Downloads}, {"runtime folder", s.RuntimeDir}}
+	for _, f := range append([]struct{ what, path string }{{"build", s.Executable}}, folders...) {
+		if err := cleanAbsolute(f.what, f.path); err != nil {
 			return err
 		}
 	}
-	for what, path := range map[string]string{"profile": s.Profile, "downloads": s.Downloads} {
-		if info, err := os.Stat(path); err != nil || !info.IsDir() {
-			return fmt.Errorf("hostworkspace: the browser's %s %q is not a folder", what, path)
+	for _, f := range folders {
+		if info, err := os.Stat(f.path); err != nil || !info.IsDir() {
+			return fmt.Errorf("hostworkspace: the browser's %s %q is not a folder", f.what, f.path)
 		}
 	}
 	if within(s.Profile, s.Downloads) || within(s.Downloads, s.Profile) {
 		return errors.New("hostworkspace: the browser's profile and downloads folders hold each other")
+	}
+	// The build's folder is bound read-only into the sandbox whole, so a folder the browser writes, or
+	// the one its egress socket is made in, may not lie in it, and the build may not lie in them.
+	build := filepath.Dir(s.Executable)
+	for _, f := range folders {
+		if within(f.path, build) || within(build, f.path) {
+			return fmt.Errorf("hostworkspace: the browser's %s %q and the build's folder %q hold each other", f.what, f.path, build)
+		}
 	}
 	if info, err := os.Stat(s.Executable); err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
 		return fmt.Errorf("hostworkspace: the browser build %q is not an executable file", s.Executable)
@@ -105,6 +114,11 @@ func browserArgs(executable string) []string {
 		browserBuildPath + "/" + filepath.Base(executable),
 		"--remote-debugging-pipe",
 		"--disable-dev-shm-usage",
+		// The browser's own background requests, such as its component updates, go nowhere: the
+		// proxy reaches the target's hosts alone, and a refused request is noise in its log.
+		"--disable-background-networking",
+		"--disable-component-update",
+		"--disable-domain-reliability",
 		"--proxy-server=http://127.0.0.1:" + strconv.Itoa(guest.ProxyPort),
 		"--proxy-bypass-list=<-loopback>",
 		"--user-data-dir=" + browserProfilePath,

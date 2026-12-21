@@ -11,8 +11,10 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"os"
+	"os/exec"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -174,19 +176,32 @@ stat -c 'mode %a' /workspace/downloads/a
 }
 
 // TestBrowser_HasNoWayOutButItsHosts holds that the sandbox's one way out is the proxy at the proxy
-// port, and that this proxy reaches the listed names alone: an address of the node, a loopback or
-// private one, or a name off the list is refused.
+// port, and that this proxy answers a request for a listed name at port 80 and refuses every
+// other: the node's address, a loopback or private literal, a listed name that resolves to a private
+// address, a name off the list, and a listed name on another port. A direct connection to a public
+// address, with no proxy, reaches nothing.
 func TestBrowser_HasNoWayOutButItsHosts(t *testing.T) {
 	s := newBrowserSandbox(t)
 	o := newOutside(t)
-	spec := browserSpec(t, publicName)
+	node := nodeAddress(t)
+	o.names["private.test"] = []netip.Addr{netip.MustParseAddr("10.1.2.3")}
+	o.names["other.test"] = []netip.Addr{publicAddr}
+	spec := browserSpec(t, publicName, "private.test")
 	spec.network = o.network()
 	log := &lockedBuffer{}
 	spec.Log = log
 	// bash's /dev/tcp opens a connection with no proxy: the sandbox's own network is loopback alone.
+	// Each request below is a plain http one to the proxy, and its status line is what is printed.
 	script := `
-if (exec 3<>/dev/tcp/127.0.0.1/3128) 2>/dev/null; then echo "proxy reachable"; else echo "proxy missing"; fi
 if (exec 3<>/dev/tcp/93.184.216.34/80) 2>/dev/null; then echo "direct reachable"; else echo "direct refused"; fi
+ask() {
+  exec 3<>/dev/tcp/127.0.0.1/3128 || { echo "$1 -> no proxy"; return; }
+  printf 'GET http://%s/ HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n' "$1" "$1" >&3
+  read -r line <&3
+  echo "$1 -> ${line%$'\r'}"
+  exec 3>&-
+}
+for host in ` + publicName + ` ` + publicName + `:8080 private.test other.test 127.0.0.1 10.1.2.3 ` + node.String() + `; do ask "$host"; done
 `
 	b, err := s.startBrowserCommand(spec, []string{"bash", "-c", script})
 	require.NoError(t, err)
@@ -197,8 +212,89 @@ if (exec 3<>/dev/tcp/93.184.216.34/80) 2>/dev/null; then echo "direct reachable"
 		t.Fatalf("the sandbox did not end; its output:\n%s", log)
 	}
 	out := log.String()
-	assert.Contains(t, out, "proxy reachable\n")
 	assert.Contains(t, out, "direct refused\n")
+	assert.Contains(t, out, publicName+" -> HTTP/1.1 200 OK\n")
+	for _, host := range []string{publicName + ":8080", "private.test", "other.test", "127.0.0.1", "10.1.2.3", node.String()} {
+		assert.Contains(t, out, host+" -> HTTP/1.1 403 Forbidden\n")
+	}
+	hits, dialed := o.seen()
+	assert.Equal(t, []string{publicName}, hits)
+	assert.Equal(t, []netip.AddrPort{netip.AddrPortFrom(publicAddr, 80)}, dialed)
+}
+
+// waitDone waits for the sandbox of b to end.
+func waitDone(t *testing.T, b *Browser, log *lockedBuffer) {
+	t.Helper()
+	select {
+	case <-b.Done():
+	case <-time.After(30 * time.Second):
+		t.Fatalf("the sandbox did not end; its output:\n%s", log)
+	}
+}
+
+// TestBrowser_EndsAndReleases holds that a sandbox that ends on its own, with a failing code, closes
+// Done and answers it in Err, and that its egress folder is removed and its pipe closed.
+func TestBrowser_EndsAndReleases(t *testing.T) {
+	s := newBrowserSandbox(t)
+	spec := browserSpec(t)
+	log := &lockedBuffer{}
+	spec.Log = log
+	b, err := s.startBrowserCommand(spec, []string{"sh", "-c", "exit 3"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = b.Close() })
+	waitDone(t, b, log)
+
+	var exit *exec.ExitError
+	require.ErrorAs(t, b.Err(), &exit)
+	assert.Equal(t, 3, exit.ExitCode())
+	_, err = os.Stat(b.egressDir)
+	assert.ErrorIs(t, err, os.ErrNotExist, "the egress folder is removed")
+	entries, err := os.ReadDir(spec.RuntimeDir)
+	require.NoError(t, err)
+	for _, e := range entries {
+		assert.False(t, strings.HasPrefix(e.Name(), "browser-"), "%s is left in the runtime folder", e.Name())
+	}
+	_, err = b.Write([]byte("{}\x00"))
+	assert.ErrorIs(t, err, os.ErrClosed, "the commands' pipe is closed")
+	_, err = b.Read(make([]byte, 1))
+	assert.ErrorIs(t, err, os.ErrClosed, "the answers' pipe is closed")
+	assert.NoError(t, b.Close(), "Close of an ended sandbox")
+}
+
+// TestBrowser_CloseEndsTheWholeProcessGroup holds that Close kills what the sandbox runs and its
+// process group with it, and returns once it has ended.
+func TestBrowser_CloseEndsTheWholeProcessGroup(t *testing.T) {
+	s := newBrowserSandbox(t)
+	spec := browserSpec(t)
+	log := &lockedBuffer{}
+	spec.Log = log
+	b, err := s.startBrowserCommand(spec, []string{"sh", "-c", "sleep 300 & sleep 300"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = b.Close() })
+	require.Eventually(t, func() bool { return syscall.Kill(-b.pid, 0) == nil }, 10*time.Second, 20*time.Millisecond)
+	select {
+	case <-b.Done():
+		t.Fatalf("the sandbox ended by itself:\n%s", log)
+	default:
+	}
+
+	closed := make(chan error, 1)
+	go func() { closed <- b.Close() }()
+	select {
+	case err := <-closed:
+		require.NoError(t, err)
+	case <-time.After(20 * time.Second):
+		t.Fatal("Close did not return")
+	}
+	select {
+	case <-b.Done():
+	default:
+		t.Fatal("Close returned before the sandbox ended")
+	}
+	assert.ErrorIs(t, syscall.Kill(-b.pid, 0), syscall.ESRCH, "no process of the group is left")
+	var exit *exec.ExitError
+	require.ErrorAs(t, b.Err(), &exit)
+	assert.True(t, exit.Sys().(syscall.WaitStatus).Signaled(), "the sandbox was killed")
 }
 
 // devtools is a client of the browser's debugging pipe.
@@ -296,6 +392,9 @@ func (d *devtools) visit(session, url string) (errorText, text string) {
 func startBrowser(t *testing.T, s *Sandbox, spec BrowserSpec) *devtools {
 	t.Helper()
 	build := os.Getenv(browserBuildVariable)
+	if build == "" && os.Getenv("GARAM_BOT_REQUIRE_USERNS") != "" {
+		t.Fatalf("GARAM_BOT_REQUIRE_USERNS is set but %s names no chrome-headless-shell build", browserBuildVariable)
+	}
 	if build == "" {
 		t.Skipf("%s names no chrome-headless-shell build", browserBuildVariable)
 	}

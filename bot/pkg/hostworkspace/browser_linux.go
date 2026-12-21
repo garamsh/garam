@@ -124,6 +124,12 @@ func (b *Browser) Err() error { return b.err }
 // Close ends the sandbox, the browser and everything it started with it, and waits for it.
 func (b *Browser) Close() error {
 	b.closeOnce.Do(func() {
+		// A sandbox that has ended is not signalled: its process group's number may be another's now.
+		select {
+		case <-b.done:
+			return
+		default:
+		}
 		_ = syscall.Kill(-b.pid, syscall.SIGKILL)
 		<-b.done
 	})

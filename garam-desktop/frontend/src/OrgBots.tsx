@@ -11,6 +11,7 @@ import { availabilityState, type PlacedState, TONE_DOT } from "./clusterState";
 import { Dot } from "./Dot";
 import { EmptyPane } from "./EmptyPane";
 import { useFormat, useT } from "./i18n";
+import { RowsLoading } from "./Loading";
 import type { Bot, Core } from "./place";
 import { type Registration, RegistrationState } from "./registeredBots";
 import { clock, stateOf } from "./state";
@@ -18,24 +19,7 @@ import type { Undoable } from "./Toast";
 import { usePolled } from "./usePolled";
 import { useRead } from "./useRead";
 
-// An organization's Bots (ADR-0365): the bots of this PC, each with its
-// registration in the organization where it has one (ADR-0251,
-// ADR-0258), the requests that wait for an administrator, and the bots
-// the organization placed on its clusters that the person may chat with
-// (ADR-0303), in one list that says where each runs. A bot opens in its
-// profile, where a bot of this PC is registered; its chat is in Chat.
-// Only the owner starts a registration: the organization asks for none
-// (ADR-0335). Offering a bot is also the menu row's action.
-export function OrgBots({
-  core,
-  org,
-  offering,
-  setOffering,
-  bots,
-  botsChanged,
-  paused,
-  chat,
-}: {
+type OrgBotsProps = {
   core: Core;
   org: { id: string; name: string };
   offering: boolean;
@@ -49,7 +33,32 @@ export function OrgBots({
   paused: (done: Undoable) => void;
   // Opens the chat with a bot, by the id it is chatted with by.
   chat: (bot: string) => void;
-}) {
+};
+
+// An organization's Bots (ADR-0365): the bots of this PC, each with its
+// registration in the organization where it has one (ADR-0251,
+// ADR-0258), the requests that wait for an administrator, and the bots
+// the organization placed on its clusters that the person may chat with
+// (ADR-0303), in one list that says where each runs. A bot opens in its
+// profile, where a bot of this PC is registered; its chat is in Chat.
+// Only the owner starts a registration: the organization asks for none
+// (ADR-0335). Offering a bot is also the menu row's action.
+export function OrgBots(props: OrgBotsProps) {
+  // Another organization is another list: nothing chosen or picked in
+  // one carries to the next.
+  return <Bots key={props.org.id} {...props} />;
+}
+
+function Bots({
+  core,
+  org,
+  offering,
+  setOffering,
+  bots,
+  botsChanged,
+  paused,
+  chat,
+}: OrgBotsProps) {
   const t = useT();
   const format = useFormat();
   const read = useCallback(async () => {
@@ -217,15 +226,18 @@ export function OrgBots({
   const above = (
     <>
       <BotUsage core={core} org={org.id} />
-      {failure && (
+      {/* One line, for the first read that failed; what the other
+          read is listed. */}
+      {failure ? (
         <p role="alert" className="text-xs text-danger">
           {t("orgBots.readFailed", { reason: failure })}
         </p>
-      )}
-      {placed.failure && (
-        <p role="alert" className="text-xs text-danger">
-          {t("orgBots.clusterFailed", { reason: placed.failure })}
-        </p>
+      ) : (
+        placed.failure && (
+          <p role="alert" className="text-xs text-danger">
+            {t("orgBots.clusterFailed", { reason: placed.failure })}
+          </p>
+        )
       )}
       {offering && (
         <OfferForm
@@ -242,11 +254,20 @@ export function OrgBots({
       )}
     </>
   );
-  if (!rows.length && !offering && data && placed.data) {
+  // Until both reads answer, the list is not yet known.
+  const reading = (!data && !failure) || (!placed.data && !placed.failure);
+  if (reading || (!rows.length && !offering)) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-8 py-7">
         {above}
-        <EmptyPane icon={BotIcon} line={t("orgBots.none")} />
+        {reading ? (
+          <RowsLoading />
+        ) : (
+          !failure &&
+          !placed.failure && (
+            <EmptyPane icon={BotIcon} line={t("orgBots.none")} />
+          )
+        )}
       </div>
     );
   }

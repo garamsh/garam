@@ -1,7 +1,13 @@
 import { BOT_STATUS } from "@garam/design/lib/bot-status";
 import { Button } from "@garam/design/ui/button";
 import { CpuIcon, MessageSquareIcon, ServerIcon, XIcon } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { BotSettings } from "./BotSettings";
 import { BotWork } from "./BotWork";
@@ -63,10 +69,53 @@ function Panel({
   children: ReactNode;
 }) {
   const t = useT();
+  const panel = useRef<HTMLElement>(null);
+  // Focus moves into the panel as it opens, and back to what opened it
+  // as it closes, where the panel held it.
+  useEffect(() => {
+    const at = panel.current!;
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    at.focus();
+    return () => {
+      const now = document.activeElement;
+      if (
+        opener?.isConnected &&
+        (!now || now === document.body || at.contains(now))
+      ) {
+        opener.focus();
+      }
+    };
+  }, []);
   return (
     <aside
+      ref={panel}
+      tabIndex={-1}
       aria-label={t("botProfile.label", { name })}
-      className="flex w-[360px] shrink-0 flex-col border-l bg-background"
+      onKeyDown={(event) => {
+        // An Escape that cancels an input method's composition is the
+        // input method's; one in a field or in a dialog the panel opened
+        // is theirs.
+        if (
+          event.key !== "Escape" ||
+          event.nativeEvent.isComposing ||
+          event.keyCode === 229
+        ) {
+          return;
+        }
+        const target = event.target as HTMLElement;
+        if (
+          !event.currentTarget.contains(target) ||
+          target.closest("input, textarea, select, [contenteditable]")
+        ) {
+          return;
+        }
+        event.preventDefault();
+        close();
+      }}
+      className="flex w-[360px] shrink-0 flex-col border-l bg-background outline-none"
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2 pl-5 text-sm font-semibold">
         {t("botProfile.title")}

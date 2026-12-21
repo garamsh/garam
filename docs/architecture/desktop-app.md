@@ -232,7 +232,9 @@ it called
 #2832); the automations that run next; the tasks and items done; each
 quotable into the chat where the panel is beside it); and its settings
 as sections that unfold (instructions, memory, model, workspace,
-connectors, who may reach it, restart and delete).
+connectors, who may reach it, restart and delete). The panel takes
+focus as it opens, closes on Escape outside a field, and gives focus
+back to the row or header that opened it.
 
 The Store is an icon at the column's foot that opens the shop window
 for the

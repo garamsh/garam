@@ -441,6 +441,34 @@ test("sends a message, waits and shows the reply as it arrives", async () => {
   expect(screen.queryByRole("status")).toBeNull();
 });
 
+test("an Enter that ends an input method's composition sends nothing", async () => {
+  const send = vi.fn(async (_bot: string, _body: string) => {});
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({ send })}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  const box = screen.getByLabelText("Message to Ada");
+  fireEvent.change(box, { target: { value: "안녕" } });
+
+  // Chrome and WebKit mark it differently: one by isComposing, the
+  // other by keyCode 229 alone.
+  fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+  fireEvent.keyDown(box, { key: "Enter", keyCode: 229 });
+
+  expect(send).not.toHaveBeenCalled();
+
+  // The same box sends on an Enter typed outside a composition.
+  await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
+  expect(send).toHaveBeenCalledWith("ada", "안녕");
+});
+
 test("says which message got no answer", async () => {
   const conversation = async () => [entry({ task: TaskState.TaskFailed })];
   render(

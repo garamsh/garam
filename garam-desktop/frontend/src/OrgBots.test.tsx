@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -422,6 +423,76 @@ test("says which bots chosen could not be paused, and pauses the rest", async ()
   expect(lines[0]).toContain("Couldn’t change ada");
   expect(lines[1]).toContain("Couldn’t change bea");
   expect(stop).toHaveBeenCalledWith("cal", "after-current");
+});
+
+test("reads until both lists answer, and where one fails lists the other under one line", async () => {
+  let answer: (list: never[]) => void = () => {};
+  const core = stubCore({
+    registrations: () => new Promise((done) => (answer = done)),
+    chatBots: async () => {
+      throw new Error("the cluster is away");
+    },
+  });
+  show(core, { bots: [own("painter")] });
+
+  expect((await screen.findByRole("status")).getAttribute("aria-busy")).toBe(
+    "true",
+  );
+  expect(screen.queryByRole("table")).toBeNull();
+
+  await act(async () => answer([]));
+
+  expect(row(/painter/)).toBeDefined();
+  expect(screen.queryByRole("status")).toBeNull();
+  const lines = screen.getAllByRole("alert");
+  expect(lines).toHaveLength(1);
+  expect(lines[0].textContent).toContain("the cluster is away");
+});
+
+test("says only that the bots could not be read where nothing was, with no empty list", async () => {
+  const core = stubCore({
+    registrations: async () => {
+      throw new Error("refused");
+    },
+    chatBots: async () => {
+      throw new Error("the cluster is away");
+    },
+  });
+  show(core);
+
+  const lines = await screen.findAllByRole("alert");
+  expect(lines).toHaveLength(1);
+  expect(lines[0].textContent).toContain("refused");
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.queryByText("No bots yet.")).toBeNull();
+});
+
+test("another organization opens with nothing chosen or picked", async () => {
+  const props = {
+    core: stubCore(),
+    offering: false,
+    setOffering: () => {},
+    bots: [own("ada"), own("bea")],
+    botsChanged: () => {},
+    paused: () => {},
+    chat: () => {},
+  };
+  const { rerender } = render(<OrgBots {...props} org={org} />);
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Choose bea" }));
+  await open("ada");
+  expect(screen.getByRole("toolbar", { name: "1 chosen" })).toBeDefined();
+
+  rerender(<OrgBots {...props} org={{ id: "o2", name: "Globex" }} />);
+
+  expect(
+    (
+      await screen.findByRole<HTMLInputElement>("checkbox", {
+        name: "Choose bea",
+      })
+    ).checked,
+  ).toBe(false);
+  expect(screen.queryByRole("toolbar")).toBeNull();
+  expect(screen.queryByRole("complementary")).toBeNull();
 });
 
 test("says each state of a bot on a cluster in the word the console shows it with", () => {

@@ -6,6 +6,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
@@ -550,6 +551,35 @@ test("opens the profile beside the list, with Chat, and closes it", async () => 
       .getByRole("button", { name: /^reviewer/ })
       .getAttribute("aria-current"),
   ).toBeNull();
+});
+
+test("the profile takes focus as it opens, Escape closes it and focus goes back to its row", async () => {
+  const user = userEvent.setup();
+  render(<App core={fake(busy)} />);
+  fireEvent.click(screen.getByRole("button", { name: "Bots" }));
+  const name = await within(await screen.findByRole("table")).findByRole(
+    "button",
+    { name: /reviewer/ },
+  );
+  await user.click(name);
+
+  const profile = screen.getByRole("complementary", {
+    name: "Profile of reviewer",
+  });
+  expect(document.activeElement).toBe(profile);
+  expect(name.getAttribute("aria-current")).toBe("true");
+
+  // An Escape that ends an input method's composition is not the
+  // person's.
+  fireEvent.keyDown(profile, { key: "Escape", keyCode: 229 });
+  expect(profile.isConnected).toBe(true);
+
+  await user.keyboard("{Escape}");
+
+  expect(
+    screen.queryByRole("complementary", { name: "Profile of reviewer" }),
+  ).toBeNull();
+  expect(document.activeElement).toBe(name);
 });
 
 test("Chat in the profile opens the chat with the bot, not a chat in Bots", async () => {

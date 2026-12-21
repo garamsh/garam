@@ -45,7 +45,11 @@ once this lands.
    a bot on a cluster are not listed apart. In an organization the
    table holds this PC's bots, the registrations whose bot is not on
    this PC, and the bots on its clusters; the menu's fold lists the
-   same rows, and the row chosen there is the one mark of a choice.
+   same rows. The row whose profile is open is marked by one shade in
+   the table and in the fold. The table's name is a row's one stop in
+   the tab order, the fold's row being for the pointer. A bot picked
+   and then gone from the list is picked no more, and another
+   organization opens with nothing picked or open.
 3. **The chosen bots start or pause together** from a toolbar over the
    table, which says how many are chosen; a pause waits for the task in
    hand, and a bot that could not be changed is named with the reason.
@@ -57,7 +61,9 @@ once this lands.
    registration with the organization, in an organization's Bots; its
    Work; and its settings (instructions, memory, model, workspace,
    connectors, who may reach it, restart and delete) as sections that
-   unfold. Work and the settings are no longer tabs. A cluster bot's
+   unfold. Work and the settings are no longer tabs. The panel takes
+   focus as it opens; Escape outside a field closes it, and focus
+   returns to what opened it. A cluster bot's
    profile shows its name, place and state alone until the core reads
    more of it (#3227). This supersedes decision 7 of ADR-0273: an
    active registration shows in the bot's profile, not the bot's

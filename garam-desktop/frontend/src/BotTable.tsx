@@ -1,6 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { PauseIcon, PlayIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { PlaceTag } from "./BotProfile";
 import { HubAvatar } from "./HubAvatar";
@@ -56,20 +56,41 @@ export function BotTable({
   const [working, setWorking] = useState(false);
   const [failures, setFailures] = useState<string[]>([]);
   const pickable = rows.filter((row) => row.bot);
-  // What is picked of the rows still listed.
+  // A bot no longer listed is no longer picked, so one deleted and
+  // made again under its name comes back unpicked.
+  const listed = pickable.map((row) => row.id).join("\n");
+  useEffect(() => {
+    const ids = new Set(listed.split("\n"));
+    setPicked((now) =>
+      [...now].every((id) => ids.has(id))
+        ? now
+        : new Set([...now].filter((id) => ids.has(id))),
+    );
+  }, [listed]);
   const bots = pickable
     .filter((row) => picked.has(row.id))
     .map((row) => row.bot!);
   const all = pickable.length > 0 && bots.length === pickable.length;
   const toStart = bots.filter((bot) => bot.stopped || bot.stopping);
   const toPause = bots.filter((bot) => !bot.stopped && !bot.stopping);
-  const pick = (id: string, on: boolean) =>
-    setPicked((now) => {
-      const next = new Set(now);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+  // What the last start or pause could not do is about the bots picked
+  // then; a new choice drops it.
+  const repick = (next: ReadonlySet<string>) => {
+    setPicked(next);
+    setFailures([]);
+  };
+  const pick = (id: string, on: boolean) => {
+    const next = new Set(picked);
+    if (on) next.add(id);
+    else next.delete(id);
+    repick(next);
+  };
+  // Some picked and not all: the box over the list says so.
+  const pickAll = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (pickAll.current)
+      pickAll.current.indeterminate = bots.length > 0 && !all;
+  });
   // Runs act on each bot at once and says each that failed.
   const each = async (
     list: Bot[],
@@ -107,12 +128,15 @@ export function BotTable({
   return (
     <div className="flex min-h-0 flex-1">
       <InColumn>
+        {/* The table below opens the same profiles, so a row here is
+            no second stop in the tab order. */}
         <nav aria-label={title} className="flex shrink-0 flex-col">
           <ul className="flex flex-col gap-0.5">
             {rows.map((row) => (
               <li key={row.id}>
                 <button
                   type="button"
+                  tabIndex={-1}
                   onClick={() => choose(row.id)}
                   aria-current={row.id === chosen || undefined}
                   className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${row.id === chosen ? "bg-sidebar-accent font-medium" : ""}`}
@@ -161,11 +185,7 @@ export function BotTable({
               {t("botScreen.pauseButton")}
             </Button>
             <span className="flex-1" />
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setPicked(new Set())}
-            >
+            <Button size="sm" variant="ghost" onClick={() => repick(new Set())}>
               {t("bots.clear")}
             </Button>
           </div>
@@ -181,11 +201,12 @@ export function BotTable({
               <th className="w-10 px-3 font-medium">
                 {pickable.length > 0 && (
                   <input
+                    ref={pickAll}
                     type="checkbox"
                     aria-label={t("bots.pickAll")}
                     checked={all}
                     onChange={(event) =>
-                      setPicked(
+                      repick(
                         new Set(
                           event.target.checked
                             ? pickable.map((row) => row.id)
@@ -204,7 +225,10 @@ export function BotTable({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="h-13 border-b">
+              <tr
+                key={row.id}
+                className={`h-13 border-b ${row.id === chosen ? "bg-muted/50" : ""}`}
+              >
                 <td className="px-3">
                   {row.bot && (
                     <input
@@ -220,6 +244,7 @@ export function BotTable({
                   <button
                     type="button"
                     onClick={() => choose(row.id)}
+                    aria-current={row.id === chosen || undefined}
                     className="flex items-center gap-2.5 rounded-md py-1 pr-2 font-medium hover:underline"
                   >
                     <HubAvatar id={row.avatar} size={32} />

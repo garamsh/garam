@@ -32,6 +32,7 @@ var generatedActions = []ActionInfo{
 	{Name: "codehub:org.use", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org"}},
 	{Name: "codehub:repo.create", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org"}},
 	{Name: "codehub:repo.delete", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Codehub::Repo"}},
+	{Name: "codehub:repo.propose", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Codehub::Repo"}},
 	{Name: "codehub:repo.read", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Codehub::Repo"}},
 	{Name: "codehub:repo.release", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Codehub::Repo"}},
 	{Name: "codehub:repo.run", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Codehub::Repo"}},

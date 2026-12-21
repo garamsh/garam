@@ -858,6 +858,34 @@ hub decides is how a bot reaches them:
   organization that bot
   ([ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)).
 
+## A bot's token
+
+**Unbuilt.** Today the hub calls garam for a personal bot with the
+person's session and for a registered bot with that bot's credential
+from the keyring (§Organizations), and only a registered bot's
+workspace is named in the gateway's table.
+[ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
+decides what replaces both, and garam-server ADR-0362 what the issuer
+signs.
+
+- The desktop's core is the PC's device. Its token broker
+  (`internal/tokenbroker/`) exchanges the person's session for a token
+  whose `sub` is the bot's owner and whose `act` is the bot, for one
+  audience and ten minutes at most, and hands it to the gateway alone.
+- The gateway holds a key for each bot in memory and the broker signs
+  its public JWK into the exchange's bot assertion, pinning no bot to
+  one.
+- Every bot's workspace is named in the gateway's table, a personal
+  bot's too, and the broker reads the bot from that record.
+- The daemon gives each bot its own proxy and LLM sockets
+  (`bot/api/egresssocket`) and binds no other bot's and never the
+  broker's.
+- A registered bot's credential and its `registered-bot/<id>` keyring
+  entries go.
+- The desktop declares a bot to garam when it makes one.
+- Three switches stop a bot: its owner, this PC's session, and the one
+  bot, which is apart from the daemon's stop flag.
+
 ## Open questions
 
 - The interface 12 releases that carry decision 8, which `bot/`'s ADRs
@@ -865,6 +893,9 @@ hub decides is how a bot reaches them:
 
 ## Decisions this rests on
 
+- [ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
+  — unbuilt: a bot's token is obtained by the desktop's broker by
+  exchange and held by the gateway, and each bot has its own sockets
 - [ADR 0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)
   — the desktop is the PC gateway's token broker and asks garam with
   the registered bot's own credential

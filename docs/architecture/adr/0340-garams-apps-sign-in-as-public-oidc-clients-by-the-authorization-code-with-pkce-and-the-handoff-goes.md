@@ -5,6 +5,10 @@
 > on decisions 3 to 6 and
 > [ADR-0135](./0135-the-site-hands-a-sign-in-to-a-fixed-list-of-apps-and-cowork-shares-one-host-split-by-path.md)
 > on the handoff's list of apps
+> ; superseded in part by
+> [ADR-0367](./0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
+> (a native client proves a key at the code's redemption and at each
+> refresh)
 > Date: 2026-12-18
 
 Drafted for #2954. The issuer this extends is

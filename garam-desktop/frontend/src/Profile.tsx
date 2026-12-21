@@ -35,6 +35,8 @@ export function Profile({
   // The name while it is being changed.
   const [name, setName] = useState<string>();
   const [saving, setSaving] = useState(false);
+  // Disconnecting waits for the person to say yes.
+  const [asking, setAsking] = useState(false);
   const [failure, setFailure] = useState<string>();
   const save = () => {
     if (!rename || name === undefined || saving || !name.trim()) return;
@@ -163,11 +165,30 @@ export function Profile({
         <Button variant="outline" onClick={signOut}>
           {t("profile.signOut")}
         </Button>
-        {disconnect && (
-          <Button variant="outline" onClick={disconnect}>
-            {t("profile.disconnect")}
-          </Button>
-        )}
+        {disconnect &&
+          (asking ? (
+            <>
+              <span className="self-center text-sm">
+                {t("profile.disconnectAsk")}
+              </span>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setAsking(false);
+                  disconnect();
+                }}
+              >
+                {t("profile.disconnect")}
+              </Button>
+              <Button variant="ghost" onClick={() => setAsking(false)}>
+                {t("profile.disconnectCancel")}
+              </Button>
+            </>
+          ) : (
+            <Button variant="outline" onClick={() => setAsking(true)}>
+              {t("profile.disconnect")}
+            </Button>
+          ))}
       </div>
     </section>
   );

@@ -18,6 +18,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * Retry takes up the deletions that failed and declares the bots garam
+ * holds none for. The app calls it at start and after a sign-in.
+ */
+export function Retry(): $CancellablePromise<void> {
+    return $Call.ByID(3103826578);
+}
+
+/**
  * SetOn switches the personal bot name on or off and answers it as
  * garam now holds it. A bot garam holds none of is declared first, so
  * the switch is never lost.
@@ -31,4 +39,14 @@ export function SetOn(name: string, on: boolean): $CancellablePromise<$models.Pe
  */
 export function Switch(name: string): $CancellablePromise<$models.PersonalBotSwitch> {
     return $Call.ByID(196941788, name);
+}
+
+/**
+ * Trouble reads what garam's record of the personal bots is missing. It
+ * first takes up the deletions that failed, which a sign-in or a start
+ * has to retry, and declares none: a bot is declared as it is made and
+ * at each bind.
+ */
+export function Trouble(): $CancellablePromise<$models.PersonalBotTrouble> {
+    return $Call.ByID(4119278791);
 }

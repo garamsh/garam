@@ -311,6 +311,10 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "settings.access": "접근",
   "settings.stop": "멈추기 또는 지우기",
   "botSwitch.on": "켜짐",
+  "botSwitch.undeclared": "garam이 아직 이 봇을 갖고 있지 않습니다.",
+  "personalBots.undeclared": "garam이 아직 갖고 있지 않은 봇: {names}",
+  "personalBots.undeleted":
+    "삭제한 봇을 garam이 아직 갖고 있습니다: {names}. 다음 로그인에 지웁니다.",
   "botSwitch.readFailed": "스위치를 읽지 못했습니다: {reason}",
   "botSwitch.failed": "바꾸지 못했습니다: {reason}",
   "settings.memoryNone": "아직 기억한 것이 없습니다",

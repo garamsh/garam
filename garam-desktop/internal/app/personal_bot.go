@@ -2,9 +2,13 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
+	"os"
 	"slices"
+	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -17,15 +21,25 @@ import (
 // garam holds the GRN, so this PC keeps no record of its own.
 type PersonalBotService struct {
 	personal personalBots
+	// mu keeps one change of garam's records at a time, so two bots made
+	// at once are declared one after the other and a retry never runs
+	// across a declaration.
+	mu      sync.Mutex
+	removed *PersonalRemovals
 }
 
 // NewPersonalBotService returns the service over the bots of the
 // place, the registrations that make some of them an organization's,
 // and garam as the person's account holds their bots.
-func NewPersonalBotService(bots localBots, registered registeredbot.Service, identity botIdentity) *PersonalBotService {
+// removals are the deleted bots whose record garam still holds; nil
+// keeps none, which only a test wants.
+func NewPersonalBotService(bots localBots, registered registeredbot.Service, identity botIdentity, removals *PersonalRemovals) *PersonalBotService {
+	if removals == nil {
+		removals = OpenPersonalRemovals("")
+	}
 	return &PersonalBotService{personal: personalBots{
-		bots: bots, registered: registered, account: identity, log: slog.Default().With("component", "personal-bots"),
-	}}
+		bots: bots, registered: registered, account: identity, log: slog.Default().With("component", "personal-bots"), removed: removals,
+	}, removed: removals}
 }
 
 // PersonalBotSwitch is whether garam answers for a personal bot.
@@ -41,6 +55,9 @@ var errAmbiguous = errorx.New(errorx.KindFailedPrecondition, "garam holds two bo
 
 // Switch reads whether garam answers for the personal bot name.
 func (s *PersonalBotService) Switch(ctx context.Context, name string) (PersonalBotSwitch, error) {
+	if err := s.local(ctx, name); err != nil {
+		return PersonalBotSwitch{}, err
+	}
 	held, err := s.personal.account.PersonalBots(ctx)
 	if err != nil {
 		return PersonalBotSwitch{}, err
@@ -56,6 +73,11 @@ func (s *PersonalBotService) Switch(ctx context.Context, name string) (PersonalB
 // garam now holds it. A bot garam holds none of is declared first, so
 // the switch is never lost.
 func (s *PersonalBotService) SetOn(ctx context.Context, name string, on bool) (PersonalBotSwitch, error) {
+	if err := s.local(ctx, name); err != nil {
+		return PersonalBotSwitch{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	held, err := s.personal.account.PersonalBots(ctx)
 	if err != nil {
 		return PersonalBotSwitch{}, err
@@ -65,12 +87,8 @@ func (s *PersonalBotService) SetOn(ctx context.Context, name string, on bool) (P
 		return PersonalBotSwitch{}, err
 	}
 	if !found {
-		local, err := s.personal.names(ctx)
-		if err != nil {
-			return PersonalBotSwitch{}, err
-		}
-		if !slices.Contains(local, name) {
-			return PersonalBotSwitch{}, errorx.New(errorx.KindNotFound, "no personal bot of this name")
+		if s.removed.holds(name) {
+			return PersonalBotSwitch{}, errorx.New(errorx.KindFailedPrecondition, "garam still holds a bot of this name that was deleted")
 		}
 		grn, err := s.personal.account.DeclarePersonalBot(ctx, name)
 		if err != nil {
@@ -83,6 +101,19 @@ func (s *PersonalBotService) SetOn(ctx context.Context, name string, on bool) (P
 		return PersonalBotSwitch{}, err
 	}
 	return PersonalBotSwitch{Declared: true, On: !switched.Off}, nil
+}
+
+// local is nil for a bot of this PC that is personal, and not found for
+// any other: the switch is for the person's own bots here.
+func (s *PersonalBotService) local(ctx context.Context, name string) error {
+	names, err := s.personal.names(ctx)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(names, name) {
+		return errorx.New(errorx.KindNotFound, "no personal bot of this name")
+	}
+	return nil
 }
 
 // recordOf is the record garam holds for name. Two records of one name
@@ -105,41 +136,113 @@ func recordOf(held []account.PersonalBot, name string) (account.PersonalBot, boo
 
 // personalRecord is how the page's services keep garam's record of the
 // personal bots as they are made and deleted. A call that fails leaves
-// the bot made or deleted: garam's record is put right at the next
-// bind, which declares the bots garam holds none for.
+// the bot made or deleted, and says so on the page (Trouble): a record
+// garam still holds for a deleted bot is kept in a list and deleted at
+// the next start or sign-in, and one that was not declared is declared
+// at the next bind.
 type personalRecord interface {
-	// made has garam hold the bot name just made, unless it holds one
-	// of that name already, whose GRN the bot then takes.
+	// made has garam hold a new record for the bot name just made, once
+	// for each bot made. A record garam holds of that name already
+	// belongs to a bot deleted before, never to this one: it is deleted first, so the bot gets a
+	// GRN of its own with none of the old grants.
 	made(ctx context.Context, name string)
 	// isPersonal says whether name is a personal bot, which only a bot
 	// not yet deleted can be told by.
 	isPersonal(ctx context.Context, name string) bool
 	// deleted deletes garam's record of the personal bot name that was
-	// deleted.
+	// deleted, or keeps the name to delete it later.
 	deleted(ctx context.Context, name string)
 }
 
 var _ personalRecord = (*PersonalBotService)(nil)
 
+// PersonalBotTrouble is what garam's record of the personal bots is
+// missing, as the page shows it.
+type PersonalBotTrouble struct {
+	// Undeclared are the personal bots garam holds none for.
+	Undeclared []string `json:"undeclared"`
+	// Undeleted are the deleted bots whose record garam still holds.
+	Undeleted []string `json:"undeleted"`
+}
+
+// Trouble reads what garam's record of the personal bots is missing. It
+// first takes up the deletions that failed, which a sign-in or a start
+// has to retry, and declares none: a bot is declared as it is made and
+// at each bind.
+func (s *PersonalBotService) Trouble(ctx context.Context) (PersonalBotTrouble, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.settle(ctx)
+	trouble := PersonalBotTrouble{Undeclared: []string{}, Undeleted: s.removed.names()}
+	names, err := s.personal.names(ctx)
+	if err != nil {
+		return trouble, err
+	}
+	trouble.Undeleted = slices.DeleteFunc(trouble.Undeleted, func(name string) bool { return slices.Contains(names, name) })
+	held, err := s.personal.account.PersonalBotGRNs(ctx)
+	if err != nil {
+		// A PC signed out or out of reach knows nothing of what garam
+		// holds: the bots are not told undeclared for it.
+		return trouble, nil
+	}
+	for _, name := range names {
+		if _, ok := held[name]; !ok || s.removed.holds(name) {
+			trouble.Undeclared = append(trouble.Undeclared, name)
+		}
+	}
+	return trouble, nil
+}
+
+// Retry takes up the deletions that failed and declares the bots garam
+// holds none for. The app calls it at start and after a sign-in.
+func (s *PersonalBotService) Retry(ctx context.Context) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.settle(ctx)
+	for _, name := range s.undeclared(ctx) {
+		s.declare(ctx, name)
+	}
+}
+
+func (s *PersonalBotService) undeclared(ctx context.Context) []string {
+	names, err := s.personal.names(ctx)
+	if err != nil {
+		return nil
+	}
+	held, err := s.personal.account.PersonalBotGRNs(ctx)
+	if err != nil {
+		return nil
+	}
+	return slices.DeleteFunc(names, func(name string) bool { _, ok := held[name]; return ok && !s.removed.holds(name) })
+}
+
 func (s *PersonalBotService) made(ctx context.Context, name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if !s.isPersonal(ctx, name) {
 		return
 	}
-	held, err := s.personal.account.PersonalBots(ctx)
-	if err != nil {
-		s.warn(ctx, "a personal bot was not declared as it was made", name, err)
+	s.removed.add(name)
+	s.settle(ctx)
+	s.declare(ctx, name)
+}
+
+// declare has garam hold the personal bot name, unless it holds one for
+// it, or still holds one of a bot of that name deleted before.
+func (s *PersonalBotService) declare(ctx context.Context, name string) {
+	if s.removed.holds(name) {
 		return
 	}
-	_, found, err := recordOf(held, name)
+	held, err := s.personal.account.PersonalBotGRNs(ctx)
 	if err != nil {
-		s.warn(ctx, "a personal bot was not declared as it was made", name, err)
+		s.warn(ctx, "a personal bot was not declared", name, err)
 		return
 	}
-	if found {
+	if _, ok := held[name]; ok {
 		return
 	}
 	if _, err := s.personal.account.DeclarePersonalBot(ctx, name); err != nil {
-		s.warn(ctx, "a personal bot was not declared as it was made", name, err)
+		s.warn(ctx, "a personal bot was not declared", name, err)
 	}
 }
 
@@ -153,22 +256,65 @@ func (s *PersonalBotService) isPersonal(ctx context.Context, name string) bool {
 }
 
 func (s *PersonalBotService) deleted(ctx context.Context, name string) {
-	held, err := s.personal.account.PersonalBots(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.removed.add(name)
+	s.settle(ctx)
+}
+
+// settle deletes the record garam holds for each name in the list that
+// failed, and takes the name off it. A name stays where garam is not
+// reached or the person is signed out. A record a local bot of another
+// name has the GRN of is not deleted, which is the one rule for a GRN
+// two bots would share: the name comes off the list, the record stays.
+// A bot of the name made since is declared once the old record is gone.
+func (s *PersonalBotService) settle(ctx context.Context) {
+	pending := s.removed.names()
+	if len(pending) == 0 {
+		return
+	}
+	records, err := s.personal.account.PersonalBots(ctx)
 	if err != nil {
-		s.warn(ctx, "a personal bot's declaration was not deleted with it", name, err)
+		s.warn(ctx, "the personal bots garam holds were not read", "", err)
 		return
 	}
-	record, found, err := recordOf(held, name)
+	names, err := s.personal.names(ctx)
 	if err != nil {
-		s.warn(ctx, "a personal bot's declaration was not deleted with it", name, err)
+		s.warn(ctx, "the personal bots were not read", "", err)
 		return
 	}
-	if !found {
-		return
+	for _, name := range pending {
+		done := true
+		if _, _, err := recordOf(records, name); err != nil {
+			s.personal.log.ErrorContext(ctx, "no record is deleted: garam holds two bots of this name", "bot", name)
+			s.removed.drop(name)
+			continue
+		}
+		for _, record := range records {
+			if record.Name != name {
+				continue
+			}
+			if s.sharedWithOther(records, names, record, name) {
+				s.personal.log.ErrorContext(ctx, "a deleted bot's record is kept: another local bot has the same GRN", "bot", name, "grn", record.GRN)
+				continue
+			}
+			if err := s.personal.account.DeletePersonalBot(ctx, record.GRN); err != nil {
+				s.warn(ctx, "a personal bot's declaration was not deleted with it", name, err)
+				done = false
+			}
+		}
+		if done {
+			s.removed.drop(name)
+		}
 	}
-	if err := s.personal.account.DeletePersonalBot(ctx, record.GRN); err != nil {
-		s.warn(ctx, "a personal bot's declaration was not deleted with it", name, err)
-	}
+}
+
+// sharedWithOther says whether a local personal bot of another name
+// than name is held by the GRN of record.
+func (s *PersonalBotService) sharedWithOther(records []account.PersonalBot, local []string, record account.PersonalBot, name string) bool {
+	return slices.ContainsFunc(records, func(other account.PersonalBot) bool {
+		return other.GRN == record.GRN && other.Name != name && slices.Contains(local, other.Name)
+	})
 }
 
 // warn logs a failure to keep garam's record, except for a PC signed
@@ -178,4 +324,82 @@ func (s *PersonalBotService) warn(ctx context.Context, what, name string, err er
 		return
 	}
 	s.personal.log.WarnContext(ctx, what, "bot", name, "error", err)
+}
+
+// PersonalRemovals are the names of deleted personal bots whose record
+// garam may still hold, kept in a file so that a restart does not
+// forget them. A name on it is bound to no bot and declared for none
+// until the record is deleted. A file that cannot be written leaves the
+// names in memory, which holds until the app ends.
+type PersonalRemovals struct {
+	mu   sync.Mutex
+	path string
+	set  map[string]struct{}
+}
+
+// OpenPersonalRemovals reads the names kept in the file at path; an
+// empty path keeps them in memory only.
+func OpenPersonalRemovals(path string) *PersonalRemovals {
+	r := &PersonalRemovals{path: path, set: map[string]struct{}{}}
+	if path == "" {
+		return r
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return r
+	}
+	var names []string
+	if json.Unmarshal(data, &names) == nil {
+		for _, n := range names {
+			r.set[n] = struct{}{}
+		}
+	}
+	return r
+}
+
+func (r *PersonalRemovals) names() []string {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Sorted(maps.Keys(r.set))
+}
+
+func (r *PersonalRemovals) holds(name string) bool {
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.set[name]
+	return ok
+}
+
+func (r *PersonalRemovals) add(name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.set[name] = struct{}{}
+	r.save()
+}
+
+func (r *PersonalRemovals) drop(name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.set, name)
+	r.save()
+}
+
+func (r *PersonalRemovals) save() {
+	if r.path == "" {
+		return
+	}
+	data, err := json.Marshal(slices.Sorted(maps.Keys(r.set)))
+	if err != nil {
+		return
+	}
+	tmp := r.path + ".tmp"
+	if os.WriteFile(tmp, data, 0o600) == nil {
+		_ = os.Rename(tmp, r.path)
+	}
 }

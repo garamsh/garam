@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"os"
 	"os/user"
+	"path/filepath"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -83,7 +84,15 @@ func main() {
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))
 	hub.Applications.Through(registeredBots)
-	personalBots := app.NewPersonalBotService(local, hub.Registered, account.RegisteredBots{Client: signedIn})
+	personalBots := app.NewPersonalBotService(local, hub.Registered, account.RegisteredBots{Client: signedIn}, hub.PersonalRemovals)
+	// What a start missed is taken up now, and what a sign-in comes
+	// after, by the account service below.
+	go personalBots.Retry(context.Background())
+	hooks := app.AccountHooks{SignedIn: personalBots.Retry}
+	if hub.Apps != nil {
+		hooks.Disconnected = hub.Apps.Unbind
+	}
+	accountService := app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks)
 	wails = application.New(application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -102,7 +111,7 @@ func main() {
 			application.NewService(app.NewScreenService(local, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
-			application.NewService(app.NewAccountService(signedIn, gate, speech, hub.Decisions)),
+			application.NewService(accountService),
 			application.NewService(app.NewParticipantService(hub.Participants, personalBots)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
 			application.NewService(chats),
@@ -217,6 +226,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Automations: automations,
 		EgressDir: egresssocket.DefaultDir(), TokenServices: services,
+		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err

@@ -229,6 +229,8 @@ export const en = {
   "profile.title": "Profile",
   "profile.signIn": "Sign in",
   "profile.disconnect": "Disconnect this device",
+  "profile.disconnectAsk": "Disconnect this device?",
+  "profile.disconnectCancel": "Cancel",
   "profile.disconnected":
     "This device is disconnected. Sign in to use it again.",
   "profile.disconnectedUnreached":

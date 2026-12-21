@@ -316,8 +316,11 @@ test("disconnecting this device empties the account and asks to sign in again", 
   fireEvent.click(
     await screen.findByRole("button", { name: "Disconnect this device" }),
   );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Disconnect this device" }),
+  );
 
-  await screen.findByText(/This device is disconnected/);
+  await screen.findByText(/This device is disconnected\./);
   expect(disconnectDevice).toHaveBeenCalledOnce();
   expect(
     screen.queryByRole("button", { name: "Disconnect this device" }),

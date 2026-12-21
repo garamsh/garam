@@ -126,3 +126,18 @@ test("words the switch in Korean", async () => {
 
   await screen.findByRole("switch", { name: "켜짐" });
 });
+
+test("says garam does not hold a bot it holds none for", async () => {
+  render(
+    <BotSwitch
+      core={{
+        botSwitch: async () => ({ declared: false, on: false }),
+        setBotOn: async (_bot, on) => ({ declared: true, on }),
+      }}
+      bot="ada"
+    />,
+  );
+
+  await screen.findByText("garam doesn’t hold this bot yet.");
+  expect(screen.queryByRole("switch")).toBeNull();
+});

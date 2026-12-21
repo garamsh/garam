@@ -43,4 +43,13 @@ export const registeredBotCore = {
   // holds it.
   setBotOn: async (bot: string, on: boolean) =>
     await PersonalBotService.SetOn(bot, on),
+  // What garam's record of the personal bots is missing: bots it holds
+  // none for, and deleted bots whose record it still holds.
+  personalBotTrouble: async () => {
+    const trouble = await PersonalBotService.Trouble();
+    return {
+      undeclared: trouble.undeclared ?? [],
+      undeleted: trouble.undeleted ?? [],
+    };
+  },
 };

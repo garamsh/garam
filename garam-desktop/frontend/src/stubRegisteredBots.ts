@@ -28,6 +28,7 @@ export const stubRegisteredBots: Pick<
   | "endRegistered"
   | "botSwitch"
   | "setBotOn"
+  | "personalBotTrouble"
 > = {
   registrations: async () => [],
   offerBot: async (organization, name) =>
@@ -37,4 +38,5 @@ export const stubRegisteredBots: Pick<
   // garam holds no personal bot for this PC.
   botSwitch: async () => ({ declared: false, on: false }),
   setBotOn: async (_bot, on) => ({ declared: true, on }),
+  personalBotTrouble: async () => ({ undeclared: [], undeleted: [] }),
 };

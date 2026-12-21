@@ -67,6 +67,11 @@ export function BotSwitch({
           {t("botSwitch.on")}
         </label>
       )}
+      {held && !held.declared && (
+        <p className="text-xs text-muted-foreground">
+          {t("botSwitch.undeclared")}
+        </p>
+      )}
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {failure}

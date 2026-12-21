@@ -683,6 +683,22 @@ export interface PersonalBotSwitch {
 }
 
 /**
+ * PersonalBotTrouble is what garam's record of the personal bots is
+ * missing, as the page shows it.
+ */
+export interface PersonalBotTrouble {
+    /**
+     * Undeclared are the personal bots garam holds none for.
+     */
+    "undeclared": string[] | null;
+
+    /**
+     * Undeleted are the deleted bots whose record garam still holds.
+     */
+    "undeleted": string[] | null;
+}
+
+/**
  * ScreenActivity is a screen target the owner must be shown at all
  * times, wherever the app is: one a bot is operating, one the owner
  * holds, or one a watch is open on (garam ADR 0366).

@@ -17,6 +17,17 @@ type AccountService struct {
 	// decisions are what organizations decided about this PC's bots,
 	// which belong to the account that fetched them.
 	decisions orgpolicy.Service
+	hooks     AccountHooks
+}
+
+// AccountHooks are what the PC does besides the account's own when the
+// person signs in or disconnects this device. Either may be nil.
+type AccountHooks struct {
+	// SignedIn runs after each sign-in.
+	SignedIn func(context.Context)
+	// Disconnected drops what the PC holds for the bots from the account,
+	// once this device is disconnected.
+	Disconnected func(context.Context) error
 }
 
 // NewAccountService returns the service over client, which keeps the
@@ -25,7 +36,15 @@ type AccountService struct {
 func NewAccountService(
 	client *account.Client, gate *NotifyGate, speech *Speech, decisions orgpolicy.Service,
 ) *AccountService {
-	return &AccountService{client: client, gate: gate, speech: speech, decisions: decisions}
+	return NewAccountServiceWith(client, gate, speech, decisions, AccountHooks{})
+}
+
+// NewAccountServiceWith returns NewAccountService's service, which also
+// runs hooks.
+func NewAccountServiceWith(
+	client *account.Client, gate *NotifyGate, speech *Speech, decisions orgpolicy.Service, hooks AccountHooks,
+) *AccountService {
+	return &AccountService{client: client, gate: gate, speech: speech, decisions: decisions, hooks: hooks}
 }
 
 // Notifications reads which desktop notifications the person wants
@@ -57,6 +76,10 @@ func (s *AccountService) FinishSignIn(ctx context.Context) error {
 	s.gate.Reset()
 	s.speech.Reset()
 	_ = s.gate.Refresh(ctx)
+	if s.hooks.SignedIn != nil {
+		// The bots made or deleted while signed out are put right now.
+		s.hooks.SignedIn(context.WithoutCancel(ctx))
+	}
 	// Nor are the decisions of the organizations the last one was in.
 	return s.decisions.Forget(ctx, "")
 }
@@ -89,6 +112,9 @@ func (s *AccountService) DisconnectDevice(ctx context.Context) (Disconnected, er
 	s.gate.Reset()
 	s.speech.Reset()
 	forgotten := s.decisions.Forget(ctx, "")
+	if s.hooks.Disconnected != nil && !s.client.SignedIn(ctx) {
+		forgotten = errors.Join(forgotten, s.hooks.Disconnected(ctx))
+	}
 	if s.client.SignedIn(ctx) {
 		return Disconnected{}, errors.Join(err, forgotten)
 	}

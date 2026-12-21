@@ -891,8 +891,10 @@ signs.
   bind, which keeps the list the token requests are answered from; a
   GRN two local bots hold is bound to neither.
 - A personal bot is declared to garam as it is made, from the bot form
-  and the participants' service, and its record is deleted with it
-  (`internal/app/personal_bot.go`). Its on/off switch is garam's alone,
+  and the participants' service, and never over a record garam held
+  before: that one is deleted first. Its record is deleted with it,
+  and a deletion that fails is kept in a list and retried at the next
+  start and sign-in (`internal/app/personal_bot.go`). Its on/off switch is garam's alone,
   read from the list and set with the switch routes. "Disconnect this
   device" revokes the session and empties the keychain of the session
   and the device key whether or not garam answers

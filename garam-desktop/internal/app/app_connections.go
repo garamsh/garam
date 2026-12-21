@@ -47,7 +47,7 @@ var _ localBots = (*place.Client)(nil)
 // services are the connections the broker exchanges for itself
 // (ADR-0372) and are bound to every bot of the PC, the personal ones
 // too.
-func appsOf(platform registeredbot.Platform, registered registeredbot.Service, gateway *egress.Gateway, bots localBots, services map[string]tokenbroker.Service) (*tokenbroker.Binder, *tokenbroker.Broker) {
+func appsOf(platform registeredbot.Platform, registered registeredbot.Service, gateway *egress.Gateway, bots localBots, services map[string]tokenbroker.Service, removed *PersonalRemovals) (*tokenbroker.Binder, *tokenbroker.Broker) {
 	p, ok := platform.(appPlatform)
 	if !ok || gateway == nil {
 		return nil, nil
@@ -58,7 +58,7 @@ func appsOf(platform registeredbot.Platform, registered registeredbot.Service, g
 	if identity, ok := platform.(botIdentity); ok && len(services) > 0 {
 		config.Delegation = delegation{account: identity}
 		if bots != nil {
-			options = append(options, tokenbroker.WithPersonalBots(personalBots{bots: bots, registered: registered, account: identity, log: config.Log}))
+			options = append(options, tokenbroker.WithPersonalBots(personalBots{bots: bots, registered: registered, account: identity, log: config.Log, removed: removed}))
 		}
 	}
 	binder := tokenbroker.NewBinder(registered, garam, gateway, options...)
@@ -92,6 +92,9 @@ type personalBots struct {
 	registered registeredbot.Service
 	account    botIdentity
 	log        *slog.Logger
+	// removed are the deleted bots whose record garam still holds: a
+	// bot of the same name is none of theirs to bind or declare.
+	removed *PersonalRemovals
 }
 
 var _ tokenbroker.PersonalBots = personalBots{}
@@ -132,7 +135,7 @@ func (p personalBots) Declare(ctx context.Context) error {
 	}
 	var failed []error
 	for _, name := range names {
-		if _, ok := held[name]; ok {
+		if _, ok := held[name]; ok || p.removed.holds(name) {
 			continue
 		}
 		if _, err := p.account.DeclarePersonalBot(ctx, name); err != nil {
@@ -156,14 +159,14 @@ func (p personalBots) PersonalBots(ctx context.Context) ([]tokenbroker.PersonalB
 	}
 	owners := map[string][]string{}
 	for _, name := range names {
-		if id, ok := held[name]; ok {
+		if id, ok := held[name]; ok && !p.removed.holds(name) {
 			owners[id] = append(owners[id], name)
 		}
 	}
 	var out []tokenbroker.PersonalBot
 	for _, name := range names {
 		id, ok := held[name]
-		if !ok {
+		if !ok || p.removed.holds(name) {
 			continue
 		}
 		if len(owners[id]) > 1 {

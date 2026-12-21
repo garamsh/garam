@@ -49,7 +49,33 @@ test("the profile disconnects this device", () => {
   fireEvent.click(
     screen.getByRole("button", { name: "Disconnect this device" }),
   );
-  expect(disconnect).toHaveBeenCalled();
+  expect(disconnect, "one click only asks").not.toHaveBeenCalled();
+  screen.getByText("Disconnect this device?");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Disconnect this device" }),
+  );
+  expect(disconnect).toHaveBeenCalledOnce();
+});
+
+test("the profile leaves the device connected when the person cancels", () => {
+  const disconnect = vi.fn();
+  render(
+    <Profile
+      signedIn
+      person={sam}
+      signIn={() => {}}
+      signOut={() => {}}
+      disconnect={disconnect}
+    />,
+  );
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Disconnect this device" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(disconnect).not.toHaveBeenCalled();
+  expect(screen.queryByText("Disconnect this device?")).toBeNull();
 });
 
 test("the profile of a disconnected device says to sign in again, and says where garam was not reached", () => {

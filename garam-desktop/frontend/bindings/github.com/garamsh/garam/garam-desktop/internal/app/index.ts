@@ -105,6 +105,7 @@ export type {
     OrgKeys,
     OrganizationDecisions,
     PersonalBotSwitch,
+    PersonalBotTrouble,
     ScreenActivity,
     SecretAnswer,
     Sender,

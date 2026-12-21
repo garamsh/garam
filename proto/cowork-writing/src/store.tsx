@@ -600,7 +600,10 @@ export type SaveState = "saved" | "saving" | "failed" | "offline";
 interface Store {
   state: State;
   act: Actions;
-  reset: () => void;
+  // Starts over with the sample and returns what it replaced, which
+  // `restore` puts back.
+  reset: () => State;
+  restore: (before: State) => void;
   // Takes back the viewer's own latest change to a page, and puts it
   // back: never a bot's, never another page's.
   undo: (pageId: string) => boolean;
@@ -749,17 +752,23 @@ export function StoreProvider({
   const retrySave = useCallback(() => setAttempt((n) => n + 1), []);
 
   const reset = useCallback(() => {
+    const before = latest.current;
     const fresh = sample(t, lang);
     past.current = [];
     future.current = [];
     latest.current = fresh;
     setState(fresh);
     location.hash = "";
+    return before;
   }, [t, lang]);
+  const restore = useCallback((before: State) => {
+    latest.current = before;
+    setState(before);
+  }, []);
 
   const value = useMemo(
-    () => ({ state, act, reset, undo, redo, save, retrySave }),
-    [state, act, reset, undo, redo, save, retrySave],
+    () => ({ state, act, reset, restore, undo, redo, save, retrySave }),
+    [state, act, reset, restore, undo, redo, save, retrySave],
   );
   return (
     <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

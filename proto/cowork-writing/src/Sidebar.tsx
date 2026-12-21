@@ -6,11 +6,19 @@ import {
   InboxIcon,
   type LucideIcon,
   MessageCircleIcon,
+  MoreHorizontalIcon,
   NotebookTextIcon,
   PlusIcon,
   SearchIcon,
   UsersIcon,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@garam/design/ui/dropdown-menu";
 import { useState } from "react";
 
 import { useApp } from "./app-context";
@@ -70,6 +78,35 @@ export function Sidebar({
   const [dragging, setDragging] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  // The row whose menu is open, reached from the keyboard with the
+  // menu key or Shift+F10.
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+
+  // A row's four moves without a pointer (WCAG 2.5.7): up and down
+  // among its siblings, into the sibling above it, out beside its
+  // parent. The focus stays on the row, wherever it lands.
+  const place = (p: Page, how: "up" | "down" | "in" | "out") => {
+    const siblings = childrenOf(state, p.parent);
+    const at = siblings.findIndex((x) => x.id === p.id);
+    if (how === "up" && at > 0)
+      act.movePage(p.id, p.parent, siblings[at - 1].id);
+    else if (how === "down" && at < siblings.length - 1)
+      act.movePage(p.id, p.parent, siblings[at + 2]?.id ?? null);
+    else if (how === "in" && at > 0) {
+      warnIfAccessChanges(p.id, siblings[at - 1].id);
+      act.movePage(p.id, siblings[at - 1].id, null);
+      setOpen((o) => ({ ...o, [siblings[at - 1].id]: true }));
+    } else if (how === "out" && p.parent) {
+      const parent = state.pages[p.parent];
+      const above = childrenOf(state, parent.parent);
+      const next = above[above.findIndex((x) => x.id === parent.id) + 1];
+      warnIfAccessChanges(p.id, parent.parent);
+      act.movePage(p.id, parent.parent, next?.id ?? null);
+    } else return;
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(`[data-tree-row="${p.id}"]`)?.focus(),
+    );
+  };
 
   const finish = () => {
     if (
@@ -183,7 +220,24 @@ export function Sidebar({
             ];
             const at = rows.indexOf(e.currentTarget);
             const focusRow = (el?: HTMLElement | null) => el?.focus();
-            if (e.key === "Enter" || e.key === " ") app.go(p.id);
+            const editable = canEdit(app.roleOn(p));
+            if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+              if (!editable) return;
+              setMenuFor(p.id);
+            } else if (e.altKey && e.key.startsWith("Arrow")) {
+              if (!editable) return;
+              place(
+                p,
+                (
+                  {
+                    ArrowUp: "up",
+                    ArrowDown: "down",
+                    ArrowRight: "in",
+                    ArrowLeft: "out",
+                  } as const
+                )[e.key as "ArrowUp"],
+              );
+            } else if (e.key === "Enter" || e.key === " ") app.go(p.id);
             else if (e.key === "ArrowDown") focusRow(rows[at + 1]);
             else if (e.key === "ArrowUp") focusRow(rows[at - 1]);
             else if (e.key === "Home") focusRow(rows[0]);
@@ -255,6 +309,49 @@ export function Sidebar({
             >
               <PlusIcon className="size-3.5" />
             </button>
+          )}
+          {canEdit(app.roleOn(p)) && (
+            <DropdownMenu
+              open={menuFor === p.id}
+              onOpenChange={(on) => setMenuFor(on ? p.id : null)}
+            >
+              <DropdownMenuTrigger
+                tabIndex={-1}
+                aria-label={t("pageMenu")}
+                title={t("pageMenu")}
+                onClick={(e) => e.stopPropagation()}
+                className={cn(
+                  "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
+                  reveal(app.design, "item"),
+                )}
+              >
+                <MoreHorizontalIcon className="size-3.5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="w-auto min-w-52"
+                onCloseAutoFocus={(e) => {
+                  e.preventDefault();
+                  document
+                    .querySelector<HTMLElement>(`[data-tree-row="${p.id}"]`)
+                    ?.focus();
+                }}
+              >
+                {(
+                  [
+                    ["up", "moveUp", "Alt ↑"],
+                    ["down", "moveDown", "Alt ↓"],
+                    ["in", "moveIn", "Alt →"],
+                    ["out", "moveOut", "Alt ←"],
+                  ] as const
+                ).map(([how, word, key]) => (
+                  <DropdownMenuItem key={how} onSelect={() => place(p, how)}>
+                    {t(word)}
+                    <DropdownMenuShortcut>{key}</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
         {unfolded && kids.length > 0 && (

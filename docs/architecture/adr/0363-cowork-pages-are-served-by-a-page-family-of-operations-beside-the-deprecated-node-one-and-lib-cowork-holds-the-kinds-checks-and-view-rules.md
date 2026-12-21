@@ -186,7 +186,12 @@ PM's reservation.
      focus and, where nothing hovers, always, at a 44-pixel target. A
      line has one handle, at its left under a pointer and at its right
      on a touch screen, clear of the column. Under 768 pixels the
-     column folds behind one button.
+     column folds behind one button. A line is not made 44 pixels high
+     for a finger: a checkbox and a line's handle are 44 pixels wide
+     and reach 29 pixels up and down, the height of their line, which
+     clears WCAG 2.5.8 (24 pixels) and falls short of 2.5.5. Every
+     other target is 44 by 44 on a touch screen and 24 at least under
+     a pointer.
      New page, Share, a page's conversation, adding a property, the
      view switch, the save state and the read-only label are always
      visible. A page keeps every other action in one `⋯` of at most
@@ -214,7 +219,7 @@ PM's reservation.
      and listed in Chat. An Inbox item becomes a page at the top of
      Cowork, its message the conversation's first line.
    - **Type and space.** Titles and headings follow ADR-0364
-     decision 4; the body is 16 pixels on a 40rem measure, 40 to 45
+     decision 4; the body is 16 pixels on a 35rem measure, 40 to 45
      Korean characters a line. Layers are set apart by space and size,
      not by borders.
 9. **Access is one Share for every object, naming roles, and IAM

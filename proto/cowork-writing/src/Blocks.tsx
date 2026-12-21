@@ -519,13 +519,19 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
                   replace(b.id, tick ? { checked: !b.checked } : { type });
                   focus(b.id, "end");
                 }}
-                remove={() =>
-                  set(
-                    blocks.length > 1
-                      ? blocks.filter((x) => x.id !== b.id)
-                      : [block("p")],
-                  )
-                }
+                remove={() => {
+                  // The caret goes to the end of the line above, or of
+                  // the one below where this was the first.
+                  const keep = blocks.length > 1 ? blocks : [block("p")];
+                  const left = keep.filter((x) => x.id !== b.id);
+                  const near = [
+                    ...blocks.slice(0, index).reverse(),
+                    ...blocks.slice(index + 1),
+                  ].find((x) => TEXTUAL.includes(x.type));
+                  set(left);
+                  if (blocks.length === 1) focus(left[0].id, "end");
+                  else if (near) focus(near.id, "end");
+                }}
                 onDragStart={(e) => {
                   e.dataTransfer.effectAllowed = "move";
                   e.dataTransfer.setData("text/plain", plain(b.text));
@@ -701,7 +707,7 @@ function WritingMark({ who }: { who: string }) {
     <span
       aria-hidden
       title={name(who)}
-      className="bot-arrive pointer-events-none absolute inset-y-0.5 -left-2 w-0.5 rounded bg-violet-500 motion-reduce:hidden"
+      className="bot-arrive pointer-events-none absolute inset-y-0.5 -left-2 w-[3px] rounded bg-violet-500 motion-reduce:hidden"
     />
   );
 }
@@ -765,6 +771,35 @@ function BlockLine({
       />
     );
   if (b.type === "file" && b.file) return <FileLine file={b.file} />;
+  if (b.type === "table" && b.rows?.length) {
+    const [head, ...rows] = b.rows;
+    return (
+      <div className="my-2 overflow-x-auto rounded-lg border border-border">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead>
+            <tr className="bg-muted/50">
+              {head.map((c, i) => (
+                <th key={i} className="px-3 py-1.5 font-semibold">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className="border-t border-border">
+                {r.map((c, j) => (
+                  <td key={j} className="px-3 py-1.5">
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
   // A link in a line opens on a click, and in a tab on Ctrl+click; the
   // words of a link are changed from the keyboard.
   const follow = (e: MouseEvent) => {

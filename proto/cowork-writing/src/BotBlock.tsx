@@ -1,7 +1,7 @@
 import { cn } from "@garam/design/lib/utils";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { escapeHtml } from "./caret";
+import { escapeHtml, placeCaret } from "./caret";
 import { type Lang, useT } from "./i18n";
 import {
   type Block,
@@ -14,6 +14,7 @@ import {
   sheetFor,
 } from "./model";
 import { Face, useName } from "./People";
+import { useApp } from "./app-context";
 import { type Actions, useStore } from "./store";
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -25,15 +26,36 @@ function draft(
   ask: string,
   page: Page,
   lang: Lang,
-): { type: Block["type"]; text: string }[] {
+): { type: Block["type"]; text: string; rows?: string[][] }[] {
   const ko = lang === "ko";
   const a = ask.toLowerCase();
   const title = page.title || (ko ? "이 페이지" : "this page");
   const has = (...w: string[]) => w.some((x) => a.includes(x));
   const written = page.blocks
     .map((b) => plain(b.text).trim())
-    .filter((x) => x && x.length > 4)
+    .filter((x) => x.length > 0)
     .slice(0, 3);
+  const quoted = written.map((w) => (w.length > 24 ? `${w.slice(0, 22)}…` : w));
+  // A table of the page's lines comes before a summary: "정리해 줘"
+  // in an ask for a table is the table's.
+  if (has("표", "table"))
+    return [
+      {
+        type: "table",
+        text: "",
+        rows: [
+          ko ? ["번호", "줄"] : ["No.", "Line"],
+          ...page.blocks
+            .map((b) => plain(b.text).trim())
+            .filter((x) => x)
+            .map((x, i) => [
+              String(i + 1),
+              x.length > 40 ? `${x.slice(0, 38)}…` : x,
+            ])
+            .slice(0, 8),
+        ],
+      },
+    ];
   if (has("요약", "정리", "summar", "sum up"))
     return [
       { type: "h3", text: ko ? "요약" : "Summary" },
@@ -84,22 +106,15 @@ function draft(
         text: ko ? "다음 할 일과 담당" : "Next steps and owners",
       },
     ];
+  // An ask no word catches is answered from the page itself: its
+  // title and what is written on it.
   return [
     {
       type: "p",
       text: ko
-        ? `“${ask}”에 대해 ${title}에 초안을 적었습니다.`
-        : `A first draft on “${ask}” for ${title}.`,
+        ? `“${ask}”: ${title}에는 지금 ${written.length ? `“${quoted.join("”, “")}” 같은 글이` : "쓴 글이"} ${written.length ? "있습니다" : "없습니다"}.`
+        : `“${ask}”: ${title} ${written.length ? `holds “${quoted.join("”, “")}”` : "has nothing written yet"}.`,
     },
-    {
-      type: "bullet",
-      text: ko ? "무엇을 하려는지 한 줄로" : "What it is for, in a line",
-    },
-    {
-      type: "bullet",
-      text: ko ? "지금까지 정해진 것" : "What is settled so far",
-    },
-    { type: "bullet", text: ko ? "아직 열린 질문" : "What is still open" },
   ];
 }
 
@@ -139,7 +154,7 @@ export async function runBot(
   if (status) act.setValue(pageId, status.id, "doing", who);
   if (assignee && !page.values[assignee.id])
     act.setValue(pageId, assignee.id, who, who);
-  // The lines arrive one at a time, 120ms apart, each with the bot's
+  // The lines arrive one at a time, 180ms apart, each with the bot's
   // colour at its edge for a moment (WritingMark). Where the person
   // asks for less motion they arrive together.
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -149,14 +164,15 @@ export async function runBot(
   for (const line of lines) {
     const one = {
       ...block(line.type, escapeHtml(line.text), who),
+      ...(line.rows ? { rows: line.rows } : {}),
       writing: who,
     };
     act.insertBlock(pageId, after, one, false);
     after = one.id;
     made.push(one.id);
-    if (!still) await sleep(120);
+    if (!still) await sleep(180);
   }
-  await sleep(still ? 0 : 1200);
+  await sleep(still ? 0 : 2400);
   for (const id of made)
     act.patchBlock(pageId, id, { writing: undefined }, who);
   // A bot's item ends waiting on a person, who hears of it once in
@@ -175,7 +191,20 @@ export async function runBot(
         : `Finished “${ask}”. Please look it over.`,
     pageId,
   );
-  act.patchBlock(pageId, blockId, { bot: { who, ask, state: "done" } }, who);
+  act.patchBlock(
+    pageId,
+    blockId,
+    {
+      bot: {
+        who,
+        ask,
+        state: "done",
+        lines: lines.length,
+        doneAt: Date.now(),
+      },
+    },
+    who,
+  );
   act.tagVersion(pageId, who, ko ? `작업 후: ${ask}` : `After: ${ask}`, "end");
   act.setCause(who, undefined);
   act.say(
@@ -227,14 +256,48 @@ export function writeOn(act: Actions, pageId: string, botBlock: string) {
   );
 }
 
+// Puts the caret at the end of the line above a block, or in the title
+// where the block was the first: where a person was writing before the
+// bot's field took the focus.
+export function focusAbove(page: Page, blockId: string, title: () => void) {
+  const at = page.blocks.findIndex((x) => x.id === blockId);
+  const above = page.blocks.slice(0, Math.max(at, 0)).reverse();
+  requestAnimationFrame(() => {
+    for (const x of above) {
+      const el = document.querySelector<HTMLElement>(
+        `[data-block="${x.id}"] [contenteditable=true]`,
+      );
+      if (el) {
+        el.focus();
+        placeCaret(el, "end");
+        return;
+      }
+    }
+    title();
+  });
+}
+
 // Where a bot is asked: one field under the bot's face. The bot is the
 // first one until its name is clicked.
 export function BotBlock({ b }: { b: Block }) {
   const { t, lang } = useT();
   const { state, act } = useStore();
+  const app = useApp();
   const name = useName();
   const [ask, setAsk] = useState("");
   const bot = b.bot!;
+  // For six seconds after a bot's task ends its line offers to take
+  // the task back.
+  const [now, setNow] = useState(Date.now);
+  const doneAt = bot.doneAt;
+  const recent = doneAt !== undefined && now - doneAt < 6000;
+  useEffect(() => {
+    if (doneAt === undefined) return;
+    const left = 6000 - (Date.now() - doneAt);
+    if (left <= 0) return;
+    const timer = setTimeout(() => setNow(Date.now()), left + 20);
+    return () => clearTimeout(timer);
+  }, [doneAt]);
   const page = Object.values(state.pages).find((p) =>
     p.blocks.some((x) => x.id === b.id),
   );
@@ -269,11 +332,19 @@ export function BotBlock({ b }: { b: Block }) {
               void runBot(act, page.id, b.id, bot.who, ask.trim(), lang, sheet);
               writeOn(act, page.id, b.id);
             }
-            if (e.key === "Escape" || (e.key === "Backspace" && !ask))
-              act.setBlocks(
-                page.id,
-                page.blocks.filter((x) => x.id !== b.id),
-              );
+            // Escape with words in the field only leaves it, so the ask
+            // is not lost; an empty field closes.
+            const close =
+              e.key === "Escape" ? !ask : e.key === "Backspace" && !ask;
+            if (e.key === "Escape" || close) {
+              e.preventDefault();
+              if (close)
+                act.setBlocks(
+                  page.id,
+                  page.blocks.filter((x) => x.id !== b.id),
+                );
+              focusAbove(page, b.id, app.focusTitle);
+            }
           }}
           placeholder={t("askBot", { bot: name(bot.who) })}
           aria-label={t("askBot", { bot: name(bot.who) })}
@@ -281,6 +352,9 @@ export function BotBlock({ b }: { b: Block }) {
         />
       </div>
     );
+  const since = (state.versions[page.id] ?? [])
+    .filter((v) => v.task === "start" && v.by === bot.who)
+    .at(-1);
   return (
     <p
       className={cn(
@@ -291,7 +365,16 @@ export function BotBlock({ b }: { b: Block }) {
       <Face id={bot.who} size={16} />
       {bot.state === "working"
         ? t("botWorking", { bot: name(bot.who) })
-        : `${t("botDone", { bot: name(bot.who) })} · “${bot.ask}”`}
+        : `${t("botDone", { bot: name(bot.who) })} · ${t("botLines", { n: bot.lines ?? 0 })} · “${bot.ask}”`}
+      {recent && since && (
+        <button
+          type="button"
+          onClick={() => act.revertAuthor(page.id, bot.who, since)}
+          className="-my-1.5 inline-flex min-h-7 items-center rounded px-2 font-medium underline underline-offset-2 hover:bg-muted hover:text-foreground touch:min-h-11"
+        >
+          {t("undo")}
+        </button>
+      )}
     </p>
   );
 }

@@ -2,7 +2,15 @@ import { BotIcon } from "lucide-react";
 
 import { useApp } from "./app-context";
 import { ago, useT } from "./i18n";
-import { block, BOTS, ME, type Page, sheetFor, type State } from "./model";
+import {
+  block,
+  BOTS,
+  ME,
+  type Page,
+  plain,
+  sheetFor,
+  type State,
+} from "./model";
 import { Face, useName } from "./People";
 import { useStore } from "./store";
 
@@ -51,8 +59,33 @@ export function BotsScreen() {
     </li>
   );
 
+  // The last three lines of the page a bot is on, as the page has them.
+  const tail = (p?: Page) => {
+    const lines = (p?.blocks ?? [])
+      .map((b) => plain(b.text).trim())
+      .filter(Boolean)
+      .slice(-3);
+    if (!p || !lines.length) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => app.go(p.id)}
+        className="mt-2 block w-full rounded-md border-l-2 border-border px-3 py-1 text-left text-sm text-muted-foreground hover:bg-muted touch:min-h-11"
+      >
+        <span className="block text-xs font-medium">
+          {p.title || t("untitled")}
+        </span>
+        {lines.map((l, i) => (
+          <span key={i} className="block truncate">
+            {l}
+          </span>
+        ))}
+      </button>
+    );
+  };
+
   return (
-    <div className="mx-auto w-full max-w-[45.5rem] px-6 pt-24 pb-24 max-md:pt-14 pointer:pl-16">
+    <div className="mx-auto w-full max-w-[40.5rem] px-6 pt-24 pb-24 max-md:pt-14 pointer:pl-16">
       <h1 className="screen-title pb-4">{t("menu.bots")}</h1>
       <ul className="flex flex-col gap-8">
         {BOTS.map((bot) => {
@@ -130,6 +163,11 @@ export function BotsScreen() {
                   )}
                 </div>
                 <p className="text-sm text-muted-foreground">{stateLine()}</p>
+                {tail(
+                  now ??
+                    assigned.find((p) => valueOf(p) === "doing") ??
+                    work[0],
+                )}
                 <p className="mt-3 text-xs font-medium text-muted-foreground">
                   {t("bots.assigned")}
                 </p>

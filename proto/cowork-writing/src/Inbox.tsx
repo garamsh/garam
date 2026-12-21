@@ -3,6 +3,7 @@ import { XIcon } from "lucide-react";
 
 import { useApp } from "./app-context";
 import { ago, useT } from "./i18n";
+import { plain } from "./model";
 import { Face, useName } from "./People";
 import { useStore } from "./store";
 
@@ -15,8 +16,13 @@ export function InboxScreen() {
   const app = useApp();
   const name = useName();
 
+  // One line of the page an item is about: its first written line.
+  const preview = (id?: string) =>
+    (id ? state.pages[id]?.blocks : [])
+      ?.map((b) => plain(b.text).trim())
+      .find(Boolean);
   return (
-    <div className="mx-auto w-full max-w-[45.5rem] px-6 pt-24 pb-24 max-md:pt-14 pointer:pl-16">
+    <div className="mx-auto w-full max-w-[40.5rem] px-6 pt-24 pb-24 max-md:pt-14 pointer:pl-16">
       <h1 className="screen-title pb-4">{t("menu.inbox")}</h1>
       {state.inbox.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("inbox.empty")}</p>
@@ -33,11 +39,17 @@ export function InboxScreen() {
                 <p className="text-xs text-muted-foreground">
                   {name(item.from)} · {ago(t, item.at)}
                 </p>
+                {preview(item.page) && (
+                  <p className="truncate text-sm text-muted-foreground">
+                    {preview(item.page)}
+                  </p>
+                )}
               </div>
               {item.page ? (
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="touch:h-11"
                   onClick={() => {
                     act.dismiss(item.id);
                     app.go(item.page!);
@@ -49,6 +61,7 @@ export function InboxScreen() {
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="touch:h-11"
                   onClick={() => {
                     const id = act.inboxToPage(
                       item.id,

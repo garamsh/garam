@@ -25,7 +25,8 @@ const en = {
   changeKind: "Change kind",
   remove: "Remove",
   delete: "Delete",
-  deleted: "Moved to the trash",
+  deleted: "Moved “{title}” to the trash",
+  trashEmpty: "The trash is empty",
   undo: "Undo",
   botSwitch: "Ask another bot (now {bot})",
   close: "Close",
@@ -43,6 +44,7 @@ const en = {
   noValue: "None",
   language: "한국어",
   resetSample: "Start over with the sample",
+  resetDone: "Everything you wrote was cleared and the sample is back",
   designChoices: "Prototype choices",
   "design.chrome.hover": "Controls on hover",
   "design.chrome.always": "Controls always shown",
@@ -100,6 +102,7 @@ const en = {
   askBot: "What should {bot} do here?",
   botWorking: "{bot} is writing…",
   botDone: "{bot} wrote this",
+  botLines: "{n} lines",
   botChanged: "{bot} changed {prop}",
   editedBy: "{who} · {when}",
   justNow: "just now",
@@ -137,6 +140,9 @@ const en = {
   lineMenu: "Line menu",
   moveUp: "Move up",
   moveDown: "Move down",
+  moveIn: "Into the page above",
+  moveOut: "Out, beside its parent",
+  pageMenu: "Page menu",
   saved: "Saved",
   "save.saved": "Saved",
   "save.saving": "Saving…",
@@ -221,7 +227,6 @@ const en = {
   "chat.members": "Who is in the room",
   "chat.noLines": "Nothing said yet",
   "chat.roomPlaceholder": "Write to the room",
-  "chat.close": "Close the conversation",
   "chat.empty":
     "Nothing said yet. Call a bot by name and it works on this page.",
   "chat.none": "No room or page conversation yet.",
@@ -266,7 +271,8 @@ const ko: Record<Word, string> = {
   changeKind: "종류 바꾸기",
   remove: "지우기",
   delete: "지우기",
-  deleted: "휴지통으로 옮겼습니다",
+  deleted: "“{title}”{eul} 휴지통으로 옮겼습니다",
+  trashEmpty: "휴지통이 비었습니다",
   undo: "되돌리기",
   close: "닫기",
   "todo.tick": "끝냄 표시",
@@ -284,6 +290,7 @@ const ko: Record<Word, string> = {
   noValue: "없음",
   language: "English",
   resetSample: "예시로 처음부터",
+  resetDone: "쓴 것을 모두 지우고 예시로 돌아갔습니다",
   designChoices: "시제품 선택지",
   "design.chrome.hover": "손을 올릴 때만 도구",
   "design.chrome.always": "도구를 늘 보이기",
@@ -341,6 +348,7 @@ const ko: Record<Word, string> = {
   askBot: "{bot}에게 여기서 맡길 일",
   botWorking: "{bot}가 쓰는 중…",
   botDone: "{bot}가 썼습니다",
+  botLines: "{n}줄",
   botChanged: "{bot}가 {prop} 값을 바꿨습니다",
   editedBy: "{who} · {when}",
   justNow: "방금",
@@ -378,6 +386,9 @@ const ko: Record<Word, string> = {
   lineMenu: "줄 메뉴",
   moveUp: "위로",
   moveDown: "아래로",
+  moveIn: "위 페이지 안으로",
+  moveOut: "밖으로, 부모 옆에",
+  pageMenu: "페이지 메뉴",
   saved: "저장됨",
   "save.saved": "저장됨",
   "save.saving": "저장 중…",
@@ -463,7 +474,6 @@ const ko: Record<Word, string> = {
   "chat.members": "채팅방에 있는 사람",
   "chat.noLines": "아직 한 말이 없습니다",
   "chat.roomPlaceholder": "채팅방에 쓰세요",
-  "chat.close": "대화 닫기",
   "chat.empty":
     "아직 아무 말도 없습니다. 봇 이름을 부르면 이 페이지에서 일합니다.",
   "chat.none": "채팅방도, 대화가 있는 페이지도 아직 없습니다.",
@@ -483,6 +493,13 @@ const ko: Record<Word, string> = {
 };
 
 const DICTS: Record<Lang, Record<Word, string>> = { en, ko };
+
+// The object particle after a Korean word: 을 after a final consonant,
+// 를 after a vowel.
+export const eul = (word: string) => {
+  const code = word.trim().charCodeAt(word.trim().length - 1) - 0xac00;
+  return code >= 0 && code <= 11171 && code % 28 !== 0 ? "을" : "를";
+};
 
 export type T = (word: Word, vars?: Record<string, string | number>) => string;
 

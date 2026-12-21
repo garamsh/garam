@@ -70,6 +70,13 @@ export function toMarkdown(
           return `<!-- bot ${b.bot?.who}: ${b.bot?.ask} -->`;
         case "canvas":
           return `<!-- canvas ${b.strokes?.length ?? 0} strokes -->`;
+        case "table":
+          return (b.rows ?? [])
+            .flatMap((r, i) => [
+              `| ${r.join(" | ")} |`,
+              ...(i === 0 ? [`|${r.map(() => " --- |").join("")}`] : []),
+            ])
+            .join("\n");
         case "file":
           return `[${b.file?.name ?? ""}](file:${b.id})`;
         default:

@@ -30,6 +30,30 @@ function calledBot(text: string): string | null {
   return null;
 }
 
+// What is typed and not yet sent, kept for each conversation, so a
+// visit to another screen does not empty the field.
+const DRAFT = "cowork-proto-draft:";
+function useDraft(id: string): [string, (text: string) => void] {
+  const [text, set] = useState(() => localStorage.getItem(DRAFT + id) ?? "");
+  const [at, setAt] = useState(id);
+  if (at !== id) {
+    setAt(id);
+    set(localStorage.getItem(DRAFT + id) ?? "");
+  }
+  return [
+    text,
+    (next) => {
+      set(next);
+      try {
+        if (next) localStorage.setItem(DRAFT + id, next);
+        else localStorage.removeItem(DRAFT + id);
+      } catch {
+        // A full store keeps the words on the screen only.
+      }
+    },
+  ];
+}
+
 // One conversation: a page's, about it, or a room's made in Chat.
 // Calling a bot by name in a page's hands it the line as work on the
 // page.
@@ -47,7 +71,7 @@ export function Thread({
   const { state, act } = useStore();
   const app = useApp();
   const name = useName();
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(pageId);
   const end = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const page = state.pages[pageId];
@@ -92,7 +116,7 @@ export function Thread({
           <button
             type="button"
             onClick={() => app.go(pageId)}
-            className="flex items-center gap-1 rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex min-h-7 items-center gap-1 rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground touch:min-h-11"
           >
             {t("chat.openPage")}
             <ArrowUpRightIcon className="size-3.5" />
@@ -101,7 +125,7 @@ export function Thread({
         {close && (
           <button
             type="button"
-            aria-label={t("chat.close")}
+            aria-label={t("close")}
             onClick={close}
             className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted touch:size-11"
           >
@@ -150,7 +174,7 @@ export function Thread({
               : t("chat.placeholder", { bot: name(BOTS[0].id) })
           }
           aria-label={room ? room.title : t("chat.aboutPage")}
-          className="w-full max-w-[42rem] resize-none rounded-lg border bg-transparent px-3 py-2 text-page placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+          className="w-full max-w-[42rem] resize-none rounded-lg border border-foreground/50 bg-transparent px-3 py-2 text-page placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
         />
       </div>
     </div>

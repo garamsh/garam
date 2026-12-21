@@ -59,6 +59,45 @@ body {
   letter-spacing: 0;
 }
 
+/* Ctrl+K: the field is the head of the window, not a box inside it. A
+   line under it separates it from the list; the focus shows as the
+   line turning to the ring's colour. A shortcut or a page's place sits
+   at the right edge with no spacing between its letters. */
+[data-slot="command-input-wrapper"] {
+  padding: 0;
+}
+[data-slot="command-input-wrapper"] [data-slot="input-group"] {
+  height: 2.75rem !important;
+  border-width: 0 0 1px 0;
+  border-radius: 0 !important;
+  background: transparent;
+  box-shadow: none !important;
+}
+[data-slot="command-input-wrapper"]
+  [data-slot="input-group"]:has(:focus-visible) {
+  border-color: var(--color-ring);
+}
+[data-slot="command-input-wrapper"] [data-slot="command-input"] {
+  height: 100%;
+  min-height: 2.75rem;
+  align-self: stretch;
+}
+[data-slot="command-input-wrapper"] svg {
+  opacity: 1;
+  color: var(--color-muted-foreground);
+}
+[data-slot="command-shortcut"] {
+  letter-spacing: 0;
+}
+@media (pointer: coarse) {
+  [data-slot="command-item"] {
+    min-height: 2.75rem;
+  }
+}
+[data-touch] [data-slot="command-item"] {
+  min-height: 2.75rem;
+}
+
 /* With a finger every menu item is 44px high (WCAG 2.5.5). */
 @media (pointer: coarse) {
   [data-slot="dropdown-menu-item"],
@@ -73,8 +112,8 @@ body {
   min-height: 2.75rem;
 }
 
-/* A bot's line arriving: the words rise in over 150ms, and the bot's
-   2px line at the edge fades over 1.2s. Both stop for reduced motion. */
+/* A bot's line arriving: the words rise in over 150ms and fill in from the
+   left over 240ms, and the bot's 3px line at the edge fades over 2.4s. Both stop for reduced motion. */
 @keyframes bot-line-in {
   from {
     opacity: 0;
@@ -90,11 +129,18 @@ body {
     opacity: 0;
   }
 }
+@keyframes bot-fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
 .bot-line-in {
-  animation: bot-line-in 150ms ease-out;
+  animation:
+    bot-line-in 150ms ease-out,
+    bot-fill 240ms ease-out;
 }
 .bot-arrive {
-  animation: bot-arrive 1200ms ease-out forwards;
+  animation: bot-arrive 2400ms ease-out forwards;
 }
 @media (prefers-reduced-motion: reduce) {
   .bot-line-in,

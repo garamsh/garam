@@ -68,6 +68,7 @@ export type BlockType =
   | "page"
   | "bot"
   | "canvas"
+  | "table"
   | "file";
 
 export interface Block {
@@ -79,8 +80,18 @@ export interface Block {
   // A page block's page.
   ref?: string;
   // A bot block: who was asked, what, and whether it is done.
-  bot?: { who: string; ask: string; state: "asking" | "working" | "done" };
+  bot?: {
+    who: string;
+    ask: string;
+    state: "asking" | "working" | "done";
+    // A finished task: how many lines it wrote, and when it ended.
+    lines?: number;
+    doneAt?: number;
+  };
   by: string;
+  // A table: its header row first, then a row for each line of the
+  // page it was made from.
+  rows?: string[][];
   // A canvas: what was drawn on it, one SVG path a stroke.
   strokes?: string[];
   // A file dropped on the page. An image small enough keeps its

@@ -33,6 +33,7 @@ export function Palette({
   pick,
   make,
   commands,
+  start = "",
 }: {
   open: boolean;
   picking: boolean;
@@ -41,10 +42,12 @@ export function Palette({
   pick: (page: string | { title: string }) => void;
   make: (title: string) => void;
   commands: PaletteCommand[];
+  // What the field holds as it opens.
+  start?: string;
 }) {
   const { t } = useT();
   const { state, act } = useStore();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(start);
   const q = query.trim().toLowerCase();
 
   const pages = useMemo(() => {
@@ -70,9 +73,12 @@ export function Palette({
       .sort((a, b) => a.score - b.score || b.p.at - a.p.at);
     return scored.slice(0, 8).map((x) => x.p);
   }, [state.pages, q, t]);
+  // Typing the trash's name lists every page in it; any other words
+  // list the trashed pages they match.
+  const trashWord = q !== "" && t("trash").toLowerCase().startsWith(q);
   const trashed = q
     ? Object.values(state.pages).filter(
-        (p) => p.trashed && p.title.toLowerCase().includes(q),
+        (p) => p.trashed && (trashWord || p.title.toLowerCase().includes(q)),
       )
     : [];
   const shownCommands = picking
@@ -115,7 +121,9 @@ export function Palette({
           placeholder={picking ? t("linkTo") : t("searchHint")}
         />
         <CommandList className="max-h-96">
-          <CommandEmpty>{t("nothingFound")}</CommandEmpty>
+          <CommandEmpty>
+            {trashWord ? t("trashEmpty") : t("nothingFound")}
+          </CommandEmpty>
           {pages.length > 0 && (
             <CommandGroup heading={t("pages")}>
               {pages.map((p) => (
@@ -126,14 +134,14 @@ export function Palette({
                 >
                   <FileTextIcon />
                   <span className="truncate">{p.title || t("untitled")}</span>
-                  <span className="ml-auto truncate pl-3 text-xs text-muted-foreground">
+                  <CommandShortcut className="max-w-[45%] truncate pl-3">
                     {path(p)}
-                  </span>
+                  </CommandShortcut>
                 </CommandItem>
               ))}
             </CommandGroup>
           )}
-          {q && (
+          {q && !trashWord && (
             <CommandGroup heading={t("make")}>
               <CommandItem
                 value="make"

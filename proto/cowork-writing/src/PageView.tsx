@@ -35,7 +35,7 @@ import { useApp } from "./app-context";
 import { Blocks } from "./Blocks";
 import { Collection } from "./Collection";
 import { Editable } from "./Editable";
-import { ago, useT } from "./i18n";
+import { ago, eul, useT } from "./i18n";
 import { VIEWS } from "./keys";
 import { fromMarkdown, toMarkdown } from "./markdown";
 import {
@@ -80,9 +80,12 @@ export function PageView({
   const name = useName();
   const [sharing, setSharing] = useState(false);
   const [history, setHistory] = useState(false);
+  // The version picked in the history: the page behind it shows that
+  // version, read-only, while it is picked.
+  const [preview, setPreview] = useState<Version | null>(null);
   const [markdown, setMarkdown] = useState(false);
   const role = app.roleOn(page);
-  const readOnly = !canEdit(role);
+  const readOnly = !canEdit(role) || preview !== null;
   const sheet = sheetFor(state, page);
   const owner = page.parent;
   const children = childrenOf(state, page.id);
@@ -169,13 +172,33 @@ export function PageView({
     addEventListener("keydown", keys);
     return () => removeEventListener("keydown", keys);
   }, [act, page.id, readOnly]);
+  // After a page goes to the trash the focus goes to the next row of
+  // the tree, or the one above it, not to the top of the screen.
+  const afterTrash = useRef<string | null>(null);
   const trash = () => {
+    const siblings = childrenOf(state, page.parent);
+    const at = siblings.findIndex((x) => x.id === page.id);
+    afterTrash.current =
+      (siblings[at + 1] ?? siblings[at - 1])?.id ?? page.parent;
     act.trash(page.id);
     app.go(page.parent ?? "");
-    app.toast(t("deleted"), () => {
-      act.restore(page.id);
-      app.go(page.id);
-    });
+    app.toast(
+      t("deleted", {
+        title: page.title || t("untitled"),
+        eul: eul(page.title || t("untitled")),
+      }),
+      () => {
+        act.restore(page.id);
+        app.go(page.id);
+      },
+    );
+    const row = afterTrash.current;
+    if (row)
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>(`[data-tree-row="${row}"]`)
+          ?.focus(),
+      );
   };
 
   return (
@@ -186,7 +209,10 @@ export function PageView({
           className="flex min-w-0 flex-1 items-center gap-1 text-sm text-muted-foreground"
         >
           {ancestors(state, page).map((a) => (
-            <span key={a.id} className="flex min-w-0 items-center gap-1">
+            <span
+              key={a.id}
+              className="flex min-w-0 items-center gap-1 max-sm:hidden"
+            >
               <button
                 type="button"
                 onClick={() => app.go(a.id)}
@@ -197,7 +223,7 @@ export function PageView({
               <span aria-hidden>/</span>
             </span>
           ))}
-          <span className="truncate px-1 text-foreground/80">
+          <span className="min-w-12 truncate px-1 text-foreground/80">
             {page.title || t("untitled")}
           </span>
         </nav>
@@ -217,7 +243,9 @@ export function PageView({
           role="status"
           className={cn(
             "text-right text-xs",
-            save === "failed" ? "text-destructive" : "text-muted-foreground",
+            save === "failed"
+              ? "text-destructive"
+              : "text-muted-foreground max-sm:sr-only",
           )}
         >
           {t(`save.${save}`)}
@@ -252,7 +280,7 @@ export function PageView({
           className="gap-1.5 touch:h-11"
         >
           {t("share")}
-          <span className="text-xs font-normal text-muted-foreground">
+          <span className="text-xs font-normal text-muted-foreground max-sm:hidden">
             {summary}
           </span>
         </Button>
@@ -290,7 +318,17 @@ export function PageView({
             >
               <MoreHorizontalIcon className="size-4" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-auto min-w-48">
+            <DropdownMenuContent
+              align="end"
+              className="w-auto min-w-48"
+              onCloseAutoFocus={(e) => {
+                // Not back to the ⋯ of a page that is gone.
+                if (afterTrash.current) {
+                  e.preventDefault();
+                  afterTrash.current = null;
+                }
+              }}
+            >
               {more.map((m) => (
                 <DropdownMenuItem
                   key={m.id}
@@ -318,15 +356,18 @@ export function PageView({
 
       <article
         className={cn(
-          "mx-auto w-full max-w-[45.5rem] px-6 pt-12 pointer:pl-16",
-          gathers ? "pb-0" : "pb-40",
+          // 40.5rem less the margins is the 35rem measure. A page that
+          // holds others keeps its text on the same left line as the
+          // pages below it, not centred above them.
+          "w-full max-w-[40.5rem] px-6 pt-12 pointer:pl-16",
+          gathers ? "mx-0 pb-0" : "mx-auto pb-40",
         )}
       >
         <Editable
           plain
           ref={titleRef}
           readOnly={readOnly}
-          html={page.title}
+          html={preview ? preview.title : page.title}
           label={t("title")}
           placeholder={t("untitled")}
           onChange={(v) => act.setTitle(page.id, v)}
@@ -399,14 +440,17 @@ export function PageView({
             ))}
             {!readOnly && (
               <dd className="col-span-2">
-                <AddProp owner={owner} className="-ml-px" />
+                <AddProp owner={owner} className="-ml-1.5" />
               </dd>
             )}
           </dl>
         )}
 
         <div className="mt-6">
-          <Blocks page={page} readOnly={readOnly} />
+          <Blocks
+            page={preview ? { ...page, blocks: preview.blocks } : page}
+            readOnly={readOnly}
+          />
         </div>
 
         {blank && !readOnly && <Templates page={page} />}
@@ -414,9 +458,9 @@ export function PageView({
 
       {/* The pages inside take the whole width beside the column, 24
           pixels from each edge: a board shows its five columns at 1440
-          pixels. The 40rem measure stays with the text above. */}
+          pixels. The 35rem measure stays with the text above. */}
       {gathers && (
-        <section className="w-full px-6 pb-40">
+        <section className="w-full px-6 pb-40 pointer:pl-16">
           <Collection page={page} readOnly={readOnly} />
         </section>
       )}
@@ -427,7 +471,12 @@ export function PageView({
         close={() => setSharing(false)}
         role={role}
       />
-      <History page={page} open={history} close={() => setHistory(false)} />
+      <History
+        page={page}
+        open={history}
+        close={() => setHistory(false)}
+        preview={setPreview}
+      />
       <MarkdownView
         page={page}
         open={markdown}
@@ -457,13 +506,13 @@ function Templates({ page }: { page: Page }) {
             },
           ])
         }
-        className="mb-3 flex h-8 items-center gap-2 rounded px-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground touch:h-11"
+        className="mb-3 -ml-1.5 flex h-8 items-center gap-2 rounded px-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground touch:h-11"
       >
         <BotIcon className="size-4" />
         {t("block.bot")}
       </button>
       <p className="mb-1 text-sm text-muted-foreground">{t("fromTemplate")}</p>
-      <ul className="flex flex-col">
+      <ul className="-ml-1.5 flex flex-col">
         {all.map((tpl) => (
           <li key={tpl.id}>
             <button
@@ -512,7 +561,7 @@ function VersionLines({ now, before }: { now: Version; before?: Version }) {
   return (
     <ul className="flex flex-col gap-0.5">
       {lines
-        .filter((l) => plain(l.text) || l.how !== "same")
+        .filter((l) => plain(l.text))
         .map((l) => (
           <li
             key={`${l.how}-${l.id}`}
@@ -527,7 +576,7 @@ function VersionLines({ now, before }: { now: Version; before?: Version }) {
             {l.how !== "same" && (
               <span className="sr-only">{t(`history.${l.how}`)} </span>
             )}
-            {plain(l.text) || "—"}
+            {plain(l.text)}
           </li>
         ))}
     </ul>
@@ -574,10 +623,12 @@ function History({
   page,
   open,
   close,
+  preview,
 }: {
   page: Page;
   open: boolean;
   close: () => void;
+  preview: (v: Version | null) => void;
 }) {
   const { t } = useT();
   const { state, act } = useStore();
@@ -613,6 +664,10 @@ function History({
       ]
     : [];
   const hasChildren = childrenOf(state, page.id).length > 0;
+  useEffect(() => {
+    preview(open && shown && !latest ? shown : null);
+    return () => preview(null);
+  }, [open, shown, latest, preview]);
   const versionLine = (
     v: Version,
     from: Version | undefined,
@@ -786,29 +841,42 @@ function History({
                   >
                     {t("restoreVersion")}
                   </Button>
-                  {hasChildren && (
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        act.restoreTree(page.id, shown.at);
-                        done(t("history.restoredToast"));
-                      }}
-                    >
-                      {t("history.restoreTree")}
-                    </Button>
+                  {(hasChildren || since.length > 0) && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        aria-label={t("more")}
+                        className="flex h-9 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:bg-muted touch:h-11"
+                      >
+                        <MoreHorizontalIcon className="size-4" />
+                        {t("more")}
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="w-auto">
+                        {hasChildren && (
+                          <DropdownMenuItem
+                            onSelect={() => {
+                              act.restoreTree(page.id, shown.at);
+                              done(t("history.restoredToast"));
+                            }}
+                          >
+                            {t("history.restoreTree")}
+                          </DropdownMenuItem>
+                        )}
+                        {since.map((who) => (
+                          <DropdownMenuItem
+                            key={who}
+                            onSelect={() => {
+                              act.revertAuthor(page.id, who, shown);
+                              done(
+                                t("history.revertedToast", { who: name(who) }),
+                              );
+                            }}
+                          >
+                            {t("history.revertAuthor", { who: name(who) })}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   )}
-                  {since.map((who) => (
-                    <Button
-                      key={who}
-                      variant="ghost"
-                      onClick={() => {
-                        act.revertAuthor(page.id, who, shown);
-                        done(t("history.revertedToast", { who: name(who) }));
-                      }}
-                    >
-                      {t("history.revertAuthor", { who: name(who) })}
-                    </Button>
-                  ))}
                 </div>
               )}
             </>

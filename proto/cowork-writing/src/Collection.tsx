@@ -23,8 +23,9 @@ import {
   spanDays,
   STATUSES,
   type Value,
+  ME,
 } from "./model";
-import { Face, useName } from "./People";
+import { Face, person, useName } from "./People";
 import {
   AddProp,
   optionTone,
@@ -91,6 +92,7 @@ export function Collection({
             role="tab"
             aria-selected={page.view === v}
             aria-keyshortcuts={`Control+Alt+${i + 1}`}
+            title={`${t(`view.${v}`)} · ${VIEW_KEYS[i]}`}
             onClick={() => act.setView(page.id, v)}
             className={cn(
               "flex h-7 items-center justify-center gap-2 rounded px-2 touch:h-11 touch:min-w-11 touch:px-3",
@@ -100,9 +102,6 @@ export function Collection({
             )}
           >
             {t(`view.${v}`)}
-            <kbd className="font-sans text-[0.8125rem] font-normal text-muted-foreground touch:hidden">
-              {VIEW_KEYS[i]}
-            </kbd>
           </button>
         ))}
       </div>
@@ -257,7 +256,7 @@ function ListView({
           onDragOver={(e) => drag?.kind === "row" && onOver(e, c.id)}
           onDrop={drop}
           className={cn(
-            "group/row relative flex h-9 items-center gap-3 border-b border-border/50 px-1",
+            "group/row relative flex h-9 items-center gap-3 border-b border-border/50 px-1 touch:h-12",
             drag?.id === c.id && "opacity-40",
             lineClass(over?.id === c.id, !!over?.after),
           )}
@@ -278,7 +277,7 @@ function ListView({
             item={c}
             editing={c.id === fresh}
             done={done}
-            className="flex-1 text-base"
+            className="flex-1 self-stretch text-base"
           />
           <span className="flex shrink-0 items-center gap-3 text-sm text-muted-foreground">
             {sheet
@@ -300,6 +299,12 @@ function ListView({
   );
 }
 
+// The bot that last set one of a row's values, for the face at its end.
+const botOf = (table: Page, row: Page) =>
+  table.sheet
+    .map((d) => row.valueBy[d.id])
+    .find((by) => by && by !== ME && person(by)?.bot);
+
 function TableView({
   page,
   children,
@@ -313,6 +318,7 @@ function TableView({
   const { t } = useT();
   const { act } = useStore();
   const app = useApp();
+  const name = useName();
   const { over, setOver, onOver } = useDropLine();
   const [colOver, setColOver] = useState<string | null>(null);
   const dropRow = () => {
@@ -339,7 +345,7 @@ function TableView({
       <table className="w-full min-w-max border-collapse text-sm">
         <thead>
           <tr className="group/item border-b border-border/70 text-left">
-            <th className="w-[38%] min-w-52 py-1 pr-2 font-normal text-muted-foreground">
+            <th className="w-[34%] min-w-52 py-1 pr-2 font-normal text-muted-foreground">
               <span className="px-1.5">{t("title")}</span>
             </th>
             {page.sheet.map((d) => (
@@ -354,7 +360,7 @@ function TableView({
                 }}
                 onDrop={() => dropCol(d.id)}
                 className={cn(
-                  "min-w-36 py-1 pr-2 font-normal",
+                  "min-w-[8.5rem] py-1 pr-2 font-normal",
                   drag?.id === d.id && "opacity-40",
                   colOver === d.id &&
                     "shadow-[-2px_0_0_0_var(--color-primary)]",
@@ -368,7 +374,7 @@ function TableView({
               </th>
             ))}
             {!readOnly && (
-              <th className="w-40 py-1 font-normal">
+              <th className="w-32 py-1 font-normal">
                 <AddProp owner={page.id} />
               </th>
             )}
@@ -431,11 +437,22 @@ function TableView({
                       <ValueText def={d} value={c.values[d.id] ?? null} />
                     </span>
                   ) : (
-                    <PropValue owner={page.id} def={d} page={c} />
+                    <PropValue owner={page.id} def={d} page={c} quiet />
                   )}
                 </td>
               ))}
-              {!readOnly && <td />}
+              {!readOnly && (
+                <td className="py-0.5">
+                  {botOf(page, c) && (
+                    <span
+                      title={name(botOf(page, c)!)}
+                      className="flex pl-1.5 opacity-60"
+                    >
+                      <Face id={botOf(page, c)!} size={14} />
+                    </span>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -573,7 +590,7 @@ function BoardView({
             }}
             onDrop={dropCard}
             className={cn(
-              "group/item flex min-w-52 flex-1 basis-0 flex-col gap-1.5 rounded-lg p-1.5 transition-colors",
+              "group/item flex min-w-[11.875rem] flex-1 basis-0 flex-col gap-1.5 rounded-lg p-1.5 transition-colors",
               over?.column === key && drag?.kind === "card" && "bg-muted/50",
               colOver === key && "shadow-[-2px_0_0_0_var(--color-primary)]",
               drag?.id === key && "opacity-40",
@@ -737,7 +754,7 @@ function CalendarView({
               const d = new Date();
               setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
             }}
-            className="flex h-7 items-center rounded px-1.5 text-sm text-muted-foreground hover:bg-muted touch:h-11"
+            className="flex h-7 items-center rounded px-1.5 text-sm text-muted-foreground hover:bg-muted touch:h-11 touch:min-w-11 touch:justify-center touch:px-3"
           >
             {t("today")}
           </button>
@@ -819,7 +836,7 @@ function CalendarView({
                     aria-label={t("newPage")}
                     onClick={() => create({ [date.id]: { start: iso } })}
                     className={cn(
-                      "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
+                      "flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11 max-sm:hidden",
                       reveal(app.design, "item"),
                     )}
                   >
@@ -827,6 +844,26 @@ function CalendarView({
                   </button>
                 )}
               </div>
+              {/* A narrow screen has no room for a plus in each day or
+                  for titles: the day is one target, and what it holds
+                  shows as a dot and a count. */}
+              {!readOnly && (
+                <button
+                  type="button"
+                  aria-label={`${t("newPage")} · ${iso}`}
+                  onClick={() => create({ [date.id]: { start: iso } })}
+                  className="absolute inset-0 sm:hidden"
+                />
+              )}
+              {items.length > 0 && (
+                <span
+                  aria-label={String(items.length)}
+                  className="pointer-events-none flex items-center gap-1 px-1 text-xs text-muted-foreground tabular-nums sm:hidden"
+                >
+                  <span className="size-1.5 rounded-full bg-primary" />
+                  {items.length}
+                </span>
+              )}
               {items.map((c) => (
                 <div
                   key={c.id}
@@ -834,6 +871,7 @@ function CalendarView({
                   onDragStart={() => setDrag({ kind: "card", id: c.id })}
                   className={cn(
                     "cursor-grab truncate rounded bg-primary/8 px-1.5 py-0.5 text-[0.8125rem] active:cursor-grabbing",
+                    c.id !== fresh && "max-sm:hidden",
                     drag?.id === c.id && "opacity-40",
                   )}
                 >

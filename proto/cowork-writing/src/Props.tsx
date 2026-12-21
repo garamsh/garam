@@ -119,10 +119,13 @@ export function PropValue({
   def,
   page,
   empty,
+  quiet,
 }: {
   owner: string | null;
   def: PropDef;
   page: Page;
+  // A bot's face is left off: the table shows one at the row's end.
+  quiet?: boolean;
   // What an empty value shows: a faint word on a page, nothing in a
   // table cell.
   empty?: string;
@@ -143,7 +146,7 @@ export function PropValue({
       {(value === null || value === "") && (
         <span className="text-muted-foreground">{empty ?? ""}</span>
       )}
-      {by && by !== ME && person(by)?.bot && value !== null && (
+      {!quiet && by && by !== ME && person(by)?.bot && value !== null && (
         <span
           title={t("botChanged", { bot: name(by), prop: def.name })}
           className="ml-auto pl-2 opacity-60"
@@ -362,7 +365,7 @@ export function PropName({
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          "flex h-7 min-w-0 items-center truncate rounded px-1.5 text-left text-sm text-muted-foreground hover:bg-muted/70",
+          "flex h-7 min-w-0 items-center truncate rounded px-1.5 text-left text-sm text-muted-foreground hover:bg-muted/70 touch:h-11 touch:min-w-11",
           className,
         )}
       >

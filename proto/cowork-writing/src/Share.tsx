@@ -270,7 +270,7 @@ export function ShareDialog({
 
         {manages && (
           <div className="flex flex-col gap-2 border-t pt-3 text-sm">
-            <label className="flex items-center gap-2">
+            <label className="flex min-h-7 items-center gap-2 touch:min-h-11">
               <input
                 type="checkbox"
                 checked={own && restricted}
@@ -284,7 +284,7 @@ export function ShareDialog({
                 </span>
               </span>
             </label>
-            <label className="flex items-center gap-2">
+            <label className="flex min-h-7 items-center gap-2 touch:min-h-11">
               <input
                 type="checkbox"
                 checked={!!page.publicLink}

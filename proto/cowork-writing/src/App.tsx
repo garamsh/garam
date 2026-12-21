@@ -25,6 +25,7 @@ import {
   MenuIcon,
   MoreHorizontalIcon,
   TableIcon,
+  Trash2Icon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -98,7 +99,7 @@ interface Toast {
 
 function Shell({ setLang }: { setLang: (l: Lang) => void }) {
   const { t, lang } = useT();
-  const { state, act, reset, undo, redo } = useStore();
+  const { state, act, reset, restore, undo, redo } = useStore();
   const name = useName();
   const [design, setDesignState] = useState<Design>(loadDesign);
   const [current, setCurrent] = useState<string | null>(pageFromHash);
@@ -107,6 +108,7 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
   const [navOpen, setNavOpen] = useState(false);
   const [palette, setPalette] = useState<{
     picking?: (p: string | { title: string }) => void;
+    start?: string;
   } | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [choosing, setChoosing] = useState<{
@@ -457,7 +459,18 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={reset}>
+                  <DropdownMenuItem
+                    onSelect={() => setPalette({ start: t("trash") })}
+                  >
+                    <Trash2Icon />
+                    {t("trash")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      const before = reset();
+                      toast(t("resetDone"), () => restore(before));
+                    }}
+                  >
                     {t("resetSample")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -519,6 +532,7 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
         <Palette
           open
           picking={!!palette.picking}
+          start={palette.start}
           close={() => setPalette(null)}
           go={go}
           pick={(p) => palette.picking?.(p)}
@@ -556,7 +570,7 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
                   x.undo?.();
                   setToasts((all) => all.filter((y) => y.id !== x.id));
                 }}
-                className="font-semibold underline-offset-2 hover:underline"
+                className="-my-1 -mr-2 inline-flex min-h-7 items-center rounded px-2 font-semibold underline-offset-2 hover:underline touch:min-h-11 touch:px-3"
               >
                 {t("undo")}
               </button>

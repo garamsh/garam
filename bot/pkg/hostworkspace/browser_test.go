@@ -120,9 +120,9 @@ func browserProxy(t *testing.T, hosts []string) (*egressProxy, *[]netip.AddrPort
 	dir, err := os.MkdirTemp("/tmp", "bp")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	e, err := startEgressVia(filepath.Join(dir, "e.sock"), newBrowserRules(hosts), slog.New(slog.DiscardHandler), egressNet{
-		lookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{publicAddr}, nil },
-		dialAddr: func(_ context.Context, addr netip.AddrPort) (net.Conn, error) {
+	e, err := startEgressVia(filepath.Join(dir, "e.sock"), newBrowserRules(hosts), slog.New(slog.DiscardHandler), EgressNet{
+		LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{publicAddr}, nil },
+		DialAddr: func(_ context.Context, addr netip.AddrPort) (net.Conn, error) {
 			dialed = append(dialed, addr)
 			conn, _ := net.Pipe()
 			return conn, nil

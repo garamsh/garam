@@ -54,8 +54,9 @@ type BrowserSpec struct {
 	// Log is where the browser's output and the helper's go, nowhere where nil.
 	Log io.Writer
 
-	// network is how the egress proxy reaches the outside, the system's where zero.
-	network egressNet
+	// Network is how the egress proxy reaches the outside, the system's where zero. A test of what runs
+	// over a browser gives it names that resolve to a server of its own.
+	Network EgressNet
 }
 
 func cleanAbsolute(what, path string) error {

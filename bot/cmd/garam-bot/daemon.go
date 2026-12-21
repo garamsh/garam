@@ -349,7 +349,15 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		// The place names the host sandbox as its default, so it says why it does not answer.
 		svc.SetProvider(v1alpha1.Provider{Name: hostProvider, Message: unlinked})
 	}
+	// The browser of a Bot's screen target runs in a sandbox of the host sandbox's own kind, so it is
+	// offered where that provider is linked; the pin's manager is given it once the pin is read.
+	var screens daemon.ScreenLauncher
+	launcher := newBrowserLauncher(cfg)
+	if slices.ContainsFunc(workspaces, func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }) {
+		screens = launcher
+	}
 	host, err := daemon.NewHostRunner(svc, daemon.HostRunnerOptions{
+		Screens:     screens,
 		Workspaces:  workspaces,
 		ToolSockets: cfg.toolSocketDir,
 		Executable:  executable,
@@ -374,9 +382,11 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		<-hosted
 	}()
 	go svc.Run(ctx)
-	if err := startBrowserPin(ctx, cfg.browser, svc, cfg.options.Logger); err != nil {
+	pin, err := startBrowserPin(ctx, cfg.browser, svc, cfg.options.Logger)
+	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
+	launcher.pin.Store(pin)
 	admission := daemon.NewAdmission(daemon.AdmissionOptions{
 		Dir:         cfg.admitDir,
 		Static:      append([]int{os.Geteuid()}, cfg.admitUIDs...),

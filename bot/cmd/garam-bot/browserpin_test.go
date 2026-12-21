@@ -41,16 +41,19 @@ func TestWantsBrowser_IsTrueOnlyForAnEnabledBrowserTarget(t *testing.T) {
 }
 
 func TestStartBrowserPin_ReadsNothingWhereNoPinAddressIsSet(t *testing.T) {
-	require.NoError(t, startBrowserPin(t.Context(), browserConfig{}, nil, nil))
+	_, err := startBrowserPin(t.Context(), browserConfig{}, nil, nil)
+	require.NoError(t, err)
 }
 
 func TestStartBrowserPin_AMissingKeysFileStartsNothingAndAKeysFileThatIsNoKeyIsRefused(t *testing.T) {
 	missing := browserConfig{pinURL: "https://example.invalid/browser-pin.json", keysFile: filepath.Join(t.TempDir(), "none.asc")}
-	assert.NoError(t, startBrowserPin(t.Context(), missing, nil, nil), "the daemon runs on without a pin")
+	_, err := startBrowserPin(t.Context(), missing, nil, nil)
+	assert.NoError(t, err, "the daemon runs on without a pin")
 
 	junk := filepath.Join(t.TempDir(), "keys.asc")
 	require.NoError(t, os.WriteFile(junk, []byte("not a key"), 0o600))
-	assert.Error(t, startBrowserPin(t.Context(), browserConfig{pinURL: missing.pinURL, keysFile: junk}, nil, nil))
+	_, err = startBrowserPin(t.Context(), browserConfig{pinURL: missing.pinURL, keysFile: junk}, nil, nil)
+	assert.Error(t, err)
 }
 
 func TestDaemonFlags_BrowserPinDefaults(t *testing.T) {

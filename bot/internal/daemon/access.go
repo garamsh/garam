@@ -121,6 +121,11 @@ type AccessOptions struct {
 	// directory per workspace that its provider binds into it (ADR 0063). Empty, or with a provider
 	// that binds none (interface 3's SOCK-1), a Bot's controller-mode tools are unavailable to it.
 	ToolSockets string
+	// Screens starts the browsers of the Bots' screen targets, and ScreenRound is how often a running
+	// one is checked against its Bot's declaration (DefaultScreenRound where zero). The daemon serves
+	// no screen tools where Screens is nil.
+	Screens     ScreenLauncher
+	ScreenRound time.Duration
 	// Origin is the URL the server is reached at, which a proof's htu names (PROOF-1).
 	Origin string
 	// MaxDials answers the most dials held open at once; DefaultMaxDials where nil.
@@ -245,6 +250,7 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 	}
 	if opts.ToolSockets != "" {
 		s.tools = newToolSockets(opts.ToolSockets, s.log)
+		s.tools.screens, s.tools.round = opts.Screens, opts.ScreenRound
 	}
 	mux := http.NewServeMux()
 	ws := access.WorkspacesPath + "{attachment}"

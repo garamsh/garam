@@ -24,6 +24,9 @@ type AccessBot struct {
 	// no tool proxy for, and ControllerTools names its controller-mode entries, which it serves at sockets.
 	ServerTools     bool
 	ControllerTools []string
+	// ScreenTargets are the Bot's screen targets that are on and that the daemon runs: the browser's,
+	// as the declaration stands now, narrowed as the desktop narrowed it.
+	ScreenTargets []declaration.ScreenTarget
 	// AuthKind is how the Bot reaches its model (OBJ-9): v1alpha1.AuthKindSubscription where the place
 	// keeps a login for its harness, and AuthKindAPIKey, the model gateway, otherwise.
 	AuthKind string
@@ -70,6 +73,11 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 	}
 	if bot.Spec.WorkspaceStart != nil {
 		answer.WorkspaceStart = bot.Spec.WorkspaceStart.Time
+	}
+	for _, t := range bot.Spec.ScreenTargets {
+		if t.Enabled && t.Kind == declaration.ScreenBrowser {
+			answer.ScreenTargets = append(answer.ScreenTargets, t)
+		}
 	}
 	for _, t := range bot.Spec.Permissions.Tools {
 		if t.Server == "" {

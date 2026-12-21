@@ -7,20 +7,20 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/screen"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
@@ -37,6 +37,10 @@ const maxSocketPath = 107
 type toolSockets struct {
 	root string
 	log  *slog.Logger
+	// screens starts the targets of a Bot's screen tools, and is nil where the daemon serves none.
+	screens ScreenLauncher
+	// round is how often a running target is checked against the Bot's declaration.
+	round time.Duration
 
 	mu sync.Mutex
 	// controllers is each place's tool surface, by its namespace, made with a key of its own at the
@@ -52,6 +56,9 @@ type socketSet struct {
 	bot, uid string
 	dir      string
 	servers  map[string]*http.Server
+	// manager runs the Bot's screen targets while its socket is served, and stop ends it.
+	manager *screen.Manager
+	stop    context.CancelFunc
 }
 
 func newToolSockets(root string, log *slog.Logger) *toolSockets {
@@ -129,8 +136,12 @@ func (t *toolSockets) serve(c caller, ws workspace.Name, entries []string) ([]ac
 		set = &socketSet{place: c.place, bot: c.name, uid: c.bot.UID, dir: t.dirOf(ws), servers: map[string]*http.Server{}}
 		t.sets[ws] = set
 	}
-	set.close(entries)
-	tools := make([]access.Tool, 0, len(entries))
+	screens := t.screens != nil && len(c.bot.ScreenTargets) > 0
+	if screens && slices.Contains(entries, ScreenEntry) {
+		return nil, fmt.Errorf("the tool name %s is the daemon's screen tools, and a Bot that declares screen targets cannot name a tool of its own so", ScreenEntry)
+	}
+	set.close(keeping(entries, screens))
+	tools := make([]access.Tool, 0, len(entries)+1)
 	for _, entry := range entries {
 		if _, ok := set.servers[entry]; !ok {
 			server, err := t.listen(g, set.dir, entry)
@@ -141,30 +152,24 @@ func (t *toolSockets) serve(c caller, ws workspace.Name, entries []string) ([]ac
 		}
 		tools = append(tools, access.Tool{Name: entry, Socket: path.Join(ToolSocketDir, entry)})
 	}
+	if screens {
+		if _, ok := set.servers[ScreenEntry]; !ok {
+			server, err := t.listenScreen(set, c.place)
+			if err != nil {
+				return nil, err
+			}
+			set.servers[ScreenEntry] = server
+		}
+		tools = append(tools, access.Tool{Name: ScreenEntry, Socket: path.Join(ToolSocketDir, ScreenEntry)})
+	}
+	slices.SortFunc(tools, func(a, b access.Tool) int { return strings.Compare(a.Name, b.Name) })
 	return tools, nil
 }
 
 // listen serves entry's surface at its socket in dir, which any account of the workspace may
 // connect to (SOCK-1): the tool token, not the socket, is what admits a call (CTRL-2).
 func (t *toolSockets) listen(g *toolproxy.Controller, dir, entry string) (*http.Server, error) {
-	socket := filepath.Join(dir, entry)
-	if len(socket) > maxSocketPath {
-		return nil, fmt.Errorf("the tool socket %s is longer than a Unix socket's path holds", socket)
-	}
-	// A socket left by a daemon that ended without closing it is made again.
-	if err := os.Remove(socket); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("remove the earlier tool socket: %w", err)
-	}
-	listener, err := net.Listen("unix", socket)
-	if err != nil {
-		return nil, fmt.Errorf("listen at the tool socket: %w", err)
-	}
-	if err := os.Chmod(socket, 0o666); err != nil {
-		return nil, errors.Join(fmt.Errorf("set the tool socket's mode: %w", err), listener.Close())
-	}
-	server := &http.Server{Handler: g.Socket(entry), ReadHeaderTimeout: 10 * time.Second}
-	go func() { _ = server.Serve(listener) }()
-	return server, nil
+	return listenOn(filepath.Join(dir, entry), g.Socket(entry))
 }
 
 // issue is a tool token of the caller's controller-mode entry, issued by the place's own issuer (interface
@@ -198,7 +203,7 @@ func (t *toolSockets) prune() {
 			}
 			delete(t.sets, name)
 		default:
-			set.close(bot.ControllerTools)
+			set.close(keeping(bot.ControllerTools, t.screens != nil && len(bot.ScreenTargets) > 0))
 		}
 	}
 }
@@ -219,6 +224,18 @@ func (s *socketSet) close(keep []string) {
 		if !slices.Contains(keep, entry) {
 			_ = server.Close()
 			delete(s.servers, entry)
+			if entry == ScreenEntry && s.stop != nil {
+				s.stop()
+				s.stop, s.manager = nil, nil
+			}
 		}
 	}
+}
+
+// keeping is entries, and the screen socket where the Bot has one.
+func keeping(entries []string, screens bool) []string {
+	if !screens {
+		return entries
+	}
+	return append(slices.Clone(entries), ScreenEntry)
 }

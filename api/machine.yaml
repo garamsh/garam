@@ -2535,6 +2535,13 @@ components:
           enum: ['urn:ietf:params:oauth:client-assertion-type:jwt-bearer']
         client_assertion:
           type: string
+        dpop_jkt:
+          type: string
+          description: >-
+            The JWK thumbprint of the key a bot's delegated token is
+            bound to, which the installation names so that the token
+            is answered active only with the key it was bound to
+            (RFC 9449 §10, ADR-0374 in garam-server).
     Introspection:
       type: object
       description: >-
@@ -2560,6 +2567,24 @@ components:
         sid:
           type: string
           description: The id of the session row the token was exchanged from.
+        client_id:
+          type: string
+          description: >-
+            The device the token was asked for, the GRN of a session's
+            client or of an instance, on a bot's delegated token.
+        scope:
+          type: string
+          description: The actions the token was asked for, space-separated.
+        act:
+          type: object
+          description: >-
+            RFC 8693's actor, on a bot's delegated token: the bot that
+            acts for the owner the token's `sub` names.
+          required: [sub]
+          properties:
+            sub:
+              type: string
+              description: The bot's GRN.
     OAuthError:
       type: object
       description: RFC 6749's error response (ADR-0102).

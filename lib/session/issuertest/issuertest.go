@@ -60,6 +60,13 @@ type Issuer struct {
 	// DeviceNames are the device_name values the code redemptions
 	// carried.
 	DeviceNames []string
+	// Exchanged, where set, alters the claims of a delegated token and
+	// the answer around it before they are sent, so a test can answer
+	// what the client must refuse.
+	Exchanged func(claims map[string]any, answer map[string]any)
+	// Exchanges are the bot assertions the token endpoint accepted, in
+	// order.
+	Exchanges []Exchange
 	// AlwaysRefuseNonce makes the issuer answer use_dpop_nonce to every
 	// proof, whatever nonce it names.
 	AlwaysRefuseNonce bool
@@ -81,6 +88,8 @@ type Proof struct {
 type grant struct {
 	redirect, challenge, nonce string
 }
+
+const exchangeGrant = "urn:ietf:params:oauth:grant-type:token-exchange"
 
 // keyID is the published key's id.
 const keyID = "issuertest"
@@ -173,7 +182,8 @@ func (i *Issuer) authorize(w http.ResponseWriter, r *http.Request, base string) 
 }
 
 func (i *Issuer) token(w http.ResponseWriter, r *http.Request, base string) {
-	if err := r.ParseForm(); err != nil || r.Form.Get("client_id") != Client {
+	// An exchange names no client: its subject token says whose session it is.
+	if err := r.ParseForm(); err != nil || (r.Form.Get("client_id") != Client && r.Form.Get("grant_type") != exchangeGrant) {
 		send(w, http.StatusBadRequest, map[string]string{"error": "invalid_client"})
 		return
 	}
@@ -201,6 +211,8 @@ func (i *Issuer) token(w http.ResponseWriter, r *http.Request, base string) {
 		answer := i.pair(proved.Thumbprint)
 		answer["id_token"] = idToken
 		send(w, http.StatusOK, answer)
+	case exchangeGrant:
+		i.exchange(w, r, base, proved)
 	case "refresh_token":
 		bound, live := i.refresh[r.Form.Get("refresh_token")]
 		if !live || bound != proved.Thumbprint {
@@ -214,6 +226,84 @@ func (i *Issuer) token(w http.ResponseWriter, r *http.Request, base string) {
 	default:
 		send(w, http.StatusBadRequest, map[string]string{"error": "unsupported_grant_type"})
 	}
+}
+
+// Exchange is what an accepted exchange for a bot carried.
+type Exchange struct {
+	Bot, Audience string
+	Scope         []string
+	// Bound is the thumbprint of the assertion's cnf.jwk.
+	Bound string
+}
+
+// exchange answers a desktop's exchange for a bot as garam-server's
+// does: the subject token is a live session's access token, the
+// assertion is signed by the key the session is bound to, is not older
+// than a minute, names the token endpoint and a jti not seen, and
+// carries a public P-256 key, and a delegated token bound to that key
+// is answered; i.mu is held.
+func (i *Issuer) exchange(w http.ResponseWriter, r *http.Request, base string, proved Proof) {
+	refuse := func() { send(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"}) }
+	if !strings.HasPrefix(r.Form.Get("subject_token"), "access-") || r.Form.Get("scope") == "" {
+		refuse()
+		return
+	}
+	token, err := jwt.ParseSigned(r.Form.Get("actor_token"), []jose.SignatureAlgorithm{jose.ES256})
+	if err != nil || len(token.Headers) != 1 || token.Headers[0].JSONWebKey == nil {
+		refuse()
+		return
+	}
+	head := token.Headers[0]
+	if typ, _ := head.ExtraHeaders[jose.HeaderType].(string); typ != "bot-assertion+jwt" {
+		refuse()
+		return
+	}
+	var claims struct {
+		jwt.Claims
+		CNF struct {
+			JWK jose.JSONWebKey `json:"jwk"`
+		} `json:"cnf"`
+	}
+	if token.Claims(head.JSONWebKey.Key, &claims) != nil {
+		refuse()
+		return
+	}
+	signer, err := head.JSONWebKey.Thumbprint(crypto.SHA256)
+	bound, err2 := claims.CNF.JWK.Thumbprint(crypto.SHA256)
+	if err != nil || err2 != nil || base64.RawURLEncoding.EncodeToString(signer) != proved.Thumbprint ||
+		!claims.CNF.JWK.IsPublic() || claims.ID == "" || i.spent["assertion:"+claims.ID] ||
+		len(claims.Audience) != 1 || claims.Audience[0] != base+"/oauth/token" || claims.Subject == "" ||
+		claims.Expiry == nil || claims.IssuedAt == nil || claims.Expiry.Time().Sub(claims.IssuedAt.Time()) > time.Minute ||
+		i.now().Sub(claims.IssuedAt.Time()).Abs() > time.Minute {
+		refuse()
+		return
+	}
+	i.spent["assertion:"+claims.ID] = true
+	jkt := base64.RawURLEncoding.EncodeToString(bound)
+	i.Exchanges = append(i.Exchanges, Exchange{Bot: claims.Subject, Audience: r.Form.Get("audience"),
+		Scope: strings.Fields(r.Form.Get("scope")), Bound: jkt})
+	now := time.Now()
+	delegated := map[string]any{"iss": base, "sub": Subject, "act": map[string]any{"sub": claims.Subject},
+		"aud": r.Form.Get("audience"), "scope": r.Form.Get("scope"), "client_id": Client, "cnf": map[string]any{"jkt": jkt},
+		"iat": now.Unix(), "exp": now.Add(10 * time.Minute).Unix(), "jti": "d-" + strconv.Itoa(len(i.Exchanges)), "sid": "s1"}
+	answer := map[string]any{"token_type": "DPoP", "expires_in": 600, "issued_token_type": "urn:ietf:params:oauth:token-type:jwt"}
+	if i.Exchanged != nil {
+		i.Exchanged(delegated, answer)
+	}
+	signingKey := i.key
+	if i.SignWith != nil {
+		signingKey = i.SignWith
+	}
+	sig, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: signingKey},
+		(&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", keyID))
+	if err == nil {
+		answer["access_token"], err = jwt.Signed(sig).Claims(delegated).Serialize()
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	send(w, http.StatusOK, answer)
 }
 
 // pair issues the next access and refresh tokens, the refresh token

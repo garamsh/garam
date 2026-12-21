@@ -114,6 +114,10 @@ type HubParts struct {
 	// Notify shows a notice on the screen: a personal bot opened a bot
 	// of an organization that is none of its own. Nil shows none.
 	Notify func(Notice)
+	// TokenServices are the connections the token broker exchanges for
+	// itself under a bot's GRN, by name (ADR-0372), and binds to every
+	// bot of the PC. Nil has the broker exchange none.
+	TokenServices map[string]tokenbroker.Service
 	// Egress is the place a registered bot's declared egress is narrowed
 	// in; nil has the PC narrow none.
 	Egress EgressPlace
@@ -235,7 +239,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		return Hub{}, err
 	}
 	orgHub.offered.automations = automations
-	apps, broker := appsOf(platform2, registered, gateway)
+	var local localBots
+	if parts.Daemon != nil {
+		local = parts.Daemon
+	}
+	apps, broker := appsOf(platform2, registered, gateway, local, parts.TokenServices)
 	toolOptions := []bottool.Option{
 		bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
 		bottool.WithApplications(applicationAsks{

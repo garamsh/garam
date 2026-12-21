@@ -30,17 +30,28 @@ const accessToken = "ya29.short-lived-access-token"
 
 var now = time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
 
-// workspaces holds ann's workspace, registration REG1 with acme as ann.
+// workspaces holds ann's workspace, registration REG1 with acme as ann,
+// and the personal bot pat's, uid grn:root/iam/bot/p1.
 type workspaces struct{ err error }
 
-func (w workspaces) ActingFor(_ context.Context, name, uid string) (registeredbot.Acting, bool, error) {
+const (
+	annGRN = "grn:acme/iam/bot/ann"
+	patGRN = "grn:root/iam/bot/p1"
+)
+
+func (w workspaces) PrincipalFor(_ context.Context, name, uid string) (tokenbroker.Principal, bool, error) {
 	if w.err != nil {
-		return registeredbot.Acting{}, false, w.err
+		return tokenbroker.Principal{}, false, w.err
 	}
-	if name != egresssocket.ID("ann") || uid != "REG1" {
-		return registeredbot.Acting{}, false, nil
+	switch {
+	case name == egresssocket.ID("ann") && uid == "REG1":
+		return tokenbroker.Principal{Bot: annGRN, Acting: func(context.Context) (registeredbot.Acting, bool, error) {
+			return registeredbot.Acting{Organization: "acme", Slug: "ann", Token: "bot-credential"}, true, nil
+		}}, true, nil
+	case name == egresssocket.ID("pat") && uid == patGRN:
+		return tokenbroker.Principal{Bot: patGRN}, true, nil
 	}
-	return registeredbot.Acting{Organization: "acme", Slug: "ann", Token: "bot-credential"}, true, nil
+	return tokenbroker.Principal{}, false, nil
 }
 
 // garam issues the mail connection to acme's ann, refuses any other
@@ -70,15 +81,19 @@ func newGaram() *garam {
 // serving serves a broker over w and g on its socket in a gateway's
 // folder, logging to the buffer it answers, and answers a client the
 // gateway would be.
-func serving(t *testing.T, w tokenbroker.Workspaces, g tokenbroker.Garam) (tokenv1.TokenBrokerClient, string, *bytes.Buffer) {
+func serving(t *testing.T, w tokenbroker.Workspaces, g tokenbroker.Garam, with ...func(*tokenbroker.Config)) (tokenv1.TokenBrokerClient, string, *bytes.Buffer) {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "tb")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
 	logs := &bytes.Buffer{}
-	b := tokenbroker.New(tokenbroker.Config{Workspaces: w, Garam: g, Log: slog.New(slog.NewTextHandler(logs, nil)),
-		Now: func() time.Time { return now }})
+	cfg := tokenbroker.Config{Workspaces: w, Garam: g, Log: slog.New(slog.NewTextHandler(logs, nil)),
+		Now: func() time.Time { return now }}
+	for _, f := range with {
+		f(&cfg)
+	}
+	b := tokenbroker.New(cfg)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- b.Serve(ctx, egresssocket.TokenBroker(dir)) }()

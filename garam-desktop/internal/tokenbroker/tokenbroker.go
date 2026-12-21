@@ -1,21 +1,29 @@
 // Package tokenbroker is the PC's app connection token broker: the
 // desktop serves sluice's sluice.token.v1.TokenBroker/IssueToken to the
-// PC's egress gateway on a Unix socket of mode 0600, names the
-// registered bot whose workspace asks from the Sandbox the desktop
-// wrote for that workspace in the gateway's table, and asks garam for
-// the token with that bot's own credential (ADR-0346, sluice ADR 0008).
-// The socket's permissions authenticate the gateway. It stores no token
-// and logs none.
+// PC's egress gateway on a Unix socket of mode 0600 and names the bot
+// whose workspace asks from the Sandbox the desktop wrote for that
+// workspace in the gateway's table (ADR-0346, sluice ADR 0008). A
+// connection the desktop is configured to exchange itself is answered
+// by the exchange of garam-server ADR-0372 under the bot's GRN: the
+// session's key signs the bot's assertion, which carries the proof key
+// the gateway sent, and the token garam answers is bound to that key.
+// Any other connection of a registered bot is asked of garam with that
+// bot's own credential. The socket's permissions authenticate the
+// gateway. It stores no token and logs none.
 package tokenbroker
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/garamsh/sluice/tokenapi/tokenv1"
@@ -24,6 +32,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
@@ -38,6 +47,13 @@ const (
 	// requestTimeout bounds one call to garam. The gateway waits on it and
 	// asks again itself.
 	requestTimeout = 10 * time.Second
+	// maxLifetime is the longest a delegated token lives (garam-server
+	// ADR-0362).
+	maxLifetime = 10 * time.Minute
+	// maxScope is how many actions an exchange may name.
+	maxScope = 32
+	// dpop is the token type of a token bound to the proof key.
+	dpop = "DPoP"
 )
 
 // Token is garam's answer: an access token and where it goes.
@@ -55,12 +71,41 @@ type Header struct {
 	Scheme string
 }
 
-// Refusal is garam's answer other than a token: its HTTP status.
+// Refusal is garam's answer other than a token: its HTTP status and,
+// where it named one, its OAuth error.
 type Refusal struct {
 	Status int
+	Code   string
 }
 
-func (r *Refusal) Error() string { return fmt.Sprintf("garam answered %d", r.Status) }
+func (r *Refusal) Error() string { return fmt.Sprintf("garam answered %d %s", r.Status, r.Code) }
+
+// Service is a connection the desktop exchanges for itself, as garam's
+// own API: the audience and scope the exchange names, and where and how
+// the gateway presents the token.
+type Service struct {
+	Audience string
+	// Scope names one to 32 actions.
+	Scope  []string
+	Hosts  []string
+	Header Header
+}
+
+// Delegated is the token garam issued for one bot.
+type Delegated struct {
+	AccessToken string
+	// TokenType is the token_type garam answered.
+	TokenType string
+	ExpiresIn time.Duration
+}
+
+// Delegator exchanges the session's access token and an assertion the
+// session's key signs for a token of the bot bound to proofJWK
+// (garam-server ADR-0372). Its error is a *Refusal where garam answered
+// one.
+type Delegator interface {
+	Exchange(ctx context.Context, bot string, proofJWK json.RawMessage, audience string, scope []string) (Delegated, error)
+}
 
 // Garam asks garam for the access token of connection for the
 // registered bot acting, with its own credential. Its error is a
@@ -69,17 +114,31 @@ type Garam interface {
 	ConnectionToken(ctx context.Context, acting registeredbot.Acting, connection string) (Token, error)
 }
 
-// Workspaces answers the registered bot whose workspace the gateway
-// knows by the Sandbox name and uid the desktop wrote for it, and false
-// for any other.
+// Principal is the bot a workspace belongs to.
+type Principal struct {
+	// Bot is the bot's GRN: the sub of its assertion and the act.sub of
+	// its token.
+	Bot string
+	// Acting answers the credential of the bot's registration for a
+	// connection garam is asked for, and false where this PC holds none.
+	// A personal bot has none.
+	Acting func(ctx context.Context) (registeredbot.Acting, bool, error)
+}
+
+// Workspaces answers the bot whose workspace the gateway knows by the
+// Sandbox name and uid the desktop wrote for it, and false for any
+// other.
 type Workspaces interface {
-	ActingFor(ctx context.Context, sandboxName, uid string) (registeredbot.Acting, bool, error)
+	PrincipalFor(ctx context.Context, sandboxName, uid string) (Principal, bool, error)
 }
 
 // Config is what a Broker is made from.
 type Config struct {
 	Workspaces Workspaces
 	Garam      Garam
+	// Services are the connections, by name, answered by Delegation.
+	Services   map[string]Service
+	Delegation Delegator
 	Log        *slog.Logger
 	// Now is time.Now when nil.
 	Now func() time.Time
@@ -150,18 +209,34 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 		log.Info("a token request is refused: the Sandbox is not the desktop's")
 		return nil, notOurs
 	}
-	acting, ok, err := b.cfg.Workspaces.ActingFor(ctx, sandbox.GetName(), sandbox.GetUid())
+	principal, ok, err := b.cfg.Workspaces.PrincipalFor(ctx, sandbox.GetName(), sandbox.GetUid())
 	switch {
 	case err != nil:
 		log.Warn("a token request is refused: the registrations could not be read", "error", err)
 		return nil, status.Error(codes.Unavailable, "the registrations could not be read")
 	case !ok:
-		log.Info("a token request is refused: no active registered bot has the workspace")
+		log.Info("a token request is refused: no bot has the workspace")
 		return nil, notOurs
 	}
-	log = log.With("organization", acting.Organization, "bot", acting.Slug)
+	log = log.With("bot", principal.Bot)
 	ask, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
+	if service, ok := b.cfg.Services[req.GetConnection()]; ok {
+		return b.delegate(ask, log, principal.Bot, req.GetProofJwk(), service)
+	}
+	if principal.Acting == nil {
+		log.Info("a token request is refused: a personal bot holds no connection garam is asked for")
+		return nil, notOurs
+	}
+	acting, ok, err := principal.Acting(ctx)
+	switch {
+	case err != nil:
+		log.Warn("a token request is refused: the registrations could not be read", "error", err)
+		return nil, status.Error(codes.Unavailable, "the registrations could not be read")
+	case !ok:
+		log.Info("a token request is refused: this PC holds no credential for the bot")
+		return nil, notOurs
+	}
 	token, err := b.cfg.Garam.ConnectionToken(ask, acting, req.GetConnection())
 	if err == nil {
 		err = check(token, b.cfg.Now())
@@ -176,6 +251,103 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 		AccessToken: token.AccessToken, ExpiresAt: timestamppb.New(token.ExpiresAt), Hosts: token.Hosts,
 		Header: &tokenv1.Header{Name: token.Header.Name, Scheme: token.Header.Scheme},
 	}, nil
+}
+
+// delegate answers a service's token by the exchange of garam-server
+// ADR-0372, bound to proofJWK, the key the gateway sent. It refuses an
+// answer that is not what the exchange asks for: a token that lives
+// over ten minutes, one that is not DPoP, one not bound to the key, one
+// whose actor is not the bot, or one with no owner.
+func (b *Broker) delegate(ctx context.Context, log *slog.Logger, bot, proofJWK string, service Service) (*tokenv1.IssueTokenResponse, error) {
+	if b.cfg.Delegation == nil || len(service.Scope) == 0 || len(service.Scope) > maxScope {
+		log.Error("a service is configured and no exchange can be made for it")
+		return nil, status.Error(codes.Unavailable, "garam issued no token now")
+	}
+	key, err := connection.ParseProofKey([]byte(proofJWK))
+	if err != nil {
+		log.Info("a token request is refused: the proof key does not check")
+		return nil, status.Error(codes.InvalidArgument, "the request carries no proof key that checks")
+	}
+	delegated, err := b.cfg.Delegation.Exchange(ctx, bot, json.RawMessage(proofJWK), service.Audience, service.Scope)
+	var owner string
+	if err == nil {
+		owner, err = checkDelegated(delegated, bot, key.Thumbprint())
+	}
+	if err != nil {
+		refused := delegationStatus(err)
+		log.Info("garam issued no token", "code", status.Code(refused).String(), "error", err)
+		return nil, refused
+	}
+	expires := b.cfg.Now().Add(delegated.ExpiresIn)
+	log.Info("a token is issued", "expiresAt", expires, "tokenType", delegated.TokenType)
+	comment, ok := connection.UserAgentCommentOf(bot, owner)
+	if !ok {
+		log.Warn("no user-agent comment is sent: the bot's or its owner's GRN holds a character the comment does not allow")
+	}
+	return &tokenv1.IssueTokenResponse{
+		AccessToken: delegated.AccessToken, ExpiresAt: timestamppb.New(expires), Hosts: slices.Clone(service.Hosts),
+		Header:           &tokenv1.Header{Name: service.Header.Name, Scheme: service.Header.Scheme},
+		UserAgentComment: comment, TokenType: dpop,
+	}, nil
+}
+
+// checkDelegated refuses what garam answered unless it is a DPoP token
+// of at most ten minutes, bound to jkt, acting for bot, with an owner,
+// and answers the owner's GRN. The signature is not checked: garam
+// issued the token over the connection the session holds, and the
+// broker checks only that it is the token it asked for.
+func checkDelegated(d Delegated, bot, jkt string) (string, error) {
+	var claims struct {
+		Subject string `json:"sub"`
+		Actor   struct {
+			Subject string `json:"sub"`
+		} `json:"act"`
+		Confirmation struct {
+			JKT string `json:"jkt"`
+		} `json:"cnf"`
+	}
+	parts := strings.Split(d.AccessToken, ".")
+	payload, decoded := []byte(nil), error(nil)
+	if len(parts) == 3 {
+		payload, decoded = base64.RawURLEncoding.DecodeString(parts[1])
+	}
+	switch {
+	case d.ExpiresIn <= 0 || d.ExpiresIn > maxLifetime:
+		return "", fmt.Errorf("%w: the token lives %s, over the %s the exchange allows", errAnswer, d.ExpiresIn, maxLifetime)
+	case !strings.EqualFold(d.TokenType, dpop):
+		return "", fmt.Errorf("%w: the token is not a DPoP token", errAnswer)
+	case len(parts) != 3 || decoded != nil || json.Unmarshal(payload, &claims) != nil:
+		return "", fmt.Errorf("%w: the token is not a JWT", errAnswer)
+	case claims.Subject == "":
+		return "", fmt.Errorf("%w: the token names no owner", errAnswer)
+	case claims.Confirmation.JKT != jkt:
+		return "", fmt.Errorf("%w: the token is not bound to the key the request carried", errAnswer)
+	case claims.Actor.Subject != bot:
+		return "", fmt.Errorf("%w: the token does not act for the bot asked", errAnswer)
+	}
+	for i := 0; i < len(d.AccessToken); i++ {
+		if c := d.AccessToken[i]; c < 0x21 || c > 0x7e {
+			return "", fmt.Errorf("%w: the token is not visible ASCII", errAnswer)
+		}
+	}
+	return claims.Subject, nil
+}
+
+// delegationStatus is the answer to the gateway for a failed exchange:
+// a refusal garam decided, a 4xx other than a rejected session or a
+// throttle, is permission denied, and every other failure, an answer
+// that does not check among them, is unavailable. It carries none of
+// garam's message.
+func delegationStatus(err error) error {
+	if refused, ok := errors.AsType[*Refusal](err); ok && refused.Status >= 400 && refused.Status < 500 &&
+		refused.Status != 401 && refused.Status != 429 {
+		if refused.Code == "invalid_request" {
+			// The exchange the desktop made is malformed: no workspace's doing, and no retry mends it.
+			return status.Error(codes.Internal, "the desktop's exchange is refused as malformed")
+		}
+		return status.Error(codes.PermissionDenied, "the workspace may not use the connection")
+	}
+	return status.Error(codes.Unavailable, "garam issued no token now")
 }
 
 // errAnswer is an answer of garam's the broker takes as no answer.

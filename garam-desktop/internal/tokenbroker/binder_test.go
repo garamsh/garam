@@ -97,22 +97,123 @@ func TestBind_BindsEachCredentialedRegisteredBotTheConnectionsItsAllowListsGrant
 	assert.Equal(t, want[:3], gw.set[2], "an organization the owner may not read is bound nothing")
 }
 
-func TestActingFor_NamesTheActiveRegisteredBotOfTheSandboxAlone(t *testing.T) {
+func TestPrincipalFor_NamesTheActiveRegisteredBotOfTheSandboxAlone(t *testing.T) {
 	b := tokenbroker.NewBinder(registrations{}, &platform{}, &apps{})
 
-	acting, ok, err := b.ActingFor(t.Context(), egresssocket.ID("ann-local"), "REG1")
+	principal, ok, err := b.PrincipalFor(t.Context(), egresssocket.ID("ann-local"), "REG1")
 	require.NoError(t, err)
 	require.True(t, ok)
+	assert.Equal(t, "grn:acme/iam/bot/ann", principal.Bot)
+	acting, held, err := principal.Acting(t.Context())
+	require.NoError(t, err)
+	require.True(t, held)
 	assert.Equal(t, registeredbot.Acting{Organization: "acme", Slug: "ann", Token: "ann-credential"}, acting)
 
 	for name, sandbox := range map[string][2]string{
-		"another registration's id":     {egresssocket.ID("ann-local"), "REG2"},
-		"the bot's name, not its id":    {"ann-local", "REG1"},
-		"an ended registration":         {egresssocket.ID("dee-local"), "REG4"},
-		"a registration with no secret": {egresssocket.ID("cy-local"), "REG3"},
+		"another registration's id":  {egresssocket.ID("ann-local"), "REG2"},
+		"the bot's name, not its id": {egresssocket.ID("ann-local")[1:], "REG1"},
+		"an ended registration":      {egresssocket.ID("dee-local"), "REG4"},
 	} {
-		_, ok, err := b.ActingFor(t.Context(), sandbox[0], sandbox[1])
+		_, ok, err := b.PrincipalFor(t.Context(), sandbox[0], sandbox[1])
 		require.NoError(t, err, name)
 		assert.False(t, ok, name)
 	}
+
+	lost, ok, err := b.PrincipalFor(t.Context(), egresssocket.ID("cy-local"), "REG3")
+	require.NoError(t, err)
+	require.True(t, ok, "a bot whose credential this PC lost is still a bot of this PC")
+	_, held, err = lost.Acting(t.Context())
+	require.NoError(t, err)
+	assert.False(t, held, "and holds no credential to ask garam with")
+}
+
+// personal is the personal bot pat, and nothing else, while err is nil.
+type personal struct{ err error }
+
+func (p personal) PersonalBots(context.Context) ([]tokenbroker.PersonalBot, error) {
+	if p.err != nil {
+		return nil, p.err
+	}
+	return []tokenbroker.PersonalBot{{Bot: "pat-local", GRN: "grn:root/iam/bot/p1"}}, nil
+}
+
+var garamService = tokenbroker.Service{Audience: "codehub", Scope: []string{"read"}, Hosts: []string{"api.garam.example"},
+	Header: tokenbroker.Header{Name: "Authorization", Scheme: "DPoP"}}
+
+func TestBind_BindsTheServicesToEveryBotOfThisPCPersonalOnesIncluded(t *testing.T) {
+	gw := &apps{}
+	b := tokenbroker.NewBinder(registrations{}, &platform{}, gw,
+		tokenbroker.WithServices(map[string]tokenbroker.Service{"garam": garamService}),
+		tokenbroker.WithPersonalBots(personal{}))
+
+	require.NoError(t, b.Bind(t.Context()))
+
+	bound := func(bot string) []string {
+		var names []string
+		for _, a := range b.Of(bot) {
+			names = append(names, a.Connection)
+		}
+		return names
+	}
+	assert.Equal(t, []string{"garam", "mail", "drive"}, bound("ann-local"))
+	assert.Equal(t, []string{"garam"}, bound("cy-local"), "a bot with no credential on this PC is bound the services, which need none")
+	assert.Equal(t, []string{"garam"}, bound("pat-local"))
+	assert.Empty(t, bound("dee-local"), "an ended registration is bound nothing")
+	assert.Contains(t, gw.set[0], egress.App{Bot: "pat-local", Registration: "grn:root/iam/bot/p1", Organization: "root",
+		Connection: "garam", Hosts: []string{"api.garam.example"}})
+}
+
+func TestBind_TheServiceAnswersTheConnectionOfItsNameAndNoOrganizationsOne(t *testing.T) {
+	gw := &apps{}
+	b := tokenbroker.NewBinder(registrations{}, &platform{}, gw,
+		tokenbroker.WithServices(map[string]tokenbroker.Service{"drive": garamService}))
+
+	require.NoError(t, b.Bind(t.Context()))
+
+	for _, a := range b.Of("ann-local") {
+		if a.Connection == "drive" {
+			assert.Equal(t, []string{"api.garam.example"}, a.Hosts, "the organization's drive does not shadow the desktop's")
+		}
+	}
+	assert.Len(t, b.Of("ann-local"), 2)
+}
+
+func TestBind_KeepsThePersonalBotsItHadWhereTheyCannotBeRead(t *testing.T) {
+	gw := &apps{}
+	p := &flaky{}
+	b := tokenbroker.NewBinder(registrations{}, &platform{}, gw,
+		tokenbroker.WithServices(map[string]tokenbroker.Service{"garam": garamService}), tokenbroker.WithPersonalBots(p))
+	require.NoError(t, b.Bind(t.Context()))
+
+	p.err = errorx.New(errorx.KindUnavailable, "garam.sh did not answer")
+	err := b.Bind(t.Context())
+
+	require.Error(t, err)
+	assert.Equal(t, []string{"garam"}, func() (n []string) {
+		for _, a := range b.Of("pat-local") {
+			n = append(n, a.Connection)
+		}
+		return
+	}())
+}
+
+// flaky is personal whose err can be set.
+type flaky struct{ err error }
+
+func (f *flaky) PersonalBots(ctx context.Context) ([]tokenbroker.PersonalBot, error) {
+	return personal{err: f.err}.PersonalBots(ctx)
+}
+
+func TestPrincipalFor_NamesThePersonalBotByItsGRNAndSandbox(t *testing.T) {
+	b := tokenbroker.NewBinder(registrations{}, &platform{}, &apps{}, tokenbroker.WithPersonalBots(personal{}))
+
+	principal, ok, err := b.PrincipalFor(t.Context(), egresssocket.ID("pat-local"), "grn:root/iam/bot/p1")
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Equal(t, "grn:root/iam/bot/p1", principal.Bot)
+	assert.Nil(t, principal.Acting, "a personal bot holds no credential")
+
+	_, ok, err = b.PrincipalFor(t.Context(), egresssocket.ID("pat-local"), "grn:root/iam/bot/p2")
+	require.NoError(t, err)
+	assert.False(t, ok, "another bot's GRN")
 }

@@ -173,6 +173,7 @@ A record or a title below that says `sherlock` names the in-house agent and its 
 | `adr/0124-keep-the-connectors-serving-certificate-and-key-in-a-secret-so-a-restart-serves-the-certificate-it-had.md` | Keep the connector's serving certificate and key in a Secret, so a restart serves the certificate it had | accepted; supersedes in part ADR-0097; amends ADR-0091 decision 2 |
 | `adr/0125-give-the-agent-sandbox-place-the-charts-tool-issuer-where-the-charts-tool-proxy-is-its-tool-proxy.md` | Give the agent-sandbox place the chart's tool issuer where the chart's tool proxy is its tool proxy | accepted; amends ADR-0123 |
 | `adr/0126-hold-an-agent-sandbox-places-workspace-in-an-emptydir-where-it-keeps-no-claim-so-a-non-root-container-writes-it-whatever-its-image-holds.md` | Hold an agent-sandbox place's /workspace in an emptyDir where it keeps no claim, so a non-root container writes it whatever its image holds | accepted; supersedes in part garam-bot ADR-0103 |
+| `adr/0127-give-an-agent-sandbox-places-workspace-a-no-proxy-of-the-loopback-names-so-its-harness-reaches-the-adapters-own-listener.md` | Give an agent-sandbox place's workspace a NO_PROXY of the loopback names, so its harness reaches the adapter's own listener | accepted; supersedes in part ADR 0123 |
 
 ### A note on ADR-0083
 

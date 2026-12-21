@@ -270,6 +270,7 @@ export interface paths {
          * @description The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
          *     `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
          *     `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+         *     **A native client's session is bound to a key** (garam-server ADR-0362 decision 8, ADR-0370). Its code redemption and each of its refreshes carry one `DPoP` proof (RFC 9449) with a nonce garam issued. At the redemption the proof's key is the session's key, and garam keeps its RFC 7638 thumbprint on the session; at a refresh the proof must be by that same key, and a refresh token presented with another key's proof answers `invalid_grant` and is not spent. A proof missing, malformed, spent before or naming another request answers `invalid_dpop_proof`; one without a current nonce answers `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client sends the request again with it. A `web` client's redemption carries no proof and ignores one. A native client's refresh token lapses 90 days after the session's last use, each refresh moving the lapse, where the CLI's device grant keeps its 30.
          *     `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
          */
         post: operations["requestIssuerToken"];
@@ -5271,6 +5272,8 @@ export interface components {
             client_id: string;
             /** @description 43 to 128 characters of RFC 7636's unreserved set. */
             code_verifier: string;
+            /** @description What a native client runs on, shown on the session it opens. A web client's is ignored. */
+            device_name?: string;
         };
         /** @description RFC 6749's refresh request of a native client (ADR-0340). */
         ClientRefreshTokenRequest: {
@@ -5335,10 +5338,10 @@ export interface components {
         /** @description RFC 6749's error response, with RFC 8628's codes (ADR-0120). */
         OAuthError: {
             /**
-             * @description `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141). At the issuer's token endpoint `invalid_client` is a `client_id` no registered client has, and `invalid_grant` an authorization code or refresh token that is not live for that client or whose verifier does not match (ADR-0340).
+             * @description `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141). At the issuer's token endpoint `invalid_client` is a `client_id` no registered client has, and `invalid_grant` an authorization code or refresh token that is not live for that client or whose verifier does not match (ADR-0340). `invalid_dpop_proof` and `use_dpop_nonce` are RFC 9449's, of a native client's token request (ADR-0370).
              * @enum {string}
              */
-            error: "invalid_request" | "invalid_client" | "invalid_grant" | "invalid_target" | "unsupported_grant_type" | "authorization_pending" | "slow_down" | "access_denied" | "expired_token";
+            error: "invalid_request" | "invalid_client" | "invalid_grant" | "invalid_target" | "unsupported_grant_type" | "authorization_pending" | "slow_down" | "access_denied" | "expired_token" | "invalid_dpop_proof" | "use_dpop_nonce";
             error_description?: string;
             /** @description With `slow_down`, the seconds to wait between polls from here. */
             interval?: number;
@@ -5354,8 +5357,13 @@ export interface components {
             id: string;
             /** @enum {string} */
             kind: "browser" | "cli";
-            /** @description What a CLI said it runs on, absent where it said nothing. */
+            /** @description What a CLI said it runs on, or the `device_name` a native client's session was opened with, absent where it said nothing. */
             name?: string;
+            /**
+             * Format: date-time
+             * @description When a native client's session was last redeemed or refreshed, which its 90-day lapse counts from; absent for a browser's and a CLI's.
+             */
+            lastUsedAt?: string;
             /** Format: date-time */
             createdAt: string;
             /**
@@ -8966,7 +8974,10 @@ export interface operations {
     requestIssuerToken: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description RFC 9449's proof, required by a native client's `authorization_code` and `refresh_token` requests and read by no other grant. */
+                DPoP?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -8986,7 +8997,17 @@ export interface operations {
                     "application/json": components["schemas"]["ClientTokenResponse"] | components["schemas"]["TokenExchangeResponse"];
                 };
             };
-            400: components["responses"]["OAuthError"];
+            /** @description RFC 6749's error response. `use_dpop_nonce` carries the nonce to send in `DPoP-Nonce`. */
+            400: {
+                headers: {
+                    /** @description The nonce garam currently accepts, sent with `use_dpop_nonce`. */
+                    "DPoP-Nonce"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthError"];
+                };
+            };
             /** @description The issuer is not configured here. */
             404: {
                 headers: {

@@ -56,3 +56,20 @@ func TestParseRole_TakesEditWhereNoneIsNamedAndRefusesOthers(t *testing.T) {
 		assert.ErrorIs(t, err, cowork.ErrRole, s)
 	}
 }
+
+func TestParseDefaultRole_TakesEditWhereNeverSetAndRefusesManage(t *testing.T) {
+	role, err := cowork.ParseDefaultRole("")
+	require.NoError(t, err)
+	assert.Equal(t, cowork.RoleEdit, role)
+
+	for _, want := range []cowork.Role{cowork.RoleView, cowork.RoleComment, cowork.RoleEdit} {
+		got, err := cowork.ParseDefaultRole(string(want))
+		require.NoError(t, err, want)
+		assert.Equal(t, want, got)
+	}
+
+	for _, s := range []string{"manage", "owner", "Edit"} {
+		_, err := cowork.ParseDefaultRole(s)
+		assert.ErrorIs(t, err, cowork.ErrDefaultRole, s)
+	}
+}

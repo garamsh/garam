@@ -84,4 +84,6 @@ var (
 		"the cursor is not one this query answered", nil)
 	ErrRole = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.role",
 		"a role is view, comment, edit or manage", nil)
+	ErrDefaultRole = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.default_role",
+		"an organization's default role is view, comment or edit", nil)
 )

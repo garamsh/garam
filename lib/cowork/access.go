@@ -20,6 +20,23 @@ var Roles = []Role{RoleView, RoleComment, RoleEdit, RoleManage}
 // DefaultRole is the role a share takes where it names none.
 const DefaultRole = RoleEdit
 
+// DefaultRoles are the roles an organization may give its members
+// where no page says otherwise. Manage stays with its owners and
+// admins (ADR-0363 decision 9).
+var DefaultRoles = []Role{RoleView, RoleComment, RoleEdit}
+
+// ParseDefaultRole reads an organization's default role, [DefaultRole]
+// where it was never set.
+func ParseDefaultRole(s string) (Role, error) {
+	if s == "" {
+		return DefaultRole, nil
+	}
+	if !slices.Contains(DefaultRoles, Role(s)) {
+		return "", ErrDefaultRole
+	}
+	return Role(s), nil
+}
+
 // Action is an IAM action on a page's document.
 type Action string
 

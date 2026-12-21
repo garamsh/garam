@@ -73,8 +73,16 @@ PM's reservation.
      sheet over a version;
    - `queryCoworkView` (decision 5) and the two agenda lists
      (decision 6);
-   - `editCoworkPage`, the one edit operation for bots, and
-     `nameCoworkPageVersion`, which names a version (decision 10);
+   - `listCoworkPageBlocks`, a page's blocks with their IDs at a
+     version, `editCoworkPage`, the one edit operation for bots,
+     `nameCoworkPageVersion`, which names a version,
+     `revertCoworkPage`, which takes a page or a page and the pages
+     under it back to a version or a moment, and
+     `takeBackCoworkPageChanges`, which takes back one principal's
+     changes since a version (decision 10);
+   - `coworkDefaultRole` on `Organization` and `OrganizationPatch`,
+     the role a member holds where no page says otherwise (decision
+     9);
    - one counterpart for each node operation whose shapes change:
      `listCoworkPageVersions`, `getCoworkPageVersion`,
      `pushCoworkPageLive`, `putCoworkPageFile`,
@@ -191,11 +199,21 @@ PM's reservation.
      focus and, where nothing hovers, always, at a 44-pixel target. A
      line has one handle, at its left under a pointer and at its right
      on a touch screen, clear of the column. Under 768 pixels the
-     column folds behind one button.
+     column folds behind one button. A line is not made 44 pixels high
+     for a finger: a checkbox and a line's handle are 44 pixels wide
+     and reach 29 pixels up and down, the height of their line, which
+     clears WCAG 2.5.8 (24 pixels) and falls short of 2.5.5. Every
+     other target is 44 by 44 on a touch screen and 24 at least under
+     a pointer.
      New page, Share, a page's conversation, adding a property, the
      view switch, the save state and the read-only label are always
      visible. A page keeps every other action in one `⋯` of at most
-     seven entries, Move to trash last and apart.
+     seven entries, Move to trash last and apart. A bot writing on a
+     page has one cursor: a name tag at the end of the text it has
+     written, moving with it, and a faint edge on the lines it wrote
+     that a person's edit or six seconds clear. The conversation
+     screen holds a list and a thread side by side, so its title sits
+     at the thread's left edge, not on the page's axis.
    - **Moving.** Lines, blocks, cards, board columns and tree rows
      are dragged; Alt+Up and Alt+Down, and a line's menu, move a line
      without a pointer. Removing a property says "Remove property",
@@ -219,7 +237,7 @@ PM's reservation.
      and listed in Chat. An Inbox item becomes a page at the top of
      Cowork, its message the conversation's first line.
    - **Type and space.** Titles and headings follow ADR-0364
-     decision 4; the body is 16 pixels on a 40rem measure, 40 to 45
+     decision 4; the body is 16 pixels on a 35rem measure, 40 to 45
      Korean characters a line. Layers are set apart by space and size,
      not by borders.
 9. **Access is one Share for every object, naming roles, and IAM
@@ -252,8 +270,12 @@ PM's reservation.
    - **A move can change access.** A page that holds no policy of its
      own takes the new parent's. After a move that changes who can
      see a page, the desktop says so with Undo.
-   - **One default.** The role a new member has where no page says
-     otherwise is one setting of the organization.
+   - **One default.** The role a member holds where no page says
+     otherwise is one setting of the organization,
+     `coworkDefaultRole`: view, comment or edit, edit where it was
+     never set. An administrator changes it, and it changes every
+     member's reach at once. Manage stays with the organization's
+     owners and admins.
 
 10. **Every edit lands at once, and versions take mistakes back.**
     sauce decided this on 2026-12-21.
@@ -265,12 +287,21 @@ PM's reservation.
       opened or once 50 blocks have changed in it, whichever comes
       first. A person or a bot may name a version, and a bot names one
       before and after each task it runs.
-    - **Taking back.** A page, or a page and every page under it, goes
-      back to any version or moment, and taking back is a new change
-      with versions of its own. One person's or one bot's changes since
-      a version can be taken back alone, leaving the others' standing.
-    - **Who and why.** Every change records who made it and the work it
-      was for: the item a bot is working on, or a restore.
+    - **Taking back.** `revertCoworkPage` takes a page, or a page and
+      every page under it, back to a version or a moment: the body,
+      the title, the properties, the sheet and the views. Under a page,
+      a version of the page names its moment for the pages below, the
+      pages made since go to the trash and those trashed since come
+      back. `takeBackCoworkPageChanges` takes back one person's or one
+      bot's changes to a page since a version, leaving the others'
+      standing; a field someone else changed after stays, and the
+      answer names it. Either is a new change with versions of its
+      own, as garam-server's ADR 0356 decision 13 has it.
+    - **Who and why.** Every change records who made it, when, and the
+      work it was for: the item a bot is working on, a revert to a
+      version, or a take-back of a principal's changes. A writer may
+      add a short note, and a version lists the causes and notes of
+      its changes.
     - **A bot's place.** A bot keeps no notes or task list of its own.
       It has one home page in Cowork: what it is, what it does, its
       memory (short core lines on the page, the detail in pages under
@@ -285,13 +316,21 @@ PM's reservation.
       operation that answers `applied` with the version, or `retry`
       with a time where another bot is writing the block, as
       garam-server's ADR 0356 decision 13 marks it.
+    - **Blocks are named by ID.** A block is one line of the body,
+      and its ID is the Yjs item ID (client and clock) of the line
+      break that opens it, `first` for the body's first line. The ID
+      holds while that line break stands, whatever is written before
+      it or in the line, so an edit read at an older version still
+      finds its block; splitting a line gives the new half a new ID,
+      and joining two lines ends the second's. `listCoworkPageBlocks`
+      reads them, and an edit names a block by ID, never by its place.
 
 ## Consequences
 
 - garam-server can implement the page family against a pinned
   revision while the node family goes on answering the desktop that
   is released.
-- `api/openapi.yaml` carries 29 operations more until the sunset
+- `api/openapi.yaml` carries 32 operations more until the sunset
   removes the 24 node operations, and the CLI derives commands for
   both families until then.
 - A view answers the same on the PC and on the platform, because both
@@ -311,9 +350,11 @@ PM's reservation.
   carries `CoworkPage.access`, the four share roles with edit the
   default, "only those listed" and `document.manage` on the sharing
   operations, and garam-server's ADR 0356 owes the forbid and the team
-  principal. For decision 10 it carries the `review` status,
-  `editCoworkPage` and a version's name, causes and authors, and
-  `lib/cowork` the roles and the status.
+  principal. For decision 10 it carries the `review` status, a
+  page's blocks by ID, `editCoworkPage`, `revertCoworkPage`,
+  `takeBackCoworkPageChanges` and a version's name, causes and
+  authors, and `lib/cowork` the roles, the default role and the
+  status.
 
 ## Signs the decision was wrong
 

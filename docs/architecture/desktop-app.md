@@ -802,8 +802,7 @@ account's places and bots are is the platform's.
   bot's place in it,** which
   [ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)
   decisions 8 to 10 set and the desktop does not draw yet; the Cowork
-  above is still ADR-0291's. `proto/cowork-writing` shows it, with
-  its data in the browser alone.
+  above is still ADR-0291's.
 - **What removes the instances of kind `pc` the earlier Connect
   dialog created.** Their records stay in their organizations until the
   platform removes them (#3017).

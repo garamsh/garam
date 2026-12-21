@@ -2,12 +2,13 @@ package app_test
 
 import (
 	"context"
-	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

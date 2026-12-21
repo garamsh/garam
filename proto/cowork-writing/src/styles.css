@@ -45,6 +45,13 @@ body {
   font-feature-settings: "ss06";
 }
 
+/* An empty line's placeholder goes the moment the line holds anything,
+   read off the line itself: a character being composed is in the line
+   before the page hears of it (composing.ts). */
+[data-empty="true"]:not(:empty)::before {
+  content: none;
+}
+
 /* A dialog or a side sheet darkens what is behind it by a tenth and
    does not blur it (ADR-0364 keeps blur off the screen). */
 [data-slot="dialog-overlay"],
@@ -83,13 +90,21 @@ body {
     outline: none;
     box-shadow: none;
   }
+  /* With a finger the field's words are 16px: iOS Safari zooms the
+     screen on a field with smaller ones. */
   @media (pointer: coarse) {
     [data-slot="command-input-wrapper"] [data-slot="input-group"] {
       height: 2.75rem !important;
     }
+    [data-slot="command-input-wrapper"] [data-slot="command-input"] {
+      font-size: 1rem !important;
+    }
   }
   [data-touch] [data-slot="command-input-wrapper"] [data-slot="input-group"] {
     height: 2.75rem !important;
+  }
+  [data-touch] [data-slot="command-input-wrapper"] [data-slot="command-input"] {
+    font-size: 1rem !important;
   }
 }
 [data-slot="command-input-wrapper"] svg {
@@ -123,8 +138,9 @@ body {
 }
 
 /* A bot's line arriving rises over 150ms; its words come character by
-   character (typing.ts). The bot's one name tag slides in over 150ms and
-   out over 150ms. Reduced motion drops all of it: lines arrive whole. */
+   character (typing.ts). The bot's one cursor, a line and its name tag,
+   slides in over 150ms and out over 150ms; the line does not blink.
+   Reduced motion drops all of it: lines arrive whole. */
 @keyframes bot-line-in {
   from {
     opacity: 0;
@@ -154,6 +170,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .bot-line-in,
   .bot-tag,
+  .bot-caret,
   .bot-tag-out {
     animation: none;
     transition: none;

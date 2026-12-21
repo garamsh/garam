@@ -33,6 +33,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useApp } from "./app-context";
 import { Blocks } from "./Blocks";
+import { holdFocus } from "./caret";
 import { Collection } from "./Collection";
 import { Editable } from "./Editable";
 import { ago, eul, useT } from "./i18n";
@@ -84,6 +85,16 @@ export function PageView({
   // version, read-only, while it is picked.
   const [preview, setPreview] = useState<Version | null>(null);
   const [markdown, setMarkdown] = useState(false);
+  // A window that closes gives the focus back to where it was opened
+  // from: the line being written for a key, the ⋯ for its menu, the
+  // Share button for sharing.
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const shareButton = useRef<HTMLButtonElement>(null);
+  const backFromHistory = useRef<() => void>(() => {});
+  const openHistory = () => {
+    backFromHistory.current = holdFocus(() => moreButton.current);
+    setHistory(true);
+  };
   const role = app.roleOn(page);
   const readOnly = !canEdit(role) || preview !== null;
   const sheet = sheetFor(state, page);
@@ -121,7 +132,7 @@ export function PageView({
       id: "history",
       label: t("history"),
       key: "h",
-      run: () => setHistory(true),
+      run: openHistory,
     },
     {
       id: "markdown",
@@ -281,6 +292,7 @@ export function PageView({
         <Button
           variant="ghost"
           size="sm"
+          ref={shareButton}
           onClick={() => setSharing(true)}
           className="gap-1.5 touch:h-11"
         >
@@ -318,6 +330,7 @@ export function PageView({
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger
+              ref={moreButton}
               aria-label={t("more")}
               className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted touch:size-11"
             >
@@ -409,7 +422,7 @@ export function PageView({
           {/* Who changed it last opens what changed: the versions. */}
           <button
             type="button"
-            onClick={() => setHistory(true)}
+            onClick={openHistory}
             title={t("history")}
             className="-mx-1 inline-flex h-7 items-center gap-1.5 rounded px-1 hover:bg-muted hover:text-foreground touch:h-11"
           >
@@ -491,12 +504,14 @@ export function PageView({
         page={page}
         open={sharing}
         close={() => setSharing(false)}
+        closed={() => shareButton.current?.focus()}
         role={role}
       />
       <History
         page={page}
         open={history}
         close={() => setHistory(false)}
+        closed={() => backFromHistory.current()}
         preview={setPreview}
       />
       <MarkdownView
@@ -596,7 +611,7 @@ function VersionLines({ now, before }: { now: Version; before?: Version }) {
             )}
           >
             {l.how !== "same" && (
-              <span className="sr-only">{t(`history.${l.how}`)} </span>
+              <span className="sr-only">{t(`history.${l.how}`)}: </span>
             )}
             {plain(l.text)}
           </li>
@@ -645,11 +660,14 @@ function History({
   page,
   open,
   close,
+  closed,
   preview,
 }: {
   page: Page;
   open: boolean;
   close: () => void;
+  // Where the focus goes once the sheet has closed.
+  closed: () => void;
   preview: (v: Version | null) => void;
 }) {
   const { t } = useT();
@@ -731,11 +749,20 @@ function History({
   };
   return (
     <Sheet open={open} onOpenChange={(o) => !o && close()}>
-      <SheetContent className="w-[26rem] sm:max-w-md" showCloseButton={false}>
+      <SheetContent
+        className="w-[26rem] sm:max-w-md"
+        showCloseButton={false}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          closed();
+        }}
+      >
         <Shut sheet />
         <SheetHeader>
           <SheetTitle>{t("history")}</SheetTitle>
-          <SheetDescription>{t("historyAbout")}</SheetDescription>
+          <SheetDescription className="sr-only">
+            {t("history")}
+          </SheetDescription>
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-4">
           {versions.length === 0 && (
@@ -829,8 +856,17 @@ function History({
                   before={shownFrom ?? versions[versions.indexOf(shown) + 1]}
                 />
               </div>
-              <p className="text-xs text-muted-foreground">
-                {t("history.legend")}
+              {/* What the colours mean, each word in its own colour. */}
+              <p className="flex gap-1.5 text-xs text-muted-foreground">
+                <span className="rounded bg-emerald-500/15 px-1">
+                  {t("history.new")}
+                </span>
+                <span className="rounded bg-amber-500/15 px-1">
+                  {t("history.changed")}
+                </span>
+                <span className="rounded bg-red-500/10 px-1 line-through">
+                  {t("history.gone")}
+                </span>
               </p>
               {latest ? (
                 <form
@@ -933,7 +969,9 @@ function MarkdownView({
         <Shut />
         <DialogHeader>
           <DialogTitle>{t("asMarkdown")}</DialogTitle>
-          <DialogDescription>{t("asMarkdownAbout")}</DialogDescription>
+          <DialogDescription className="sr-only">
+            {t("asMarkdown")}
+          </DialogDescription>
         </DialogHeader>
         <textarea
           ref={text}

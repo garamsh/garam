@@ -461,6 +461,9 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
   };
 
   let number = 0;
+  // A bot's cursor names the line it is on as a reader counts them: the
+  // bot's own line, which holds no words of the page, is not one.
+  let lineNo = 0;
   return (
     <div
       className="flex flex-col gap-0.5"
@@ -470,15 +473,36 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
     >
       {blocks.map((b, index) => {
         number = b.type === "number" ? number + 1 : 0;
+        if (b.type !== "bot") lineNo += 1;
+        const cell = ty.cells[b.id];
         const line = (
           <BlockLine
             b={
-              ty.shown[b.id] === undefined
-                ? b
-                : {
+              cell && b.rows
+                ? {
                     ...b,
-                    text: escapeHtml(plain(b.text).slice(0, ty.shown[b.id])),
+                    // Rows above the cursor's are whole; in its row the
+                    // cells before it are whole and those after empty.
+                    rows: b.rows
+                      .slice(0, cell.row + 1)
+                      .map((r, i) =>
+                        i < cell.row
+                          ? r
+                          : r.map((c, j) =>
+                              j < cell.col
+                                ? c
+                                : j === cell.col
+                                  ? c.slice(0, cell.chars)
+                                  : "",
+                            ),
+                      ),
                   }
+                : ty.shown[b.id] === undefined
+                  ? b
+                  : {
+                      ...b,
+                      text: escapeHtml(plain(b.text).slice(0, ty.shown[b.id])),
+                    }
             }
             number={number}
             readOnly={readOnly || ty.shown[b.id] !== undefined}
@@ -576,11 +600,15 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
             {(ty.cursor === b.id || ty.leaving === b.id) && (
               <CursorTag
                 who={b.writing ?? b.by}
-                n={index + 1}
+                n={lineNo}
                 at={refs.current.get(b.id) ?? null}
-                typed={ty.shown[b.id]}
+                typed={
+                  cell
+                    ? cell.row * 1e6 + cell.col * 1e3 + cell.chars
+                    : ty.shown[b.id]
+                }
                 leaving={ty.leaving === b.id}
-                block={b.type === "table"}
+                table={b.type === "table"}
               />
             )}
           </div>
@@ -637,7 +665,10 @@ function RowHandles({
       className={cn(
         // One handle: left of the line under a pointer, and on its
         // right on a touch screen, clear of the column at the left.
-        "absolute top-1 -left-7 flex items-center text-muted-foreground touch:top-0 touch:right-0 touch:left-auto",
+        "absolute top-1 -left-7 flex items-center text-muted-foreground touch:-top-2 touch:right-0 touch:left-auto",
+        // A bot's own line is not a line of the page: on a touch screen,
+        // where handles always show, it has none once the bot is asked.
+        b.type === "bot" && b.bot?.state !== "asking" && "touch:hidden",
         reveal(app.design, "row"),
         top,
       )}
@@ -730,81 +761,132 @@ function AuthorMark({ by }: { by: string }) {
   );
 }
 
-// The bot's cursor: one name tag, on the line it is writing, at the end
-// of the text written so far and moving with it, as another person's
-// cursor would. Where the line has no text to follow (a table) it stands
-// outside the line's top left. It never covers the handle a touch screen
-// shows at the line's right: a tag that would reach it goes above the
-// line instead.
+// The bot's cursor, as another person's would be: a line two pixels wide
+// and one line of text high at the end of what it has written, and its
+// name tag joined to that line's right, both moving with the text. In a
+// table they stand in the cell being written. A tag with no room at its
+// right goes under the line, and on a touch screen it never covers the
+// handle at the line's right.
 function CursorTag({
   who,
   n,
   at,
   typed,
   leaving,
-  block,
+  table,
 }: {
   who: string;
   n: number;
   at: HTMLDivElement | null;
   typed: number | undefined;
   leaving: boolean;
-  block: boolean;
+  table: boolean;
 }) {
   const name = useName();
   const { t } = useT();
   const tag = useRef<HTMLSpanElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const ty = useTyping();
+  const [pos, setPos] = useState<{
+    left: number;
+    top: number;
+    height: number;
+    tagLeft: number;
+    tagTop: number;
+    under: boolean;
+  } | null>(null);
   useLayoutEffect(() => {
     const row = tag.current?.parentElement;
-    if (!row || !at || block) return setPos(null);
+    if (!row) return setPos(null);
+    // Where the words are: the line's own text, or the table's cell the
+    // cursor is in (the last one where the table arrived whole).
+    let host: HTMLElement | null = at;
+    if (table) {
+      const id = row.dataset.block ?? "";
+      const cell = ty.cells[id];
+      const trs = row.querySelectorAll("tr");
+      const tr = trs[cell ? cell.row : trs.length - 1];
+      const tds = tr?.children;
+      host = (tds?.[cell ? cell.col : tds.length - 1] as HTMLElement) ?? null;
+    }
+    if (!host) return setPos(null);
+    const box = row.getBoundingClientRect();
+    const style = getComputedStyle(host);
+    const lineHeight =
+      parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
     // The end of the text: after its last character.
-    const walk = document.createTreeWalker(at, NodeFilter.SHOW_TEXT);
+    const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
     let last: Node | null = null;
     while (walk.nextNode()) last = walk.currentNode;
+    let x: number;
+    let middle: number;
     const range = document.createRange();
-    if (last) range.setStart(last, last.textContent?.length ?? 0);
-    else range.setStart(at, 0);
-    range.collapse(true);
-    const rects = range.getClientRects();
-    const start = at.getBoundingClientRect();
+    if (last) {
+      range.setStart(last, last.textContent?.length ?? 0);
+      range.collapse(true);
+    }
+    const rects = last ? range.getClientRects() : [];
     const end =
       rects[rects.length - 1] ??
-      (last ? range.getBoundingClientRect() : undefined) ??
-      start;
-    if (!end.height) {
-      setPos({
-        left: start.left - row.getBoundingClientRect().left + 8,
-        top: start.top - row.getBoundingClientRect().top,
-      });
-      return;
+      (last ? range.getBoundingClientRect() : undefined);
+    if (end && end.height) {
+      x = end.right;
+      middle = end.top + end.height / 2;
+    } else {
+      // Nothing written yet: the start of the first line of the host.
+      const start = host.getBoundingClientRect();
+      x = start.left + parseFloat(style.paddingLeft);
+      middle = start.top + parseFloat(style.paddingTop) + lineHeight / 2;
     }
-    const box = row.getBoundingClientRect();
+    const left = Math.round(x - box.left) + 2;
+    const top = Math.round(middle - lineHeight / 2 - box.top);
     const width = tag.current?.offsetWidth ?? 100;
-    const room = box.width - (matchMedia("(pointer: coarse)").matches ? 52 : 0);
-    const left = end.right - box.left + 8;
-    setPos(
-      left + width <= room
-        ? { left, top: end.top - box.top - 1 }
-        : {
-            left: Math.max(0, room - width),
-            top: end.top - box.top + end.height + 2,
-          },
-    );
-  }, [at, typed, block, leaving]);
+    const touch =
+      matchMedia("(pointer: coarse)").matches ||
+      document.documentElement.dataset.touch !== undefined;
+    const room = box.width - (touch ? 52 : 0);
+    const under = left + 2 + width > room;
+    setPos({
+      left,
+      top,
+      height: Math.round(lineHeight),
+      tagLeft: under ? Math.max(0, Math.min(left, room - width)) : left + 2,
+      tagTop: under ? top + Math.round(lineHeight) : top,
+      under,
+    });
+  }, [at, typed, table, leaving, ty.cells]);
   return (
-    <span
-      ref={tag}
-      aria-hidden
-      style={pos ? { left: pos.left, top: pos.top } : undefined}
-      className={cn(
-        "bot-tag pointer-events-none absolute z-10 max-w-[70%] truncate rounded-[10px_4px_10px_10px] bg-violet-500 px-2 text-xs leading-5 whitespace-nowrap text-white",
-        !pos && "-top-5 -left-2",
-        leaving && "bot-tag-out",
-      )}
-    >
-      {t("botCursor", { bot: name(who), n })}
-    </span>
+    <>
+      <span
+        aria-hidden
+        style={
+          pos
+            ? { left: pos.left, top: pos.top, height: pos.height }
+            : { display: "none" }
+        }
+        className={cn(
+          "bot-caret pointer-events-none absolute z-10 w-0.5 rounded-full bg-violet-500",
+          leaving && "bot-tag-out",
+        )}
+      />
+      <span
+        ref={tag}
+        aria-hidden
+        style={
+          pos
+            ? { left: pos.tagLeft, top: pos.tagTop }
+            : { visibility: "hidden" }
+        }
+        className={cn(
+          "bot-tag pointer-events-none absolute z-10 max-w-[70%] truncate bg-violet-500 px-2 text-xs leading-5 whitespace-nowrap text-white",
+          pos?.under
+            ? "rounded-[4px_10px_10px_10px]"
+            : "rounded-[0_10px_10px_10px]",
+          leaving && "bot-tag-out",
+        )}
+      >
+        {t("botCursor", { bot: name(who), n })}
+      </span>
+    </>
   );
 }
 

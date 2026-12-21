@@ -262,7 +262,7 @@ export function SlashMenu({
               data-index={i}
               onClick={() => choose(item.choice)}
               className={cn(
-                "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left",
+                "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left touch:min-h-11",
                 i === at
                   ? "bg-accent text-accent-foreground"
                   : "hover:bg-muted",

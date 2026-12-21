@@ -10,10 +10,14 @@ import {
 } from "react";
 
 import { clean, escapeHtml } from "./caret";
+import { composing } from "./composing";
 
 // A line of text written in place. The DOM holds what is being typed;
 // the value is written back into it only when it changes from outside
-// (a bot's writing, an undo), so the caret is never thrown.
+// (a bot's writing, an undo), so the caret is never thrown. While a
+// character is being composed nothing is reported and nothing is
+// written back: the line reports itself once the character is finished
+// (composing.ts).
 export function Editable({
   html,
   onChange,
@@ -52,9 +56,13 @@ export function Editable({
     [],
   );
 
+  const latest = useRef({ onChange, html });
+  latest.current = { onChange, html };
+
   useLayoutEffect(() => {
     const node = el.current;
     if (!node) return;
+    if (composing.on && document.activeElement === node) return;
     const now = plain ? (node.textContent ?? "") : clean(node.innerHTML);
     if (now === html) return;
     if (plain) node.textContent = html;
@@ -91,7 +99,15 @@ export function Editable({
       data-marks={plain ? undefined : ""}
       onInput={(event) => {
         const node = event.currentTarget;
-        onChange(plain ? (node.textContent ?? "") : clean(node.innerHTML));
+        composing.after(node, () => {
+          const now = plain ? (node.textContent ?? "") : clean(node.innerHTML);
+          // An emptied line holds nothing, not the <br> a browser leaves
+          // in it, so the placeholder's :empty holds.
+          if (now === "" && node.firstChild) node.textContent = "";
+          // A browser that ends composing before its last input reports
+          // the same words twice; the page hears them once.
+          if (now !== latest.current.html) latest.current.onChange(now);
+        });
       }}
       onKeyDown={onKeyDown}
       onClick={onClick}

@@ -110,11 +110,14 @@ export function ShareDialog({
   page,
   open,
   close,
+  closed,
   role,
 }: {
   page: Page;
   open: boolean;
   close: () => void;
+  // Where the focus goes once the dialog has closed.
+  closed: () => void;
   // The viewer's role on the page, as the screen shows it.
   role: Role | null;
 }) {
@@ -150,7 +153,14 @@ export function ShareDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-md" showCloseButton={false}>
+      <DialogContent
+        className="sm:max-w-md"
+        showCloseButton={false}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          closed();
+        }}
+      >
         <Shut />
         <DialogHeader>
           <DialogTitle>

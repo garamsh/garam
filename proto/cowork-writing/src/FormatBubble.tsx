@@ -12,6 +12,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { safeHref } from "./caret";
+import { composing } from "./composing";
 import { useT } from "./i18n";
 import { useStore } from "./store";
 
@@ -35,6 +36,9 @@ export function FormatBubble() {
   useEffect(() => {
     const follow = () => {
       if (holding.current) return;
+      // A character being composed is shown as a selection by some
+      // input methods; it is not words chosen.
+      if (composing.on) return composing.after(follow, follow);
       const sel = getSelection();
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) return setAt(null);
       const node = sel.anchorNode;

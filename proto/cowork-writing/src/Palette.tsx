@@ -104,12 +104,22 @@ export function Palette({
     const from = before.current;
     return () => {
       requestAnimationFrame(() => {
-        if (
-          from instanceof HTMLElement &&
-          document.contains(from) &&
-          (!document.activeElement || document.activeElement === document.body)
-        )
+        const lost = () =>
+          !document.activeElement || document.activeElement === document.body;
+        if (!lost()) return;
+        if (from instanceof HTMLElement && document.contains(from))
           from.focus();
+        // What held the focus may be out of sight by now (the folded
+        // column's Find): its button takes the focus instead, or the
+        // page's title.
+        if (lost())
+          (
+            [
+              ...document.querySelectorAll<HTMLElement>(
+                "[data-nav-button], main [role=textbox]",
+              ),
+            ].find((el) => el.offsetParent !== null) ?? null
+          )?.focus();
       });
     };
   }, []);

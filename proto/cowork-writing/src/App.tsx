@@ -106,6 +106,20 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
   const [screen, setScreen] = useState<Screen>(screenFromHash);
   const [chatOpen, setChatOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const navButton = useRef<HTMLButtonElement>(null);
+  // Escape closes the folded column and gives the focus back to its
+  // button, unless a menu or a window above it takes the key first.
+  useEffect(() => {
+    if (!navOpen) return;
+    const keys = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector("[role=menu], [role=dialog]")) return;
+      setNavOpen(false);
+      navButton.current?.focus();
+    };
+    addEventListener("keydown", keys);
+    return () => removeEventListener("keydown", keys);
+  }, [navOpen]);
   const [palette, setPalette] = useState<{
     picking?: (p: string | { title: string }) => void;
     start?: string;
@@ -352,6 +366,8 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
         <button
           type="button"
           aria-label={t("menu")}
+          ref={navButton}
+          data-nav-button
           aria-expanded={navOpen}
           onClick={() => setNavOpen(true)}
           className="fixed top-0.5 left-0.5 z-30 flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted md:hidden"

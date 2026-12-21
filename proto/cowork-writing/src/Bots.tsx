@@ -59,12 +59,13 @@ export function BotsScreen() {
     </li>
   );
 
-  // The last three lines of the page a bot is on, as the page has them.
-  const tail = (p?: Page) => {
+  // The last lines of the page a bot is on, as the page has them: three
+  // of its work, or one of its own page where it has no work.
+  const tail = (p?: Page, n = 3) => {
     const lines = (p?.blocks ?? [])
       .map((b) => plain(b.text).trim())
       .filter(Boolean)
-      .slice(-3);
+      .slice(-n);
     if (!p || !lines.length) return null;
     return (
       <button
@@ -167,7 +168,7 @@ export function BotsScreen() {
                   now ??
                     assigned.find((p) => valueOf(p) === "doing") ??
                     work[0],
-                )}
+                ) ?? tail(home, 1)}
                 <p className="mt-3 text-xs font-medium text-muted-foreground">
                   {t("bots.assigned")}
                 </p>

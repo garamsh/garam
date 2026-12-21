@@ -156,9 +156,11 @@ export async function runBot(
   if (assignee && !page.values[assignee.id])
     act.setValue(pageId, assignee.id, who, who);
   // One cursor goes down the page: each line is written character by
-  // character, 30ms a character and 900ms at most for a line, then 180ms
-  // to the next. Where the person asks for less motion the lines arrive
-  // whole and the cursor stands on the last one.
+  // character, 30ms a character, 400ms at least and 900ms at most for a
+  // line, then 180ms to the next. A table is written row by row, the
+  // head first: each cell character by character, 400ms at most, and
+  // 180ms between rows. Where the person asks for less motion the lines
+  // arrive whole and the cursor stands on the last one.
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let after = blockId;
   const lines = draft(ask, page, lang);
@@ -171,7 +173,9 @@ export async function runBot(
       writing: who,
     };
     const typed = !still && !line.rows;
+    const rows = !still ? line.rows : undefined;
     if (typed) typing.show(one.id, 0);
+    if (rows) typing.cell(one.id, { row: 0, col: 0, chars: 0 });
     act.insertBlock(pageId, after, one, false);
     typing.moveCursor(one.id);
     typing.progress(blockId, i + 1, lines.length);
@@ -179,16 +183,36 @@ export async function runBot(
     made.push(one.id);
     if (typed) {
       const per = Math.max(1, Math.ceil(line.text.length / 30));
+      const steps = Math.ceil(line.text.length / per);
+      const wait = Math.max(30, Math.ceil(400 / Math.max(steps, 1)));
       for (let at = per; at < line.text.length; at += per) {
-        await sleep(30);
+        await sleep(wait);
         typing.show(one.id, at);
       }
+      await sleep(wait);
       typing.show(one.id, null);
+    }
+    if (rows) {
+      for (const [row, cells] of rows.entries()) {
+        if (lines.length === 1) typing.progress(blockId, row + 1, rows.length);
+        for (const [col, text] of cells.entries()) {
+          const per = Math.max(1, Math.ceil(text.length / 13));
+          for (let chars = per; chars < text.length; chars += per) {
+            typing.cell(one.id, { row, col, chars });
+            await sleep(30);
+          }
+          typing.cell(one.id, { row, col, chars: text.length });
+          await sleep(30);
+        }
+        if (row < rows.length - 1) await sleep(180);
+      }
+      // The cursor stays at the end of the last cell until it leaves.
     }
     if (!still) await sleep(180);
   }
   await sleep(still ? 1200 : 400);
   typing.leave();
+  for (const id of made) typing.cell(id, null);
   typing.endProgress(blockId);
   typing.trail(made);
   for (const id of made)
@@ -305,8 +329,9 @@ export function BotBlock({ b }: { b: Block }) {
   const [ask, setAsk] = useState("");
   const bot = b.bot!;
   const progress = useTyping().progress[b.id];
-  // For six seconds after a bot's task ends its line offers to take
-  // the task back.
+  // A bot's line offers to take its task back: in sight for six seconds
+  // after the task ends, and after that on the line's hover or focus,
+  // and always on a touch screen.
   const [now, setNow] = useState(Date.now);
   const doneAt = bot.doneAt;
   const recent = doneAt !== undefined && now - doneAt < 6000;
@@ -372,7 +397,12 @@ export function BotBlock({ b }: { b: Block }) {
       </div>
     );
   const since = (state.versions[page.id] ?? [])
-    .filter((v) => v.task === "start" && v.by === bot.who)
+    .filter(
+      (v) =>
+        v.task === "start" &&
+        v.by === bot.who &&
+        (doneAt === undefined || v.at <= doneAt),
+    )
     .at(-1);
   return (
     <p
@@ -387,11 +417,15 @@ export function BotBlock({ b }: { b: Block }) {
           ? `${t("botWorking", { bot: name(bot.who) })} · ${progress.at}/${progress.of}${t("lineUnit")}`
           : t("botWorking", { bot: name(bot.who) })
         : `${t("botDone", { bot: name(bot.who) })} · ${t("botLines", { n: bot.lines ?? 0 })} · “${bot.ask}”`}
-      {recent && since && (
+      {bot.state === "done" && since && (
         <button
           type="button"
           onClick={() => act.revertAuthor(page.id, bot.who, since)}
-          className="-my-1.5 inline-flex min-h-7 items-center rounded px-2 font-medium underline underline-offset-2 hover:bg-muted hover:text-foreground touch:min-h-11"
+          className={cn(
+            "-my-1.5 inline-flex min-h-7 items-center rounded px-2 font-medium underline underline-offset-2 transition-opacity duration-150 hover:bg-muted hover:text-foreground touch:min-h-11",
+            !recent &&
+              "pointer:opacity-0 pointer:group-hover/row:opacity-100 pointer:focus-visible:opacity-100",
+          )}
         >
           {t("undo")}
         </button>

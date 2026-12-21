@@ -99,3 +99,35 @@ export const escapeHtml = (text: string) =>
 // and mail. Anything else, a script above all, is refused.
 export const safeHref = (href: string) =>
   /^(#\/p\/[\w-]+|https?:\/\/\S+|mailto:\S+)$/.test(href);
+
+// Where the focus and the caret are now, to give back when a window
+// that took them closes. A menu's item is gone by then, so the focus
+// goes to what the caller names instead: the button that held the menu.
+export function holdFocus(instead?: () => HTMLElement | null) {
+  const from = document.activeElement;
+  const selection = getSelection();
+  const range = selection?.rangeCount
+    ? selection.getRangeAt(0).cloneRange()
+    : null;
+  return () => {
+    const kept =
+      from instanceof HTMLElement &&
+      from !== document.body &&
+      !from.closest("[role=menu]") &&
+      document.contains(from)
+        ? from
+        : null;
+    const to = kept ?? instead?.() ?? null;
+    if (!to) return;
+    to.focus();
+    if (document.activeElement !== to) instead?.()?.focus();
+    if (
+      kept?.isContentEditable &&
+      range &&
+      kept.contains(range.startContainer)
+    ) {
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    }
+  };
+}

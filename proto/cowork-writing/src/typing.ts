@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+import { composing } from "./composing";
+
 // What a bot is doing on a page right now, which is not part of the
 // page: how many characters of a line it has written so far, which
 // line holds its cursor, and the lines it wrote lately, which keep a
@@ -8,6 +10,10 @@ import { useSyncExternalStore } from "react";
 export type Typing = {
   // Characters of a line shown so far; absent when it is whole.
   shown: Record<string, number>;
+  // A table being written: the row and cell the cursor is in, and the
+  // characters of that cell shown so far. Rows above are whole, cells
+  // after it empty; absent when the table is whole.
+  cells: Record<string, { row: number; col: number; chars: number }>;
   // The line holding the one cursor, and the line it has just left.
   cursor: string | null;
   leaving: string | null;
@@ -19,15 +25,21 @@ export type Typing = {
 
 let state: Typing = {
   shown: {},
+  cells: {},
   cursor: null,
   leaving: null,
   trail: {},
   progress: {},
 };
 const listeners = new Set<() => void>();
+// The bot goes on writing while a person composes a character, and the
+// screen catches up with it when the character is finished.
+const tell = () => {
+  for (const l of listeners) l();
+};
 const emit = (next: Partial<Typing>) => {
   state = { ...state, ...next };
-  for (const l of listeners) l();
+  composing.after(tell, tell);
 };
 
 export const typing = {
@@ -37,6 +49,12 @@ export const typing = {
     if (chars === null) delete shown[id];
     else shown[id] = chars;
     emit({ shown });
+  },
+  cell(id: string, at: { row: number; col: number; chars: number } | null) {
+    const cells = { ...state.cells };
+    if (at === null) delete cells[id];
+    else cells[id] = at;
+    emit({ cells });
   },
   moveCursor(id: string) {
     emit({ cursor: id, leaving: null });

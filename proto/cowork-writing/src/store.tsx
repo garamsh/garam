@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { escapeHtml } from "./caret";
+import { composing } from "./composing";
 import type { Lang, T } from "./i18n";
 import {
   block,
@@ -726,13 +727,17 @@ export function StoreProvider({
       first.current = false;
       return;
     }
-    setSave(navigator.onLine ? "saving" : "offline");
+    // The save itself never waits; the word that reports it does, while
+    // a character is being composed (composing.ts).
+    const show = (next: SaveState) =>
+      composing.after(setSave, () => setSave(next));
+    show(navigator.onLine ? "saving" : "offline");
     const timer = setTimeout(() => {
       try {
         localStorage.setItem(KEY, JSON.stringify(state));
-        setSave(navigator.onLine ? "saved" : "offline");
+        show(navigator.onLine ? "saved" : "offline");
       } catch {
-        setSave("failed");
+        show("failed");
       }
     }, 250);
     return () => clearTimeout(timer);

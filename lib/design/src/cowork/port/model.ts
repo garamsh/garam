@@ -100,6 +100,9 @@ export interface Grant {
 
 export interface Page {
   id: string;
+  // The page's version: a write names the one it was made over, and the
+  // answer holds the next (ADR-0363 decision 1).
+  version: number;
   parent: string | null;
   title: string;
   blocks: Block[];

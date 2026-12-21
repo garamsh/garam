@@ -49,6 +49,14 @@ export interface CoworkPort {
   // Versions.
   listVersions(id: string): Promise<Version[]>;
   nameVersion(id: string, at: number, name: string): Promise<void>;
-  revertPage(id: string, at: number): Promise<Page>;
-  takeBackChanges(id: string): Promise<Page>;
+  // Takes the page back to the version made at `at`; with `tree`, the
+  // pages under it go back to that moment too.
+  revertPage(
+    id: string,
+    at: number,
+    options?: { tree?: boolean },
+  ): Promise<Page>;
+  // Takes back what `who` changed since the version made at `since`,
+  // leaving the others' changes.
+  takeBackChanges(id: string, who: string, since: number): Promise<Page>;
 }

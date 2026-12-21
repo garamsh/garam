@@ -1,7 +1,10 @@
 // The words the page shell, the properties, Share, Ctrl+K and the tree
 // draw. A screen takes them as a function (ADR-0370 decision 3): each
 // app keeps its own messages files and must hold every one of these.
+import type { SlashWord } from "../editor/slash-menu";
+
 export type Word =
+  | SlashWord
   | "untitled"
   | "close"
   | "path"
@@ -28,7 +31,6 @@ export type Word =
   | "readOnlyWhy"
   | "ownerNamed"
   | "empty"
-  | "block.bot"
   | "fromTemplate"
   | "fault.said"
   | "fault.again"
@@ -70,19 +72,46 @@ export type Word =
   | "search"
   | "searchHint"
   | "linkTo"
-  | "nothingFound"
   | "trashEmpty"
   | "pages"
   | "make"
   | "newPageNamed"
-  | "commands"
   | "trash"
   | "restore"
   | "shareChanged"
-  | "block.subpage"
   | "pageMenu"
   | "moveUp"
   | "moveDown"
   | "moveIn"
   | "moveOut"
-  | "moveChangesAccess";
+  | "moveChangesAccess"
+  | "viewAs"
+  | `view.${"list" | "table" | "board" | "calendar"}`
+  | "newPage"
+  | "open"
+  | "botEdited"
+  | "prevMonth"
+  | "today"
+  | "nextMonth"
+  | "emptyLine"
+  | "typeSlash"
+  | "lineMenu"
+  | "dragToMove"
+  | "turnInto"
+  | "removeLine"
+  | "todo.tick"
+  | "todo.untick"
+  | "canvas.empty"
+  | "canvas.hint"
+  | "canvas.undo"
+  | "botCursor"
+  | "askBot"
+  | "botSwitch"
+  | "botWorking"
+  | "botDone"
+  | "botLines"
+  | "lineUnit"
+  | "undo"
+  | "historyNone"
+  | `history.${"new" | "changed" | "gone" | "restored" | "for" | "fold" | "unfold" | "working" | "name" | "namePlaceholder" | "restoreTree" | "revertAuthor" | "restoredToast" | "revertedToast"}`
+  | "restoreVersion";

@@ -33,6 +33,7 @@ export const mount = (ui: ReactElement, over: Partial<CoworkEnv> = {}) =>
 let order = 0;
 export const makePage = (id: string, over: Partial<Page> = {}): Page => ({
   id,
+  version: 1,
   parent: null,
   title: id,
   blocks: [{ id: `${id}-b`, type: "p", text: "", by: "me" }],
@@ -62,6 +63,7 @@ export function expectTouchSized(root: HTMLElement) {
     (el) =>
       !TOUCH.test(el.className) &&
       !el.closest("[data-touch-ok]") &&
+      !el.closest("[aria-hidden=true]") &&
       !el.hasAttribute("hidden"),
   );
   expect(

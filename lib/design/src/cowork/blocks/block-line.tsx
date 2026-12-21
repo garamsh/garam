@@ -1,0 +1,209 @@
+import { FileTextIcon } from "lucide-react";
+import type { KeyboardEvent, MouseEvent } from "react";
+
+import { cn } from "../../lib/utils";
+import { BotBlock, type BotBlockActions } from "../bot/bot-block";
+import { plain } from "../editor/blocks";
+import { safeHref } from "../editor/caret";
+import { Editable } from "../editor/editable";
+import { useEnv, useName, useT } from "../env/env";
+import { Canvas, FileLine } from "../media/media";
+import type { Block } from "../port/model";
+import type { BlocksActions } from "./blocks";
+import { STYLE } from "./kinds";
+
+// Who wrote a line, shown faintly beside it on hover where it was not
+// the person reading.
+export function AuthorMark({ by }: { by: string }) {
+  const name = useName();
+  const { viewer, people } = useEnv();
+  if (by === viewer || !people.some((p) => p.id === by)) return null;
+  return (
+    <span className="pointer-events-none absolute top-1.5 -right-20 w-16 truncate text-xs text-muted-foreground/0 transition-colors duration-150 group-hover/row:text-muted-foreground">
+      {name(by)}
+    </span>
+  );
+}
+
+export function BlockLine({
+  b,
+  number,
+  readOnly,
+  setRef,
+  onInput,
+  onKey,
+  onPasteLines,
+  onPasteFiles,
+  patch,
+  toggle,
+  placeholder,
+  alwaysHint,
+  close,
+  titleOf,
+  actions,
+  botActions,
+}: {
+  titleOf: (id: string) => string | undefined;
+  actions: BlocksActions;
+  botActions: BotBlockActions;
+  b: Block;
+  number: number;
+  readOnly: boolean;
+  setRef: (el: HTMLDivElement | null) => void;
+  onInput: (html: string) => void;
+  onKey: (e: KeyboardEvent<HTMLDivElement>) => void;
+  onPasteLines: (lines: string[]) => void;
+  onPasteFiles: (files: File[]) => void;
+  patch: (change: Partial<Block>) => void;
+  toggle: () => void;
+  placeholder: string;
+  alwaysHint: boolean;
+  close: () => void;
+}) {
+  const { t } = useT();
+  if (b.type === "divider") return <hr className="my-3 border-border" />;
+  if (b.type === "page") {
+    const target = b.ref ? titleOf(b.ref) : undefined;
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          if (target === undefined || !b.ref) return;
+          // Ctrl or Cmd keeps this page and opens the link in a tab.
+          if (e.ctrlKey || e.metaKey) open(`#/p/${b.ref}`, "_blank");
+          else actions.go(b.ref);
+        }}
+        className="flex w-full items-center gap-2 rounded py-1 text-left text-page underline decoration-border underline-offset-4 hover:bg-muted/60"
+      >
+        <FileTextIcon className="size-4 text-muted-foreground" />
+        {target || t("untitled")}
+      </button>
+    );
+  }
+  if (b.type === "bot")
+    return <BotBlock b={b} patch={patch} close={close} actions={botActions} />;
+  if (b.type === "canvas")
+    return (
+      <Canvas
+        strokes={b.strokes ?? []}
+        readOnly={readOnly}
+        set={(strokes) => patch({ strokes })}
+      />
+    );
+  if (b.type === "file" && b.file) return <FileLine file={b.file} />;
+  if (b.type === "table" && b.rows?.length) {
+    const [head, ...rows] = b.rows;
+    return (
+      <div className="my-2 overflow-x-auto rounded-lg border border-border">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead>
+            <tr className="bg-muted/50">
+              {head.map((c, i) => (
+                <th key={i} className="px-3 py-1.5 font-semibold">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className="border-t border-border">
+                {r.map((c, j) => (
+                  <td key={j} className="px-3 py-1.5">
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+  // A link in a line opens on a click, and in a tab on Ctrl+click; the
+  // words of a link are changed from the keyboard.
+  const follow = (e: MouseEvent) => {
+    const a = (e.target as HTMLElement).closest("a");
+    const href = a?.getAttribute("href");
+    if (!href || !safeHref(href)) return;
+    e.preventDefault();
+    const page = href.match(/^#\/p\/(.+)$/)?.[1];
+    if (e.ctrlKey || e.metaKey || !page) open(href, "_blank", "noopener");
+    else actions.go(page);
+  };
+  const text = (
+    <Editable
+      onClick={follow}
+      ref={setRef}
+      readOnly={readOnly}
+      html={b.text}
+      onChange={onInput}
+      onKeyDown={onKey}
+      onPasteLines={onPasteLines}
+      onPasteFiles={onPasteFiles}
+      placeholder={placeholder}
+      label={t(`block.${b.type}` as "block.p")}
+      className={cn(
+        STYLE[b.type],
+        b.type === "todo" && b.checked && "text-muted-foreground line-through",
+        alwaysHint &&
+          "data-[empty=true]:before:content-[attr(data-placeholder)]",
+      )}
+    />
+  );
+  switch (b.type) {
+    case "bullet":
+      return (
+        <div className="flex gap-2">
+          <span aria-hidden className="w-5 shrink-0 text-center leading-7">
+            •
+          </span>
+          {text}
+        </div>
+      );
+    case "number":
+      return (
+        <div className="flex gap-2">
+          <span
+            aria-hidden
+            className="w-5 shrink-0 text-right leading-7 tabular-nums"
+          >
+            {number}.
+          </span>
+          {text}
+        </div>
+      );
+    case "todo":
+      return (
+        <div className="flex gap-2">
+          {/* As tall as one line of text (1.7em), so the box sits on
+              the first line's middle; on touch, an invisible margin
+              around it makes the target 44px without a taller line. */}
+          <label
+            data-touch-ok
+            className="relative flex h-[1.7rem] w-6 shrink-0 cursor-pointer items-center justify-center self-start touch:after:absolute touch:after:-inset-x-2.5 touch:after:-inset-y-2.5 touch:after:content-['']"
+          >
+            <input
+              type="checkbox"
+              tabIndex={-1}
+              aria-keyshortcuts="Control+Enter"
+              checked={!!b.checked}
+              onChange={toggle}
+              disabled={readOnly}
+              aria-label={plain(b.text) || t("block.todo")}
+              className="size-4 accent-primary"
+            />
+          </label>
+          {text}
+        </div>
+      );
+    case "quote":
+      return (
+        <div className="flex border-l-[3px] border-foreground/70 pl-3">
+          {text}
+        </div>
+      );
+    default:
+      return <div className="flex">{text}</div>;
+  }
+}

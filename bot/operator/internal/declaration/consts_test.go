@@ -4,4 +4,4 @@ package declaration_test
 const kindBot = "Bot"
 
 // releaseBot is the release the tests report for Bot.
-const releaseBot = "0.15.0"
+const releaseBot = "0.16.0"

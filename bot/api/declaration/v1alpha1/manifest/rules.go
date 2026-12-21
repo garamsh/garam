@@ -103,6 +103,29 @@ var rules = map[string]func(self any) bool{
 
 		return !placeHost.MatchString(text)
 	},
+	"self.kind == 'desktop' ? has(self.placement) : !has(self.placement)": func(self any) bool {
+		object, _ := self.(map[string]any)
+		kind, _ := object["kind"].(string)
+		_, placement := object["placement"]
+
+		return placement == (kind == "desktop")
+	},
+	"self.all(a, self.filter(b, b.kind == a.kind && (has(a.placement) ? a.placement : '') == (has(b.placement) ? b.placement : '')).size() == 1)": func(self any) bool {
+		targets, _ := self.([]any)
+		seen := map[string]bool{}
+		for _, target := range targets {
+			entry, _ := target.(map[string]any)
+			kind, _ := entry["kind"].(string)
+			placement, _ := entry["placement"].(string)
+			key := kind + "/" + placement
+			if seen[key] {
+				return false
+			}
+			seen[key] = true
+		}
+
+		return true
+	},
 	"duration(self.sleepAfter) > duration('0s')": func(self any) bool {
 		object, _ := self.(map[string]any)
 		text, _ := object["sleepAfter"].(string)

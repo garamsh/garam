@@ -107,3 +107,103 @@ func TestUpdateBot_LeavesABotNeverNarrowedAsTheOwnerSavedIt(t *testing.T) {
 	assert.Equal(t, []string{"example.com"}, hostsOf(got))
 	assert.NotContains(t, got.Annotations, place.AnnotationDeclaredEgress)
 }
+
+// withScreenTargets writes the Bot name's screen targets as the daemon
+// would be given them by a writer of interface 1 release 0.16.0.
+func withScreenTargets(t *testing.T, client *place.Client, name string, targets ...declared.ScreenTarget) {
+	t.Helper()
+	bot := rawBot(t, name)
+	bot.Spec.ScreenTargets = targets
+	described, err := client.Describe(t.Context(), name)
+	require.NoError(t, err)
+	_, err = client.Replace(t.Context(), place.OfBot(bot), described.Revision)
+	require.NoError(t, err)
+}
+
+func screenHosts(bot declared.Bot, kind string) []string {
+	hosts := []string{}
+	for _, tg := range bot.Spec.ScreenTargets {
+		if tg.Kind == kind {
+			for _, h := range tg.Hosts {
+				hosts = append(hosts, h.Host)
+			}
+		}
+	}
+	return hosts
+}
+
+func TestNarrowScreenTargets_DeclaresTheHostsNotDeniedAndRestoresThemWhenAllowed(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+	withScreenTargets(t, client, "mira", declared.ScreenTarget{
+		Kind: declared.ScreenBrowser, Enabled: true,
+		Hosts: []declared.EgressPermission{{Host: "news.example"}, {Host: "ads.example"}},
+	})
+
+	described, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"news.example", "ads.example"}, described.ScreenHosts)
+
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"ads.example"}))
+
+	narrowed := rawBot(t, "mira")
+	assert.Equal(t, []string{"news.example"}, screenHosts(narrowed, "browser"), "the daemon is declared what the organization allows")
+	assert.Contains(t, narrowed.Annotations, place.AnnotationDeclaredScreenEgress)
+	described, err = client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"news.example", "ads.example"}, described.ScreenHosts, "the owner's hosts are kept")
+
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", nil))
+
+	assert.Equal(t, []string{"news.example", "ads.example"}, screenHosts(rawBot(t, "mira"), "browser"))
+}
+
+func TestNarrowScreenTargets_DenyingEveryHostDeclaresNoneAndTheWorkspaceIsNarrowedToo(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+	withScreenTargets(t, client, "mira", declared.ScreenTarget{
+		Kind: declared.ScreenDesktop, Placement: declared.ScreenVirtual, Enabled: true,
+		Hosts: []declared.EgressPermission{{Host: "news.example"}},
+	})
+
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"news.example", "github.com"}))
+
+	bot := rawBot(t, "mira")
+	assert.Empty(t, screenHosts(bot, "desktop"), "a target with no host reaches none")
+	assert.Empty(t, hostsOf(bot))
+	assert.Equal(t, declared.ScreenVirtual, bot.Spec.ScreenTargets[0].Placement, "the target itself is kept")
+}
+
+func TestNarrowScreenTargets_LeavesABotThatDeclaresWhatItWouldBeGivenAlone(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+	withScreenTargets(t, client, "mira", declared.ScreenTarget{
+		Kind: declared.ScreenBrowser, Enabled: true, Hosts: []declared.EgressPermission{{Host: "news.example"}},
+	})
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"ads.example"}))
+	before, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"ads.example"}))
+
+	after, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, before.Revision, after.Revision, "nothing is replaced, so the Bot is not restarted")
+}
+
+func TestNarrowScreenTargets_ABotWithNoTargetGainsNoRecordOfThem(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", nil))
+
+	assert.NotContains(t, rawBot(t, "mira").Annotations, place.AnnotationDeclaredScreenEgress)
+}

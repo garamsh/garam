@@ -46,7 +46,8 @@ func narrowed(hosts, denied []string) []string {
 // UpdateBot's, and records the owner's hosts so that a host allowed
 // later is declared again. The record stays once made: a Bot that has
 // been narrowed is one an organization governs, and UpdateBot keeps it
-// narrowed (bot ADR 0083). A Bot that declares what it would be given is
+// narrowed (bot ADR 0083). Each screen target's hosts are narrowed in
+// the same edit, by the same denied hosts (bot ADR 0106). A Bot that declares what it would be given is
 // left alone, not restarted. The daemon enforces the Bot's declared
 // egress when it acquires the workspace, so this is how an
 // organization's site-reach deny narrows the network.
@@ -54,7 +55,8 @@ func (c *Client) NarrowEgress(ctx context.Context, name string, denied []string)
 	return c.editObject(ctx, name, nil,
 		func(bot Described) bool {
 			_, recorded := declaredEgress(bot.object)
-			return recorded && slices.Equal(narrowed(bot.Settings.Environment.Internet, denied), egressOf(bot.object.Spec))
+			return recorded && slices.Equal(narrowed(bot.Settings.Environment.Internet, denied), egressOf(bot.object.Spec)) &&
+				screenNarrowed(bot.object, denied)
 		},
 		func(bot *declared.Bot) {
 			owner, ok := declaredEgress(*bot)
@@ -62,6 +64,7 @@ func (c *Client) NarrowEgress(ctx context.Context, name string, denied []string)
 				owner = egressOf(bot.Spec)
 			}
 			setEgress(bot, owner, narrowed(owner, denied))
+			narrowScreenTargets(bot, denied)
 		})
 }
 
@@ -100,4 +103,109 @@ func egressOf(spec declared.BotSpec) []string {
 		hosts = append(hosts, e.Host)
 	}
 	return hosts
+}
+
+// AnnotationDeclaredScreenEgress holds the hosts the owner declared for
+// each screen target of a Bot an organization has narrowed, by the
+// target's kind, and its placement after a slash where it has one (bot
+// ADR 0106). The Bot's spec holds the narrowed hosts, which is what the
+// daemon enforces.
+const AnnotationDeclaredScreenEgress = "garam.sh/declared-screen-egress"
+
+// screenKey names a screen target in the annotation.
+func screenKey(t declared.ScreenTarget) string {
+	if t.Placement == "" {
+		return t.Kind
+	}
+	return t.Kind + "/" + t.Placement
+}
+
+// screenOwner answers the hosts the owner declared for each screen
+// target where bot was narrowed, and false where it was not or the
+// record is unreadable.
+func screenOwner(bot declared.Bot) (map[string][]string, bool) {
+	raw, ok := bot.Annotations[AnnotationDeclaredScreenEgress]
+	if !ok {
+		return nil, false
+	}
+	var owner map[string][]string
+	if err := json.Unmarshal([]byte(raw), &owner); err != nil {
+		return nil, false
+	}
+	return owner, true
+}
+
+// ownerHostsOf answers the hosts the owner declared for t, which the
+// annotation holds where bot was narrowed and the spec holds otherwise.
+func ownerHostsOf(owner map[string][]string, recorded bool, t declared.ScreenTarget) []string {
+	if recorded {
+		if hosts, ok := owner[screenKey(t)]; ok {
+			return hosts
+		}
+	}
+	return hostsOfTarget(t)
+}
+
+func hostsOfTarget(t declared.ScreenTarget) []string {
+	hosts := []string{}
+	for _, h := range t.Hosts {
+		hosts = append(hosts, h.Host)
+	}
+	return hosts
+}
+
+// screenHostsOf is the hosts the owner declared for bot's screen
+// targets, each once.
+func screenHostsOf(bot declared.Bot) []string {
+	owner, recorded := screenOwner(bot)
+	var all []string
+	for _, t := range bot.Spec.ScreenTargets {
+		for _, h := range ownerHostsOf(owner, recorded, t) {
+			if !slices.Contains(all, h) {
+				all = append(all, h)
+			}
+		}
+	}
+	return all
+}
+
+// screenNarrowed is whether bot's screen targets already declare what
+// narrowing by denied would give them, and the owner's hosts are kept.
+func screenNarrowed(bot declared.Bot, denied []string) bool {
+	if len(bot.Spec.ScreenTargets) == 0 {
+		return true
+	}
+	owner, recorded := screenOwner(bot)
+	if !recorded {
+		return false
+	}
+	for _, t := range bot.Spec.ScreenTargets {
+		if !slices.Equal(narrowed(ownerHostsOf(owner, recorded, t), denied), hostsOfTarget(t)) {
+			return false
+		}
+	}
+	return true
+}
+
+// narrowScreenTargets declares for each screen target of bot the hosts
+// its owner declared less denied, and records the owner's.
+func narrowScreenTargets(bot *declared.Bot, denied []string) {
+	if len(bot.Spec.ScreenTargets) == 0 {
+		return
+	}
+	owner, recorded := screenOwner(*bot)
+	kept := map[string][]string{}
+	for i, t := range bot.Spec.ScreenTargets {
+		hosts := ownerHostsOf(owner, recorded, t)
+		kept[screenKey(t)] = hosts
+		bot.Spec.ScreenTargets[i].Hosts = nil
+		for _, h := range narrowed(hosts, denied) {
+			bot.Spec.ScreenTargets[i].Hosts = append(bot.Spec.ScreenTargets[i].Hosts, declared.EgressPermission{Host: h})
+		}
+	}
+	raw, _ := json.Marshal(kept)
+	if bot.Annotations == nil {
+		bot.Annotations = map[string]string{}
+	}
+	bot.Annotations[AnnotationDeclaredScreenEgress] = string(raw)
 }

@@ -54,6 +54,8 @@ type daemonConfig struct {
 	loginUIDs []int
 	// A file whose presence turns developer mode on, read once at the start (ADR 0078).
 	developerModeFile string
+	// The browser target's signed pin and where its build is kept (bot ADR 0106 decision 4).
+	browser browserConfig
 }
 
 // loginHarness is the one harness whose workspaces get the user's login folder, which holds a
@@ -105,6 +107,10 @@ func newDaemonCommand() *cobra.Command {
 	flags.StringVar(&cfg.egressGatewayDir, "egress-gateway-dir", "", "the folder of the PC's egress gateway, sluice run by the desktop app: a host sandbox workspace sends each destination the gateway serves for its Bot through the Bot's socket there (bot ADR 0096); at a pc, empty is $XDG_STATE_HOME/garam/egress; only at a pc")
 	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the PC's own Claude Code configuration folder, the default Claude account; a claude-code workspace of the host sandbox that the daemon gave this account sees it read-write, and the daemon reads and writes nothing in it (ADR 0077); only at a pc; unset, a daemon whose socket is its account's alone takes the person's own ~/.claude where it is a folder and no --claude-accounts-dir is given (ADR 0099)")
 	flags.IntSliceVar(&cfg.loginUIDs, "login-uid", nil, "a uid the place names as its login's, repeated for each (T-5); a login is served to these uids alone, and the connector's own uid is refused; unset, a daemon whose socket is its account's alone takes its own uid (ADR 0100)")
+
+	flags.StringVar(&cfg.browser.pinURL, "browser-pin-url", "", "the address of browser-pin.json in garam's release storage, whose signature is at the same address plus .sig; the daemon reads it daily while a Bot declares an enabled browser target and installs the chrome-headless-shell it names (bot ADR 0106); empty, it reads none and a browser target has no browser")
+	flags.StringVar(&cfg.browser.keysFile, "browser-pin-keys", "", "the file of armored OpenPGP public keys, the garam packages key, a pin's signature must be one of; needed with --browser-pin-url")
+	flags.StringVar(&cfg.browser.dir, "browser-dir", filepath.Join(paths.state, "browser"), "the folder the browser is unpacked under and the pin last read is kept in, the daemon's account's alone")
 
 	return command
 }
@@ -368,6 +374,9 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		<-hosted
 	}()
 	go svc.Run(ctx)
+	if err := startBrowserPin(ctx, cfg.browser, svc, cfg.options.Logger); err != nil {
+		return errors.Join(err, listener.Close())
+	}
 	admission := daemon.NewAdmission(daemon.AdmissionOptions{
 		Dir:         cfg.admitDir,
 		Static:      append([]int{os.Geteuid()}, cfg.admitUIDs...),

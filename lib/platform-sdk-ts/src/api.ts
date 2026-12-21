@@ -5397,8 +5397,8 @@ export interface components {
             /** @description The user a membership change is about, or the organization for its creation. */
             subjectGrn: string;
             /** @enum {string} */
-            change: "org_created" | "member_added" | "member_removed" | "member_role_changed";
-            /** @description The role the member held before; absent where it held none. */
+            change: "org_created" | "member_added" | "member_removed" | "member_role_changed" | "member_suspended" | "member_resumed";
+            /** @description The role the member held before; absent where it held none. A suspension or a resumption names the role the member keeps. */
             roleBefore?: string;
             /** @description The role the member holds after; absent where it holds none. */
             roleAfter?: string;

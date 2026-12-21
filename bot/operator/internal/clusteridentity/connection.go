@@ -22,6 +22,10 @@ type connection struct {
 	// registerAfter is when a token garam throttled may be presented again.
 	registerAfter time.Time
 
+	// workloadErr is why the last workload identity sync failed, guarded by workloadMu.
+	workloadMu  sync.Mutex
+	workloadErr error
+
 	mu    sync.Mutex
 	state State
 	// source exchanges under state.Key. A promotion replaces it, so no token of the predecessor is held on.

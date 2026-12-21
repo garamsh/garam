@@ -37,6 +37,9 @@ type Config struct {
 	Version string
 	Store   KeyStore
 	Log     *slog.Logger
+	// Workload reads the identity the cluster's workload proves itself by (cluster-connection WID-1), as
+	// it is now. It is sent with a registration and synced to garam while the connector runs. Nil sends none.
+	Workload func(ctx context.Context) (WorkloadIdentity, error)
 	// RotationPeriod is how long a key signs before it is rotated (ADR 0094).
 	RotationPeriod time.Duration
 	// Now, Random, Sleep, GenerateKey, TokenPoll, RequestTimeout and RotationPeriod default to the clock,
@@ -71,6 +74,10 @@ type Connection interface {
 	// Signer is the machinetoken.Identity of the record: its current key, the client_id it names and the
 	// tokenUrl every assertion names as its audience. The delegation exchange signs the bot assertion with it.
 	Signer() (machinetoken.Signer, error)
+	// SyncWorkload sends the cluster's workload identity at start and whenever it changes (WID-2, WID-3),
+	// until ctx ends. WorkloadStatus is why the last attempt failed, nil where garam holds the identity.
+	SyncWorkload(ctx context.Context) error
+	WorkloadStatus() error
 	// Rotate replaces the record's key now (ROT-1 to ROT-5). One rotation runs at a time.
 	Rotate(ctx context.Context) error
 	// Run resolves a rotation a restart interrupted (ROT-5), then rotates the key every 30 days, until ctx

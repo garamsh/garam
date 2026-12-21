@@ -96,13 +96,19 @@ Follow `bot/operator/README.md`, §Installing it on your cluster, steps
 | Chart value | From step 3 |
 |---|---|
 | `connector.garamURL` | the connection URL |
+| `connector.garamAudience` | garam's issuer identifier, `https://<host>/api` |
 | `connector.garamMachine.url` | the connection URL |
 | `connector.garamMachine.origin` | the machine origin |
 | `connector.garamRoot.configMap` | a ConfigMap holding `garam-root.pem` under `ca.crt` |
 | the Secret `connector.registrationToken` names | `token` |
 
 The connector registers with the token the first time it starts, with
-a key it generates on the cluster. The token is spent then, whatever
+a key it generates on the cluster, and with the workload identity it
+proves itself by at every bot's token exchange: the issuer and subject
+of its own projected ServiceAccount token, whose audience defaults to
+`<machine origin>/oauth/token`, and the API server's service account
+keys. You write none of them; the connector sends them again at each
+start and whenever the keys change. The token is spent then, whatever
 the outcome.
 
 ## 5. See it connected

@@ -118,6 +118,9 @@ spec:
             {{- end }}
             - --workload-proof={{ include "garam-connector.workloadProof" $ }}
             - --workload-proof-file={{ include "garam-connector.workloadProofFile" $ }}
+            {{- if eq (include "garam-connector.workloadProof" $) "spiffe" }}
+            - --workload-jwks-file={{ $wid.spiffe.mountPath }}/{{ $wid.spiffe.jwksFile }}
+            {{- end }}
             {{- end }}
             {{- if include "garam-connector.workspacesOn" . }}
             {{- with .Values.workspaces }}
@@ -233,7 +236,7 @@ spec:
           projected:
             sources:
               - serviceAccountToken:
-                  audience: {{ required "connector.workloadIdentity.audience is required where garam is on: it is the token URL garam named at registration" $wid.audience | quote }}
+                  audience: {{ include "garam-connector.workloadAudience" $ | quote }}
                   expirationSeconds: 3600
                   path: token
           {{- end }}

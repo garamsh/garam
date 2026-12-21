@@ -95,7 +95,10 @@ type options struct {
 	tokenBrokerServices string
 	workloadProof       string
 	workloadProofFile   string
-	workspaces          workspaceOptions
+	// workloadJWKSFile holds a spiffe trust domain's JWK Set, which cluster-connection WID-1 asks of the
+	// registration; a kubernetes identity reads the API server's keys itself.
+	workloadJWKSFile string
+	workspaces       workspaceOptions
 }
 
 // registerDelegation registers the flags of the broker's delegation exchange on fs.
@@ -108,6 +111,10 @@ func (o *options) registerDelegation(fs *flag.FlagSet) {
 	fs.StringVar(&o.workloadProof, "workload-proof", workloadProofKubernetes,
 		"How the connector proves its workload to garam at the delegation exchange: "+workloadProofKubernetes+
 			" (a projected ServiceAccount token) or "+workloadProofSPIFFE+" (a JWT-SVID).")
+	fs.StringVar(&o.workloadJWKSFile, "workload-jwks-file", "",
+		"The JWK Set of the SPIFFE trust domain's public keys, which the connector registers as its workload's "+
+			"keys. Required with --workload-proof "+workloadProofSPIFFE+"; a "+workloadProofKubernetes+
+			" proof's keys are the API server's.")
 	fs.StringVar(&o.workloadProofFile, "workload-proof-file", defaultWorkloadProofFile,
 		"The file holding the workload proof the cluster keeps fresh: the projected ServiceAccount token volume "+
 			"with the garam token URL as its audience, or the JWT-SVID a SPIFFE helper writes.")
@@ -380,7 +387,12 @@ type garamEnv struct {
 // connectGaram establishes the cluster's identity, builds the declarations domain, points interface 6
 // at garam through tokens, and starts both in group.
 func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken.Config, group *errgroup.Group) error {
+	workload, err := workloadIdentity(o, env.kube)
+	if err != nil {
+		return err
+	}
 	identity := clusteridentity.NewService(clusteridentity.Config{
+		Workload:       workload,
 		BaseURL:        o.garamURL,
 		HTTP:           env.link.Client,
 		TokenFile:      o.tokenFile,
@@ -475,6 +487,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		return err
 	}
 	group.Go(func() error { return link.Run(ctx) })
+	group.Go(func() error { return link.SyncWorkload(ctx) })
 	group.Go(func() error {
 		if !env.objects.WaitForCacheSync(ctx) {
 			return ctx.Err()

@@ -426,6 +426,21 @@ delegation exchange, kubernetes (a projected ServiceAccount token) or spiffe (a 
 {{- end -}}
 
 {{/*
+garam-connector.workloadAudience is the audience of the projected ServiceAccount token: garam's token
+endpoint, which a workload proof names (cluster-connection WID-5). Unset, it is the machine origin's.
+*/}}
+{{- define "garam-connector.workloadAudience" -}}
+{{- $c := .Values.connector -}}
+{{- if $c.workloadIdentity.audience -}}
+{{- $c.workloadIdentity.audience -}}
+{{- else if $c.garamMachine.origin -}}
+{{- printf "%s/oauth/token" $c.garamMachine.origin -}}
+{{- else -}}
+{{- fail "connector.workloadIdentity.audience is required where garam is on and connector.garamMachine.origin is unset: it is garam's token endpoint" -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 garam-connector.workloadIdentityDir is where the workload proof is mounted.
 */}}
 {{- define "garam-connector.workloadIdentityDir" -}}

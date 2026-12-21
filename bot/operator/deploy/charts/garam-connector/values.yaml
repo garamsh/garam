@@ -137,10 +137,16 @@ connector:
     services: {}
   # workloadIdentity is how the connector proves its cluster's workload to garam at that exchange. method
   # kubernetes (the default) mounts a projected ServiceAccount token of the connector whose audience is
-  # garam's token URL, which garam named at registration, and which garam checks against the issuer and
-  # subject the cluster's registration recorded (interface 4, WID-1 to WID-5). method spiffe reads a
-  # JWT-SVID from the volume spiffe.volume (a Kubernetes volume source, such as a SPIFFE CSI driver's csi:
-  # block) mounted at spiffe.mountPath, as the file spiffe.tokenFile.
+  # garam's token endpoint, and garam checks it against the issuer, subject and keys the connector
+  # registers for the cluster (interface 4, WID-1 to WID-5). The connector takes the issuer and subject
+  # from that token and the keys from the API server's issuer discovery (/openid/v1/jwks, which every
+  # ServiceAccount may read by default), registers them with the cluster and sends them again at each
+  # start and whenever the keys change; you write none of them. audience defaults to
+  # <connector.garamMachine.origin>/oauth/token, and is required where that origin is unset. method
+  # spiffe reads a JWT-SVID from the volume spiffe.volume (a Kubernetes volume source, such as a SPIFFE
+  # CSI driver's csi: block) mounted at spiffe.mountPath, as the file spiffe.tokenFile, and registers
+  # the trust bundle's JWK Set that the file spiffe.jwksFile of that volume holds; its trust domain and
+  # SPIFFE ID are the SVID's.
   workloadIdentity:
     method: kubernetes
     audience: ""
@@ -148,6 +154,7 @@ connector:
       volume: {}
       mountPath: /run/spiffe
       tokenFile: jwt_svid.token
+      jwksFile: bundle.jwks
   # rotationPeriod is how long the cluster's key signs before the connector rotates it.
   rotationPeriod: 720h
   resources:

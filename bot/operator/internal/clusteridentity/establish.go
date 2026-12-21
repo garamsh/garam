@@ -81,11 +81,20 @@ func (s *service) present(ctx context.Context, state State, token string) (State
 	if err := s.cfg.Store.Save(ctx, state); err != nil {
 		return state, 0, fmt.Errorf("record the registration attempt: %w", err)
 	}
-	got := s.post(ctx, s.cfg.HTTP, registrationPath, map[string]any{
+	request := map[string]any{
 		"registrationToken": token,
 		"jwk":               publicJWK(state.Key),
 		"connector":         map[string]string{"version": s.cfg.Version},
-	})
+	}
+	if s.cfg.Workload != nil {
+		// REG-9. Where it cannot be read now, the record holds none until SyncWorkload sends it.
+		if id, err := s.cfg.Workload(ctx); err != nil {
+			s.cfg.Log.Warn("registering without the workload identity; it is sent once it can be read", "error", err)
+		} else {
+			request["workloadIdentity"] = id
+		}
+	}
+	got := s.post(ctx, s.cfg.HTTP, registrationPath, request)
 	var answered registration
 	switch {
 	case got.outcome == throttled:

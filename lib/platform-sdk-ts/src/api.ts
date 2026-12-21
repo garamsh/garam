@@ -3802,7 +3802,7 @@ export interface paths {
         head?: never;
         /**
          * Set or clear some of a page's values. Requires `iam:document.write`.
-         * @description Sets each value the write names and clears each it names as null, over the page's latest version and leaving the rest as they are; a value is replaced whole, so no version is named. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+         * @description Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
          */
         patch: operations["setCoworkPageProperties"];
         trace?: never;
@@ -4017,7 +4017,7 @@ export interface paths {
         get?: never;
         /**
          * Keep a file in a page of kind file. Requires `iam:document.write`.
-         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file` (ADR-0363).
+         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363).
          */
         put: operations["putCoworkPageFile"];
         post?: never;
@@ -8025,6 +8025,8 @@ export interface components {
             body?: string;
         };
         CoworkPropertyPatch: {
+            /** @description The version the values were written over. */
+            version: number;
             /** @description The values to set by property ID, each as `CoworkPropertyValues` has it, and null for one to clear. */
             properties: {
                 [key: string]: unknown;
@@ -16178,6 +16180,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -16521,7 +16524,10 @@ export interface operations {
     };
     putCoworkPageFile: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description The version the file was written over. */
+                version: number;
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -16550,6 +16556,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             413: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];

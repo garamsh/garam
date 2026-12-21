@@ -11,7 +11,7 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-// The annotations by which a Sandbox carries its plugins (garamsh/sandbox-capabilities, bot
+// The annotations by which a Sandbox carries its plugins (specs/sandbox-capabilities, bot
 // ADR 0098). The caller writes the list and the restart's word; the sandbox implementation writes the rest.
 const (
 	// annotationPlugins is the whole list of plugins the Sandbox wants now, which replaces its
@@ -116,7 +116,7 @@ func (p *Provider) Plugins(ctx context.Context, name v1alpha1.Name) (Plugins, er
 
 // RequestRestart writes value as the workspace's restart word, where the Sandbox does not already
 // hold it: the node agent restarts the workspace once for each value, keeping its root disk
-// (garamsh/sandbox-capabilities). It is called only on the word of someone answerable for the workspace (PLUG-3).
+// (specs/sandbox-capabilities). It is called only on the word of someone answerable for the workspace (PLUG-3).
 func (p *Provider) RequestRestart(ctx context.Context, name v1alpha1.Name, value string) error {
 	if value == "" {
 		return fmt.Errorf("%w: a restart's word is not empty", v1alpha1.ErrInvalid)

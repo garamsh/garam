@@ -229,7 +229,7 @@ workspaces:
     toolProxyNodes:
       cidr: ""
       cilium: false
-    # nodeAPI is the workspace node API (garamsh/sandbox-capabilities), which the connector passes the calls of garam's live channel to: a
+    # nodeAPI is the workspace node API (specs/sandbox-capabilities), which the connector passes the calls of garam's live channel to: a
     # person's terminal, files, port preview, wake and pause on a workspace of a Bot garam declared here
     # (operator ADR 0117). On where garam is on and caConfigMap.name is set; off, the connector opens no
     # live channel. The connector calls each Sandbox's node agent at the address its

@@ -41,7 +41,7 @@ type Call struct {
 	Socket bool
 }
 
-// The node API's query parameters a call names (garamsh/sandbox-capabilities).
+// The node API's query parameters a call names (specs/sandbox-capabilities).
 const (
 	queryPath    = "path"
 	queryPattern = "pattern"

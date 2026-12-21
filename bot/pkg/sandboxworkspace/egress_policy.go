@@ -13,17 +13,17 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-// egressPolicies is the EgressPolicy (garamsh/sandbox-capabilities, sandbox.garam.sh/v1alpha1): the routes a
+// egressPolicies is the EgressPolicy (specs/sandbox-capabilities, sandbox.garam.sh/v1alpha1): the routes a
 // workspace's Pod may use, by name, and the host:port destinations it may CONNECT to through the egress
 // gateway, which the sandbox implementation gives the gateway.
 var egressPolicies = schema.GroupVersionResource{Group: "sandbox.garam.sh", Version: "v1alpha1", Resource: "egresspolicies"}
 
 // annotationEgressPolicy is the Pod annotation that names the EgressPolicy of the Pod's namespace its
-// workspace leaves by (garamsh/sandbox-capabilities).
+// workspace leaves by (specs/sandbox-capabilities).
 const annotationEgressPolicy = "sandbox.garam.sh/egress-policy"
 
 // routePlaceholder is what a workspace sends in place of route's credential, which the egress gateway
-// replaces with the route's key, in the form garamsh/sandbox-capabilities gives it.
+// replaces with the route's key, in the form specs/sandbox-capabilities gives it.
 func routePlaceholder(route string) string { return "{sandbox-route:" + route + "}" }
 
 // checkBindings refuses a binding under any placeholder but its route's, as GATE-2 has an implementation

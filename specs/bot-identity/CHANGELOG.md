@@ -1,6 +1,6 @@
 # Changelog
 
-Versions of the bot-identity spec, [semver](https://semver.org/). A release is the tag `bot-identity/vX.Y.Z`.
+Versions of the bot-identity spec, [semver](https://semver.org/). A release is the tag `specs/bot-identity/vX.Y.Z`.
 
 ## 0.1.0 (unreleased)
 

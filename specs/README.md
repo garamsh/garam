@@ -21,10 +21,11 @@ Each spec has its own folder:
 | Spec | Status | What it covers |
 |---|---|---|
 | [bot-identity](bot-identity/) | Draft v0.1.0 | How a bot acts for its owner: the bot's ID, the delegated token, the owner's one login, the switches that stop a bot, and what an app does with the token |
+| [sandbox-capabilities](sandbox-capabilities/) | 1.0.0-rc.3 | How a Kubernetes cluster announces what its sandbox runtime can do, the names a caller uses for each, the CRDs, and the workspace node API |
 
 ## Versions
 
-Each spec has its own [semantic version](https://semver.org/). Versions are not shared between specs. A release is a git tag `<spec>/vX.Y.Z`, such as `bot-identity/v0.1.0`. A spec is a draft while its major version is 0.
+Each spec has its own [semantic version](https://semver.org/). Versions are not shared between specs. A release is a git tag `specs/<spec>/vX.Y.Z`, such as `specs/bot-identity/v0.1.0`. The tag carries the `specs/` folder path because this repository holds other code, and a Go module in a subfolder is tagged with that folder's path in front of its version. Releases cut before the specs moved here are tagged with the same version under the new name. A spec is a draft while its major version is 0.
 
 - Patch: wording only. No party has to change anything.
 - Minor: a compatible addition, such as a new optional claim or a new conformance statement at a level above 0.

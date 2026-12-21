@@ -1,5 +1,5 @@
 // Package egressroute reads the cluster's model and API routes, the cluster-scoped EgressRoute
-// (sandbox.garam.sh/v1alpha1, garamsh/sandbox-capabilities), by name and never their key: the connector reports them to
+// (sandbox.garam.sh/v1alpha1, specs/sandbox-capabilities), by name and never their key: the connector reports them to
 // garam (cluster-connection REP-15) and the agent-sandbox place binds the ones a Bot names (operator
 // ADR 0120). It reads them as unstructured objects, by the CRD's field names, so the connector pins no
 // module of an implementation's, and never reads a route's secretRef or connection.
@@ -25,7 +25,7 @@ import (
 // list is the list kind of the EgressRoute.
 var list = schema.GroupVersionKind{Group: "sandbox.garam.sh", Version: "v1alpha1", Kind: "EgressRouteList"}
 
-// conditionReady is an EgressRoute's condition the sandbox implementation writes (garamsh/sandbox-capabilities).
+// conditionReady is an EgressRoute's condition the sandbox implementation writes (specs/sandbox-capabilities).
 const conditionReady = "Ready"
 
 // ErrUnreadable is a cluster whose routes the connector may not list, or that holds no EgressRoute
@@ -33,7 +33,7 @@ const conditionReady = "Ready"
 var ErrUnreadable = errors.New("the cluster's EgressRoutes cannot be listed")
 
 // Placeholder is what a workspace sends in place of the route's credential, which the egress gateway
-// replaces with the route's own key, in the form garamsh/sandbox-capabilities gives it. It is no secret.
+// replaces with the route's own key, in the form specs/sandbox-capabilities gives it. It is no secret.
 func Placeholder(route string) string { return "{sandbox-route:" + route + "}" }
 
 // List reads every route of the cluster from reader, ordered by name, as a report carries it.

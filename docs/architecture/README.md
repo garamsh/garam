@@ -2011,7 +2011,8 @@ ADRs:
   `bot.secret-use` with the bot as principal and resource and the tool,
   site or secret as context, a system permit as the default an
   organization's forbid narrows, and `checkBotPermissions` asks them in
-  one batch for a person who may read bots; accepted, built (#2760)
+  one batch for a person who may read bots; accepted, built (#2760);
+  decision 3 amended by 0366 for `screen-this-desktop`
 - [0249](./adr/0249-a-personal-bot-is-registered-with-an-organization-the-way-a-person-joins-it-and-its-owner-can-end-the-registration.md)
   — a personal bot is registered with an organization, not published to
   it; its owner ends the registration from the bot's screen and keeps
@@ -2705,4 +2706,6 @@ ADRs:
   stopped by one key, and takes no grant while it drives; a cloud
   target that reads untrusted content is a Sandbox of its own; browser
   and android capabilities are drafted for sandbox-capabilities v1;
-  the first edition is the PC's browser; accepted
+  the first edition is the PC's browser and the Screen tab; bot ADR
+  0106 is its bot-domain half; amends decision 3 of 0248, taking
+  `screen-this-desktop` out of the system permit; accepted

@@ -46,6 +46,7 @@ function RolePick({
   remove?: () => void;
 }) {
   const { t } = useT();
+  const { shareRoles = ROLES } = useEnv();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="flex h-8 items-center gap-1 rounded px-2 text-sm text-muted-foreground hover:bg-muted touch:h-11">
@@ -53,7 +54,7 @@ function RolePick({
         <ChevronDownIcon className="size-3.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-40">
-        {ROLES.map((r) => (
+        {shareRoles.map((r) => (
           <DropdownMenuItem key={r} onSelect={() => set(r)}>
             {t(`role.${r}`)}
             {r === role && <CheckIcon className="ml-auto size-4" />}

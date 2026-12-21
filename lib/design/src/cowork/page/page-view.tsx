@@ -53,7 +53,8 @@ export interface PageActions {
   // Hands the page to a bot, which then writes in it.
   handTo: (bot: string) => void;
   addOption: (prop: string, name: string) => string | Promise<string>;
-  addProp: (name: string, kind: Kind) => void;
+  // Absent where the page has nothing above it to define a property.
+  addProp?: (name: string, kind: Kind) => void;
   renameProp: (prop: string, name: string) => void;
   removeProp: (prop: string) => void;
   // Takes the page to the trash and says so, with the way back.
@@ -333,7 +334,7 @@ export function PageView({
           )}
         </p>
 
-        {(sheet.length > 0 || !readOnly) && (
+        {(sheet.length > 0 || (!readOnly && actions.addProp)) && (
           <dl className="mt-5 grid grid-cols-[9rem_1fr] items-center gap-x-2 gap-y-0.5">
             {sheet.map((d) => (
               <div key={d.id} className="contents">
@@ -368,7 +369,7 @@ export function PageView({
                 </dd>
               </div>
             ))}
-            {!readOnly && (
+            {!readOnly && actions.addProp && (
               <dd className="col-span-2">
                 <AddProp add={actions.addProp} className="-ml-1.5" />
               </dd>

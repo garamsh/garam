@@ -16,8 +16,12 @@ import (
 func (s *Store) Keep(n document.Node, history []document.NodeVersion) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if p, ok := s.index[n.ID]; ok {
-		return s.read(p)
+	return s.keep(n, history)
+}
+
+func (s *Store) keep(n document.Node, history []document.NodeVersion) (document.Node, error) {
+	if _, ok := s.pages[n.ID]; ok {
+		return s.find(n.ID)
 	}
 	if _, err := s.drawerAt(n.Parent); err != nil {
 		return document.Node{}, err
@@ -45,7 +49,6 @@ func (s *Store) Keep(n document.Node, history []document.NodeVersion) (document.
 	if err := s.write(n); err != nil {
 		return document.Node{}, err
 	}
-	s.index[n.ID] = n.Path
 	return n, nil
 }
 

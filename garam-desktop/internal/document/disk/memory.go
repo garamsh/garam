@@ -2,15 +2,12 @@ package disk
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
-	"github.com/garamsh/garam/lib/errorx"
 )
 
 // The bots' memory on this PC (ADR-0295): each bot keeps its own drawer
@@ -43,7 +40,6 @@ func (s *Store) ensureMemory(bot, reach string) error {
 	if err := s.keepVersion(n, document.VersionCreate); err != nil {
 		return err
 	}
-	s.index[n.ID] = reach
 	return nil
 }
 
@@ -157,29 +153,6 @@ func (s *Store) Forget(_ context.Context, bot, id string) error {
 		return document.ErrReserved
 	}
 	return s.remove(cur)
-}
-
-// remove deletes cur, what it holds and the history of each.
-func (s *Store) remove(cur document.Node) error {
-	ids := []string{cur.ID}
-	if cur.Type == document.NodeDrawer {
-		if err := s.walk(cur.Path, func(n document.Node) error { ids = append(ids, n.ID); return nil }); err != nil {
-			return err
-		}
-	}
-	if err := os.Remove(s.file(cur.Path)); err != nil {
-		return errorx.Wrap(err, "delete a node")
-	}
-	if err := os.RemoveAll(s.place(cur.Path)); err != nil {
-		return errorx.Wrap(err, "delete a node")
-	}
-	for _, gone := range ids {
-		if err := os.RemoveAll(filepath.Join(s.root, historyDir, gone)); err != nil {
-			return errorx.Wrap(err, "delete a node's history")
-		}
-		delete(s.index, gone)
-	}
-	return nil
 }
 
 // Backlinks implements document.NodeStore.

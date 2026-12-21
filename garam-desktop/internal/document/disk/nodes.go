@@ -3,10 +3,10 @@ package disk
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"mime"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -15,11 +15,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
 )
-
-// versionFile is the name of version v's file in a node's history.
-func versionFile(v int) string { return strconv.Itoa(v) + ext }
 
 // writable refuses a node the caller does not change here: a reserved
 // drawer, what is in the trash and what is in the bots' memory, but for
@@ -109,7 +107,6 @@ func (s *Store) create(author string, d document.NodeDraft, reach string) (docum
 	if err := s.keepVersion(n, document.VersionCreate); err != nil {
 		return document.Node{}, err
 	}
-	s.index[n.ID] = p
 	return n, nil
 }
 
@@ -162,7 +159,7 @@ func (s *Store) changeNode(editor string, cur document.Node, c document.NodeChan
 		return document.Node{}, err
 	}
 	if c.Drawer != nil && next.Type == document.NodeDrawer {
-		if err := s.refit(next.Path, next.Drawer); err != nil {
+		if err := s.refit(next.Path); err != nil {
 			return document.Node{}, err
 		}
 	}
@@ -189,19 +186,29 @@ func (s *Store) roomAt(sc *document.Schedule) error {
 }
 
 // refit keeps, in each child of the drawer at p, the values the
-// drawer's fields hold.
-func (s *Store) refit(p string, d *document.Drawer) error {
-	children, err := s.children(p)
-	if err != nil {
-		return err
+// drawer's properties still hold: a property of that ID and kind, and a
+// select's option that is still there.
+func (s *Store) refit(p string) error {
+	id, ok := s.idAt(p)
+	if !ok {
+		return nil
 	}
-	for _, n := range children {
-		kept := d.Fit(n.Properties)
-		if len(kept) == len(n.Properties) {
+	defs := cowork.Definitions(s.sheetOf(id))
+	for _, kid := range s.childIDs(id) {
+		child := s.pages[kid]
+		kept := map[cowork.PropertyID]json.RawMessage{}
+		for pid, v := range child.Properties {
+			if def, ok := defs[pid]; ok {
+				if _, ok := def.Parse(v); ok {
+					kept[pid] = v
+				}
+			}
+		}
+		if len(kept) == len(child.Properties) {
 			continue
 		}
-		n.Properties = kept
-		if err := s.write(n); err != nil {
+		child.Properties = kept
+		if err := s.put(child); err != nil {
 			return err
 		}
 	}
@@ -264,12 +271,6 @@ func (s *Store) relocate(editor string, cur document.Node, parent, name string, 
 		} else if taken {
 			return document.Node{}, document.ErrTaken
 		}
-		if err := os.Rename(s.file(cur.Path), s.file(to)); err != nil {
-			return document.Node{}, errorx.Wrap(err, "move a node")
-		}
-		if err := os.Rename(s.place(cur.Path), s.place(to)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return document.Node{}, errorx.Wrap(err, "move a node")
-		}
 	}
 	next.Path, next.Parent, next.Name = to, parent, name
 	next.TrashedFrom = trashedFrom
@@ -282,7 +283,7 @@ func (s *Store) relocate(editor string, cur document.Node, parent, name string, 
 	if err := s.keepVersion(next, kind); err != nil {
 		return document.Node{}, err
 	}
-	return next, s.reindex()
+	return s.nodeOf(s.pages[next.ID]), nil
 }
 
 // MoveNode implements document.NodeStore.
@@ -362,6 +363,10 @@ func (s *Store) RestoreNode(_ context.Context, editor, id string) (document.Node
 		}
 		parent, in = "", nil
 	}
+	if document.InTrash(parent) {
+		// The drawer it left is in the trash itself: it waits there.
+		parent, in = "", nil
+	}
 	if parent != "" && cur.Type == document.NodeDrawer {
 		height, err := s.drawerHeight(cur.Path)
 		if err != nil {
@@ -395,29 +400,27 @@ func (s *Store) PurgeNode(_ context.Context, id string) error {
 
 // version reads version v of the node id. None is ErrUnknownVersion.
 func (s *Store) version(id string, v int) (document.NodeVersion, error) {
-	data, err := os.ReadFile(filepath.Join(s.root, historyDir, id, versionFile(v)))
+	ver, err := s.vault.Version(id, v)
 	if errors.Is(err, fs.ErrNotExist) {
 		return document.NodeVersion{}, document.ErrUnknownVersion
 	}
 	if err != nil {
-		return document.NodeVersion{}, errorx.Wrap(err, "read a version")
-	}
-	h, body, err := decode(data)
-	if err != nil {
 		return document.NodeVersion{}, err
 	}
 	out := document.NodeVersion{
-		Version: h.Version, Kind: h.Kind, Body: body, Properties: h.Properties, Drawer: h.Drawer,
-		Schedule: h.Schedule, Todo: h.Todo, Editor: h.Editor,
+		Version: ver.Version, Kind: ver.Cause, Path: ver.Path, Body: ver.Body,
+		Properties: valuesOf(ver.Properties, ver.ParentSheet), Editor: ver.Editor, At: ver.ChangedAt,
 	}
-	if h.Path != nil {
-		out.Path = *h.Path
+	if typeOf(ver.Page) == document.NodeDrawer {
+		out.Drawer = drawerOf(ver.Page)
 	}
-	if h.At != nil {
-		out.At = *h.At
-	}
-	if out.Properties == nil {
-		out.Properties = document.Properties{}
+	if sc, td := itemsOf(ver.Page); true {
+		if typeOf(ver.Page) == document.NodeSchedule {
+			out.Schedule = sc
+		}
+		if typeOf(ver.Page) == document.NodeTodo {
+			out.Todo = td
+		}
 	}
 	return out, nil
 }
@@ -430,16 +433,12 @@ func (s *Store) Versions(_ context.Context, id string) ([]document.NodeVersion, 
 	if _, err := s.find(id); err != nil {
 		return nil, err
 	}
-	entries, err := os.ReadDir(filepath.Join(s.root, historyDir, id))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, errorx.Wrap(err, "read a node's history")
+	numbers, err := s.vault.Versions(id)
+	if err != nil {
+		return nil, err
 	}
 	out := []document.NodeVersion{}
-	for _, e := range entries {
-		v, err := strconv.Atoi(strings.TrimSuffix(e.Name(), ext))
-		if err != nil || !strings.HasSuffix(e.Name(), ext) {
-			continue
-		}
+	for _, v := range numbers {
 		ver, err := s.version(id, v)
 		if err != nil {
 			return nil, err
@@ -521,7 +520,7 @@ func (s *Store) PutFile(_ context.Context, editor, id string, data []byte) (docu
 	if len(data) > document.MaxFileBytes {
 		return document.Node{}, document.ErrFileSize
 	}
-	if err := atomic(s.place(cur.Path), data); err != nil {
+	if err := s.vault.PutFile(cur.ID, data); err != nil {
 		return document.Node{}, err
 	}
 	media := mime.TypeByExtension(filepath.Ext(cur.Name))
@@ -556,12 +555,12 @@ func (s *Store) File(_ context.Context, id string) (document.Node, []byte, error
 	if n.File == nil {
 		return document.Node{}, nil, document.ErrNoFile
 	}
-	data, err := os.ReadFile(s.place(n.Path))
+	data, err := s.vault.File(n.ID)
 	if errors.Is(err, fs.ErrNotExist) {
 		return document.Node{}, nil, document.ErrNoFile
 	}
 	if err != nil {
-		return document.Node{}, nil, errorx.Wrap(err, "read a file node's file")
+		return document.Node{}, nil, err
 	}
 	return n, data, nil
 }

@@ -17,13 +17,16 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
 // Pages reads a page of the personal Cowork.
 type Pages interface {
-	Node(ctx context.Context, id string) (document.Node, error)
+	// Readable answers the page id, and whether it is a plain page
+	// outside the trash and the bots' memory.
+	Readable(ctx context.Context, id string) (page.Page, bool, error)
 }
 
 // Registrations says whether a bot of this PC is registered with an
@@ -102,17 +105,17 @@ func (s *Service) Ask(ctx context.Context, bot, id, question string) (message.Me
 	if strings.TrimSpace(question) == "" {
 		return message.Message{}, ErrEmptyQuestion
 	}
-	n, err := s.pages.Node(ctx, id)
+	p, plain, err := s.pages.Readable(ctx, id)
 	if err != nil {
 		return message.Message{}, err
 	}
-	if n.Type != document.NodePage || document.InTrash(n.Path) || document.InMemory(n.Path) {
+	if !plain {
 		return message.Message{}, ErrNotAPage
 	}
 	if err := s.allowed(ctx, bot); err != nil {
 		return message.Message{}, err
 	}
-	file, err := document.Export(n.Name, n.Body, document.ExportMarkdown)
+	file, err := document.Export(p.Title, p.Body, document.ExportMarkdown)
 	if err != nil {
 		return message.Message{}, err
 	}

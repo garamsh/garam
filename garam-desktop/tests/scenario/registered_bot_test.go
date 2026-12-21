@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -577,7 +578,7 @@ func bots(all []participant.Participant) []participant.Participant {
 }
 
 func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndTheBoardAsItself(t *testing.T) {
-	cowork, err := disk.Open(filepath.Join(t.TempDir(), "cowork"), time.Now)
+	cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	s, org, _, _ := beginRegistered(t, func(p *app.HubParts) { p.Cowork = cowork })
 	ctx := t.Context()

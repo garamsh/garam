@@ -16,7 +16,7 @@ export function InboxScreen() {
   const name = useName();
 
   return (
-    <div className="mx-auto w-full max-w-[44rem] px-6 pt-6 pb-24 max-md:pt-14">
+    <div className="mx-auto w-full max-w-[45.5rem] px-6 pt-24 pb-24 max-md:pt-14 pointer:pl-16">
       <h1 className="screen-title pb-4">{t("menu.inbox")}</h1>
       {state.inbox.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("inbox.empty")}</p>

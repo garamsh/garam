@@ -49,14 +49,16 @@ export function Thread({
   const name = useName();
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const page = state.pages[pageId];
   const room = state.rooms[pageId];
   const lines = state.chats[pageId] ?? [];
 
-  useEffect(
-    () => end.current?.scrollIntoView({ block: "end" }),
-    [lines.length],
-  );
+  // The block body returns nothing: Chromium's scrollIntoView returns
+  // a Promise, which React would otherwise call as the cleanup.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [lines.length]);
 
   if (!page && !room) return null;
 
@@ -113,7 +115,7 @@ export function Thread({
             {room ? t("chat.emptyRoom") : t("chat.empty")}
           </p>
         )}
-        <ul className="flex flex-col gap-3 py-2">
+        <ul className="flex max-w-[42rem] flex-col gap-3 py-2">
           {lines.map((m) => (
             <li key={m.id} className="flex gap-2.5">
               <Face id={m.who} size={24} />
@@ -136,6 +138,8 @@ export function Thread({
       </div>
       <div className="shrink-0 p-3">
         <textarea
+          ref={field}
+          autoFocus={!!close}
           value={text}
           rows={2}
           onChange={(e) => setText(e.target.value)}
@@ -146,7 +150,7 @@ export function Thread({
               : t("chat.placeholder", { bot: name(BOTS[0].id) })
           }
           aria-label={room ? room.title : t("chat.aboutPage")}
-          className="w-full resize-none rounded-lg border bg-transparent px-3 py-2 text-page placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+          className="w-full max-w-[42rem] resize-none rounded-lg border bg-transparent px-3 py-2 text-page placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
         />
       </div>
     </div>
@@ -241,7 +245,7 @@ export function ChatScreen() {
   return (
     <div className="flex h-full max-md:flex-col">
       <div className="flex w-72 shrink-0 flex-col border-r max-md:max-h-60 max-md:w-full max-md:border-r-0 max-md:border-b">
-        <div className="flex items-center gap-2 px-4 pt-6 pb-4 max-md:pt-14">
+        <div className="flex items-center gap-2 px-4 pt-24 pb-4 max-md:pt-14">
           <h1 className="screen-title flex-1">{t("menu.chat")}</h1>
           <button
             type="button"
@@ -264,7 +268,7 @@ export function ChatScreen() {
                   type="button"
                   onClick={() => setOpen(x.id)}
                   className={cn(
-                    "flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-2 text-left hover:bg-muted",
+                    "flex min-h-11 w-full flex-col items-start gap-0.5 rounded-md px-2 py-2 text-left hover:bg-muted",
                     open === x.id && "bg-muted",
                   )}
                 >

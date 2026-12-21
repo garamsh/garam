@@ -41,7 +41,7 @@ export function BotsScreen() {
       <button
         type="button"
         onClick={() => app.go(p.id)}
-        className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted"
+        className="flex min-h-8 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted touch:min-h-11"
       >
         <span className="min-w-0 flex-1 truncate">
           {p.title || t("untitled")}
@@ -52,7 +52,7 @@ export function BotsScreen() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[44rem] px-6 pt-6 pb-24 max-md:pt-14">
+    <div className="mx-auto w-full max-w-[45.5rem] px-6 pt-24 pb-24 max-md:pt-14 pointer:pl-16">
       <h1 className="screen-title pb-4">{t("menu.bots")}</h1>
       <ul className="flex flex-col gap-8">
         {BOTS.map((bot) => {
@@ -75,11 +75,30 @@ export function BotsScreen() {
               ? t(`status.${v}` as "status.done")
               : "";
           };
+          // What the bot is doing, read from the work handed to it, so
+          // the line and the list under it never disagree: writing
+          // now, else an item in progress, else one waiting on a
+          // person, else free.
+          const valueOf = (p: Page) => {
+            const d = sheetFor(state, p).find((x) => x.kind === "status");
+            return d && p.values[d.id];
+          };
+          const stateLine = () => {
+            const title = (p: Page) => p.title || t("untitled");
+            if (now) return t("bots.workingOn", { page: title(now) });
+            const doing = assigned.find((p) => valueOf(p) === "doing");
+            if (doing) return t("bots.doing", { page: title(doing) });
+            const review = assigned.find((p) => valueOf(p) === "review");
+            if (review) return t("bots.review", { page: title(review) });
+            const waiting = assigned.find((p) => valueOf(p) === "waiting");
+            if (waiting) return t("bots.waiting", { page: title(waiting) });
+            return t("bots.idle");
+          };
           return (
             <li key={bot.id} className="flex gap-3">
               <Face id={bot.id} size={40} />
               <div className="min-w-0 flex-1">
-                <div className="flex items-baseline gap-2">
+                <div className="flex items-center gap-2">
                   <p className="font-medium">{name(bot.id)}</p>
                   <button
                     type="button"
@@ -104,17 +123,13 @@ export function BotsScreen() {
                     <button
                       type="button"
                       onClick={() => app.go(home.id)}
-                      className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                      className="flex h-8 items-center rounded-md px-2 text-sm text-muted-foreground underline-offset-2 hover:bg-muted hover:text-foreground hover:underline touch:h-11"
                     >
                       {t("bots.home")}
                     </button>
                   )}
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  {now
-                    ? t("bots.workingOn", { page: now.title || t("untitled") })
-                    : t("bots.idle")}
-                </p>
+                <p className="text-sm text-muted-foreground">{stateLine()}</p>
                 <p className="mt-3 text-xs font-medium text-muted-foreground">
                   {t("bots.assigned")}
                 </p>

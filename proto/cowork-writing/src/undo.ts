@@ -34,16 +34,20 @@ export function changedPages(before: State, after: State): Step["pages"] {
 
 // The lines of a page with one change taken back: lines the change
 // added go, lines it altered or removed return as they were, and an
-// order it changed returns. Lines anyone else touched since stay.
+// order it changed returns. A line anyone else touched since stays as
+// they left it: a bot's line the person had asked for is the bot's
+// work now, and only its version takes it back.
 function linesBack(now: Block[], want: Block[], had: Block[]): Block[] {
   const wanted = new Map(want.map((b) => [b.id, b]));
   const held = new Map(had.map((b) => [b.id, b]));
+  const untouched = (b: Block) => same(b, held.get(b.id));
   let out = now
-    .filter((b) => !(held.has(b.id) && !wanted.has(b.id)))
+    .filter((b) => !(held.has(b.id) && !wanted.has(b.id) && untouched(b)))
     .map((b) =>
       wanted.has(b.id) &&
       held.has(b.id) &&
-      !same(wanted.get(b.id), held.get(b.id))
+      !same(wanted.get(b.id), held.get(b.id)) &&
+      untouched(b)
         ? structuredClone(wanted.get(b.id)!)
         : b,
     );

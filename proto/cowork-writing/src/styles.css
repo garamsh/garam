@@ -44,3 +44,61 @@
 body {
   font-feature-settings: "ss06";
 }
+
+/* A dialog or a side sheet darkens what is behind it by a tenth and
+   does not blur it (ADR-0364 keeps blur off the screen). */
+[data-slot="dialog-overlay"],
+[data-slot="sheet-overlay"] {
+  backdrop-filter: none;
+  background-color: rgb(0 0 0 / 0.1);
+}
+
+/* A menu's shortcut sits at the item's right in faint 13px words. */
+[data-slot="dropdown-menu-shortcut"] {
+  font-size: 0.8125rem;
+  letter-spacing: 0;
+}
+
+/* With a finger every menu item is 44px high (WCAG 2.5.5). */
+@media (pointer: coarse) {
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-sub-trigger"] {
+    min-height: 2.75rem;
+  }
+}
+[data-touch] [data-slot="dropdown-menu-item"],
+[data-touch] [data-slot="dropdown-menu-checkbox-item"],
+[data-touch] [data-slot="dropdown-menu-sub-trigger"] {
+  min-height: 2.75rem;
+}
+
+/* A bot's line arriving: the words rise in over 150ms, and the bot's
+   2px line at the edge fades over 1.2s. Both stop for reduced motion. */
+@keyframes bot-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes bot-arrive {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.bot-line-in {
+  animation: bot-line-in 150ms ease-out;
+}
+.bot-arrive {
+  animation: bot-arrive 1200ms ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bot-line-in,
+  .bot-arrive {
+    animation: none;
+  }
+}

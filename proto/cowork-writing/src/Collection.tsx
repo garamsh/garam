@@ -12,6 +12,7 @@ import { useApp } from "./app-context";
 import { reveal } from "./design";
 import { Editable } from "./Editable";
 import { useT } from "./i18n";
+import { VIEW_KEYS, VIEWS } from "./keys";
 import {
   childrenOf,
   isoDay,
@@ -22,7 +23,6 @@ import {
   spanDays,
   STATUSES,
   type Value,
-  type ViewType,
 } from "./model";
 import { Face, useName } from "./People";
 import {
@@ -35,8 +35,6 @@ import {
 } from "./Props";
 import { ScrollRow } from "./ScrollRow";
 import { useStore } from "./store";
-
-const VIEWS: ViewType[] = ["list", "table", "board", "calendar"];
 
 interface Drag {
   kind: "row" | "card" | "column" | "prop";
@@ -86,21 +84,25 @@ export function Collection({
         aria-label={t("viewAs", { view: "" })}
         className="mb-2 flex items-center gap-1 text-sm"
       >
-        {VIEWS.map((v) => (
+        {VIEWS.map((v, i) => (
           <button
             key={v}
             type="button"
             role="tab"
             aria-selected={page.view === v}
+            aria-keyshortcuts={`Control+Alt+${i + 1}`}
             onClick={() => act.setView(page.id, v)}
             className={cn(
-              "rounded px-2 py-0.5",
+              "flex h-7 items-center justify-center gap-2 rounded px-2 touch:h-11 touch:min-w-11 touch:px-3",
               page.view === v
                 ? "bg-muted font-medium text-foreground"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
             {t(`view.${v}`)}
+            <kbd className="font-sans text-[0.8125rem] font-normal text-muted-foreground touch:hidden">
+              {VIEW_KEYS[i]}
+            </kbd>
           </button>
         ))}
       </div>
@@ -414,7 +416,7 @@ function TableView({
                     title={t("open")}
                     onClick={() => app.go(c.id)}
                     className={cn(
-                      "rounded p-0.5 text-muted-foreground hover:bg-muted",
+                      "flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
                       reveal(app.design, "row"),
                     )}
                   >
@@ -571,7 +573,7 @@ function BoardView({
             }}
             onDrop={dropCard}
             className={cn(
-              "group/item flex w-64 shrink-0 flex-col gap-1.5 rounded-lg p-1.5 transition-colors",
+              "group/item flex min-w-52 flex-1 basis-0 flex-col gap-1.5 rounded-lg p-1.5 transition-colors",
               over?.column === key && drag?.kind === "card" && "bg-muted/50",
               colOver === key && "shadow-[-2px_0_0_0_var(--color-primary)]",
               drag?.id === key && "opacity-40",
@@ -725,7 +727,7 @@ function CalendarView({
             type="button"
             aria-label={t("prevMonth")}
             onClick={() => shift(-1)}
-            className="rounded p-1 text-muted-foreground hover:bg-muted"
+            className="flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11"
           >
             <ChevronLeftIcon className="size-4" />
           </button>
@@ -735,7 +737,7 @@ function CalendarView({
               const d = new Date();
               setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
             }}
-            className="rounded px-1.5 py-0.5 text-sm text-muted-foreground hover:bg-muted"
+            className="flex h-7 items-center rounded px-1.5 text-sm text-muted-foreground hover:bg-muted touch:h-11"
           >
             {t("today")}
           </button>
@@ -743,7 +745,7 @@ function CalendarView({
             type="button"
             aria-label={t("nextMonth")}
             onClick={() => shift(1)}
-            className="rounded p-1 text-muted-foreground hover:bg-muted"
+            className="flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11"
           >
             <ChevronRightIcon className="size-4" />
           </button>
@@ -817,7 +819,7 @@ function CalendarView({
                     aria-label={t("newPage")}
                     onClick={() => create({ [date.id]: { start: iso } })}
                     className={cn(
-                      "rounded p-0.5 text-muted-foreground hover:bg-muted",
+                      "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
                       reveal(app.design, "item"),
                     )}
                   >
@@ -839,7 +841,7 @@ function CalendarView({
                     item={c}
                     editing={c.id === fresh}
                     done={done}
-                    className="w-full"
+                    className="min-h-6 w-full touch:min-h-11"
                   />
                 </div>
               ))}
@@ -856,7 +858,12 @@ function CalendarView({
               onDragStart={() => setDrag({ kind: "card", id: c.id })}
               className="cursor-grab rounded bg-muted/60 px-2 py-0.5"
             >
-              <Title item={c} editing={c.id === fresh} done={done} />
+              <Title
+                item={c}
+                editing={c.id === fresh}
+                done={done}
+                className="min-h-6 touch:min-h-11"
+              />
             </span>
           ))}
         </div>

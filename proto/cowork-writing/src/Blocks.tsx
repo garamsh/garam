@@ -36,6 +36,7 @@ import { reveal } from "./design";
 import { Editable } from "./Editable";
 import { Canvas, FileLine, fileBlock } from "./Media";
 import { useT } from "./i18n";
+import { MARKDOWN_KEY } from "./keys";
 import {
   type Block,
   type BlockType,
@@ -104,6 +105,8 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
     null,
   );
   const [slash, setSlash] = useState<Slash | null>(null);
+  // The line whose menu is open from the keyboard (Ctrl+/).
+  const [menuFor, setMenuFor] = useState<string | null>(null);
   const [drag, setDrag] = useState<{
     id: string;
     over?: string;
@@ -302,6 +305,19 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
         return;
       }
     }
+    // The line's handle and checkbox are out of the Tab order: one Tab
+    // stop a line. Ctrl+/ opens the handle's menu and Ctrl+Enter ticks
+    // a to-do, from the line itself.
+    if ((e.ctrlKey || e.metaKey) && (e.key === "/" || e.code === "Slash")) {
+      e.preventDefault();
+      setMenuFor(b.id);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && b.type === "todo") {
+      e.preventDefault();
+      replace(b.id, { checked: !b.checked });
+      return;
+    }
     if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
       const at = caretOffset(el);
@@ -479,6 +495,7 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
             onDrop={drop}
             className={cn(
               "group/row relative -mx-1 rounded px-1 touch:pr-12",
+              b.writing && "bot-line-in",
               drag?.id === b.id && "opacity-40",
               drag?.over === b.id &&
                 (drag.after
@@ -489,11 +506,17 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
             {!readOnly && (
               <RowHandles
                 b={b}
+                menuOpen={menuFor === b.id}
+                setMenuOpen={(on) => setMenuFor(on ? b.id : null)}
+                backToLine={() => {
+                  const el = refs.current.get(b.id);
+                  if (el && document.contains(el)) placeCaret(el, "end");
+                }}
                 first={index === 0}
                 last={index === blocks.length - 1}
                 move={(by) => move(b.id, by)}
-                turn={(type) => {
-                  replace(b.id, { type });
+                turn={(type, tick) => {
+                  replace(b.id, tick ? { checked: !b.checked } : { type });
                   focus(b.id, "end");
                 }}
                 remove={() =>
@@ -544,6 +567,9 @@ export function Blocks({ page, readOnly }: { page: Page; readOnly: boolean }) {
 // or, clicked, opens what else can be done to it.
 function RowHandles({
   b,
+  menuOpen,
+  setMenuOpen,
+  backToLine,
   first,
   last,
   move,
@@ -553,10 +579,13 @@ function RowHandles({
   top,
 }: {
   b: Block;
+  menuOpen: boolean;
+  setMenuOpen: (on: boolean) => void;
+  backToLine: () => void;
   first: boolean;
   last: boolean;
   move: (by: -1 | 1) => void;
-  turn: (type: BlockType) => void;
+  turn: (type: BlockType, tick?: boolean) => void;
   remove: () => void;
   onDragStart: (e: DragEvent) => void;
   top: string;
@@ -576,17 +605,40 @@ function RowHandles({
       )}
       contentEditable={false}
     >
-      <DropdownMenu>
+      {/* The handle drags the line and, clicked, opens its menu. The
+          menu's own trigger only anchors it: a trigger opens on the
+          press and cancels it, which would stop the drag that starts
+          from the same press. */}
+      <button
+        type="button"
+        draggable
+        tabIndex={-1}
+        aria-label={t("lineMenu")}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        aria-keyshortcuts="Control+/"
+        title={t("dragToMove")}
+        onClick={() => setMenuOpen(!menuOpen)}
+        onDragStart={onDragStart}
+        className={cn(target, "cursor-grab active:cursor-grabbing")}
+      >
+        <GripVerticalIcon className="size-4" />
+      </button>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger
-          draggable
-          aria-label={t("lineMenu")}
-          title={t("dragToMove")}
-          onDragStart={onDragStart}
-          className={cn(target, "cursor-grab active:cursor-grabbing")}
+          tabIndex={-1}
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+        />
+        <DropdownMenuContent
+          align="end"
+          className="w-auto min-w-48"
+          onCloseAutoFocus={(e) => {
+            // Back to the line's words, not to the handle.
+            e.preventDefault();
+            backToLine();
+          }}
         >
-          <GripVerticalIcon className="size-4" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-auto min-w-48">
           <DropdownMenuItem disabled={first} onSelect={() => move(-1)}>
             {t("moveUp")}
             <DropdownMenuShortcut>Alt ↑</DropdownMenuShortcut>
@@ -602,10 +654,21 @@ function RowHandles({
                 {TEXTUAL.map((type) => (
                   <DropdownMenuItem key={type} onSelect={() => turn(type)}>
                     {t(`block.${type}` as "block.p")}
+                    {MARKDOWN_KEY[type] && (
+                      <DropdownMenuShortcut className="pl-6">
+                        {MARKDOWN_KEY[type]}
+                      </DropdownMenuShortcut>
+                    )}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
+          )}
+          {b.type === "todo" && (
+            <DropdownMenuItem onSelect={() => turn("todo", true)}>
+              {t(b.checked ? "todo.untick" : "todo.tick")}
+              <DropdownMenuShortcut>Ctrl Enter</DropdownMenuShortcut>
+            </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={remove}>
@@ -629,17 +692,17 @@ function AuthorMark({ by }: { by: string }) {
   );
 }
 
-// A bot writing a line shows like a cursor of its own: its colour at
-// the line's edge and its name, never a lock.
+// A line a bot has just written arrives with the bot's colour at its
+// edge, a 2px line that fades over 1.2 seconds, never a lock. With
+// reduced motion there is no line and no fade.
 function WritingMark({ who }: { who: string }) {
   const name = useName();
   return (
-    <span className="pointer-events-none absolute top-0 -left-2 flex h-full items-start">
-      <span className="h-full w-0.5 animate-pulse rounded bg-violet-500/70" />
-      <span className="ml-1 -translate-y-3 rounded bg-violet-500/80 px-1 text-[0.6875rem] leading-4 text-white">
-        {name(who)}
-      </span>
-    </span>
+    <span
+      aria-hidden
+      title={name(who)}
+      className="bot-arrive pointer-events-none absolute inset-y-0.5 -left-2 w-0.5 rounded bg-violet-500 motion-reduce:hidden"
+    />
   );
 }
 
@@ -758,9 +821,14 @@ function BlockLine({
     case "todo":
       return (
         <div className="flex gap-2">
-          <label className="flex size-6 shrink-0 cursor-pointer items-center justify-center self-start touch:size-11">
+          {/* As tall as one line of text (1.7em), so the box sits on
+              the first line's middle; on touch, an invisible margin
+              around it makes the target 44px without a taller line. */}
+          <label className="relative flex h-[1.7rem] w-6 shrink-0 cursor-pointer items-center justify-center self-start touch:after:absolute touch:after:-inset-x-2.5 touch:after:-inset-y-2.5 touch:after:content-['']">
             <input
               type="checkbox"
+              tabIndex={-1}
+              aria-keyshortcuts="Control+Enter"
               checked={!!b.checked}
               onChange={toggle}
               disabled={readOnly}

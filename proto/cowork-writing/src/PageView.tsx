@@ -11,6 +11,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
 import {
@@ -23,17 +24,19 @@ import {
 import { cn } from "@garam/design/lib/utils";
 import {
   BotIcon,
+  ChevronRightIcon,
   EyeIcon,
   MessageCircleIcon,
   MoreHorizontalIcon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useApp } from "./app-context";
 import { Blocks } from "./Blocks";
 import { Collection } from "./Collection";
 import { Editable } from "./Editable";
 import { ago, useT } from "./i18n";
+import { VIEWS } from "./keys";
 import { fromMarkdown, toMarkdown } from "./markdown";
 import {
   ancestors,
@@ -43,6 +46,7 @@ import {
   childrenOf,
   grantsOf,
   ME,
+  OWNER,
   type Page,
   plain,
   sheetFor,
@@ -52,6 +56,7 @@ import { Face, useName } from "./People";
 import { AddProp, PropName, PropValue, ValueText } from "./Props";
 import { builtInTemplates } from "./seed";
 import { ShareDialog, useShareSummary } from "./Share";
+import { Shut } from "./Shut";
 import { useStore } from "./store";
 
 // One page, written where it is read. Its header keeps the few things
@@ -102,16 +107,32 @@ export function PageView({
   // the space's owner.
   const { grants } = grantsOf(state, page);
   const manager = grants.find((g) => g.role === "manage")?.who;
-  const askWho = manager ? name(manager) : t("owner");
-  const more = [
-    { id: "history", label: t("history"), run: () => setHistory(true) },
-    { id: "markdown", label: t("asMarkdown"), run: () => setMarkdown(true) },
+  const askWho =
+    manager && manager !== app.viewer
+      ? name(manager)
+      : t("ownerNamed", { who: OWNER[lang] });
+  // Each item of the ⋯ has a key of its own, shown at its right:
+  // Ctrl+Alt and the item's letter.
+  const more: { id: string; label: string; key: string; run: () => void }[] = [
+    {
+      id: "history",
+      label: t("history"),
+      key: "h",
+      run: () => setHistory(true),
+    },
+    {
+      id: "markdown",
+      label: t("asMarkdown"),
+      key: "m",
+      run: () => setMarkdown(true),
+    },
   ];
   if (!readOnly)
     more.push(
       {
         id: "template",
         label: t("saveTemplate"),
+        key: "s",
         run: () => {
           act.saveTemplate(page.id);
           app.toast(t("savedTemplate"));
@@ -120,9 +141,34 @@ export function PageView({
       {
         id: "duplicate",
         label: t("duplicate"),
+        key: "d",
         run: () => app.go(act.duplicate(page.id)),
       },
     );
+  const keyLabel = (k: string) => `Ctrl Alt ${k.toUpperCase()}`;
+  const latestMore = useRef(more);
+  latestMore.current = more;
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !e.altKey || e.shiftKey) return;
+      if (e.isComposing) return;
+      // Ctrl+Alt+1 to 4 shows the pages inside as a list, a table, a
+      // board or a calendar.
+      const digit = /^Digit([1-4])$/.exec(e.code)?.[1];
+      if (digit && !readOnly) {
+        e.preventDefault();
+        act.setView(page.id, VIEWS[Number(digit) - 1]);
+        return;
+      }
+      const letter = /^Key([A-Z])$/.exec(e.code)?.[1]?.toLowerCase();
+      const item = latestMore.current.find((m) => m.key === letter);
+      if (!item) return;
+      e.preventDefault();
+      item.run();
+    };
+    addEventListener("keydown", keys);
+    return () => removeEventListener("keydown", keys);
+  }, [act, page.id, readOnly]);
   const trash = () => {
     act.trash(page.id);
     app.go(page.parent ?? "");
@@ -179,7 +225,7 @@ export function PageView({
             <button
               type="button"
               onClick={retrySave}
-              className="ml-1.5 underline underline-offset-2"
+              className="ml-1 inline-flex h-6 items-center rounded px-1 underline underline-offset-2 hover:bg-muted touch:h-11"
             >
               {t("save.retry")}
             </button>
@@ -213,7 +259,15 @@ export function PageView({
         {app.design.menu === "inline" ? (
           <span className="flex items-center gap-1">
             {more.map((m) => (
-              <Button key={m.id} variant="ghost" size="sm" onClick={m.run}>
+              <Button
+                key={m.id}
+                variant="ghost"
+                size="sm"
+                onClick={m.run}
+                title={keyLabel(m.key)}
+                aria-keyshortcuts={`Control+Alt+${m.key.toUpperCase()}`}
+                className="touch:h-11"
+              >
                 {m.label}
               </Button>
             ))}
@@ -222,7 +276,7 @@ export function PageView({
                 variant="ghost"
                 size="sm"
                 onClick={trash}
-                className="text-destructive"
+                className="text-destructive touch:h-11"
               >
                 {t("toTrash")}
               </Button>
@@ -238,8 +292,15 @@ export function PageView({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-auto min-w-48">
               {more.map((m) => (
-                <DropdownMenuItem key={m.id} onSelect={m.run}>
+                <DropdownMenuItem
+                  key={m.id}
+                  onSelect={m.run}
+                  aria-keyshortcuts={`Control+Alt+${m.key.toUpperCase()}`}
+                >
                   {m.label}
+                  <DropdownMenuShortcut className="pl-6">
+                    {keyLabel(m.key)}
+                  </DropdownMenuShortcut>
                 </DropdownMenuItem>
               ))}
               {!readOnly && (
@@ -351,20 +412,12 @@ export function PageView({
         {blank && !readOnly && <Templates page={page} />}
       </article>
 
-      {/* The pages inside take the room a board or a calendar needs,
-          wider than the text column above them. */}
+      {/* The pages inside take the whole width beside the column, 24
+          pixels from each edge: a board shows its five columns at 1440
+          pixels. The 40rem measure stays with the text above. */}
       {gathers && (
-        <section className="mx-auto w-full max-w-[45.5rem] px-6 pb-40 pointer:pl-16">
-          {/* Starts where the text does and takes the room to the
-              right of it, which a board or a calendar needs. */}
-          <div
-            style={{
-              width: "calc(100% + max(0px, (100cqw - 45.5rem) / 2 - 1.5rem))",
-              maxWidth: "76rem",
-            }}
-          >
-            <Collection page={page} readOnly={readOnly} />
-          </div>
+        <section className="w-full px-6 pb-40">
+          <Collection page={page} readOnly={readOnly} />
         </section>
       )}
 
@@ -372,7 +425,7 @@ export function PageView({
         page={page}
         open={sharing}
         close={() => setSharing(false)}
-        viewer={app.viewer}
+        role={role}
       />
       <History page={page} open={history} close={() => setHistory(false)} />
       <MarkdownView
@@ -481,6 +534,40 @@ function VersionLines({ now, before }: { now: Version; before?: Version }) {
   );
 }
 
+type HistoryRow =
+  | { kind: "one"; v: Version }
+  // A bot's task: the versions from its start to its end, newest
+  // first, whoever else wrote in between; `start` is the page as it
+  // stood before the task.
+  | {
+      kind: "task";
+      who: string;
+      cause: string;
+      start?: Version;
+      items: Version[];
+    };
+
+// The history's lines, newest first: a bot's task is one line, any
+// other version one line of its own.
+function historyRows(newestFirst: Version[]): HistoryRow[] {
+  const rows: HistoryRow[] = [];
+  let open: Extract<HistoryRow, { kind: "task" }> | null = null;
+  for (const v of [...newestFirst].reverse()) {
+    if (v.task === "start" && v.cause) {
+      open = { kind: "task", who: v.by, cause: v.cause, start: v, items: [v] };
+      rows.push(open);
+      continue;
+    }
+    if (open) {
+      open.items.unshift(v);
+      if (v.task === "end" && v.by === open.who) open = null;
+      continue;
+    }
+    rows.push({ kind: "one", v });
+  }
+  return rows.reverse();
+}
+
 // The page's earlier states, newest first, each with who and when; one
 // opened can be brought back, which is itself a new state.
 function History({
@@ -497,9 +584,24 @@ function History({
   const app = useApp();
   const name = useName();
   const versions = [...(state.versions[page.id] ?? [])].reverse();
-  const [chosen, setChosen] = useState<Version | null>(null);
+  const rows = historyRows(versions);
+  // The version shown, and the one it is compared with: the version
+  // before it, or for a bot's task, the page before the task began.
+  const [chosen, setChosen] = useState<{ v: Version; from?: Version } | null>(
+    null,
+  );
+  const [unfolded, setUnfolded] = useState<Record<number, boolean>>({});
   const [naming, setNaming] = useState("");
-  const shown = chosen ?? versions[0] ?? null;
+  const firstRow = rows[0];
+  const shown =
+    chosen?.v ??
+    (firstRow?.kind === "task" ? firstRow.items[0] : firstRow?.v) ??
+    null;
+  const shownFrom = chosen
+    ? chosen.from
+    : firstRow?.kind === "task"
+      ? firstRow.start
+      : undefined;
   const latest = shown === versions[0];
   // Who changed the page after the version shown, whose changes alone
   // can be taken back.
@@ -511,6 +613,40 @@ function History({
       ]
     : [];
   const hasChildren = childrenOf(state, page.id).length > 0;
+  const versionLine = (
+    v: Version,
+    from: Version | undefined,
+    nested = false,
+  ) => (
+    <button
+      type="button"
+      onClick={() => setChosen({ v, from })}
+      className={cn(
+        "flex min-h-9 w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted touch:min-h-11",
+        nested && "pl-9",
+        shown === v && "bg-muted",
+      )}
+    >
+      <span className="flex -space-x-1">
+        {v.authors.slice(0, 3).map((a) => (
+          <Face key={a} id={a} size={18} />
+        ))}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">
+          {v.tag ?? v.authors.map(name).join(", ")}
+        </span>
+        {v.cause && !v.tag && !nested && (
+          <span className="block truncate text-xs text-muted-foreground">
+            {v.cause === "restore"
+              ? t("history.restored")
+              : t("history.for", { cause: v.cause })}
+          </span>
+        )}
+      </span>
+      <span className="text-xs text-muted-foreground">{ago(t, v.at)}</span>
+    </button>
+  );
   const done = (text: string) => {
     setChosen(null);
     close();
@@ -518,7 +654,8 @@ function History({
   };
   return (
     <Sheet open={open} onOpenChange={(o) => !o && close()}>
-      <SheetContent className="w-[26rem] sm:max-w-md">
+      <SheetContent className="w-[26rem] sm:max-w-md" showCloseButton={false}>
+        <Shut sheet />
         <SheetHeader>
           <SheetTitle>{t("history")}</SheetTitle>
           <SheetDescription>{t("historyAbout")}</SheetDescription>
@@ -528,39 +665,81 @@ function History({
             <p className="text-sm text-muted-foreground">{t("historyNone")}</p>
           )}
           <ul className="flex max-h-64 flex-col overflow-y-auto">
-            {versions.map((v, i) => (
-              <li key={`${v.at}-${i}`}>
-                <button
-                  type="button"
-                  onClick={() => setChosen(v)}
-                  className={cn(
-                    "flex min-h-9 w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted",
-                    shown === v && "bg-muted",
-                  )}
-                >
-                  <span className="flex -space-x-1">
-                    {v.authors.slice(0, 3).map((a) => (
-                      <Face key={a} id={a} size={18} />
-                    ))}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">
-                      {v.tag ?? v.authors.map(name).join(", ")}
-                    </span>
-                    {v.cause && !v.tag && (
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {v.cause === "restore"
-                          ? t("history.restored")
-                          : t("history.for", { cause: v.cause })}
-                      </span>
+            {rows.map((row) => {
+              if (row.kind === "one")
+                return (
+                  <li key={`v-${row.v.at}-${versions.indexOf(row.v)}`}>
+                    {versionLine(row.v, versions[versions.indexOf(row.v) + 1])}
+                  </li>
+                );
+              // A bot's task is one line: who, what it was asked and
+              // when. Unfolded, its versions show under it.
+              const key = row.start?.at ?? row.items.at(-1)!.at;
+              const open = !!unfolded[key];
+              const end = row.items[0];
+              const working = end.task !== "end";
+              return (
+                <li key={`task-${key}`}>
+                  <div
+                    className={cn(
+                      "flex min-h-9 items-center rounded hover:bg-muted touch:min-h-11",
+                      shown === end && !chosen?.from && "bg-muted",
+                      chosen?.v === end &&
+                        chosen.from === row.start &&
+                        "bg-muted",
                     )}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {ago(t, v.at)}
-                  </span>
-                </button>
-              </li>
-            ))}
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-label={t(open ? "history.fold" : "history.unfold")}
+                      onClick={() =>
+                        setUnfolded((u) => ({ ...u, [key]: !open }))
+                      }
+                      className="flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background/60 touch:size-11"
+                    >
+                      <ChevronRightIcon
+                        className={cn(
+                          "size-3.5 transition-transform duration-100",
+                          open && "rotate-90",
+                        )}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChosen({ v: end, from: row.start })}
+                      className="flex min-w-0 flex-1 items-center gap-2 self-stretch pr-2 text-left text-sm"
+                    >
+                      <Face id={row.who} size={18} />
+                      <span className="min-w-0 flex-1 truncate">
+                        {name(row.who)}
+                        <span className="text-muted-foreground">
+                          {" · "}
+                          {row.cause}
+                          {working && ` · ${t("history.working")}`}
+                        </span>
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {ago(t, end.at)}
+                      </span>
+                    </button>
+                  </div>
+                  {open && (
+                    <ul>
+                      {row.items.map((v, i) => (
+                        <li key={`${v.at}-${i}`}>
+                          {versionLine(
+                            v,
+                            versions[versions.indexOf(v) + 1],
+                            true,
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {shown && (
             <>
@@ -570,7 +749,7 @@ function History({
                 </p>
                 <VersionLines
                   now={shown}
-                  before={versions[versions.indexOf(shown) + 1]}
+                  before={shownFrom ?? versions[versions.indexOf(shown) + 1]}
                 />
               </div>
               <p className="text-xs text-muted-foreground">
@@ -660,7 +839,8 @@ function MarkdownView({
   const titleOf = (id: string) => state.pages[id]?.title || t("untitled");
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl" showCloseButton={false}>
+        <Shut />
         <DialogHeader>
           <DialogTitle>{t("asMarkdown")}</DialogTitle>
           <DialogDescription>{t("asMarkdownAbout")}</DialogDescription>

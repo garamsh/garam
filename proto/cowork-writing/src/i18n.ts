@@ -27,6 +27,13 @@ const en = {
   delete: "Delete",
   deleted: "Moved to the trash",
   undo: "Undo",
+  botSwitch: "Ask another bot (now {bot})",
+  close: "Close",
+  "todo.tick": "Tick",
+  "todo.untick": "Untick",
+  "history.fold": "Fold the task's versions",
+  "history.unfold": "Show the task's versions",
+  "history.working": "writing",
   duplicate: "Duplicate",
   saveTemplate: "Save as template",
   savedTemplate: "Saved as a template",
@@ -169,6 +176,7 @@ const en = {
   readOnly: "Read only · {role}",
   readOnlyWhy: "Your role here does not let you edit. Ask {who} for Edit.",
   owner: "the space's owner",
+  ownerNamed: "{who}, the space's owner,",
   hereNow: "Here now: {who}",
   path: "Where this page is",
   dateEnd: "End",
@@ -225,6 +233,12 @@ const en = {
   "inbox.doneToast": "Taken out of the Inbox",
   "bots.workingOn": "Writing in {page} now",
   "bots.idle": "Free",
+  "bots.doing": "Working on {page}",
+  "bots.review": "Waiting for a person to look over {page}",
+  "bots.waiting": "Waiting on {page}",
+  "fault.said":
+    "This screen stopped while drawing. What you wrote is kept on this device.",
+  "fault.again": "Load it again",
 };
 
 export type Word = keyof typeof en;
@@ -254,6 +268,13 @@ const ko: Record<Word, string> = {
   delete: "지우기",
   deleted: "휴지통으로 옮겼습니다",
   undo: "되돌리기",
+  close: "닫기",
+  "todo.tick": "끝냄 표시",
+  "todo.untick": "끝냄 표시 지우기",
+  "history.fold": "작업의 판 접기",
+  "history.unfold": "작업의 판 펼치기",
+  "history.working": "쓰는 중",
+  botSwitch: "다른 봇에게 맡기기 (지금 {bot})",
   duplicate: "복제",
   saveTemplate: "틀로 저장",
   savedTemplate: "틀로 저장했습니다",
@@ -396,6 +417,7 @@ const ko: Record<Word, string> = {
   readOnlyWhy:
     "이 페이지에서 내 역할로는 고칠 수 없습니다. {who}에게 편집 역할을 부탁하세요.",
   owner: "공간 주인",
+  ownerNamed: "공간 주인 {who}",
   hereNow: "같이 보는 중: {who}",
   path: "이 페이지의 위치",
   dateEnd: "끝",
@@ -453,6 +475,11 @@ const ko: Record<Word, string> = {
   "inbox.doneToast": "받은 편지함에서 뺐습니다",
   "bots.workingOn": "지금 {page}에 쓰는 중",
   "bots.idle": "쉬는 중",
+  "bots.doing": "{page} 진행 중",
+  "bots.review": "{page}: 사람 확인을 기다림",
+  "bots.waiting": "{page}: 기다리는 중",
+  "fault.said": "이 화면을 그리다 멈췄습니다. 쓴 글은 이 기기에 남아 있습니다.",
+  "fault.again": "다시 불러오기",
 };
 
 const DICTS: Record<Lang, Record<Word, string>> = { en, ko };

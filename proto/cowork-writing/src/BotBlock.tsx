@@ -121,7 +121,12 @@ export async function runBot(
   // A task is one cause, named before and after, so a person can take
   // back the whole of it.
   act.setCause(who, ask);
-  act.tagVersion(pageId, who, ko ? `작업 전: ${ask}` : `Before: ${ask}`);
+  act.tagVersion(
+    pageId,
+    who,
+    ko ? `작업 전: ${ask}` : `Before: ${ask}`,
+    "start",
+  );
   act.patchBlock(pageId, blockId, { bot: { who, ask, state: "working" } }, who);
   act.say(
     pageId,
@@ -134,38 +139,44 @@ export async function runBot(
   if (status) act.setValue(pageId, status.id, "doing", who);
   if (assignee && !page.values[assignee.id])
     act.setValue(pageId, assignee.id, who, who);
+  // The lines arrive one at a time, 120ms apart, each with the bot's
+  // colour at its edge for a moment (WritingMark). Where the person
+  // asks for less motion they arrive together.
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let after = blockId;
   const lines = draft(ask, page, lang);
+  const made: string[] = [];
   for (const line of lines) {
-    const made = { ...block(line.type, "", who), writing: who };
-    act.insertBlock(pageId, after, made, false);
-    after = made.id;
-    for (let i = 2; i <= line.text.length + 1; i += 2) {
-      act.patchBlock(
-        pageId,
-        made.id,
-        { text: escapeHtml(line.text.slice(0, i)) },
-        who,
-      );
-      await sleep(22);
-    }
-    act.patchBlock(pageId, made.id, { writing: undefined }, who);
-    await sleep(120);
+    const one = {
+      ...block(line.type, escapeHtml(line.text), who),
+      writing: who,
+    };
+    act.insertBlock(pageId, after, one, false);
+    after = one.id;
+    made.push(one.id);
+    if (!still) await sleep(120);
   }
+  await sleep(still ? 0 : 1200);
+  for (const id of made)
+    act.patchBlock(pageId, id, { writing: undefined }, who);
   // A bot's item ends waiting on a person, who hears of it once in
-  // the Inbox.
-  if (status) {
-    act.setValue(pageId, status.id, "review", who);
-    act.notify(
-      who,
-      ko
-        ? `“${page.title}” 확인해 주세요.`
-        : `Please look over “${page.title}”.`,
-      pageId,
-    );
-  }
+  // the Inbox: every finished task, whether or not the page keeps a
+  // status, and whether or not the person is looking at it.
+  if (status) act.setValue(pageId, status.id, "review", who);
+  const titled = act.peek().pages[pageId]?.title || page.title;
+  act.notify(
+    who,
+    titled
+      ? ko
+        ? `“${titled}” 확인해 주세요.`
+        : `Please look over “${titled}”.`
+      : ko
+        ? `“${ask}”을 끝냈습니다. 확인해 주세요.`
+        : `Finished “${ask}”. Please look it over.`,
+    pageId,
+  );
   act.patchBlock(pageId, blockId, { bot: { who, ask, state: "done" } }, who);
-  act.tagVersion(pageId, who, ko ? `작업 후: ${ask}` : `After: ${ask}`);
+  act.tagVersion(pageId, who, ko ? `작업 후: ${ask}` : `After: ${ask}`, "end");
   act.setCause(who, undefined);
   act.say(
     pageId,
@@ -237,13 +248,14 @@ export function BotBlock({ b }: { b: Block }) {
       <div className="my-1 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5">
         <button
           type="button"
-          title={name(bot.who)}
+          title={t("botSwitch", { bot: name(bot.who) })}
+          aria-label={t("botSwitch", { bot: name(bot.who) })}
           onClick={() => {
             const next =
               BOTS[(BOTS.findIndex((x) => x.id === bot.who) + 1) % BOTS.length];
             act.patchBlock(page.id, b.id, { bot: { ...bot, who: next.id } });
           }}
-          className="shrink-0 rounded-full"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-muted touch:size-11"
         >
           <Face id={bot.who} size={26} />
         </button>

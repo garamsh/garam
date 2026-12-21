@@ -536,7 +536,7 @@ function actions(
       causeOf[ME] = undefined;
     },
     // Names the page as it stands now.
-    tagVersion(id: string, who: string, tag: string) {
+    tagVersion(id: string, who: string, tag: string, task?: "start" | "end") {
       edit((s) => {
         const p = s.pages[id];
         (s.versions[id] ??= []).push({
@@ -545,6 +545,7 @@ function actions(
           authors: [who],
           cause: causeOf[who],
           tag,
+          task,
           title: p.title,
           blocks: structuredClone(p.blocks),
           values: structuredClone(p.values),
@@ -610,6 +611,24 @@ interface Store {
 
 const StoreContext = createContext<Store | null>(null);
 
+// The part of a change Ctrl+Z may take back. Making a page is not:
+// Ctrl+Z on a page reaches its words, title and properties, and a page
+// leaves only by the trash, which says so and offers Undo. The parent
+// turning into a collection for its new child stays with the child.
+function undoable(pages: Step["pages"]): Step["pages"] {
+  const made = Object.values(pages).filter((c) => !c.before && c.after);
+  if (!made.length) return pages;
+  const out: Step["pages"] = {};
+  for (const [id, change] of Object.entries(pages)) {
+    if (!change.before) continue;
+    const before = { ...change.before };
+    if (change.after) before.collection = change.after.collection;
+    if (JSON.stringify(before) !== JSON.stringify(change.after))
+      out[id] = { before, after: change.after };
+  }
+  return out;
+}
+
 // Typing in one line within this long is one step to undo.
 const MERGE_MS = 1200;
 
@@ -637,7 +656,7 @@ export function StoreProvider({
       const before = latest.current;
       const next = structuredClone(before);
       fn(next);
-      const pages = changedPages(before, next);
+      const pages = undoable(changedPages(before, next));
       if (Object.keys(pages).length) {
         const now = Date.now();
         const last = past.current.at(-1);
@@ -666,6 +685,9 @@ export function StoreProvider({
   );
   const step = useCallback(
     (from: Step[], to: Step[], pageId: string, back: boolean) => {
+      // A step whose lines others have all changed since takes
+      // nothing back; it is passed over, so one key press always shows
+      // a change.
       for (let i = from.length - 1; i >= 0; i--) {
         const s = from[i];
         if (s.by !== ME || !(pageId in s.pages)) continue;
@@ -673,6 +695,8 @@ export function StoreProvider({
         s.merge = undefined;
         to.push(s);
         const next = applyStep(latest.current, s, back);
+        if (JSON.stringify(next.pages) === JSON.stringify(latest.current.pages))
+          continue;
         latest.current = next;
         setState(next);
         return true;

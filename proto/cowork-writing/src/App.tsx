@@ -48,10 +48,13 @@ import { fileBlock } from "./Media";
 import { Palette, type PaletteCommand } from "./Palette";
 import { useName } from "./People";
 import { askBot } from "./BotBlock";
+import { Boundary } from "./Boundary";
 import { BotsScreen } from "./Bots";
 import { ChatScreen, Thread } from "./Chat";
 import { InboxScreen } from "./Inbox";
+import { VIEW_KEYS, VIEWS } from "./keys";
 import { type Screen, Sidebar } from "./Sidebar";
+import { Shut } from "./Shut";
 import { StoreProvider, useStore } from "./store";
 
 const pageFromHash = () => location.hash.match(/^#\/p\/(.+)$/)?.[1] ?? null;
@@ -225,9 +228,10 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
 
   const commands: PaletteCommand[] = [
     ...(page
-      ? (["list", "table", "board", "calendar"] as ViewType[]).map((v) => ({
+      ? VIEWS.map((v, i) => ({
           id: `view-${v}`,
           label: t("viewAs", { view: t(`view.${v}`) }),
+          shortcut: VIEW_KEYS[i],
           run: () => act.setView(page.id, v),
         }))
       : []),
@@ -474,35 +478,39 @@ function Shell({ setLang }: { setLang: (l: Lang) => void }) {
               </button>
             </p>
           )}
-          {screen === "chat" ? (
-            <ChatScreen />
-          ) : screen === "inbox" ? (
-            <InboxScreen />
-          ) : screen === "bots" ? (
-            <BotsScreen />
-          ) : page ? (
-            <PageView
-              key={page.id}
-              page={page}
-              titleRef={titleRef}
-              chatOpen={chatOpen}
-              toggleChat={() => setChatOpen((o) => !o)}
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center">
-              <button
-                type="button"
-                onClick={() => newPage(null)}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                + {t("newPage")}
-              </button>
-            </div>
-          )}
+          <Boundary at={`${screen}:${page?.id ?? ""}`}>
+            {screen === "chat" ? (
+              <ChatScreen />
+            ) : screen === "inbox" ? (
+              <InboxScreen />
+            ) : screen === "bots" ? (
+              <BotsScreen />
+            ) : page ? (
+              <PageView
+                key={page.id}
+                page={page}
+                titleRef={titleRef}
+                chatOpen={chatOpen}
+                toggleChat={() => setChatOpen((o) => !o)}
+              />
+            ) : (
+              <div className="flex h-full items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => newPage(null)}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  + {t("newPage")}
+                </button>
+              </div>
+            )}
+          </Boundary>
         </main>
         {screen === "cowork" && page && chatOpen && (
           <aside className="w-80 shrink-0 animate-in border-l bg-background duration-150 fade-in-0 max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:w-[min(20rem,100vw)] max-lg:shadow-xl">
-            <Thread pageId={page.id} close={() => setChatOpen(false)} />
+            <Boundary at={page.id}>
+              <Thread pageId={page.id} close={() => setChatOpen(false)} />
+            </Boundary>
           </aside>
         )}
       </div>
@@ -581,7 +589,8 @@ function KindChooser({
   ];
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-sm" showCloseButton={false}>
+        <Shut />
         <DialogHeader>
           <DialogTitle>{t("chooseKind")}</DialogTitle>
           <DialogDescription className="sr-only">

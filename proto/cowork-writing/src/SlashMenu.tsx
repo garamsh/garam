@@ -22,6 +22,7 @@ import {
 import { useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 
+import { MARKDOWN_KEY, VIEW_KEYS, VIEWS } from "./keys";
 import { translator, useT, type Word } from "./i18n";
 import { BOTS, type BlockType, type Page, type ViewType } from "./model";
 
@@ -164,6 +165,15 @@ const ITEMS: Item[] = [
   },
 ];
 
+// The key that makes the same thing without the menu: the Markdown a
+// line starts with, or the view's Ctrl+Alt digit.
+const keyOf = (choice: SlashChoice): string | undefined =>
+  choice.kind === "block"
+    ? MARKDOWN_KEY[choice.type]
+    : choice.kind === "view"
+      ? VIEW_KEYS[VIEWS.indexOf(choice.view)]
+      : undefined;
+
 const en = translator("en");
 const ko = translator("ko");
 
@@ -225,12 +235,12 @@ export function SlashMenu({
       role="listbox"
       aria-label={t("commands")}
       style={{
-        left: Math.min(rect.left, window.innerWidth - 280),
+        left: Math.min(rect.left, window.innerWidth - 296),
         top: below ? rect.bottom + 6 : undefined,
         bottom: below ? undefined : window.innerHeight - rect.top + 6,
       }}
       onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-50 max-h-80 w-64 animate-in overflow-y-auto rounded-lg bg-popover p-1 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 fade-in-0"
+      className="fixed z-50 max-h-80 w-72 animate-in overflow-y-auto rounded-lg bg-popover p-1 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 fade-in-0"
     >
       {shown.length === 0 && (
         <p className="px-2 py-1.5 text-muted-foreground">{t("nothingFound")}</p>
@@ -261,7 +271,12 @@ export function SlashMenu({
               <span className="flex size-7 items-center justify-center rounded-md border bg-background">
                 <Icon className="size-4" />
               </span>
-              {t(item.word)}
+              <span className="flex-1">{t(item.word)}</span>
+              {keyOf(item.choice) && (
+                <kbd className="font-sans text-[0.8125rem] text-muted-foreground">
+                  {keyOf(item.choice)}
+                </kbd>
+              )}
             </button>
           </div>
         );

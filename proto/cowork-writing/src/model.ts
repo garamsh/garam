@@ -130,6 +130,9 @@ export interface Version {
   cause?: string;
   // A name someone gave this version.
   tag?: string;
+  // Where a bot's task starts and ends: the history shows the versions
+  // between as one line.
+  task?: "start" | "end";
   title: string;
   blocks: Block[];
   values: Record<string, Value>;
@@ -190,6 +193,11 @@ export const PEOPLE: Person[] = [
 ];
 
 export const BOTS = PEOPLE.filter((p) => p.bot);
+
+// The space's owner, whom a reader asks for more. The sample's owner
+// is the one signed in ("me"); a reader shown with ?role=view or seen
+// as another member needs a name to ask, so the owner keeps one.
+export const OWNER = { ko: "한서윤", en: "Seoyun Han" };
 
 export interface Template {
   id: string;

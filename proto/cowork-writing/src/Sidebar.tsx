@@ -111,6 +111,18 @@ export function Sidebar({
     return false;
   };
 
+  const tops = childrenOf(state, null).filter((p) => !p.botHomes);
+  // The row Tab lands on: the page open where its row is in sight.
+  const inSight = (id: string | null): boolean => {
+    const p = id ? state.pages[id] : undefined;
+    if (!p || p.botHomes) return false;
+    return (
+      p.parent === null ||
+      (shownOpen(state.pages[p.parent]) && inSight(p.parent))
+    );
+  };
+  const tabStop = inSight(current) ? current : (tops[0]?.id ?? null);
+
   const row = (p: Page, depth: number): React.ReactNode => {
     const kids = childrenOf(state, p.id);
     const unfolded = shownOpen(p);
@@ -151,24 +163,50 @@ export function Sidebar({
           onClick={() => app.go(p.id)}
           // A row is reached by Tab: Enter opens it, Right and Left
           // fold its pages out and in.
-          tabIndex={0}
+          // The tree is one Tab stop, on the page open (or the first
+          // row); Up and Down move along the rows in sight, Right
+          // folds a row's pages out and then enters them, Left folds
+          // them in and then goes to the parent, Enter opens it.
+          tabIndex={p.id === tabStop ? 0 : -1}
+          data-tree-row={p.id}
           role="treeitem"
+          aria-level={depth}
+          aria-expanded={kids.length ? unfolded : undefined}
+          aria-selected={current === p.id}
           aria-current={current === p.id ? "page" : undefined}
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget) return;
-            if (e.key === "Enter") app.go(p.id);
-            else if (e.key === "ArrowRight" && kids.length)
-              setOpen((o) => ({ ...o, [p.id]: true }));
-            else if (e.key === "ArrowLeft")
-              setOpen((o) => ({ ...o, [p.id]: false }));
-            else return;
+            const rows = [
+              ...(e.currentTarget
+                .closest("[role=tree]")
+                ?.querySelectorAll<HTMLElement>("[data-tree-row]") ?? []),
+            ];
+            const at = rows.indexOf(e.currentTarget);
+            const focusRow = (el?: HTMLElement | null) => el?.focus();
+            if (e.key === "Enter" || e.key === " ") app.go(p.id);
+            else if (e.key === "ArrowDown") focusRow(rows[at + 1]);
+            else if (e.key === "ArrowUp") focusRow(rows[at - 1]);
+            else if (e.key === "Home") focusRow(rows[0]);
+            else if (e.key === "End") focusRow(rows.at(-1));
+            else if (e.key === "ArrowRight") {
+              if (!kids.length) return;
+              if (!unfolded) setOpen((o) => ({ ...o, [p.id]: true }));
+              else focusRow(rows[at + 1]);
+            } else if (e.key === "ArrowLeft") {
+              if (kids.length && unfolded)
+                setOpen((o) => ({ ...o, [p.id]: false }));
+              else if (p.parent)
+                focusRow(
+                  rows.find((r) => r.dataset.treeRow === p.parent) ?? null,
+                );
+            } else return;
             e.preventDefault();
           }}
         >
           <button
             type="button"
-            aria-label={p.title || t("untitled")}
-            aria-expanded={unfolded}
+            tabIndex={-1}
+            aria-hidden
             onClick={(e) => {
               e.stopPropagation();
               setOpen((o) => ({ ...o, [p.id]: !unfolded }));
@@ -202,6 +240,7 @@ export function Sidebar({
           {canEdit(app.roleOn(p)) && (
             <button
               type="button"
+              tabIndex={-1}
               aria-label={t("block.subpage")}
               title={t("block.subpage")}
               onClick={(e) => {
@@ -219,7 +258,7 @@ export function Sidebar({
           )}
         </div>
         {unfolded && kids.length > 0 && (
-          <ul>{kids.map((k) => row(k, depth + 1))}</ul>
+          <ul role="group">{kids.map((k) => row(k, depth + 1))}</ul>
         )}
       </li>
     );
@@ -276,7 +315,7 @@ export function Sidebar({
       <button
         type="button"
         onClick={openPalette}
-        className="mb-3 flex h-8 items-center gap-2 rounded-md border border-sidebar-border px-2 text-sm text-muted-foreground hover:bg-sidebar-accent/60"
+        className="mb-3 flex h-8 items-center touch:h-11 gap-2 rounded-md border border-sidebar-border px-2 text-sm text-muted-foreground hover:bg-sidebar-accent/60"
       >
         <SearchIcon className="size-4" />
         {t("search")}
@@ -316,12 +355,11 @@ export function Sidebar({
         )}
         {screen === "cowork" && !folded && (
           <ul
+            role="tree"
             aria-label={t("pages")}
             className="animate-in pb-1 duration-200 fade-in-0"
           >
-            {childrenOf(state, null)
-              .filter((p) => !p.botHomes)
-              .map((p) => row(p, 1))}
+            {tops.map((p) => row(p, 1))}
           </ul>
         )}
         {menuRow("bots", BotIcon, t("menu.bots"))}

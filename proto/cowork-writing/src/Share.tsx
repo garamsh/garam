@@ -12,7 +12,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
-import { cn } from "@garam/design/lib/utils";
 import { CheckIcon, ChevronDownIcon, LinkIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -26,11 +25,11 @@ import {
   PEOPLE,
   type Role,
   ROLES,
-  roleOf,
   type State,
   TEAMS,
 } from "./model";
 import { Face, useName } from "./People";
+import { Shut } from "./Shut";
 import { useStore } from "./store";
 
 // The pages below a page, all the way down.
@@ -57,24 +56,29 @@ function useLabel() {
     TEAMS.find((x) => x.id === who)?.name[lang] ?? name(who);
 }
 
+// A role as words, for one who may not change it.
+function RoleText({ role }: { role: Role }) {
+  const { t } = useT();
+  return (
+    <span className="px-2 text-sm text-muted-foreground">
+      {t(`role.${role}`)}
+    </span>
+  );
+}
+
 function RolePick({
   role,
   set,
   remove,
-  disabled,
 }: {
   role: Role;
   set: (r: Role) => void;
   remove?: () => void;
-  disabled?: boolean;
 }) {
   const { t } = useT();
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        disabled={disabled}
-        className="flex h-8 items-center gap-1 rounded px-2 text-sm text-muted-foreground hover:bg-muted disabled:opacity-60"
-      >
+      <DropdownMenuTrigger className="flex h-8 items-center gap-1 rounded px-2 text-sm text-muted-foreground hover:bg-muted touch:h-11">
         {t(`role.${role}`)}
         <ChevronDownIcon className="size-3.5" />
       </DropdownMenuTrigger>
@@ -106,12 +110,13 @@ export function ShareDialog({
   page,
   open,
   close,
-  viewer,
+  role,
 }: {
   page: Page;
   open: boolean;
   close: () => void;
-  viewer: string;
+  // The viewer's role on the page, as the screen shows it.
+  role: Role | null;
 }) {
   const { t } = useT();
   const { state, act } = useStore();
@@ -119,7 +124,9 @@ export function ShareDialog({
   const [query, setQuery] = useState("");
   const { grants, from } = grantsOf(state, page);
   const own = from?.id === page.id;
-  const manages = roleOf(state, page, viewer) === "manage";
+  // Only a manager changes who reaches the page; anyone else reads the
+  // list as words, with nothing that opens.
+  const manages = role === "manage";
   const restricted = !!from?.restricted;
   const parentTitle = (p: Page | null) => (p ? p.title || t("untitled") : "");
   const reach = below(state, page.id);
@@ -143,7 +150,8 @@ export function ShareDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" showCloseButton={false}>
+        <Shut />
         <DialogHeader>
           <DialogTitle>
             {t("share.title", { page: page.title || t("untitled") })}
@@ -160,7 +168,7 @@ export function ShareDialog({
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("share.add")}
               aria-label={t("share.add")}
-              className="h-9 w-full rounded-md bg-muted/60 px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40"
+              className="h-9 w-full rounded-md bg-muted/60 px-3 touch:h-11 text-sm outline-none focus:ring-2 focus:ring-ring/40"
             />
             {query && candidates.length > 0 && (
               <ul className="absolute inset-x-0 top-10 z-10 rounded-md bg-popover p-1 shadow-md ring-1 ring-foreground/10">
@@ -169,7 +177,7 @@ export function ShareDialog({
                     <button
                       type="button"
                       onClick={() => add(id)}
-                      className="flex h-8 w-full items-center gap-2 rounded px-2 text-left text-sm hover:bg-muted"
+                      className="flex h-8 w-full items-center gap-2 rounded px-2 text-left text-sm hover:bg-muted touch:h-11"
                     >
                       {TEAMS.some((x) => x.id === id) ? (
                         <UsersIcon className="size-4" />
@@ -206,13 +214,15 @@ export function ShareDialog({
                 {t("share.orgDefaultWhere")}
               </span>
             </span>
-            {!restricted && (
-              <RolePick
-                role={from?.orgRole ?? state.orgDefault}
-                set={(r) => act.setOrgRole(page.id, r)}
-                disabled={!manages}
-              />
-            )}
+            {!restricted &&
+              (manages ? (
+                <RolePick
+                  role={from?.orgRole ?? state.orgDefault}
+                  set={(r) => act.setOrgRole(page.id, r)}
+                />
+              ) : (
+                <RoleText role={from?.orgRole ?? state.orgDefault} />
+              ))}
           </li>
           <li className="flex items-center gap-2 py-1 text-sm">
             <Face id={ME} />
@@ -241,16 +251,19 @@ export function ShareDialog({
                   </span>
                 )}
               </span>
-              <RolePick
-                role={g.role}
-                disabled={!manages}
-                set={(role) =>
-                  write(
-                    grants.map((x) => (x.who === g.who ? { ...x, role } : x)),
-                  )
-                }
-                remove={() => write(grants.filter((x) => x.who !== g.who))}
-              />
+              {manages ? (
+                <RolePick
+                  role={g.role}
+                  set={(role) =>
+                    write(
+                      grants.map((x) => (x.who === g.who ? { ...x, role } : x)),
+                    )
+                  }
+                  remove={() => write(grants.filter((x) => x.who !== g.who))}
+                />
+              ) : (
+                <RoleText role={g.role} />
+              )}
             </li>
           ))}
         </ul>
@@ -287,9 +300,7 @@ export function ShareDialog({
               <button
                 type="button"
                 onClick={() => act.setShare(page.id, undefined)}
-                className={cn(
-                  "self-start rounded px-1.5 py-1 text-muted-foreground hover:bg-muted",
-                )}
+                className="flex h-8 items-center self-start rounded px-1.5 text-muted-foreground hover:bg-muted touch:h-11"
               >
                 {t("share.sameAsAbove")}
               </button>

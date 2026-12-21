@@ -6,7 +6,7 @@ Versions of the bot-identity spec, [semver](https://semver.org/). A release is t
 
 First version.
 
-- Delegation model. `sub` is the owner, who is a person or an organisation. `act` is the bot. The `device` claim records the desktop or cluster the token came from.
+- Delegation model. `sub` is the owner, who is a person or an organisation (a team is an organisation-type principal). `act` is the bot. The `device` claim records the desktop or cluster the token came from.
 - Bot ID `grn:<scope>/iam/bot/<value>` and device ID `grn:<scope>/iam/device/<value>`.
 - Bot token: one `aud`, at most 10 minutes, a narrowed `scope`, and `cnf` bound to a gateway-held key per (workspace, bot, connection). Two profiles: DPoP (`cnf.jkt`, the default) and mutual TLS (`cnf.x5t#S256`, for clients that cannot send DPoP proofs). Level 2 apps enforce whichever is present.
 - `client_id` is the device ID and equals `device.id`. On a cluster, all node gateways share the cluster device's `client_id`.
@@ -16,6 +16,6 @@ First version.
 - Delegation chains: audit only, at most 4 `act` objects.
 - Three switches: owner suspended, device disconnected, bot off. A gateway caches a token for at most 5 minutes.
 - App levels 0, 1 and 2. First-party apps must reach level 1.
-- AuthZEN: `context.actor` and `context.device`.
+- AuthZEN: `context.actor` MUST be sent, and `context.device` SHOULD be.
 - External services: the broker answers the owner's connected token. The User-Agent comment `(bot <bot-id>; owner <owner-id>)`, the advisory `Acted-By` commit trailer and the `acted-by` metadata key.
 - Conformance statements ISS-1 to ISS-26, DEV-1 to DEV-7, GW-1 to GW-11, BOT-1 to BOT-2, APP-1 to APP-14 and EXT-1 to EXT-5.

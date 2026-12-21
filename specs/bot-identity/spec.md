@@ -10,7 +10,7 @@ The model is delegation. A bot has no authority of its own. It acts for its owne
 
 Three parties appear in every token:
 
-- the **owner**, a person or an organisation, who is the token's `sub`;
+- the **owner**, a person or an organisation (a team is an organisation-type principal), who is the token's `sub`;
 - the **bot**, which acts, and is the token's `act`;
 - the **device**, a desktop or a cluster where the bot runs, which authenticates once and obtains tokens for its bots. The token records the device for audit and policy. The device is never the token's `sub`.
 
@@ -32,7 +32,7 @@ Grammar is ABNF [RFC5234]. JSON examples are not normative.
 ## 2. Terms
 
 - **Principal**: an entity the issuer can name in a token's `sub`.
-- **Owner**: the principal a bot acts for. It is a person or an organisation. A team is an organisation for this spec. Every bot has exactly one owner at a time.
+- **Owner**: the principal a bot acts for. It is a person or an organisation. A team is an organisation-type principal, and the issuer MAY give it its own type, so `sub` may be a person, an organisation or a team. Every bot has exactly one owner at a time.
 - **Bot**: an actor declared under an owner. It has no account, password, key or token of its own.
 - **Device**: a place where bots run that has registered with the issuer once. It has a device ID, a non-exportable key and a kind ([Section 6](#6-devices)). Desktops and clusters are devices.
 - **Daemon**: the per-desktop process that is the desktop's device. It holds the device registration, declares bots and is the desktop's gateway.
@@ -71,7 +71,7 @@ The issuer MUST NOT issue a bot token that grants anything outside the first two
 
 ### 4.2 Owners
 
-The owner is a person or an organisation. A device is never an owner, and neither is a bot.
+The owner is a person or an organisation. A team is an organisation-type principal. A device is never an owner, and neither is a bot.
 
 A bot that needs more authority than one person has MUST be owned by an organisation. It MUST NOT be given authority beyond its owner's by any other means.
 
@@ -408,7 +408,7 @@ The issuer, including its broker, MUST issue a bot token only if all of the foll
 1. The device authenticated with its device key or SPIFFE identity, and it is connected ([Section 13](#13-switches)). Any Client Attestation it sent is valid.
 2. The owner is not suspended. On a desktop, the subject token is valid, was issued to this client, and is bound to this device key.
 3. On a desktop, the bot assertion is valid, signed by this device key and not replayed. On a cluster, the Sandbox check of [Section 10.4](#104-cluster) passed.
-4. The bot exists, is on, and is owned by the owner. On a desktop, the bot was declared by this device.
+4. The bot exists, is on, and is owned by the owner. On a desktop, the bot was declared by, or permitted on, this device.
 5. The connection and its single audience are within the bot's delegation limit.
 6. The device attributes meet every device condition in the bot's delegation limit ([Section 11](#11-declaring-bots)).
 7. The scope rule of [Section 10.6](#106-scope) leaves a non-empty scope.
@@ -510,7 +510,7 @@ The AuthZEN Authorization API 1.0 [AuthZEN] has no member for an actor or a devi
 
 1. `subject` MUST be exactly what the app sends when the owner acts directly. A policy that knows nothing of actors gives the owner's answer, and the bot cannot get more.
 2. `context.actor` MUST be present when the token has `act`, and absent otherwise. `type` is `bot`, `id` is `act.sub`, and `properties.iss` is `act.iss`.
-3. `context.device` MUST be present when the token has `device`. `id` is `device.id`, and `properties` holds `kind`, `attestation` and `managed` from the token.
+3. `context.device` SHOULD be present when the token has `device`. In v0.1.0 it is not required of a level 2 app. `id` is `device.id`, and `properties` holds `kind`, `attestation` and `managed` from the token.
 4. Nested actors and `bot_run` MUST NOT be sent.
 5. A policy decision point MUST NOT permit, because of `context.actor` or `context.device`, what it would deny for the same request without them. They can only narrow.
 
@@ -544,7 +544,7 @@ owner-id           = 1*grn-char-or-owner
 grn-char-or-owner  = grn-char / "/"
 ```
 
-`owner-id` is the token's `sub` for the owner. If the owner's identifier has characters outside this set, the issuer omits the comment.
+`owner-id` is the token's `sub` for the owner. If the owner's identifier has characters outside this set, the issuer MUST NOT send the comment at all. It does not escape or shorten the identifier, and it does not send the bot part alone. The broker answer then has no User-Agent comment.
 
 - Example: `User-Agent: ExampleTool/2.1 (bot grn:acme/iam/bot/0193f1d4-7c4e-7b2a-9d61-3f0c2a8e5b17; owner 7f3a9c2e-41b0-4d8e-9a6b-2c1d0e9f8a7b)`
 - The gateway MUST append the comment, separated by one space, to the `User-Agent` of every request into which it puts a token from that answer. If the request has no `User-Agent`, the comment becomes the whole value. The gateway MUST NOT change requests into which it puts no token.

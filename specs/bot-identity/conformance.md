@@ -20,8 +20,8 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 - **ISS-4.** No refresh token is issued with a bot token.
 - **ISS-5.** A token request asking for two audiences, or for an audience outside the bot's delegation limit, is refused.
 - **ISS-6.** The issued scope is within the requested scope, the owner's authority and the delegation limit. A request that would leave an empty scope is refused.
-- **ISS-7.** A token request for a bot that is not owned by the owner, or on a desktop was not declared by the requesting device, is refused.
-- **ISS-8.** Every owner is a person or an organisation. A token's `sub` never names a device or a bot.
+- **ISS-7.** A token request for a bot that is not owned by the owner, or on a desktop was not declared by or permitted on the requesting device, is refused.
+- **ISS-8.** Every owner is a person or an organisation, a team being an organisation-type principal. A token's `sub` never names a device or a bot.
 - **ISS-9.** Owner suspended: from that moment, every token request with that owner is refused on every device, and the owner's refresh tokens no longer work.
 - **ISS-10.** Device disconnected: from that moment, every token request from that device is refused. The same owner's bots on another device still get tokens.
 - **ISS-11.** Bot off: from that moment, every token request for that bot ID is refused, including a re-exchange of a token whose current actor is that bot. After the bot is switched on again, requests succeed.
@@ -119,7 +119,8 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 - **APP-15.** A token whose `cnf` is `x5t#S256` is refused unless the TLS connection has a client certificate with that thumbprint. A token with no `cnf` is refused.
 - **APP-10.** A token whose `aud` is an array, whose lifetime is more than 600 seconds, or that has more than 4 `act` objects, is refused.
 - **APP-11.** Two tokens that differ only in a nested `act`, `bot_run` or `act.sub_profile` get the same decision.
-- **APP-12.** An AuthZEN request for a bot token has the owner's `subject`, unchanged, and `context.actor` and `context.device` as in spec Section 15. Without `act` there is no `context.actor`.
+- **APP-12.** Withdrawn in 0.1.0. Replaced by APP-17.
+- **APP-17.** An AuthZEN request for a bot token has the owner's `subject`, unchanged, and `context.actor` as in spec Section 15. Without `act` there is no `context.actor`. Where the token has `device`, the request SHOULD have `context.device` as in Section 15.
 - **APP-13.** No request is permitted with `context.actor` or `context.device` that would be denied without them.
 - **APP-14.** Withdrawn in 0.1.0. Replaced by APP-16.
 - **APP-16.** The app's Protected Resource Metadata has `dpop_bound_access_tokens_required` set to `true` where it requires DPoP, and `tls_client_certificate_bound_access_tokens` set to `true` where it accepts certificate-bound tokens.
@@ -136,3 +137,4 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 
 - **EXT-4.** Requests that carry the owner's token for the service carry the User-Agent comment `(bot <bot-id>; owner <owner-id>)`.
 - **EXT-5.** Where the service accepts key-value metadata on what the bot creates, the key `acted-by` holds the bot ID.
+- **EXT-6.** When the owner's identifier has characters outside the set of spec Section 16.2, the issuer sends no User-Agent comment at all.

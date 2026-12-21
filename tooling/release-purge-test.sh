@@ -83,7 +83,8 @@ test "$(cat "$work"/body.* | grep -o 'https' | wc -l)" -eq 61 || fail "not every
 
 # Refusals, each sending nothing.
 refused() {
-	test "$status" -ne 0 || fail "$1: accepted"
+	test "$status" -eq 0 || fail "$1: failed the run, not a warning"
+	grep -q '^::warning::' "$work/out" || fail "$1: no warning"
 	test ! -e "$work/count" || fail "$1: something was sent"
 }
 mkdir "$work/empty"
@@ -95,19 +96,24 @@ run "$work/odd"
 refused "a name that needs escaping"
 
 cases=$((cases + 1))
-if env -u CLOUDFLARE_PURGE_TOKEN PATH="$work/bin:$PATH" STUB_DIR="$work" \
-	RELEASES_PUBLIC=x CLOUDFLARE_ZONE_ID=x "$script" 0.1.0 "$work/dist" >/dev/null 2>&1; then
-	fail "an unset token was accepted"
+rm -f "$work/count"
+if ! env -u CLOUDFLARE_PURGE_TOKEN PATH="$work/bin:$PATH" STUB_DIR="$work" \
+	RELEASES_PUBLIC=x CLOUDFLARE_ZONE_ID=x "$script" 0.1.0 "$work/dist" >"$work/out" 2>&1; then
+	fail "an unset token failed the run"
 fi
+grep -q '^::warning::.*CLOUDFLARE_PURGE_TOKEN' "$work/out" || fail "an unset token gave no warning"
+test ! -e "$work/count" || fail "an unset token still sent"
 
-# A refused purge fails the script, and its output holds no token.
+# A refused purge is a warning, every batch is tried, and no output holds the token.
 cases=$((cases + 1))
 rm -f "$work/count"
-if env STUB_FAIL=1 PATH="$work/bin:$PATH" STUB_DIR="$work" \
+if ! env STUB_FAIL=1 PATH="$work/bin:$PATH" STUB_DIR="$work" \
 	RELEASES_PUBLIC=https://dl.test CLOUDFLARE_ZONE_ID=zone1 CLOUDFLARE_PURGE_TOKEN=tok-secret-1 \
-	"$script" 0.1.0 "$work/dist" >"$work/out" 2>&1; then
-	fail "a refused purge passed"
+	"$script" 0.1.0 "$work/many" >"$work/out" 2>&1; then
+	fail "a refused purge failed the run"
 fi
+grep -q '^::warning::' "$work/out" || fail "a refused purge gave no warning"
+test "$(cat "$work/count")" -eq 3 || fail "a refused batch stopped the rest"
 if grep -q 'tok-secret-1' "$work/out"; then fail "the token is in the output of a failure"; fi
 
 test "$failed" -eq 0 || exit 1

@@ -2757,3 +2757,11 @@ ADRs:
   sealed under a key in the keychain, in files named by ID; the old
   tree is reshaped at the first start and nothing is written without a
   keychain; supersedes 0290; accepted
+
+- [0372](./adr/0372-the-desktops-token-broker-exchanges-the-sessions-key-signed-bot-assertion-for-the-services-it-is-given-and-binds-them-to-every-bot-of-the-pc-the-personal-ones-included.md)
+  — the desktop's broker exchanges a bot assertion the session's key
+  signs for the services `GARAM_TOKEN_SERVICES` names, binds them to
+  every bot of the PC, personal ones included, takes a new key of the
+  same bot at any time and refuses an answer over 600 seconds, not
+  DPoP, or bound to another key or bot; a personal bot is held by its
+  name in garam's list; implements 0367; accepted

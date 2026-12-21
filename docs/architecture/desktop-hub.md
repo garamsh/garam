@@ -865,12 +865,14 @@ hub decides is how a bot reaches them:
 
 ## A bot's token
 
-**Unbuilt.** Today the hub calls garam for a personal bot with the
-person's session and for a registered bot with that bot's credential
-from the keyring (§Organizations), and only a registered bot's
-workspace is named in the gateway's table.
+**Partly built.** The broker exchanges the services it is given
+([ADR-0372](./adr/0372-the-desktops-token-broker-exchanges-the-sessions-key-signed-bot-assertion-for-the-services-it-is-given-and-binds-them-to-every-bot-of-the-pc-the-personal-ones-included.md)),
+and the hub still calls garam for a personal bot with the person's
+session and for a registered bot with that bot's credential from the
+keyring (§Organizations): its connection tokens that are not a
+service, its mail, board and Cowork calls.
 [ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
-decides what replaces both, and garam-server ADR-0362 what the issuer
+decides what replaces them, and garam-server ADR-0362 what the issuer
 signs.
 
 - The desktop's core is the PC's device. Its token broker
@@ -881,7 +883,18 @@ signs.
   its public JWK into the exchange's bot assertion, pinning no bot to
   one.
 - Every bot's workspace is named in the gateway's table, a personal
-  bot's too, and the broker reads the bot from that record.
+  bot's too, and the broker reads the bot from that record. The
+  services of `GARAM_TOKEN_SERVICES` (`cmd/garam-desktop/services.go`)
+  are bound to each, and a personal bot is the local bot no
+  registration made, held by its name in garam's list, which the
+  desktop declares it in (`internal/account/bot_identity.go`) at each
+  bind, which keeps the list the token requests are answered from; a
+  GRN two local bots hold is bound to neither.
+- A request for a service is answered by the exchange the session's key
+  signs, with the gateway's `proof_jwk` as `cnf.jwk`, and refused
+  unless the token lives at most 600 seconds, is DPoP, is bound to that
+  key, acts for that bot, expires after the request began and is scoped
+  to what was asked (`tokenbroker.checkDelegated`).
 - The daemon gives each bot its own proxy and LLM sockets
   (`bot/api/egresssocket`) and binds no other bot's and never the
   broker's.
@@ -898,8 +911,11 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0372](./adr/0372-the-desktops-token-broker-exchanges-the-sessions-key-signed-bot-assertion-for-the-services-it-is-given-and-binds-them-to-every-bot-of-the-pc-the-personal-ones-included.md)
+  — the broker exchanges the services it is given and binds them to
+  every bot of the PC
 - [ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
-  — unbuilt: a bot's token is obtained by the desktop's broker by
+  — partly built: a bot's token is obtained by the desktop's broker by
   exchange and held by the gateway, and each bot has its own sockets
 - [ADR 0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)
   — the desktop is the PC gateway's token broker and asks garam with

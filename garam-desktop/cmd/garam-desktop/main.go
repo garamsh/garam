@@ -205,12 +205,16 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
 	}
 	automations := filestore.Dir(path)
+	services, err := tokenServices(os.Getenv)
+	if err != nil {
+		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
+	}
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Automations: automations,
-		EgressDir: egresssocket.DefaultDir(),
+		EgressDir: egresssocket.DefaultDir(), TokenServices: services,
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err

@@ -46,13 +46,15 @@ const Caller = "garam"
 // decision 2).
 const SandboxNamespace = "garam-desktop"
 
-// App is one app connection an organization allows a registered bot:
-// the gateway asks the token broker for its access token where the bot
-// sends the connection's stand-in to one of its hosts (ADR-0346
-// decision 5).
+// App is one app connection a bot may use: one an organization allows a
+// registered bot, or a service the desktop exchanges for itself for any
+// bot of the PC, a personal one too. The gateway asks the token broker
+// for its access token where the bot sends the connection's stand-in to
+// one of its hosts (ADR-0346 decision 5).
 type App struct {
-	// Bot is the local bot, and Registration the id of its active
-	// registration on this PC, the uid of its workspace's Sandbox.
+	// Bot is the local bot, and Registration the uid of its workspace's
+	// Sandbox: the id of its active registration on this PC, or the GRN
+	// garam holds a personal bot by.
 	Bot          string
 	Registration string
 	Organization string

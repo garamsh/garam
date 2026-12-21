@@ -259,6 +259,29 @@ func TestSetApps_BindsABrokerSecretToEachRegisteredBotsWorkspaceUnderItsSandbox(
 	assert.Empty(t, gone)
 }
 
+func TestSetApps_BindsAPersonalBotsServiceUnderItsGRNAsTheSandboxUid(t *testing.T) {
+	dir := gatewayDir(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	c := serve(t, dir, key)
+	g := egress.New(dir)
+	pat := egress.App{Bot: "pat", Registration: "grn:root/iam/bot/p1", Organization: "root", Connection: "garam",
+		Hosts: []string{"api.garam.example"}}
+	gh := secret.Binding{Secret: "github", Gateway: secret.GatewayName("github", "pat"), Placeholder: secret.StandIn("github", "pat"),
+		Sites: []string{"api.github.com"}}
+	require.NoError(t, g.SetApps(t.Context(), []egress.App{pat}))
+
+	require.NoError(t, g.Set(t.Context(), []secret.Copy{{Bot: "pat", Binding: gh, Value: "ghp_value"}}))
+
+	require.Len(t, c.table.Workspaces, 1)
+	w := c.table.Workspaces[0]
+	assert.Equal(t, &egressapi.Sandbox{Namespace: egress.SandboxNamespace, Name: egresssocket.ID("pat"), UID: "grn:root/iam/bot/p1"}, w.Sandbox,
+		"a personal bot is in the table as a registered one is, by its GRN where it has no registration")
+	assert.Contains(t, w.Bindings, egressapi.Binding{Placeholder: "{{connection:garam}}",
+		Secret: egressapi.SecretRef{Caller: egress.Caller, Name: egress.AppSecretName("root", "garam")}})
+	assert.Contains(t, w.Hosts, "api.garam.example")
+}
+
 func TestSetApps_LeavesOutAnAppTheGatewayWouldRefuseAndKeepsTheRest(t *testing.T) {
 	dir := gatewayDir(t)
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)

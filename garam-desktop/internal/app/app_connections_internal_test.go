@@ -2,7 +2,10 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 )
@@ -44,4 +48,111 @@ func TestBrokerPlatform_CarriesTheTokenAndARefusalsStatusAcrossThePaths(t *testi
 	conns, err := p.Connections(t.Context(), "acme")
 	require.NoError(t, err)
 	assert.Equal(t, []tokenbroker.Connection{{Name: "mail", Bots: []string{"grn:acme/iam/bot/ann"}, Hosts: []string{"a.example"}}}, conns)
+}
+
+// localPlace answers the bots of a place.
+type localPlace []place.Bot
+
+func (l localPlace) Bots(context.Context) ([]place.Bot, error) { return l, nil }
+
+// registrationList answers List and no other call.
+type registrationList struct {
+	registeredbot.Service
+	regs []registeredbot.Registration
+}
+
+func (r registrationList) List(context.Context) ([]registeredbot.Registration, error) {
+	return r.regs, nil
+}
+
+// identity is garam's record of the personal bots, by name.
+type identity struct {
+	held     map[string]string
+	declared []string
+	failOn   string
+	exchange func() (account.BotToken, error)
+}
+
+func (i *identity) PersonalBotGRNs(context.Context) (map[string]string, error) { return i.held, nil }
+
+func (i *identity) DeclarePersonalBot(_ context.Context, name string) (string, error) {
+	if name == i.failOn {
+		return "", errors.New("garam.sh did not answer")
+	}
+	i.declared = append(i.declared, name)
+	i.held[name] = "grn:root/iam/bot/" + name
+	return i.held[name], nil
+}
+
+func (i *identity) ExchangeForBot(context.Context, string, json.RawMessage, string, []string) (account.BotToken, error) {
+	return i.exchange()
+}
+
+func personalOf(i *identity, bots ...place.Bot) personalBots {
+	regs := registrationList{regs: []registeredbot.Registration{{Bot: "ann-local"}}}
+	return personalBots{bots: localPlace(bots), registered: regs, account: i, log: slog.New(slog.DiscardHandler)}
+}
+
+func TestPersonalBots_ReadsTheBotsNoRegistrationOrGaramAppliedMadeAndDeclaresNothing(t *testing.T) {
+	i := &identity{held: map[string]string{"pat": "grn:root/iam/bot/p1"}}
+	p := personalOf(i, place.Bot{Name: "pat"}, place.Bot{Name: "ann-local"}, place.Bot{Name: "applied", Garam: &place.GaramBot{}},
+		place.Bot{Name: "new"})
+
+	got, err := p.PersonalBots(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []tokenbroker.PersonalBot{{Bot: "pat", GRN: "grn:root/iam/bot/p1"}}, got,
+		"a registered bot, an applied one and one garam holds none for are no personal bot yet")
+	assert.Empty(t, i.declared, "a read declares nothing")
+}
+
+func TestPersonalBots_DeclareHoldsEachOneGaramHoldsNoneForAndOneFailingLeavesTheOthers(t *testing.T) {
+	i := &identity{held: map[string]string{"pat": "grn:root/iam/bot/p1"}, failOn: "bad"}
+	p := personalOf(i, place.Bot{Name: "pat"}, place.Bot{Name: "bad"}, place.Bot{Name: "good"})
+
+	err := p.Declare(t.Context())
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"bad"`)
+	assert.Equal(t, []string{"good"}, i.declared, "pat is held already, bad failed and good is declared")
+}
+
+func TestPersonalBots_LeavesOutTwoBotsOfOneGRNAndKeepsTheOthersApart(t *testing.T) {
+	i := &identity{held: map[string]string{"pat": "grn:root/iam/bot/p1", "quin": "grn:root/iam/bot/p1", "rae": "grn:root/iam/bot/p3"}}
+	var logs strings.Builder
+	p := personalOf(i, place.Bot{Name: "pat"}, place.Bot{Name: "quin"}, place.Bot{Name: "rae"})
+	p.log = slog.New(slog.NewTextHandler(&logs, nil))
+
+	got, err := p.PersonalBots(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []tokenbroker.PersonalBot{{Bot: "rae", GRN: "grn:root/iam/bot/p3"}}, got)
+	assert.Contains(t, logs.String(), "same GRN")
+}
+
+func TestDelegation_CarriesTheTokenAndGaramsRefusalWithItsStatusAndCode(t *testing.T) {
+	i := &identity{}
+	d := delegation{account: i}
+
+	i.exchange = func() (account.BotToken, error) {
+		return account.BotToken{AccessToken: "t", TokenType: "DPoP", ExpiresIn: time.Minute}, nil
+	}
+	got, err := d.Exchange(t.Context(), "grn:root/iam/bot/p1", json.RawMessage(`{}`), "codehub", []string{"a"})
+	require.NoError(t, err)
+	assert.Equal(t, tokenbroker.Delegated{AccessToken: "t", TokenType: "DPoP", ExpiresIn: time.Minute}, got)
+
+	i.exchange = func() (account.BotToken, error) {
+		return account.BotToken{}, &account.ExchangeRefusal{Status: 403, Code: "access_denied"}
+	}
+	_, err = d.Exchange(t.Context(), "grn:root/iam/bot/p1", json.RawMessage(`{}`), "codehub", []string{"a"})
+	refused, ok := errors.AsType[*tokenbroker.Refusal](err)
+	require.True(t, ok, "%v", err)
+	assert.Equal(t, &tokenbroker.Refusal{Status: 403, Code: "access_denied"}, refused)
+
+	failure := errors.New("no network")
+	i.exchange = func() (account.BotToken, error) { return account.BotToken{}, failure }
+	_, err = d.Exchange(t.Context(), "grn:root/iam/bot/p1", json.RawMessage(`{}`), "codehub", []string{"a"})
+	require.ErrorIs(t, err, failure)
+	_, isRefusal := errors.AsType[*tokenbroker.Refusal](err)
+	assert.False(t, isRefusal, "an error that is no refusal stays one")
 }

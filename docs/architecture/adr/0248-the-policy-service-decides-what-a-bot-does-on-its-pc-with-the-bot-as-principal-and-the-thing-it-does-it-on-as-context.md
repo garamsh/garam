@@ -1,6 +1,6 @@
 # ADR 0248: The policy service decides what a bot does on its PC, with the bot as principal and the thing it does it on as context
 
-> Status: accepted
+> Status: accepted; decision 3 amended by [ADR 0366](./0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md) for `screen-this-desktop`
 > Date: 2026-12-12
 
 Drafted for #2760, which blocks #2708. The number is the one the issue

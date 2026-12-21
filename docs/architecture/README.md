@@ -374,6 +374,10 @@ Responsibility documents:
   participants, a bot's creation, chat, mail and the permission check,
   products, connectors, automations, documents and the organizations
   a PC joined; not yet built
+- [screen-targets.md](./screen-targets.md) — how a bot works a
+  browser, a phone or a desktop through the `screen` tools, who
+  watches, takes over and stops it, and what each placement needs;
+  not yet built
 
 ADRs:
 
@@ -2007,7 +2011,8 @@ ADRs:
   `bot.secret-use` with the bot as principal and resource and the tool,
   site or secret as context, a system permit as the default an
   organization's forbid narrows, and `checkBotPermissions` asks them in
-  one batch for a person who may read bots; accepted, built (#2760)
+  one batch for a person who may read bots; accepted, built (#2760);
+  decision 3 amended by 0366 for `screen-this-desktop`
 - [0249](./adr/0249-a-personal-bot-is-registered-with-an-organization-the-way-a-person-joins-it-and-its-owner-can-end-the-registration.md)
   — a personal bot is registered with an organization, not published to
   it; its owner ends the registration from the bot's screen and keeps
@@ -2691,3 +2696,16 @@ ADRs:
   row with a list keeps its mark folded in or out; supersedes decision
   4 and the marking of decision 3 of 0362; the web's side is
   garam-server ADR-0358; accepted (garam#3214)
+- [0366](./adr/0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md)
+  — a bot works a browser, an Android or iOS phone, or a desktop
+  through one MCP server, `screen`, of six versioned base tools and an
+  extension per target, with raw CDP, BiDi and adb in the adapter
+  alone; each target is a tool-call connector name an organization can
+  forbid; "this desktop" is an environment its owner confirms once,
+  driving the Wayland session through the portals, always shown and
+  stopped by one key, and takes no grant while it drives; a cloud
+  target that reads untrusted content is a Sandbox of its own; browser
+  and android capabilities are drafted for sandbox-capabilities v1;
+  the first edition is the PC's browser and the Screen tab; bot ADR
+  0106 is its bot-domain half; amends decision 3 of 0248, taking
+  `screen-this-desktop` out of the system permit; accepted

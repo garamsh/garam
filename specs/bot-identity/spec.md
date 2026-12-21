@@ -380,7 +380,7 @@ The **bot assertion** is a JWT signed with the device key, with the JOSE header 
 | `cnf` | `{"jwk": <public JWK of the gateway-held key>}`, or `{"x5c": [<certificate>]}` for mutual TLS ([RFC7800]) |
 | `bot_run` | OPTIONAL. The workspace ID. It is copied into the issued token. |
 
-The issuer's token response MAY include the additional parameters `user_agent_comment` ([Section 16.2](#162-marking)) and `hosts`. The daemon uses them as it uses the broker answer.
+The issuer's token response MAY include the additional parameters `user_agent_comment` ([Section 16.2](#162-marking)) and `hosts`. The daemon uses them as it uses the broker answer. The `token_type` of the RFC 8693 response is `DPoP` or `Bearer` ([RFC9449]); an mTLS-bound token is `Bearer` or not applicable ([RFC8705]). It is distinct from the token type of the broker answer ([Section 10.2](#102-broker-request-and-answer)).
 
 ### 10.4 Cluster
 
@@ -489,6 +489,8 @@ At this level, the bot has the owner's full authority in this app for the token'
 - Shows the action as done by the bot for the owner, never by the owner alone.
 - When it reports the caller, for example in a "current principal" answer, it includes the actor.
 
+The issuer never issues a token owned by an organisation or a team for a level 0 or level 1 audience ([Section 4.2](#42-owners)).
+
 ### 14.3 Level 2: aware
 
 - Passes the actor and the device to its decisions. Where it uses AuthZEN, it does so as in [Section 15](#15-authzen).
@@ -541,7 +543,7 @@ An external service does not accept the issuer's tokens. In such a service the b
 ### 16.1 Connections
 
 1. The owner, a person or an organisation, connects the service once, through that service's OAuth flow. The issuer's side keeps the resulting tokens. The bot connects nothing and presents nothing. The gateway asks the broker.
-2. A broker request for that connection is checked as in [Section 10.7](#107-issuer-checks), including the bot's delegation limit for the connection. The broker then answers a short-lived access token for the service, and the hosts it may be sent to.
+2. A broker request for that connection is checked as in [Section 10.7](#107-issuer-checks), including the bot's delegation limit for the connection. Item 9 of that section applies only to bot tokens that the issuer signs. It does not apply to an external connection answered by the broker, so an organisation-owned bot can use its owner's external connections. The broker then answers a short-lived access token for the service, and the hosts it may be sent to.
 3. The gateway puts the token only into requests to hosts that both the answer and the workspace's egress policy allow.
 4. Neither the bot nor its workspace ever receives the token, the owner's refresh token for the service, or any other long-lived credential of the service.
 5. The service sees only the owner, with the authority the owner granted when connecting. The delegation limit check in item 2 is the only narrowing specific to the bot.

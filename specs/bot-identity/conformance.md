@@ -20,7 +20,8 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 - **ISS-4.** No refresh token is issued with a bot token.
 - **ISS-5.** A token request asking for two audiences, or for an audience outside the bot's delegation limit, is refused.
 - **ISS-6.** The issued scope is within the requested scope, the owner's authority and the delegation limit. A request that would leave an empty scope is refused.
-- **ISS-7.** A token request for a bot that is not owned by the owner, or on a desktop was not declared by or permitted on the requesting device, is refused.
+- **ISS-7.** Withdrawn in 0.1.0. Replaced by ISS-34.
+- **ISS-34.** On a desktop, a token request for a bot that was not declared by or permitted on the requesting device is refused.
 - **ISS-8.** Every owner is a person or an organisation, a team being an organisation-type principal. A token's `sub` never names a device or a bot.
 - **ISS-9.** Owner suspended: from that moment, every token request with that owner is refused on every device, and the owner's refresh tokens no longer work.
 - **ISS-10.** Device disconnected: from that moment, every token request from that device is refused. The same owner's bots on another device still get tokens.
@@ -35,7 +36,8 @@ Levels belong to apps ([spec.md Section 14](spec.md#14-app-levels)): 0 unaware, 
 - **ISS-17.** The issuer shows each owner their devices and bots, with the state of each, and offers the three switches.
 - **ISS-31.** A token whose owner is an organisation or a team is refused for an audience that is not recorded as level 2.
 - **ISS-32.** A token request with no scope is refused. Every issued scope value is an action name of the audience.
-- **ISS-33.** The issued token's `sub` is the owner in the issuer's record of the bot. The request does not choose it, and a request that names another owner is refused.
+- **ISS-33.** Withdrawn in 0.1.0. Replaced by ISS-35.
+- **ISS-35.** For the same request, a token issued after the owner in the issuer's record of the bot has changed has the new owner as `sub`. The request does not name an owner.
 
 ### Level 1
 

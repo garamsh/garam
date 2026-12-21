@@ -21,4 +21,4 @@ First version.
 - App levels 0, 1 and 2. First-party apps must reach level 1.
 - AuthZEN: `context.actor` MUST be sent, and `context.device` SHOULD be.
 - External services: the broker answers the owner's connected token. The User-Agent comment `(bot <bot-id>; owner <owner-id>)`, the advisory `Acted-By` commit trailer and the `acted-by` metadata key.
-- Conformance statements ISS-1 to ISS-33, DEV-1 to DEV-10, GW-1 to GW-12, BOT-1 to BOT-2, APP-1 to APP-17 and EXT-1 to EXT-6. ISS-14, ISS-15, DEV-1, DEV-3, DEV-5, APP-12 and APP-14 are withdrawn and replaced by ISS-29, ISS-30, DEV-10, DEV-9, DEV-8, APP-17 and APP-16.
+- Conformance statements ISS-1 to ISS-35, DEV-1 to DEV-10, GW-1 to GW-12, BOT-1 to BOT-2, APP-1 to APP-17 and EXT-1 to EXT-6. ISS-7, ISS-14, ISS-15, ISS-33, DEV-1, DEV-3, DEV-5, APP-12 and APP-14 are withdrawn and replaced by ISS-34, ISS-29, ISS-30, ISS-35, DEV-10, DEV-9, DEV-8, APP-17 and APP-16.

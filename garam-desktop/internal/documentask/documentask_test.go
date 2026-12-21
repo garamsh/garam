@@ -12,20 +12,27 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
 // pages is the personal Cowork, by id.
-type pages map[string]document.Node
+type pages map[string]readable
 
-func (p pages) Node(_ context.Context, id string) (document.Node, error) {
-	n, ok := p[id]
+// readable is a page and whether it is plain and live.
+type readable struct {
+	page  page.Page
+	plain bool
+}
+
+func (p pages) Readable(_ context.Context, id string) (page.Page, bool, error) {
+	h, ok := p[id]
 	if !ok {
-		return document.Node{}, errorx.New(errorx.KindNotFound, "no such node")
+		return page.Page{}, false, errorx.New(errorx.KindNotFound, "no such page")
 	}
-	return n, nil
+	return h.page, h.plain, nil
 }
 
 // registrations is this PC's registrations, by bot; failing fails
@@ -81,11 +88,11 @@ var held = map[string]registeredbot.Registration{
 
 func personal() pages {
 	return pages{
-		"readme": {ID: "readme", Name: "Readme", Path: "Readme", Type: document.NodePage, Body: "Hello."},
-		"binned": {ID: "binned", Name: "Old", Path: document.TrashPath + "/Old", Type: document.NodePage},
-		"memory": {ID: "memory", Name: "Note", Path: document.MemoryPath + "/loa/Note", Type: document.NodePage},
-		"drawer": {ID: "drawer", Name: "Plans", Path: "Plans", Type: document.NodeDrawer},
-		"large":  {ID: "large", Name: "Large", Path: "Large", Type: document.NodePage, Body: strings.Repeat("a", message.MaxFileBytes)},
+		"readme": {page: page.Page{ID: "readme", Title: "Readme", Body: "Hello."}, plain: true},
+		"binned": {page: page.Page{ID: "binned", Title: "Old"}},
+		"memory": {page: page.Page{ID: "memory", Title: "Note"}},
+		"drawer": {page: page.Page{ID: "drawer", Title: "Plans"}},
+		"large":  {page: page.Page{ID: "large", Title: "Large", Body: strings.Repeat("a", message.MaxFileBytes)}, plain: true},
 	}
 }
 

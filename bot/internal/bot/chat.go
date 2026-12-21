@@ -50,6 +50,16 @@ type ChatSource struct {
 	cursor string
 	// held is the turn answered and not yet done, by its task identifier.
 	held map[string]heldTurn
+	// polling is the answer of the poll under way, nil where none is. It is
+	// only touched by Next, which is never called twice at once.
+	polling chan polled
+}
+
+// polled is one poll's answer.
+type polled struct {
+	m   Message
+	ok  bool
+	err error
 }
 
 // heldTurn is what a turn in hand is acknowledged and answered by.
@@ -74,11 +84,29 @@ type chatDelivery struct {
 }
 
 // Next polls the bot's chat until it answers a turn. A poll garam answers 429 answers a *RetryLater.
+//
+// A poll is not cut short when ctx ends: garam may have claimed a turn for it already, spending one of
+// the turn's attempts, and an answer cut off would leave the turn to its lease. So the poll runs on, for
+// at most its read timeout, and what it answers is given by the next Next, which makes no second poll
+// meanwhile.
 func (c *ChatSource) Next(ctx context.Context) (Message, error) {
 	for {
-		got, ok, err := c.poll(ctx)
-		if err != nil || ok {
-			return got, err
+		if c.polling == nil {
+			answer := make(chan polled, 1)
+			c.polling = answer
+			go func() {
+				m, ok, err := c.poll(context.WithoutCancel(ctx))
+				answer <- polled{m: m, ok: ok, err: err}
+			}()
+		}
+		select {
+		case <-ctx.Done():
+			return Message{}, ctx.Err()
+		case got := <-c.polling:
+			c.polling = nil
+			if got.err != nil || got.ok {
+				return got.m, got.err
+			}
 		}
 	}
 }

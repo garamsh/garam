@@ -10,12 +10,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
@@ -666,10 +668,23 @@ const (
 	envConfig   = "XDG_CONFIG_HOME"
 )
 
+// lockPath is the file two instances of the app lock around a refresh
+// of the session they share in the keyring: under $XDG_RUNTIME_DIR,
+// which is the person's and cleared at logout, or in the
+// credentials folder where that is unset or relative.
+func lockPath(getenv func(string) string, credentials string) string {
+	if runtime := getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(runtime) {
+		return filepath.Join(runtime, "garam-desktop-session.lock")
+	}
+	return filepath.Join(filepath.Dir(credentials), "session.lock")
+}
+
 // FromEnvironment is the app's client of the garam GARAM_ENDPOINT
 // names (session.DefaultEndpoint where unset), keeping its session in
-// $XDG_CONFIG_HOME/garam/desktop/credentials.
-func FromEnvironment(getenv func(string) string, userHome func() (string, error)) (*Client, error) {
+// the vault NewVault makes of ring: the keyring, or memory where none
+// answers. The credentials file an earlier release kept it in,
+// $XDG_CONFIG_HOME/garam/desktop/credentials, is deleted.
+func FromEnvironment(getenv func(string) string, userHome func() (string, error), ring secret.Keyring) (*Client, error) {
 	raw := getenv(envEndpoint)
 	if raw == "" {
 		raw = session.DefaultEndpoint
@@ -690,5 +705,13 @@ func FromEnvironment(getenv func(string) string, userHome func() (string, error)
 	if err != nil {
 		return nil, err
 	}
-	return New(session.New(App, endpoint, path, nil)), nil
+	// A file left behind is never read, so failing to remove it stops
+	// nothing.
+	if err := removeLegacyCredentials(path); err != nil {
+		slog.Warn("could not remove the credentials file of an earlier release", "path", path, "error", err)
+	}
+	s := session.New(App, endpoint, path, nil)
+	s.Store.Vault = NewVault(context.Background(), ring)
+	s.Store.LockPath = lockPath(getenv, path)
+	return New(s), nil
 }

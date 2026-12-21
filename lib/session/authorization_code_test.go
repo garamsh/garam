@@ -73,6 +73,7 @@ func TestAuthorize_SignsInThroughTheBrowserAndRefreshesAtTheIssuer(t *testing.T)
 
 	later := time.Now().Add(2 * time.Hour)
 	s.Now = func() time.Time { return later }
+	issuer.Now = s.Now
 	bearer, err = s.Bearer(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "access-2", bearer, "a lapsed access token is refreshed at the issuer")
@@ -216,6 +217,7 @@ func TestBearer_ARefusedClientRefreshIsSignedOut(t *testing.T) {
 	require.NoError(t, s.Complete(bounded(t), a))
 	later := time.Now().Add(2 * time.Hour)
 	s.Now = func() time.Time { return later }
+	issuer.Now = s.Now
 	issuer.Revoke()
 
 	_, err = s.Bearer(t.Context())

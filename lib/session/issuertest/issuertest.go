@@ -7,6 +7,7 @@
 package issuertest
 
 import (
+	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -38,15 +39,42 @@ type Issuer struct {
 	// publish, under the published key's id.
 	SignWith *rsa.PrivateKey
 
+	// Now, where set, is the time a proof's iat is read against, for a
+	// test whose client runs on a clock of its own.
+	Now func() time.Time
+
 	key *rsa.PrivateKey
 
 	mu      sync.Mutex
 	codes   map[string]grant
-	refresh map[string]bool
+	refresh map[string]string
+	spent   map[string]bool
 	issued  int
 	coded   int
+	nonce   string
 	// Refreshes counts the refresh grants answered.
 	Refreshes int
+	// Proofs are the DPoP proofs the token endpoint accepted, in
+	// order.
+	Proofs []Proof
+	// DeviceNames are the device_name values the code redemptions
+	// carried.
+	DeviceNames []string
+	// AlwaysRefuseNonce makes the issuer answer use_dpop_nonce to every
+	// proof, whatever nonce it names.
+	AlwaysRefuseNonce bool
+	// NonceRefusals counts the use_dpop_nonce answers given.
+	NonceRefusals int
+}
+
+// Proof is what an accepted DPoP proof said.
+type Proof struct {
+	Type, Alg, Method, URL, Nonce, JTI string
+	IssuedAt                           int64
+	// JWK is the public key the proof carried, and Thumbprint its
+	// RFC 7638 thumbprint, which the issuer binds a session to.
+	JWK        jose.JSONWebKey
+	Thumbprint string
 }
 
 // grant is what a code was issued for.
@@ -63,7 +91,24 @@ func New() *Issuer {
 	if err != nil {
 		panic(err)
 	}
-	return &Issuer{key: key, codes: map[string]grant{}, refresh: map[string]bool{}}
+	return &Issuer{key: key, codes: map[string]grant{}, refresh: map[string]string{}, spent: map[string]bool{},
+		nonce: "nonce-0"}
+}
+
+// NonceNow is the nonce the issuer accepts.
+func (i *Issuer) NonceNow() string {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return i.nonce
+}
+
+// RotateNonce makes the nonce the issuer accepts another, so the next
+// proof naming the old one is answered use_dpop_nonce.
+func (i *Issuer) RotateNonce() {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.coded++
+	i.nonce = "nonce-" + strconv.Itoa(i.coded+1000)
 }
 
 // Handles reports whether path, under /api, is one the issuer answers.
@@ -83,6 +128,10 @@ func (i *Issuer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"code_challenge_methods_supported": []string{"S256"}, "grant_types_supported": []string{"authorization_code", "refresh_token"},
 			"authorization_response_iss_parameter_supported": true,
 		})
+	case "/v1/auth/logout":
+		// A signed-in client's sign-out: the session ends.
+		i.Revoke()
+		w.WriteHeader(http.StatusNoContent)
 	case "/oauth/jwks":
 		send(w, http.StatusOK, jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{
 			Key: &i.key.PublicKey, KeyID: keyID, Algorithm: "RS256", Use: "sig",
@@ -130,6 +179,10 @@ func (i *Issuer) token(w http.ResponseWriter, r *http.Request, base string) {
 	}
 	i.mu.Lock()
 	defer i.mu.Unlock()
+	proved, ok := i.checkProof(w, r, base)
+	if !ok {
+		return
+	}
 	switch r.Form.Get("grant_type") {
 	case "authorization_code":
 		g, ok := i.codes[r.Form.Get("code")]
@@ -144,27 +197,31 @@ func (i *Issuer) token(w http.ResponseWriter, r *http.Request, base string) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		answer := i.pair()
+		i.DeviceNames = append(i.DeviceNames, r.Form.Get("device_name"))
+		answer := i.pair(proved.Thumbprint)
 		answer["id_token"] = idToken
 		send(w, http.StatusOK, answer)
 	case "refresh_token":
-		if !i.refresh[r.Form.Get("refresh_token")] {
+		bound, live := i.refresh[r.Form.Get("refresh_token")]
+		if !live || bound != proved.Thumbprint {
+			// A refresh token another key's proof presents is not spent.
 			send(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
 			return
 		}
 		delete(i.refresh, r.Form.Get("refresh_token"))
 		i.Refreshes++
-		send(w, http.StatusOK, i.pair())
+		send(w, http.StatusOK, i.pair(bound))
 	default:
 		send(w, http.StatusBadRequest, map[string]string{"error": "unsupported_grant_type"})
 	}
 }
 
-// pair issues the next access and refresh tokens; i.mu is held.
-func (i *Issuer) pair() map[string]any {
+// pair issues the next access and refresh tokens, the refresh token
+// bound to the key of thumbprint; i.mu is held.
+func (i *Issuer) pair(thumbprint string) map[string]any {
 	i.issued++
 	n := strconv.Itoa(i.issued)
-	i.refresh["refresh-"+n] = true
+	i.refresh["refresh-"+n] = thumbprint
 	return map[string]any{"access_token": "access-" + n, "token_type": "Bearer", "expires_in": 3600,
 		"refresh_token": "refresh-" + n, "scope": "openid profile"}
 }
@@ -174,7 +231,7 @@ func (i *Issuer) pair() map[string]any {
 func (i *Issuer) Revoke() {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	i.refresh = map[string]bool{}
+	i.refresh = map[string]string{}
 }
 
 // idToken signs an ID token for the client, altered by IDClaims.
@@ -213,4 +270,62 @@ func Approve(client *http.Client, url string) (int, error) {
 	}
 	_ = resp.Body.Close()
 	return resp.StatusCode, nil
+}
+
+// checkProof reads the request's DPoP proof (RFC 9449 §4.3) as garam's
+// issuer does: one proof, ES256, its own jwk, this request's method and
+// URL, made within a minute, never seen before, and naming the current
+// nonce. It answers the refusal itself where the proof fails, and the
+// accepted proof where it holds; i.mu is held.
+func (i *Issuer) checkProof(w http.ResponseWriter, r *http.Request, base string) (Proof, bool) {
+	refuse := func(code string) (Proof, bool) {
+		send(w, http.StatusBadRequest, map[string]string{"error": code})
+		return Proof{}, false
+	}
+	raw := r.Header.Values("DPoP")
+	if len(raw) != 1 {
+		return refuse("invalid_dpop_proof")
+	}
+	token, err := jwt.ParseSigned(raw[0], []jose.SignatureAlgorithm{jose.ES256})
+	if err != nil || len(token.Headers) != 1 || token.Headers[0].JSONWebKey == nil ||
+		!token.Headers[0].JSONWebKey.Valid() || !token.Headers[0].JSONWebKey.IsPublic() {
+		return refuse("invalid_dpop_proof")
+	}
+	head := token.Headers[0]
+	var claims struct {
+		JTI   string `json:"jti"`
+		HTM   string `json:"htm"`
+		HTU   string `json:"htu"`
+		IAT   int64  `json:"iat"`
+		Nonce string `json:"nonce"`
+	}
+	typ, _ := head.ExtraHeaders[jose.HeaderType].(string)
+	if typ != "dpop+jwt" || token.Claims(head.JSONWebKey.Key, &claims) != nil || claims.JTI == "" ||
+		claims.HTM != r.Method || claims.HTU != base+"/oauth/token" ||
+		i.now().Sub(time.Unix(claims.IAT, 0)).Abs() > time.Minute || i.spent[claims.JTI] {
+		return refuse("invalid_dpop_proof")
+	}
+	if claims.Nonce != i.nonce || i.AlwaysRefuseNonce {
+		i.NonceRefusals++
+		w.Header().Set("DPoP-Nonce", i.nonce)
+		return refuse("use_dpop_nonce")
+	}
+	jkt, err := head.JSONWebKey.Thumbprint(crypto.SHA256)
+	if err != nil {
+		return refuse("invalid_dpop_proof")
+	}
+	i.spent[claims.JTI] = true
+	proved := Proof{Type: typ, Alg: head.Algorithm, Method: claims.HTM, URL: claims.HTU, Nonce: claims.Nonce,
+		JTI: claims.JTI, IssuedAt: claims.IAT, JWK: *head.JSONWebKey, Thumbprint: base64.RawURLEncoding.EncodeToString(jkt)}
+	i.Proofs = append(i.Proofs, proved)
+	w.Header().Set("DPoP-Nonce", i.nonce)
+	return proved, true
+}
+
+// now is the time proofs are read against.
+func (i *Issuer) now() time.Time {
+	if i.Now != nil {
+		return i.Now()
+	}
+	return time.Now()
 }

@@ -677,13 +677,13 @@ func TestFromEnvironment_KeepsTheSessionUnderTheDesktopFolderOfTheConfigHome(t *
 	env := map[string]string{"XDG_CONFIG_HOME": "/cfg", "GARAM_ENDPOINT": "http://127.0.0.1:9"}
 	home := func() (string, error) { return "/home/ada", nil }
 
-	_, err := account.FromEnvironment(func(k string) string { return env[k] }, home)
+	_, err := account.FromEnvironment(func(k string) string { return env[k] }, home, newRing(true))
 	require.NoError(t, err)
 	path, err := account.SessionPath("/cfg")
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join("/cfg", "garam", "desktop", "credentials"), path)
 
-	_, err = account.FromEnvironment(func(k string) string { return map[string]string{"GARAM_ENDPOINT": "http://example.com"}[k] }, home)
+	_, err = account.FromEnvironment(func(k string) string { return map[string]string{"GARAM_ENDPOINT": "http://example.com"}[k] }, home, newRing(true))
 	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err), "http to a host that is not loopback is refused")
 }
 

@@ -628,22 +628,33 @@ on a desktop connected to it, with no default cluster offered
 
 ## What it holds and what it must not
 
-- It holds the person's session, in
-  `~/.config/garam/desktop/credentials`, and nothing of the daemon's
-  state beyond the process's memory.
+- It holds the person's session and the key it is bound to in the
+  Secret Service keyring, under the reference `desktop-session/credentials`
+  in the service `garam-desktop`, and nothing of the daemon's state
+  beyond the process's memory. No credentials file holds it. A PC where
+  no keyring answers keeps the session in memory alone and the person
+  signs in again at each start. The app deletes the
+  `~/.config/garam/desktop/credentials` an earlier release wrote, and
+  its lock, at start, reading neither: that session has no key, which
+  the platform no longer takes. Instances of the app that share the
+  keyring take a lock file (`$XDG_RUNTIME_DIR/garam-desktop-session.lock`)
+  around a refresh, so a refresh token is spent once. A rotated token
+  the keyring refuses to keep stays in memory and is saved again at the
+  next call; a keyring that cannot be read leaves the session in memory.
 - The page holds no credential and calls no address: the core holds
   both. It reads garam's browser address only to have it opened.
 - It holds no bot's token or connector's key, calls no workspace, bot
   process, model gateway or remote place, and calls no API the console
   and the CLI do not.
 
-**Unbuilt: the session is bound to a key and kept in the keyring.**
-[ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
-has the app make a key at sign-in, prove it at each refresh and keep
-the key and the refresh token in the Secret Service keyring, with no
-credentials file; a PC where no keyring answers keeps the session in
-memory. That session is the device a bot's token is obtained from,
-lapses after 90 days unused, and is revoked to cut this PC alone.
+**The session is bound to a key** and kept in the keyring
+([ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
+decision 4). `lib/session` makes a P-256 key at sign-in, proves it with
+a DPoP proof (RFC 9449) at the code's redemption and at each refresh,
+sends again once with the nonce the platform names, and names the
+session by the PC's host name. That session is the device a bot's token
+is obtained from, lapses after 90 days unused, and is revoked to cut
+this PC alone. The CLI's session is not bound and stays in its file.
 
 The local hub changes this: it keeps its own records
 in the person's data directory and its connectors' tokens in the

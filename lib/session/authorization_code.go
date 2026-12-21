@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -12,7 +13,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -47,6 +47,8 @@ type Authorization struct {
 	state    string
 	nonce    string
 	verifier string
+	key      *ecdsa.PrivateKey
+	keyDER   []byte
 
 	listener net.Listener
 	answer   chan callback
@@ -84,6 +86,10 @@ func (s *Session) Authorize(ctx context.Context) (*Authorization, error) {
 	if err != nil {
 		return nil, err
 	}
+	key, keyDER, err := newDeviceKey()
+	if err != nil {
+		return nil, err
+	}
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, errorx.Wrap(err, "loopback listener", errorx.KindUnavailable)
@@ -94,6 +100,8 @@ func (s *Session) Authorize(ctx context.Context) (*Authorization, error) {
 		state:    state,
 		nonce:    nonce,
 		verifier: verifier,
+		key:      key,
+		keyDER:   keyDER,
 		listener: listener,
 		answer:   make(chan callback, 1),
 		closed:   make(chan struct{}),
@@ -198,13 +206,17 @@ func (s *Session) Complete(ctx context.Context, a *Authorization) error {
 	if answer.err != nil {
 		return answer.err
 	}
-	tokens, err := s.requestTokens(ctx, a.issuer, url.Values{
+	form := url.Values{
 		"grant_type":    {"authorization_code"},
 		"client_id":     {s.App.Client},
 		"code":          {answer.code},
 		"redirect_uri":  {a.redirect},
 		"code_verifier": {a.verifier},
-	})
+	}
+	if name := s.deviceName(); name != "" {
+		form.Set("device_name", name)
+	}
+	tokens, err := s.requestTokens(ctx, a.issuer, form, a.key)
 	if err != nil {
 		return err
 	}
@@ -222,6 +234,7 @@ func (s *Session) Complete(ctx context.Context, a *Authorization) error {
 			f.Endpoints[s.Endpoint] = e
 		}
 		keepClient(e, tokens, now)
+		e.DeviceKey = DeviceKey(a.keyDER)
 		return true, nil
 	})
 }
@@ -269,17 +282,13 @@ func carriesTokens(raw string) bool {
 	return u.Scheme == "https" || (u.Scheme == "http" && loopback(u.Hostname()))
 }
 
-// requestTokens posts form to the issuer's token endpoint. A refused
+// requestTokens posts form to the issuer's token endpoint, proved by
+// the session's device key (RFC 9449). A refused
 // refresh token is the session ended; any other refusal is reported.
-func (s *Session) requestTokens(ctx context.Context, issuer *platformsdk.IssuerConfiguration, form url.Values) (*platformsdk.ClientTokenResponse, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, issuer.TokenEndpoint, strings.NewReader(form.Encode()))
+func (s *Session) requestTokens(ctx context.Context, issuer *platformsdk.IssuerConfiguration, form url.Values, key *ecdsa.PrivateKey) (*platformsdk.ClientTokenResponse, error) {
+	resp, err := s.post(ctx, issuer.TokenEndpoint, form, key)
 	if err != nil {
-		return nil, errorx.Wrap(err, "token request")
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := s.HTTP.Do(req)
-	if err != nil {
-		return nil, errorx.Wrap(err, "token request", errorx.KindUnavailable)
+		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
@@ -363,14 +372,14 @@ func (s *Session) issuerKeys(ctx context.Context, issuer *platformsdk.IssuerConf
 
 // refreshClient spends a client's refresh token at the issuer's token
 // endpoint for the next pair.
-func (s *Session) refreshClient(ctx context.Context, refresh string) (*platformsdk.ClientTokenResponse, error) {
+func (s *Session) refreshClient(ctx context.Context, refresh string, key *ecdsa.PrivateKey) (*platformsdk.ClientTokenResponse, error) {
 	issuer, err := s.discover(ctx)
 	if err != nil {
 		return nil, err
 	}
 	tokens, err := s.requestTokens(ctx, issuer, url.Values{
 		"grant_type": {"refresh_token"}, "client_id": {s.App.Client}, "refresh_token": {refresh},
-	})
+	}, key)
 	if err != nil {
 		return nil, err
 	}

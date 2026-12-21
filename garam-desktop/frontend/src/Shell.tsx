@@ -11,6 +11,7 @@ export function Shell({
   column,
   nests,
   tabs,
+  banner,
   wide,
   bleed,
   children,
@@ -19,6 +20,8 @@ export function Shell({
   // The screen shown keeps a list, which goes under its menu's row.
   nests: boolean;
   tabs: React.ReactNode;
+  // What shows above every screen, the tab bar included.
+  banner?: React.ReactNode;
   // A screen with a list of its own beside it takes more room.
   wide?: boolean;
   // A screen that fills the room itself, as the chats do, with a
@@ -36,6 +39,7 @@ export function Shell({
         <SlotTarget.Provider value={setSlot}>{column}</SlotTarget.Provider>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
+        {banner}
         {tabs}
         <main
           className={cn(

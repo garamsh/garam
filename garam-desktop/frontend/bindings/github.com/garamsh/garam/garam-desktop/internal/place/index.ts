@@ -19,5 +19,6 @@ export type {
     GaramBot,
     Isolation,
     Login,
+    ScreenSetting,
     Settings
 } from "./models.js";

@@ -320,3 +320,72 @@ func TestForbidToolCalls_WritesTheAnnotationTheDaemonReadsAndRemovesItWhenAllowe
 	assert.Equal(t, v1alpha1.ScreenReady, screenState(t, "mira"), "allowed again")
 	assert.NotContains(t, rawBot(t, "mira").Annotations, v1alpha1.ForbidAnnotation)
 }
+
+func TestUpdateBot_WritesTheBrowserTargetsHostsAndLeavesTheScreenAloneWhereTheFormHasNone(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+	described, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Nil(t, described.Settings.Screen, "a Bot that declares no browser target")
+
+	next := settings("Reviewer")
+	next.Screen = &place.ScreenSetting{Enabled: true, Hosts: []string{"news.example"}}
+	require.NoError(t, client.UpdateBot(t.Context(), "mira", next))
+
+	assert.Equal(t, []string{"news.example"}, screenHosts(rawBot(t, "mira"), "browser"))
+	described, err = client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, &place.ScreenSetting{Enabled: true, Hosts: []string{"news.example"}}, described.Settings.Screen)
+
+	// A form that carries no screen entry is not one that turns the target off.
+	require.NoError(t, client.UpdateBot(t.Context(), "mira", settings("Lead")))
+	assert.Equal(t, []string{"news.example"}, screenHosts(rawBot(t, "mira"), "browser"))
+	assert.True(t, rawBot(t, "mira").Spec.ScreenTargets[0].Enabled)
+
+	off := settings("Lead")
+	off.Screen = &place.ScreenSetting{Enabled: false, Hosts: []string{"news.example"}}
+	require.NoError(t, client.UpdateBot(t.Context(), "mira", off))
+	assert.False(t, rawBot(t, "mira").Spec.ScreenTargets[0].Enabled)
+}
+
+func TestUpdateBot_ARefusedHostOfTheBrowserTargetIsInvalidAndWritesNothing(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+
+	for _, host := range []string{"*", "127.0.0.1", "https://news.example", "news example", "a..b"} {
+		next := settings("Reviewer")
+		next.Screen = &place.ScreenSetting{Enabled: true, Hosts: []string{host}}
+		require.ErrorIs(t, client.UpdateBot(t.Context(), "mira", next), place.ErrInvalid, host)
+	}
+	assert.Empty(t, rawBot(t, "mira").Spec.ScreenTargets)
+}
+
+func TestUpdateBot_ASaveKeepsANarrowedBrowserTargetNarrowed(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+	withScreenTargets(t, client, "mira", declared.ScreenTarget{
+		Kind: declared.ScreenBrowser, Enabled: true,
+		Hosts: []declared.EgressPermission{{Host: "news.example"}, {Host: "ads.example"}},
+	})
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"ads.example"}))
+
+	next := settings("Reviewer")
+	next.Screen = &place.ScreenSetting{Enabled: true, Hosts: []string{"news.example", "ads.example", "new.example"}}
+	require.NoError(t, client.UpdateBot(t.Context(), "mira", next))
+
+	saved := rawBot(t, "mira")
+	assert.Equal(t, []string{"news.example"}, screenHosts(saved, "browser"), "the denied host stays out and the added host waits for its decision")
+	assert.Contains(t, saved.Annotations, place.AnnotationDeclaredScreenEgress)
+	described, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"news.example", "ads.example", "new.example"}, described.Settings.Screen.Hosts, "the form shows the owner's hosts")
+
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", nil))
+	assert.Equal(t, []string{"news.example", "ads.example", "new.example"}, screenHosts(rawBot(t, "mira"), "browser"), "the next narrowing declares the added host")
+}

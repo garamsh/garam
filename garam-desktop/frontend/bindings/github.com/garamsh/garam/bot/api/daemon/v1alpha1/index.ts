@@ -14,5 +14,7 @@ export type {
     Login,
     LoginSession,
     Provider,
+    ScreenInput,
+    ScreenTarget,
     WorkItem
 } from "./models.js";

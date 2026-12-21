@@ -8,6 +8,7 @@ import { BotInstructions } from "./BotInstructions";
 import { BotIsolationStatus } from "./BotIsolationStatus";
 import { BotLookSetting } from "./BotLookSetting";
 import { BotMemory } from "./BotMemory";
+import { BotScreenSetting } from "./BotScreenSetting";
 import { BotPermissions } from "./BotPermissions";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { EngineSetting } from "./EngineSetting";
@@ -81,6 +82,9 @@ export function BotSettings({
       </Section>
       <Section title={t("settings.access")}>
         <BotPermissions core={core} bot={bot} changed={changed} />
+      </Section>
+      <Section title={t("screen.settings")}>
+        <BotScreenSetting core={core} bot={name} changed={changed} />
       </Section>
       <Section title={t("settings.stop")}>
         <div className="flex gap-2">

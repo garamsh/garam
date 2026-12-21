@@ -159,6 +159,14 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
       files: [],
     }),
     forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
+    screenTargets: async () => [],
+    takeOver: async () => {},
+    handBack: async () => {},
+    screenInput: async () => {},
+    clearProfile: async () => {},
+    screenActivity: async () => [],
+    stopScreens: async () => {},
+    watchScreen: async () => () => {},
     changePending: vi.fn(async () => waiting),
     cancelChange: vi.fn(async () => {
       waiting = false;

@@ -98,6 +98,9 @@ func main() {
 			application.NewService(app.NewLoginService(local)),
 			application.NewService(app.NewEngineAccountService(local)),
 			application.NewService(app.NewMemoryService(local)),
+			application.NewService(app.NewScreenService(local, func(event string, data any) {
+				wails.Event.Emit(event, data)
+			})),
 			application.NewService(app.NewAccountService(signedIn, gate, speech, hub.Decisions)),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),

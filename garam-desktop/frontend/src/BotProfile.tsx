@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { BotScreen } from "./BotScreen";
 import { BotSettings } from "./BotSettings";
 import { BotWork } from "./BotWork";
 import { DeleteDialog } from "./DeleteDialog";
@@ -344,6 +345,10 @@ export function BotProfile({
       <section aria-label={t("work.tab")} className="border-b pb-2">
         <h3 className="px-4 pt-3 text-sm font-semibold">{t("work.tab")}</h3>
         <BotWork core={core} bot={bot} openLink={core.openLink} quote={quote} />
+      </section>
+      <section aria-label={t("screen.tab")} className="border-b pb-2">
+        <h3 className="px-4 pt-3 text-sm font-semibold">{t("screen.tab")}</h3>
+        <BotScreen core={core} bot={name} />
       </section>
       <BotSettings
         core={core}

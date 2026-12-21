@@ -2,7 +2,8 @@
 # Checks tooling/browser-pin.sh (ADR-0368) with a throwaway key made
 # here: that the pin it writes holds the source's version and digest and a
 # notAfter 21 days out, that the signature is the key's and covers that
-# file alone, and that a source or key that is not usable signs nothing.
+# file alone, and that a source or key that is not usable, or a secret
+# that is not the committed public key's, signs nothing.
 # Each refusal is read beside the accepted control one edit away.
 set -eu
 
@@ -19,6 +20,12 @@ mkdir "$work/gpg"
 chmod 700 "$work/gpg"
 GNUPGHOME=$work/gpg gpg --batch --quiet --passphrase '' --quick-generate-key 'test <test@example.invalid>' ed25519 sign 1d
 GNUPGHOME=$work/gpg gpg --batch --quiet --armor --export-secret-keys >"$work/key.asc"
+GNUPGHOME=$work/gpg gpg --batch --quiet --armor --export >"$work/public.asc"
+# Another key's public half, which the pin's signature must not satisfy.
+mkdir "$work/gpg2"
+chmod 700 "$work/gpg2"
+GNUPGHOME=$work/gpg2 gpg --batch --quiet --passphrase '' --quick-generate-key 'other <other@example.invalid>' ed25519 sign 1d
+GNUPGHOME=$work/gpg2 gpg --batch --quiet --armor --export >"$work/other-public.asc"
 
 failed=0
 fail() {
@@ -31,7 +38,7 @@ cases=0
 run() {
 	cases=$((cases + 1))
 	rm -rf "$work/out"
-	if PACKAGES_SIGNING_KEY_FILE=$work/key.asc "$script" "$1" "$work/out" >"$work/log" 2>&1; then
+	if PACKAGES_SIGNING_KEY_FILE=$work/key.asc PACKAGES_PUBLIC_KEY_FILE=${public:-$work/public.asc} "$script" "$1" "$work/out" >"$work/log" 2>&1; then
 		status=0
 	else
 		status=$?
@@ -78,6 +85,12 @@ run "$work/s"; refused "an upper-case sha256"
 printf 'not json' >"$work/s"
 run "$work/s"; refused "a source that is not JSON"
 run "$work/missing.json"; refused "a source that is not there"
+
+public=$work/other-public.asc
+run "$work/source.json"; refused "a secret that is not the committed public key's"
+public=$work/nokey.asc
+run "$work/source.json"; refused "a public key file that is not there"
+unset public
 
 cases=$((cases + 1))
 rm -rf "$work/out"

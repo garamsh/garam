@@ -47,6 +47,7 @@ jobs:
     outputs:
       bot: ${{ steps.read.outputs.bot }}
       operator: ${{ steps.read.outputs.operator }}
+      browser: ${{ steps.read.outputs.browser }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,10 +55,11 @@ jobs:
       - id: read
         run: |
           files="$(git diff --name-only HEAD^1 HEAD --)"
-          bot=false operator=false
+          bot=false operator=false browser=false
           while IFS= read -r f; do
             case $f in
-            .github/workflows/bot-ci.yml) bot=true operator=true ;;
+            .github/workflows/bot-ci.yml) bot=true operator=true browser=true ;;
+            bot/browser/chrome-for-testing.json) bot=true browser=true ;;
             .github/workflows/operator-checks.yml | .github/workflows/operator-test-e2e.yml | bot/operator/* | bot/api/*) bot=true operator=true ;;
             bot/*) bot=true ;;
             esac
@@ -66,6 +68,7 @@ jobs:
           EOF
           echo "bot=$bot" >>"$GITHUB_OUTPUT"
           echo "operator=$operator" >>"$GITHUB_OUTPUT"
+          echo "browser=$browser" >>"$GITHUB_OUTPUT"
 
   ci:
     needs: changes
@@ -102,6 +105,29 @@ jobs:
       - run: make ci
         env:
           GARAM_BOT_REQUIRE_USERNS: "1"
+
+  # The browser target's pin is made from bot/browser/chrome-for-testing.json
+  # at each release (ADR-0368), and only a pull request moves it. This
+  # downloads the zip the file names from Chrome for Testing and compares its
+  # sha256 with the file's, so a version or a digest that was mistyped, or
+  # that names a build that is not there, fails here and not on a PC.
+  browser-source:
+    needs: changes
+    if: needs.changes.outputs.browser == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          version="$(node -p 'require("./browser/chrome-for-testing.json").version')"
+          want="$(node -p 'require("./browser/chrome-for-testing.json").sha256')"
+          zip="$RUNNER_TEMP/chrome-headless-shell.zip"
+          curl --fail --silent --show-error --location --retry 3 --output "$zip" \
+            "https://storage.googleapis.com/chrome-for-testing-public/$version/linux64/chrome-headless-shell-linux64.zip"
+          got="$(sha256sum "$zip" | cut -d' ' -f1)"
+          if [ "$got" != "$want" ]; then
+            echo "the zip of $version has sha256 $got, and browser/chrome-for-testing.json says $want" >&2
+            exit 1
+          fi
 
   # The image the privileged job runs in, read out of the Dockerfile that owns
   # the pin. A job's `container.image` cannot read a file, but it can read the
@@ -193,10 +219,10 @@ jobs:
   # no reason a skip is allowed for.
   bot-ok:
     if: always()
-    needs: [changes, ci, toolchain, privileged, docker, acp-engines, operator-checks, operator-e2e]
+    needs: [changes, browser-source, ci, toolchain, privileged, docker, acp-engines, operator-checks, operator-e2e]
     runs-on: ubuntu-24.04
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ needs.changes.outputs.bot != 'true' && 'ci,toolchain,privileged,docker,acp-engines,' || '' }}${{ needs.changes.outputs.operator != 'true' && 'operator-checks,operator-e2e' || '' }}
+          allowed-skips: ${{ needs.changes.outputs.browser != 'true' && 'browser-source,' || '' }}${{ needs.changes.outputs.bot != 'true' && 'ci,toolchain,privileged,docker,acp-engines,' || '' }}${{ needs.changes.outputs.operator != 'true' && 'operator-checks,operator-e2e' || '' }}
           jobs: ${{ toJSON(needs) }}

@@ -2701,7 +2701,8 @@ ADRs:
   opens its profile; Bots lists every bot of the space in one table
   with where each runs as a tag, starts and pauses the chosen bots of
   this PC together, and opens on a row the same profile, which holds
-  Chat, Pause, the registration, Work and the settings; supersedes
+  Chat, Pause, the registration, Work and the settings; People lists
+  people and every bot of the organization together; supersedes
   decisions 3 and 6 and part of 4 of 0265 and decision 7 of 0273;
   accepted
 - [0366](./adr/0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md)

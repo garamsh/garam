@@ -71,6 +71,10 @@ once this lands.
    bot and Offer a bot stay the action on its menu row (ADR-0362
    decision 3); empty panes stay one line (ADR-0364 decision 1).
    Neither ADR-0362 nor ADR-0364 is changed.
+7. **People lists the people and the bots of the organization
+   together,** the bots on its clusters with this PC's registered
+   bots, each marked Bot; a cluster bot's detail says where it runs
+   and offers Chat.
 
 ## Consequences
 
@@ -81,8 +85,9 @@ once this lands.
   `BotTable.tsx` and `BotRegistration.tsx` take their parts.
 - A cluster bot in Bots can be opened and chatted with but neither
   chosen nor paused, and its profile is thin, until #3226 and #3227.
-- People keeps its own list of people and this PC's registered bots;
-  the cluster bots are in Chat and Bots.
+- People's detail of a bot stays its own short card rather than the
+  profile: People is the organization's members, and a bot's profile
+  is one click away in Bots.
 
 ## Signs the decision was wrong
 

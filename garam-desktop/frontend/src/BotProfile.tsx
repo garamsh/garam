@@ -114,7 +114,7 @@ function Top({
   );
 }
 
-function ChatButton({ chat }: { chat: () => void }) {
+export function ChatButton({ chat }: { chat: () => void }) {
   const t = useT();
   return (
     <Button size="sm" onClick={chat}>

@@ -1055,6 +1055,7 @@ export function App({ core }: { core: Core }) {
                   }}
                   changed={readOrganizations}
                   opened={member}
+                  chat={chatWith}
                 />
               ) : shown === "admin" && org && joined ? (
                 <OrgAdmin

@@ -1,6 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useState } from "react";
 
+import { ChatButton, PlaceTag } from "./BotProfile";
 import { useFormat, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { Membership } from "./Membership";
@@ -28,6 +29,7 @@ export function OrgPeople({
   manage,
   changed,
   opened,
+  chat,
 }: {
   core: Core;
   org: Joined;
@@ -40,6 +42,8 @@ export function OrgPeople({
   changed: () => void;
   // A member to show, as the search found them: a new object each time.
   opened?: { id: string };
+  // Opens the chat with a bot in Chat (ADR-0365).
+  chat: (bot: string) => void;
 }) {
   const t = useT();
   const { date } = useFormat();
@@ -65,10 +69,18 @@ export function OrgPeople({
     (r) =>
       r.organization === org.id && r.state === RegistrationState.StateActive,
   );
+  // The bots the organization placed on its clusters (ADR-0303),
+  // listed with the bots of this PC and not apart (ADR-0365).
+  const placed = useRead(
+    useCallback(() => core.chatBots(org.id), [core, org.id]),
+  );
   const people = filter === "bots" ? [] : (data ?? []);
   const shownBots = filter === "people" ? [] : bots;
+  const shownPlaced = filter === "people" ? [] : (placed.data ?? []);
   const chosen = people.find((m) => m.id === selected);
   const chosenBot = shownBots.find((r) => r.id === selected);
+  const chosenPlaced = shownPlaced.find((b) => b.grn === selected);
+  const shown = chosen ?? chosenBot ?? chosenPlaced;
   return (
     <div className="flex min-h-0 flex-1">
       <InColumn>
@@ -79,8 +91,8 @@ export function OrgPeople({
           <button
             type="button"
             onClick={() => setSelected(undefined)}
-            aria-current={!chosen && !chosenBot ? true : undefined}
-            className={`min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${chosen || chosenBot ? "" : "bg-sidebar-accent font-medium"}`}
+            aria-current={!shown || undefined}
+            className={`min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${shown ? "" : "bg-sidebar-accent font-medium"}`}
           >
             {t("orgPeople.mine")}
           </button>
@@ -140,6 +152,23 @@ export function OrgPeople({
                 </button>
               </li>
             ))}
+            {shownPlaced.map((b) => (
+              <li key={b.grn}>
+                <button
+                  type="button"
+                  onClick={() => setSelected(b.grn)}
+                  aria-current={b.grn === chosenPlaced?.grn || undefined}
+                  className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${b.grn === chosenPlaced?.grn ? "bg-sidebar-accent font-medium" : ""}`}
+                >
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {b.name}
+                  </span>
+                  <span className="rounded-full border px-2 text-xs text-muted-foreground">
+                    {t("orgPeople.bot")}
+                  </span>
+                </button>
+              </li>
+            ))}
           </ul>
           {admin && (
             <Button
@@ -171,7 +200,22 @@ export function OrgPeople({
             {t("orgPeople.readFailed", { reason: failure })}
           </p>
         )}
-        {chosenBot ? (
+        {chosenPlaced ? (
+          <section className="flex max-w-xl flex-col gap-3">
+            <h1 className="text-xl font-bold">{chosenPlaced.name}</h1>
+            <dl className="divide-y rounded-xl border bg-card text-sm">
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <dt className="font-semibold">{t("bots.where")}</dt>
+                <dd>
+                  <PlaceTag where={chosenPlaced.instanceName} />
+                </dd>
+              </div>
+            </dl>
+            <div>
+              <ChatButton chat={() => chat(chosenPlaced.grn)} />
+            </div>
+          </section>
+        ) : chosenBot ? (
           <section className="flex max-w-xl flex-col gap-3">
             <h1 className="text-xl font-bold">{chosenBot.name}</h1>
             <dl className="divide-y rounded-xl border bg-card text-sm">

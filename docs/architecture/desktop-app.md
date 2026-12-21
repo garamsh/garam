@@ -182,7 +182,8 @@ derived as the console derives it; each row says where the bot runs as
 a tag. A bot of this PC's profile holds its registration with the
 organization, or Register with the organization, which offers it; a
 cluster bot's profile holds its name, place and state, and Chat;
-People lists who is in it
+People lists who is in it, people and bots together (the registered
+bots of this PC and the bots on its clusters, ADR-0365),
 with the person's own membership and leaving; Admin, for an owner or
 admin, holds an overview, members with the invitations to the
 organization, groups, bots and clusters, the requests of bots to join,

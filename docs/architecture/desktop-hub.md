@@ -535,10 +535,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - The hub keeps no products, processes, items or orders. They live on the
   platform and a registered bot works them through `internal/bottool/`'s
   `Board`, which `internal/account/` implements with the platform SDK
-  and the bearer of the bot's own credential (`registeredbot.Acting`),
+  and a delegated token of the bot's own (`lib/session`'s `BotAPI`),
   so the platform decides each call as that bot under the organization's
-  policy ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md), ADR-0255). A personal bot has no
-  credential and is served no board tool. The platform wakes the next
+  policy ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md), ADR-0255). A personal bot is no
+  registered bot and is served no board tool. The platform wakes the next
   owner of an item by mail; the hub keeps no wake of its own.
 - A click on a notification opens the Products of the organization the
   person works in, choosing the first organization joined where This PC
@@ -648,7 +648,7 @@ authoritative for the routes a bot calls, and garam-server's
 hub decides is how a bot reaches them:
 
 - **As itself.** A registered bot calls the platform's products and
-  orders routes with the bearer of its own credential, so the organization's
+  orders routes with a delegated token of its own, so the organization's
   policy decides the call with the bot as principal. The system policy
   lets it read products and work their items (`iam:product.read` and
   `iam:product.work`) and not manage them; an organization narrows that
@@ -656,8 +656,8 @@ hub decides is how a bot reaches them:
 - **Tools.** `list_products`, `read_product`, `list_items`, `read_item`,
   `add_item`, `change_item`, `hand_on`, `finish_item`, `place_order`,
   `list_orders` and `read_order` are served to a bot registered with an
-  organization and to no other. A registered bot not credentialed on this
-  PC, or no longer registered, is refused with a plain answer.
+  organization and to no other. A bot no longer registered on this
+  PC is refused with a plain answer.
 - **Orders.** A bot places an order for itself and reads only its own;
   the platform answers whose turn an order waits for and its result files.
 
@@ -720,8 +720,8 @@ hub decides is how a bot reaches them:
   (`bottool.Coworks`): a personal bot the personal Cowork through
   `bottool.PersonalCowork` over the disk store, as its participant, on
   every node but the trash's and another bot's memory; a registered bot
-  its organization's through `account.BotCowork`, with its own
-  credential, as the board is. A to-do a bot writes keeps its assignee
+  its organization's through `account.BotCowork`, with a delegated token,
+  as the board is. A to-do a bot writes keeps its assignee
   accountable, the bot itself where it names no assignee. Each bot
   keeps its own drawer `.memory/<participant id>` on this PC
   (`.memory/<slug>` on the
@@ -810,8 +810,8 @@ hub decides is how a bot reaches them:
 
 - `internal/registeredbot/` keeps each registration (requested,
   active, ended) and carries it: accepting makes a second local bot
-  seeded with the SOUL alone, issues the bot's credential last and
-  keeps it in the keyring under `registered-bot/<id>`; a carrier
+  seeded with the SOUL alone and contained as it is made (one that
+  cannot be is removed again); a carrier
   (every 30 seconds, in the app's delivery loop) lists, takes and
   delivers the organization's mail to the bot's inbox as the
   correspondent participant `org:<org>` and carries its reply back.
@@ -819,7 +819,7 @@ hub decides is how a bot reaches them:
   answering, listing, refreshing and ending; `internal/account/`'s
   `RegisteredBots` speaks to garam, with the owner's session for the
   handshake (and for telling the organization how the bot is isolated
-  when that changes) and the bot's credential for mail and the trace.
+  when that changes) and the bot's delegated token for mail and the trace.
   Ending a registration, by either side, removes the bot from this PC
   and tells the owner on screen (`registeredbot:ended`); it never
   becomes a personal bot, and what it built belongs to the organization.
@@ -833,15 +833,15 @@ hub decides is how a bot reaches them:
   `internal/egress/` starts sluice with `--token-broker` naming it.
   Each round of the carrier reads, with the owner's session, the
   organization's connections and the providers' hosts, and the gateway's
-  table gives each active registered bot whose credential the keyring
-  holds a workspace naming the Sandbox {`garam-desktop`, its workspace
+  table gives each active registered bot a workspace naming the Sandbox {`garam-desktop`, its workspace
   id, the registration's id} and a `broker` secret for each connection
   whose allow list names the bot or every bot, with the stand-in
   `{{connection:<name>}}` the bot writes as the header's value; an
   organization garam does not answer for keeps what it had bound, and
   one the owner may not read is bound nothing. The broker takes the
   bot from that Sandbox by the registrations alone, asks garam by
-  `issueRegisteredBotConnectionToken` with the bot's credential,
+  `issueRegisteredBotConnectionToken` with the bot's delegated token
+  for `iam:bot.secret-use`,
   answers garam's refusal by its gRPC code, and keeps and logs no
   token. The hub tool `list_app_connections` answers a
   registered bot its connections with their hosts and stand-ins.
@@ -851,7 +851,7 @@ hub decides is how a bot reaches them:
   `internal/app/` passes it (`Gated`, `WithAccess`); a refusal is
   `botaccess.denied`; a standing that cannot be read refuses, and an
   ended bot opens nothing. Every open of another bot is written to
-  `bot_access`, and told to the organization with the bot's credential
+  `bot_access`, and told to the organization with the bot's delegated token
   from a queue of that organization alone: opens by the same actor of
   the same target within five minutes are merged when told, a failing
   send is retried with a backoff of 30 seconds doubling to an hour and
@@ -867,10 +867,14 @@ hub decides is how a bot reaches them:
 
 **Partly built.** The broker exchanges the services it is given
 ([ADR-0372](./adr/0372-the-desktops-token-broker-exchanges-the-sessions-key-signed-bot-assertion-for-the-services-it-is-given-and-binds-them-to-every-bot-of-the-pc-the-personal-ones-included.md)),
-and the hub still calls garam for a personal bot with the person's
-session and for a registered bot with that bot's credential from the
-keyring (§Organizations): its connection tokens that are not a
-service, its mail, board and Cowork calls.
+and the core calls garam for a registered bot with a delegated DPoP
+token that `lib/session`'s `BotAPI` exchanges for the one action each
+path needs, held in memory for each bot and action and fetched again
+within thirty seconds of its lapse
+([ADR-0374](./adr/0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)):
+mail, trace, presence, board, Cowork and the connection tokens that are
+not a service. A personal bot's own calls still use the person's
+session.
 [ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
 decides what replaces them, and garam-server ADR-0362 what the issuer
 signs.
@@ -908,7 +912,8 @@ signs.
   (`bot/api/egresssocket`) and binds no other bot's and never the
   broker's.
 - A registered bot's credential and its `registered-bot/<id>` keyring
-  entries go.
+  entries go: the desktop keeps and reads none, and deletes the entries
+  an earlier release wrote at each start (ADR-0374).
 - The desktop declares a bot to garam when it makes one.
 - Three switches stop a bot: its owner, this PC's session, and the one
   bot, which is apart from the daemon's stop flag.
@@ -920,6 +925,9 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0374](./adr/0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
+  — the desktop calls garam as a registered bot with a delegated DPoP
+  token for the one action each path needs and keeps no credential
 - [ADR-0373](./adr/0373-a-personal-bot-is-declared-to-garam-as-it-is-made-and-deleted-with-it-its-switch-is-garams-alone-and-disconnecting-a-device-empties-its-keychain.md)
   — a personal bot is declared as it is made and deleted with it, its
   switch is garam's alone, and disconnecting a device empties its

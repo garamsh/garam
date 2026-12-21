@@ -1,8 +1,9 @@
 // Package registeredbot is a bot this PC runs for an organization: a
 // second local bot, seeded with the SOUL of the one its owner offered
-// and nothing else of it, with a workspace and an inbox of its own and a
-// credential of its own, tagged with the organization (ADR-0258,
-// ADR-0251, ADR-0255). Nothing of the owner's bot is copied or shared,
+// and nothing else of it, with a workspace and an inbox of its own,
+// tagged with the organization (ADR-0258, ADR-0251, ADR-0255). It holds
+// no credential of its own: it acts by the delegated token the
+// session's key asks garam for (garam-server ADR-0374). Nothing of the owner's bot is copied or shared,
 // and ending unlinks the bot without merging what it learned into any
 // other.
 package registeredbot
@@ -60,8 +61,6 @@ type Registration struct {
 	// Removed says the bot was deleted from this PC after the
 	// registration ended.
 	Removed bool `json:"removed"`
-	// Credentialed says the bot's own credential is in the keyring.
-	Credentialed bool `json:"credentialed"`
 }
 
 // Remote is a registration as the organization answers it.
@@ -99,20 +98,14 @@ var (
 	ErrSOUL = errorx.NewWithCode(errorx.KindInvalidArgument, "registeredbot.soul", "offer a name and a SOUL", nil)
 )
 
-// Acting is what an active registered bot presents to the platform: the
-// organization it acts in and its own credential.
+// Acting is what an active registered bot acts as at the platform: the
+// organization it acts in and its slug there.
 type Acting struct {
 	Organization string
 	Slug         string
-	Token        string
 }
 
 // ErrNotRegistered is a bot with no active registration, which has no
 // organization to act in.
 var ErrNotRegistered = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.not_registered",
 	"that bot is not registered with an organization", nil)
-
-// ErrNoCredential is a registered bot whose credential this PC does not
-// hold: it was never collected, or the keyring lost it.
-var ErrNoCredential = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.no_credential",
-	"this PC holds no credential for that registered bot", nil)

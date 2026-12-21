@@ -30,7 +30,7 @@ type Connection struct {
 }
 
 // Platform is garam as the broker and the binder ask it: the token with
-// a registered bot's credential, and the organization's connections
+// a registered bot's delegated token, and the organization's connections
 // with the owner's session.
 type Platform interface {
 	Garam
@@ -69,8 +69,7 @@ type PersonalBots interface {
 // the gateway's secret of its services is named under.
 const PersonalOrganization = "root"
 
-// Binder binds to each active registered bot whose credential this PC
-// holds the app connections its organization's allow lists grant it
+// Binder binds to each active registered bot the app connections its organization's allow lists grant it
 // (ADR-0346 decision 5), binds to every bot of this PC, registered or
 // personal, the services the desktop exchanges for itself, and names
 // the bot of a workspace's Sandbox for the broker.
@@ -131,9 +130,6 @@ func (b *Binder) Bind(ctx context.Context) error {
 			continue
 		}
 		apps = append(apps, b.serviceApps(r.Bot, r.ID, r.Organization)...)
-		if !r.Credentialed {
-			continue
-		}
 		if _, ok := byOrg[r.Organization]; !ok {
 			orgs = append(orgs, r.Organization)
 		}
@@ -315,7 +311,7 @@ func (b *Binder) PrincipalFor(ctx context.Context, sandboxName, uid string) (Pri
 			Acting: func(ctx context.Context) (registeredbot.Acting, bool, error) {
 				acting, err := b.registrations.Acting(ctx, r.Bot)
 				switch {
-				case errors.Is(err, registeredbot.ErrNotRegistered), errors.Is(err, registeredbot.ErrNoCredential):
+				case errors.Is(err, registeredbot.ErrNotRegistered):
 					return registeredbot.Acting{}, false, nil
 				case err != nil:
 					return registeredbot.Acting{}, false, err

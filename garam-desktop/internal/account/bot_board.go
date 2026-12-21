@@ -6,19 +6,19 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/lib/errorx"
-	"github.com/garamsh/garam/lib/grn"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
-// Acting answers the organization and the credential a bot acts with.
+// Acting answers the organization a bot acts in and its slug there.
 // registeredbot.Service is it.
 type Acting interface {
 	Acting(ctx context.Context, bot string) (registeredbot.Acting, error)
 }
 
 // BotBoard is the bottool.Board over the platform: each call presents
-// the registered bot's own credential, so the platform decides what that
-// bot may do, under the organization's policy (ADR-0275).
+// the registered bot's delegated token for the action its route needs,
+// so the platform decides what that bot may do, under the organization's
+// policy (ADR-0275, garam-server ADR-0374).
 type BotBoard struct {
 	Client *Client
 	Acting Acting
@@ -28,16 +28,16 @@ var _ bottool.Board = BotBoard{}
 
 // as answers the platform as bot, with the organization it acts in and
 // the GRN it holds there.
-func (b BotBoard) as(ctx context.Context, bot string) (*platformsdk.ClientWithResponses, registeredbot.Acting, string, error) {
+func (b BotBoard) as(ctx context.Context, bot string, scope ...string) (*platformsdk.ClientWithResponses, registeredbot.Acting, string, error) {
 	a, err := b.Acting.Acting(ctx, bot)
 	if err != nil {
 		return nil, a, "", err
 	}
-	api, err := RegisteredBots{Client: b.Client}.bot(a.Token)
+	api, err := RegisteredBots{Client: b.Client}.bot(ctx, a.Organization, a.Slug, scope...)
 	if err != nil {
 		return nil, a, "", err
 	}
-	return api, a, grn.New(a.Organization, "bot", a.Slug).String(), nil
+	return api, a, botGRN(a.Organization, a.Slug), nil
 }
 
 func boardProduct(p platformsdk.Product) bottool.Product {
@@ -68,7 +68,7 @@ func boardOrder(o platformsdk.Order) bottool.Order {
 
 // Products implements bottool.Board.
 func (b BotBoard) Products(ctx context.Context, bot string) ([]bottool.Product, error) {
-	api, a, _, err := b.as(ctx, bot)
+	api, a, _, err := b.as(ctx, bot, actionProductRead)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +88,7 @@ func (b BotBoard) Products(ctx context.Context, bot string) ([]bottool.Product, 
 
 // Product implements bottool.Board.
 func (b BotBoard) Product(ctx context.Context, bot, id string) (bottool.ProductBoard, error) {
-	api, a, self, err := b.as(ctx, bot)
+	api, a, self, err := b.as(ctx, bot, actionProductRead)
 	if err != nil {
 		return bottool.ProductBoard{}, err
 	}
@@ -113,7 +113,7 @@ func (b BotBoard) Product(ctx context.Context, bot, id string) (bottool.ProductB
 
 // AddItem implements bottool.Board.
 func (b BotBoard) AddItem(ctx context.Context, bot string, d bottool.ItemDraft) (bottool.Item, error) {
-	api, a, _, err := b.as(ctx, bot)
+	api, a, _, err := b.as(ctx, bot, actionProductWork)
 	if err != nil {
 		return bottool.Item{}, err
 	}
@@ -130,7 +130,7 @@ func (b BotBoard) AddItem(ctx context.Context, bot string, d bottool.ItemDraft) 
 
 // ChangeItem implements bottool.Board.
 func (b BotBoard) ChangeItem(ctx context.Context, bot, id, title, content string) (bottool.Item, error) {
-	api, a, _, err := b.as(ctx, bot)
+	api, a, _, err := b.as(ctx, bot, actionProductWork)
 	if err != nil {
 		return bottool.Item{}, err
 	}
@@ -147,7 +147,7 @@ func (b BotBoard) ChangeItem(ctx context.Context, bot, id, title, content string
 
 // HandOn implements bottool.Board.
 func (b BotBoard) HandOn(ctx context.Context, bot, id string, next []string) (bottool.Item, error) {
-	api, a, _, err := b.as(ctx, bot)
+	api, a, _, err := b.as(ctx, bot, actionProductWork)
 	if err != nil {
 		return bottool.Item{}, err
 	}
@@ -163,7 +163,7 @@ func (b BotBoard) HandOn(ctx context.Context, bot, id string, next []string) (bo
 
 // Finish implements bottool.Board.
 func (b BotBoard) Finish(ctx context.Context, bot, id string) (bottool.Item, error) {
-	api, a, _, err := b.as(ctx, bot)
+	api, a, _, err := b.as(ctx, bot, actionProductWork)
 	if err != nil {
 		return bottool.Item{}, err
 	}
@@ -179,7 +179,7 @@ func (b BotBoard) Finish(ctx context.Context, bot, id string) (bottool.Item, err
 
 // Place implements bottool.Board.
 func (b BotBoard) Place(ctx context.Context, bot, product string, d bottool.OrderDraft) (bottool.Order, error) {
-	api, _, _, err := b.as(ctx, bot)
+	api, _, _, err := b.as(ctx, bot, actionProductOrder)
 	if err != nil {
 		return bottool.Order{}, err
 	}
@@ -196,7 +196,7 @@ func (b BotBoard) Place(ctx context.Context, bot, product string, d bottool.Orde
 
 // Orders implements bottool.Board.
 func (b BotBoard) Orders(ctx context.Context, bot string) ([]bottool.Order, error) {
-	api, _, _, err := b.as(ctx, bot)
+	api, _, _, err := b.as(ctx, bot, actionProductOrder)
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +216,7 @@ func (b BotBoard) Orders(ctx context.Context, bot string) ([]bottool.Order, erro
 
 // Order implements bottool.Board.
 func (b BotBoard) Order(ctx context.Context, bot, id string) (bottool.OrderDetail, error) {
-	api, _, _, err := b.as(ctx, bot)
+	api, _, _, err := b.as(ctx, bot, actionProductOrder)
 	if err != nil {
 		return bottool.OrderDetail{}, err
 	}

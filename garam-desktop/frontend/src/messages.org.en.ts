@@ -30,9 +30,6 @@ export const orgEn = {
   "orgBots.isolation": "Runs",
   "orgBots.isolated": "Isolated",
   "orgBots.onThisPc": "On this PC",
-  "orgBots.key": "Key",
-  "orgBots.keyHeld": "Its own",
-  "orgBots.keyWaiting": "Not collected yet",
   "orgBots.end": "End registration",
   "orgBots.endAsk": "End the registration of {name}?",
   "orgBots.endBody":

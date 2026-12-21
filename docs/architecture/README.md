@@ -2773,3 +2773,11 @@ ADRs:
   garam's alone; disconnecting a device revokes its session and empties
   its keychain whether or not garam was reached; implements 0372;
   accepted
+
+- [0374](./adr/0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
+  — the desktop calls garam as a registered bot with a DPoP token
+  `lib/session` exchanges for the one action each path needs, held in
+  memory per bot and scope and fetched again before it lapses; it keeps
+  and reads no `garam_rbt_` credential, deletes the keyring entries an
+  earlier release wrote and contains a bot as it is made; supersedes
+  0255, 0276, 0279 and 0346 in part; accepted

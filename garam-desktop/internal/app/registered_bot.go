@@ -186,51 +186,27 @@ func (h registeredHub) Replies(ctx context.Context, from string) ([]message.Mess
 	return all, nil
 }
 
-// keyringCredentials is the registeredbot.Credentials in the keyring.
-type keyringCredentials struct {
-	values secret.Keyring
-}
-
-var _ registeredbot.Credentials = keyringCredentials{}
-
-func (k keyringCredentials) ref(registration string) string { return "registered-bot/" + registration }
-
-func (k keyringCredentials) keyring() (secret.Keyring, error) {
-	if k.values == nil {
-		return nil, errorx.New(errorx.KindUnavailable, "no keyring holds the registered bot's credential")
+// forgetLegacyCredentials deletes from the keyring the credential an
+// earlier release kept for each registered bot, which acts by a
+// delegated token now and holds none. A registration that kept none has
+// nothing there, and a ref holding nothing is no error, so it runs at
+// every start and a failure is tried again at the next. No keyring is
+// nothing to delete.
+func forgetLegacyCredentials(ctx context.Context, registered registeredbot.Service, ring secret.Keyring) error {
+	if ring == nil {
+		return nil
 	}
-	return k.values, nil
-}
-
-// Set implements registeredbot.Credentials.
-func (k keyringCredentials) Set(ctx context.Context, registration, token string) error {
-	ring, err := k.keyring()
+	all, err := registered.List(ctx)
 	if err != nil {
 		return err
 	}
-	return ring.Set(ctx, k.ref(registration), secret.Value(token))
-}
-
-// Get implements registeredbot.Credentials.
-func (k keyringCredentials) Get(ctx context.Context, registration string) (string, error) {
-	ring, err := k.keyring()
-	if err != nil {
-		return "", err
+	var failed []error
+	for _, r := range all {
+		if err := ring.Delete(ctx, "registered-bot/"+r.ID); err != nil {
+			failed = append(failed, errorx.Wrap(err, "forget the registered bot's credential"))
+		}
 	}
-	v, err := ring.Get(ctx, k.ref(registration))
-	if errors.Is(err, secret.ErrValueGone) {
-		return "", registeredbot.ErrNoCredential
-	}
-	return string(v), err
-}
-
-// Delete implements registeredbot.Credentials.
-func (k keyringCredentials) Delete(ctx context.Context, registration string) error {
-	ring, err := k.keyring()
-	if err != nil {
-		return err
-	}
-	return ring.Delete(ctx, k.ref(registration))
+	return errors.Join(failed...)
 }
 
 // signedOutPlatform is the registeredbot.Platform of a PC with no
@@ -255,22 +231,19 @@ func (signedOutPlatform) End(context.Context, string, string) error { return err
 func (signedOutPlatform) SetIsolation(context.Context, string, string, string) error {
 	return errSignedOut
 }
-func (signedOutPlatform) Issue(context.Context, string, string) (string, error) {
-	return "", errSignedOut
-}
-func (signedOutPlatform) Mail(context.Context, string, string, string) ([]registeredbot.Mail, error) {
+func (signedOutPlatform) Mail(context.Context, string, string) ([]registeredbot.Mail, error) {
 	return nil, errSignedOut
 }
-func (signedOutPlatform) Take(context.Context, string, string, string, string) error {
+func (signedOutPlatform) Take(context.Context, string, string, string) error {
 	return errSignedOut
 }
-func (signedOutPlatform) Reply(context.Context, string, string, string, string, string) error {
+func (signedOutPlatform) Reply(context.Context, string, string, string, string) error {
 	return errSignedOut
 }
-func (signedOutPlatform) Present(context.Context, string, string, string, string) error {
+func (signedOutPlatform) Present(context.Context, string, string, string) error {
 	return errSignedOut
 }
-func (signedOutPlatform) Access(context.Context, string, string, string, botaccess.Entry) error {
+func (signedOutPlatform) Access(context.Context, string, string, botaccess.Entry) error {
 	return errSignedOut
 }
 

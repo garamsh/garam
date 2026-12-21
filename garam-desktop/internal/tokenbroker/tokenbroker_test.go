@@ -46,7 +46,7 @@ func (w workspaces) PrincipalFor(_ context.Context, name, uid string) (tokenbrok
 	switch {
 	case name == egresssocket.ID("ann") && uid == "REG1":
 		return tokenbroker.Principal{Bot: annGRN, Acting: func(context.Context) (registeredbot.Acting, bool, error) {
-			return registeredbot.Acting{Organization: "acme", Slug: "ann", Token: "bot-credential"}, true, nil
+			return registeredbot.Acting{Organization: "acme", Slug: "ann"}, true, nil
 		}}, true, nil
 	case name == egresssocket.ID("pat") && uid == patGRN:
 		return tokenbroker.Principal{Bot: patGRN}, true, nil
@@ -66,7 +66,7 @@ type garam struct {
 func (g *garam) ConnectionToken(_ context.Context, a registeredbot.Acting, connection string) (tokenbroker.Token, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.asked = append(g.asked, a.Organization+"/"+a.Slug+"/"+a.Token+"/"+connection)
+	g.asked = append(g.asked, a.Organization+"/"+a.Slug+"/"+connection)
 	if connection != "mail" {
 		return tokenbroker.Token{}, &tokenbroker.Refusal{Status: g.refuse}
 	}
@@ -75,7 +75,8 @@ func (g *garam) ConnectionToken(_ context.Context, a registeredbot.Acting, conne
 
 func newGaram() *garam {
 	return &garam{refuse: 403, token: tokenbroker.Token{AccessToken: accessToken, ExpiresAt: now.Add(time.Hour),
-		Hosts: []string{"gmail.googleapis.com"}, Header: tokenbroker.Header{Name: "Authorization", Scheme: "Bearer"}}}
+		Hosts: []string{"gmail.googleapis.com"}, Header: tokenbroker.Header{Name: "Authorization", Scheme: "Bearer"},
+		UserAgentComment: "garam-bot=grn:acme/iam/bot/ann; owner=grn:user/ada"}}
 }
 
 // serving serves a broker over w and g on its socket in a gateway's
@@ -116,7 +117,7 @@ func ask(connection, namespace, name, uid string) *tokenv1.IssueTokenRequest {
 		Sandbox: &tokenv1.Sandbox{Namespace: namespace, Name: name, Uid: uid}}}
 }
 
-func TestIssueToken_AsksGaramWithTheBotsOwnCredentialEachTimeAndKeepsNothing(t *testing.T) {
+func TestIssueToken_AsksGaramAsTheBotEachTimeAndKeepsNothing(t *testing.T) {
 	g := newGaram()
 	client, dir, logs := serving(t, workspaces{}, g)
 
@@ -128,15 +129,16 @@ func TestIssueToken_AsksGaramWithTheBotsOwnCredentialEachTimeAndKeepsNothing(t *
 		assert.Equal(t, []string{"gmail.googleapis.com"}, resp.GetHosts())
 		assert.Equal(t, "Authorization", resp.GetHeader().GetName())
 		assert.Equal(t, "Bearer", resp.GetHeader().GetScheme())
+		assert.Equal(t, "garam-bot=grn:acme/iam/bot/ann; owner=grn:user/ada", resp.GetUserAgentComment(),
+			"the comment garam named goes to the gateway as it is")
 	}
 
-	assert.Equal(t, []string{"acme/ann/bot-credential/mail", "acme/ann/bot-credential/mail"}, g.asked,
+	assert.Equal(t, []string{"acme/ann/mail", "acme/ann/mail"}, g.asked,
 		"each request the gateway makes is asked of garam: the broker keeps no token")
 	info, err := os.Stat(egresssocket.TokenBroker(dir))
 	require.NoError(t, err)
 	assert.Equal(t, fs.FileMode(0o600), info.Mode().Perm(), "the socket is the owner's alone")
 	assert.NotContains(t, logs.String(), accessToken)
-	assert.NotContains(t, logs.String(), "bot-credential")
 	require.NoError(t, filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || d.Type()&fs.ModeSocket != 0 {
 			return err

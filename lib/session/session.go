@@ -81,6 +81,7 @@ type Session struct {
 	HTTP     *http.Client
 	Now      func() time.Time
 	nonces   nonces
+	bots     botTokens
 	// SlowDown is what a slow_down adds to the polling interval.
 	SlowDown time.Duration
 	// Device is what the session opened at the issuer is named, the

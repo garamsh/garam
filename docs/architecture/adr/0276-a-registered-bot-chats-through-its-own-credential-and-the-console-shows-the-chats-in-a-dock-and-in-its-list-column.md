@@ -1,6 +1,8 @@
 # ADR 0276: A registered bot chats through its own credential, and the console shows the chats in a dock and in its list column
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0374](./0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
+> (the desktop's calls as the bot carry a delegated token, and it keeps no credential)
 > Date: 2026-12-13
 
 Drafted for #2846 and #2847, under #2809 and the owner's mockup 8

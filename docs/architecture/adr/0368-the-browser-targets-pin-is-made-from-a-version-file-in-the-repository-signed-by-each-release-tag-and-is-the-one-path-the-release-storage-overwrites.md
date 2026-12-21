@@ -42,7 +42,10 @@ decided by the PM on 2026-12-21.
    run, signs it with the packages key
    ([ADR-0322](./0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md))
    into `browser-pin.json.sig`, and checks the signature against a keyring
-   holding the public key alone before anything is published. The pin and
+   holding the committed `packaging/packages-key.asc` alone, so a secret
+   that is not that key's fails the release, before anything is published.
+   A pull request that changes the source downloads the zip it names and
+   compares its sha256 (`bot-ci.yml`, `browser-source`). The pin and
    its signature go to a directory of their own, not into the packages'
    `dist`.
 3. **The pin is the one path the storage overwrites.**

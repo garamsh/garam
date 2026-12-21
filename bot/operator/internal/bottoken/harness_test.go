@@ -8,6 +8,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
@@ -347,6 +348,7 @@ func (p process) proof(t *testing.T, htu, nonce string) string {
 // server is a Service serving on a port of its own, and what it was built over.
 type server struct {
 	url    string
+	addr   string
 	trust  *trust
 	mint   *mint
 	api    *apiServer
@@ -390,7 +392,11 @@ func start(t *testing.T, change ...options) *server {
 		require.NoError(t, <-done)
 	})
 	require.Eventually(t, func() bool { return len(s.trust.published()) > 0 }, 5*time.Second, 10*time.Millisecond)
-	s.url = "https://" + listener.Addr().String() + bottoken.Path
+	// A process reaches the connector by a name its certificate holds, which the test dials at the listener.
+	s.addr = listener.Addr().String()
+	_, port, err := net.SplitHostPort(s.addr)
+	require.NoError(t, err)
+	s.url = "https://" + net.JoinHostPort(connectorHost, port) + bottoken.Path
 	s.client = s.trusting(t, s.trust.published()[0])
 	return s
 }
@@ -400,9 +406,16 @@ func (s *server) trusting(t *testing.T, bundle []byte) *http.Client {
 	t.Helper()
 	roots := x509.NewCertPool()
 	require.True(t, roots.AppendCertsFromPEM(bundle))
-	return &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{
-		RootCAs: roots, ServerName: connectorHost, MinVersion: tls.VersionTLS13,
-	}}}
+	return &http.Client{Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: connectorHost, MinVersion: tls.VersionTLS13},
+		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			_, port, err := net.SplitHostPort(address)
+			if err != nil {
+				return nil, err
+			}
+			return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort("127.0.0.1", port))
+		},
+	}}
 }
 
 // answer is what one call answered.
@@ -438,6 +451,52 @@ func (s *server) call(t *testing.T, credential, proof string, botHeader ...strin
 	require.NoError(t, json.Unmarshal(read, &body), string(read))
 	return answer{status: response.StatusCode, nonce: response.Header.Get("DPoP-Nonce"),
 		retryAfter: response.Header.Get("Retry-After"), body: body}
+}
+
+// callProofs is call with each of proofs as a DPoP header of its own.
+func (s *server) callProofs(t *testing.T, credential string, proofs ...string) answer {
+	t.Helper()
+	request, err := http.NewRequest(http.MethodPost, s.url, nil)
+	require.NoError(t, err)
+	request.Header.Set("Authorization", "Bearer "+credential)
+	for _, proof := range proofs {
+		request.Header.Add("DPoP", proof)
+	}
+	response, err := s.client.Do(request)
+	require.NoError(t, err)
+	defer func() { _ = response.Body.Close() }()
+	read, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+	body := map[string]any{}
+	require.NoError(t, json.Unmarshal(read, &body), string(read))
+	return answer{status: response.StatusCode, nonce: response.Header.Get("DPoP-Nonce"), body: body}
+}
+
+// forged is a proof of p's key for htu and nonce whose header and claims change edits before they are
+// signed ES256: a proof that is well formed in all but what edit breaks.
+func (p process) forged(t *testing.T, htu, nonce string, edit func(header, claims map[string]any)) string {
+	t.Helper()
+	public := jose.JSONWebKey{Key: &p.key.PublicKey}
+	encoded, err := public.MarshalJSON()
+	require.NoError(t, err)
+	var jwk map[string]any
+	require.NoError(t, json.Unmarshal(encoded, &jwk))
+	header := map[string]any{"alg": "ES256", "typ": "dpop+jwt", "jwk": jwk}
+	claims := map[string]any{"htm": "POST", "htu": htu, "iat": time.Now().Unix(), "jti": rand.Text(), "nonce": nonce}
+	edit(header, claims)
+	part := func(v any) string {
+		raw, err := json.Marshal(v)
+		require.NoError(t, err)
+		return base64.RawURLEncoding.EncodeToString(raw)
+	}
+	signing := part(header) + "." + part(claims)
+	digest := sha256.Sum256([]byte(signing))
+	r, sigS, err := ecdsa.Sign(rand.Reader, p.key, digest[:])
+	require.NoError(t, err)
+	signature := make([]byte, 64)
+	r.FillBytes(signature[:32])
+	sigS.FillBytes(signature[32:])
+	return signing + "." + base64.RawURLEncoding.EncodeToString(signature)
 }
 
 // nonce asks the server for the nonce to sign with.

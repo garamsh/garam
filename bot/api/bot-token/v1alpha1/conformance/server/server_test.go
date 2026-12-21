@@ -69,13 +69,14 @@ func TestServer(t *testing.T) {
 	t.Run("server/token/asks-for-a-nonce-with-htu", tokenAsksForANonce)
 	t.Run("server/proof/verified-by-the-server", proofVerifiedByTheServer)
 	t.Run("server/credential/refuses-missing-or-unverifiable", credentialRefusesUnverifiable)
-	t.Run("server/credential/spent-whatever-key", credentialSpentWhateverKey)
+	t.Run("server/credential/pinned-to-the-first-key", credentialPinnedToTheFirstKey)
+	t.Run("server/credential/same-key-renews", credentialSameKeyRenews)
 	t.Run("server/credential/one-token-at-once", credentialOneTokenAtOnce)
 	t.Run("server/bot/refuses-a-bot-not-garams", botRefusesNotGarams)
 	t.Run("server/bot/a-hosts-assigned-bot-obtains-a-token", botHostAssigned)
 	t.Run("server/bot/a-hosts-request-naming-no-assigned-bot-is-unknown-bot", botHostUnassigned)
 	t.Run("server/bot/a-single-bots-request-naming-another-is-unknown-bot", botHeaderDisagrees)
-	t.Run("server/credential/a-hosts-spent-for-each-bot", credentialHostSpentPerBot)
+	t.Run("server/credential/a-hosts-pinned-for-each-bot", credentialHostPinnedPerBot)
 	t.Run("server/limit/each-bot-alone", limitEachBotAlone)
 	t.Run("server/secrets/no-token-in-a-refusal", secretsNoTokenInARefusal)
 }
@@ -145,7 +146,7 @@ func proofVerifiedByTheServer(t *testing.T) {
 	garbage := p.call(t, held, "not-a-proof")
 	assert.Equal(t, v1alpha1.CodeInvalidDPoPProof, garbage.code, "what is no proof is refused (PROOF-2)")
 
-	// Control: the same credential, spent by none of the refusals, obtains a token with a proof of its own,
+	// Control: the same credential, pinned by none of the refusals, obtains a token with a proof of its own,
 	// and that proof, taken once, is refused when sent again by another credential.
 	proof := p.proof(t, a.htu, a.nonce)
 	answered := p.call(t, held, proof)
@@ -202,18 +203,33 @@ func limitEachBotAlone(t *testing.T) {
 	assert.Equal(t, http.StatusOK, p.obtain(t, credential(t, other, otherName)).status)
 }
 
-func credentialSpentWhateverKey(t *testing.T) {
+func credentialPinnedToTheFirstKey(t *testing.T) {
 	namespace, name := garamBot(t)
 	credential := credential(t, namespace, name)
 	require.Equal(t, http.StatusOK, newProcess(t).obtain(t, credential).status)
 
 	other := newProcess(t)
 	refused := other.obtain(t, credential)
-	assert.Equal(t, http.StatusUnauthorized, refused.status, "a spent credential obtains nothing (CRED-3)")
+	assert.Equal(t, http.StatusUnauthorized, refused.status, "a credential obtains nothing for another key (CRED-3)")
 	assert.Equal(t, v1alpha1.CodeInvalidCredential, refused.code)
 
 	// Control: a fresh credential of the same bot, with the same other key, obtains a token.
 	assert.Equal(t, http.StatusOK, other.obtain(t, runCredential(t, namespace, name)).status)
+}
+
+func credentialSameKeyRenews(t *testing.T) {
+	namespace, name := garamBot(t)
+	credential := credential(t, namespace, name)
+	process := newProcess(t)
+	require.Equal(t, http.StatusOK, process.obtain(t, credential).status)
+
+	// A renewal is made with the credential the place has kept fresh, which is the same while it lives.
+	renewed := process.obtain(t, credential)
+	assert.Equal(t, http.StatusOK, renewed.status, "the key a credential obtained a token for obtains another (CRED-3)")
+
+	// Control: another key is refused, and the pinned key obtains a token again after the refusal.
+	assert.Equal(t, http.StatusUnauthorized, newProcess(t).obtain(t, credential).status)
+	assert.Equal(t, http.StatusOK, process.obtain(t, credential).status)
 }
 
 func credentialOneTokenAtOnce(t *testing.T) {
@@ -238,7 +254,7 @@ func credentialOneTokenAtOnce(t *testing.T) {
 			ok++
 		}
 	}
-	assert.Equal(t, 1, ok, "of requests carrying one credential at once, one obtains a token (CRED-3): %v", statuses)
+	assert.Equal(t, 1, ok, "of requests carrying one credential at once under different keys, one obtains a token (CRED-3): %v", statuses)
 }
 
 func botRefusesNotGarams(t *testing.T) {
@@ -339,18 +355,18 @@ func botHeaderDisagrees(t *testing.T) {
 	assert.Equal(t, http.StatusOK, p.obtain(t, credential).status)
 }
 
-func credentialHostSpentPerBot(t *testing.T) {
+func credentialHostPinnedPerBot(t *testing.T) {
 	_, _, credential, parts := garamHost(t, "mira", "zora")
 	require.Equal(t, http.StatusOK, parts[0].obtain(t, credential).status)
 
 	again := newProcess(t)
 	again.as = parts[0].as
 	refused := again.obtain(t, credential)
-	assert.Equal(t, http.StatusUnauthorized, refused.status, "a host's credential spent for a bot obtains nothing more for it (CRED-3)")
+	assert.Equal(t, http.StatusUnauthorized, refused.status, "a host's credential pinned for a bot obtains nothing for another key (CRED-3)")
 	assert.Equal(t, v1alpha1.CodeInvalidCredential, refused.code)
 
-	// The same credential obtains a token once for each other bot of the host.
-	assert.Equal(t, http.StatusOK, parts[1].obtain(t, credential).status, "a host's credential serves each of its bots once")
+	// The same credential obtains a token for each other bot of the host, under its own key.
+	assert.Equal(t, http.StatusOK, parts[1].obtain(t, credential).status, "a host's credential obtains a token for each of its bots, under each bot's own key")
 }
 
 func secretsNoTokenInARefusal(t *testing.T) {

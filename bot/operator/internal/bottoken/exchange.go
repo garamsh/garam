@@ -62,7 +62,8 @@ func mapDelegation(err error) error {
 	case failed.Refused():
 		return fmt.Errorf("%w: garam answered %d %q", errRefused, failed.Status, failed.Code)
 	case failed.Status == http.StatusTooManyRequests:
-		return limitedError{}
+		// garam's own wait, as it sent it: the connector does not make one up.
+		return limitedError{retryAfter: failed.RetryAfter}
 	}
 	return fmt.Errorf("%w: %w", errUnavailable, err)
 }

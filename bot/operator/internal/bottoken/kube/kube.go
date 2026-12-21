@@ -63,6 +63,9 @@ type Pods struct {
 	Kube kubernetes.Interface
 }
 
+// RuntimeContainer is the name of the container of a Bot's Pod that runs the bot's process.
+const RuntimeContainer = "runtime"
+
 var _ bottoken.Pods = Pods{}
 
 func (p Pods) Pod(ctx context.Context, namespace, name string) (bottoken.Pod, bool, error) {
@@ -74,6 +77,11 @@ func (p Pods) Pod(ctx context.Context, namespace, name string) (bottoken.Pod, bo
 		return bottoken.Pod{}, false, fmt.Errorf("read the Pod %s/%s: %w", namespace, name, err)
 	}
 	read := bottoken.Pod{UID: string(pod.UID), ServiceAccount: pod.Spec.ServiceAccountName}
+	for _, status := range pod.Status.ContainerStatuses {
+		if status.Name == RuntimeContainer && status.State.Running != nil && pod.DeletionTimestamp == nil {
+			read.Container = status.ContainerID
+		}
+	}
 	owner := metav1.GetControllerOf(pod)
 	if owner == nil || owner.APIVersion != "apps/v1" || owner.Kind != "StatefulSet" {
 		return read, true, nil

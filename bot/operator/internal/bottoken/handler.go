@@ -3,7 +3,9 @@ package bottoken
 import (
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -29,7 +31,7 @@ func (s *service) handler() http.Handler {
 		if !bearer {
 			credential = ""
 		}
-		htu := "https://" + r.Host + Path
+		htu := s.htu(r.Host)
 		bot, token, err := s.obtain(r.Context(), credential, htu, r.Header.Values(headerProof),
 			r.Header.Values(headerBot))
 		if err == nil {
@@ -101,4 +103,19 @@ func (s *service) recoverPanics(next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(w, r)
 	})
+}
+
+// htu is the URL a proof must name for a call to host: the connector's own, which is one of the names its
+// certificate is issued for, so that a Host header that names none cannot make a proof for another server
+// the one this server takes. Such a host is answered the first name, with the port the call came to.
+func (s *service) htu(host string) string {
+	name := host
+	port := ""
+	if h, p, err := net.SplitHostPort(host); err == nil {
+		name, port = h, ":"+p
+	}
+	if len(s.cfg.DNSNames) == 0 || slices.Contains(s.cfg.DNSNames, name) {
+		return "https://" + host + Path
+	}
+	return "https://" + s.cfg.DNSNames[0] + port + Path
 }

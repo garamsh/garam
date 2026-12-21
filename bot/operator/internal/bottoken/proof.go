@@ -32,6 +32,8 @@ const (
 type proofKey struct {
 	jwk        *jose.JSONWebKey
 	thumbprint string
+	// jti is the proof's, taken by remember.
+	jti string
 }
 
 // proofs verifies the process's proofs, and holds the nonce the connector asks them to carry (NONCE-1).
@@ -40,8 +42,9 @@ type proofs struct {
 	now    func() time.Time
 	secret []byte
 
-	mu   sync.Mutex
-	seen map[string]time.Time
+	mu      sync.Mutex
+	seen    map[string]time.Time
+	sweptAt time.Time
 }
 
 func newProofs(now func() time.Time) *proofs {
@@ -75,8 +78,8 @@ var errNoNonce = errors.New("the proof names no current nonce")
 var errBadProof = errors.New("the proof is not valid for this call")
 
 // verify answers the key of proof, signed for method POST to htu: errNoNonce where it is otherwise valid
-// and names no current nonce, errBadProof where it is not valid. The jti is taken only by a proof that
-// passes, so a proof answered use_dpop_nonce is not spent.
+// and names no current nonce, errBadProof where it is not valid or repeats a jti taken. It takes no jti:
+// remember does, so a proof answered use_dpop_nonce, or refused afterwards, is not spent.
 func (p *proofs) verify(proof, htu string) (proofKey, error) {
 	if len(proof) > maxProof {
 		return proofKey{}, errBadProof
@@ -117,15 +120,35 @@ func (p *proofs) verify(proof, htu string) (proofKey, error) {
 		return proofKey{}, errNoNonce
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if at, seen := p.seen[claims.JTI]; seen && now.Sub(at) <= proofMemory {
+	at, seen := p.seen[claims.JTI]
+	p.mu.Unlock()
+	if seen && now.Sub(at) <= proofMemory {
 		return proofKey{}, errBadProof
 	}
-	p.seen[claims.JTI] = now
-	for jti, at := range p.seen {
-		if now.Sub(at) > proofMemory {
-			delete(p.seen, jti)
+	return proofKey{
+		jwk: header.JSONWebKey, thumbprint: base64.RawURLEncoding.EncodeToString(sum), jti: claims.JTI,
+	}, nil
+}
+
+// remember takes key's jti, which is taken once in proofMemory: it answers errBadProof where another
+// request took it since verify read it. It is called only once a request has passed what costs the
+// connector or garam anything, so a caller that is refused earlier fills nothing. The whole set is
+// swept at most once in sweepEvery.
+func (p *proofs) remember(key proofKey) error {
+	now := p.now()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if at, seen := p.seen[key.jti]; seen && now.Sub(at) <= proofMemory {
+		return errBadProof
+	}
+	p.seen[key.jti] = now
+	if now.Sub(p.sweptAt) >= sweepEvery {
+		p.sweptAt = now
+		for jti, at := range p.seen {
+			if now.Sub(at) > proofMemory {
+				delete(p.seen, jti)
+			}
 		}
 	}
-	return proofKey{jwk: header.JSONWebKey, thumbprint: base64.RawURLEncoding.EncodeToString(sum)}, nil
+	return nil
 }

@@ -78,7 +78,9 @@ type DelegationError struct {
 	// Code is the OAuth error, empty where garam named none.
 	Code        string
 	Description string
-	Err         error
+	// RetryAfter is the Retry-After header of the answer as garam sent it, empty where it sent none.
+	RetryAfter string
+	Err        error
 }
 
 func (e *DelegationError) Error() string {
@@ -172,7 +174,10 @@ func (d *Delegation) once(ctx context.Context, bot string, jwk any, jkt, audienc
 	if response.StatusCode != http.StatusOK {
 		var refused oauthError
 		_ = json.Unmarshal(body, &refused)
-		return Delegated{}, &DelegationError{Status: response.StatusCode, Code: refused.Error, Description: refused.Description}
+		return Delegated{}, &DelegationError{
+			Status: response.StatusCode, Code: refused.Error, Description: refused.Description,
+			RetryAfter: response.Header.Get("Retry-After"),
+		}
 	}
 	var answered oauthToken
 	if err := json.Unmarshal(body, &answered); err != nil || answered.AccessToken == "" || answered.ExpiresIn <= 0 {

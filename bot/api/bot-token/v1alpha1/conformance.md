@@ -38,13 +38,14 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/token/asks-for-a-nonce-with-htu` | NONCE-1, T-3: the htu is the server's own URL |
 | `server/proof/verified-by-the-server` | PROOF-2: a proof for another URL, no proof, and a replayed proof refused, and a nonce the server did not give asked again, each with its control |
 | `server/credential/refuses-missing-or-unverifiable` | CRED-1, CRED-2, CRED-3 across a restart |
-| `server/credential/spent-whatever-key` | CRED-3 |
-| `server/credential/one-token-at-once` | CRED-3 |
+| `server/credential/pinned-to-the-first-key` | CRED-3: another key is refused |
+| `server/credential/same-key-renews` | CRED-3: the pinned key obtains a token again, and a refused key unpins nothing |
+| `server/credential/one-token-at-once` | CRED-3: of one credential under different keys at once, one obtains a token |
 | `server/bot/refuses-a-bot-not-garams` | BOT-1 |
 | `server/bot/a-hosts-assigned-bot-obtains-a-token` | BOT-3, CRED-1: each part's token bound to its own key |
 | `server/bot/a-hosts-request-naming-no-assigned-bot-is-unknown-bot` | BOT-3: no header, a bot never assigned, one unassigned, one the place holds none of, another namespace's, and the header given twice |
 | `server/bot/a-single-bots-request-naming-another-is-unknown-bot` | BOT-3 |
-| `server/credential/a-hosts-spent-for-each-bot` | CRED-3 for a host's credential |
+| `server/credential/a-hosts-pinned-for-each-bot` | CRED-3 for a host's credential |
 | `server/limit/each-bot-alone` | LIMIT-1 |
 | `server/secrets/no-token-in-a-refusal` | SEC-1 |
 

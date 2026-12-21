@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -401,6 +404,33 @@ func TestServe_NamesItsOwnURLAsTheProofsHTU(t *testing.T) {
 	assert.Equal(t, s.url, asked.body["htu"], "the URL the process reached the connector at, not garam's")
 }
 
+func TestServe_NamesAHostItsCertificateIsIssuedForAndNeverTheHostHeaderAsHTU(t *testing.T) {
+	s := start(t)
+	request, err := http.NewRequest(http.MethodPost, s.url, nil)
+	require.NoError(t, err)
+	request.Header.Set("Authorization", "Bearer "+s.api.credentialFor(t, watched, mira))
+	request.Host = "evil.example:4443"
+
+	response, err := s.client.Do(request)
+	require.NoError(t, err)
+	defer func() { _ = response.Body.Close() }()
+	var body map[string]any
+	require.NoError(t, json.NewDecoder(response.Body).Decode(&body))
+
+	assert.Equal(t, "https://"+connectorHost+":4443"+bottoken.Path, body["htu"],
+		"a Host that names none of the connector's names is answered the connector's own")
+}
+
+func TestServe_RelaysGaramsRetryAfterAsItWasSent(t *testing.T) {
+	s := start(t)
+	s.mint.set(&machinetoken.DelegationError{Status: http.StatusTooManyRequests, RetryAfter: "42"}, 0)
+
+	limited := s.obtain(t, s.api.credentialFor(t, watched, mira), newProcess(t))
+
+	assert.Equal(t, http.StatusTooManyRequests, limited.status)
+	assert.Equal(t, "42", limited.retryAfter)
+}
+
 func TestServe_ReadsTheAPIServersKeysOnceForCredentialsArrivingAtOnce(t *testing.T) {
 	counted := &countingKeys{}
 	s := start(t, func(c *bottoken.Config) {
@@ -491,4 +521,115 @@ func TestServe_AnswersUnknownBotToEveryCallWhileGaramIsOff(t *testing.T) {
 	require.NoError(t, err)
 	_ = response.Body.Close()
 	assert.Equal(t, http.StatusTeapot, response.StatusCode, "interface 7 is still served beside it")
+}
+
+func TestServe_RefusesAProofThatBreaksTheRulesOfItsForm(t *testing.T) {
+	s := start(t)
+	p := newProcess(t)
+	other := newProcess(t)
+	tests := map[string]func(header, claims map[string]any){
+		"a method other than POST": func(_, claims map[string]any) { claims["htm"] = "GET" },
+		"an iat in the future":     func(_, claims map[string]any) { claims["iat"] = time.Now().Add(5 * time.Minute).Unix() },
+		"an iat in the past":       func(_, claims map[string]any) { claims["iat"] = time.Now().Add(-5 * time.Minute).Unix() },
+		"no iat":                   func(_, claims map[string]any) { delete(claims, "iat") },
+		"a typ that is not dpop+jwt": func(header, _ map[string]any) {
+			header["typ"] = "JWT"
+		},
+		"no typ":                  func(header, _ map[string]any) { delete(header, "typ") },
+		"an alg other than ES256": func(header, _ map[string]any) { header["alg"] = "RS256" },
+		"the alg none":            func(header, _ map[string]any) { header["alg"] = "none" },
+		"no jwk":                  func(header, _ map[string]any) { delete(header, "jwk") },
+		"a jwk that holds a private key": func(header, _ map[string]any) {
+			header["jwk"].(map[string]any)["d"] = "AAAA"
+		},
+		"a jwk of another key than the signer's": func(header, _ map[string]any) {
+			header["jwk"] = publicJWKOf(t, other)
+		},
+		"an empty jti": func(_, claims map[string]any) { claims["jti"] = "" },
+		"no jti":       func(_, claims map[string]any) { delete(claims, "jti") },
+	}
+	for name, edit := range tests {
+		t.Run(name, func(t *testing.T) {
+			credential := s.api.credentialFor(t, watched, mira)
+			refused := s.call(t, credential, p.forged(t, s.url, s.nonce(t), edit))
+			assert.Equal(t, http.StatusBadRequest, refused.status, refused.body)
+			assert.Equal(t, invalidProof, refused.code())
+		})
+	}
+	assert.Empty(t, s.mint.read(), "a refused proof reaches no garam")
+
+	t.Run("a signature that does not match", func(t *testing.T) {
+		good := p.proof(t, s.url, s.nonce(t))
+		parts := strings.Split(good, ".")
+		forged := parts[0] + "." + parts[1] + "." + base64.RawURLEncoding.EncodeToString(make([]byte, 64))
+		refused := s.call(t, s.api.credentialFor(t, watched, mira), forged)
+		assert.Equal(t, http.StatusBadRequest, refused.status)
+		assert.Equal(t, invalidProof, refused.code())
+	})
+	t.Run("two DPoP headers", func(t *testing.T) {
+		nonce := s.nonce(t)
+		refused := s.callProofs(t, s.api.credentialFor(t, watched, mira), p.proof(t, s.url, nonce), p.proof(t, s.url, nonce))
+		assert.Equal(t, http.StatusBadRequest, refused.status)
+		assert.Equal(t, invalidProof, refused.code())
+	})
+	assert.Empty(t, s.mint.read(), "a refused proof reaches no garam")
+}
+
+// publicJWKOf is the public JWK of p's key, as a proof's header carries it.
+func publicJWKOf(t *testing.T, p process) map[string]any {
+	t.Helper()
+	encoded, err := (&jose.JSONWebKey{Key: &p.key.PublicKey}).MarshalJSON()
+	require.NoError(t, err)
+	var jwk map[string]any
+	require.NoError(t, json.Unmarshal(encoded, &jwk))
+	return jwk
+}
+
+func TestServe_ServesTheKeyItObtainedATokenForAgainWhileTheCredentialLives(t *testing.T) {
+	s := start(t)
+	credential := s.api.credentialFor(t, watched, mira)
+	process := newProcess(t)
+
+	first := s.obtain(t, credential, process)
+	require.Equal(t, http.StatusOK, first.status, first.body)
+	// The process renews before the token it holds expires, with the credential the place keeps fresh.
+	second := s.obtain(t, credential, process)
+	require.Equal(t, http.StatusOK, second.status, second.body)
+
+	token, _ := second.body["access_token"].(string)
+	assert.Equal(t, process.thumbprint(), s.mint.boundTo(token))
+	other := s.call(t, credential, newProcess(t).proof(t, s.url, s.nonce(t)))
+	assert.Equal(t, http.StatusUnauthorized, other.status, "another key is refused while the credential lives")
+	assert.Equal(t, "invalid_credential", other.code())
+	again := s.obtain(t, credential, process)
+	assert.Equal(t, http.StatusOK, again.status, "a refused key does not unpin the first")
+}
+
+func TestServe_ARestartedContainerPinsAKeyOfItsOwnAndAReadCredentialServesIt(t *testing.T) {
+	s := start(t)
+	s.place(watched, mira, "decl-mira")
+	running := func(container string) {
+		s.pods.set(watched, workloadPod(mira),
+			bottoken.Pod{UID: podUID(mira), ServiceAccount: mira, BotUID: botUID(mira), Container: container}, true)
+	}
+	running("containerd://one")
+	credential := s.api.credentialFor(t, watched, mira)
+	before := newProcess(t)
+	require.Equal(t, http.StatusOK, s.obtain(t, credential, before).status)
+
+	// The container restarts in the same Pod: its process makes a new key, and the Pod's credential file is
+	// the same until the kubelet renews it.
+	running("containerd://two")
+	after := newProcess(t)
+	restarted := s.obtain(t, credential, after)
+	require.Equal(t, http.StatusOK, restarted.status, restarted.body)
+	token, _ := restarted.body["access_token"].(string)
+	assert.Equal(t, after.thumbprint(), s.mint.boundTo(token))
+
+	// A credential read from before the restart cannot take the new process's pin back.
+	assert.Equal(t, http.StatusUnauthorized, s.call(t, credential, before.proof(t, s.url, s.nonce(t))).status)
+
+	// The kubelet's next credential is bound to the new key's process as the first does.
+	renewed := s.api.credentialFor(t, watched, mira)
+	assert.Equal(t, http.StatusOK, s.obtain(t, renewed, after).status)
 }

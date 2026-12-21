@@ -26,6 +26,9 @@ type Pod struct {
 	ServiceAccount string
 	// BotUID is the UID of the Bot whose StatefulSet controls the Pod, and empty where no Bot's does.
 	BotUID string
+	// Container is the containerID of the Pod's runtime container while that container runs, and empty
+	// otherwise. A container that restarts is a new instance, whose process pins a key of its own (CRED-3).
+	Container string
 }
 
 // Pods reads the Pods of the watched namespaces.

@@ -93,12 +93,12 @@ type server struct {
 	baseURL string
 	keys    jose.JSONWebKeySet
 	nonce   string
-	// started is when the server started: a credential issued before it is refused, as the spent set
-	// does not outlive the process (CRED-3).
+	// started is when the server started: a credential issued before it is refused, as the pins
+	// do not outlive the process (CRED-3).
 	started time.Time
 
 	mu     sync.Mutex
-	spent  map[string]bool
+	pins   map[string]string
 	proofs map[string]time.Time
 	limits map[string]*rate.Limiter
 }
@@ -106,8 +106,8 @@ type server struct {
 func newServer(dir, baseURL string, credentialKey *ecdsa.PublicKey, started time.Time) *server {
 	return &server{
 		dir: dir, baseURL: baseURL, nonce: rand.Text(), started: started,
-		keys:  jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: credentialKey, KeyID: "reference", Algorithm: string(jose.ES256)}}},
-		spent: map[string]bool{}, proofs: map[string]time.Time{}, limits: map[string]*rate.Limiter{},
+		keys: jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: credentialKey, KeyID: "reference", Algorithm: string(jose.ES256)}}},
+		pins: map[string]string{}, proofs: map[string]time.Time{}, limits: map[string]*rate.Limiter{},
 	}
 }
 
@@ -138,10 +138,9 @@ func (s *server) token(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusServiceUnavailable, v1alpha1.ErrorBody{Error: v1alpha1.CodeTemporarilyUnavailable})
 		return
 	}
-	// A credential is spent for the bot it obtained a token for: a host's serves each of its bots once
-	// (CRED-3, BOT-3).
+	// A credential is pinned, for the bot it obtained a token for, to the key of that token (CRED-3, BOT-3).
 	digest := sha256.Sum256([]byte(credential))
-	spentKey := hex.EncodeToString(digest[:]) + "/" + bot
+	pinKey := hex.EncodeToString(digest[:]) + "/" + bot
 	w.Header().Set(v1alpha1.HeaderNonce, s.nonce)
 	proofs := r.Header.Values(v1alpha1.HeaderProof)
 	if len(proofs) == 0 {
@@ -159,7 +158,7 @@ func (s *server) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	if s.spent[spentKey] {
+	if pinned, ok := s.pins[pinKey]; ok && pinned != key {
 		s.mu.Unlock()
 		refuse(w, http.StatusUnauthorized, v1alpha1.ErrorBody{Error: v1alpha1.CodeInvalidCredential})
 		return
@@ -175,7 +174,7 @@ func (s *server) token(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusTooManyRequests, v1alpha1.ErrorBody{Error: v1alpha1.CodeTemporarilyUnavailable})
 		return
 	}
-	s.spent[spentKey] = true
+	s.pins[pinKey] = key
 	s.mu.Unlock()
 	token := "reference_bt_" + rand.Text()
 	if err := s.bind(token, key); err != nil {

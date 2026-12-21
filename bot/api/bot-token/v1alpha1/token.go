@@ -41,7 +41,7 @@ const (
 	// CodeInvalidDPoPProof is a proof the server refused (PROOF-2).
 	CodeInvalidDPoPProof Code = "invalid_dpop_proof"
 	// CodeInvalidCredential is a place credential that is missing, does not verify, has expired, names
-	// another audience, or was spent (CRED-2, CRED-3).
+	// another audience, or obtained a token for another key (CRED-2, CRED-3).
 	CodeInvalidCredential Code = "invalid_credential"
 	// CodeUnknownBot is a credential naming no bot the place runs under a garam identity (BOT-1), or a
 	// Garam-Bot header naming none the credential reaches (BOT-3).

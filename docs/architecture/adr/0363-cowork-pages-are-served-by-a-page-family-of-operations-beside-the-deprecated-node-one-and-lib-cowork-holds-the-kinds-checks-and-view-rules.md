@@ -3,8 +3,8 @@
 > Status: accepted
 > Date: 2026-12-21
 
-Drafted for bundle 1 of garam-server's ADR 0356 (garam-server#119,
-proposed): the API specification and `lib/cowork`. The number is the
+Drafted for bundle 1 of garam-server's ADR 0356 (garam-server#119):
+the API specification and `lib/cowork`. The number is the
 PM's reservation.
 
 ## Context
@@ -30,10 +30,12 @@ PM's reservation.
   makes a breaking change a new path. The old path is marked
   deprecated, and it answers for at least ninety days with
   `Deprecation` and `Sunset`.
-- **The agenda index is undecided.** Whether the index behind 받은
-  일 and 내 일정 keeps who and when in plaintext is the owner's
-  question, still open. What is settled is that the server filters
-  and orders those lists and a client does not.
+- **The agenda is read by opening pages.** sauce decided that every
+  document is sealed with its properties inside the seal, so
+  garam-server's ADR 0356 keeps no plaintext index: 받은 일 and 내
+  일정 open the pages the caller may read and filter in the server's
+  memory. The server filters and orders those lists and a client does
+  not.
 - **A personal Cowork keeps its own copy of the rules.**
   [ADR-0290](./0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)
   copied the platform's field checks into `garam-desktop`, because
@@ -124,8 +126,8 @@ PM's reservation.
    `listMyScheduledCoworkPages` answers the pages whose `when` meets a
    span and that name the caller as attendee or assignee. Each entry
    carries the roles by which the page names the caller. The server
-   filters and orders both. Nothing in the specification names an
-   index, so either answer to the open agenda question fits it.
+   filters and orders both, after opening the pages the caller may
+   read, and nothing in the specification names an index.
 7. **`lib/cowork` is a library module of its own,**
    `github.com/garamsh/garam/lib/cowork`, which the platform takes by
    version and the desktop's personal store by `replace`.
@@ -167,8 +169,8 @@ PM's reservation.
   not in the other before the sunset.
 - A client filters a view's rows itself because `queryCoworkView`
   cannot express what it needs.
-- The owner's answer on the agenda index changes what the two agenda
-  lists answer, not only how the server finds it.
+- Opening every readable page makes the two agenda lists too slow to
+  answer in one page of results, and their shape has to change.
 - A new kind needs more than one entry in `lib/cowork`'s table and
   its tests.
 - The sunset passes with a desktop caller of a node operation still

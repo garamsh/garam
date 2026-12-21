@@ -233,7 +233,7 @@ func runFixture(ctx context.Context, dir, name string, args []string, stdout io.
 func fixtureRequest(name string, args []string) (FixtureRequest, error) {
 	byCluster := map[string]bool{
 		"latest-report": true, "revoke-keys": true, "delete-cluster": true, "expire-cursors": true,
-		"usage": true,
+		"usage": true, "workload-identity": true,
 	}
 	switch {
 	case name == "mint-token":

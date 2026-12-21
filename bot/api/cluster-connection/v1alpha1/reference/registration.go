@@ -25,6 +25,8 @@ type registrationRequest struct {
 	RegistrationToken *string         `json:"registrationToken"`
 	JWK               json.RawMessage `json:"jwk"`
 	Connector         json.RawMessage `json:"connector"`
+	// WorkloadIdentity is REG-9's, read only once the token is spent.
+	WorkloadIdentity json.RawMessage `json:"workloadIdentity"`
 }
 
 // Registration is REG-6's answer.
@@ -74,7 +76,12 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 		len(connector.Version) > maxConnectorVersion {
 		return refuse(http.StatusBadRequest, codeInvalidRequest, "connector.version is missing or over 64 characters")
 	}
+	identity, err := registeredWorkloadIdentity(req.WorkloadIdentity)
+	if err != nil {
+		return err
+	}
 	c.keys = map[keyID]*recordKey{key.id: {public: key}}
+	c.workloadIdentity = identity
 	c.held[key.id] = true
 	c.notify()
 	writeJSON(w, http.StatusCreated, Registration{Cluster: c.grn, ClientID: string(c.grn), TokenURL: s.tokenURL()})

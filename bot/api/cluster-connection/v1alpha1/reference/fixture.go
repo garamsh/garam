@@ -54,6 +54,9 @@ func (s *Server) Fixture() http.Handler {
 		"trust-policy":   func(q FixtureRequest) (any, error) { return s.setTrustPolicy(q.Cluster, q.TrustPolicy) },
 		"usage":          func(q FixtureRequest) (any, error) { return s.usageOf(q.Cluster) },
 		"connection":     func(q FixtureRequest) (any, error) { return s.keepConnection(q.Cluster, q.Connection) },
+		"workload-identity": func(q FixtureRequest) (any, error) {
+			return s.workloadIdentityOf(q.Cluster)
+		},
 	}
 	mux := http.NewServeMux()
 	for name, act := range actions {

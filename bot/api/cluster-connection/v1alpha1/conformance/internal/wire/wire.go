@@ -36,6 +36,8 @@ const (
 	ReportsPath       = Prefix + "/clusters/self/reports"
 	// ConnectionTokenPath is CTOK-1's route.
 	ConnectionTokenPath = Prefix + "/connections/token"
+	// WorkloadIdentityPath is WID-2's route.
+	WorkloadIdentityPath = Prefix + "/clusters/self/workload-identity"
 )
 
 // The environment a server suite run is given.

@@ -88,6 +88,9 @@ type cluster struct {
 	// trustPolicy is the trusted signers the record's organization keeps (DECL-17), nil where it keeps
 	// none. The reference server keeps it on the record, as it keeps nothing of an organization apart.
 	trustPolicy json.RawMessage
+	// workloadIdentity is what the record's workload proves itself by (REG-9, WID-3), nil where it holds
+	// none.
+	workloadIdentity *connection.WorkloadIdentity
 	// wake is closed and replaced on every write a held poll may answer.
 	wake chan struct{}
 }
@@ -129,7 +132,7 @@ func New(cfg Config) *Server {
 	}
 }
 
-// Handler serves the five routes of openapi.yaml and the exchange at tokenUrl.
+// Handler serves the six routes of openapi.yaml and the exchange at tokenUrl.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("POST "+protocolPrefix+"/registrations", serve(s.cfg.Log, s.register))
@@ -137,6 +140,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET "+protocolPrefix+"/clusters/self/declarations", serve(s.cfg.Log, s.watchDeclarations))
 	mux.Handle("POST "+protocolPrefix+"/clusters/self/reports", serve(s.cfg.Log, s.report))
 	mux.Handle("POST "+connection.ConnectionTokenPath, serve(s.cfg.Log, s.issueConnectionToken))
+	mux.Handle("PUT "+connection.WorkloadIdentityPath, serve(s.cfg.Log, s.setWorkloadIdentity))
 	mux.HandleFunc("POST "+tokenPath, s.exchange)
 	mux.Handle("/", serve(s.cfg.Log, func(http.ResponseWriter, *http.Request) error {
 		return refuse(http.StatusNotFound, codeNotFound, "no such route")

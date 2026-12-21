@@ -2693,8 +2693,10 @@ ADRs:
   what removes it and who; values travel in their kind's form, and
   `queryCoworkView` and the agenda lists filter and order on the
   server without naming an index; `lib/cowork` holds the kinds, their
-  checks and the view rules the platform and the desktop share;
-  accepted (garam-server ADR 0356, bundle 1)
+  checks, the view rules and the share roles the platform and the
+  desktop share; a page is written where it is read and shared by
+  four roles over IAM, and every edit lands at once with versions to
+  take it back; accepted (garam-server ADR 0356, bundle 1)
 - [0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
   — the desktop's empty panes say one line under one icon; an
   organization's home lists the person's to-do, next meeting and the

@@ -240,6 +240,7 @@ func TestGroupBy_GivesABoardAColumnPerStatusThenTheRest(t *testing.T) {
 		{"planned", []string{"b"}},
 		{"doing", []string{"a"}},
 		{"waiting", []string{}},
+		{"review", []string{}},
 		{"done", []string{"c"}},
 		{"", []string{"d"}},
 	}, got)

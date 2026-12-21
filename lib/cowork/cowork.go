@@ -1,7 +1,8 @@
 // Package cowork holds the rules of a Cowork page that every keeper of
 // one shares: the kinds a property takes and the check of a value of
-// each, a page's sheet and its views, and the filtering, sorting and
-// grouping of a page's children (ADR-0363). garam-server's platform
+// each, a page's sheet and its views, the filtering, sorting and
+// grouping of a page's children, and the roles a share names
+// (ADR-0363). garam-server's platform
 // and the desktop app's personal store both apply them, so a view
 // answers the same wherever a page is kept.
 //
@@ -81,4 +82,8 @@ var (
 		fmt.Sprintf("a sort orders by at most %d properties a kind can order, each once", MaxSortKeys), nil)
 	ErrCursor = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.cursor",
 		"the cursor is not one this query answered", nil)
+	ErrRole = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.role",
+		"a role is view, comment, edit or manage", nil)
+	ErrDefaultRole = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.default_role",
+		"an organization's default role is view, comment or edit", nil)
 )

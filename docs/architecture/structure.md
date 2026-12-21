@@ -71,8 +71,8 @@ edges no workspace file declares.
     ([grn-model.md](./grn-model.md));
   - `lib/cowork/`, the rules of a Cowork page the platform and the
     desktop app's personal store both apply: the kinds of a property
-    and their checks, a page's sheet and the filter, sort and grouping
-    of its views
+    and their checks, a page's sheet, the filter, sort and grouping
+    of its views, and the roles a share names
     ([ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md));
   - `lib/platform-sdk-go/`, the Go client generated from
     `api/openapi.yaml`, with `lib/platform-sdk-go/machine` generated

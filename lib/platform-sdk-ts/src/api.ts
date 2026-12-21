@@ -6292,6 +6292,10 @@ export interface components {
                 name: string;
                 scheme: string;
             };
+            /** @description How the host reads the token the header carries: `Bearer`, a bearer token (ADR-0374, garam-server). */
+            kind: string;
+            /** @description The comment the gateway appends to the User-Agent of a request it puts the token in, `garam-bot=<bot GRN>`, and `; owner=<owner GRN>` where the bot acts for an owner. It carries GRNs alone, no name or address. */
+            user_agent_comment: string;
         };
         ConnectionList: {
             /** @description By name; at most 100. */

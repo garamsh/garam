@@ -13379,7 +13379,7 @@ components:
         An app connection's short access token and where it goes, which
         the gateway keeps in memory alone until the earlier of its
         expiry and five minutes (ADR-0346, sluice ADR 0008).
-      required: [accessToken, expiresAt, hosts, header]
+      required: [accessToken, expiresAt, hosts, header, kind, user_agent_comment]
       properties:
         accessToken:
           type: string
@@ -13404,6 +13404,18 @@ components:
               type: string
             scheme:
               type: string
+        kind:
+          type: string
+          description: >-
+            How the host reads the token the header carries: `Bearer`,
+            a bearer token (ADR-0374, garam-server).
+        user_agent_comment:
+          type: string
+          description: >-
+            The comment the gateway appends to the User-Agent of a
+            request it puts the token in, `garam-bot=<bot GRN>`, and
+            `; owner=<owner GRN>` where the bot acts for an owner. It
+            carries GRNs alone, no name or address.
     ConnectionList:
       type: object
       required: [connections]

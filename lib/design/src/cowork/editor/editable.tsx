@@ -7,6 +7,7 @@ import {
   useImperativeHandle,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 
 import { clean, escapeHtml } from "./caret";
@@ -56,6 +57,18 @@ export function Editable({
     [],
   );
 
+  // Whether the line takes writing. A line being composed keeps what
+  // it was at the start until the character is finished: flipping it
+  // under the caret ends the composition early.
+  const [editable, setEditable] = useState(!readOnly);
+  useLayoutEffect(() => {
+    const node = el.current;
+    const set = () => setEditable(!readOnly);
+    if (node && composing.on && document.activeElement === node)
+      composing.after(setEditable, set);
+    else set();
+  }, [readOnly]);
+
   const latest = useRef({ onChange, html });
   useLayoutEffect(() => {
     latest.current = { onChange, html };
@@ -92,8 +105,8 @@ export function Editable({
       role="textbox"
       aria-label={label}
       aria-multiline={!plain}
-      contentEditable={!readOnly}
-      aria-readonly={readOnly}
+      contentEditable={editable}
+      aria-readonly={editable ? undefined : true}
       suppressContentEditableWarning
       spellCheck={false}
       data-placeholder={placeholder}

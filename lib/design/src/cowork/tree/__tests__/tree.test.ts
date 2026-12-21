@@ -19,6 +19,7 @@ let order = 0;
 const page = (id: string, parent: string | null, over: Partial<Page> = {}) =>
   ({
     id,
+    version: 1,
     parent,
     title: id,
     blocks: [],

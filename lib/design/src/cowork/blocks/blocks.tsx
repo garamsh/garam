@@ -1,0 +1,641 @@
+import {
+  type DragEvent,
+  type KeyboardEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+import { cn } from "../../lib/utils";
+import { BotCursorTag } from "../bot/cursor-tag";
+import { type BotBlockActions, focusAbove } from "../bot/bot-block";
+import {
+  caretOffset,
+  caretRect,
+  collapsed,
+  escapeHtml,
+  placeCaret,
+  rangeOf,
+  splitAtCaret,
+  textLength,
+} from "../editor/caret";
+import { block, plain } from "../editor/blocks";
+import { SlashMenu, type SlashChoice } from "../editor/slash-menu";
+import { typing, useTyping } from "../editor/typing";
+import { useEnv } from "../env/env";
+import { fileBlock } from "../media/media";
+import type { Block, Page, ViewType } from "../port/model";
+import { AuthorMark, BlockLine } from "./block-line";
+import { CONTINUES, SHORTCUTS, TEXTUAL } from "./kinds";
+import { RowHandles } from "./row-handles";
+
+// What the body does to the page around it: each call is one change
+// the app keeps through its port.
+export interface BlocksActions {
+  go: (id: string) => void;
+  setBlocks: (blocks: Block[]) => void;
+  setView: (view: ViewType) => void;
+  // Makes a page inside this one and answers its ID.
+  createPage: (title: string) => string | Promise<string>;
+  // Opens Ctrl+K to pick the page a line names; it is given the page's
+  // ID, or the title of a page to make.
+  pickPage: (done: (picked: string | { title: string }) => void) => void;
+  focusTitle: () => void;
+}
+
+interface Slash {
+  blockId: string;
+  // Where the slash is in the line's text.
+  at: number;
+  query: string;
+  rect: DOMRect;
+  chosen: number;
+}
+
+// The body of a page: lines written in place. Enter starts a line,
+// Backspace at a line's start joins it to the one above, / opens the
+// commands, and a line is dragged by the handle its hover shows.
+export function Blocks({
+  page,
+  readOnly,
+  titleOf,
+  bot,
+  actions,
+  botActions,
+}: {
+  page: Page;
+  readOnly: boolean;
+  // The title a page line shows for the page it names.
+  titleOf: (id: string) => string | undefined;
+  // The bot a / command hands a task to; with none, the command is
+  // left out.
+  bot?: string;
+  actions: BlocksActions;
+  botActions: BotBlockActions;
+}) {
+  const { t, viewer } = useEnv();
+  const ty = useTyping();
+  const refs = useRef(new Map<string, HTMLDivElement | null>());
+  const focusNext = useRef<{ id: string; at: number | "start" | "end" } | null>(
+    null,
+  );
+  const [slash, setSlash] = useState<Slash | null>(null);
+  // The line whose menu is open from the keyboard (Ctrl+/).
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [drag, setDrag] = useState<{
+    id: string;
+    over?: string;
+    after?: boolean;
+  } | null>(null);
+
+  const blocks = page.blocks;
+  const set = (next: Block[]) => actions.setBlocks(next);
+  // The page's lines as they stand when a page that is asked for comes
+  // back, which is later than the line it was asked from.
+  const latest = useRef(blocks);
+  useLayoutEffect(() => {
+    latest.current = blocks;
+  });
+  // Puts a line after another, or in its place where that holds no
+  // words.
+  const insertAt = (after: string, made: Block, replace: boolean) => {
+    const now = latest.current;
+    const at = now.findIndex((x) => x.id === after);
+    const next = [...now];
+    if (at < 0) next.push(made);
+    else if (replace) next.splice(at, 1, { ...made, id: after });
+    else next.splice(at + 1, 0, made);
+    set(next);
+  };
+
+  useLayoutEffect(() => {
+    const want = focusNext.current;
+    if (!want) return;
+    const el = refs.current.get(want.id);
+    if (el) {
+      placeCaret(el, want.at);
+      focusNext.current = null;
+    }
+  });
+
+  const focus = (id: string, at: number | "start" | "end") => {
+    focusNext.current = { id, at };
+  };
+
+  const replace = (id: string, patch: Partial<Block>) =>
+    set(blocks.map((b) => (b.id === id ? { ...b, ...patch, by: viewer } : b)));
+
+  const onInput = (b: Block, html: string) => {
+    if (b.type === "p") {
+      const text = plain(html);
+      if (text === "---") {
+        const index = blocks.indexOf(b);
+        const next = [...blocks];
+        const after = block("p", viewer);
+        next.splice(
+          index,
+          1,
+          { ...b, type: "divider", text: "", by: viewer },
+          after,
+        );
+        set(next);
+        focus(after.id, "start");
+        return;
+      }
+      for (const [pattern, type] of SHORTCUTS) {
+        if (pattern.test(text)) {
+          const stripped = html.replace(
+            /^(#{1,3}|[-*]|1[.)]|\[\s?\]|>)(\s|&nbsp;)/,
+            "",
+          );
+          replace(b.id, { type, text: stripped });
+          focus(b.id, "start");
+          return;
+        }
+      }
+    }
+    replace(b.id, { text: html });
+    const el = refs.current.get(b.id);
+    if (!el) return;
+    const caret = caretOffset(el);
+    const line = el.textContent ?? "";
+    if (slash && slash.blockId === b.id) {
+      if (caret <= slash.at || line[slash.at] !== "/") setSlash(null);
+      else
+        setSlash({
+          ...slash,
+          query: line.slice(slash.at + 1, caret),
+          chosen: 0,
+        });
+      return;
+    }
+    if (
+      line[caret - 1] === "/" &&
+      (caret === 1 || /\s/.test(line[caret - 2]))
+    ) {
+      const rect = caretRect();
+      if (rect)
+        setSlash({ blockId: b.id, at: caret - 1, query: "", rect, chosen: 0 });
+    }
+  };
+
+  // Takes the typed "/command" out of its line before the command runs.
+  const dropSlashText = (s: Slash): Block | undefined => {
+    const el = refs.current.get(s.blockId);
+    const b = blocks.find((x) => x.id === s.blockId);
+    if (!el || !b) return undefined;
+    rangeOf(el, s.at, s.at + 1 + s.query.length).deleteContents();
+    const html = el.innerHTML === "<br>" ? "" : el.innerHTML;
+    return { ...b, text: html };
+  };
+
+  const runSlash = (choice: SlashChoice) => {
+    const s = slash;
+    setSlash(null);
+    if (!s) return;
+    const b = dropSlashText(s);
+    if (!b) return;
+    const index = blocks.findIndex((x) => x.id === b.id);
+    const emptyLine = plain(b.text).trim() === "";
+    const base = blocks.map((x) => (x.id === b.id ? b : x));
+    const put = (made: Block) => {
+      const next = [...base];
+      if (emptyLine) next.splice(index, 1, { ...made, id: b.id });
+      else next.splice(index + 1, 0, made);
+      set(next);
+      return emptyLine ? b.id : made.id;
+    };
+    switch (choice.kind) {
+      case "block": {
+        if (choice.type === "divider" || choice.type === "canvas") {
+          // A line that holds no text is followed by one that does, so
+          // writing goes on below it.
+          const line = block("p", viewer);
+          const next = [...base];
+          next.splice(
+            emptyLine ? index : index + 1,
+            emptyLine ? 1 : 0,
+            block(
+              choice.type,
+              viewer,
+              "",
+              choice.type === "canvas" ? { strokes: [] } : {},
+            ),
+            line,
+          );
+          set(next);
+          focus(line.id, "start");
+          return;
+        }
+        const id = put(block(choice.type, viewer));
+        focus(id, "start");
+        return;
+      }
+      case "view": {
+        set(
+          emptyLine && base.length > 1
+            ? base.filter((x) => x.id !== b.id)
+            : base,
+        );
+        actions.setView(choice.view);
+        return;
+      }
+      case "link": {
+        // The line keeps its place while Ctrl+K picks the page.
+        set(base);
+        actions.pickPage((picked) => {
+          void Promise.resolve(
+            typeof picked === "string"
+              ? picked
+              : actions.createPage(picked.title),
+          ).then((ref) =>
+            insertAt(b.id, block("page", viewer, "", { ref }), emptyLine),
+          );
+        });
+        return;
+      }
+      case "subpage": {
+        void Promise.resolve(actions.createPage(choice.title ?? "")).then(
+          (id) => {
+            insertAt(b.id, block("page", viewer, "", { ref: id }), emptyLine);
+            actions.go(id);
+          },
+        );
+        return;
+      }
+      case "bot": {
+        put(
+          block("bot", viewer, "", {
+            bot: { who: choice.bot, ask: "", state: "asking" },
+          }),
+        );
+        return;
+      }
+    }
+  };
+
+  const onKey = (b: Block, index: number, e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    const el = e.currentTarget;
+    if (slash && slash.blockId === b.id) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setSlash({
+          ...slash,
+          chosen: slash.chosen + (e.key === "ArrowDown" ? 1 : -1),
+        });
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        document.dispatchEvent(new CustomEvent("slash-choose"));
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setSlash(null);
+        return;
+      }
+    }
+    // The line's handle and checkbox are out of the Tab order: one Tab
+    // stop a line. Ctrl+/ opens the handle's menu and Ctrl+Enter ticks
+    // a to-do, from the line itself.
+    if ((e.ctrlKey || e.metaKey) && (e.key === "/" || e.code === "Slash")) {
+      e.preventDefault();
+      setMenuFor(b.id);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && b.type === "todo") {
+      e.preventDefault();
+      replace(b.id, { checked: !b.checked });
+      return;
+    }
+    if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      const at = caretOffset(el);
+      move(b.id, e.key === "ArrowUp" ? -1 : 1);
+      focus(b.id, at);
+      return;
+    }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (b.text === "" && b.type !== "p") {
+        replace(b.id, { type: "p" });
+        focus(b.id, "start");
+        return;
+      }
+      const [before, after] = splitAtCaret(el);
+      const made = block(
+        CONTINUES.includes(b.type) ? b.type : "p",
+        viewer,
+        after,
+      );
+      const next = [...blocks];
+      next.splice(index, 1, { ...b, text: before, by: viewer }, made);
+      set(next);
+      focus(made.id, "start");
+      return;
+    }
+    if (e.key === "Backspace" && collapsed() && caretOffset(el) === 0) {
+      if (b.type !== "p") {
+        e.preventDefault();
+        replace(b.id, { type: "p" });
+        focus(b.id, "start");
+        return;
+      }
+      if (index === 0) return;
+      e.preventDefault();
+      const prev = blocks[index - 1];
+      if (!TEXTUAL.includes(prev.type)) {
+        set(blocks.filter((x) => x.id !== prev.id));
+        focus(b.id, "start");
+        return;
+      }
+      const join = plain(prev.text).length;
+      const next = blocks
+        .filter((x) => x.id !== b.id)
+        .map((x) =>
+          x.id === prev.id ? { ...x, text: x.text + b.text, by: viewer } : x,
+        );
+      set(next);
+      focus(prev.id, join);
+      return;
+    }
+    if (e.key === "ArrowUp" && collapsed() && caretOffset(el) === 0) {
+      const prev = blocks
+        .slice(0, index)
+        .reverse()
+        .find((x) => TEXTUAL.includes(x.type));
+      if (prev) {
+        e.preventDefault();
+        placeCaret(refs.current.get(prev.id)!, "end");
+      } else if (index === 0) {
+        e.preventDefault();
+        actions.focusTitle();
+      }
+      return;
+    }
+    if (
+      e.key === "ArrowDown" &&
+      collapsed() &&
+      caretOffset(el) === textLength(el)
+    ) {
+      const next = blocks
+        .slice(index + 1)
+        .find((x) => TEXTUAL.includes(x.type));
+      if (next) {
+        e.preventDefault();
+        placeCaret(refs.current.get(next.id)!, "start");
+      }
+    }
+  };
+
+  // Closes the field of a bot nobody was asked in, and puts the caret
+  // where the person was writing.
+  const closeAsk = (b: Block) => {
+    set(blocks.filter((x) => x.id !== b.id));
+    focusAbove(blocks, b.id, actions.focusTitle);
+  };
+
+  // Moves a line one place up or down: the keyboard's way to do what a
+  // drag does (Alt+↑, Alt+↓, or the handle's menu).
+  const move = (id: string, by: -1 | 1) => {
+    const at = blocks.findIndex((x) => x.id === id);
+    const to = at + by;
+    if (at < 0 || to < 0 || to >= blocks.length) return;
+    const next = [...blocks];
+    [next[at], next[to]] = [next[to], next[at]];
+    set(next);
+  };
+
+  const pasteLines = (index: number, lines: string[]) => {
+    const made = lines.map((l) =>
+      block("p", viewer, l.replace(/&/g, "&amp;").replace(/</g, "&lt;")),
+    );
+    const next = [...blocks];
+    next.splice(index + 1, 0, ...made);
+    set(next);
+    if (made.length) focus(made[made.length - 1].id, "end");
+  };
+
+  // A drop puts the dragged line above or below the line it is over.
+  const dragOver = (e: DragEvent, b: Block) => {
+    if (!drag || drag.id === b.id) return;
+    e.preventDefault();
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const after = e.clientY > box.top + box.height / 2;
+    if (drag.over !== b.id || drag.after !== after)
+      setDrag({ ...drag, over: b.id, after });
+  };
+  const drop = () => {
+    if (!drag) return;
+    if (!drag.over) return setDrag(null);
+    const moving = blocks.find((x) => x.id === drag.id)!;
+    const rest = blocks.filter((x) => x.id !== drag.id);
+    const at = rest.findIndex((x) => x.id === drag.over) + (drag.after ? 1 : 0);
+    rest.splice(at, 0, moving);
+    set(rest);
+    setDrag(null);
+  };
+
+  // Files dropped or pasted become file lines after the line they land
+  // on, or at the end.
+  const addFiles = async (files: File[], after?: string) => {
+    if (readOnly || !files.length) return;
+    const made = await Promise.all(files.map((f) => fileBlock(f, viewer)));
+    const next = [...latest.current];
+    const at = after ? next.findIndex((x) => x.id === after) + 1 : next.length;
+    next.splice(at || next.length, 0, ...made);
+    set(next);
+  };
+  const filesOver = (e: DragEvent) => {
+    if (readOnly || !e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  };
+  const dropFiles = (e: DragEvent) => {
+    if (readOnly || !e.dataTransfer.files.length) return;
+    e.preventDefault();
+    const row = (e.target as HTMLElement).closest<HTMLElement>("[data-block]");
+    void addFiles([...e.dataTransfer.files], row?.dataset.block);
+  };
+
+  // A numbered line's count, and the line a bot's cursor names as a
+  // reader counts them: the bot's own line, which holds no words of the
+  // page, is not one.
+  const counts = blocks.reduce<{ number: number; line: number }[]>((all, b) => {
+    const before = all.at(-1) ?? { number: 0, line: 0 };
+    all.push({
+      number: b.type === "number" ? before.number + 1 : 0,
+      line: before.line + (b.type === "bot" ? 0 : 1),
+    });
+    return all;
+  }, []);
+  return (
+    <div
+      className="flex flex-col gap-0.5"
+      onDragEnd={() => setDrag(null)}
+      onDragOver={filesOver}
+      onDrop={dropFiles}
+    >
+      {blocks.map((b, index) => {
+        const { number, line: lineNo } = counts[index];
+        const cell = ty.cells[b.id];
+        const line = (
+          <BlockLine
+            close={() => closeAsk(b)}
+            titleOf={titleOf}
+            actions={actions}
+            botActions={botActions}
+            b={
+              cell && b.rows
+                ? {
+                    ...b,
+                    // Rows above the cursor's are whole; in its row the
+                    // cells before it are whole and those after empty.
+                    rows: b.rows
+                      .slice(0, cell.row + 1)
+                      .map((r, i) =>
+                        i < cell.row
+                          ? r
+                          : r.map((c, j) =>
+                              j < cell.col
+                                ? c
+                                : j === cell.col
+                                  ? c.slice(0, cell.chars)
+                                  : "",
+                            ),
+                      ),
+                  }
+                : ty.shown[b.id] === undefined
+                  ? b
+                  : {
+                      ...b,
+                      text: escapeHtml(plain(b.text).slice(0, ty.shown[b.id])),
+                    }
+            }
+            number={number}
+            readOnly={readOnly || ty.shown[b.id] !== undefined}
+            setRef={(el) => refs.current.set(b.id, el)}
+            onInput={(html) => {
+              typing.release(b.id);
+              onInput(b, html);
+            }}
+            onKey={(e) => onKey(b, index, e)}
+            onPasteLines={(lines) => pasteLines(index, lines)}
+            onPasteFiles={(files) => void addFiles(files, b.id)}
+            patch={(change) => replace(b.id, change)}
+            toggle={() => replace(b.id, { checked: !b.checked })}
+            placeholder={
+              blocks.length === 1 && index === 0
+                ? t("emptyLine")
+                : t("typeSlash")
+            }
+            alwaysHint={blocks.length === 1 && b.text === "" && b.type === "p"}
+          />
+        );
+        return (
+          <div
+            key={b.id}
+            data-block={b.id}
+            onDragOver={(e) => dragOver(e, b)}
+            onDrop={drop}
+            className={cn(
+              "group/row relative -mx-1 rounded px-1 touch:pr-12",
+              b.writing && "bot-line-in",
+              drag?.id === b.id && "opacity-40",
+              drag?.over === b.id &&
+                (drag.after
+                  ? "shadow-[0_2px_0_0_var(--color-primary)]"
+                  : "shadow-[0_-2px_0_0_var(--color-primary)]"),
+            )}
+          >
+            {!readOnly && (
+              <RowHandles
+                b={b}
+                menuOpen={menuFor === b.id}
+                setMenuOpen={(on) => setMenuFor(on ? b.id : null)}
+                backToLine={() => {
+                  const el = refs.current.get(b.id);
+                  if (el && document.contains(el)) placeCaret(el, "end");
+                }}
+                first={index === 0}
+                last={index === blocks.length - 1}
+                move={(by) => move(b.id, by)}
+                turn={(type, tick) => {
+                  replace(b.id, tick ? { checked: !b.checked } : { type });
+                  focus(b.id, "end");
+                }}
+                remove={() => {
+                  // The caret goes to the end of the line above, or of
+                  // the one below where this was the first.
+                  const keep =
+                    blocks.length > 1 ? blocks : [block("p", viewer)];
+                  const left = keep.filter((x) => x.id !== b.id);
+                  const near = [
+                    ...blocks.slice(0, index).reverse(),
+                    ...blocks.slice(index + 1),
+                  ].find((x) => TEXTUAL.includes(x.type));
+                  set(left);
+                  if (blocks.length === 1) focus(left[0].id, "end");
+                  else if (near) focus(near.id, "end");
+                }}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", plain(b.text));
+                  setDrag({ id: b.id });
+                }}
+                top={
+                  b.type === "h1"
+                    ? "mt-7"
+                    : b.type === "h2"
+                      ? "mt-5"
+                      : b.type === "h3"
+                        ? "mt-3"
+                        : ""
+                }
+              />
+            )}
+            {line}
+            <AuthorMark by={b.by} />
+            {(b.writing || ty.trail[b.id]) && (
+              <span
+                aria-hidden
+                className={cn(
+                  "pointer-events-none absolute inset-y-0.5 -left-2 w-[3px] rounded bg-violet-500 transition-opacity duration-[600ms]",
+                  !b.writing && "opacity-40",
+                  ty.trail[b.id] === "fade" && "opacity-0",
+                )}
+              />
+            )}
+            {(ty.cursor === b.id || ty.leaving === b.id) && (
+              <BotCursorTag
+                who={b.writing ?? b.by}
+                n={lineNo}
+                at={() => refs.current.get(b.id) ?? null}
+                typed={
+                  cell
+                    ? cell.row * 1e6 + cell.col * 1e3 + cell.chars
+                    : ty.shown[b.id]
+                }
+                leaving={ty.leaving === b.id}
+                table={b.type === "table"}
+              />
+            )}
+          </div>
+        );
+      })}
+      {slash && (
+        <SlashMenu
+          query={slash.query}
+          rect={slash.rect}
+          chosen={slash.chosen}
+          bot={bot}
+          t={t}
+          choose={runSlash}
+          close={() => setSlash(null)}
+        />
+      )}
+    </div>
+  );
+}

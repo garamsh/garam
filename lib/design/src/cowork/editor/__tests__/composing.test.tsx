@@ -85,6 +85,31 @@ describe("a character being composed", () => {
     compose(line, "compositionend");
   });
 
+  it("keeps a line being composed in as writable when it turns read-only, until the character ends", () => {
+    const line = () => screen.getByRole("textbox", { name: "line" });
+    const { rerender } = render(
+      <Editable label="line" html="x" onChange={() => {}} />,
+    );
+    line().focus();
+    compose(line(), "compositionstart");
+    rerender(<Editable label="line" html="x" readOnly onChange={() => {}} />);
+    expect(line()).toHaveAttribute("contenteditable", "true");
+    compose(line(), "compositionend");
+    expect(line()).toHaveAttribute("contenteditable", "false");
+    expect(line()).toHaveAttribute("aria-readonly", "true");
+  });
+
+  it("turns a line nobody is composing in read-only at once", () => {
+    const { rerender } = render(
+      <Editable label="line" html="x" onChange={() => {}} />,
+    );
+    rerender(<Editable label="line" html="x" readOnly onChange={() => {}} />);
+    expect(screen.getByRole("textbox", { name: "line" })).toHaveAttribute(
+      "contenteditable",
+      "false",
+    );
+  });
+
   it("writes a changed value into a line nobody is composing in", () => {
     const { rerender } = render(
       <Editable label="line" html="" onChange={() => {}} />,

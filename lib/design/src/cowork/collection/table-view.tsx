@@ -1,0 +1,245 @@
+import { ArrowUpRightIcon, GripVerticalIcon } from "lucide-react";
+import { useState } from "react";
+
+import { cn } from "../../lib/utils";
+import { Editable } from "../editor/editable";
+import {
+  ago,
+  Face,
+  useDesign,
+  useEnv,
+  useName,
+  usePerson,
+  useT,
+} from "../env/env";
+import { reveal } from "../env/design";
+import { AddProp } from "../props/add-prop";
+import { PropName } from "../props/prop-name";
+import { PropValue } from "../props/prop-value";
+import { ValueText } from "../props/value-text";
+import { ScrollRow } from "../page/scroll-row";
+import type { Page } from "../port/model";
+import type { ViewProps } from "./actions";
+import { lineClass, NewRow, Title, useDropLine } from "./shared";
+
+// The bot that last set one of a row's values, for the face at its end.
+const botOf = (
+  table: Page,
+  row: Page,
+  viewer: string,
+  isBot: (id: string) => boolean,
+) =>
+  table.sheet
+    .map((d) => row.valueBy[d.id])
+    .find((by) => by && by !== viewer && isBot(by));
+
+export function TableView({
+  page,
+  children,
+  actions,
+  readOnly,
+  fresh,
+  done,
+  create,
+  drag,
+  setDrag,
+}: ViewProps) {
+  const { t } = useT();
+  const design = useDesign();
+  const name = useName();
+  const { viewer } = useEnv();
+  const person = usePerson();
+  const editor = (row: Page) =>
+    botOf(page, row, viewer, (id) => !!person(id)?.bot);
+  const { over, setOver, onOver } = useDropLine();
+  const [colOver, setColOver] = useState<string | null>(null);
+  const dropRow = () => {
+    if (drag?.kind === "row" && over) {
+      const at = children.findIndex((c) => c.id === over.id);
+      const before = over.after ? (children[at + 1]?.id ?? null) : over.id;
+      if (before !== drag.id) actions.movePage(drag.id, before);
+    }
+    setOver(null);
+    setDrag(null);
+  };
+  const dropCol = (target: string) => {
+    if (drag?.kind === "prop" && drag.id !== target)
+      actions.moveProp(
+        drag.id,
+        page.sheet.findIndex((d) => d.id === target),
+      );
+    setColOver(null);
+    setDrag(null);
+  };
+  return (
+    <ScrollRow className="-mx-1 pb-2">
+      <table className="w-full min-w-max border-collapse text-sm">
+        <thead>
+          <tr className="group/item border-b border-border/70 text-left">
+            <th className="w-[30%] min-w-40 py-1 pr-2 font-normal text-muted-foreground">
+              <span className="px-1.5">{t("title")}</span>
+            </th>
+            {page.sheet.map((d) => (
+              <th
+                key={d.id}
+                draggable={!readOnly}
+                onDragStart={() => setDrag({ kind: "prop", id: d.id })}
+                onDragOver={(e) => {
+                  if (drag?.kind !== "prop") return;
+                  e.preventDefault();
+                  setColOver(d.id);
+                }}
+                onDrop={() => dropCol(d.id)}
+                className={cn(
+                  "min-w-[8.5rem] py-1 pr-2 font-normal",
+                  drag?.id === d.id && "opacity-40",
+                  colOver === d.id &&
+                    "shadow-[-2px_0_0_0_var(--color-primary)]",
+                )}
+              >
+                {readOnly ? (
+                  <span className="px-1.5 text-muted-foreground">{d.name}</span>
+                ) : (
+                  <PropName
+                    def={d}
+                    rename={(n) => actions.renameProp(d.id, n)}
+                    remove={() => actions.removeProp(d.id)}
+                  />
+                )}
+              </th>
+            ))}
+            {!readOnly && (
+              <th className="w-24 py-1 font-normal">
+                <AddProp add={(n, k) => void actions.addProp(n, k)} />
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {children.map((c) => (
+            <tr
+              key={c.id}
+              onDragOver={(e) => drag?.kind === "row" && onOver(e, c.id)}
+              onDrop={dropRow}
+              className={cn(
+                "group/row border-b border-border/50",
+                drag?.id === c.id && "opacity-40",
+                lineClass(over?.id === c.id, !!over?.after),
+              )}
+            >
+              <td className="relative py-0.5 pr-2">
+                {!readOnly && (
+                  <span
+                    draggable
+                    onDragStart={() => setDrag({ kind: "row", id: c.id })}
+                    className={cn(
+                      "absolute top-2 -left-5 cursor-grab text-muted-foreground",
+                      reveal(design, "row"),
+                    )}
+                  >
+                    <GripVerticalIcon className="size-4" />
+                  </span>
+                )}
+                <div className="flex items-center gap-1 px-1.5">
+                  {readOnly || c.id !== fresh ? (
+                    <EditableTitleCell
+                      item={c}
+                      readOnly={readOnly}
+                      setTitle={(title) => actions.setTitle(c.id, title)}
+                    />
+                  ) : (
+                    <Title
+                      actions={actions}
+                      item={c}
+                      editing
+                      done={done}
+                      className="flex-1 text-sm"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    aria-label={t("open")}
+                    title={t("open")}
+                    onClick={() => actions.go(c.id)}
+                    className={cn(
+                      "flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
+                      reveal(design, "row"),
+                    )}
+                  >
+                    <ArrowUpRightIcon className="size-3.5" />
+                  </button>
+                </div>
+              </td>
+              {page.sheet.map((d) => (
+                <td key={d.id} className="py-0.5 pr-2">
+                  {readOnly ? (
+                    <span className="px-1.5">
+                      <ValueText def={d} value={c.values[d.id] ?? null} />
+                    </span>
+                  ) : (
+                    <PropValue
+                      def={d}
+                      page={c}
+                      quiet
+                      set={(v) => actions.setValue(c.id, d.id, v)}
+                      addOption={(n) => actions.addOption(d.id, n)}
+                      handTo={(bot) => actions.handTo(c.id, bot)}
+                    />
+                  )}
+                </td>
+              ))}
+              {!readOnly && (
+                <td className="py-0.5">
+                  {editor(c) && (
+                    <span
+                      title={t("botEdited", {
+                        bot: name(editor(c)!),
+                        when: ago(t, c.at),
+                      })}
+                      className="flex pl-1.5 opacity-60"
+                    >
+                      <Face id={editor(c)!} size={14} />
+                    </span>
+                  )}
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!readOnly && <NewRow onClick={() => create()} />}
+    </ScrollRow>
+  );
+}
+
+// A title cell written in place, as a spreadsheet's is; the arrow
+// beside it opens the page.
+function EditableTitleCell({
+  item,
+  readOnly,
+  setTitle,
+}: {
+  item: Page;
+  readOnly: boolean;
+  setTitle: (title: string) => void;
+}) {
+  const { t } = useT();
+  return (
+    <Editable
+      plain
+      readOnly={readOnly}
+      html={item.title}
+      label={t("untitled")}
+      placeholder={t("untitled")}
+      onChange={setTitle}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+      className="min-h-7 py-1 text-sm font-medium data-[empty=true]:before:content-[attr(data-placeholder)]"
+    />
+  );
+}

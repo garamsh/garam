@@ -33,6 +33,7 @@ const actions = (): PageActions => ({
   setOrgRole: vi.fn(),
   setPublicLink: vi.fn(),
   retrySave: vi.fn(),
+  resolveSave: vi.fn(),
   toggleChat: vi.fn(),
 });
 
@@ -48,7 +49,7 @@ const page = makePage("page", {
 function view(
   over: {
     role?: Role | null;
-    save?: "saved" | "saving" | "failed";
+    save?: "saved" | "saving" | "failed" | "conflict";
     history?: boolean;
     here?: string[];
     a?: PageActions;
@@ -122,6 +123,19 @@ describe("the page header", () => {
     await userEvent.click(screen.getByRole("button", { name: "save.retry" }));
     expect(failed.a.retrySave).toHaveBeenCalledTimes(1);
     expect(a.retrySave).not.toHaveBeenCalled();
+  });
+
+  it("offers the two ways out of a conflict, and each says which it keeps", async () => {
+    const { a } = view({ save: "conflict" });
+    expect(screen.queryByRole("button", { name: "save.retry" })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "save.keepMine" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "save.keepTheirs" }),
+    );
+    expect(a.resolveSave).toHaveBeenNthCalledWith(1, "mine");
+    expect(a.resolveSave).toHaveBeenNthCalledWith(2, "theirs");
   });
 
   it("opens the page's conversation from the header", async () => {

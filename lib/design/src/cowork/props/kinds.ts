@@ -44,3 +44,13 @@ export function kindFromName(name: string): Kind {
     return "select";
   return "text";
 }
+
+// The first and last day (`YYYY-MM-DD`) a date value covers.
+export const spanDays = (v: Value | undefined): [string, string] | null =>
+  isSpan(v) ? [v.start.slice(0, 10), (v.end ?? v.start).slice(0, 10)] : null;
+
+// A day as `YYYY-MM-DD`, in the viewer's own calendar.
+export const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate(),
+  ).padStart(2, "0")}`;

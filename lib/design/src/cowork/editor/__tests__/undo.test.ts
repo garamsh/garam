@@ -6,6 +6,7 @@ import { applyStep, changedPages, pageBack } from "../undo";
 
 const page = (id: string, over: Partial<Page> = {}): Page => ({
   id,
+  version: 1,
   parent: null,
   title: id,
   blocks: [],

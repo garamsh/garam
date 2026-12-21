@@ -3,6 +3,7 @@ package tokenbroker_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -127,12 +128,31 @@ func TestPrincipalFor_NamesTheActiveRegisteredBotOfTheSandboxAlone(t *testing.T)
 	assert.False(t, held, "and holds no credential to ask garam with")
 }
 
-// personal is the personal bot pat, and nothing else, while err is nil.
-type personal struct{ err error }
+// personal is the personal bots of a PC: pat, unless bots is set. err
+// fails the read, declareErr the declaring, and declared counts it.
+type personal struct {
+	bots       []tokenbroker.PersonalBot
+	err        error
+	declareErr error
+	declared   int
+	slow       bool
+}
 
-func (p personal) PersonalBots(context.Context) ([]tokenbroker.PersonalBot, error) {
+func (p *personal) Declare(context.Context) error {
+	p.declared++
+	return p.declareErr
+}
+
+func (p *personal) PersonalBots(ctx context.Context) ([]tokenbroker.PersonalBot, error) {
+	if p.slow {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	if p.err != nil {
 		return nil, p.err
+	}
+	if p.bots != nil {
+		return p.bots, nil
 	}
 	return []tokenbroker.PersonalBot{{Bot: "pat-local", GRN: "grn:root/iam/bot/p1"}}, nil
 }
@@ -144,7 +164,7 @@ func TestBind_BindsTheServicesToEveryBotOfThisPCPersonalOnesIncluded(t *testing.
 	gw := &apps{}
 	b := tokenbroker.NewBinder(registrations{}, &platform{}, gw,
 		tokenbroker.WithServices(map[string]tokenbroker.Service{"garam": garamService}),
-		tokenbroker.WithPersonalBots(personal{}))
+		tokenbroker.WithPersonalBots(&personal{}))
 
 	require.NoError(t, b.Bind(t.Context()))
 
@@ -180,7 +200,7 @@ func TestBind_TheServiceAnswersTheConnectionOfItsNameAndNoOrganizationsOne(t *te
 
 func TestBind_KeepsThePersonalBotsItHadWhereTheyCannotBeRead(t *testing.T) {
 	gw := &apps{}
-	p := &flaky{}
+	p := &personal{}
 	b := tokenbroker.NewBinder(registrations{}, &platform{}, gw,
 		tokenbroker.WithServices(map[string]tokenbroker.Service{"garam": garamService}), tokenbroker.WithPersonalBots(p))
 	require.NoError(t, b.Bind(t.Context()))
@@ -197,15 +217,9 @@ func TestBind_KeepsThePersonalBotsItHadWhereTheyCannotBeRead(t *testing.T) {
 	}())
 }
 
-// flaky is personal whose err can be set.
-type flaky struct{ err error }
-
-func (f *flaky) PersonalBots(ctx context.Context) ([]tokenbroker.PersonalBot, error) {
-	return personal{err: f.err}.PersonalBots(ctx)
-}
-
 func TestPrincipalFor_NamesThePersonalBotByItsGRNAndSandbox(t *testing.T) {
-	b := tokenbroker.NewBinder(registrations{}, &platform{}, &apps{}, tokenbroker.WithPersonalBots(personal{}))
+	b := tokenbroker.NewBinder(registrations{}, &platform{}, &apps{}, tokenbroker.WithPersonalBots(&personal{}))
+	require.NoError(t, b.Bind(t.Context()))
 
 	principal, ok, err := b.PrincipalFor(t.Context(), egresssocket.ID("pat-local"), "grn:root/iam/bot/p1")
 	require.NoError(t, err)
@@ -216,4 +230,92 @@ func TestPrincipalFor_NamesThePersonalBotByItsGRNAndSandbox(t *testing.T) {
 	_, ok, err = b.PrincipalFor(t.Context(), egresssocket.ID("pat-local"), "grn:root/iam/bot/p2")
 	require.NoError(t, err)
 	assert.False(t, ok, "another bot's GRN")
+}
+
+func TestPrincipalFor_AnswersFromTheLastBindAndReadsNoList(t *testing.T) {
+	p := &personal{}
+	b := tokenbroker.NewBinder(registrations{}, &platform{}, &apps{}, tokenbroker.WithPersonalBots(p))
+
+	_, ok, err := b.PrincipalFor(t.Context(), egresssocket.ID("pat-local"), "grn:root/iam/bot/p1")
+	require.NoError(t, err)
+	assert.False(t, ok, "a bot no Bind has read is not known")
+
+	require.NoError(t, b.Bind(t.Context()))
+	p.err = errorx.New(errorx.KindUnavailable, "garam.sh did not answer")
+	for range 3 {
+		_, ok, err = b.PrincipalFor(t.Context(), egresssocket.ID("pat-local"), "grn:root/iam/bot/p1")
+		require.NoError(t, err)
+		assert.True(t, ok, "a request neither reads garam's list nor loses the bot when garam is down")
+	}
+	assert.Equal(t, 1, p.declared, "only a Bind declares")
+}
+
+func TestBind_TwoPersonalBotsOfOneGRNAreBoundToNeitherAndTwoOfTheirOwnToBoth(t *testing.T) {
+	gw := &apps{}
+	p := &personal{bots: []tokenbroker.PersonalBot{
+		{Bot: "pat-local", GRN: "grn:root/iam/bot/p1"}, {Bot: "quin-local", GRN: "grn:root/iam/bot/p1"},
+		{Bot: "rae-local", GRN: "grn:root/iam/bot/p3"}, {Bot: "sol-local", GRN: "grn:root/iam/bot/p4"},
+	}}
+	b := tokenbroker.NewBinder(registrations{}, &platform{}, gw,
+		tokenbroker.WithServices(map[string]tokenbroker.Service{"garam": garamService}), tokenbroker.WithPersonalBots(p))
+
+	require.NoError(t, b.Bind(t.Context()))
+
+	assert.Empty(t, b.Of("pat-local"), "a GRN two bots claim is neither's")
+	assert.Empty(t, b.Of("quin-local"))
+	assert.Len(t, b.Of("rae-local"), 1)
+	assert.Len(t, b.Of("sol-local"), 1)
+	for _, c := range []struct{ name, uid string }{{"pat-local", "grn:root/iam/bot/p1"}, {"quin-local", "grn:root/iam/bot/p1"}} {
+		_, ok, err := b.PrincipalFor(t.Context(), egresssocket.ID(c.name), c.uid)
+		require.NoError(t, err)
+		assert.False(t, ok, c.name)
+	}
+	rae, ok, err := b.PrincipalFor(t.Context(), egresssocket.ID("rae-local"), "grn:root/iam/bot/p3")
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Equal(t, "grn:root/iam/bot/p3", rae.Bot)
+}
+
+func TestPrincipalFor_RefusesAPersonalSandboxSentWithAnotherBotsUid(t *testing.T) {
+	p := &personal{bots: []tokenbroker.PersonalBot{
+		{Bot: "rae-local", GRN: "grn:root/iam/bot/p3"}, {Bot: "sol-local", GRN: "grn:root/iam/bot/p4"},
+	}}
+	b := tokenbroker.NewBinder(registrations{}, &platform{}, &apps{}, tokenbroker.WithPersonalBots(p))
+	require.NoError(t, b.Bind(t.Context()))
+
+	_, ok, err := b.PrincipalFor(t.Context(), egresssocket.ID("rae-local"), "grn:root/iam/bot/p4")
+
+	require.NoError(t, err)
+	assert.False(t, ok, "rae's workspace does not act as sol")
+}
+
+func TestBind_DeclaresBeforeItReadsAndBindsTheBotsWhoseDeclaringFailedOnceTheyAreDeclared(t *testing.T) {
+	p := &personal{declareErr: errorx.New(errorx.KindUnavailable, "garam.sh did not answer")}
+	gw := &apps{}
+	b := tokenbroker.NewBinder(registrations{}, &platform{}, gw,
+		tokenbroker.WithServices(map[string]tokenbroker.Service{"garam": garamService}), tokenbroker.WithPersonalBots(p))
+
+	err := b.Bind(t.Context())
+
+	require.Error(t, err)
+	assert.Len(t, b.Of("pat-local"), 1, "the bots garam holds are bound whatever failed to be declared")
+	assert.Equal(t, 1, p.declared)
+}
+
+func TestBind_AskedOfPersonalBotsWithinTheTimeOfOneRequestToGaram(t *testing.T) {
+	t.Parallel()
+	p := &personal{slow: true}
+	b := tokenbroker.NewBinder(registrations{}, &platform{}, &apps{}, tokenbroker.WithPersonalBots(p))
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+
+	go func() { done <- b.Bind(ctx) }()
+
+	select {
+	case err := <-done:
+		require.Error(t, err)
+	case <-time.After(15 * time.Second):
+		t.Fatal("Bind waited past the time of one request")
+	}
 }

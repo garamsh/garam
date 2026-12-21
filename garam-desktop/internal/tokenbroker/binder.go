@@ -56,8 +56,12 @@ type PersonalBot struct {
 	GRN string
 }
 
-// PersonalBots answers this PC's personal bots.
+// PersonalBots are this PC's personal bots. Declare has garam hold a
+// GRN for each that it holds none for, and may fail for some and not
+// others, the error saying which; PersonalBots only reads, and declares
+// nothing.
 type PersonalBots interface {
+	Declare(ctx context.Context) error
 	PersonalBots(ctx context.Context) ([]PersonalBot, error)
 }
 
@@ -79,6 +83,9 @@ type Binder struct {
 
 	mu   sync.Mutex
 	apps []egress.App
+	// known are the personal bots of the last Bind that read them, which
+	// PrincipalFor answers from: a token request reads no list.
+	known []PersonalBot
 }
 
 var _ Workspaces = (*Binder)(nil)
@@ -136,15 +143,12 @@ func (b *Binder) Bind(ctx context.Context) error {
 	before := slices.Clone(b.apps)
 	b.mu.Unlock()
 	var failed []error
-	if b.personal != nil {
-		personal, err := b.personal.PersonalBots(ctx)
-		if err != nil {
-			failed = append(failed, fmt.Errorf("read the personal bots: %w", err))
-			apps = append(apps, kept(before, personalBound(before))...)
-		}
-		for _, p := range personal {
-			apps = append(apps, b.serviceApps(p.Bot, p.GRN, PersonalOrganization)...)
-		}
+	personal, personalRead := b.readPersonal(ctx, &failed)
+	if b.personal != nil && !personalRead {
+		apps = append(apps, kept(before, personalBound(before))...)
+	}
+	for _, p := range personal {
+		apps = append(apps, b.serviceApps(p.Bot, p.GRN, PersonalOrganization)...)
 	}
 	for _, org := range orgs {
 		conns, err := b.platform.Connections(ctx, org)
@@ -164,8 +168,52 @@ func (b *Binder) Bind(ctx context.Context) error {
 	}
 	b.mu.Lock()
 	b.apps = apps
+	if personalRead {
+		b.known = personal
+	}
 	b.mu.Unlock()
 	return errors.Join(failed...)
+}
+
+// readPersonal declares the personal bots garam holds none for, then
+// reads them, both within the time one request to garam is given. A bot
+// that could not be declared is bound once it is; the others are bound
+// now. A GRN that more than one bot holds is bound to none of them. It
+// answers false where the list could not be read, which keeps what was
+// known before.
+func (b *Binder) readPersonal(ctx context.Context, failed *[]error) ([]PersonalBot, bool) {
+	if b.personal == nil {
+		return nil, true
+	}
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	if err := b.personal.Declare(ctx); err != nil {
+		*failed = append(*failed, fmt.Errorf("declare the personal bots: %w", err))
+	}
+	read, err := b.personal.PersonalBots(ctx)
+	if err != nil {
+		*failed = append(*failed, fmt.Errorf("read the personal bots: %w", err))
+		return nil, false
+	}
+	return distinct(read), true
+}
+
+// distinct is bots without those that share a GRN, or a bot, with
+// another: two local bots are never one principal, and neither of two
+// that claim it is told from the other.
+func distinct(bots []PersonalBot) []PersonalBot {
+	var out []PersonalBot
+	for i, p := range bots {
+		if p.Bot == "" || p.GRN == "" {
+			continue
+		}
+		if slices.ContainsFunc(bots[:i], func(o PersonalBot) bool { return o.GRN == p.GRN || o.Bot == p.Bot }) ||
+			slices.ContainsFunc(bots[i+1:], func(o PersonalBot) bool { return o.GRN == p.GRN || o.Bot == p.Bot }) {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 // granted is the apps of r of conns: each connection whose allow list
@@ -235,8 +283,8 @@ func (b *Binder) Of(bot string) []egress.App {
 
 // PrincipalFor implements Workspaces: the bot of an active
 // registration whose id is uid and whose bot's workspace id is
-// sandboxName, as this PC's records hold it, or the personal bot whose
-// GRN is uid and whose workspace id is sandboxName.
+// sandboxName, as this PC's records hold it, or the personal bot of the
+// last Bind whose GRN is uid and whose workspace id is sandboxName.
 func (b *Binder) PrincipalFor(ctx context.Context, sandboxName, uid string) (Principal, bool, error) {
 	regs, err := b.registrations.List(ctx)
 	if err != nil {
@@ -261,13 +309,9 @@ func (b *Binder) PrincipalFor(ctx context.Context, sandboxName, uid string) (Pri
 			},
 		}, true, nil
 	}
-	if b.personal == nil {
-		return Principal{}, false, nil
-	}
-	personal, err := b.personal.PersonalBots(ctx)
-	if err != nil {
-		return Principal{}, false, err
-	}
+	b.mu.Lock()
+	personal := slices.Clone(b.known)
+	b.mu.Unlock()
 	if j := slices.IndexFunc(personal, func(p PersonalBot) bool { return p.GRN == uid && egresssocket.ID(p.Bot) == sandboxName }); j >= 0 {
 		return Principal{Bot: personal[j].GRN}, true, nil
 	}

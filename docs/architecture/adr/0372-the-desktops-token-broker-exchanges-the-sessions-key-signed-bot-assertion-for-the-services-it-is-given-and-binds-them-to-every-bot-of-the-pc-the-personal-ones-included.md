@@ -39,8 +39,10 @@ carries what ADR-0367 left open on a PC.
 2. **The broker refuses an answer that is not what it asked for:** a
    token that lives over 600 seconds, one that is not DPoP, one whose
    `cnf.jkt` is not the thumbprint of the `proof_jwk` it sent, one
-   whose `act.sub` is not the bot's GRN, one with no `sub`, and one
-   that is not visible ASCII. The gateway is answered `UNAVAILABLE`;
+   whose `act.sub` is not the bot's GRN, one with no `sub`, one whose
+   `exp` is not after the request began or whose `scope` is not the
+   scope asked, and one that is not visible ASCII. The token lives
+   from the request's start, or to its own `exp` if that is earlier. The gateway is answered `UNAVAILABLE`;
    a refusal garam decided is `PERMISSION_DENIED`, a malformed exchange
    `INTERNAL`.
 3. **A service is bound to every bot of the PC**, registered or
@@ -52,7 +54,14 @@ carries what ADR-0367 left open on a PC.
 4. **A personal bot is the PC's bot no registration made**, held by
    the name it has here: the desktop lists garam's personal bots and
    declares the one a local bot has none of. garam's record is the only
-   one, and the PC keeps none.
+   one, and the PC keeps none. Each bind declares first, a bot that
+   fails leaving the others declared, then reads, within the time of one
+   request to garam, and keeps what it read for the token requests that
+   follow: a request reads no list, and a read declares nothing. A GRN
+   that two local bots hold is bound to neither and logged, and a
+   request names a personal bot only by its own Sandbox name and GRN
+   together. The gateway's token cache is keyed by the Sandbox as well,
+   so bots that share a secret's name never share a token.
 5. **A connection that is not a service is asked of garam as before**,
    with the registered bot's credential, and a personal bot has none.
    That credential, and the mailbox, board and Cowork calls that
@@ -72,6 +81,8 @@ carries what ADR-0367 left open on a PC.
 
 - Services differ by bot, so one setting for the PC cannot serve.
 - Two local bots share a name and garam's list cannot tell them apart.
+- A bind's declaring is too slow to wait for, and a bot is unbound for
+  the time it takes.
 
 ## Options considered
 

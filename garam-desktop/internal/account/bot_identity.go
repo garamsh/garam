@@ -43,25 +43,34 @@ func (p RegisteredBots) ExchangeForBot(ctx context.Context, bot string, proofJWK
 	return BotToken{AccessToken: token.AccessToken, TokenType: token.TokenType, ExpiresIn: token.ExpiresIn}, nil
 }
 
-// PersonalBotGRN answers the GRN garam holds the person's personal bot
-// of the name by under root, declaring the bot where garam holds none.
+// PersonalBotGRNs answers the GRN garam holds each of the person's
+// personal bots by under root, by the bot's name. It declares nothing.
 // garam keeps the record, so this PC keeps none of its own.
-func (p RegisteredBots) PersonalBotGRN(ctx context.Context, name string) (string, error) {
+func (p RegisteredBots) PersonalBotGRNs(ctx context.Context) (map[string]string, error) {
 	api, err := p.Client.session.SignedIn(ctx)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	listed, err := api.ListPersonalBotsWithResponse(ctx)
 	if err != nil {
-		return "", errorx.Wrap(err, "list the personal bots", errorx.KindUnavailable)
+		return nil, errorx.Wrap(err, "list the personal bots", errorx.KindUnavailable)
 	}
 	if listed.JSON200 == nil {
-		return "", refusal(listed.HTTPResponse, listed.Body)
+		return nil, refusal(listed.HTTPResponse, listed.Body)
 	}
+	grns := make(map[string]string, len(listed.JSON200.Bots))
 	for _, b := range listed.JSON200.Bots {
-		if b.Name == name {
-			return b.Grn, nil
-		}
+		grns[b.Name] = b.Grn
+	}
+	return grns, nil
+}
+
+// DeclarePersonalBot has garam hold a personal bot of the name for the
+// person and answers its GRN.
+func (p RegisteredBots) DeclarePersonalBot(ctx context.Context, name string) (string, error) {
+	api, err := p.Client.session.SignedIn(ctx)
+	if err != nil {
+		return "", err
 	}
 	declared, err := api.DeclarePersonalBotWithResponse(ctx, platformsdk.PersonalBotDeclaration{Name: name})
 	if err != nil {

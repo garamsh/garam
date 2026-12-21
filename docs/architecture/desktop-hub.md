@@ -887,11 +887,14 @@ signs.
   services of `GARAM_TOKEN_SERVICES` (`cmd/garam-desktop/services.go`)
   are bound to each, and a personal bot is the local bot no
   registration made, held by its name in garam's list, which the
-  desktop declares it in (`internal/account/bot_identity.go`).
+  desktop declares it in (`internal/account/bot_identity.go`) at each
+  bind, which keeps the list the token requests are answered from; a
+  GRN two local bots hold is bound to neither.
 - A request for a service is answered by the exchange the session's key
   signs, with the gateway's `proof_jwk` as `cnf.jwk`, and refused
   unless the token lives at most 600 seconds, is DPoP, is bound to that
-  key and acts for that bot (`tokenbroker.checkDelegated`).
+  key, acts for that bot, expires after the request began and is scoped
+  to what was asked (`tokenbroker.checkDelegated`).
 - The daemon gives each bot its own proxy and LLM sockets
   (`bot/api/egresssocket`) and binds no other bot's and never the
   broker's.

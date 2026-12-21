@@ -234,6 +234,8 @@ type Exchange struct {
 	Scope         []string
 	// Bound is the thumbprint of the assertion's cnf.jwk.
 	Bound string
+	// JWK is the assertion's cnf.jwk as it was sent.
+	JWK json.RawMessage
 }
 
 // exchange answers a desktop's exchange for a bot as garam-server's
@@ -264,10 +266,17 @@ func (i *Issuer) exchange(w http.ResponseWriter, r *http.Request, base string, p
 			JWK jose.JSONWebKey `json:"jwk"`
 		} `json:"cnf"`
 	}
-	if token.Claims(head.JSONWebKey.Key, &claims) != nil {
+	var raw struct {
+		CNF struct {
+			JWK json.RawMessage `json:"jwk"`
+		} `json:"cnf"`
+	}
+	var sent json.RawMessage
+	if token.Claims(head.JSONWebKey.Key, &claims) != nil || token.Claims(head.JSONWebKey.Key, &raw) != nil {
 		refuse()
 		return
 	}
+	sent = raw.CNF.JWK
 	signer, err := head.JSONWebKey.Thumbprint(crypto.SHA256)
 	bound, err2 := claims.CNF.JWK.Thumbprint(crypto.SHA256)
 	if err != nil || err2 != nil || base64.RawURLEncoding.EncodeToString(signer) != proved.Thumbprint ||
@@ -281,7 +290,7 @@ func (i *Issuer) exchange(w http.ResponseWriter, r *http.Request, base string, p
 	i.spent["assertion:"+claims.ID] = true
 	jkt := base64.RawURLEncoding.EncodeToString(bound)
 	i.Exchanges = append(i.Exchanges, Exchange{Bot: claims.Subject, Audience: r.Form.Get("audience"),
-		Scope: strings.Fields(r.Form.Get("scope")), Bound: jkt})
+		Scope: strings.Fields(r.Form.Get("scope")), Bound: jkt, JWK: sent})
 	now := time.Now()
 	delegated := map[string]any{"iss": base, "sub": Subject, "act": map[string]any{"sub": claims.Subject},
 		"aud": r.Form.Get("audience"), "scope": r.Form.Get("scope"), "client_id": Client, "cnf": map[string]any{"jkt": jkt},

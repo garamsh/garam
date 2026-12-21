@@ -88,7 +88,13 @@ func (s *Session) ExchangeForBot(ctx context.Context, bot string, proofJWK json.
 	if err != nil {
 		return BotToken{}, err
 	}
-	assertion, err := s.botAssertion(key, bot, proofJWK, issuer.TokenEndpoint)
+	// The key is sent as it parsed, never as the caller wrote it: members
+	// it does not use, and whatever else rides in the bytes, stay behind.
+	bound, err := public.MarshalJSON()
+	if err != nil {
+		return BotToken{}, errorx.Wrap(err, "the proof key")
+	}
+	assertion, err := s.botAssertion(key, bot, bound, issuer.TokenEndpoint)
 	if err != nil {
 		return BotToken{}, err
 	}

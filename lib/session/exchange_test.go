@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/lib/session"
-	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
 // proofKey is a gateway's proof key: its public half as a JWK.
@@ -75,5 +74,25 @@ func TestExchangeForBot_ReportsTheEndpointsRefusalWithItsStatusAndCode(t *testin
 	assert.Equal(t, 400, refused.Status)
 	assert.Equal(t, "invalid_grant", refused.Code)
 	assert.Empty(t, issuer.Exchanges)
-	_ = issuertest.Subject
+}
+
+func TestExchangeForBot_SendsTheKeyAsItParsedAndNotTheBytesTheCallerHeld(t *testing.T) {
+	s, issuer := vaultSession(t, session.NewMemoryVault())
+	var members map[string]any
+	require.NoError(t, json.Unmarshal(proofKey(t), &members))
+	members["note"] = "not a member the exchange uses"
+	members["use"] = "sig"
+	loose, err := json.MarshalIndent(members, "  ", "\t")
+	require.NoError(t, err)
+
+	_, err = s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", loose, "codehub", []string{"read"})
+
+	require.NoError(t, err)
+	require.Len(t, issuer.Exchanges, 1)
+	var sent map[string]any
+	require.NoError(t, json.Unmarshal(issuer.Exchanges[0].JWK, &sent))
+	assert.NotContains(t, sent, "note", "a member of the caller's bytes the key does not hold")
+	assert.NotContains(t, string(issuer.Exchanges[0].JWK), "\n", "no whitespace of the caller's")
+	assert.Equal(t, "EC", sent["kty"])
+	assert.Equal(t, "P-256", sent["crv"])
 }

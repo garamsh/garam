@@ -76,7 +76,8 @@ func (d *delegator) Exchange(_ context.Context, bot string, jwk json.RawMessage,
 	if err != nil {
 		return tokenbroker.Delegated{}, err
 	}
-	claims := map[string]any{"sub": owner, "act": map[string]any{"sub": bot}, "cnf": map[string]any{"jkt": parsed.Thumbprint()}}
+	claims := map[string]any{"sub": owner, "act": map[string]any{"sub": bot}, "cnf": map[string]any{"jkt": parsed.Thumbprint()},
+		"exp": now.Add(10 * time.Minute).Unix(), "scope": strings.Join(scope, " ")}
 	out := tokenbroker.Delegated{TokenType: "DPoP", ExpiresIn: 10 * time.Minute}
 	if d.tamper != nil {
 		d.tamper(claims, &out)
@@ -127,7 +128,7 @@ func TestIssueToken_ExchangesForTheBotsTokenBoundToTheGatewaysKeyAndNeverReadsIt
 		assert.Empty(t, g.asked, "garam is not asked with the bot's own credential: "+name)
 		assert.NotContains(t, logs.String(), resp.GetAccessToken(), name)
 		assert.NotContains(t, logs.String(), "bot-credential", name)
-		_ = jkt
+		assert.Equal(t, jkt, boundTo(t, resp.GetAccessToken()), name)
 	}
 }
 
@@ -184,7 +185,16 @@ func TestIssueToken_RefusesAnExchangeAnswerThatIsNotWhatWasAskedForAndSendsNoTok
 		"a token that acts for no bot": func(c map[string]any, _ *tokenbroker.Delegated) { delete(c, "act") },
 		"a token that names no owner":  func(c map[string]any, _ *tokenbroker.Delegated) { delete(c, "sub") },
 		"a token that is not a JWT":    func(_ map[string]any, d *tokenbroker.Delegated) { d.AccessToken = "opaque" },
-		"a token with a line break":    func(_ map[string]any, d *tokenbroker.Delegated) { d.AccessToken = delegated(map[string]any{}) + "\n" },
+		"a token that expired already": func(c map[string]any, _ *tokenbroker.Delegated) {
+			c["exp"] = now.Add(-time.Second).Unix()
+		},
+		"a token with no expiry": func(c map[string]any, _ *tokenbroker.Delegated) { delete(c, "exp") },
+		"a token scoped to less": func(c map[string]any, _ *tokenbroker.Delegated) { c["scope"] = "document.read" },
+		"a token scoped to more": func(c map[string]any, _ *tokenbroker.Delegated) {
+			c["scope"] = "document.read document.write document.delete"
+		},
+		"a token with no scope":     func(c map[string]any, _ *tokenbroker.Delegated) { delete(c, "scope") },
+		"a token with a line break": func(_ map[string]any, d *tokenbroker.Delegated) { d.AccessToken = delegated(map[string]any{}) + "\n" },
 	} {
 		d := &delegator{tamper: tamper}
 		client, _, _ := serving(t, workspaces{}, newGaram(), withService(d))
@@ -206,6 +216,34 @@ func TestIssueToken_AcceptsATokenThatLivesTheWholeTenMinutes(t *testing.T) {
 	_, err := client.IssueToken(t.Context(), askWithKey("garam", egresssocket.ID("ann"), "REG1", jwk))
 
 	require.NoError(t, err)
+}
+
+func TestIssueToken_TakesTheScopeInAnyOrderAndNeverOutlivesTheTokensOwnExpiry(t *testing.T) {
+	d := &delegator{tamper: func(c map[string]any, _ *tokenbroker.Delegated) {
+		c["scope"] = "document.write document.read"
+		c["exp"] = now.Add(3 * time.Minute).Unix()
+	}}
+	client, _, _ := serving(t, workspaces{}, newGaram(), withService(d))
+	jwk, _ := gatewayKey(t)
+
+	resp, err := client.IssueToken(t.Context(), askWithKey("garam", egresssocket.ID("ann"), "REG1", jwk))
+
+	require.NoError(t, err)
+	assert.Equal(t, now.Add(3*time.Minute), resp.GetExpiresAt().AsTime())
+}
+
+func TestIssueToken_CountsTheLifetimeFromTheStartOfTheRequest(t *testing.T) {
+	d := &delegator{}
+	clock := now
+	client, _, _ := serving(t, workspaces{}, newGaram(), withService(d), func(c *tokenbroker.Config) {
+		c.Now = func() time.Time { t0 := clock; clock = clock.Add(5 * time.Second); return t0 }
+	})
+	jwk, _ := gatewayKey(t)
+
+	resp, err := client.IssueToken(t.Context(), askWithKey("garam", egresssocket.ID("ann"), "REG1", jwk))
+
+	require.NoError(t, err)
+	assert.Equal(t, now.Add(10*time.Minute), resp.GetExpiresAt().AsTime(), "the first reading of the clock is the start")
 }
 
 func TestIssueToken_AnswersGaramsRefusalOfTheExchangeByItsKind(t *testing.T) {

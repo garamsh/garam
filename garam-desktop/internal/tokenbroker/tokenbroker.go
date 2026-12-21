@@ -268,17 +268,24 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, bot, proofJWK s
 		log.Info("a token request is refused: the proof key does not check")
 		return nil, status.Error(codes.InvalidArgument, "the request carries no proof key that checks")
 	}
+	started := b.cfg.Now()
 	delegated, err := b.cfg.Delegation.Exchange(ctx, bot, json.RawMessage(proofJWK), service.Audience, service.Scope)
 	var owner string
+	var expiry time.Time
 	if err == nil {
-		owner, err = checkDelegated(delegated, bot, key.Thumbprint())
+		owner, expiry, err = checkDelegated(delegated, bot, key.Thumbprint(), service.Scope, started)
 	}
 	if err != nil {
 		refused := delegationStatus(err)
 		log.Info("garam issued no token", "code", status.Code(refused).String(), "error", err)
 		return nil, refused
 	}
-	expires := b.cfg.Now().Add(delegated.ExpiresIn)
+	// The lifetime runs from the request's start: garam began counting
+	// after it, so the token never outlives what the broker believes.
+	expires := started.Add(delegated.ExpiresIn)
+	if expiry.Before(expires) {
+		expires = expiry
+	}
 	log.Info("a token is issued", "expiresAt", expires, "tokenType", delegated.TokenType)
 	comment, ok := connection.UserAgentCommentOf(bot, owner)
 	if !ok {
@@ -293,12 +300,15 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, bot, proofJWK s
 
 // checkDelegated refuses what garam answered unless it is a DPoP token
 // of at most ten minutes, bound to jkt, acting for bot, with an owner,
-// and answers the owner's GRN. The signature is not checked: garam
+// that expires after started and is scoped to exactly scope, and
+// answers the owner's GRN and the token's own expiry. The signature is not checked: garam
 // issued the token over the connection the session holds, and the
 // broker checks only that it is the token it asked for.
-func checkDelegated(d Delegated, bot, jkt string) (string, error) {
+func checkDelegated(d Delegated, bot, jkt string, scope []string, started time.Time) (string, time.Time, error) {
 	var claims struct {
 		Subject string `json:"sub"`
+		Expires *int64 `json:"exp"`
+		Scope   string `json:"scope"`
 		Actor   struct {
 			Subject string `json:"sub"`
 		} `json:"act"`
@@ -313,24 +323,37 @@ func checkDelegated(d Delegated, bot, jkt string) (string, error) {
 	}
 	switch {
 	case d.ExpiresIn <= 0 || d.ExpiresIn > maxLifetime:
-		return "", fmt.Errorf("%w: the token lives %s, over the %s the exchange allows", errAnswer, d.ExpiresIn, maxLifetime)
+		return "", time.Time{}, fmt.Errorf("%w: the token lives %s, over the %s the exchange allows", errAnswer, d.ExpiresIn, maxLifetime)
 	case !strings.EqualFold(d.TokenType, dpop):
-		return "", fmt.Errorf("%w: the token is not a DPoP token", errAnswer)
+		return "", time.Time{}, fmt.Errorf("%w: the token is not a DPoP token", errAnswer)
 	case len(parts) != 3 || decoded != nil || json.Unmarshal(payload, &claims) != nil:
-		return "", fmt.Errorf("%w: the token is not a JWT", errAnswer)
+		return "", time.Time{}, fmt.Errorf("%w: the token is not a JWT", errAnswer)
 	case claims.Subject == "":
-		return "", fmt.Errorf("%w: the token names no owner", errAnswer)
+		return "", time.Time{}, fmt.Errorf("%w: the token names no owner", errAnswer)
 	case claims.Confirmation.JKT != jkt:
-		return "", fmt.Errorf("%w: the token is not bound to the key the request carried", errAnswer)
+		return "", time.Time{}, fmt.Errorf("%w: the token is not bound to the key the request carried", errAnswer)
 	case claims.Actor.Subject != bot:
-		return "", fmt.Errorf("%w: the token does not act for the bot asked", errAnswer)
+		return "", time.Time{}, fmt.Errorf("%w: the token does not act for the bot asked", errAnswer)
+	case claims.Expires == nil || !time.Unix(*claims.Expires, 0).After(started):
+		return "", time.Time{}, fmt.Errorf("%w: the token carries no expiry after the request", errAnswer)
+	case !sameScope(claims.Scope, scope):
+		return "", time.Time{}, fmt.Errorf("%w: the token is not scoped to what was asked", errAnswer)
 	}
 	for i := 0; i < len(d.AccessToken); i++ {
 		if c := d.AccessToken[i]; c < 0x21 || c > 0x7e {
-			return "", fmt.Errorf("%w: the token is not visible ASCII", errAnswer)
+			return "", time.Time{}, fmt.Errorf("%w: the token is not visible ASCII", errAnswer)
 		}
 	}
-	return claims.Subject, nil
+	return claims.Subject, time.Unix(*claims.Expires, 0), nil
+}
+
+// sameScope reports whether the scope claim names exactly the actions
+// asked, in any order.
+func sameScope(claim string, asked []string) bool {
+	got := strings.Fields(claim)
+	slices.Sort(got)
+	want := slices.Sorted(slices.Values(asked))
+	return slices.Equal(got, want)
 }
 
 // delegationStatus is the answer to the gateway for a failed exchange:

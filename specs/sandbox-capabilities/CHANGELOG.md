@@ -1,0 +1,43 @@
+# Changelog
+
+The spec's own versions, [semver](https://semver.org/). Capability versions are in [capabilities.md](capabilities.md).
+
+## 1.0.0-rc.3 (unreleased)
+
+Known implementations, and the wording that follows mvmd's own.
+
+- `suspend-snapshot`: the value gains the field `images`, each container's name and image digest, which the next Pod's images must match by name (with `multi-container`).
+- Known implementations: mvmd passes BASE-6 from its dev.10 release, refuses a second container and an init container at admission, and has no Sandbox count limit of its own (a `ResourceQuota` on `count/sandboxes.agents.x-k8s.io` is the cluster's). Sharing an `emptyDir` inside the guest, image volumes together with `multi-container`, `images` in `suspend-snapshot` and `multi-container` itself are planned in mvmd#1293 (not yet released). Its dev.11 release uses this spec's names, the audience and ClusterRole `sandbox-node-api`, and `file-conflict`.
+- Known implementations: mvmd's dev.12 release announces `multi-container/v1`, admits several containers, init containers and sidecars, mounts `emptyDir` (shared between the containers) and image volumes, ignores PVC, `configMap`, projected and CSI volumes, and refuses `hostNetwork`, `hostPID`, `hostIPC` and privileged containers on its classes.
+- The CRD descriptions are the same text in mvmd's CRDs; mvmd takes the spec's wording (mvmd#1297 follow-up).
+
+No capability's version changes.
+
+## 1.0.0-rc.2 (unreleased)
+
+Pod-level multi-container semantics.
+
+- New capability `multi-container/v1`: one sandbox with several regular containers, init containers in order, and sidecars, with the Kubernetes meaning. Without it the implementation refuses, at admission, a Pod with more than one regular container or with an init container (before, refusing a second container was optional).
+- Node API: the optional query parameter `container` on `exec`, `terminal`, and the file calls; default the main container (the Pod's `kubectl.kubernetes.io/default-container`, else its first regular container). Ports, the port proxy and sockets are per Pod and take none. A new problem, `container-not-found` (404).
+- `suspend-memory` and `snapshot` cover all of a sandbox's containers together. `template-restore` is keyed by all the container images.
+- `plugins`: an entry of `sandbox.garam.sh/plugins` may name a `container`; default the main container.
+- Conformance: BASE-8 and MULTI-1 to MULTI-11.
+
+mvmd implements it in mvmd#1293.
+
+## 1.0.0-rc.1 (unreleased)
+
+First version.
+
+- Capability announcement: the RuntimeClass annotation `sandbox.garam.sh/capabilities`.
+- Basic functions, and v1 of `node-api`, `node-wake`, `suspend-memory`, `snapshot`, `template-restore`, `plugins`, `display`, `grow-disk`, `egress` and `trust-policy`.
+- Annotations, conditions and the finalizer under `sandbox.garam.sh`.
+- CRDs `EgressPolicy`, `EgressRoute`, `SandboxSnapshot` and `TrustPolicy`, `sandbox.garam.sh/v1alpha1`.
+- Workspace node API v1, with problem types `tag:sandbox.garam.sh,2026:node-api/<name>`, the ServiceAccount audience `sandbox-node-api` and the ClusterRole `sandbox-node-api`.
+- Conformance statements.
+
+mvmd sizes the root disk from `ephemeral-storage` from its dev.10 release, so it passes BASE-6 from then.
+
+Candidates for a later version: a machine-readable announcement of which Pod volumes an implementation refuses or ignores (documentation only in v1).
+
+Taken from mvmd's `mvmd.garam.sh` contract with only the names changed, except: `grow-disk` has no implementation yet; the root disk is sized from `ephemeral-storage`; the route placeholder is `{sandbox-route:<name>}`; a patch conflict is `file-conflict` (409) rather than `sandbox-not-running`; egress control is not a basic function; the `WWW-Authenticate` realm is not part of the contract.

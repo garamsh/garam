@@ -90,6 +90,13 @@ approved by Cupa.
   through the daemon's socket, and the console says only that its
   screen is seen there. Take over answers the bot `taken-over` until
   Hand back.
+  The desktop app carries a mark above every screen, outside the tab,
+  while a bot operates a target at that PC, the owner holds one or a
+  watch looks at one; the mark has the instant stop, which takes over
+  every target a bot operates in one press (the button, or Ctrl or
+  Command + Shift + `.`) and so ends the bot's call at once. The tab
+  asks before it empties a profile and can hide what is typed into a
+  held screen's field; the watch reads no frame over 8 MiB.
   While someone holds a target, the stream goes to them alone. A
   sign-in made then becomes the bot's, which the tab says, and Clear
   profile empties it. A bot asks for a take over rather than solve a

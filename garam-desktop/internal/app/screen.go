@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"sync"
 	"time"
 
@@ -48,13 +49,19 @@ type ScreenService struct {
 	emit   func(event string, data any)
 
 	mu      sync.Mutex
-	watches map[string]context.CancelFunc
+	watches map[string]watched
+}
+
+// watched is an open watch: what it looks at and how it ends.
+type watched struct {
+	bot, target string
+	cancel      context.CancelFunc
 }
 
 // NewScreenService returns the service over client; emit carries the
 // watch's events to the page.
 func NewScreenService(client *place.Client, emit func(event string, data any)) *ScreenService {
-	return &ScreenService{client: client, emit: emit, watches: map[string]context.CancelFunc{}}
+	return &ScreenService{client: client, emit: emit, watches: map[string]watched{}}
 }
 
 // ScreenTargets lists the targets of the bot that show a screen.
@@ -108,7 +115,7 @@ func (s *ScreenService) Watch(ctx context.Context, bot, target, watch string) er
 		cancel()
 		return errorx.New(errorx.KindInvalidArgument, "the watch is already open")
 	}
-	s.watches[watch] = cancel
+	s.watches[watch] = watched{bot: bot, target: target, cancel: cancel}
 	s.mu.Unlock()
 	go func() {
 		err := s.client.WatchScreen(run, bot, target, func(png []byte) {
@@ -133,10 +140,81 @@ func (s *ScreenService) Watch(ctx context.Context, bot, target, watch string) er
 // Unwatch closes a watch. A watch already ended is let go.
 func (s *ScreenService) Unwatch(watch string) {
 	s.mu.Lock()
-	cancel, ok := s.watches[watch]
+	w, ok := s.watches[watch]
 	delete(s.watches, watch)
 	s.mu.Unlock()
 	if ok {
-		cancel()
+		w.cancel()
 	}
+}
+
+// ScreenActivity is a screen target the owner must be shown at all
+// times, wherever the app is: one a bot is operating, one the owner
+// holds, or one a watch is open on (garam ADR 0366).
+type ScreenActivity struct {
+	Bot    string `json:"bot"`
+	Target string `json:"target"`
+	// Running is true while the bot's browser runs, which the bot is
+	// operating.
+	Running bool `json:"running"`
+	// Held is true while the owner has taken the target over.
+	Held bool `json:"held"`
+	// Watched is true while a watch of this app is open on it.
+	Watched bool `json:"watched"`
+}
+
+// Activity lists the targets of every bot at this PC that are being
+// operated, held or watched. A bot whose screen cannot be read is left
+// out and the error says so.
+func (s *ScreenService) Activity(ctx context.Context) ([]ScreenActivity, error) {
+	ctx, cancel := context.WithTimeout(ctx, screenWait)
+	defer cancel()
+	bots, err := s.client.Bots(ctx)
+	if err != nil {
+		return []ScreenActivity{}, err
+	}
+	s.mu.Lock()
+	open := map[[2]string]bool{}
+	for _, w := range s.watches {
+		open[[2]string{w.bot, w.target}] = true
+	}
+	s.mu.Unlock()
+	active := []ScreenActivity{}
+	var failed []error
+	for _, bot := range bots {
+		targets, err := s.client.ScreenTargets(ctx, bot.Name)
+		if err != nil {
+			failed = append(failed, err)
+			continue
+		}
+		for _, t := range targets {
+			a := ScreenActivity{
+				Bot: bot.Name, Target: t.Target,
+				Running: t.State == v1alpha1.ScreenRunning, Held: t.Held,
+				Watched: open[[2]string{bot.Name, t.Target}],
+			}
+			if a.Running || a.Held || a.Watched {
+				active = append(active, a)
+			}
+		}
+	}
+	return active, errors.Join(failed...)
+}
+
+// StopAll is the instant stop: it takes over every target a bot is
+// operating, which ends the bot's call at once and answers its next
+// ones taken-over until the owner hands the target back. A target the
+// owner holds already is left as it is.
+func (s *ScreenService) StopAll(ctx context.Context) error {
+	active, err := s.Activity(ctx)
+	failed := []error{err}
+	for _, a := range active {
+		if !a.Running || a.Held {
+			continue
+		}
+		if err := s.TakeOver(ctx, a.Bot, a.Target); err != nil && !errors.Is(err, place.ErrScreenHeld) {
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
 }

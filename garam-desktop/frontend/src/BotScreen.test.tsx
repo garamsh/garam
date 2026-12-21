@@ -102,19 +102,44 @@ test("sends the text typed while holding, and none while the bot has the screen"
   );
 });
 
-test("clears the profile and says why a refusal came", async () => {
+test("asks before it clears the profile, and clears nothing when kept", async () => {
   const { core } = daemon();
   render(<BotScreen core={core} bot="mira" />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Clear profile" }));
+  expect(core.clearProfile).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(core.clearProfile).not.toHaveBeenCalled();
+});
+
+test("clears the profile once confirmed and says why a refusal came", async () => {
+  const { core } = daemon();
+  render(<BotScreen core={core} bot="mira" />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Clear profile" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
   expect(await screen.findByRole("status")).toBeDefined();
   expect(core.clearProfile).toHaveBeenCalledWith("mira", "browser");
 
   core.clearProfile.mockRejectedValueOnce(new Error("the bot holds a task"));
   fireEvent.click(screen.getByRole("button", { name: "Clear profile" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
   expect((await screen.findByRole("alert")).textContent).toContain(
     "the bot holds a task",
   );
+});
+
+test("hides what is typed where the person says it is a password", async () => {
+  const { core } = daemon();
+  render(<BotScreen core={core} bot="mira" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Take over" }));
+  const field = await screen.findByLabelText("Text to type");
+  expect(field.getAttribute("type")).toBe("text");
+
+  fireEvent.click(screen.getByLabelText("Hide what I type (a password)"));
+
+  expect(field.getAttribute("type")).toBe("password");
 });
 
 test("says a bot with no browser target has no screen", async () => {

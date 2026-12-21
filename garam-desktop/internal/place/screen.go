@@ -20,6 +20,12 @@ import (
 // screenSince is the release that added a Bot's screen calls (VER-3).
 const screenSince = "0.25.0"
 
+// maxFrameLine bounds one event of a watch. The daemon sends no frame
+// over 4 MiB (SCREEN-12), which base64 and the event's JSON bring to
+// under 8 MiB: a longer line is no frame and ends the watch, rather than
+// being held whole in memory.
+const maxFrameLine = 8 << 20
+
 // The refusals of a Bot's screen a caller acts on (SCREEN-4, SCREEN-5, SCREEN-7).
 var (
 	// ErrScreenHeld is a target the owner took over already.
@@ -116,7 +122,7 @@ func (c *Client) WatchScreen(ctx context.Context, bot, target string, frame func
 		return answer{status: response.StatusCode, body: data}.failure(http.MethodGet, path)
 	}
 	lines := bufio.NewScanner(response.Body)
-	lines.Buffer(make([]byte, 0, 1<<20), 64<<20)
+	lines.Buffer(make([]byte, 0, 1<<20), maxFrameLine)
 	for lines.Scan() {
 		data, ok := strings.CutPrefix(lines.Text(), "data: ")
 		if !ok {

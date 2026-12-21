@@ -2,6 +2,9 @@ package place_test
 
 import (
 	"context"
+	"net/http"
+	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -10,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -104,4 +108,31 @@ func TestScreen_ClearProfileIsRefusedWhileTheBotHoldsATask(t *testing.T) {
 	require.NoError(t, client.ClearProfile(t.Context(), "mira", "browser"), "a Bot with no task")
 	require.NoError(t, daemon.StartTask("mira", "Browses"))
 	require.ErrorIs(t, client.ClearProfile(t.Context(), "mira", "browser"), place.ErrScreenBusy)
+}
+
+func TestScreen_WatchEndsAtAnEventOverTheFrameBound(t *testing.T) {
+	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}})
+	inner := daemon.Handler()
+	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/frames") {
+			inner.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		// A well-formed frame of 9 MiB: it is the size that is refused.
+		_, _ = w.Write([]byte(`data: {"png":"` + strings.Repeat("A", 9<<20) + "\"}\n\n"))
+	}))
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+	withScreenTargets(t, client, "mira", declared.ScreenTarget{
+		Kind: declared.ScreenBrowser, Enabled: true, Hosts: []declared.EgressPermission{{Host: "news.example"}},
+	})
+
+	called := false
+	err = client.WatchScreen(t.Context(), "mira", "browser", func([]byte) { called = true })
+
+	require.Error(t, err, "a line over the bound is no frame")
+	assert.False(t, called)
 }

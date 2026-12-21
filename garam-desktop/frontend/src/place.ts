@@ -51,6 +51,8 @@ export type MemoryView = app.MemoryView;
 // they hold (interface 12's SCREEN-1, SCREEN-5).
 export type ScreenTarget = daemon.ScreenTarget;
 export type ScreenInput = daemon.ScreenInput;
+// A screen target a bot operates, the owner holds or a watch looks at.
+export type ScreenActivity = app.ScreenActivity;
 export type DaemonAdmit = app.DaemonAdmit;
 export type DaemonDeveloperMode = app.DaemonDeveloperMode;
 export type StopAnswer = app.StopAnswer;
@@ -226,6 +228,13 @@ export const core = {
   // One click, text or scroll at a held target.
   screenInput: async (name: string, target: string, input: ScreenInput) => {
     await ScreenService.Input(name, target, input);
+  },
+  // What is being done at any bot's screen on this PC, for the mark the
+  // whole app carries.
+  screenActivity: async () => (await ScreenService.Activity()) ?? [],
+  // The instant stop: takes over every target a bot operates.
+  stopScreens: async () => {
+    await ScreenService.StopAll();
   },
   // Empties the target's browser profile, which the Bot signs in with.
   clearProfile: async (name: string, target: string) => {

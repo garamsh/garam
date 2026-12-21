@@ -137,6 +137,8 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   handBack: async () => {},
   screenInput: async () => {},
   clearProfile: async () => {},
+  screenActivity: async () => [],
+  stopScreens: async () => {},
   watchScreen: async () => () => {},
   openLink: () => {},
 });

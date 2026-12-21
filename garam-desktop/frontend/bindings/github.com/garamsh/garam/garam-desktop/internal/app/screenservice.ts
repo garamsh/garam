@@ -17,6 +17,19 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as v1alpha1$0 from "../../../bot/api/daemon/v1alpha1/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
+/**
+ * Activity lists the targets of every bot at this PC that are being
+ * operated, held or watched. A bot whose screen cannot be read is left
+ * out and the error says so.
+ */
+export function Activity(): $CancellablePromise<$models.ScreenActivity[] | null> {
+    return $Call.ByID(1466680064);
+}
+
 /**
  * ClearProfile empties the target's browser profile, which the bot
  * signs in with.
@@ -44,6 +57,16 @@ export function Input(bot: string, target: string, $in: v1alpha1$0.ScreenInput):
  */
 export function ScreenTargets(bot: string): $CancellablePromise<v1alpha1$0.ScreenTarget[] | null> {
     return $Call.ByID(1931083249, bot);
+}
+
+/**
+ * StopAll is the instant stop: it takes over every target a bot is
+ * operating, which ends the bot's call at once and answers its next
+ * ones taken-over until the owner hands the target back. A target the
+ * owner holds already is left as it is.
+ */
+export function StopAll(): $CancellablePromise<void> {
+    return $Call.ByID(1514913528);
 }
 
 /**

@@ -164,6 +164,8 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
     handBack: async () => {},
     screenInput: async () => {},
     clearProfile: async () => {},
+    screenActivity: async () => [],
+    stopScreens: async () => {},
     watchScreen: async () => () => {},
     changePending: vi.fn(async () => waiting),
     cancelChange: vi.fn(async () => {

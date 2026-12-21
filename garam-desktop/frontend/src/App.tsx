@@ -56,6 +56,7 @@ import {
   Settings,
   type SettingsSection,
 } from "./Settings";
+import { ScreenIndicator } from "./ScreenIndicator";
 import { Shell } from "./Shell";
 import { MENU_WORDS, type MenuKey, menuOf, NESTS, YOU } from "./shellMenu";
 import { canvasImagesOf } from "./canvasImages";
@@ -832,6 +833,7 @@ export function App({ core }: { core: Core }) {
                   }
                 />
               }
+              banner={<ScreenIndicator core={core} />}
               tabs={
                 <TabBar
                   tabs={openTabs.map((tab): Tab => ({

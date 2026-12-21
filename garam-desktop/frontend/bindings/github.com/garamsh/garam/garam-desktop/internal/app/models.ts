@@ -655,6 +655,32 @@ export interface OrganizationDecisions {
 }
 
 /**
+ * ScreenActivity is a screen target the owner must be shown at all
+ * times, wherever the app is: one a bot is operating, one the owner
+ * holds, or one a watch is open on (garam ADR 0366).
+ */
+export interface ScreenActivity {
+    "bot": string;
+    "target": string;
+
+    /**
+     * Running is true while the bot's browser runs, which the bot is
+     * operating.
+     */
+    "running": boolean;
+
+    /**
+     * Held is true while the owner has taken the target over.
+     */
+    "held": boolean;
+
+    /**
+     * Watched is true while a watch of this app is open on it.
+     */
+    "watched": boolean;
+}
+
+/**
  * SecretAnswer is what a step on a secret came to, where the owner acts
  * on why it was not taken.
  */

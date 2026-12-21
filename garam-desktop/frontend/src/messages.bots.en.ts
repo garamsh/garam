@@ -282,6 +282,18 @@ export const botsEn = {
   "screen.cleared":
     "The profile is cleared: the bot is signed out of every site.",
   "screen.watchEnded": "The watch ended: {reason}",
+  "screen.indicator.operating": "{bot} is operating a screen on this PC",
+  "screen.indicator.held": "You hold the screen of {bot}",
+  "screen.indicator.watched": "You are watching the screen of {bot}",
+  "screen.stop": "Stop the bots",
+  "screen.stopFailed": "Couldn’t stop: {reason}",
+  "screen.stopHint":
+    "Stops every bot at its screen and takes the screen over. Ctrl or Command + Shift + . does the same.",
+  "screen.confirmClear":
+    "Clear the profile of {target}? The bot is signed out of every site.",
+  "screen.confirmClearYes": "Clear",
+  "screen.confirmClearNo": "Keep",
+  "screen.hideInput": "Hide what I type (a password)",
   "screen.settingHint":
     "The browser a plugin gave this bot. It opens http and https pages of these hosts alone, and its screen is seen on this PC.",
   "screen.enabled": "The bot may use its browser",

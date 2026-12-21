@@ -101,6 +101,7 @@ export type {
     Offer,
     OrgKeys,
     OrganizationDecisions,
+    ScreenActivity,
     SecretAnswer,
     Sender,
     StopAnswer,

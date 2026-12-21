@@ -80,6 +80,8 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   handBack: async () => {},
   screenInput: async () => {},
   clearProfile: async () => {},
+  screenActivity: async () => [],
+  stopScreens: async () => {},
   watchScreen: async () => () => {},
   openLink: () => {},
   ...over,

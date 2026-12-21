@@ -285,6 +285,18 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "화면을 잡고 있는 동안 한 로그인은 봇의 로그인이 됩니다.",
   "screen.cleared": "프로필을 지웠습니다. 봇은 모든 사이트에서 로그아웃됩니다.",
   "screen.watchEnded": "보기가 끝났습니다: {reason}",
+  "screen.indicator.operating": "{bot}이(가) 이 PC의 화면을 조작하고 있습니다",
+  "screen.indicator.held": "{bot}의 화면을 내가 잡고 있습니다",
+  "screen.indicator.watched": "{bot}의 화면을 보고 있습니다",
+  "screen.stop": "봇 멈추기",
+  "screen.stopFailed": "멈추지 못했습니다: {reason}",
+  "screen.stopHint":
+    "화면을 조작하는 모든 봇을 멈추고 화면을 내가 잡습니다. Ctrl 또는 Command + Shift + . 로도 됩니다.",
+  "screen.confirmClear":
+    "{target}의 프로필을 지울까요? 봇은 모든 사이트에서 로그아웃됩니다.",
+  "screen.confirmClearYes": "지우기",
+  "screen.confirmClearNo": "그대로 두기",
+  "screen.hideInput": "입력을 가립니다 (비밀번호)",
   "screen.settingHint":
     "플러그인이 이 봇에게 준 브라우저입니다. 아래 호스트의 http·https 페이지만 열고, 화면은 이 PC에서만 보입니다.",
   "screen.enabled": "봇이 브라우저를 쓸 수 있음",

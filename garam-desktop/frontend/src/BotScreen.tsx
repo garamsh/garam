@@ -64,6 +64,10 @@ function Target({
   const [watching, setWatching] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [cleared, setCleared] = useState(false);
+  // Asked before the profile is emptied: it signs the bot out everywhere.
+  const [confirming, setConfirming] = useState(false);
+  // What is typed is a password: the field shows none of it.
+  const [hidden, setHidden] = useState(false);
   const [text, setText] = useState("");
   const stop = useRef<() => void>(undefined);
 
@@ -168,16 +172,36 @@ function Target({
             {t("screen.takeOver")}
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() =>
-            act(core.clearProfile(bot, name), () => setCleared(true))
-          }
-        >
+        <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
           {t("screen.clearProfile")}
         </Button>
       </div>
+      {confirming && (
+        <div
+          role="alertdialog"
+          aria-label={t("screen.clearProfile")}
+          className="flex flex-wrap items-center gap-2 text-xs"
+        >
+          <span>{t("screen.confirmClear", { target: name })}</span>
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={() => {
+              setConfirming(false);
+              act(core.clearProfile(bot, name), () => setCleared(true));
+            }}
+          >
+            {t("screen.confirmClearYes")}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setConfirming(false)}
+          >
+            {t("screen.confirmClearNo")}
+          </Button>
+        </div>
+      )}
       {target.held && (
         <form
           className="flex gap-2"
@@ -188,12 +212,22 @@ function Target({
         >
           <Input
             aria-label={t("screen.text")}
+            type={hidden ? "password" : "text"}
+            autoComplete="off"
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
           <Button size="sm" type="submit" disabled={!text}>
             {t("screen.send")}
           </Button>
+          <label className="flex items-center gap-1 text-xs">
+            <input
+              type="checkbox"
+              checked={hidden}
+              onChange={(event) => setHidden(event.target.checked)}
+            />
+            {t("screen.hideInput")}
+          </label>
         </form>
       )}
       <p className="text-xs text-muted-foreground">

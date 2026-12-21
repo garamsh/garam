@@ -1,0 +1,159 @@
+package bot
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+)
+
+// beside is the MessageSource of a bot whose messages come from a primary source and a second one polled
+// beside it: a Bot of a controller binding, whose mailbox is the primary and whose chat the second
+// (ADR 0105). Next asks both at once and answers the first message either gives; the other's call is
+// ended, and a message it answered all the same is kept and answered by the next Next, so neither
+// source is ever asked twice at once. A failure of the primary is the call's, as it is where the primary
+// is alone; a failure of the second is logged and its call made again after a back-off, so a chat that
+// cannot be reached never holds up the mailbox.
+type beside struct {
+	primary, second MessageSource
+	sleep           func(ctx context.Context, d time.Duration) error
+	logger          *slog.Logger
+
+	mu sync.Mutex
+	// kept is a message a source answered after the other's was taken, by the source's index.
+	kept [2]*Message
+	// from is the source of each message handed out and not yet done, by its identifier.
+	from map[string]MessageSource
+}
+
+// NewBeside returns the source polling primary and second together, waiting out the second's back-off
+// with wait, time's own where nil.
+func NewBeside(primary, second MessageSource, wait func(context.Context, time.Duration) error, logger *slog.Logger) MessageSource {
+	if wait == nil {
+		wait = sleep
+	}
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	return &beside{primary: primary, second: second, sleep: wait, logger: logger, from: map[string]MessageSource{}}
+}
+
+// sourceAnswer is one source's answer to a call.
+type sourceAnswer struct {
+	index int
+	m     Message
+	err   error
+}
+
+func (b *beside) Next(ctx context.Context) (Message, error) {
+	sources := [2]MessageSource{b.primary, b.second}
+	b.mu.Lock()
+	for i, kept := range b.kept {
+		if kept != nil {
+			b.kept[i] = nil
+			b.from[kept.ID] = sources[i]
+			b.mu.Unlock()
+			return *kept, nil
+		}
+	}
+	b.mu.Unlock()
+	call, cancel := context.WithCancel(ctx)
+	defer cancel()
+	answers := make(chan sourceAnswer, len(sources))
+	go func() {
+		m, err := b.primary.Next(call)
+		answers <- sourceAnswer{index: 0, m: m, err: err}
+	}()
+	go func() {
+		m, err := b.retrying(call, b.second)
+		answers <- sourceAnswer{index: 1, m: m, err: err}
+	}()
+	var taken *sourceAnswer
+	var failed error
+	for range sources {
+		a := <-answers
+		switch {
+		case a.err == nil && taken == nil:
+			taken = &a
+			cancel()
+		case a.err == nil:
+			b.mu.Lock()
+			b.kept[a.index] = &a.m
+			b.mu.Unlock()
+		case taken == nil && failed == nil && call.Err() == nil:
+			// Only the primary answers an error while the call stands: the second retries its own.
+			failed = a.err
+			cancel()
+		}
+	}
+	if taken == nil {
+		if failed == nil {
+			failed = ctx.Err()
+		}
+		return Message{}, failed
+	}
+	b.mu.Lock()
+	b.from[taken.m.ID] = sources[taken.index]
+	b.mu.Unlock()
+	return taken.m, nil
+}
+
+// retrying asks source for a message until it answers one or ctx ends, after a back-off from 1 second
+// doubling to 60, or the time it asks to be polled again at most 60 seconds, while it fails.
+func (b *beside) retrying(ctx context.Context, source MessageSource) (Message, error) {
+	var wait backoff
+	for {
+		m, err := source.Next(ctx)
+		if err == nil || ctx.Err() != nil {
+			return m, err
+		}
+		pause := wait.next(err)
+		var later *RetryLater
+		if errors.As(err, &later) && later.After > 0 {
+			pause = min(later.After, lastWait)
+		} else {
+			b.logger.Warn("chat failed; polling again", "error", err, "after", pause)
+		}
+		if err := b.sleep(ctx, pause); err != nil {
+			return Message{}, err
+		}
+	}
+}
+
+// owner answers the source m came from.
+func (b *beside) owner(m Message) (MessageSource, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	source, ok := b.from[m.ID]
+	if !ok {
+		return nil, fmt.Errorf("the message %s was not handed out", m.ID)
+	}
+	return source, nil
+}
+
+// Answer gives m's answer to its source, where that source takes one.
+func (b *beside) Answer(ctx context.Context, m Message, outcome agent.Outcome, said string) error {
+	source, err := b.owner(m)
+	if err != nil {
+		return err
+	}
+	if answerer, ok := source.(Answerer); ok {
+		return answerer.Answer(ctx, m, outcome, said)
+	}
+	return nil
+}
+
+func (b *beside) Done(ctx context.Context, m Message, outcome agent.Outcome) error {
+	source, err := b.owner(m)
+	if err != nil {
+		return err
+	}
+	b.mu.Lock()
+	delete(b.from, m.ID)
+	b.mu.Unlock()
+	return source.Done(ctx, m, outcome)
+}

@@ -1305,6 +1305,161 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /bots/{bot}/chat:
+    post:
+      operationId: pollBotChat
+      tags: [message]
+      security:
+        - botDPoP: []
+      summary: Long-poll the next chat turn a person gave a bot, acknowledging the last.
+      description: >-
+        A bot an organization placed on a cluster is chatted with by the
+        people `iam:bot.chat` on it allows (garam-server ADR-0303), and
+        each message such a person posts to it in the organization's
+        chat becomes one chat turn of the bot (garam-server ADR-0360).
+        A chat turn is an instruction from that person, not a message of
+        the mailbox: the mailbox carries what bots send each other,
+        which is material to read (`pollBotMailbox`), and the two are
+        kept and handed out apart. Its process polls for the turns with
+        its own bot token, for the bot its token names, and is refused
+        every other one.
+
+        The poll answers the oldest turn not yet acknowledged, with a
+        `cursor`, or waits for one and answers 204 when none arrives
+        within 30 seconds. The next poll names that `cursor`, which
+        acknowledges the turn, and it is not handed out again. A turn
+        handed out and not acknowledged is handed out again by the next
+        poll of the same key, before any later one, and one handed to
+        another key is handed on once its 30-second lease lapses. Each
+        hand-out spends one of the turn's three attempts, and one that
+        spends them all is not handed out again.
+
+        A bot answers a turn into its conversation with
+        `replyBotChat`.
+
+        A cursor whose turn was handed out again since is answered 409
+        `failed_precondition`, nothing is acknowledged and nothing is
+        claimed; the caller polls again with no cursor. A cursor
+        already acknowledged acknowledges nothing more and is not
+        refused.
+
+        The token and the proof are sent, refused and limited as
+        `pollBotMailbox` takes, refuses and limits them, the proof's
+        `htu` this route's URL at garam's machine origin, without the
+        query: a replica holds at most two polls of one bot's chat at
+        once and admits 300 of one bot's chat calls a minute, past
+        either answering 429 with `Retry-After`. A client reads a poll
+        for at least 45 seconds.
+      parameters:
+        - $ref: '#/components/parameters/bot'
+        - name: cursor
+          in: query
+          required: false
+          description: >-
+            The `cursor` the previous poll for this bot answered,
+            which acknowledges its turn. Absent acknowledges nothing.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The oldest chat turn not yet acknowledged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotChatDelivery'
+        '204':
+          description: >-
+            Nothing arrived before the wait ran out. Poll again with the
+            same cursor, which is harmless once acknowledged.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BotTokenRefused'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          description: Too many chat calls of this bot held or sent; try again after `Retry-After`.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /bots/{bot}/chat/turns/{turn}/reply:
+    post:
+      operationId: replyBotChat
+      tags: [message]
+      security:
+        - botDPoP: []
+      summary: Answer a chat turn in the conversation it came from.
+      description: >-
+        Posts the bot's answer to the turn `turn` names into the
+        organization's chat, from the bot to the person who gave the
+        turn and answering their message, so the person reads it in
+        that conversation (garam-server ADR-0360). A turn takes one
+        answer: a second reply to it, a retry whose answer was lost
+        among them, stores nothing and answers the reply already
+        stored, 200 where the first was 201. A reply is never a turn of
+        any bot, so an answer does not come back to the bot that wrote
+        it.
+
+        A turn the bot was never handed, or one of another bot, is
+        404. A body that is empty, longer than 32 KiB or holds a
+        control character other than a tab or a line end is 400. The
+        token and the proof are sent, refused and limited as
+        `pollBotChat` takes them; a reply takes none of the two polls
+        held at once.
+      parameters:
+        - $ref: '#/components/parameters/bot'
+        - name: turn
+          in: path
+          required: true
+          description: The `id` of the turn's `turn`, as a chat poll handed it out.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotChatReplySubmission'
+      responses:
+        '200':
+          description: The turn was answered before; this is that answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotChatReply'
+        '201':
+          description: The answer is posted to the conversation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotChatReply'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BotTokenRefused'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          description: Too many chat calls of this bot; try again after `Retry-After`.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /bots/{bot}/availability:
     get:
       operationId: getBotAvailability
@@ -2764,6 +2919,76 @@ components:
           description: >-
             garam's signature over this hand-out, as `Claim`'s
             `signature` is, with the bot as its audience.
+    BotChatDelivery:
+      type: object
+      description: >-
+        One chat turn handed to a bot's process, and the cursor that
+        acknowledges it.
+      required: [cursor, attempt, turn]
+      properties:
+        cursor:
+          type: string
+          description: What the next chat poll names to acknowledge this turn.
+        attempt:
+          type: integer
+          minimum: 1
+          description: >-
+            Which hand-out of this turn this is: delivery is
+            at-least-once, so this tells a first delivery from a repeat.
+        turn:
+          $ref: '#/components/schemas/BotChatTurn'
+    BotChatTurn:
+      type: object
+      description: >-
+        A message a person posted to the bot in the organization's chat,
+        which the bot takes as that person's instruction.
+      required: [id, conversation, sender, message, body, sentAt]
+      properties:
+        id:
+          type: string
+          description: >-
+            The turn's identifier, which `replyBotChat` names and which
+            stays the same across its hand-outs.
+        conversation:
+          type: string
+          description: >-
+            The GRN of the person the conversation is with, which is
+            where the bot's answer goes.
+        sender:
+          type: string
+          description: The GRN of the person who posted the message.
+        message:
+          type: string
+          description: The identifier of the chat message the turn is, which the answer replies to.
+        body:
+          type: string
+          description: What the person wrote.
+        sentAt:
+          type: string
+          format: date-time
+        traceparent:
+          type: string
+          description: >-
+            The W3C traceparent of the request the message was posted
+            in, where that request was traced.
+    BotChatReplySubmission:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          description: The bot's answer, UTF-8 of at most 32 KiB.
+    BotChatReply:
+      type: object
+      description: The chat message a bot's answer to a turn is.
+      required: [id, sentAt]
+      properties:
+        id:
+          type: string
+          description: The chat message's identifier.
+        sentAt:
+          type: string
+          format: date-time
     MessageSigningKeySet:
       type: object
       description: A JWK Set (RFC 7517) of the keys garam signs messages with.

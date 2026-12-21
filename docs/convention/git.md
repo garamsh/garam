@@ -99,6 +99,10 @@ Format: `<type>: <imperative summary>`
   merges gave them.
 - PRs other than a promotion are squash-merged. Branch commits do not
   appear on the default branch; do not rewrite them to be pretty.
+- The one exception is a PR that brings in another repository's history
+  (garam#3237 did so for the two spec repositories): it is merged with a
+  merge commit, since a squash drops the imported commits and the tags
+  that name them.
 
 ## Promotion
 

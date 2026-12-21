@@ -13,6 +13,8 @@ export function Profile({
   person,
   signIn,
   signOut,
+  disconnect,
+  disconnected,
   rename,
 }: {
   // Absent until the core answers.
@@ -21,6 +23,11 @@ export function Profile({
   person?: Person;
   signIn: () => void;
   signOut: () => void;
+  // Ends this device's session, and empties its keychain.
+  disconnect?: () => void;
+  // This device was just disconnected: garam ended the session, or was
+  // not reached.
+  disconnected?: "revoked" | "unreached";
   // Changes the person's name.
   rename?: (name: string) => Promise<void>;
 }) {
@@ -62,6 +69,15 @@ export function Profile({
         className="flex flex-col items-start gap-3 pt-2"
       >
         <h1 className="screen-title">{t("profile.title")}</h1>
+        {disconnected && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t(
+              disconnected === "revoked"
+                ? "profile.disconnected"
+                : "profile.disconnectedUnreached",
+            )}
+          </p>
+        )}
         <Button onClick={signIn}>{t("profile.signIn")}</Button>
       </section>
     );
@@ -143,9 +159,16 @@ export function Profile({
           </div>
         ) : null}
       </dl>
-      <Button variant="outline" onClick={signOut}>
-        {t("profile.signOut")}
-      </Button>
+      <div className="flex gap-2">
+        <Button variant="outline" onClick={signOut}>
+          {t("profile.signOut")}
+        </Button>
+        {disconnect && (
+          <Button variant="outline" onClick={disconnect}>
+            {t("profile.disconnect")}
+          </Button>
+        )}
+      </div>
     </section>
   );
 }

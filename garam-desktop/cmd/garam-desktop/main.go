@@ -83,6 +83,7 @@ func main() {
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))
 	hub.Applications.Through(registeredBots)
+	personalBots := app.NewPersonalBotService(local, hub.Registered, account.RegisteredBots{Client: signedIn})
 	wails = application.New(application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -92,7 +93,7 @@ func main() {
 		// in the person's language.
 		MarshalError: app.MarshalError,
 		Services: []application.Service{
-			application.NewService(app.NewPlaceService(local)),
+			application.NewService(app.NewPlaceService(local, personalBots)),
 			application.NewService(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			application.NewService(app.NewMaterialService(hub.Material)),
 			application.NewService(app.NewLoginService(local)),
@@ -102,7 +103,7 @@ func main() {
 				wails.Event.Emit(event, data)
 			})),
 			application.NewService(app.NewAccountService(signedIn, gate, speech, hub.Decisions)),
-			application.NewService(app.NewParticipantService(hub.Participants)),
+			application.NewService(app.NewParticipantService(hub.Participants, personalBots)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
 			application.NewService(chats),
 			application.NewService(app.NewSettingsService(hub.Permissions)),
@@ -133,6 +134,7 @@ func main() {
 			})),
 			application.NewService(app.NewDocumentAskService(documentask.New(cowork, hub.Registered, chats, signedIn, signedIn))),
 			application.NewService(registeredBots),
+			application.NewService(personalBots),
 			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
 			application.NewService(app.NewOrgMailService(signedIn)),
 			application.NewService(app.NewOrgKeyService(signedIn)),

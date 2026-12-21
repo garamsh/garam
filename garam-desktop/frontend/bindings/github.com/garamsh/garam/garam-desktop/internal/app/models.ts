@@ -329,6 +329,18 @@ export enum DeveloperOutcome {
 };
 
 /**
+ * Disconnected is what disconnecting this device came to.
+ */
+export interface Disconnected {
+    /**
+     * Revoked says garam ended the session. False says garam was not
+     * reached: the device is cut off here, and garam ends the session
+     * when it lapses.
+     */
+    "revoked": boolean;
+}
+
+/**
  * IsolationState is how a bot's isolation reads on its status. It is
  * shown and never refuses anything (garam#2481, comment 7654545498,
  * points 2 and 6).
@@ -652,6 +664,22 @@ export interface OrganizationDecisions {
      * tab to show.
      */
     "labels": { [_ in string]?: string } | null;
+}
+
+/**
+ * PersonalBotSwitch is whether garam answers for a personal bot.
+ */
+export interface PersonalBotSwitch {
+    /**
+     * Declared says garam holds the bot. A bot made while signed out is
+     * declared when the PC next binds the bots.
+     */
+    "declared": boolean;
+
+    /**
+     * On says garam answers for the bot; false is switched off.
+     */
+    "on": boolean;
 }
 
 /**

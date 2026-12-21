@@ -17,11 +17,16 @@ import (
 // PlaceService is the PC's own place, reached through interface 12.
 type PlaceService struct {
 	client *place.Client
+	// personal keeps garam's record of the personal bots as they are
+	// made and deleted; nil keeps none.
+	personal personalRecord
 }
 
-// NewPlaceService returns the service over client.
-func NewPlaceService(client *place.Client) *PlaceService {
-	return &PlaceService{client: client}
+// NewPlaceService returns the service over client. A bot it makes is
+// declared to garam as the person's own, and one it deletes is deleted
+// there, through personal, which is nil where this PC has no account.
+func NewPlaceService(client *place.Client, personal personalRecord) *PlaceService {
+	return &PlaceService{client: client, personal: personal}
 }
 
 // listWait is how long the daemon has to answer a list before its
@@ -167,8 +172,13 @@ func (s *PlaceService) Settings(ctx context.Context, name string) (place.Describ
 // CreateBot writes a new Bot of this PC's own from the form. A name any
 // Bot of the place holds is refused with place.ErrExists.
 func (s *PlaceService) CreateBot(ctx context.Context, name string, form place.Settings) error {
-	_, err := s.client.CreateBot(ctx, name, form)
-	return err
+	if _, err := s.client.CreateBot(ctx, name, form); err != nil {
+		return err
+	}
+	if s.personal != nil {
+		s.personal.made(context.WithoutCancel(ctx), name)
+	}
+	return nil
 }
 
 // UpdateBot changes the Bot name to the form after its current task.
@@ -205,9 +215,14 @@ type DeleteAnswer struct {
 // DeleteAfterTask deletes the Bot name once its current task has ended,
 // and returns then. Start undoes it until it has been deleted.
 func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string) (DeleteAnswer, error) {
+	// Which bots are personal is read while the bot still exists.
+	personal := s.personal != nil && s.personal.isPersonal(ctx, name)
 	outcome, err := s.client.DeleteAfterTask(ctx, name)
 	if errors.Is(err, place.ErrUnsupported) {
 		return DeleteAnswer{AfterCurrentUnsupported: true}, nil
+	}
+	if err == nil && outcome == place.Deleted && personal {
+		s.personal.deleted(context.WithoutCancel(ctx), name)
 	}
 	return DeleteAnswer{Deleted: outcome == place.Deleted}, err
 }

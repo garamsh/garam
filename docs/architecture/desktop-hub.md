@@ -890,6 +890,13 @@ signs.
   desktop declares it in (`internal/account/bot_identity.go`) at each
   bind, which keeps the list the token requests are answered from; a
   GRN two local bots hold is bound to neither.
+- A personal bot is declared to garam as it is made, from the bot form
+  and the participants' service, and its record is deleted with it
+  (`internal/app/personal_bot.go`). Its on/off switch is garam's alone,
+  read from the list and set with the switch routes. "Disconnect this
+  device" revokes the session and empties the keychain of the session
+  and the device key whether or not garam answers
+  ([ADR-0373](./adr/0373-a-personal-bot-is-declared-to-garam-as-it-is-made-and-deleted-with-it-its-switch-is-garams-alone-and-disconnecting-a-device-empties-its-keychain.md)).
 - A request for a service is answered by the exchange the session's key
   signs, with the gateway's `proof_jwk` as `cnf.jwk`, and refused
   unless the token lives at most 600 seconds, is DPoP, is bound to that
@@ -911,6 +918,10 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0373](./adr/0373-a-personal-bot-is-declared-to-garam-as-it-is-made-and-deleted-with-it-its-switch-is-garams-alone-and-disconnecting-a-device-empties-its-keychain.md)
+  — a personal bot is declared as it is made and deleted with it, its
+  switch is garam's alone, and disconnecting a device empties its
+  keychain
 - [ADR-0372](./adr/0372-the-desktops-token-broker-exchanges-the-sessions-key-signed-bot-assertion-for-the-services-it-is-given-and-binds-them-to-every-bot-of-the-pc-the-personal-ones-included.md)
   — the broker exchanges the services it is given and binds them to
   every bot of the PC

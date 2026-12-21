@@ -2765,3 +2765,11 @@ ADRs:
   same bot at any time and refuses an answer over 600 seconds, not
   DPoP, or bound to another key or bot; a personal bot is held by its
   name in garam's list; implements 0367; accepted
+
+- [0373](./adr/0373-a-personal-bot-is-declared-to-garam-as-it-is-made-and-deleted-with-it-its-switch-is-garams-alone-and-disconnecting-a-device-empties-its-keychain.md)
+  — a personal bot is declared to garam as it is made, taking the GRN
+  garam holds for its name, and its record is deleted with it; two
+  records of a name are touched by neither; the on/off switch is
+  garam's alone; disconnecting a device revokes its session and empties
+  its keychain whether or not garam was reached; implements 0372;
+  accepted

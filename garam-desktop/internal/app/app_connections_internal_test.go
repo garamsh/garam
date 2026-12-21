@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -69,6 +71,9 @@ func (r registrationList) List(context.Context) ([]registeredbot.Registration, e
 type identity struct {
 	held     map[string]string
 	declared []string
+	// off holds the GRNs switched off and removed the GRNs deleted.
+	off      map[string]bool
+	removed  []string
 	failOn   string
 	exchange func() (account.BotToken, error)
 }
@@ -82,6 +87,37 @@ func (i *identity) DeclarePersonalBot(_ context.Context, name string) (string, e
 	i.declared = append(i.declared, name)
 	i.held[name] = "grn:root/iam/bot/" + name
 	return i.held[name], nil
+}
+
+func (i *identity) PersonalBots(context.Context) ([]account.PersonalBot, error) {
+	var bots []account.PersonalBot
+	for _, name := range slices.Sorted(maps.Keys(i.held)) {
+		bots = append(bots, account.PersonalBot{Name: name, GRN: i.held[name], Off: i.off[i.held[name]]})
+	}
+	return bots, nil
+}
+
+func (i *identity) DeletePersonalBot(_ context.Context, grn string) error {
+	i.removed = append(i.removed, grn)
+	for name, held := range i.held {
+		if held == grn {
+			delete(i.held, name)
+		}
+	}
+	return nil
+}
+
+func (i *identity) SwitchPersonalBot(_ context.Context, grn string, on bool) (account.PersonalBot, error) {
+	if i.off == nil {
+		i.off = map[string]bool{}
+	}
+	i.off[grn] = !on
+	for name, held := range i.held {
+		if held == grn {
+			return account.PersonalBot{Name: name, GRN: grn, Off: !on}, nil
+		}
+	}
+	return account.PersonalBot{}, errors.New("garam holds no such bot")
 }
 
 func (i *identity) ExchangeForBot(context.Context, string, json.RawMessage, string, []string) (account.BotToken, error) {

@@ -29,6 +29,9 @@ type botIdentity interface {
 	ExchangeForBot(ctx context.Context, bot string, proofJWK json.RawMessage, audience string, scope []string) (account.BotToken, error)
 	PersonalBotGRNs(ctx context.Context) (map[string]string, error)
 	DeclarePersonalBot(ctx context.Context, name string) (string, error)
+	PersonalBots(ctx context.Context) ([]account.PersonalBot, error)
+	DeletePersonalBot(ctx context.Context, grn string) error
+	SwitchPersonalBot(ctx context.Context, grn string, on bool) (account.PersonalBot, error)
 }
 
 // localBots reads the bots of this PC's place. place.Client is it.

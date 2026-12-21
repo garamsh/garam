@@ -228,6 +228,11 @@ export const en = {
 
   "profile.title": "Profile",
   "profile.signIn": "Sign in",
+  "profile.disconnect": "Disconnect this device",
+  "profile.disconnected":
+    "This device is disconnected. Sign in to use it again.",
+  "profile.disconnectedUnreached":
+    "This device is disconnected here. garam wasn’t reached and ends the session itself later. Sign in to use it again.",
   "profile.name": "Name",
   "profile.nameUnreadable": "Couldn’t read the name.",
   "profile.change": "Change",

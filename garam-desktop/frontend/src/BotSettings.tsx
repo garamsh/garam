@@ -8,6 +8,7 @@ import { BotInstructions } from "./BotInstructions";
 import { BotIsolationStatus } from "./BotIsolationStatus";
 import { BotLookSetting } from "./BotLookSetting";
 import { BotMemory } from "./BotMemory";
+import { BotSwitch } from "./BotSwitch";
 import { BotScreenSetting } from "./BotScreenSetting";
 import { BotPermissions } from "./BotPermissions";
 import { ClaudeLogin } from "./ClaudeLogin";
@@ -87,6 +88,7 @@ export function BotSettings({
         <BotScreenSetting core={core} bot={name} changed={changed} />
       </Section>
       <Section title={t("settings.stop")}>
+        <BotSwitch key={`switch-${name}`} core={core} bot={name} />
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={restart}>
             {t("settings.restart")}

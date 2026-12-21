@@ -71,6 +71,32 @@ func (s *AccountService) SignOut(ctx context.Context) error {
 	return errors.Join(err, s.decisions.Forget(ctx, ""))
 }
 
+// Disconnected is what disconnecting this device came to.
+type Disconnected struct {
+	// Revoked says garam ended the session. False says garam was not
+	// reached: the device is cut off here, and garam ends the session
+	// when it lapses.
+	Revoked bool `json:"revoked"`
+}
+
+// DisconnectDevice ends this device's session and deletes the session
+// and the device key from the keychain. The person signs in again to
+// use garam from it.
+func (s *AccountService) DisconnectDevice(ctx context.Context) (Disconnected, error) {
+	revoked, err := s.client.Disconnect(ctx)
+	// The session is gone or going; the settings are not the next
+	// person's.
+	s.gate.Reset()
+	s.speech.Reset()
+	forgotten := s.decisions.Forget(ctx, "")
+	if s.client.SignedIn(ctx) {
+		return Disconnected{}, errors.Join(err, forgotten)
+	}
+	// Not reaching garam leaves the device cut off all the same: the
+	// answer says so, and no error.
+	return Disconnected{Revoked: revoked}, forgotten
+}
+
 // Me reads who is signed in.
 func (s *AccountService) Me(ctx context.Context) (account.Person, error) {
 	return s.client.Me(ctx)

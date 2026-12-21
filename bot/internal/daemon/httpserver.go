@@ -62,6 +62,7 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/screen/{target}/takeover", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.holdScreen(true))})
 	route(p+"/objects/Bot/{name}/screen/{target}/handback", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.holdScreen(false))})
 	route(p+"/objects/Bot/{name}/screen/{target}/input", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.inputScreen)})
+	route(p+"/objects/Bot/{name}/screen/confirm-task", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.confirmScreen)})
 	route(p+"/objects/Bot/{name}/screen/{target}/clear-profile", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.clearScreen)})
 	route(p+"/objects/Bot/{name}/memory/{topic}", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/tools/{tool}", map[string]http.HandlerFunc{
@@ -265,6 +266,7 @@ var refusals = []refusal{
 	{ErrScreenForbidden, http.StatusForbidden, v1alpha1.ErrScreenForbidden},
 	{ErrScreenHeld, http.StatusConflict, v1alpha1.ErrScreenHeld},
 	{ErrScreenNotHeld, http.StatusConflict, v1alpha1.ErrScreenNotHeld},
+	{ErrScreenStopped, http.StatusConflict, v1alpha1.ErrScreenStopped},
 	{ErrBotBusy, http.StatusConflict, v1alpha1.ErrBotBusy},
 }
 

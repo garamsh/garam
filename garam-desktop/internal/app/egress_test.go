@@ -53,7 +53,19 @@ type narrowing struct {
 	hosts  map[string][]string
 	screen map[string][]string
 	narrow map[string][]string
+	// forbid holds the connectors last declared forbidden for each bot, and order what was done to it.
+	forbid map[string][]string
+	order  []string
 	err    error
+}
+
+func (n *narrowing) ForbidToolCalls(_ context.Context, name string, connectors []string) error {
+	if n.forbid == nil {
+		n.forbid = map[string][]string{}
+	}
+	n.forbid[name] = connectors
+	n.order = append(n.order, "forbid "+name)
+	return nil
 }
 
 func (n *narrowing) Describe(_ context.Context, name string) (place.Described, error) {
@@ -72,6 +84,7 @@ func (n *narrowing) NarrowEgress(_ context.Context, name string, denied []string
 		return n.err
 	}
 	n.narrow[name] = denied
+	n.order = append(n.order, "narrow "+name)
 	return nil
 }
 
@@ -177,4 +190,39 @@ func TestEgressNarrower_OfflineDeniesAScreenTargetsHostsAsItDoesTheWorkspaces(t 
 	require.NoError(t, app.NewEgressNarrower(registered, offline{}, p).Narrow(t.Context()))
 
 	assert.Equal(t, map[string][]string{"reg": {"github.com", "news.example"}}, p.narrow)
+}
+
+func TestEgressNarrower_ForbidsTheScreenTheOrganizationForbidsBeforeItNarrowsAnything(t *testing.T) {
+	p := &narrowing{hosts: map[string][]string{"reg": {"github.com"}, "free": {"github.com"}}, narrow: map[string][]string{}}
+	registered := listed{all: []registeredbot.Registration{
+		{Name: "Reviewer", Bot: "reg", State: registeredbot.StateActive},
+		{Name: "Free", Bot: "free", State: registeredbot.StateActive},
+	}}
+	decisions := viewing{denies: map[string][]string{"reg": {"screen-browser"}, "free": {"mail"}}}
+
+	require.NoError(t, app.NewEgressNarrower(registered, decisions, p).Narrow(t.Context()))
+
+	assert.Equal(t, map[string][]string{"reg": {"screen-browser"}, "free": nil}, p.forbid,
+		"the organization's forbid is declared, and a bot it does not name is declared none")
+	assert.Equal(t, []string{"forbid reg", "narrow reg", "forbid free", "narrow free"}, p.order,
+		"a forbid is a stop: it is declared at once, and not after the narrowing that waits for the task")
+}
+
+func TestEgressNarrower_ForbidsTheScreenWhereNoDecisionCanBeRead(t *testing.T) {
+	p := &narrowing{hosts: map[string][]string{"reg": {"github.com"}}, narrow: map[string][]string{}}
+	registered := listed{all: []registeredbot.Registration{{Name: "Reviewer", Bot: "reg", State: registeredbot.StateActive}}}
+
+	require.NoError(t, app.NewEgressNarrower(registered, offline{}, p).Narrow(t.Context()))
+	assert.Equal(t, []string{"screen-browser"}, p.forbid["reg"], "offline with none fetched, the screen is not left open")
+
+	failing := &narrowing{hosts: map[string][]string{"reg": {"github.com"}}, narrow: map[string][]string{}}
+	require.NoError(t, app.NewEgressNarrower(registered, unreadable{}, failing).Narrow(t.Context()))
+	assert.Equal(t, []string{"screen-browser"}, failing.forbid["reg"], "a decision that cannot be read forbids it")
+}
+
+// unreadable answers no decision at all.
+type unreadable struct{ orgpolicy.Service }
+
+func (unreadable) View(context.Context, string, []orgpolicy.Check) (orgpolicy.View, error) {
+	return orgpolicy.View{}, errors.New("the platform cannot be reached")
 }

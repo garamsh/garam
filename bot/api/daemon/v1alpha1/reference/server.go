@@ -234,6 +234,7 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/objects/Bot/{name}/screen/{target}/takeover", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenHold(true))})
 	route(p+"/objects/Bot/{name}/screen/{target}/handback", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenHold(false))})
 	route(p+"/objects/Bot/{name}/screen/{target}/input", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenInput)})
+	route(p+"/objects/Bot/{name}/screen/confirm-task", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenConfirm)})
 	route(p+"/objects/Bot/{name}/screen/{target}/clear-profile", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenClear)})
 	route(p+"/objects/Bot/{name}/tools/{tool}", map[string]http.HandlerFunc{
 		http.MethodPut: ownerTools(owners, s.putToolList), http.MethodGet: ownerTools(owners, s.getToolList),

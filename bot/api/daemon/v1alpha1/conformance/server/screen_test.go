@@ -46,6 +46,20 @@ func screenBot(t *testing.T) string {
 	return name
 }
 
+// forbiddenScreenBot places a Bot that declares an enabled browser target and whose declaration carries the
+// place's decision forbidding it, and answers its name.
+func forbiddenScreenBot(t *testing.T) string {
+	t.Helper()
+	name := unique("forbidden")
+	put := api(t, http.MethodPut, "/objects/Bot/"+name, []byte(fmt.Sprintf(
+		`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":%q,"annotations":{%q:"mail, %s"}},`+
+			`"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code"},`+
+			`"screenTargets":[{"kind":"browser","hosts":[{"host":"example.com"}],"enabled":true}]}}`,
+		name, v1alpha1.ForbidAnnotation, v1alpha1.ScreenConnector)))
+	require.Contains(t, []int{http.StatusOK, http.StatusCreated}, put.status, put.raw)
+	return name
+}
+
 func screenPath(bot, rest string) string { return "/objects/Bot/" + bot + "/screen" + rest }
 
 // screenAreTheOwnersAlone holds SCREEN-2: an admitted peer that is not the place owner's is refused
@@ -65,6 +79,7 @@ func screenAreTheOwnersAlone(t *testing.T) {
 		{http.MethodPost, screenPath(bot, "/browser/handback")},
 		{http.MethodPost, screenPath(bot, "/browser/input")},
 		{http.MethodPost, screenPath(bot, "/browser/clear-profile")},
+		{http.MethodPost, screenPath(bot, "/confirm-task")},
 	} {
 		got := do(t, controller.Socket, route.method, v1alpha1.Prefix+route.path, []byte(`{"type":"click"}`))
 		assert.Equal(t, http.StatusForbidden, got.status, "SCREEN-2: %s %s: %s", route.method, route.path, got.raw)
@@ -186,4 +201,46 @@ func screenClearsAProfileOfABotWithNoTask(t *testing.T) {
 	assert.Equal(t, v1alpha1.ErrBotBusy, busy.code, "SCREEN-7")
 	run(t, "task", "end", bot, v1alpha1.OutcomeDone)
 	assert.Equal(t, http.StatusNoContent, api(t, http.MethodPost, screenPath(bot, "/browser/clear-profile"), nil).status, "SCREEN-7: a Bot with no task")
+}
+
+// screenConfirmsATaskOfABotWithATarget holds SCREEN-10: the owner's confirmation is 204 for a Bot that declares a
+// target on, and 404 for a Bot that declares none and for one the place does not hold.
+func screenConfirmsATaskOfABotWithATarget(t *testing.T) {
+	bot := screenBot(t)
+	assert.Equal(t, http.StatusNoContent, api(t, http.MethodPost, screenPath(bot, "/confirm-task"), nil).status, "SCREEN-10")
+
+	plain := unique("plain")
+	putBot(t, plain, "")
+	none := api(t, http.MethodPost, screenPath(plain, "/confirm-task"), nil)
+	assert.Equal(t, http.StatusNotFound, none.status, none.raw)
+	assert.Equal(t, v1alpha1.ErrNotFound, none.code, "SCREEN-10: a Bot with no target")
+	missing := api(t, http.MethodPost, screenPath(unique("missing"), "/confirm-task"), nil)
+	assert.Equal(t, http.StatusNotFound, missing.status, missing.raw)
+	assert.Equal(t, v1alpha1.ErrNotFound, missing.code, "SCREEN-10: a Bot the place does not hold")
+}
+
+// screenRefusesAForbiddenTarget holds SCREEN-11: a target the place's decision forbids lists as stopped, its take over,
+// input, stream and clearing are 409 screen_stopped, and its hand back, which holds nothing of it, is as for any.
+func screenRefusesAForbiddenTarget(t *testing.T) {
+	bot := forbiddenScreenBot(t)
+	list := api(t, http.MethodGet, screenPath(bot, ""), nil)
+	require.Equal(t, http.StatusOK, list.status, list.raw)
+	var targets v1alpha1.ScreenTargets
+	list.unmarshal(t, &targets)
+	require.Len(t, targets.Targets, 1)
+	assert.Equal(t, v1alpha1.ScreenStopped, targets.Targets[0].State, "SCREEN-11")
+	for _, route := range []struct{ method, path, body string }{
+		{http.MethodPost, "/browser/takeover", ""},
+		{http.MethodPost, "/browser/input", `{"type":"click","x":1,"y":1}`},
+		{http.MethodGet, "/browser/frames", ""},
+		{http.MethodPost, "/browser/clear-profile", ""},
+	} {
+		got := api(t, route.method, screenPath(bot, route.path), []byte(route.body))
+		assert.Equal(t, http.StatusConflict, got.status, "SCREEN-11: %s: %s", route.path, got.raw)
+		assert.Equal(t, v1alpha1.ErrScreenStopped, got.code, "SCREEN-11: %s", route.path)
+	}
+	// Control: the same calls of a Bot the decision does not name are served.
+	allowed := screenBot(t)
+	assert.Equal(t, http.StatusNoContent, api(t, http.MethodPost, screenPath(allowed, "/browser/takeover"), nil).status)
+	assert.Equal(t, http.StatusNoContent, api(t, http.MethodPost, screenPath(allowed, "/browser/handback"), nil).status)
 }

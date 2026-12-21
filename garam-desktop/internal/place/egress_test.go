@@ -1,11 +1,17 @@
 package place_test
 
 import (
+	"context"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -274,4 +280,43 @@ func TestNarrowScreenTargets_AnUnreadableRecordIsTheSpecsHostsAndARecordOfAnothe
 	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"other.example"}))
 	assert.NotContains(t, rawBot(t, "mira").Annotations[place.AnnotationDeclaredScreenEgress], "gone.example",
 		"a target the Bot no longer names is not kept")
+}
+
+func screenState(t *testing.T, name string) string {
+	t.Helper()
+	client := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", v1alpha1.SocketPath())
+		},
+	}}
+	response, err := client.Get("http://daemon" + v1alpha1.Prefix + "/objects/Bot/" + name + "/screen")
+	require.NoError(t, err)
+	defer func() { _ = response.Body.Close() }()
+	body, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, response.StatusCode, string(body))
+	var list v1alpha1.ScreenTargets
+	require.NoError(t, json.Unmarshal(body, &list))
+	require.Len(t, list.Targets, 1)
+	return list.Targets[0].State
+}
+
+func TestForbidToolCalls_WritesTheAnnotationTheDaemonReadsAndRemovesItWhenAllowed(t *testing.T) {
+	serveOwned(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+	withScreenTargets(t, client, "mira", declared.ScreenTarget{Kind: declared.ScreenBrowser, Enabled: true, Hosts: []declared.EgressPermission{{Host: "github.com"}}})
+	require.Equal(t, v1alpha1.ScreenReady, screenState(t, "mira"), "control: before the organization forbids it")
+
+	require.NoError(t, client.ForbidToolCalls(t.Context(), "mira", []string{"screen-browser", "mail", "mail"}))
+
+	assert.Equal(t, v1alpha1.ScreenStopped, screenState(t, "mira"), "the daemon reads the forbid at its next call")
+	assert.Equal(t, "mail,screen-browser", rawBot(t, "mira").Annotations[v1alpha1.ForbidAnnotation])
+
+	require.NoError(t, client.ForbidToolCalls(t.Context(), "mira", []string{"mail", "screen-browser"}), "the same list again")
+	require.NoError(t, client.ForbidToolCalls(t.Context(), "mira", nil))
+
+	assert.Equal(t, v1alpha1.ScreenReady, screenState(t, "mira"), "allowed again")
+	assert.NotContains(t, rawBot(t, "mira").Annotations, v1alpha1.ForbidAnnotation)
 }

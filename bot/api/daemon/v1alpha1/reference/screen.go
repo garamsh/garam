@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -53,6 +54,34 @@ func (s *Server) screenTargetsLocked(bot string) (targets []declaration.ScreenTa
 	return targets, true
 }
 
+// screenForbiddenLocked reports whether the Bot's declaration lists the browser connector among those the place
+// forbids it (SCREEN-11). s.mu is held.
+func (s *Server) screenForbiddenLocked(bot string) bool {
+	o, ok := s.objects[v1alpha1.KindBot+"/"+bot]
+	if !ok {
+		return false
+	}
+	for _, c := range strings.Split(o.value.GetAnnotations()[v1alpha1.ForbidAnnotation], ",") {
+		if strings.TrimSpace(c) == v1alpha1.ScreenConnector {
+			return true
+		}
+	}
+
+	return false
+}
+
+// screenAllowed answers 409 screen_stopped where the place's decision refuses the target (SCREEN-11).
+func (s *Server) screenAllowed(w http.ResponseWriter, bot string) bool {
+	s.mu.Lock()
+	forbidden := s.screenForbiddenLocked(bot)
+	s.mu.Unlock()
+	if forbidden {
+		fail(w, http.StatusConflict, v1alpha1.ErrScreenStopped, "the place's decision refuses the target")
+	}
+
+	return !forbidden
+}
+
 // screenTarget checks the route's Bot and target, and answers whether the target is held.
 func (s *Server) screenTarget(w http.ResponseWriter, r *http.Request) (key string, held, ok bool) {
 	bot, target := r.PathValue("name"), r.PathValue("target")
@@ -85,6 +114,9 @@ func (s *Server) listScreen(w http.ResponseWriter, r *http.Request) {
 		if s.held[key] {
 			state = v1alpha1.ScreenRunning
 		}
+		if s.screenForbiddenLocked(bot) {
+			state = v1alpha1.ScreenStopped
+		}
 		out.Targets = append(out.Targets, v1alpha1.ScreenTarget{Target: t.Kind, State: state, Held: s.held[key]})
 	}
 	s.mu.Unlock()
@@ -97,7 +129,7 @@ func (s *Server) listScreen(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) screenFrames(w http.ResponseWriter, r *http.Request) {
 	key, _, ok := s.screenTarget(w, r)
-	if !ok {
+	if !ok || !s.screenAllowed(w, r.PathValue("name")) {
 		return
 	}
 	flusher, ok := w.(http.Flusher)
@@ -131,7 +163,7 @@ func (s *Server) screenFrames(w http.ResponseWriter, r *http.Request) {
 func (s *Server) screenHold(hold bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		key, held, ok := s.screenTarget(w, r)
-		if !ok {
+		if !ok || hold && !s.screenAllowed(w, r.PathValue("name")) {
 			return
 		}
 		s.mu.Lock()
@@ -153,7 +185,7 @@ func (s *Server) screenHold(hold bool) http.HandlerFunc {
 
 func (s *Server) screenInput(w http.ResponseWriter, r *http.Request) {
 	_, held, ok := s.screenTarget(w, r)
-	if !ok {
+	if !ok || !s.screenAllowed(w, r.PathValue("name")) {
 		return
 	}
 	if !held {
@@ -174,13 +206,26 @@ func (s *Server) screenInput(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) screenClear(w http.ResponseWriter, r *http.Request) {
-	if _, _, ok := s.screenTarget(w, r); !ok {
+	if _, _, ok := s.screenTarget(w, r); !ok || !s.screenAllowed(w, r.PathValue("name")) {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.activityLocked(r.PathValue("name")).Current != nil {
 		fail(w, http.StatusConflict, v1alpha1.ErrBotBusy, "the Bot holds a task")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// screenConfirm takes the owner's confirmation of the Bot's task (SCREEN-10): a Bot that declares a target
+// is confirmed, and no other.
+func (s *Server) screenConfirm(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	targets, found := s.screenTargetsLocked(r.PathValue("name"))
+	s.mu.Unlock()
+	if !found || len(targets) == 0 {
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "the Bot declares no screen target")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

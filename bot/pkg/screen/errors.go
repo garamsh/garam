@@ -49,6 +49,11 @@ var (
 	ErrNotHeld = errors.New("the target is not held")
 	// ErrNotRunning is a stream or an input of a target that has no browser running.
 	ErrNotRunning = errors.New("the target is not running")
+	// ErrStopped is a call of the person at a target the organization's decision refuses: it is as stopped
+	// for the person as for the Bot.
+	ErrStopped = errors.New("the target is stopped")
+	// ErrFrameTooLarge is a frame past MaxScreenshot.
+	ErrFrameTooLarge = errors.New("the frame is larger than the screen sends")
 	// ErrNoClear is a Clear of a target whose source cannot empty its profile.
 	ErrNoClear = errors.New("the target's profile cannot be cleared")
 )

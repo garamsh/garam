@@ -75,6 +75,8 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/screen/is-taken-over-and-handed-back` | SCREEN-4's `held` |
 | `server/screen/streams-frames-of-a-held-target` | SCREEN-3 |
 | `server/screen/clears-the-profile-of-a-bot-with-no-task` | SCREEN-7 |
+| `server/screen/confirms-a-task-of-a-bot-with-a-target` | SCREEN-10 |
+| `server/screen/refuses-a-forbidden-target` | SCREEN-11 |
 | `server/messages/takes-an-environment-and-answers-none-of-it` | MSG-9: a message given with `environment` is 201, and neither its `PUT`'s answer nor its `GET` holds a value of it; one whose environment breaks interface 2's ENV-1 is 400 `invalid` naming no value. That the daemon writes no value to its directory or a log, and gives it to the host for the message alone, the daemon's own tests hold (`internal/daemon`'s `TestMessageEnvironment_…`) |
 | `server/messages/takes-files-past-the-body-limit-and-answers-none-of-them` | MSG-10: a message with two files, one of 2 MiB, so a body past T-7's 1 MiB, is 201, and neither its `PUT`'s answer, its `GET` nor the Bot's object holds a file's content. That the daemon keeps them readable by its account alone, across a restart and until the task is done, is the daemon's own tests' |
 | `server/messages/answers-when-its-task-began` | MSG-11: a message answers no `startedAt` until its task begins, then the time it began, which a task that begins again and the message's end leave as it was |

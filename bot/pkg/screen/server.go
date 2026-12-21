@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -51,6 +52,10 @@ const (
 	MaxScreenshot = 4 << 20
 )
 
+// HoldLease is how long a take over lasts without a frame or an input of the person renewing it: a
+// Screen tab that ended with no hand back does not keep the Bot out of its target.
+const HoldLease = time.Minute
+
 // Permit is the tool-call decision of a connector name. It is asked on each call, and again each round.
 type Permit func(ctx context.Context, connector string) bool
 
@@ -63,8 +68,11 @@ type Manager struct {
 
 	mu      sync.Mutex
 	running map[string]*running
-	// held is the targets the person has taken over, until a hand back.
-	held map[string]bool
+	// held is the targets the person has taken over, with when each lease ends: until a hand back, or
+	// until the lease is not renewed.
+	held map[string]time.Time
+	// lease is how long a take over lasts without the person's frame or input renewing it.
+	lease time.Duration
 }
 
 type running struct {
@@ -74,11 +82,47 @@ type running struct {
 	target  Target
 	current string // the tab a call without a tab means
 	refs    map[string]map[string]int64
+	// calls are the Bot's calls in hand, which a take over cancels.
+	calls map[*inflight]struct{}
+	// frame is the last frame the person was given, and when: a frame is made once in FrameEvery.
+	frame   []byte
+	frameAt time.Time
+}
+
+func newRunning(t Target) *running {
+	return &running{sem: make(chan struct{}, 1), target: t, refs: map[string]map[string]int64{}, calls: map[*inflight]struct{}{}}
+}
+
+// inflight is a Bot's call in hand of a target: what a take over cancels it by.
+type inflight struct {
+	cancel context.CancelFunc
+	record *record
+}
+
+// record is what a tool call keeps of how it ended, which the middleware answers by: a call that a
+// take over cancelled answers taken-over and not the cancellation the target saw.
+type record struct{ takenOver atomic.Bool }
+
+type recordKey struct{}
+
+func recordOf(ctx context.Context) *record {
+	if r, ok := ctx.Value(recordKey{}).(*record); ok {
+		return r
+	}
+
+	return &record{}
 }
 
 // NewManager returns a Manager over src, each call and round checked with permit.
 func NewManager(src Source, permit Permit) *Manager {
-	return &Manager{src: src, permit: permit, log: slog.New(slog.DiscardHandler), running: map[string]*running{}, held: map[string]bool{}}
+	return &Manager{src: src, permit: permit, log: slog.New(slog.DiscardHandler), running: map[string]*running{}, held: map[string]time.Time{}, lease: HoldLease}
+}
+
+// Lease sets how long a take over lasts without being renewed (HoldLease where it is not set).
+func (m *Manager) Lease(d time.Duration) *Manager {
+	m.lease = d
+
+	return m
 }
 
 // Log has the Manager write a line for each call it serves to log: the tool, the target, how long it
@@ -99,10 +143,12 @@ func (m *Manager) Sweep(ctx context.Context) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for kind := range m.held {
-		// A take over of a target the declaration no longer keeps on ends with it.
+		// A take over of a target the declaration no longer keeps on ends with it, and one whose lease
+		// ran out is the Bot's again.
 		if !on[kind] {
 			delete(m.held, kind)
 		}
+		m.heldLocked(kind)
 	}
 	for kind, r := range m.running {
 		if !on[kind] {
@@ -161,7 +207,7 @@ func (m *Manager) pick(ctx context.Context, kind string) (*running, error) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.held[kind] {
+	if m.heldLocked(kind) {
 		return nil, refuse(CodeTakenOver, "the person has taken over the target %q and has not handed it back", kind)
 	}
 	if !m.permit(ctx, ConnectorOf(kind)) {
@@ -181,38 +227,85 @@ func (m *Manager) pick(ctx context.Context, kind string) (*running, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &running{sem: make(chan struct{}, 1), target: t, refs: map[string]map[string]int64{}}
+	r := newRunning(t)
 	m.running[kind] = r
 
 	return r, nil
 }
 
 // pickLocked is pick, and then the target's one call: it waits its turn behind a call in hand, and
-// answers what ends the call.
-func (m *Manager) pickLocked(ctx context.Context, kind string) (*running, func(), error) {
+// answers what ends the call. The context it answers is the call's own, which a take over cancels.
+func (m *Manager) pickLocked(ctx context.Context, kind string) (*running, context.Context, func(), error) {
 	for {
 		r, err := m.pick(ctx, kind)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		select {
 		case r.sem <- struct{}{}:
 		case <-ctx.Done():
-			return nil, nil, ctx.Err()
+			return nil, nil, nil, ctx.Err()
 		}
-		release := func() { <-r.sem }
 		// What was decided while the call waited holds for it: a target closed meanwhile is not the one
 		// to work, and a target the owner or an organization stopped is refused.
 		again, err := m.pick(ctx, kind)
 		if err != nil {
-			release()
+			<-r.sem
 
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
-		if again == r {
-			return r, release, nil
+		if again != r {
+			<-r.sem
+
+			continue
 		}
-		release()
+		if call, cctx, ok := m.begin(ctx, r, kind); ok {
+			return r, cctx, func() { m.end(r, call); <-r.sem }, nil
+		}
+		<-r.sem
+	}
+}
+
+// begin records the call as in hand of r, where the person has not taken the target over meanwhile.
+func (m *Manager) begin(ctx context.Context, r *running, kind string) (*inflight, context.Context, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.heldLocked(kind) {
+		return nil, nil, false
+	}
+	cctx, cancel := context.WithCancel(ctx)
+	call := &inflight{cancel: cancel, record: recordOf(ctx)}
+	r.calls[call] = struct{}{}
+
+	return call, cctx, true
+}
+
+func (m *Manager) end(r *running, call *inflight) {
+	m.mu.Lock()
+	delete(r.calls, call)
+	m.mu.Unlock()
+	call.cancel()
+}
+
+// heldLocked reports whether the person holds the target, and ends a take over whose lease ran out. The
+// refs of a page the person may have changed are void once the Bot has it again. m.mu is held.
+func (m *Manager) heldLocked(kind string) bool {
+	until, ok := m.held[kind]
+	if !ok {
+		return false
+	}
+	if time.Now().Before(until) {
+		return true
+	}
+	m.releaseLocked(kind)
+
+	return false
+}
+
+func (m *Manager) releaseLocked(kind string) {
+	delete(m.held, kind)
+	if r, ok := m.running[kind]; ok {
+		r.refs = map[string]map[string]int64{}
 	}
 }
 
@@ -314,7 +407,13 @@ func (m *Manager) logCalls(next mcp.MethodHandler) mcp.MethodHandler {
 			return next(ctx, method, req)
 		}
 		started := time.Now()
-		res, err := next(ctx, method, req)
+		rec := &record{}
+		res, err := next(context.WithValue(ctx, recordKey{}, rec), method, req)
+		if rec.takenOver.Load() {
+			// The person took the target over while the call was in hand: the call was cancelled, and the
+			// Bot is told why and not that its page failed.
+			res, err = failed(refuse(CodeTakenOver, "the person has taken over the target and has not handed it back")), nil
+		}
 		tool, target := "", ""
 		if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok {
 			tool = p.Name

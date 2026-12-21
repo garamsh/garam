@@ -3,10 +3,13 @@ package place
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"regexp"
 	"slices"
+	"strings"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
@@ -252,4 +255,49 @@ func narrowScreenTargets(bot *declared.Bot, denied []string) {
 		bot.Annotations = map[string]string{}
 	}
 	bot.Annotations[AnnotationDeclaredScreenEgress] = string(raw)
+}
+
+// ForbidToolCalls has the Bot name declare the connectors its organization's
+// decision forbids it, in the annotation the daemon reads at each call and
+// each round, so that a forbid closes the Bot's session within a round
+// (garam ADR 0366). It is no change of the spec: it does not wait for the
+// Bot's task or restart it, since the decision is a stop and not a setting.
+// A list the Bot already carries is left alone, and an empty one removes
+// the annotation. A Bot the app may not write is refused as an update's is.
+func (c *Client) ForbidToolCalls(ctx context.Context, name string, connectors []string) error {
+	want := forbiddenList(connectors)
+	for range 3 {
+		before, err := c.Describe(ctx, name)
+		if err != nil {
+			return err
+		}
+		if err := before.own(); err != nil {
+			return err
+		}
+		have := before.object.Annotations[v1alpha1.ForbidAnnotation]
+		if have == want {
+			return nil
+		}
+		bot := before.object
+		bot.Annotations = maps.Clone(bot.Annotations)
+		if want == "" {
+			delete(bot.Annotations, v1alpha1.ForbidAnnotation)
+		} else {
+			if bot.Annotations == nil {
+				bot.Annotations = map[string]string{}
+			}
+			bot.Annotations[v1alpha1.ForbidAnnotation] = want
+		}
+		if _, err = c.Replace(ctx, OfBot(bot), before.Revision); !errors.Is(err, ErrChanged) {
+			return err
+		}
+	}
+	return ErrChanged
+}
+
+// forbiddenList is connectors as the annotation holds them: once each, sorted, comma separated.
+func forbiddenList(connectors []string) string {
+	list := slices.Clone(connectors)
+	slices.Sort(list)
+	return strings.Join(slices.Compact(list), ",")
 }

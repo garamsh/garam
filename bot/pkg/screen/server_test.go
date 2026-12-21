@@ -377,8 +377,8 @@ func TestScreen_ClearEndsTheBrowserAndEmptiesItsProfile(t *testing.T) {
 	m := NewManager(src, allow)
 	cs := session(t, m)
 	_, _ = call(t, cs, "screen_open", map[string]any{"target": "browser", "url": "https://allowed.test/"})
-	require.NoError(t, m.Clear(context.Background(), "browser"))
+	require.NoError(t, m.Clear(context.Background(), "browser", nil))
 	assert.True(t, f.closed.Load())
 	assert.EqualValues(t, 1, src.cleared.Load())
-	assert.ErrorIs(t, NewManager(&source{target: f}, allow).Clear(context.Background(), "browser"), ErrNoClear)
+	assert.ErrorIs(t, NewManager(&source{target: f}, allow).Clear(context.Background(), "browser", nil), ErrNoClear)
 }

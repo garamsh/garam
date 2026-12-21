@@ -91,7 +91,16 @@ const (
 	ErrScreenForbidden        = "screen_forbidden"
 	ErrScreenHeld             = "screen_held"
 	ErrScreenNotHeld          = "screen_not_held"
+	ErrScreenStopped          = "screen_stopped"
 	ErrBotBusy                = "bot_busy"
+)
+
+// ForbidAnnotation is the annotation of a Bot's declaration that lists, comma separated, the connectors
+// the place's tool-call decision forbids it, and ScreenConnector the one the browser target is decided by
+// (SCREEN-11). The desktop writes it as it narrows the declaration.
+const (
+	ForbidAnnotation = "bot.garam.sh/tool-call-forbidden"
+	ScreenConnector  = "screen-browser"
 )
 
 // ConditionAvailable is a Bot's condition that STA-2 of interface 1 sets, and ReasonStopped the reason

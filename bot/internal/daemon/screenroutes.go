@@ -19,6 +19,8 @@ var (
 	ErrScreenHeld = errors.New("the screen target is taken over already")
 	// ErrScreenNotHeld is a target the owner has not taken over (SCREEN-4, SCREEN-5).
 	ErrScreenNotHeld = errors.New("the screen target is not taken over")
+	// ErrScreenStopped is a target the place's decision refuses, which is as stopped for the owner as for the Bot (SCREEN-11).
+	ErrScreenStopped = errors.New("the screen target is stopped")
 	// ErrBotBusy is a Bot that holds a task, whose profile is not emptied (SCREEN-7).
 	ErrBotBusy = errors.New("the Bot holds a task")
 )
@@ -69,6 +71,8 @@ func screenErr(err error) error {
 		return ErrScreenHeld
 	case errors.Is(err, screen.ErrNotHeld), errors.Is(err, screen.ErrNotRunning):
 		return ErrScreenNotHeld
+	case errors.Is(err, screen.ErrStopped):
+		return ErrScreenStopped
 	}
 	return err
 }
@@ -122,7 +126,11 @@ func (h *handler) inputScreen(w http.ResponseWriter, r *http.Request) {
 	}
 	target := r.PathValue("target")
 	for _, s := range m.States(r.Context()) {
-		if s.Target == target && !s.Held {
+		switch {
+		case s.Target == target && s.State == v1alpha1.ScreenStopped:
+			h.fail(w, r, ErrScreenStopped)
+			return
+		case s.Target == target && !s.Held:
 			h.fail(w, r, ErrScreenNotHeld)
 			return
 		}
@@ -151,28 +159,43 @@ func (h *handler) clearScreen(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	target := r.PathValue("target")
-	declared := false
-	for _, s := range m.States(r.Context()) {
-		declared = declared || s.Target == target
-	}
-	if !declared {
-		h.fail(w, r, screenErr(screen.ErrNoTarget))
+	// The Manager makes the check as it empties the profile, under its lock, so that no call of the Bot
+	// starts a browser between the two.
+	err = m.Clear(r.Context(), r.PathValue("target"), func() error {
+		activity, err := h.svc.Activity(r.PathValue("name"))
+		if err != nil {
+			return err
+		}
+		if activity.Current != nil {
+			return ErrBotBusy
+		}
+		return nil
+	})
+	if err != nil {
+		h.fail(w, r, screenErr(err))
 		return
 	}
-	activity, err := h.svc.Activity(r.PathValue("name"))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// confirmScreen is the owner's confirmation that the Bot may use the screen for the task it has in hand,
+// or for its next one where it has none (SCREEN-10). It is no change of the declaration.
+func (h *handler) confirmScreen(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if _, err := h.screenOf(r); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	bot, ok, err := h.svc.AccessBot(name)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	if activity.Current != nil {
-		h.fail(w, r, ErrBotBusy)
+	if !ok || len(bot.ScreenTargets) == 0 {
+		h.fail(w, r, fmt.Errorf("%w: the Bot declares no screen target the daemon runs", ErrNotFound))
 		return
 	}
-	if err := m.Clear(r.Context(), target); err != nil {
-		h.fail(w, r, screenErr(err))
-		return
-	}
+	h.screens.confirms.confirm(bot.UID, bot.Task)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -185,7 +208,7 @@ func (h *handler) framesScreen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	target := r.PathValue("target")
-	if _, err := m.Frame(r.Context(), target); errors.Is(err, screen.ErrNoTarget) {
+	if _, err := m.Frame(r.Context(), target); errors.Is(err, screen.ErrNoTarget) || errors.Is(err, screen.ErrStopped) {
 		h.fail(w, r, screenErr(err))
 		return
 	}
@@ -205,7 +228,7 @@ func (h *handler) framesScreen(w http.ResponseWriter, r *http.Request) {
 		case err == nil:
 			data, _ := json.Marshal(v1alpha1.ScreenFrame{PNG: base64.StdEncoding.EncodeToString(png)})
 			_, _ = fmt.Fprintf(w, "data: %s\n\n", data)
-		case errors.Is(err, screen.ErrNoTarget):
+		case errors.Is(err, screen.ErrNoTarget), errors.Is(err, screen.ErrStopped):
 			return
 		default:
 			_, _ = fmt.Fprint(w, ": waiting\n\n")

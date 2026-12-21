@@ -43,10 +43,10 @@ type ScreenClearer interface {
 // connectors whose tool calls an organization's decision forbids it (garam ADR 0366): the screen's
 // is ScreenConnector. The desktop writes it as it narrows the declaration, and the daemon reads it at
 // each call and each round, so a forbid closes the Bot's session within one round.
-const ForbidAnnotation = "bot.garam.sh/tool-call-forbidden"
+const ForbidAnnotation = v1alpha1.ForbidAnnotation
 
 // ScreenConnector is the connector name the screen browser's tool calls are decided by.
-const ScreenConnector = "screen-browser"
+const ScreenConnector = v1alpha1.ScreenConnector
 
 // taskConfirms holds the owner's confirmations of the screen's use, one per task (garam ADR 0366): a
 // task the owner has not confirmed has no screen call answered. It is held in memory alone, so a

@@ -33,6 +33,9 @@ type screenTarget struct {
 	closed atomic.Bool
 	mu     sync.Mutex
 	opened []string
+	// hang makes a navigation last until its call is cancelled, and entered says it began.
+	hang    atomic.Bool
+	entered chan struct{}
 }
 
 func (f *screenTarget) Tabs(context.Context) ([]screen.Tab, error) { return []screen.Tab{}, nil }
@@ -42,7 +45,15 @@ func (f *screenTarget) Open(_ context.Context, url string) (screen.Tab, error) {
 	f.opened = append(f.opened, url)
 	return screen.Tab{ID: "t1", URL: url}, nil
 }
-func (f *screenTarget) Navigate(context.Context, string, string) error { return nil }
+func (f *screenTarget) Navigate(ctx context.Context, _, _ string) error {
+	if !f.hang.Load() {
+		return nil
+	}
+	f.entered <- struct{}{}
+	<-ctx.Done()
+
+	return ctx.Err()
+}
 func (f *screenTarget) Read(context.Context, string) (screen.Reading, error) {
 	return screen.Reading{Host: "allowed.test"}, nil
 }
@@ -380,6 +391,7 @@ func TestScreenCalls_ATakeOverAnswersTheBotTakenOverUntilHandBackAndRefusesASeco
 	for _, route := range []struct{ method, path string }{
 		{http.MethodGet, ""}, {http.MethodGet, "/browser/frames"}, {http.MethodPost, "/browser/takeover"},
 		{http.MethodPost, "/browser/handback"}, {http.MethodPost, "/browser/input"}, {http.MethodPost, "/browser/clear-profile"},
+		{http.MethodPost, "/confirm-task"},
 	} {
 		got := screenRoute(t, other, route.method, route.path, `{"type":"click"}`)
 		assert.Equal(t, http.StatusForbidden, got.Code, "%s %s: %s", route.method, route.path, got.Body)
@@ -391,6 +403,8 @@ func TestScreenCalls_ATakeOverAnswersTheBotTakenOverUntilHandBackAndRefusesASeco
 	assert.JSONEq(t, `{"targets":[{"target":"browser","state":"ready","held":false}]}`, list.Body.String())
 
 	assert.Equal(t, http.StatusConflict, screenRoute(t, owner, http.MethodPost, "/browser/input", `{"type":"click","x":1,"y":1}`).Code, "no input while the Bot has it")
+	taskInHand(t, svc, "task-1")
+	assert.Equal(t, http.StatusNoContent, screenRoute(t, owner, http.MethodPost, "/confirm-task", "").Code, "the owner confirms the task")
 	text, isErr := screenCall(t, socket, "screen_open", map[string]any{"target": "browser", "url": "https://allowed.test/"})
 	require.False(t, isErr, text)
 
@@ -410,7 +424,111 @@ func TestScreenCalls_ATakeOverAnswersTheBotTakenOverUntilHandBackAndRefusesASeco
 	text, isErr = screenCall(t, socket, "screen_open", map[string]any{"target": "browser", "url": "https://allowed.test/"})
 	assert.False(t, isErr, "the Bot's call after the hand back: %s", text)
 
+	busy := screenRoute(t, owner, http.MethodPost, "/browser/clear-profile", "")
+	assert.Equal(t, http.StatusConflict, busy.Code, "the Bot holds a task: %s", busy.Body)
+	assert.Nil(t, launcher.cleared.Load(), "a refused clear leaves the profile")
+	assert.False(t, launcher.target.closed.Load(), "and the browser")
+
+	taskInHand(t, svc, "")
 	require.Equal(t, http.StatusNoContent, screenRoute(t, owner, http.MethodPost, "/browser/clear-profile", "").Code)
 	assert.Equal(t, "ada", launcher.cleared.Load(), "the profile of the Bot was emptied")
 	assert.True(t, launcher.target.closed.Load(), "its browser ended with it")
+}
+
+// screenOwnerOf is a handler that serves the owner's screen calls over hub.
+func screenOwnerOf(svc Service, hub *ScreenHub) http.Handler {
+	return NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()}, slog.New(slog.NewTextHandler(io.Discard, nil)), WithScreens(hub))
+}
+
+// TestScreenCalls_ATakeOverEndsTheBotsCallInHandOverARealConnection holds that the owner's take over, through the
+// daemon's API, does not wait for the page the Bot's call is on: the call ends at once with taken-over.
+func TestScreenCalls_ATakeOverEndsTheBotsCallInHandOverARealConnection(t *testing.T) {
+	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, screenBot("true"))
+	target := &screenTarget{entered: make(chan struct{}, 1)}
+	hub := hubOf(t, &screenLauncher{target: target}, time.Hour)
+	s.tools.screens = hub
+	socket := screenSocketOf(t, s, place, provider)
+	owner := screenOwnerOf(svc, hub)
+	taskInHand(t, svc, "task-1")
+	require.Equal(t, http.StatusNoContent, screenRoute(t, owner, http.MethodPost, "/confirm-task", "").Code)
+	text, isErr := screenCall(t, socket, "screen_open", map[string]any{"target": "browser", "url": "https://allowed.test/"})
+	require.False(t, isErr, text)
+	target.hang.Store(true)
+	answered := make(chan string, 1)
+	go func() {
+		got, _ := screenCall(t, socket, "browser_navigate", map[string]any{"target": "browser", "url": "https://allowed.test/slow"})
+		answered <- got
+	}()
+	select {
+	case <-target.entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the Bot's navigation did not begin")
+	}
+
+	taken := make(chan int, 1)
+	go func() { taken <- screenRoute(t, owner, http.MethodPost, "/browser/takeover", "").Code }()
+	select {
+	case code := <-taken:
+		assert.Equal(t, http.StatusNoContent, code)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the take over waited for the Bot's call")
+	}
+	select {
+	case got := <-answered:
+		assert.Contains(t, got, screen.CodeTakenOver)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the Bot's call was not ended")
+	}
+}
+
+// TestScreenCalls_AForbiddenTargetIsStoppedForTheOwnerToo holds that the organization's forbid, read from the
+// declaration, refuses the owner's take over, input and stream as it refuses the Bot's calls, and starts no
+// browser.
+func TestScreenCalls_AForbiddenTargetIsStoppedForTheOwnerToo(t *testing.T) {
+	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, screenBot("true"))
+	launcher := &screenLauncher{target: &screenTarget{}}
+	hub := hubOf(t, launcher, time.Hour)
+	s.tools.screens = hub
+	acquired(t, s, place, newKey(t))
+	_, err := provider.List(t.Context())
+	require.NoError(t, err)
+	owner := screenOwnerOf(svc, hub)
+	list := screenRoute(t, owner, http.MethodGet, "", "")
+	require.JSONEq(t, `{"targets":[{"target":"browser","state":"ready","held":false}]}`, list.Body.String(), "control: before the forbid")
+
+	putAdaForbidding(t, svc, ScreenConnector)
+
+	list = screenRoute(t, owner, http.MethodGet, "", "")
+	assert.JSONEq(t, `{"targets":[{"target":"browser","state":"stopped","held":false}]}`, list.Body.String())
+	for _, route := range []struct{ method, path, body string }{
+		{http.MethodPost, "/browser/takeover", ""},
+		{http.MethodPost, "/browser/input", `{"type":"click","x":1,"y":1}`},
+		{http.MethodGet, "/browser/frames", ""},
+		{http.MethodPost, "/browser/clear-profile", ""},
+	} {
+		got := screenRoute(t, owner, route.method, route.path, route.body)
+		assert.Equal(t, http.StatusConflict, got.Code, "%s %s: %s", route.method, route.path, got.Body)
+		assert.Contains(t, got.Body.String(), v1alpha1.ErrScreenStopped, route.path)
+	}
+	assert.Nil(t, launcher.hosts.Load(), "a refused take over starts no browser")
+	assert.Nil(t, launcher.cleared.Load())
+}
+
+// TestScreenCalls_TheConfirmationIsOfABotThatDeclaresATarget holds that the owner confirms a task of a Bot that
+// declares a screen target and of no other.
+func TestScreenCalls_TheConfirmationIsOfABotThatDeclaresATarget(t *testing.T) {
+	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, ``)
+	hub := hubOf(t, &screenLauncher{target: &screenTarget{}}, time.Hour)
+	s.tools.screens = hub
+	acquired(t, s, place, newKey(t))
+	_, err := provider.List(t.Context())
+	require.NoError(t, err)
+	owner := screenOwnerOf(svc, hub)
+
+	got := screenRoute(t, owner, http.MethodPost, "/confirm-task", "")
+	assert.Equal(t, http.StatusNotFound, got.Code, got.Body.String())
+	r := httptest.NewRequestWithContext(screenPeer(t), http.MethodPost, v1alpha1.Prefix+"/objects/Bot/nobody/screen/confirm-task", nil)
+	w := httptest.NewRecorder()
+	owner.ServeHTTP(w, r)
+	assert.Equal(t, http.StatusNotFound, w.Code, "a Bot the place does not hold")
 }

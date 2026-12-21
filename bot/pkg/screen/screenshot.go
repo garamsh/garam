@@ -24,7 +24,7 @@ func (m *Manager) screenshot(ctx context.Context, req *mcp.CallToolRequest) (*mc
 	if err := json.Unmarshal(req.Params.Arguments, &a); err != nil {
 		return failed(err), nil
 	}
-	r, tab, release, err := m.aim(ctx, a)
+	r, ctx, tab, release, err := m.aim(ctx, a)
 	if err != nil {
 		return failed(err), nil
 	}

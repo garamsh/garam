@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -60,11 +61,10 @@ func parseDeviceKey(der []byte) (*ecdsa.PrivateKey, error) {
 // naming nonce where the issuer gave one. The proof carries the public
 // key as its jwk, a jti no other proof shares, and the time it was made.
 func proof(key *ecdsa.PrivateKey, target string, nonce string, now time.Time) (string, error) {
-	u, err := url.Parse(target)
+	htu, err := normalizeURL(target)
 	if err != nil {
-		return "", errorx.Wrap(err, "dpop proof")
+		return "", err
 	}
-	u.RawQuery, u.Fragment = "", ""
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key},
 		(&jose.SignerOptions{}).WithType("dpop+jwt").WithHeader("jwk", jose.JSONWebKey{Key: &key.PublicKey}))
 	if err != nil {
@@ -74,7 +74,7 @@ func proof(key *ecdsa.PrivateKey, target string, nonce string, now time.Time) (s
 	if err != nil {
 		return "", err
 	}
-	claims := map[string]any{"jti": id, "htm": http.MethodPost, "htu": u.String(), "iat": now.Unix()}
+	claims := map[string]any{"jti": id, "htm": http.MethodPost, "htu": htu, "iat": now.Unix()}
 	if nonce != "" {
 		claims["nonce"] = nonce
 	}
@@ -83,6 +83,29 @@ func proof(key *ecdsa.PrivateKey, target string, nonce string, now time.Time) (s
 		return "", errorx.Wrap(err, "dpop proof")
 	}
 	return signed, nil
+}
+
+// normalizeURL is target as an htu names it (RFC 9449 §4.2): scheme and
+// host in lower case, the scheme's default port dropped, and no query
+// or fragment.
+func normalizeURL(target string) (string, error) {
+	u, err := url.Parse(target)
+	if err != nil || u.Host == "" {
+		return "", errorx.New(errorx.KindInvalidArgument, "dpop proof: the token endpoint is not an absolute URL")
+	}
+	u.Scheme = strings.ToLower(u.Scheme)
+	host, port := strings.ToLower(u.Hostname()), u.Port()
+	if (u.Scheme == "https" && port == "443") || (u.Scheme == "http" && port == "80") {
+		port = ""
+	}
+	u.Host = host
+	if port != "" {
+		u.Host = net.JoinHostPort(host, port)
+	} else if strings.Contains(host, ":") {
+		u.Host = "[" + host + "]"
+	}
+	u.User, u.RawQuery, u.Fragment, u.ForceQuery = nil, "", "", false
+	return u.String(), nil
 }
 
 // nonces remembers the nonce the issuer last gave, which the next

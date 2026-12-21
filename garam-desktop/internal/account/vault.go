@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
@@ -18,12 +19,68 @@ const vaultRefPrefix = "desktop-session/"
 // bound to (ADR-0367 decision 4): the Secret Service keyring where ring
 // answers, and the process's memory alone where none does, so the
 // person signs in again at the next start. Nothing falls back to a
-// file.
+// file. A keyring that fails once the session is kept loses nothing:
+// see resilientVault.
 func NewVault(ctx context.Context, ring secret.Keyring) session.Vault {
 	if ring.Available(ctx) != nil {
 		return session.NewMemoryVault()
 	}
-	return keychainVault{ring: ring}
+	return &resilientVault{keyring: keychainVault{ring: ring}, memory: session.NewMemoryVault()}
+}
+
+// resilientVault is the keyring, with the process's memory behind it. A
+// value the keyring refuses to keep stays in memory, newer than what
+// the keyring holds, and each later call tries to hand it to the
+// keyring again; so a refresh token already spent at the issuer is not
+// lost to a keyring that went away, and the person is not signed out
+// for it. A keyring that cannot be read answers as holding nothing for
+// what memory does not hold, and the session goes on in memory.
+type resilientVault struct {
+	mu      sync.Mutex
+	keyring keychainVault
+	// memory holds the values the keyring has not taken.
+	memory *session.MemoryVault
+}
+
+func (v *resilientVault) Get(name string) ([]byte, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if held, err := v.memory.Get(name); err == nil {
+		v.flush(name, held)
+		return held, nil
+	}
+	value, err := v.keyring.Get(name)
+	if err != nil && !errors.Is(err, session.ErrNoValue) {
+		return nil, session.ErrNoValue
+	}
+	return value, err
+}
+
+func (v *resilientVault) Set(name string, value []byte) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if err := v.keyring.Set(name, value); err != nil {
+		return v.memory.Set(name, value)
+	}
+	return v.memory.Delete(name)
+}
+
+func (v *resilientVault) Delete(name string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	_ = v.memory.Delete(name)
+	// A keyring that cannot forget leaves a token the platform has
+	// revoked, which the next start finds refused.
+	_ = v.keyring.Delete(name)
+	return nil
+}
+
+// flush hands a value memory holds to the keyring and forgets the copy
+// where the keyring takes it.
+func (v *resilientVault) flush(name string, held []byte) {
+	if v.keyring.Set(name, held) == nil {
+		_ = v.memory.Delete(name)
+	}
 }
 
 // keychainVault is the session.Vault over the Secret Service keyring.

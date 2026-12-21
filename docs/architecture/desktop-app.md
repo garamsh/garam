@@ -636,7 +636,11 @@ on a desktop connected to it, with no default cluster offered
   signs in again at each start. The app deletes the
   `~/.config/garam/desktop/credentials` an earlier release wrote, and
   its lock, at start, reading neither: that session has no key, which
-  the platform no longer takes.
+  the platform no longer takes. Instances of the app that share the
+  keyring take a lock file (`$XDG_RUNTIME_DIR/garam-desktop-session.lock`)
+  around a refresh, so a refresh token is spent once. A rotated token
+  the keyring refuses to keep stays in memory and is saved again at the
+  next call; a keyring that cannot be read leaves the session in memory.
 - The page holds no credential and calls no address: the core holds
   both. It reads garam's browser address only to have it opened.
 - It holds no bot's token or connector's key, calls no workspace, bot

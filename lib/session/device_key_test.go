@@ -5,9 +5,13 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
+	"encoding/base64"
+	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -157,4 +161,57 @@ func mustKey(t *testing.T) *ecdsa.PrivateKey {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 	return key
+}
+
+func TestDeviceKey_IsNeverPrintedWhateverTheVerb(t *testing.T) {
+	vault := session.NewMemoryVault()
+	s, _ := vaultSession(t, vault)
+	var entry *session.Entry
+	require.NoError(t, s.Store.Update(func(f *session.File) (bool, error) {
+		entry = f.Endpoints[s.Endpoint]
+		return false, nil
+	}))
+	require.NotEmpty(t, entry.DeviceKey)
+	raw := entry.DeviceKey
+	secret := base64.StdEncoding.EncodeToString(raw)
+
+	for _, printed := range []string{
+		fmt.Sprintf("%v", entry), fmt.Sprintf("%+v", entry), fmt.Sprintf("%#v", entry), fmt.Sprintf("%s", entry.DeviceKey),
+		fmt.Sprintf("%x", entry.DeviceKey), fmt.Sprintf("%v", entry.DeviceKey), fmt.Sprint(*entry), fmt.Sprintf("%d", entry.DeviceKey),
+	} {
+		assert.NotContains(t, printed, secret)
+		assert.NotContains(t, printed, fmt.Sprintf("%x", []byte(raw)))
+	}
+	assert.Contains(t, fmt.Sprintf("%+v", entry), "[redacted device key]")
+	held, err := vault.Get("credentials")
+	require.NoError(t, err)
+	assert.Contains(t, string(held), secret, "the vault still holds the key")
+}
+
+func TestUpdate_TwoProcessesRefreshingAtOnceSpendTheRefreshTokenOnce(t *testing.T) {
+	vault := session.NewMemoryVault()
+	first, issuer := vaultSession(t, vault)
+	lock := filepath.Join(t.TempDir(), "session.lock")
+	first.Store.LockPath = lock
+	// A second process: its own session over the same vault and lock.
+	second := session.New(native, first.Endpoint, first.Store.Path, first.HTTP)
+	second.Store = session.Store{Path: first.Store.Path, Vault: vault, LockPath: lock}
+	later := time.Now().Add(2 * time.Hour)
+	for _, s := range []*session.Session{first, second} {
+		s.Now = func() time.Time { return later }
+	}
+	issuer.Now = first.Now
+
+	var wg sync.WaitGroup
+	bearers := make([]string, 2)
+	errs := make([]error, 2)
+	for i, s := range []*session.Session{first, second} {
+		wg.Go(func() { bearers[i], errs[i] = s.Bearer(t.Context()) })
+	}
+	wg.Wait()
+
+	require.NoError(t, errs[0])
+	require.NoError(t, errs[1])
+	assert.Equal(t, 1, issuer.Refreshes, "the refresh token is spent once")
+	assert.Equal(t, bearers[0], bearers[1], "the one that waited read what the other kept")
 }

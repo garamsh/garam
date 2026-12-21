@@ -234,7 +234,7 @@ func (s *Session) Complete(ctx context.Context, a *Authorization) error {
 			f.Endpoints[s.Endpoint] = e
 		}
 		keepClient(e, tokens, now)
-		e.DeviceKey = a.keyDER
+		e.DeviceKey = DeviceKey(a.keyDER)
 		return true, nil
 	})
 }

@@ -75,6 +75,9 @@ type EngineCommand struct {
 	// *os.File, which the command holds itself.
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
+	// Place is called by SignIn alone, once the new login may have the account's place: it calls put,
+	// which gives it the place, or answers why it may not have it. Nil calls put.
+	Place func(put func() error) error
 }
 
 // harnessOf is the harness the spec names, claude-code where it names none.

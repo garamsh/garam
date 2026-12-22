@@ -94,12 +94,35 @@ func (e Engines) Owner(ctx context.Context, harness, account string, renew bool)
 	return e.codexOwner(ctx, harness, account, renew)
 }
 
-// claudeOwner reads `claude auth status`, which has no email or organization where it could not reach
-// the provider.
+// claudeRefused is what Claude Code (2.1.354) writes to its debug log where its provider refused the
+// access token or the renewal token. No other failure is written so.
+var claudeRefused = regexp.MustCompile(`Failed to fetch oauth profile from OAuth token: .*status code 401|OAuth refresh failed \(expected\): .*status code 40[01]`)
+
+// claudeAsks is how often Claude Code is asked at most until it names the login's owner. On a busy PC
+// one answer in four named none without having asked the provider (2.1.354).
+const claudeAsks = 4
+
+// errUnnamed is an answer of Claude Code that names no owner and no refusal.
+var errUnnamed = errors.New("the provider did not tell Claude Code whose login it is")
+
 func (e Engines) claudeOwner(ctx context.Context, account string) (string, error) {
-	var out bytes.Buffer
+	for range claudeAsks - 1 {
+		if owner, err := e.askClaude(ctx, account); !errors.Is(err, errUnnamed) {
+			return owner, err
+		}
+	}
+
+	return e.askClaude(ctx, account)
+}
+
+// askClaude reads `claude auth status`. It says the same of a login its provider refused as where it
+// could not reach the provider, signed in with no email or organization, so its debug log is asked
+// which it was. A log that says neither is no answer.
+func (e Engines) askClaude(ctx context.Context, account string) (string, error) {
+	var out, log bytes.Buffer
 	if _, err := e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{
-		Harness: hostworkspace.ClaudeHarness, Account: account, Args: []string{"auth", "status", "--json"}, Stdout: &out,
+		Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: &out, Stderr: &log,
+		Args: []string{"--debug-file", "/dev/stderr", "auth", "status", "--json"},
 	}); err != nil {
 		return "", err
 	}
@@ -114,8 +137,10 @@ func (e Engines) claudeOwner(ctx context.Context, account string) (string, error
 	switch {
 	case !*status.LoggedIn || status.AuthMethod != "claude.ai":
 		return "", daemon.ErrSignedOut
+	case (status.Email == "" || status.OrgID == "") && claudeRefused.Match(log.Bytes()):
+		return "", daemon.ErrSignedOut
 	case status.Email == "" || status.OrgID == "":
-		return "", errors.New("the provider did not tell Claude Code whose login it is")
+		return "", errUnnamed
 	}
 
 	return status.Email + "\x00" + status.OrgID, nil
@@ -216,13 +241,13 @@ func (a *rpcAnswer) result() []byte {
 
 // SignIn starts the engine's own sign-in: Claude Code's, which takes the code its page shows, since no
 // browser reaches the sandbox, or Codex's device sign-in, which ends by itself.
-func (e Engines) SignIn(ctx context.Context, harness, account string) (daemon.LoginSignIn, error) {
+func (e Engines) SignIn(ctx context.Context, harness, account string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
 	in, codes, err := os.Pipe()
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(err, hooks.Ended(false))
 	}
 	run := &engineSignIn{codes: codes, seen: make(chan struct{}), done: make(chan struct{})}
-	c := hostworkspace.EngineCommand{Harness: harness, Account: account, Stdin: in, Stdout: run, Stderr: run}
+	c := hostworkspace.EngineCommand{Harness: harness, Account: account, Stdin: in, Stdout: run, Stderr: run, Place: hooks.Place}
 	device := harness != hostworkspace.ClaudeHarness
 	if device {
 		c.Args, c.Env = []string{"login", "--device-auth"}, map[string]string{}
@@ -248,7 +273,7 @@ func (e Engines) SignIn(ctx context.Context, harness, account string) (daemon.Lo
 		if err == nil && code != 0 {
 			err = fmt.Errorf("the sign-in ended with %d", code)
 		}
-		run.err = err
+		run.err, run.endErr = err, hooks.Ended(err == nil)
 	}()
 	timeout := time.NewTimer(signInTimeout)
 	defer timeout.Stop()
@@ -286,7 +311,9 @@ type engineSignIn struct {
 	// again is what the engine says of a pasted code it does not take, nil where it takes none.
 	again      *regexp.Regexp
 	seen, done chan struct{}
-	err        error
+	// err is why no new login has the account's place, and endErr what went wrong after one had. They
+	// are set once done is closed.
+	err, endErr error
 
 	mu            sync.Mutex
 	pending       []byte
@@ -351,24 +378,28 @@ func (r *engineSignIn) Code(code string) error {
 func (r *engineSignIn) wait(limit time.Duration) error {
 	timeout := time.NewTimer(limit)
 	defer timeout.Stop()
+	late := false
 	select {
 	case <-r.done:
 	case <-timeout.C:
+		// The new login may have taken the account's place meanwhile.
 		r.End()
-		return errors.New("the engine's sign-in was not finished in time, or did not take the code")
+		late = true
 	}
 	r.mu.Lock()
 	refused := r.refused
 	r.pending = nil
 	r.mu.Unlock()
-	if r.err != nil && refused {
+	switch {
+	case r.err == nil:
+		return r.endErr
+	case refused:
 		return errors.New("the engine did not take the code")
-	}
-	if r.err != nil {
+	case late:
+		return errors.New("the engine's sign-in was not finished in time, or did not take the code")
+	default:
 		return errors.New("the engine's sign-in did not complete")
 	}
-
-	return nil
 }
 
 // End ends the run and waits for it, so that no login takes the account's place afterwards.

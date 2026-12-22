@@ -170,7 +170,7 @@ How garam-server stores, wakes and judges these is garam-server's
   is noted once for each change into it (#2902, #2747), and
   `getBotUsage` answers the month's notices. No default cluster
   exists to stop one ([ADR-0350](./adr/0350-garam-ships-no-default-bot-cluster-and-no-connector-module.md)).
-- **A bot works in Cowork through fifteen hub tools**, a bot of the
+- **A bot works in Cowork through twenty-one hub tools**, a bot of the
   owner's in the personal Cowork on its PC as a participant, a bot
   registered with an organization in that organization's Cowork as
   itself, with a delegated token of its own
@@ -183,9 +183,6 @@ How garam-server stores, wakes and judges these is garam-server's
   | Act | `create_page` | makes a page |
   | Act | `edit_node` | changes any node's body, merged over the version read, and properties |
   | Act | `schedule_meeting` | makes a schedule node with its start, end and attendees; without a start, a date field with a time of day is its start |
-  | Act | `add_todo` | makes a to-do with its assignee and due day, the one it is assigned to answering by default |
-  | Act | `assign_todo` | sets a to-do's assignee and person field, `me` for the bot |
-  | Act | `finish_todo` | sets its status done and ticks its checkbox field, picks its select field's done option, or ticks its checklist |
   | Act | `write_meeting_notes` | adds to a meeting's `## Notes` |
   | Act | `post_in_room` | adds a line mentioning the bot to a chat room |
   | Memory | `recall` | searches or lists the bot's own memory drawer |
@@ -193,6 +190,21 @@ How garam-server stores, wakes and judges these is garam-server's
   | Memory | `remember` | keeps a page or a drawer there |
   | Memory | `revise_memory` | rewrites one |
   | Memory | `forget` | deletes one for good |
+  | Task | `list_tasks` | lists the open tasks that name the bot, or the done ones |
+  | Task | `read_task` | reads one with its page, its questions, what happened to it and the moves the bot may make |
+  | Task | `give_task` | gives a new task, one that is there or a page to someone, `me` for the bot, with a question where one is asked |
+  | Task | `take_task` | takes one up |
+  | Task | `update_task` | says how it goes, or that it waits on something outside |
+  | Task | `ask_about_task` | asks a question the task waits on |
+  | Task | `answer_task` | answers a question that is the bot's to answer, by a button or in words |
+  | Task | `return_task` | gives one back with the reason |
+  | Task | `finish_task` | marks one done |
+
+  The task tools are `bot/api/tasktool`'s, the same at every place that
+  serves them. Each write names the task's last move as the bot read
+  it, and what others wrote is quoted under `material`
+  ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
+  decisions 5 and 13).
 
   In an organization's Cowork the tools call the `cowork` routes of
   `api/openapi.yaml` with the registered bot's delegated token: the list,
@@ -201,10 +213,9 @@ How garam-server stores, wakes and judges these is garam-server's
   (`listCoworkMemory`, `rememberCowork`, `getCoworkMemory`,
   `changeCoworkMemory`, `forgetCoworkMemory`) over `.memory/<bot
   slug>`, written by the bot alone and read by it and its owner. A body
-  links `[name](node:<id>)` and mentions `[@name](person:<GRN>)`; a
-  write that newly mentions a registered bot, or a to-do or meeting
-  that newly names it, wakes it, and a meeting wakes whom it names when
-  it starts. The PC's side is [desktop-hub.md](./desktop-hub.md)
+  links `[name](node:<id>)` and mentions `[@name](person:<GRN>)`; no
+  mention and no task wakes a bot, and a meeting wakes whom it names
+  when it starts. The PC's side is [desktop-hub.md](./desktop-hub.md)
   §Connectors, automations and documents.
 
 ## Rationale

@@ -15,6 +15,8 @@ name: bot-ci
 on:
   pull_request:
     branches: [main, dev, "goal/**"]
+    # `closed` cancels what the pull request left running (ci.yml).
+    types: [opened, synchronize, reopened, closed]
 
 permissions: read-all
 
@@ -24,7 +26,7 @@ defaults:
 
 # A push that supersedes a head cancels the run reading the old one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 # Every job names its runner image rather than taking `ubuntu-latest`, because
@@ -40,6 +42,7 @@ jobs:
   # the operator's own checks read: its tree, bot/api it requires, and
   # the workflows that define them.
   changes:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -248,7 +251,7 @@ jobs:
   # `changes` that failed fails it, since its dependents then skip with
   # no reason a skip is allowed for.
   bot-ok:
-    if: always()
+    if: always() && github.event.action != 'closed'
     needs: [changes, browser-source, ci, toolchain, privileged, docker, acp-engines, operator-checks, operator-e2e]
     runs-on: ubuntu-24.04
     steps:

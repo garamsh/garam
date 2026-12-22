@@ -279,10 +279,9 @@ workflows that build and test them (ADR-0334).
   module it selects with its reason: changed, depending on a changed
   one, a root file changed, or a file it does not know changed
   (`tooling/ci/affected.sh`, over the table `tooling/ci/modules`). One
-  `ci (<module>)` job runs
-  `make -C <module> ci` for each selected module, and
-  `desktop-package` and `bundle-package` build and install-test the
-  packages unless the change holds only documents, tests and test
+  `ci (…)` job runs garam-desktop's gate and one the other selected
+  modules', which are shorter than a job's setup, and `packages` builds
+  and install-tests the packages (`make packages-check`) unless the change holds only documents, tests and test
   data, which the same script judges. `ci-ok` needs all of them and
   fails when one failed, was cancelled, or was skipped while selected. A promotion into `main`
   selects every module and packages, and
@@ -296,10 +295,10 @@ workflows that build and test them (ADR-0334).
   `tooling/ci/cache-key.sh` names their folders and keys.
 - **A superseded run is cancelled; a release run is not.** `ci.yml` and
   `bot-ci.yml` each declare a concurrency group keyed on
-  `github.workflow` and `github.ref` — under their one trigger that ref
-  is the pull request's merge ref, one value per pull request — with
+  `github.workflow` and the pull request's number, with
   `cancel-in-progress`, so a push that replaces a head stops the run
-  reading the old one. `release.yml` declares none, and the absence is
+  reading the old one, and so does closing or merging the pull request
+  (`ci-closed.yml`, `bot-ci-closed.yml`), whose run takes no runner. `release.yml` declares none, and the absence is
   what enforces it: a group cancels a pending run of that group when a
   newer one queues behind it, whichever way `cancel-in-progress` is
   set, so a group there could leave a release tag publishing nothing
@@ -307,7 +306,7 @@ workflows that build and test them (ADR-0334).
   half-published with the next version as the only repair (ADR-0039
   §Consequences).
 - **The package-install tests pull their base images from
-  `mirror.gcr.io`.** `desktop-package` and `bundle-package` run
+  `mirror.gcr.io`.** `packages` runs
   `test-package-arch` and `test-packages` (ADR-0217), installing the
   built packages in unprivileged Arch, Debian and Fedora containers
   whose images — Docker's official `archlinux:base`,
@@ -2849,7 +2848,7 @@ ADRs:
   — the desktop's account path and its hub may import
   `bot/api/tasktool`, that package alone, which imports the standard
   library alone, so that what quotes others' words to a bot is one code;
-  adds an exception to 0202 and 0219; accepted
+  adds an exception to 0202 and 0219; added to by 0389; accepted
 - [0382](./adr/0382-a-bot-of-a-pc-reads-what-is-said-on-a-shared-personal-pages-copy-and-writes-on-its-pc-alone.md)
   — a bot reads what is said on a shared personal page's copy and on the
   PC, and writes on the PC alone, since the copy has no field for a bot
@@ -2859,8 +2858,9 @@ ADRs:
   — a bot declared on a cluster is an assignee and works tasks by the
   nine tools, which its connector serves with a delegated token bound to
   its own key, the workspace holding a ten-minute tool token relayed by
-  the tool proxy; supersedes 0377 decision 11 in part; accepted, the
-  server's rule not built; superseded in part by 0386
+  the tool proxy; supersedes 0377 decision 11 in part; added to by
+  0389; accepted, the server's rule not built; superseded in part by
+  0386
 - [0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
   — the `.deb` attaches an AppArmor profile to `/usr/bin/garam-desktop`
   that allows user namespaces and confines nothing, so the app's
@@ -2892,6 +2892,13 @@ ADRs:
   drawer starts with no access of its own, and a move offers Undo to
   whoever may take it back; supersedes 0363 in part and extends 0387;
   accepted, not built
+- [0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)
+  — a bot on a cluster gets a registered bot's hub tools for messages,
+  the Cowork, comments and its memory, from `bot/api/hubtool`, which the
+  desktop and the connector share; mail to a bot goes by the registered
+  bots' mail and wakes none, nothing waits for approval, and one limit
+  of thirty an hour counts all that reaches someone; adds to 0381 and
+  0383; accepted; needs garam-server ADR-0388
 - [0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
   — the Cowork's column holds its pins and pages alone; the trash, the
   home and new nodes are reached from its row, the palette and a page's
@@ -2917,6 +2924,16 @@ ADRs:
   organization's; the desktop's allows of connectors and secrets move
   beside them, and messages between a PC's bots need none; amends 0227,
   0321 and 0365 in part; accepted, not built
+- [0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
+  — an organization keeps a seat with a job, an address, teams and
+  instructions, that it asks a member to fill or a member applies for;
+  the member's acceptance on one PC fills it; the bot leaves with its
+  owner, and the seat, its tasks and what waits for it stay; rights pass
+  only as an administrator confirms them; the bot works apart from its
+  owner's own; a PC signs in to an engine once, in a login folder its
+  bots share while each has its own engine folder; no server's answer
+  deletes a bot; every bot shows its AI and where it runs; supersedes
+  0335 and 0251 in part, amends 0295; accepted, not built
 - [0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — garam updates inside the app: each bot's workspace is run by a
   runner in a unit of its own that a new daemon takes over, versions lie

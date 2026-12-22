@@ -634,11 +634,22 @@ paths:
         The bot's own report that it is here (ADR-0280), as a member
         reports for themselves and a registered bot for itself: the same
         store the organization's screens read and the same 90 seconds a
-        report holds (ADR-0278 decision 1). Every change is kept, so a bot
-        reports when it takes up work and when it lays it down as well as
-        every 30 seconds between (garam-server ADR-0395 decision 3). A bot
-        that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState`
-        whose last report stands until another replaces it.
+        report holds (ADR-0278 decision 1). A bot that stops reporting
+        reads offline once 90 seconds pass, which is the difference from
+        `reportRuntimeState` whose last report stands until another
+        replaces it.
+
+        A bot reports every 30 seconds, and between them when it takes up
+        work and when it lays it down (garam-server ADR-0395 decision 3).
+        garam does not serve that part yet: it answers `working` with 400,
+        reads no `page`, and answers 204 to a change that comes within 2
+        seconds of the last report without keeping it. A bot whose
+        `working` is answered 400 reports `online` in its place, at once
+        and until its process starts again.
+
+        One report is of one bot. A process that hosts several sends one
+        for each, by that bot's own credential and at its own epoch, since
+        no credential speaks for two.
 
         The caller reports for the bot it authenticates as and is
         refused every other one. The report carries the epoch and is
@@ -658,7 +669,7 @@ paths:
               $ref: '#/components/schemas/BotPresenceReport'
       responses:
         '204':
-          description: Recorded.
+          description: Received.
         '400':
           $ref: '#/components/responses/Error'
         '401':

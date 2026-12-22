@@ -81,6 +81,8 @@ const placeBot = (name: string, working: boolean): Bot => ({
   origin: Origin.OriginFile,
   revision: "1",
   role: "",
+  harness: "claude-code",
+  model: "",
   stopped: false,
   stopping: false,
   activity: working
@@ -247,7 +249,7 @@ test("says where the open bot runs and whether it works", async () => {
     />,
   );
 
-  expect(await headerLine("Idle· container")).toBeDefined();
+  expect(await headerLine("Idle· Personal PC (container)")).toBeDefined();
 });
 
 // A profile that names whose it is and can quote and close.
@@ -303,7 +305,7 @@ test("the bot's name opens its profile beside the chat, which quotes into the bo
   ).toBeNull();
 });
 
-test("sends the draft as a chat, with no other way, and names the engine", async () => {
+test("sends the draft as a chat, with no other way, and names the AI it runs on", async () => {
   const send = vi.fn(async () => {});
   const sendMail = vi.fn(async () => {});
   render(
@@ -316,21 +318,27 @@ test("sends the draft as a chat, with no other way, and names the engine", async
       core={hubOf({
         send,
         sendMail,
+        listBots: async () => ({
+          ...(await stubCore().listBots()),
+          bots: [{ ...placeBot("ada", false), model: "claude-opus-5-5" }],
+        }),
         participants: async () => [{ ...ada, harness: "claude-code" }, owner],
         engines: async () => [
           {
             id: "claude-code",
             name: "Claude Code",
+            company: "Anthropic",
             command: "claude",
             installed: true,
             signIn: { kind: SignInKind.SignInPlace, command: "" },
             hosts: null,
-            models: [],
+            models: [{ id: "claude-opus-5-5", name: "Opus 5.5" }],
           },
         ],
       })}
     />,
   );
+  expect(await screen.findByText("Anthropic · Opus 5.5")).toBeDefined();
   await screen.findByRole("heading", { level: 1, name: "Ada" });
 
   expect(screen.queryByRole("button", { name: "Mail" })).toBeNull();
@@ -639,7 +647,7 @@ test("says what could not be read about one bot and keeps the others", async () 
     "Couldn’t read where the bots run: daemon down",
   );
   fireEvent.click(screen.getByRole("button", { name: /^Bo/ }));
-  expect(await headerLine("Idle· This PC")).toBeDefined();
+  expect(await headerLine("Idle· Personal PC")).toBeDefined();
 });
 
 test("says the engines could not be read", async () => {
@@ -682,7 +690,7 @@ test("shows no Idle where the place could not say which bots work", async () => 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Couldn’t read which bots are working: service down",
   );
-  expect(await screen.findByText("This PC")).toBeDefined();
+  expect(await screen.findByText("Personal PC")).toBeDefined();
   expect(screen.queryByText(/Idle/)).toBeNull();
 });
 
@@ -748,14 +756,14 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
   fireEvent.change(await screen.findByLabelText("Message to Ada"), {
     target: { value: "For Ada" },
   });
-  expect(await headerLine("Idle· This PC")).toBeDefined();
+  expect(await headerLine("Idle· Personal PC")).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: /^Bo/ }));
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Bo" }),
   ).toBeDefined();
-  expect(await headerLine("Working· This PC")).toBeDefined();
+  expect(await headerLine("Working· Personal PC")).toBeDefined();
   expect(
     screen.getByLabelText<HTMLTextAreaElement>("Message to Bo").value,
   ).toBe("");
@@ -967,6 +975,7 @@ const placed = {
   namespace: "team",
   instance: "grn:acme/iam/instance/9f",
   instanceName: "lab-1",
+  ai: { engine: "codex", company: "OpenAI", model: "gpt-9" },
 };
 
 test("an organization's chat offers the bots on its clusters by name and place, and chats with one without files", async () => {
@@ -994,13 +1003,16 @@ test("an organization's chat offers the bots on its clusters by name and place, 
   expect(chatBots).toHaveBeenCalledWith("acme");
   // Where it runs is read after the list.
   await waitFor(() =>
-    expect(row.closest("label")?.textContent).toBe("Cleolab-1"),
+    expect(row.closest("label")?.textContent).toBe(
+      "CleoOrganization cluster (lab-1)",
+    ),
   );
   expect(within(everyone).queryByRole("radio", { name: /Ada/ })).toBeNull();
 
   fireEvent.click(row);
   fireEvent.click(screen.getByRole("button", { name: "Start chat" }));
   await screen.findByRole("heading", { level: 1, name: "Cleo", hidden: true });
+  expect(screen.getByText("OpenAI · gpt-9")).toBeDefined();
   expect(
     screen.queryByRole("button", { name: "Attach files", hidden: true }),
   ).toBeNull();

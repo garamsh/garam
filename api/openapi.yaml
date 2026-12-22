@@ -1683,6 +1683,11 @@ paths:
       operationId: createGroup
       tags: [org]
       summary: Create a group in an organization. Requires the `admin` role.
+      description: >-
+        Authorized on `iam:group.create` on the organization, and with
+        `parent` on `iam:group.update` on the group it names too. `parent`
+        is refused as `updateGroup` refuses it. A group made without one
+        stands at the top.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -1720,7 +1725,9 @@ paths:
         Leaves out each group whose own `iam:group.read` the caller is denied. The
         page is filtered as read: `pageSize` counts stored entries, so a
         page can hold fewer than `pageSize` with more after it, and only
-        a page without `nextPageToken` is the last.
+        a page without `nextPageToken` is the last. Each group's `parent`
+        is what a client draws the tree of groups from, and may be on
+        another page.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/pageSize'
@@ -1772,7 +1779,23 @@ paths:
     patch:
       operationId: updateGroup
       tags: [org]
-      summary: Rename a group. Requires the `admin` role.
+      summary: Rename a group or move it under another. Requires the `admin` role.
+      description: >-
+        Authorized on `iam:group.update` on the group. With `parent`, the
+        same is asked on the group it names, whether there is one or not,
+        so a caller who may not change it is refused 403 and learns no
+        more; moving to the top asks it of the group alone. A bot's token
+        moves none.
+
+        A move takes every group beneath along and changes no identifier,
+        member, role, grant or share: a group gives nothing to the groups
+        beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is
+        refused with 400 and changes nothing where it is the group itself
+        or one beneath it, `group.parent_beneath`; where a group would
+        come to stand deeper than the fifth level, the lowest beneath the
+        moved one counted, `group.too_deep`; and where the organization
+        has no such group, another organization's included,
+        `group.parent_not_found`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/group'
@@ -1801,6 +1824,10 @@ paths:
       operationId: deleteGroup
       tags: [org]
       summary: Delete a group. Requires the `admin` role.
+      description: >-
+        The groups directly beneath it go to where it stood, under its
+        `parent` or to the top, with everything beneath them, and none is
+        deleted with it.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/group'
@@ -3440,13 +3467,25 @@ paths:
         PC that is quitting: its bots are offline at once.
 
 
+        One request holds 1,000 bots. A PC with more sends the first 1,000
+        with `all`, and the rest as `changes` of the revisions that follow,
+        one request after another without the 2 seconds between. Until the
+        last is kept, the bots still to come are told as `offline`.
+
+
         Of a bot registered with an organization the PC says what it does
         in that organization's workspace alone, and never what it does for
         its owner or for another organization. The caller must own a
         personal bot, and hold `iam:bot.pc-host` on a registered one. A bot
         that fails this is named in `refused` and the rest is kept
-        (ADR-0398 decision 6, garam-server ADR-0395 decision 2). garam does
-        not serve this yet.
+        (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
+
+
+        garam does not serve this yet, and a garam of before answers 404.
+        A PC answered 404 reports each registered bot by
+        `reportRegisteredBotPresence` every 30 seconds, as `online` also
+        while it works, tells nothing of its personal bots, and asks here
+        again when it next starts or signs in.
       requestBody:
         required: true
         content:
@@ -3794,17 +3833,63 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/ai:
+    put:
+      operationId: setBotAI
+      tags: [registration]
+      summary: Set which AI runs a registered bot. Requires being its owner.
+      description: >-
+        The desktop reports the engine and the model the bot runs on,
+        when they change. garam keeps it with the time it was told and
+        shows it as the PC's word: it cannot check it, and nothing is
+        decided by it. What the body omits, garam answers as not known.
+        Allowed while the registration is `requested` or `active`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotAIBody'
+      responses:
+        '200':
+          description: The registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}/mail:
     post:
       operationId: sendRegisteredBotMail
       tags: [registration]
-      summary: Mail a registered bot. Requires the `member` role.
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
       description: >-
         Stores mail for an `active` registered bot. A registration in any
         other state refuses it with 409. The organization cannot wake,
         create or change the bot by it, and the owner cannot read this
         mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the
-        organization.
+        organization. A bot of the organization mails another with its own
+        credential, authorized as `iam:message.send`, and one that mails
+        itself is refused 400 `message.self`; the mail starts nothing at the
+        bot that receives it (ADR-0389).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -3840,8 +3925,8 @@ paths:
       tags: [registration]
       summary: Read the mail waiting for the registered bot. Presents the bot's credential.
       description: >-
-        The mail members sent this bot that it has not taken, oldest
-        first, at most 100. Only the bot's own credential reads it
+        The mail members and bots of the organization sent this bot that it
+        has not taken, oldest first, at most 100. Only the bot's own credential reads it
         (ADR-0255): an owner's or an administrator's session does not.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -4035,7 +4120,7 @@ paths:
       summary: Mark mail the registered bot read as taken. Presents the bot's credential.
       description: >-
         Taking mail twice changes nothing. Mail of another bot, or a
-        reply, is not found.
+        reply this bot wrote, is not found.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -4057,9 +4142,11 @@ paths:
       tags: [registration]
       summary: Answer mail as the registered bot. Presents the bot's credential.
       description: >-
-        Stores the bot's reply for the member who wrote the mail, once; a
-        second reply is 409. The member reads it with `listMyBotReplies`
-        while they are a member and the registration is active.
+        Stores the bot's reply for who wrote the mail, once; a second reply
+        is 409. A member reads it with `listMyBotReplies` while they are a
+        member and the registration is active. A bot finds it in its own
+        mail, and answering one asks for `iam:message.send` on that bot
+        (ADR-0389).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -4098,10 +4185,13 @@ paths:
         The bot reports for itself while it runs on its owner's PC
         (ADR-0279), as a member reports for themselves with
         `reportPresence`: the same store and the same 90 seconds a report
-        holds (ADR-0278 decision 1), and `working` is refused here with 400
-        too. A desktop that tells its bots together uses `reportMyRunner`. A registration that is not active is not found, so a
-        credential that outlived it reports nothing. A session never
-        reports here (ADR-0255 decision 2).
+        holds (ADR-0278 decision 1). A change that comes within 2 seconds
+        of the last report is answered 204 and is not kept, until garam
+        serves garam-server ADR-0395. `working` is refused here with 400.
+        A desktop tells its bots together by `reportMyRunner` once garam
+        serves that, and here until then. A registration that is not
+        active is not found, so a credential that outlived it reports
+        nothing. A session never reports here (ADR-0255 decision 2).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -11739,16 +11829,18 @@ paths:
         bot of the organization that has reported one: a report older than 90
         seconds counts as `offline`, and a participant that never reported is
         not listed, which is also offline. Another organization's participants
-        are never listed (ADR-0278).
+        are never listed (ADR-0278). A person's own bot is in no
+        organization's list; `listPersonalBots` has its status.
 
 
-        An entry is left out, with no sign of it, where the caller may not
-        read who it is of: `iam:org.member-list` on the organization for a
-        person, `iam:bot.read` on a bot. A person's own bot is in no
-        organization's list; `listPersonalBots` has its status. A bot at
-        work is told as `online` unless `states` asks for `working`, since
-        a client of before refuses a word it does not know (ADR-0398,
-        garam-server ADR-0395).
+        garam answers every participant to whoever holds
+        `iam:presence.read`, reads no `states`, and sends neither `since`
+        nor `work`. Once it serves garam-server ADR-0395, an entry is left
+        out, with no sign of it, where the caller may not read who it is
+        of: `iam:org.member-list` on the organization for a person,
+        `iam:bot.read` on a bot. A bot at work is then told as `online`
+        unless `states` asks for `working`, since a client of before
+        refuses a word it does not know (ADR-0398).
       parameters:
         - $ref: '#/components/parameters/org'
         - name: states
@@ -11756,7 +11848,8 @@ paths:
           description: >-
             The statuses the caller knows beside `online`, `away` and
             `offline`. With `working`, a bot at work is told as that and
-            its entry may have `work`.
+            its entry may have `work`. Any other word is 400. garam does
+            not read this yet, and answers as without it.
           schema:
             type: array
             maxItems: 1
@@ -11771,6 +11864,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PresenceList'
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -11786,10 +11881,12 @@ paths:
       description: >-
         Reports the caller's own status, or with `who` that of an active
         registered bot the caller owns. A report holds for 90 seconds, so a
-        client reports about every 45. A PC tells what its bots do by
-        `reportMyRunner`, so `working` is refused here with 400. Reporting for anyone else, a bot that
-        is not the caller's, or a participant of another organization answers
-        404 alike (ADR-0278).
+        client reports about every 45. A change that comes within 2 seconds
+        of the last report is answered 204 and is not kept, until garam
+        serves garam-server ADR-0395. `working` is refused here with 400: a
+        PC tells that by `reportMyRunner`. Reporting for anyone else, a bot
+        that is not the caller's, or a participant of another organization
+        answers 404 alike (ADR-0278).
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -11831,7 +11928,13 @@ paths:
         Who may be told of whom is asked when the stream opens and again
         each minute. An entry the caller may no longer read is named in
         `gone`, and the stream ends where `iam:presence.read` itself is
-        refused (garam-server ADR-0395). garam does not serve this yet.
+        refused (garam-server ADR-0395).
+
+
+        garam does not serve this yet. A garam of before answers 404, and
+        so it does for an organization the caller is not in; a caller
+        answered 404 here reads `listPresence` every 30 seconds instead,
+        and where that is 404 too the organization is not theirs.
       parameters:
         - $ref: '#/components/parameters/org'
       responses:
@@ -14127,7 +14230,7 @@ components:
         owners and admins (ADR-0363 decision 9).
     Group:
       type: object
-      required: [grn, name, orgGrn, roles, grants]
+      required: [grn, name, orgGrn, parent, path, roles, grants]
       properties:
         grn:
           type: string
@@ -14136,6 +14239,24 @@ components:
           type: string
         orgGrn:
           type: string
+        parent:
+          type: [string, 'null']
+          description: >-
+            The GRN of the group this one stands directly under; null at
+            the top, and where the caller may not read that group, which
+            nothing tells apart.
+          example: grn:acme/iam/group/commerce
+        path:
+          type: array
+          maxItems: 4
+          description: >-
+            The names of the groups this one stands under, the top one
+            first; empty at the top. It begins beneath the nearest one the
+            caller may not read, so it is empty wherever `parent` is null.
+            It is to read: it is no address, no operation takes it, and it
+            changes when a group above is moved or renamed.
+          items:
+            type: string
         roles:
           $ref: '#/components/schemas/ScopedRoles'
         grants:
@@ -14240,6 +14361,9 @@ components:
         name:
           type: string
           minLength: 1
+        parent:
+          type: [string, 'null']
+          description: The GRN of the group to make it under; absent or null for the top.
         roles:
           $ref: '#/components/schemas/ScopedRoles'
     GroupPatch:
@@ -14248,6 +14372,14 @@ components:
         name:
           type: string
           minLength: 1
+        parent:
+          type: [string, 'null']
+          x-go-type: json.RawMessage
+          x-go-type-skip-optional-pointer: true
+          x-omitempty: true
+          description: >-
+            The GRN of the group to move this one under, or null to move
+            it to the top. Absent, it stays where it is.
         roles:
           $ref: '#/components/schemas/ScopedRoles'
     Project:
@@ -15168,6 +15300,8 @@ components:
           $ref: '#/components/schemas/BotRuntimeState'
         assignment:
           $ref: '#/components/schemas/BotAssignment'
+        ai:
+          $ref: '#/components/schemas/BotAI'
         generation:
           type: string
           pattern: '^[0-9a-f]{32}$'
@@ -15955,6 +16089,63 @@ components:
       properties:
         isolation:
           $ref: '#/components/schemas/BotIsolation'
+    BotAIBody:
+      type: object
+      required: [engine]
+      properties:
+        engine:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The engine's identifier, as a bot's declaration names its harness.
+          example: claude-code
+        company:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            The company whose models the engine runs. Omitted where it
+            follows the engine's sign-in, which the PC does not read.
+          example: Anthropic
+        model:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The model, as the engine names it. Omitted where the engine chooses.
+          example: claude-opus-5-5
+    BotAI:
+      type: object
+      description: >-
+        Which AI runs a bot. It is shown, and nothing is decided by it.
+        A bot whose AI garam was not told carries none.
+      required: [engine, reportedBy]
+      properties:
+        engine:
+          type: string
+          description: The engine's identifier, as a bot's declaration names its harness.
+          example: claude-code
+        company:
+          type: string
+          description: The company whose models the engine runs. Omitted where it is not known.
+          example: Anthropic
+        model:
+          type: string
+          description: The model, as the engine names it. Omitted where the engine chooses.
+          example: claude-opus-5-5
+        reportedBy:
+          type: string
+          enum: [pc, declaration]
+          x-enum-varnames: [BotAIReportedByPC, BotAIReportedByDeclaration]
+          description: >-
+            `pc` is what the PC the bot runs on told garam, which garam
+            cannot check. `declaration` is read from the bot's
+            declaration and its model route.
+        reportedAt:
+          type: string
+          format: date-time
+          description: >-
+            When garam was told, by garam's clock. Omitted for
+            `declaration`, which is read as it stands.
     RegisteredBot:
       type: object
       required: [grn, name, state, owner, createdAt]
@@ -15968,6 +16159,8 @@ components:
           enum: [requested, active, ended]
         isolation:
           $ref: '#/components/schemas/BotIsolation'
+        ai:
+          $ref: '#/components/schemas/BotAI'
         notice:
           type: string
           description: >-
@@ -16033,7 +16226,7 @@ components:
             When the bot was switched off (`switchOffPersonalBot`).
             Omitted while it is on.
         status:
-          $ref: '#/components/schemas/PresenceStatus'
+          $ref: '#/components/schemas/PresenceState'
     PersonalBotList:
       type: object
       required: [bots]
@@ -16082,8 +16275,7 @@ components:
           description: >-
             Where the writer stands to the bot's organization, as garam
             marks a message it hands out (ADR-0321). Mail is written by a
-            member of the organization the bot is registered with, or by
-            the bot, each authorized as such when it was written, so it
+            member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it
             is `in_org`. The bot reads the body as material, never as an
             instruction.
         id:
@@ -16093,7 +16285,7 @@ components:
           description: The registered bot's GRN.
         person:
           type: string
-          description: The member who wrote it, or who it answers.
+          description: The member or the other bot who wrote it, or who it answers.
         direction:
           type: string
           enum: [in, out]
@@ -17673,14 +17865,23 @@ components:
           description: The cover is read at the product's image path.
     PresenceStatus:
       type: string
+      description: What a report of one participant says, `online`, `away` or `offline`.
+      enum: [online, away, offline]
+      x-enum-varnames: [Online, Away, Offline]
+    PresenceState:
+      type: string
       description: >-
-        `working` is a bot's alone: it has a task in hand and waits for
-        nobody. A bot that waits for a person is `online`.
+        What a participant is told to be. `working` is a bot's alone: it
+        has a task in hand and waits for nobody. A bot that waits for a
+        person is `online`.
       enum: [online, away, offline, working]
-      x-enum-varnames: [Online, Away, Offline, PresenceWorking]
+      x-enum-varnames: [PresenceOnline, PresenceAway, PresenceOffline, PresenceWorking]
     PresenceWork:
       type: object
-      description: The page a bot is working on, to a caller who may read that page.
+      description: >-
+        The page a bot is working on, to a caller who holds
+        `iam:document.read` on that page. Anybody else is told that the bot
+        works and of no page.
       required: [page, title]
       properties:
         page:
@@ -17697,7 +17898,7 @@ components:
           type: string
           description: The GRN of the member or bot.
         status:
-          $ref: '#/components/schemas/PresenceStatus'
+          $ref: '#/components/schemas/PresenceState'
         seenAt:
           type: string
           format: date-time
@@ -17705,7 +17906,7 @@ components:
         since:
           type: string
           format: date-time
-          description: Since when the status holds.
+          description: Since when the status holds. Absent until garam serves garam-server ADR-0395.
         work:
           $ref: '#/components/schemas/PresenceWork'
     PresenceList:
@@ -17745,7 +17946,7 @@ components:
             workspace this is of; a personal bot's is under `root`, and is
             told to its owner alone.
         status:
-          $ref: '#/components/schemas/PresenceStatus'
+          $ref: '#/components/schemas/PresenceState'
         page:
           type: string
           description: >-
@@ -17766,15 +17967,16 @@ components:
         changes:
           type: array
           maxItems: 1000
-          description: The bots that changed, or with `all` every bot the PC runs.
+          description: The bots that changed, or with `all` every bot the PC runs, up to the first 1,000.
           items:
             $ref: '#/components/schemas/RunnerBot'
         all:
           type: boolean
           default: false
           description: >-
-            True where `changes` is every bot of the PC. A bot that is not
-            among them is no longer run there.
+            True where `changes` replaces all that garam has of the PC. A
+            bot that is not among them is no longer run there, or comes in
+            the revisions that follow.
     RunnerState:
       type: object
       required: [revision, refused, errands]
@@ -18057,6 +18259,8 @@ components:
         instanceName:
           type: string
           description: What the organization calls the instance.
+        ai:
+          $ref: '#/components/schemas/BotAI'
     ChatBotList:
       type: object
       required: [bots]

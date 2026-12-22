@@ -192,7 +192,8 @@ is the whole set over both toolchains. The rest:
 
 `bot/` keeps its own `Makefile` and its own workflows (ADR-0218). CI
 runs `make -C <module> ci` for each module `make affected` selects, and
-the package jobs when the desktop app is among them.
+`make packages-check`, every check of the packages, unless the change
+holds only documents, tests and test data.
 
 ### GitHub Actions specifics
 

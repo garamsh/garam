@@ -29,11 +29,14 @@ export function RegistrationCard({
   core,
   org,
   registration: r,
+  here,
   changed,
 }: {
   core: Core;
   org: { id: string; name: string };
   registration: Registration;
+  // Whether this PC holds the bot, which is what its isolation is of.
+  here: boolean;
   changed: () => void;
 }) {
   const t = useT();
@@ -75,14 +78,18 @@ export function RegistrationCard({
       )}
       {r.state === RegistrationState.StateActive && (
         <>
-          <dl className="grid grid-cols-[6rem_1fr] gap-y-1 text-sm">
-            <dt className="text-muted-foreground">{t("orgBots.isolation")}</dt>
-            <dd>
-              {r.isolation === "isolated"
-                ? t("orgBots.isolated")
-                : t("orgBots.onThisPc")}
-            </dd>
-          </dl>
+          {here && (
+            <dl className="grid grid-cols-[6rem_1fr] gap-y-1 text-sm">
+              <dt className="text-muted-foreground">
+                {t("orgBots.isolation")}
+              </dt>
+              <dd>
+                {r.isolation === "isolated"
+                  ? t("orgBots.isolated")
+                  : t("orgBots.onThisPc")}
+              </dd>
+            </dl>
+          )}
           <Button
             variant="outline"
             size="sm"

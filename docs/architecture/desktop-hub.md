@@ -571,10 +571,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   process flow and item page are removed.
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
-- `internal/boundary/` holds the import rules of decision 2, with one
-  package of `bot/api` let through, `tasktool`, and the test that it
-  imports the standard library alone
-  ([ADR 0381](./adr/0381-the-two-paths-of-the-desktop-and-its-hub-may-import-one-package-of-bot-api-the-task-tools-which-uses-the-standard-library-alone.md)).
+- `internal/boundary/` holds the import rules of decision 2, with two
+  packages of `bot/api` let through, `tasktool` and `hubtool`, and the
+  test that they import the standard library and each other alone
+  ([ADR 0381](./adr/0381-the-two-paths-of-the-desktop-and-its-hub-may-import-one-package-of-bot-api-the-task-tools-which-uses-the-standard-library-alone.md),
+  [ADR 0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)).
 
 ## Participants
 
@@ -814,6 +815,12 @@ hub decides is how a bot reaches them:
   a page keeps its latest 200 moves, and a to-do's fields read before
   the node changed are refused as a conflict. `Hub.Tasks` holds the
   service and sends the page a move changes to the screens.
+- **The tools for messages, the Cowork, comments and a bot's memory are
+  `bot/api/hubtool`'s**, which a cluster's connector serves too
+  ([ADR 0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)):
+  it holds their names, schemas, calls and answers and the words of a
+  refusal. `internal/bottool` gives it the bot of a call, adds what the
+  PC holds for approval to the descriptions, and makes that check.
 - **A bot works tasks through the nine tools of `bot/api/tasktool`**
   (ADR 0377 decisions 5 and 13), which holds their names, schemas, calls
   and the form of an answer, so that a cluster's connector serves the
@@ -909,8 +916,11 @@ hub decides is how a bot reaches them:
     the copy, and a conversation whose `unshared` was left out or is not
     so.
   - The token of an organization's bot is for `iam:document.read` to
-    read, `iam:document.comment` to write, and `iam:message.send` beside
-    it only where the comment mentions anyone but the bot.
+    read and `iam:document.comment` to write. `iam:document.read` is
+    beside it where the answer tells what the page says, a comment on a
+    quote and a conversation resolved or reopened, and
+    `iam:message.send` only where the comment mentions anyone but the
+    bot.
   - A comment that mentions someone who has not written in its
     conversation passes the check of a mail to them (`ReachInTask`) and
     counts to its hourly limit. Where that mail would wait, the whole
@@ -951,6 +961,19 @@ hub decides is how a bot reaches them:
 - Joining reads the account's organizations at that moment and refuses
   one it does not list; it makes the joined one current. Joining one
   already joined takes its new name and keeps its settings.
+- **Decided, not built: a bot joins an organization by a seat**
+  ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)).
+  A request to fill one is in the Inbox with its instructions whole; the
+  owner accepts on one PC with an AI account, a model and a new bot or
+  one of their own, which works there in a workspace apart: its memory
+  kept on this PC, and none of the owner's memory, connectors or
+  secrets. A PC is signed in to an engine once, in a login folder all
+  its bots use, and each bot has an engine folder of its own, which is
+  built first and for a person's own bots too. Changed instructions
+  wait for the owner. A bot that leaves is stopped and stays on the PC
+  until its owner deletes it; no answer of a server deletes one, which
+  is put right before the rest. The PC tells garam which AI runs each
+  such bot. What is below on registering is how it is until then.
 - A joined organization is shown a registered bot and no other: a
   registered bot is a second local bot made from a SOUL, and the
   owner's own bots are never shown
@@ -1026,6 +1049,15 @@ hub decides is how a bot reaches them:
   `RegisteredBots` speaks to garam, with the owner's session for the
   handshake (and for telling the organization how the bot is isolated
   when that changes) and the bot's delegated token for mail and the trace.
+  It tells the organization which AI runs the bot the same way, on a
+  change alone (`setBotAI`, ADR-0394 decision 19): the engine and the
+  model the bot declares to the place, and the company the engine
+  catalog names, which is none for an engine that runs any company's
+  models. The model a bot's tasks run on is not told where it differs. A
+  server without the route leaves it untold, which holds back neither
+  the mail nor the isolation, and the next sync asks again. The PC keeps
+  what it last told and when garam says it was told, and of a bot that
+  is not on this PC what the organization answers.
   Ending a registration, by either side or by leaving the
   organization, deletes nothing (part of ADR-0394 decision 14,
   [#3331](https://github.com/garamsh/garam/pull/3331)). The bot is
@@ -1157,6 +1189,9 @@ signs.
 - [ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
   — not built: what a bot may do to other bots is switches on its
   profile, a PC's kept in `hub.db`
+- [ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
+  — not built: a bot joins an organization by a seat both sides agree
+  to, and stays on the PC when it leaves
 - [ADR-0374](./adr/0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
   — the desktop calls garam as a registered bot with a delegated DPoP
   token for the one action each path needs and keeps no credential

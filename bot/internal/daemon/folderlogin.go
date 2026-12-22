@@ -35,6 +35,7 @@ func (s *service) SetLoginGuard(guard *LoginGuard) {
 	}
 	for _, harness := range harnesses {
 		s.matchGuard(harness, guard)
+		s.dropUnfinished(harness, guard)
 		s.refreshFolderLogin(harness)
 		list, err := s.opts.Accounts.List(harness)
 		if err != nil {
@@ -59,6 +60,32 @@ func (s *service) matchGuard(harness string, guard *LoginGuard) {
 		if err := s.signedIn(harness, account, guard); err != nil {
 			s.log.Warn("an account that was signed in to was not marked", "harness", harness, "account", account, "error", err)
 		}
+	}
+}
+
+// dropUnfinished removes what a daemon that was killed left of sign-ins that made no account: an account
+// that is not listed and has no login of the person's, and the folder of a sign-in to none the place
+// holds. That of a sign-in to an account that is held stays until the next one to it.
+func (s *service) dropUnfinished(harness string, guard *LoginGuard) {
+	held, pending, err := s.opts.Accounts.Known(harness)
+	if err != nil {
+		s.log.Warn("the accounts of an engine could not be read", "harness", harness, "error", err)
+		return
+	}
+	signedIn := guard.unlisted(harness)
+	for _, account := range pending {
+		if slices.Contains(signedIn, account) {
+			// It was signed in to, and could not be listed yet.
+			held = append(held, account)
+			continue
+		}
+		if err := guard.forget(harness, account, func() error { return s.opts.Accounts.Remove(harness, account) }); err != nil {
+			s.log.Warn("an account whose sign-in did not end was not removed", "harness", harness, "account", account, "error", err)
+			held = append(held, account)
+		}
+	}
+	if err := guard.opts.Engine.DropSignIns(context.Background(), harness, func(account string) bool { return slices.Contains(held, account) }); err != nil {
+		s.log.Warn("what a sign-in left could not be looked for", "harness", harness, "error", err)
 	}
 }
 
@@ -108,26 +135,21 @@ func (s *service) signInNeeded(harness, account string) {
 // to run on that account's login of now.
 func (s *service) LoginWaits(ctx context.Context, name string) string {
 	s.mu.Lock()
-	account := s.using[name]
+	guard, account := s.guard, s.using[name]
 	bot, ok := s.botLocked(name)
-	if !ok || s.guard == nil || account == "" {
+	if !ok || guard == nil || account == "" {
 		s.mu.Unlock()
 		return ""
 	}
-	key := bot.Spec.Agent.Harness + "/" + account
-	signIns := s.signIns[key]
+	harness := bot.Spec.Agent.Harness
+	signIns := guard.signInsTo(harness, account)
 	s.mu.Unlock()
 	if why := s.loginWaits(ctx, name, account); why != "" {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if s.using[name] == account && s.leavesExpiredLocked(bot, account) {
-			return "the bot moves to another account"
-		}
 		return why
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.using[name] != account || s.signIns[key] != signIns {
+	if s.using[name] != account || guard.signInsTo(harness, account) != signIns {
 		return "the bot's account changed meanwhile"
 	}
 	if ran, ok := s.ranOn[name]; ok {
@@ -135,22 +157,6 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 	}
 
 	return ""
-}
-
-// leavesExpiredLocked moves the Bot off an account its provider refused where another is usable by now,
-// as one is once its rest ended. A Bot of a login the guard refused stays (heldBackLocked). s.mu is held.
-func (s *service) leavesExpiredLocked(bot *declaration.Bot, account string) bool {
-	harness := bot.Spec.Agent.Harness
-	list, err := s.opts.Accounts.List(harness)
-	if err != nil || !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account && a.State == accounts.StateExpired }) {
-		return false
-	}
-	if choice, err := s.accountChoiceLocked(bot); err != nil || choice.ID == "" {
-		return false
-	}
-	s.moveBotsLocked(harness)
-
-	return true
 }
 
 // loginWaits answers why the Bot does not run on the account: its provider refused the login, or the
@@ -261,10 +267,6 @@ func (s *service) folderSignInLocked(harness, account string) (func(context.Cont
 				}
 				return nil
 			}
-			// Before the account is marked ready, so that no refusal of the login of before marks it again.
-			s.mu.Lock()
-			s.signIns[harness+"/"+id]++
-			s.mu.Unlock()
 			if err := s.signedIn(harness, id, guard); err != nil {
 				return err
 			}

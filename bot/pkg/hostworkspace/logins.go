@@ -1,6 +1,7 @@
 package hostworkspace
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -78,6 +79,28 @@ type EngineCommand struct {
 	// Place is called by SignIn alone, once the new login may have the account's place: it calls put,
 	// which gives it the place, or answers why it may not have it. Nil calls put.
 	Place func(put func() error) error
+}
+
+// AdmitLogins has admit asked before each start of a workspace on an account's login, once no sign-in
+// can change the login until the workspace runs: its error is why the workspace does not start.
+func (p *Provider) AdmitLogins(admit func(harness, account, bot string) error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.admitLogin = admit
+}
+
+// Bounded keeps the first Left bytes written to it and drops the rest.
+type Bounded struct {
+	bytes.Buffer
+	Left int
+}
+
+func (b *Bounded) Write(p []byte) (int, error) {
+	n := min(b.Left, len(p))
+	b.Left -= n
+	b.Buffer.Write(p[:n])
+
+	return len(p), nil
 }
 
 // harnessOf is the harness the spec names, claude-code where it names none.

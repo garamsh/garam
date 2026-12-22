@@ -365,6 +365,27 @@ func (s *Store) Holds(harness, id string) bool {
 	return err == nil && slices.Contains(ids, id) && !s.readMeta(harness, id).Removed
 }
 
+// Known are the accounts the place holds, and apart from them those whose sign-in has not completed.
+func (s *Store) Known(harness string) (held, pending []string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids, err := s.furtherIDs(harness)
+	if err != nil {
+		return nil, nil, err
+	}
+	held = []string{DefaultID}
+	for _, id := range ids {
+		switch m := s.readMeta(harness, id); {
+		case m.Pending:
+			pending = append(pending, id)
+		case !m.Removed:
+			held = append(held, id)
+		}
+	}
+
+	return held, pending, nil
+}
+
 // newID is a random id of an account.
 func newID() (string, error) {
 	raw := make([]byte, 6)

@@ -262,8 +262,6 @@ type service struct {
 	// ranOn is the account of the Bot's task in hand, by Bot: the one the Bot used when the task
 	// started, which a failure of that task is charged to (bot ADR 0070).
 	ranOn map[string]taskAccount
-	// signIns counts the sign-ins to each account of a login folder since the service was made.
-	signIns map[string]int
 	// switchers are the providers whose running workspaces move to the next account.
 	switchers []AccountSwitcher
 	// guard is set where the place's Bots run on login folders (SetLoginGuard).
@@ -330,7 +328,6 @@ func NewService(opts Options) (Service, error) {
 		environments:  map[string]map[string]map[string]string{},
 		using:         map[string]string{},
 		ranOn:         map[string]taskAccount{},
-		signIns:       map[string]int{},
 		workspaces:    map[string]v1alpha1.Workspace{},
 		botUIDs:       map[string]string{},
 		egress:        map[string]egressEntry{},

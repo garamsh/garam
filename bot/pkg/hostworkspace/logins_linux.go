@@ -44,6 +44,15 @@ func (p *Provider) readyFolders(spec v1alpha1.Spec, l layout) (func(), error) {
 		if release, err = p.useLogin(ctx, harnessOf(spec), spec.Labels[LabelAccount]); err != nil {
 			return func() {}, err
 		}
+		p.mu.Lock()
+		admit := p.admitLogin
+		p.mu.Unlock()
+		if admit != nil {
+			// No sign-in changes the login from here until the workspace runs.
+			if err := admit(harnessOf(spec), spec.Labels[LabelAccount], spec.Labels[LabelBotName]); err != nil {
+				return release, err
+			}
+		}
 	}
 	_, err = p.prepare(ctx, binds, req)
 
@@ -158,7 +167,7 @@ func (p *Provider) checkFollowsNoLink() error {
 	}
 	run := func(login string) error {
 		spec.login = login
-		stderr := &bounded{left: maxLine}
+		stderr := &Bounded{Left: maxLine}
 		code, err := p.bubblewrap.once(ctx, spec, streams{err: stderr})
 		if err == nil && code != 0 {
 			err = fmt.Errorf("exit %d: %s", code, strings.TrimSpace(stderr.String()))
@@ -197,7 +206,7 @@ func (p *Provider) folderCommand(ctx context.Context, name string, binds []strin
 			spec.writable = append(spec.writable, binds[i+2])
 		}
 	}
-	out, stderr := &bounded{left: maxAnswer}, &bounded{left: maxLine}
+	out, stderr := &Bounded{Left: maxAnswer}, &Bounded{Left: maxLine}
 	code, err := p.bubblewrap.once(ctx, spec, streams{in: bytes.NewReader(raw), out: out, err: stderr})
 	if err != nil {
 		return fmt.Errorf("ready the folders: %w", err)
@@ -214,20 +223,6 @@ func (p *Provider) folderCommand(ctx context.Context, name string, binds []strin
 
 // maxLine bounds what is kept of a command's own words about its failure.
 const maxLine = 4 << 10
-
-// bounded keeps the first bytes written to it and drops the rest.
-type bounded struct {
-	bytes.Buffer
-	left int
-}
-
-func (b *bounded) Write(p []byte) (int, error) {
-	n := min(b.left, len(p))
-	b.left -= n
-	b.Buffer.Write(p[:n])
-
-	return len(p), nil
-}
 
 // LoginFile readies the login folder of an account and answers the state of its login file: whether
 // it is there, and what differs once anything wrote or replaced it. The file is not opened.
@@ -366,6 +361,23 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand, others ...*Provi
 // signInSuffix is in the name of the folder a sign-in runs in, after the account's id, which holds no
 // dot, and before what makes it one of its own.
 const signInSuffix = ".signin-"
+
+// DropSignIns removes the folders that sign-ins that were killed left, of accounts that held does not
+// know. It is called while no sign-in runs.
+func (p *Provider) DropSignIns(ctx context.Context, harness string, held func(account string) bool) error {
+	accounts := filepath.Join(p.cfg.Logins, harness)
+	entries, err := os.ReadDir(accounts)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	for _, e := range entries {
+		if account, _, ok := strings.Cut(e.Name(), signInSuffix); ok && e.IsDir() && accountID.MatchString(account) && !held(account) {
+			p.discard(ctx, filepath.Join(accounts, e.Name()))
+		}
+	}
+
+	return nil
+}
 
 // discard removes the folder of a sign-in or the login folder one took the place of. A Bot may have
 // written in it, so it is emptied in a sandbox. One that stays is logged, and tried again at the

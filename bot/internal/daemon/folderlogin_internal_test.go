@@ -166,9 +166,14 @@ func askedOf(t *testing.T, s *service, id string, between func()) string {
 	between()
 	require.NoError(t, records.Ask(id, refusedLogin))
 	require.NoError(t, s.ReportTask("instance-1", "ada", "t-"+id, hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeFailed, Message: id}))
-	record, err := records.Get(id)
-	require.NoError(t, err)
-	return record.Retry
+	var retry string
+	require.Eventually(t, func() bool {
+		record, err := records.Get(id)
+		require.NoError(t, err)
+		retry = record.Retry
+		return retry != bot.RetryAsked
+	}, 5*time.Second, time.Millisecond)
+	return retry
 }
 
 func TestFolderLogin_ATaskWhoseLoginIsRefusedWaitsForTheSignInAndRunsAgain(t *testing.T) {
@@ -180,7 +185,7 @@ func TestFolderLogin_ATaskWhoseLoginIsRefusedWaitsForTheSignInAndRunsAgain(t *te
 	_, err := s.EngineAccount("ada")
 	require.NoError(t, err)
 
-	assert.Equal(t, bot.RetryRun, askedOf(t, s, "m1", func() {}))
+	assert.Equal(t, bot.RetryRun, askedOf(t, s, "m1", func() { e.set(func() { e.owner = "" }) }))
 	loginState(t, s, v1alpha1.LoginExpired)
 	held := environmentOf(t, s)
 	assert.Equal(t, http.StatusServiceUnavailable, held.Code, "the run again is held until the person signs in, though the file is as it was")
@@ -278,6 +283,7 @@ func TestSetLoginGuard_MarksTheAccountsAsTheGuardKnowsThem(t *testing.T) {
 	}
 	// The daemon ends after the guard kept a refusal and before the account was marked.
 	g.expire = func(string, string) {}
+	require.Empty(t, checked(t, g, "ada"), "the first look has ended")
 	e.put("another")
 	require.Equal(t, needsSignIn, checked(t, g, "ada"))
 	require.Equal(t, accounts.StateReady, state(accounts.DefaultID))
@@ -341,43 +347,157 @@ func TestFolderLogin_ABotOfARefusedLoginMovesToNoOther(t *testing.T) {
 	assert.Equal(t, accounts.DefaultID, runsOn(), "the account is no more")
 }
 
-// A usage limit moved her to an account whose provider then refuses it, with nothing of the login gone or
-// another's.
-func TestFolderLogin_ABotLeavesAnExpiredAccountOnceTheRestOfAnotherEnds(t *testing.T) {
+// A usage limit moved her to an account whose login she then changes. Its refusal could be the end of the
+// person's own login as well, and nothing tells the two apart for certain.
+func TestFolderLogin_ABotOfARefusedLoginDoesNotGoBackOnceTheRestOfAnotherEnds(t *testing.T) {
 	const harness = hostworkspace.ClaudeHarness
-	e := &loginEngine{}
-	s, g := guardedPlace(t, e)
-	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
-	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
-	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
-	second := e.signIns[1].account
+	s, g, e, second := twoAccounts(t)
 	var mu sync.Mutex
 	now := time.Now()
 	s.opts.Accounts = accounts.Open(func() time.Time { mu.Lock(); defer mu.Unlock(); return now }).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
-	restEnds := func() { mu.Lock(); defer mu.Unlock(); now = now.Add(time.Hour) }
-	rest := func() {
-		require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, now.Add(time.Hour)))
-		account, err := s.EngineAccount("ada")
-		require.NoError(t, err)
-		require.Equal(t, second, account.ID)
-	}
-	rest()
-	require.Equal(t, bot.RetryRun, askedOf(t, s, "m1", func() {}))
-	require.Equal(t, needsSignIn, s.LoginWaits(t.Context(), "ada"))
-	restEnds()
-	require.NotEmpty(t, s.LoginWaits(t.Context(), "ada"), "her workspace moves first")
-	assert.Empty(t, s.LoginWaits(t.Context(), "ada"))
+	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, now.Add(time.Hour)))
 	account, err := s.EngineAccount("ada")
 	require.NoError(t, err)
-	assert.Equal(t, accounts.DefaultID, account.ID)
-
-	// Where the login was another's she stays.
-	require.NoError(t, s.opts.Accounts.Renewed(harness, second))
-	rest()
-	e.put("another")
-	require.Equal(t, needsSignIn, g.Check(t.Context(), harness, second, "ada"))
-	restEnds()
-	for range 2 {
-		assert.Equal(t, needsSignIn, s.LoginWaits(t.Context(), "ada"))
+	require.Equal(t, second, account.ID)
+	stays := func() {
+		t.Helper()
+		assert.NotEmpty(t, s.LoginWaits(t.Context(), "ada"))
+		_, err := s.EngineAccount("ada")
+		assert.ErrorIs(t, err, ErrAuthExhausted)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		assert.Equal(t, second, s.using["ada"])
 	}
+	retry := failOn(t, s, "m1", refusedLogin, func() {
+		e.set(func() { e.owner, e.err = "", errors.New("the provider is not reached") })
+	})
+	mu.Lock()
+	now = now.Add(time.Hour)
+	mu.Unlock()
+	list, err := s.opts.Accounts.List(harness)
+	require.NoError(t, err)
+	require.Equal(t, accounts.StateReady, list[0].State, "its rest ended")
+	stays()
+	assert.Equal(t, bot.RetryAsked, retry(), "the engine has not answered")
+	e.set(func() { e.err = nil })
+	require.Eventually(t, func() bool { return len(g.Refused(harness)) == 1 && retry() == bot.RetryRun }, 5*time.Second, time.Millisecond)
+	stays()
+	assert.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, second, "good").State)
+	_, err = s.EngineAccount("ada")
+	assert.NoError(t, err, "she goes on once the person signed in")
+}
+
+// failOn has a task of ada's start on the login there is, change as she could have it, and fail with the
+// engine's words, and answers what the host is told of running it again.
+func failOn(t *testing.T, s *service, id, said string, change func()) func() string {
+	t.Helper()
+	startTask(t, s, "ada", id)
+	change()
+	records := askTask(t, s, "ada", id, said)
+	return func() string {
+		record, err := records.Get(id)
+		require.NoError(t, err)
+		return record.Retry
+	}
+}
+
+const (
+	saidLimit = "Claude AI usage limit reached. Try again in 2 hours."
+)
+
+// twoAccounts is a guarded place with a second account, on whose first ada runs.
+func twoAccounts(t *testing.T) (s *service, g *LoginGuard, e *loginEngine, second string) {
+	t.Helper()
+	e = &loginEngine{}
+	s, g = guardedPlace(t, e)
+	g.retry = time.Millisecond
+	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
+	account, err := s.EngineAccount("ada")
+	require.NoError(t, err)
+	require.Equal(t, accounts.DefaultID, account.ID)
+	return s, g, e, e.signIns[1].account
+}
+
+func TestFolderLogin_ATaskThatFailedOnALoginTheBotChangedMovesItToNoOther(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	for name, said := range map[string]string{"at a refusal": refusedLogin, "at a limit": saidLimit} {
+		t.Run(name, func(t *testing.T) {
+			s, g, e, _ := twoAccounts(t)
+			// With nothing of the file's state changed, and an engine that answers late.
+			retry := failOn(t, s, "m1", said, func() {
+				e.set(func() { e.owner, e.err = "another", errors.New("the provider is not reached") })
+			})
+			require.Never(t, func() bool { _, err := s.EngineAccount("ada"); return err == nil }, 50*time.Millisecond, 5*time.Millisecond, "she waits for the answer")
+			s.mu.Lock()
+			assert.Equal(t, accounts.DefaultID, s.using["ada"])
+			s.mu.Unlock()
+			assert.Equal(t, bot.RetryAsked, retry())
+			e.set(func() { e.err = nil })
+			require.Eventually(t, func() bool { return retry() != bot.RetryAsked }, 5*time.Second, time.Millisecond)
+			assert.Equal(t, bot.RetryRun, retry(), "once the person signed in, for which her host is held")
+			assert.Contains(t, g.Refused(harness), accounts.DefaultID)
+			account, err := s.EngineAccount("ada")
+			require.ErrorIs(t, err, ErrAuthExhausted)
+			assert.Empty(t, account.ID)
+			list, err := s.opts.Accounts.List(harness)
+			require.NoError(t, err)
+			assert.Equal(t, accounts.StateExpired, list[0].State, "nor is it a rest that ends by itself")
+		})
+	}
+}
+
+func TestFolderLogin_ATaskThatFailedOnTheOwnersLoginMovesTheBotForALimitAlone(t *testing.T) {
+	for name, tt := range map[string]struct {
+		said, retry string
+		moves       bool
+	}{
+		"at a refusal": {refusedLogin, bot.RetryNot, false},
+		"at a limit":   {saidLimit, bot.RetryRun, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _, e, second := twoAccounts(t)
+			e.set(func() { e.asked = 0 })
+			retry := failOn(t, s, "m1", tt.said, func() {})
+			require.Eventually(t, func() bool { return retry() != bot.RetryAsked }, 5*time.Second, time.Millisecond)
+			assert.Equal(t, tt.retry, retry())
+			e.set(func() { assert.Positive(t, e.asked) })
+			account, err := s.EngineAccount("ada")
+			require.NoError(t, err)
+			assert.Equal(t, tt.moves, account.ID == second)
+		})
+	}
+}
+
+func TestSetLoginGuard_RemovesWhatASignInThatWasKilledLeftOfNoAccount(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	s, g := guardedPlace(t, e)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
+	listed := e.signIns[0].account
+	store := s.opts.Accounts
+	killed, err := store.CreatePending("")
+	require.NoError(t, err)
+	login := filepath.Join(s.opts.StateDir, "logins", harness)
+	for _, account := range []string{killed, listed} {
+		require.NoError(t, os.MkdirAll(filepath.Join(login, account), 0o700))
+	}
+	signedIn, err := store.CreatePending("")
+	require.NoError(t, err)
+	run, err := g.signIn(t.Context(), harness, signedIn, held, func(bool) error { return errors.New("the daemon ended") })
+	require.NoError(t, err)
+	require.Error(t, run.Code("good"))
+	e.set(func() { e.left = []string{accounts.DefaultID, listed, signedIn, killed, "gone"} })
+	s.dropUnfinished(harness, g)
+	assert.True(t, store.Holds(harness, signedIn), "one that could not be listed yet stays")
+	require.NoError(t, g.Close())
+	s.SetLoginGuard(openGuard(t, s.opts.StateDir, e))
+	assert.False(t, store.Holds(harness, killed))
+	assert.NoDirExists(t, filepath.Join(login, killed))
+	assert.DirExists(t, filepath.Join(login, listed))
+	list, err := store.List(harness)
+	require.NoError(t, err)
+	assert.Len(t, list, 3, "one that was signed in to is listed")
+	assert.Equal(t, []string{accounts.DefaultID, listed, signedIn}, e.left)
 }

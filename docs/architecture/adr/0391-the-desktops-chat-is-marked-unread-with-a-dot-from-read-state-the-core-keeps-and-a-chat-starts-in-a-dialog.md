@@ -37,7 +37,8 @@ kept what was read of mail alone.
    earlier message or has not started, how long, and the last thing it
    did. It says the bot works only while the bot has a task in hand by
    its own report: a task stays given while its bot is stopped or cannot
-   be reached. Once it is answered, a folded line above the answer says how
+   be reached. Where the bot's report is not read, a started task draws
+   no line. Once it is answered, a folded line above the answer says how
    long it took and, opened, lists the steps; with no answer the line
    stays under the message. The time is from the worker's start to the
    answer.

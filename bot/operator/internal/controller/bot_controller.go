@@ -53,10 +53,6 @@ type BotReconciler struct {
 	TrustNamespace string
 	TrustConfigMap string
 	TrustKey       string
-	// DefaultToolsKey is the key of the trust ConfigMap under which the connector names the tools it
-	// serves every declared Bot, once it serves them (garam ADR-0386). Its value marks the Pod of each
-	// such Bot, so one already running is replaced and takes them up.
-	DefaultToolsKey string
 	// WorkspaceAudience is the audience of the second token projected into every Bot's Pod, for
 	// interface 7 (garam-bot-operator ADR 0099 decision 12).
 	WorkspaceAudience string
@@ -152,7 +148,7 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 	// Every Bot reaches the connector for its workspace, so each waits for its trust; only a Bot of a
 	// controller binding also has a controller token (garam-bot-operator ADR 0099 decision 12). With no connector, a Bot
 	// reaches none.
-	bundle, defaultTools := "", ""
+	bundle := ""
 	if r.ConnectorURL != "" {
 		trust := &corev1.ConfigMap{}
 		err = r.Get(ctx, client.ObjectKey{Namespace: r.TrustNamespace, Name: r.TrustConfigMap}, trust)
@@ -163,10 +159,6 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 			setBotCondition(bot, metav1.ConditionFalse, reasonWaitingForTrust,
 				"The connector has published no trust bundle in "+r.TrustNamespace+"/"+r.TrustConfigMap+" yet.")
 			return r.refresh(), r.writeBotStatus(ctx, bot)
-		}
-		// A Bot applied by hand is served none, and keeps its Pod, and with it its inbox.
-		if bot.Labels[botv1.LabelManagedBy] == declaration.Controller {
-			defaultTools = trust.Data[r.DefaultToolsKey]
 		}
 	}
 	// A label grants nothing: the token server resolves the Bot from what its controller applied
@@ -182,7 +174,7 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 			return r.refresh(), r.writeBotStatus(ctx, bot)
 		}
 	}
-	set, err := r.reconcileObjects(ctx, bot, bundle, controller, subjects, defaultTools)
+	set, err := r.reconcileObjects(ctx, bot, bundle, controller, subjects)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -259,9 +251,8 @@ func (r *BotReconciler) claimed(ctx context.Context, namespace string) (bool, st
 // and empty where the manager has no connector, so the Bot gets no trust copy. controller, where it is
 // given, gives the Bot interface 6's credential too and its controller binding, in the Bot file's
 // ConfigMap with the binding's trust in the trust copy, and subjects its federated tools' subjects.
-// defaultTools is what the connector serves every declared Bot, empty for a Bot it serves none.
 func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bundle string,
-	controller *botController, subjects []toolSubject, defaultTools string,
+	controller *botController, subjects []toolSubject,
 ) (
 	*appsv1.StatefulSet, error,
 ) {
@@ -305,9 +296,7 @@ func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bu
 			}
 		}})
 	}
-	objects = append(objects, owned{set, func() {
-		r.applyStatefulSet(bot, set, bundle != "", controller, subjects, digest, defaultTools)
-	}})
+	objects = append(objects, owned{set, func() { r.applyStatefulSet(bot, set, bundle != "", controller, subjects, digest) }})
 	for _, object := range objects {
 		operation, err := controllerutil.CreateOrUpdate(ctx, r.Client, object.object, func() error {
 			object.apply()

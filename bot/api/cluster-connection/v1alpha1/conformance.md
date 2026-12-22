@@ -29,7 +29,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or, when the s
 | `connection <grn> <file>` | Has the record's organization keep the app connection the file holds, replacing one of the same name: `{"name", "status", "accessToken", "expiresAt", "hosts", "header": {"name", "scheme"}, "allowAll", "allowed"}`, `status` `connected` or `reconnect_needed`, `allowed` the declaration identifiers of the bots it allows, and `allowAll` true where it allows every bot of the organization, and optionally `tokenType` and `userAgentComment`. The server answers the access token as the file holds it, as one it renewed (CTOK-4), and `tokenType` and `userAgentComment` with it where the request carries `proofJwk`, and neither where it carries none (CTOK-7, CTOK-8). | `cluster`, `connection` |
 | `workload-identity <grn>` | Reads the workload identity the record holds (REG-9, WID-3), `null` where it holds none. | `cluster`, `workloadIdentity` |
 | `trust-policy <grn> <file>` | Has the record's organization keep the TrustPolicy spec the file holds as its trusted signers (DECL-17), or none where the file holds `null`. | `cluster`, `trustPolicy` |
-| `place <grn> <organization> <cluster>` | Has the server call the record's organization and the record by these names (DECL-20), or by none where both are empty. | `cluster`, `place` |
+| `place <grn> <organization> <cluster> [<bot> <name>]` | Has the server call the record's organization and the record by these names (DECL-20), or by none where both are empty, and the Bot of GRN `<bot>`, placed on the record, `<name>` where the two are given. | `cluster`, `place` |
 
 ### The client command line
 

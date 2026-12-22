@@ -2861,8 +2861,8 @@ ADRs:
   in memory as if kept; supersedes 0371 decision 4, and what 0377 and
   0379 say of holding it in memory, in part; accepted
 - [0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)
-  — every bot of a connected cluster is served `hub`, declared or not, a
-  running Pod replaced once to take it up, and garam tells every bot who
+  — every bot of a connected cluster is served `hub`, declared or not, no
+  Pod replaced for it, and garam tells every bot who
   it is as that server's instructions; supersedes 0383 decision 2 in
   part; accepted
 - [0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)

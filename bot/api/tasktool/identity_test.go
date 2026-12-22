@@ -2,12 +2,14 @@ package tasktool_test
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/tasktool"
 )
 
@@ -61,4 +63,20 @@ func TestInstructions_LeaveOutAddressesAndEmails(t *testing.T) {
 	assert.NotContains(t, text, "example.com")
 	assert.NotContains(t, text, "10.0.0.1")
 	assert.Equal(t, tasktool.Identity{Name: "kim"}, identityOf(t, text))
+}
+
+func TestInstructions_CountTheToolsThatDoNotFit(t *testing.T) {
+	tools := make([]string, 2000)
+	for i := range tools {
+		tools[i] = "tool_" + strconv.Itoa(i)
+	}
+	long := strings.Repeat("<", 1000)
+	who := tasktool.Identity{Name: long, Role: long, Organization: long, Owner: long, RunsOn: long}
+
+	text := tasktool.Instructions(who, tools)
+
+	assert.LessOrEqual(t, len(text), daemon.MaxInstructions)
+	assert.Contains(t, text, "tool_0, tool_1")
+	assert.Regexp(t, `, and [0-9]+ more\.`, text)
+	assert.Contains(t, text, "no tool that makes a new bot")
 }

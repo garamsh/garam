@@ -52,8 +52,15 @@ func (s *service) toolsOf(ctx context.Context, c caller, t target) ([]PlaceTool,
 		}
 		own := append([]string{s.cfg.Audience}, s.cfg.PlaceAudiences...)
 		for _, tool := range held {
-			if slices.Contains(c.declared.Tools, tool.Name) && !slices.Contains(reserved, tool.Name) &&
-				(tool.Audience == "" || !ownaudience.Holds(own, issuer, tool.Audience)) {
+			if !slices.Contains(c.declared.Tools, tool.Name) {
+				continue
+			}
+			if slices.Contains(reserved, tool.Name) {
+				s.cfg.Log.Warn("a declared tool server has the name of a tool the place serves every Bot itself, "+
+					"and is not reached: rename it", "namespace", c.bot.Namespace, "bot", c.bot.Name, "tool", tool.Name)
+				continue
+			}
+			if tool.Audience == "" || !ownaudience.Holds(own, issuer, tool.Audience) {
 				tools = append(tools, tool)
 			}
 		}

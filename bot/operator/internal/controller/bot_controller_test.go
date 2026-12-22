@@ -96,8 +96,7 @@ func newBotReconciler() *BotReconciler {
 		Client: k8sClient, Scheme: k8sClient.Scheme(),
 		Image: botImage, Release: botRelease,
 		TrustNamespace: botReleaseNS, TrustConfigMap: botTrustConfigMap, TrustKey: trustKeyForTest,
-		DefaultToolsKey: "default-tools",
-		ConnectorURL:    botConnectorURL, Audience: botConnectorAudien, WorkspaceAudience: botWorkspaceAud,
+		ConnectorURL: botConnectorURL, Audience: botConnectorAudien, WorkspaceAudience: botWorkspaceAud,
 	}
 }
 
@@ -510,27 +509,6 @@ var _ = Describe("Bot Controller", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(versions()).To(Equal(first))
 		Expect(logged.count("Reconciled an object of the Bot")).To(BeZero(), "no write is sent: %v", logged.lines)
-	})
-
-	It("marks the Pod of a garam-declared Bot alone with what the connector serves every Bot, once it says so", func() {
-		namespace := newBotNamespace(botRelease, nil)
-		declared := createMira(namespace)
-		declared.Labels = map[string]string{botv1.LabelManagedBy: declaration.Controller}
-		Expect(k8sClient.Update(ctx, declared)).To(Succeed())
-		byHand := createBotOwned(namespace, "local", false)
-		r := newBotReconciler()
-		annotationsOf := func(bot *botv1.Bot) map[string]string {
-			reconcileBot(r, bot)
-			return getIn(namespace, bot.Name, &appsv1.StatefulSet{}).Spec.Template.Annotations
-		}
-		Expect(annotationsOf(declared)).NotTo(HaveKey("bot.garam.sh/default-tools"), "the connector serves none yet")
-
-		trust := getIn(botReleaseNS, botTrustConfigMap, &corev1.ConfigMap{})
-		trust.Data["default-tools"] = "hub"
-		Expect(k8sClient.Update(ctx, trust)).To(Succeed())
-
-		Expect(annotationsOf(declared)).To(HaveKeyWithValue("bot.garam.sh/default-tools", "hub"))
-		Expect(annotationsOf(byHand)).NotTo(HaveKey("bot.garam.sh/default-tools"), "its Pod, and inbox, are kept")
 	})
 
 	It("copies the connector's trust bundle again once it changes, and is woken by its change", func() {

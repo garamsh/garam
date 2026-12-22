@@ -27,11 +27,12 @@ A change of the bot image empties `/workspace` (garam#3319).
 2. **The name `hub` is garam's at a connected cluster.** A declared tool
    of that name with a server of its own is not reached there. A cluster
    with no garam connection is as before.
-3. **A running Pod is replaced once to take it up**, since its runtime
-   reads its tools at its session's start. The connector writes the name
-   into its trust ConfigMap once it has read the declarations, and the
-   manager marks the Pod of each bot garam declared. A bot applied by
-   hand keeps its Pod. The workspace outlives its Pod.
+3. **garam replaces no Pod for it.** Replacing a bot's Pod cuts the
+   work it is doing, which may then run twice, and a bot with no
+   controller binding loses its message inbox. A running bot takes `hub`
+   up when its Pod is next made, and the manager's Pod template is the
+   previous version's, which a test holds. The workspace outlives its
+   Pod.
 4. **The connector may name the record to its bots.** A declarations
    answer carries the organization's and the cluster's names
    (cluster-connection release 0.19.0).
@@ -63,8 +64,8 @@ A change of the bot image empties `/workspace` (garam#3319).
 
 ## Consequences
 
-- Each running bot garam declared restarts once after the upgrade, and
-  loses what its Pod alone holds, its message inbox among it.
+- A bot already running reads no new tool until its Pod is next made,
+  for whatever reason that is.
 - A server of its own named `hub` stops being reached at a connected
   cluster.
 - A harness that ignores a server's instructions does not learn who it

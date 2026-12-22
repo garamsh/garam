@@ -62,9 +62,6 @@ const (
 	// annotationBotDigest, on the Pod template, is botDigest, so a change of it replaces the Pod: the
 	// runtime reads its files once, at start.
 	annotationBotDigest = "bot.garam.sh/bot-digest"
-	// annotationDefaultTools, on the Pod template, names the tools the connector serves every declared
-	// Bot, so the runtime, which reads its tools once at its session's start, is replaced to take them up.
-	annotationDefaultTools = "bot.garam.sh/default-tools"
 
 	// botFileMode lets the Pod's group read a mounted file and nobody write it.
 	botFileMode = 0o440
@@ -137,10 +134,9 @@ func applyServiceAccount(bot *botv1.Bot, account *corev1.ServiceAccount) {
 // controller binding, whose message source the runtime long-polls for its tasks, through the binding's
 // proxy where it names one (garam-bot ADR 0043 decision 7, operator ADR 0113). Where connector is set
 // and subjects are given, the runtime is also given each subject, which it sends the connector
-// (operator ADR 0106). digest is botDigest of those files, which the template carries, and defaultTools,
-// where set, is what the connector serves every declared Bot.
+// (operator ADR 0106). digest is botDigest of those files, which the template carries.
 func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet, connector bool,
-	controller *botController, subjects []toolSubject, digest, defaultTools string,
+	controller *botController, subjects []toolSubject, digest string,
 ) {
 	labels := botLabels(bot)
 	set.Labels = labels
@@ -151,11 +147,6 @@ func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet
 	template := &set.Spec.Template
 	template.Labels = labels
 	metav1.SetMetaDataAnnotation(&template.ObjectMeta, annotationBotDigest, digest)
-	if defaultTools != "" {
-		metav1.SetMetaDataAnnotation(&template.ObjectMeta, annotationDefaultTools, defaultTools)
-	} else {
-		delete(template.Annotations, annotationDefaultTools)
-	}
 	spec := &template.Spec
 	spec.ServiceAccountName = bot.Name
 	spec.AutomountServiceAccountToken = ptr.To(false)

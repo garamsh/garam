@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -74,7 +75,7 @@ func (h hubBots) Bot(ctx context.Context, bot toolproxy.Bot) (bottasks.Bot, bool
 	}
 	names := h.declarations.Names()
 	return bottasks.Bot{
-		GRN: grn, Name: bot.Name, Role: declared.Role,
+		GRN: grn, Name: cmp.Or(names.Bots[grn], bot.Name), Role: declared.Role,
 		Organization: names.Organization, Cluster: names.Cluster,
 	}, true, nil
 }
@@ -225,31 +226,4 @@ func taskClient(rootFile string) (*http.Client, error) {
 		Timeout: requestTimeout, Transport: transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}, nil
-}
-
-// announceEvery is how often announceDefaultTools looks again.
-const announceEvery = 2 * time.Second
-
-// announceDefaultTools publishes to store the name of the entry every declared Bot is served, once the
-// declarations are read and so the entry can be answered. The manager then replaces each running Pod that
-// has not taken it up (garam ADR-0386). It ends with ctx, or once published.
-func announceDefaultTools(ctx context.Context, declarations declaration.Service, store bottoken.TrustStore,
-	log *slog.Logger,
-) error {
-	ticker := time.NewTicker(announceEvery)
-	defer ticker.Stop()
-	for {
-		if _, read := declarations.Status(); read {
-			err := store.Publish(ctx, []byte(bottasks.Tool))
-			if err == nil {
-				return nil
-			}
-			log.Warn("the tools every Bot is served are not announced yet", "error", err)
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-		}
-	}
 }

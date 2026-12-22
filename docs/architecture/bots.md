@@ -196,7 +196,8 @@ How garam-server stores, wakes and judges these is garam-server's
   connected cluster's connector applied, declared or not
   ([ADR-0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)).
   A declared tool of that name with its own server is not reached there,
-  and a running Pod is replaced once to take it up. Its connector
+  and no Pod is replaced for it: a running bot takes it up when its
+  Pod is next made. Its connector
   serves them with a delegated token bound to the connector's key, and
   the workspace holds a ten-minute tool token the place's tool proxy
   relays; it is bound by IAM and thirty sends an hour, with no hold

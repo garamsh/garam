@@ -47,7 +47,8 @@ type Bots interface {
 type Bot struct {
 	// GRN names the bot at garam, grn:<org>/iam/bot/<id>.
 	GRN string
-	// Name and Role are the Bot's, as it is declared now.
+	// Name is what a person calls the Bot, its declared name where they gave none, and Role its role as
+	// it is declared now.
 	Name string
 	Role string
 	// Organization and Cluster are what garam calls the record's organization and the record, empty where

@@ -215,6 +215,12 @@ func (s *Target) SetPlace(t *testing.T, cluster, organization, name string) {
 	s.Fix(t, "place", cluster, organization, name)
 }
 
+// NameBot is SetPlace that also has the server call the Bot of GRN bot, placed on cluster, botName.
+func (s *Target) NameBot(t *testing.T, cluster, organization, name, bot, botName string) {
+	t.Helper()
+	s.Fix(t, "place", cluster, organization, name, bot, botName)
+}
+
 // KeepConnection has the organization of cluster keep the app connection connection describes, a
 // ConnectionFile of the fixture's connection subcommand.
 func (s *Target) KeepConnection(t *testing.T, cluster string, connection map[string]any) {

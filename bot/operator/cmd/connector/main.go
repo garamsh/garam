@@ -126,10 +126,6 @@ func (o *options) registerDelegation(fs *flag.FlagSet) {
 // trustKey is the key of the trust ConfigMap the serving certificates are published under.
 const trustKey = "ca.crt"
 
-// defaultToolsKey is the key of the trust ConfigMap under which the connector names the tools it serves
-// every declared Bot, as the manager reads it (garam ADR-0386).
-const defaultToolsKey = "default-tools"
-
 func main() {
 	var o options
 	flag.StringVar(&o.garamURL, "garam-url", "",
@@ -478,10 +474,6 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		if err != nil {
 			return fmt.Errorf("build the task tools: %w", err)
 		}
-		announced := botkube.TrustStore{
-			Kube: env.kube, Namespace: o.releaseNamespace, Name: o.trustConfigMap, Key: defaultToolsKey,
-		}
-		group.Go(func() error { return announceDefaultTools(ctx, declarations, announced, env.log) })
 	}
 	brokerSenders, err := tokenBrokerSenders(o, true)
 	if err != nil {

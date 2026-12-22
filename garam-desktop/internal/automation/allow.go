@@ -15,7 +15,7 @@ var Outputs = map[string][]string{
 	"document": {
 		bottool.CreateDocument, bottool.ChangeDocument, bottool.SuggestChange, bottool.DecideSuggestion,
 		bottool.WriteDraft, bottool.DecideDraft, bottool.UndoVersion, bottool.CreatePage, bottool.EditNode,
-		bottool.WriteMeetingNotes,
+		bottool.WriteMeetingNotes, bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation,
 	},
 	// The reads are among them: a write to a task names what was read.
 	"todo": {

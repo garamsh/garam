@@ -182,6 +182,7 @@ var coworkTools = []string{
 	bottool.FindInCowork, bottool.ReadNode, bottool.CreatePage, bottool.EditNode, bottool.ScheduleMeeting,
 	bottool.WriteMeetingNotes, bottool.PostInRoom,
 	bottool.Recall, bottool.ReadMemory, bottool.Remember, bottool.ReviseMemory, bottool.Forget,
+	bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation, bottool.MarkNoticesRead,
 	tasktool.ListTasks, tasktool.ReadTask, tasktool.GiveTask, tasktool.TakeTask, tasktool.UpdateTask,
 	tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask,
 }

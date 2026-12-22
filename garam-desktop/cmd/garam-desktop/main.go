@@ -86,6 +86,10 @@ func main() {
 	shares := app.NewCoworkShareService(cowork, signedIn, cowork.Shares(), cowork, func(event string, data any) {
 		wails.Event.Emit(event, data)
 	})
+	comments := app.NewCoworkCommentService(shares)
+	if hub.BotComments != nil {
+		hub.BotComments.Through(comments)
+	}
 	shareSync := app.NewCoworkShareSync(shares)
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
 	chats := app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks)
@@ -153,7 +157,7 @@ func main() {
 			application.NewService(app.NewCoworkTaskService(hub.Tasks, signedIn)),
 			application.NewService(app.NewCoworkUnsentService(unsent)),
 			application.NewService(shares),
-			application.NewService(app.NewCoworkCommentService(shares)),
+			application.NewService(comments),
 			application.NewService(&coworkShares{sync: shareSync}),
 			application.NewService(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
 				wails.Event.Emit(event, data)
@@ -265,7 +269,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
-		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Automations: automations,
+		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
 		EgressDir: egresssocket.DefaultDir(), TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 	})

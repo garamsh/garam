@@ -284,11 +284,42 @@ func (s *Store) pin(p page.Page, d document.CommentPlaceDraft) (cowork.Span, cow
 		}
 		hint.At = &at.Start
 	}
+	if d.Block != "" {
+		within, err := s.block(p, d.Block)
+		if err != nil {
+			return cowork.Span{}, cowork.Quote{}, err
+		}
+		hint.Within = &within
+	}
 	span, q, err := cowork.Pin(p.Body, q, hint)
 	if errors.Is(err, cowork.ErrPlaceGone) {
 		err = document.ErrPlaceGone
 	}
 	return span, q, err
+}
+
+// block is where the line id names is in p's body now.
+func (s *Store) block(p page.Page, id string) (cowork.Span, error) {
+	version, ok := document.BlockVersion(id)
+	if !ok {
+		return cowork.Span{}, document.ErrPlaceGone
+	}
+	body := p.Body
+	if version != p.Version {
+		v, err := s.pageVersion(p.ID, version)
+		if errors.Is(err, document.ErrUnknownVersion) {
+			return cowork.Span{}, document.ErrPlaceGone
+		}
+		if err != nil {
+			return cowork.Span{}, err
+		}
+		body = v.Body
+	}
+	span, ok := document.BlockSpan(document.CommentBlocks(version, body), id)
+	if !ok {
+		return cowork.Span{}, document.ErrPlaceGone
+	}
+	return cowork.Carry(span, document.Runs(body, p.Body)), nil
 }
 
 // open counts the conversations that are not resolved.
@@ -314,8 +345,18 @@ func (s *Store) AddComment(_ context.Context, author, id string, d document.Comm
 	if err := cowork.CheckComment(d.Body); err != nil {
 		return document.Comment{}, err
 	}
+	if d.Key != "" {
+		if i, j, ok := c.find(d.Key); ok {
+			m := c.Threads[i].Comments[j]
+			m.Thread = c.Threads[i].id()
+			return m, nil
+		}
+		if slices.Contains(c.Gone, d.Key) {
+			return document.Comment{}, document.ErrUnknownComment
+		}
+	}
 	m := document.Comment{
-		ID: uuid.NewString(), Author: author, Bot: author != participant.OwnerID, Body: d.Body, At: s.now().UTC(),
+		ID: cmp.Or(d.Key, uuid.NewString()), Author: author, Bot: author != participant.OwnerID, Body: d.Body, At: s.now().UTC(),
 	}
 	if d.Thread != "" {
 		i, j, ok := c.find(d.Thread)

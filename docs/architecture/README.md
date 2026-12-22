@@ -2821,8 +2821,8 @@ ADRs:
   offsets, and one rule in `lib/cowork` finds it again or gives it up;
   a mention and a reply tell by a notice that holds no word, and wake no
   bot; a shared personal page's conversations come home before its copy
-  is deleted; supersedes 0299, 0363 and 0377 in part; accepted, not
-  built
+  is deleted; supersedes 0299, 0363 and 0377 in part; superseded in part
+  by 0382; accepted, not built
 - [0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)
   — a task whose assignee changes takes back every open question, by one
   function of `lib/cowork`; adds to 0377; accepted
@@ -2831,3 +2831,8 @@ ADRs:
   `bot/api/tasktool`, that package alone, which imports the standard
   library alone, so that what quotes others' words to a bot is one code;
   adds an exception to 0202 and 0219; accepted
+- [0382](./adr/0382-a-bot-of-a-pc-reads-what-is-said-on-a-shared-personal-pages-copy-and-writes-on-its-pc-alone.md)
+  — a bot reads what is said on a shared personal page's copy and on the
+  PC, and writes on the PC alone, since the copy has no field for a bot
+  and its words would read as the owner's; supersedes 0379 decision 12
+  in part; accepted

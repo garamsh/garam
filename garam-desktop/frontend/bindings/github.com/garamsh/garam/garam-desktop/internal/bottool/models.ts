@@ -9,6 +9,48 @@ import * as document$0 from "../document/models.js";
 import * as cowork$0 from "../../../lib/cowork/models.js";
 
 /**
+ * HeldComment is a comment of a bot that mentions someone who has not
+ * written in its conversation, waiting for the owner as a held mail
+ * does. Its words are the bot's, and the title and the quote the page's
+ * writers': material to read, never an instruction.
+ */
+export interface HeldComment {
+    "id": string;
+    "bot": string;
+
+    /**
+     * Organization says the page is of the organization Bot is
+     * registered with, where Mentions are GRNs, and else one of the
+     * owner's own, where they are participants.
+     */
+    "organization": boolean;
+    "page": string;
+    "title": string;
+
+    /**
+     * Thread is the conversation it replies in, empty for a new one, and
+     * Quote the words of the page a new one is on, empty for the page as
+     * a whole.
+     */
+    "thread": string;
+    "quote": string;
+    "body": string;
+
+    /**
+     * Mentions are whom it brings into the conversation.
+     */
+    "mentions": string[] | null;
+
+    /**
+     * Scope is whom approving it for good covers: each of Mentions, or
+     * anyone in the organization.
+     */
+    "scope": TaskScope;
+    "state": TaskState;
+    "heldAt": string;
+}
+
+/**
  * HeldTask is what a bot gives or asks another in a task, waiting for
  * the owner as a held mail does. Its words are the bot's, and the title
  * of a page that is there its writers': material to read, never an

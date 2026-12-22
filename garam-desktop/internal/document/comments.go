@@ -1,6 +1,9 @@
 package document
 
 import (
+	"fmt"
+	"strconv"
+	"strings"
 	"time"
 	"unicode/utf16"
 
@@ -144,6 +147,48 @@ type CommentDraft struct {
 	Body   string             `json:"body"`
 	Thread string             `json:"thread,omitempty"`
 	Place  *CommentPlaceDraft `json:"place,omitempty"`
+	// Key is the ID a comment on this PC takes, so that one is made once
+	// however often it is asked for; empty for a new one. It is sent
+	// nowhere.
+	Key string `json:"-"`
+}
+
+// CommentBlock is one line of a page's body, which a bot names to say
+// which of the same words it means.
+type CommentBlock struct{ ID, Text string }
+
+// CommentBlocks are the lines of body, a personal page's at version. An
+// ID names the line at that version, so it says the same words after an
+// edit.
+func CommentBlocks(version int, body string) []CommentBlock {
+	lines := strings.Split(body, "\n")
+	out := make([]CommentBlock, 0, len(lines))
+	for i, line := range lines {
+		out = append(out, CommentBlock{ID: fmt.Sprintf("%d:%d", version, i+1), Text: line})
+	}
+	return out
+}
+
+// BlockVersion is the version of the page the block id names a line
+// of.
+func BlockVersion(id string) (int, bool) {
+	version, _, ok := strings.Cut(id, ":")
+	n, err := strconv.Atoi(version)
+	return n, ok && err == nil && n > 0
+}
+
+// BlockSpan is where the block id is in the body blocks are the lines
+// of.
+func BlockSpan(blocks []CommentBlock, id string) (cowork.Span, bool) {
+	at := 0
+	for _, b := range blocks {
+		end := at + len(utf16.Encode([]rune(b.Text)))
+		if b.ID == id {
+			return cowork.Span{Start: at, End: end}, true
+		}
+		at = end + 1
+	}
+	return cowork.Span{}, false
 }
 
 // CommentChange is a comment's new words, or whether its conversation

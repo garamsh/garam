@@ -165,13 +165,15 @@ const tasksListed = 100
 // movesRead is how many of a task's latest moves are read.
 const movesRead = 50
 
-// taskRefusals are the refusals of a task the platform answers with a
-// code of theirs, whose own words a bot is told in place of the
-// platform's.
+// taskRefusals are the refusals of a task or a comment the platform
+// answers with a code of theirs, whose own words a bot is told in place
+// of the platform's.
 var taskRefusals = []error{
 	cowork.ErrTask, cowork.ErrTaskMove, cowork.ErrTaskParty, cowork.ErrTaskTo, cowork.ErrTaskNote, cowork.ErrOrigin,
 	cowork.ErrQuestion, cowork.ErrAnswer, cowork.ErrTitle, cowork.ErrPageKind,
 	document.ErrServerProperty, document.ErrAnswered, document.ErrQuestionWithdrawn, document.ErrTrashed,
+	cowork.ErrComment, cowork.ErrPlace, cowork.ErrPlaceRepeated, document.ErrPlaceGone, document.ErrUnknownComment,
+	document.ErrThreadResolved, document.ErrThread, document.ErrThreads,
 }
 
 // refusedRunes is how much of a refusal's own words a bot is shown.

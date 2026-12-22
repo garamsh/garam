@@ -87,6 +87,9 @@ type keptTask struct {
 	// Reached is the participant the bot's mail to To goes to, whom
 	// approving it for good allows.
 	Reached string `json:"reached"`
+	// Comment is set where a comment waits and no task, with the page's
+	// ID and title as the task's.
+	Comment *keptComment `json:"comment,omitempty"`
 }
 
 // HeldStore keeps the held tasks sealed: what they say is a Cowork's
@@ -243,12 +246,14 @@ func (h *HeldTasks) settle(ctx context.Context) ([]keptTask, error) {
 			gone[k.ID] = true
 		case k.Organization:
 			states[k.ID] = TaskUnknown
-		case h.coworks.PersonalTasks == nil:
 		default:
-			if gone[k.ID], err = h.coworks.PersonalTasks.Did(ctx, k.Page, k.ID); err != nil {
+			did, known, err := h.did(ctx, k)
+			if err != nil {
 				return nil, err
 			}
-			states[k.ID] = TaskHeld
+			if known {
+				gone[k.ID], states[k.ID] = did, TaskHeld
+			}
 		}
 	}
 	if len(gone)+len(states) == 0 {
@@ -270,21 +275,28 @@ func (h *HeldTasks) settle(ctx context.Context) ([]keptTask, error) {
 	return settled(all)
 }
 
-// List answers the held tasks, the oldest first.
-func (h *HeldTasks) List(ctx context.Context) ([]HeldTask, error) {
+// waiting answers everything held, the oldest first.
+func (h *HeldTasks) waiting(ctx context.Context) ([]keptTask, error) {
 	read := h.read
 	// While one is being done, what else there is was settled before it.
 	if h.deciding.TryLock() {
 		defer h.deciding.Unlock()
 		read = h.settle
 	}
-	all, err := read(ctx)
+	return read(ctx)
+}
+
+// List answers the held tasks, the oldest first.
+func (h *HeldTasks) List(ctx context.Context) ([]HeldTask, error) {
+	all, err := h.waiting(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]HeldTask, 0, len(all))
+	out := []HeldTask{}
 	for _, k := range all {
-		out = append(out, k.HeldTask)
+		if k.Comment == nil {
+			out = append(out, k.HeldTask)
+		}
 	}
 	return out, nil
 }
@@ -297,53 +309,81 @@ func (h *HeldTasks) List(ctx context.Context) ([]HeldTask, error) {
 // may have been done or not is ErrHeldUnsure, now and at each approval
 // after.
 func (h *HeldTasks) Approve(ctx context.Context, id string, forGood bool) error {
+	return h.approve(ctx, id, forGood, false)
+}
+
+// approve does what waits under id, a comment or else a task.
+func (h *HeldTasks) approve(ctx context.Context, id string, forGood, comment bool) error {
+	why := reasonsOf(comment)
 	h.deciding.Lock()
 	defer h.deciding.Unlock()
 	all, err := h.settle(ctx)
 	if err != nil {
 		return err
 	}
-	i := slices.IndexFunc(all, func(k keptTask) bool { return k.ID == id })
+	i := slices.IndexFunc(all, func(k keptTask) bool { return k.ID == id && (k.Comment != nil) == comment })
 	if i < 0 {
-		return ErrNotHeld
+		return why.unknown
 	}
 	k := all[i]
 	if k.State == TaskUnknown {
-		return ErrHeldUnsure
+		return why.unsure
 	}
 	if err := h.stand(ctx, id, TaskRunning); err != nil {
 		return err
 	}
 	err = h.do(ctx, k)
-	if err != nil && !k.Organization && h.coworks.PersonalTasks != nil {
-		// A write can fail after it gave the task.
-		if did, didErr := h.coworks.PersonalTasks.Did(ctx, k.Page, k.ID); didErr == nil && did {
+	if err != nil && !k.Organization {
+		// A write can fail after it was done.
+		if did, _, didErr := h.did(ctx, k); didErr == nil && did {
 			err = nil
 		}
 	}
 	if err != nil {
-		return h.failed(ctx, id, err)
+		return h.failed(ctx, id, why, err)
 	}
 	h.end(ctx, id)
 	if !forGood {
 		return nil
 	}
-	return h.allow(ctx, k.Bot, k.Reached)
+	if k.Comment == nil {
+		return h.allow(ctx, k.Bot, k.Reached)
+	}
+	for _, to := range k.Comment.Reached {
+		if err := h.allow(ctx, k.Bot, to); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// did says whether the personal Cowork did k, by its ID, and false in
+// its second answer where the hub reaches none to ask.
+func (h *HeldTasks) did(ctx context.Context, k keptTask) (did, known bool, err error) {
+	switch {
+	case k.Comment != nil && h.coworks.PersonalComments != nil:
+		did, err = h.coworks.PersonalComments.Commented(ctx, k.Page, k.ID)
+	case k.Comment == nil && h.coworks.PersonalTasks != nil:
+		did, err = h.coworks.PersonalTasks.Did(ctx, k.Page, k.ID)
+	default:
+		return false, false, nil
+	}
+	return did, err == nil, err
 }
 
 // failed keeps what became of the held task id, whose doing failed with
 // err, and answers the owner's error.
-func (h *HeldTasks) failed(ctx context.Context, id string, err error) error {
-	reason, ended := ends(err)
+func (h *HeldTasks) failed(ctx context.Context, id string, why reasons, err error) error {
+	reason, ended := why.ends(err)
 	state, unsure := TaskHeld, errors.Is(err, ErrUnsure)
 	switch {
 	case unsure:
-		reason, state = ErrHeldUnsure, TaskUnknown
+		reason, state = why.unsure, TaskUnknown
 	case ended:
 		h.end(ctx, id)
 		return reason
 	default:
-		reason = errorx.Wrap(err, "send the held task")
+		reason = errorx.Wrap(err, "do what was held")
 	}
 	if err := h.stand(ctx, id, state); err != nil {
 		// It is kept as running, which is settled when it is next read.
@@ -364,11 +404,17 @@ func (h *HeldTasks) end(ctx context.Context, id string) {
 
 // Refuse drops the held task id, which nobody is given, or which the
 // owner has looked into where that is not known.
-func (h *HeldTasks) Refuse(ctx context.Context, id string) error {
+func (h *HeldTasks) Refuse(ctx context.Context, id string) error { return h.refuse(ctx, id, false) }
+
+func (h *HeldTasks) refuse(ctx context.Context, id string, comment bool) error {
 	h.deciding.Lock()
 	defer h.deciding.Unlock()
-	if _, err := h.settle(ctx); err != nil {
+	all, err := h.settle(ctx)
+	if err != nil {
 		return err
+	}
+	if !slices.ContainsFunc(all, func(k keptTask) bool { return k.ID == id && (k.Comment != nil) == comment }) {
+		return reasonsOf(comment).unknown
 	}
 	return h.drop(ctx, id)
 }
@@ -379,6 +425,9 @@ func (h *HeldTasks) do(ctx context.Context, k keptTask) error {
 	registered, err := h.registered(ctx, k.Bot)
 	if err != nil {
 		return err
+	}
+	if k.Comment != nil {
+		return h.comment(ctx, k, registered)
 	}
 	all := h.coworks.tasks(registered)
 	if registered != k.Organization || all == nil {
@@ -403,23 +452,50 @@ func (h *HeldTasks) do(ctx context.Context, k keptTask) error {
 		tasktool.MoveDraft{Move: string(k.Move), Over: k.Over, To: k.To, Ask: ask})
 }
 
-// ends says whether err is why a held task can never be done, and that
+// reasons are the owner's errors of what is held, a task's or a
+// comment's.
+type reasons struct {
+	unknown, moved, nobody, noPage, unsure error
+	// refused is the code of whatever else the Cowork refuses.
+	refused string
+}
+
+var (
+	taskReasons = reasons{
+		unknown: ErrNotHeld, moved: ErrHeldMoved, nobody: ErrHeldNobody, noPage: ErrHeldNoPage, unsure: ErrHeldUnsure,
+		refused: "held_task.refused",
+	}
+	commentReasons = reasons{
+		unknown: ErrCommentNotHeld, moved: ErrCommentMoved, nobody: ErrCommentNobody, noPage: ErrCommentNoPage,
+		unsure: ErrCommentUnsure, refused: "held_comment.refused",
+	}
+)
+
+func reasonsOf(comment bool) reasons {
+	if comment {
+		return commentReasons
+	}
+	return taskReasons
+}
+
+// ends says whether err is why what is held can never be done, and that
 // reason.
-func ends(err error) (error, bool) {
+func (r reasons) ends(err error) (error, bool) {
 	switch {
-	case errors.Is(err, tasktool.ErrMoved):
-		return ErrHeldMoved, true
+	case errors.Is(err, tasktool.ErrMoved), errors.Is(err, document.ErrPlaceGone), errors.Is(err, cowork.ErrPlaceRepeated),
+		errors.Is(err, document.ErrUnknownComment), errors.Is(err, document.ErrThreadResolved):
+		return r.moved, true
 	case errors.Is(err, ErrHeldNobody), errors.Is(err, errNotHere), errors.Is(err, participant.ErrUnknown):
-		return ErrHeldNobody, true
+		return r.nobody, true
 	case errors.Is(err, document.ErrReserved), errors.Is(err, document.ErrTrashed):
-		// Of a page a task may be on, it is one in the trash.
-		return ErrHeldNoPage, true
+		// Of a page a bot may write on, it is one in the trash.
+		return r.noPage, true
 	}
 	switch errorx.KindOf(err) {
 	case errorx.KindNotFound:
-		return ErrHeldNoPage, true
+		return r.noPage, true
 	case errorx.KindInvalidArgument, errorx.KindPermissionDenied, errorx.KindFailedPrecondition, errorx.KindAlreadyExists:
-		return errorx.WrapWithCode(err, "held_task.refused", "the Cowork does not take this, so it was not sent", nil,
+		return errorx.WrapWithCode(err, r.refused, "the Cowork does not take this, so it was not sent", nil,
 			errorx.KindFailedPrecondition), true
 	}
 	return err, false

@@ -1,6 +1,9 @@
 # ADR 0379: Everything said about a Cowork page is a comment in a conversation held to its words beside the body, and no comment wakes a bot
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0382](./0382-a-bot-of-a-pc-reads-what-is-said-on-a-shared-personal-pages-copy-and-writes-on-its-pc-alone.md)
+> (decision 12's conversations begin on the copy, for a bot of the PC,
+> whose own stay there)
 > Date: 2026-12-22
 
 Drafted for the comment bundle of the first release. sauce confirmed the

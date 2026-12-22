@@ -50,6 +50,9 @@ type Coworks struct {
 	// The tasks of each.
 	PersonalTasks     OwnersTasks
 	OrganizationTasks Tasks
+	// What is said about the pages of each.
+	PersonalComments     OwnersComments
+	OrganizationComments Comments
 }
 
 // tasks answers the tasks of a bot, registered with an organization or
@@ -211,9 +214,9 @@ var coworkTools = [...]Tool{
 	},
 }
 
-// isCoworkTool says whether name is one of coworkTools.
+// isCoworkTool says whether name is one of coworkTools or commentTools.
 func isCoworkTool(name string) bool {
-	return slices.ContainsFunc(coworkTools[:], func(t Tool) bool { return t.Name == name })
+	return isCommentTool(name) || slices.ContainsFunc(coworkTools[:], func(t Tool) bool { return t.Name == name })
 }
 
 // markdown is an answer that is markdown, carried as text alone.

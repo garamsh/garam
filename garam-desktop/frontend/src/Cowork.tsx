@@ -99,6 +99,11 @@ const keptFor = (core: CoworkCore, space: string, account: string): Kept => {
   return made;
 };
 
+// The port the shared screens read a space through: the one its Cowork
+// screen keeps.
+export const portFor = (core: CoworkCore, space: string, account: string) =>
+  keptFor(core, space, space === "" ? "" : account).port;
+
 // How long to wait to be told who is signed in.
 const ACCOUNT_WAIT = 3000;
 

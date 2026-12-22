@@ -1,0 +1,224 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type { CoworkCore } from "./cowork";
+import { Inbox } from "./Inbox";
+import { stubCore } from "./stubCore";
+import { fakeCowork } from "./stubCowork";
+import { type TaskCalls, taskCalls } from "./tasks";
+
+afterEach(cleanup);
+
+const bot = { id: "ada", name: "Ada", bot: true };
+const me = { id: "owner", name: "Sam", bot: false };
+
+const task = (over: Partial<document.Task>) =>
+  ({
+    page: "p",
+    title: "Pick a day",
+    status: "todo",
+    stage: "yours",
+    assignee: me,
+    requestedBy: bot,
+    last: { id: "m1", move: "assign", by: bot, at: "2026-12-22T09:00:00Z" },
+    questions: 1,
+    moves: [],
+    ...over,
+  }) as unknown as document.Task;
+
+const question = (over: object = {}) =>
+  ({
+    id: "q1",
+    text: "Which day?",
+    buttons: [{ label: "Friday", kind: "default" }],
+    by: bot,
+    at: "2026-12-22T09:00:00Z",
+    yours: true,
+    ...over,
+  }) as unknown as document.TaskQuestion;
+
+const counts = { yours: 1, delivered: 0, doing: 0, waiting: 0, done: 0 };
+
+const calls = (over: Partial<TaskCalls>): TaskCalls => ({
+  ...taskCalls,
+  inbox: async () => ({ tasks: [task({})], counts, orgsUnread: false }),
+  done: async () => ({ tasks: [], counts, orgsUnread: false }),
+  notices: async () => ({ notices: [], orgsUnread: false }),
+  questions: async () => [question()],
+  reply: async () => "",
+  keepReply: async () => {},
+  dropReply: async () => {},
+  ...over,
+});
+
+const show = (
+  over: Partial<TaskCalls>,
+  openCowork: (space: string, page: string) => void = () => {},
+) => {
+  const cowork: CoworkCore = {
+    coworkSpace: () => fakeCowork([]),
+    tasks: calls(over),
+  };
+  render(<Inbox core={stubCore({})} cowork={cowork} openCowork={openCowork} />);
+};
+
+const rowOf = async (name: RegExp) =>
+  screen.findByRole("button", { name }, { timeout: 3000 });
+
+test("lists the tasks under their stages, a personal one naming the personal space", async () => {
+  show({
+    inbox: async () => ({
+      tasks: [
+        task({}),
+        task({
+          org: "acme",
+          orgName: "Acme",
+          page: "w",
+          title: "Review",
+          stage: "waiting" as never,
+        }),
+      ],
+      counts,
+      orgsUnread: false,
+    }),
+  });
+
+  const yours = await screen.findByRole("list", { name: "Your turn" });
+  const waiting = screen.getByRole("list", { name: "Waiting" });
+
+  expect(yours.textContent).toContain("You");
+  expect(waiting.textContent).toContain("Acme");
+  expect(
+    within(screen.getByRole("tab", { name: /Tasks/ })).getByText("1"),
+  ).toBeDefined();
+});
+
+test("says the organizations' tasks are unread and still lists the personal ones", async () => {
+  show({
+    inbox: async () => ({ tasks: [task({})], counts, orgsUnread: true }),
+  });
+
+  expect(
+    await screen.findByText("Your organizations’ tasks could not be read."),
+  ).toBeDefined();
+  expect(await rowOf(/Pick a day/)).toBeDefined();
+});
+
+test("answers a task's question beside the list by picking a button", async () => {
+  const answer = vi.fn(async () => ({
+    task: task({ stage: "delivered" as never }),
+  }));
+  show({ answer });
+
+  fireEvent.click(await rowOf(/Pick a day/));
+  fireEvent.click(await screen.findByRole("button", { name: "Friday" }));
+
+  await waitFor(() =>
+    expect(answer).toHaveBeenCalledWith("", "p", "q1", { button: 0 }),
+  );
+});
+
+test("opens the task's page in its space's Cowork", async () => {
+  const openCowork = vi.fn();
+  show(
+    {
+      inbox: async () => ({
+        tasks: [task({ org: "acme", orgName: "Acme" })],
+        counts,
+        orgsUnread: false,
+      }),
+    },
+    openCowork,
+  );
+
+  fireEvent.click(await rowOf(/Pick a day/));
+  fireEvent.click(screen.getByRole("button", { name: "Open in Cowork" }));
+
+  expect(openCowork).toHaveBeenCalledWith("acme", "p");
+});
+
+test("keeps done tasks folded, then shows what was answered and reopens one", async () => {
+  const answered = question({
+    answer: { button: 0, label: "Friday", by: me, at: "2026-12-22T10:00:00Z" },
+    yours: false,
+  });
+  const finished = task({
+    stage: "done" as never,
+    answered,
+    questions: 0,
+    moves: ["reopen"] as never,
+    doneAt: "2026-12-22T11:00:00Z",
+  });
+  const done = vi.fn(async () => ({
+    tasks: [finished],
+    counts,
+    orgsUnread: false,
+  }));
+  const move = vi.fn(async () => task({}));
+  show({
+    inbox: async () => ({
+      tasks: [],
+      counts: { ...counts, yours: 0, done: 1 },
+      orgsUnread: false,
+    }),
+    done,
+    move,
+    questions: async () => [answered],
+  });
+  await screen.findByText("No tasks for you.");
+  expect(done).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: /^Done/ }));
+  fireEvent.click(await rowOf(/Pick a day.*Friday/));
+  fireEvent.click(await screen.findByRole("button", { name: "Reopen" }));
+
+  await waitFor(() =>
+    expect(move).toHaveBeenCalledWith(
+      "",
+      "p",
+      expect.objectContaining({ move: "reopen", over: "m1" }),
+    ),
+  );
+});
+
+test("a notice of a page is marked read as it opens", async () => {
+  const readNotice = vi.fn(async () => {});
+  const openCowork = vi.fn();
+  show(
+    {
+      notices: async () => ({
+        notices: [
+          {
+            id: "n1",
+            org: "acme",
+            orgName: "Acme",
+            page: "p",
+            title: "Launch plan",
+            kind: "mentioned",
+            by: bot,
+            at: "2026-12-22T09:00:00Z",
+            read: false,
+          },
+        ],
+        orgsUnread: false,
+      }),
+      readNotice,
+    },
+    openCowork,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+
+  fireEvent.click(await rowOf(/Launch plan/));
+  fireEvent.click(screen.getByRole("button", { name: "Open in Cowork" }));
+
+  expect(readNotice).toHaveBeenCalledWith("acme", "n1");
+  expect(openCowork).toHaveBeenCalledWith("acme", "p");
+});

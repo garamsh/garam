@@ -563,6 +563,8 @@ function Screens({ core }: { core: Core }) {
       drill: boolean;
       section?: SettingsSection;
       newTab?: boolean;
+      // The page the screen opens on.
+      opening?: { id: string };
     } = { drill: true },
     kept = openTabs,
   ) => {
@@ -583,6 +585,7 @@ function Screens({ core }: { core: Core }) {
         go("store");
         setInStore(true);
       } else go(to.menu === "products" ? "store" : to.menu);
+      if (how.opening) setOpening(how.opening);
     };
     // The Store is nobody's space, so opening it leaves the space as is.
     const at = to.menu === "store" ? space : to.space;
@@ -1048,6 +1051,15 @@ function Screens({ core }: { core: Core }) {
                   olderOrgMail={signedIn ? orgMailCore.older : undefined}
                   organizations={orgNames}
                   registrations={core.registrations}
+                  cowork={core}
+                  account={person?.id}
+                  openLink={core.openLink}
+                  openCowork={(at, page) =>
+                    enter(
+                      { space: at, menu: "cowork" },
+                      { drill: true, opening: { id: page } },
+                    )
+                  }
                   composing={composing}
                   setComposing={setComposing}
                   openChat={(participant, message) => {

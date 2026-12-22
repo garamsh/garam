@@ -143,7 +143,7 @@ test("keeps one thread for each counterpart, marks it read as it opens and repli
   ]);
   expect(within(list).getAllByRole("img", { name: "Unread" })).toHaveLength(1);
   expect(
-    within(screen.getByRole("tab", { name: /Messages/ })).getByText("1"),
+    within(screen.getByRole("tab", { name: /Notifications/ })).getByText("1"),
   ).toBeDefined();
 
   fireEvent.click(rows[1]);
@@ -373,7 +373,7 @@ test("shows a bot's Inbox read-only and records nothing as read", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Back to yours" }));
   expect(
-    (await screen.findByRole("tab", { name: /Messages/ })).getAttribute(
+    (await screen.findByRole("tab", { name: /Notifications/ })).getAttribute(
       "aria-selected",
     ),
   ).toBe("true");

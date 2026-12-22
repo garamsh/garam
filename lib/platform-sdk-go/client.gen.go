@@ -5768,7 +5768,7 @@ type Group struct {
 	// Example: grn:acme/iam/group/commerce
 	Parent *string `json:"parent"`
 
-	// Path The names of the groups this one stands under, the top one first; empty at the top. One the caller may not read is left out with no sign. It is to read: it is no address, no operation takes it, and it changes when a group above is moved or renamed.
+	// Path The names of the groups this one stands under, the top one first; empty at the top. It begins beneath the nearest one the caller may not read, so it is empty wherever `parent` is null. It is to read: it is no address, no operation takes it, and it changes when a group above is moved or renamed.
 	Path []string `json:"path"`
 
 	// Roles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.

@@ -6187,7 +6187,7 @@ export interface components {
              * @example grn:acme/iam/group/commerce
              */
             parent: string | null;
-            /** @description The names of the groups this one stands under, the top one first; empty at the top. One the caller may not read is left out with no sign. It is to read: it is no address, no operation takes it, and it changes when a group above is moved or renamed. */
+            /** @description The names of the groups this one stands under, the top one first; empty at the top. It begins beneath the nearest one the caller may not read, so it is empty wherever `parent` is null. It is to read: it is no address, no operation takes it, and it changes when a group above is moved or renamed. */
             path: string[];
             roles: components["schemas"]["ScopedRoles"];
             /** @description The roles the team gives its members on the organization and its projects, ordered by resource GRN. */

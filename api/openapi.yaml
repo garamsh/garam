@@ -3291,6 +3291,10 @@ paths:
         a desktop's of before, is 409 `bot.other_pc` where the person
         holds a bot of this name that names a PC. A garam of before
         does not read `pc` and answers no `pc`.
+
+        A declaration with `pc` also sets `pcName` to the name its
+        session signed in with, or removes it where the session gave
+        none (ADR-0400).
       requestBody:
         required: true
         content:
@@ -16765,6 +16769,16 @@ components:
           type: string
         pc:
           $ref: '#/components/schemas/PCID'
+        pcName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: >-
+            The `device_name` the session that last declared the bot
+            with this `pc` signed in with (ADR-0400), told to the bot's
+            owner alone. It is a label to show: which PC a bot is of is
+            `pc`'s to say. Absent where the session gave no name or the
+            record has no `pc`, and a screen then shows none.
         createdAt:
           type: string
           format: date-time

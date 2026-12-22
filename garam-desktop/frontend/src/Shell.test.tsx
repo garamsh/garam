@@ -401,7 +401,9 @@ test("opens Manage on its sections for an administrator, Products among them", a
   const sections = await within(spaceMenu()).findByRole("navigation", {
     name: "Admin of Acme",
   });
-  expect(screen.getByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Overview" }),
+  ).toBeDefined();
   fireEvent.click(within(sections).getByRole("button", { name: "Products" }));
   expect(
     await screen.findByRole("heading", { level: 1, name: "Products" }),
@@ -624,7 +626,7 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
       ["RoadmapCowork", "true"],
       ["Rowan KimPeople", "false"],
       ["ProfileSettings", "false"],
-      ["Groups and leadsManage", "false"],
+      ["Groups on this PCSettings", "false"],
       ["ProductsManage", "false"],
       ["New chat roomCowork", "false"],
     ]);

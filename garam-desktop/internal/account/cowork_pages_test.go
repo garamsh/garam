@@ -54,6 +54,16 @@ func TestOrgPageChildren_ReadsThoseOfOnePageAlone(t *testing.T) {
 	assert.Equal(t, []string{"a/Q1"}, titled(pages))
 }
 
+func TestOrgPageChildren_ReadsTheTopWithoutAParent(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	pages, err := c.OrgPageChildren(t.Context(), "acme", "")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"/Plans", "/Notes"}, titled(pages))
+}
+
 func TestOrgChangePage_NamesTheVersionItWritesOver(t *testing.T) {
 	api := &coworkAPI{}
 	c := api.client(t)

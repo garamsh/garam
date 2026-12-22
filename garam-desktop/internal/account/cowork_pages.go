@@ -176,7 +176,7 @@ func (c *Client) OrgPages(ctx context.Context, org string, trashed bool) (docume
 
 // OrgPageChildren reads the pages under parent alone, in their order.
 func (c *Client) OrgPageChildren(ctx context.Context, org, parent string) ([]document.CoworkPage, error) {
-	list, err := c.orgPageList(ctx, org, platformsdk.ListCoworkPagesParams{Parent: &parent})
+	list, err := c.orgPageList(ctx, org, platformsdk.ListCoworkPagesParams{Parent: optional(parent)})
 	return list.Pages, err
 }
 

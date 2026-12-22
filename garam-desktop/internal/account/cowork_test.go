@@ -119,7 +119,9 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"a|": map[string]any{"pages": []any{orgPage("c", "a", "Q1")}},
 		}
 		out, ok := levels[r.URL.Query().Get("parent")+"|"+r.URL.Query().Get("pageToken")]
-		if !ok {
+		// An empty parent names no page, so the top is asked for by
+		// sending none.
+		if !ok || r.URL.Query().Has("parent") && r.URL.Query().Get("parent") == "" {
 			out = map[string]any{"pages": []any{}}
 		}
 		_ = json.NewEncoder(w).Encode(out)

@@ -1669,8 +1669,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read the mail waiting for the registered bot. Presents the bot's credential.
-         * @description The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+         * Read the mail waiting for the registered bot. Presents the bot's token.
+         * @description The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own token reads it (ADR-0255): an owner's or an administrator's session does not.
          */
         get: operations["listRegisteredBotMail"];
         put?: never;
@@ -1693,8 +1693,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the registered bot's conversations. Presents the bot's credential.
-         * @description The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
+         * List the registered bot's conversations. Presents the bot's token.
+         * @description The same answer `listChats` gives a member, for the bot the token stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own token reads it; a session does not, and the token of another bot is not found.
          */
         get: operations["listBotChats"];
         put?: never;
@@ -1713,13 +1713,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read one conversation of the registered bot. Presents the bot's credential.
+         * Read one conversation of the registered bot. Presents the bot's token.
          * @description The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
          */
         get: operations["listBotChatMessages"];
         put?: never;
         /**
-         * Say something as the registered bot. Presents the bot's credential.
+         * Say something as the registered bot. Presents the bot's token.
          * @description The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
          */
         post: operations["postBotChatMessage"];
@@ -1739,30 +1739,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Mark a conversation of the registered bot read. Presents the bot's credential.
+         * Mark a conversation of the registered bot read. Presents the bot's token.
          * @description The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
          */
         post: operations["readBotChat"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/registered-bots/{bot}/credential": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Issue the credential a registered bot acts with. Requires the registration's owner.
-         * @description For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail, chat and access routes and nothing else, and the owner's session reaches none of them.
-         */
-        post: operations["issueRegisteredBotCredential"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1779,7 +1759,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Mark mail the registered bot read as taken. Presents the bot's credential.
+         * Mark mail the registered bot read as taken. Presents the bot's token.
          * @description Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
          */
         post: operations["takeRegisteredBotMail"];
@@ -1799,7 +1779,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Answer mail as the registered bot. Presents the bot's credential.
+         * Answer mail as the registered bot. Presents the bot's token.
          * @description Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
          */
         post: operations["replyRegisteredBotMail"];
@@ -1818,7 +1798,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Report that a registered bot is online, away or offline. Presents the bot's credential.
+         * Report that a registered bot is online, away or offline. Presents the bot's token.
          * @description The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
          */
         put: operations["reportRegisteredBotPresence"];
@@ -1843,8 +1823,8 @@ export interface paths {
         get: operations["listRegisteredBotAccess"];
         put?: never;
         /**
-         * Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
-         * @description The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+         * Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's token.
+         * @description The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
          */
         post: operations["recordRegisteredBotAccess"];
         delete?: never;
@@ -1863,8 +1843,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Answer an app connection's short access token for the registered bot. Presents the bot's credential.
-         * @description The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
+         * Answer an app connection's short access token for the registered bot. Presents the bot's token.
+         * @description The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own token, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the token stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A token of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the token check is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam.
          */
         post: operations["issueRegisteredBotConnectionToken"];
         delete?: never;
@@ -3569,13 +3549,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read a chat room the registered bot is in. Presents the bot's credential.
+         * Read a chat room the registered bot is in. Presents the bot's token.
          * @description The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
          */
         get: operations["listBotCoworkRoomMessages"];
         put?: never;
         /**
-         * Say something in a chat room as the registered bot. Presents the bot's credential.
+         * Say something in a chat room as the registered bot. Presents the bot's token.
          * @description The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
          */
         post: operations["postBotCoworkRoomMessage"];
@@ -3637,7 +3617,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+         * Record a registered bot's run on the to-do assigned to it. Presents the bot's token.
          * @deprecated
          * @description Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
          */
@@ -4473,7 +4453,7 @@ export interface paths {
         };
         /**
          * List the tasks in a registered bot's Inbox. Requires `iam:document.read`.
-         * @description The tasks of the organization that name the bot as `assignee`, `next` or `requested_by`, as they stand for the bot, ordered as `listMyCoworkTasks` orders them; with `done`, the ones that are done, the latest first. At most 100 to a page. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Reading it takes nothing up and marks nothing (ADR-0377).
+         * @description The tasks of the organization that name the bot as `assignee`, `next` or `requested_by`, as they stand for the bot, ordered as `listMyCoworkTasks` orders them; with `done`, the ones that are done, the latest first. At most 100 to a page. The bot reads it with its own token and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Reading it takes nothing up and marks nothing (ADR-0377).
          */
         get: operations["listBotCoworkTasks"];
         put?: never;
@@ -4493,7 +4473,7 @@ export interface paths {
         };
         /**
          * List the comments that mention or answer a registered bot. Requires `iam:document.read`.
-         * @description One notice for each comment that mentions the bot, or replies in a conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Neither wakes the bot: it finds them here when it looks in its Inbox (ADR-0379).
+         * @description One notice for each comment that mentions the bot, or replies in a conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own token and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Neither wakes the bot: it finds them here when it looks in its Inbox (ADR-0379).
          */
         get: operations["listBotCoworkNotices"];
         put?: never;
@@ -4514,7 +4494,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Mark a registered bot's notices read. Presents the bot's credential.
+         * Mark a registered bot's notices read. Presents the bot's token.
          * @description As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
          */
         post: operations["readBotCoworkNotices"];
@@ -4582,7 +4562,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+         * Record a registered bot's run on a page assigned to it. Presents the bot's token.
          * @description Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
          */
         post: operations["recordCoworkPageRun"];
@@ -4925,7 +4905,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The pages shared with the registered bot. Presents the bot's credential.
+         * The pages shared with the registered bot. Presents the bot's token.
          * @description The same answer `listCoworkSharedWithMe` gives a person (ADR-0299).
          */
         get: operations["listBotCoworkShared"];
@@ -4944,7 +4924,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a page shared with the registered bot. Presents the bot's credential. */
+        /** Read a page shared with the registered bot. Presents the bot's token. */
         get: operations["getBotCoworkSharedPage"];
         put?: never;
         post?: never;
@@ -4952,7 +4932,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change a page shared with the registered bot to edit. Presents the bot's credential.
+         * Change a page shared with the registered bot to edit. Presents the bot's token.
          * @description The same as `changeCoworkSharedPage` with the bot as the editor (ADR-0299).
          */
         patch: operations["changeBotCoworkSharedPage"];
@@ -4972,7 +4952,7 @@ export interface paths {
         get: operations["listBotCoworkSharedPageComments"];
         put?: never;
         /**
-         * Comment on a page shared with the registered bot. Presents the bot's credential.
+         * Comment on a page shared with the registered bot. Presents the bot's token.
          * @description The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
          */
         post: operations["commentBotCoworkSharedPage"];
@@ -7107,12 +7087,6 @@ export interface components {
             inReplyTo?: string;
             /** Format: date-time */
             createdAt: string;
-        };
-        RegisteredBotCredential: {
-            /** @description The registered bot's GRN. */
-            bot: string;
-            /** @description The credential, presented as `Authorization: Bearer <token>` on the bot's mail, chat and access routes. Answered once. */
-            token: string;
         };
         BotAccessBody: {
             /** @enum {string} */
@@ -12982,37 +12956,6 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    issueRegisteredBotCredential: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description A registered bot's identifier (the last GRN segment). */
-                bot: components["parameters"]["registeredBotSlug"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The credential. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegisteredBotCredential"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

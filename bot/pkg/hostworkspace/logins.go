@@ -46,6 +46,9 @@ type Record = guest.Record
 // or a security module does not keep the mount's flag.
 var ErrFollowsLinks = errors.New("this PC cannot keep a workspace from following links in a login folder, which takes Linux 5.10 or later")
 
+// ErrRuns is a workspace whose process has not ended, to which no records are copied.
+var ErrRuns = errors.New("the workspace runs, and its engine's records are not copied then")
+
 // RecordWorkdir is how a Record of the engine names the working folder dir. Two folders may have one
 // name.
 func RecordWorkdir(harness, dir string) string {

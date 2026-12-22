@@ -234,7 +234,7 @@ func (s *accessServer) loginAccount(c caller, t target) (string, error) {
 			c.place.LeaveEngineAccount(c.name)
 			return "", nil
 		}
-		if c.bot.APIKey && (hostworkspace.Profiles[c.bot.Harness].Account != nil || t.provider.Logins.OwnLogin(c.bot.Harness)) {
+		if c.bot.APIKey {
 			// It declares a key, so it is given no login in its place.
 			c.place.LeaveEngineAccount(c.name)
 			return "", waiting("the place holds no model key for the bot, which declares that it runs on one")

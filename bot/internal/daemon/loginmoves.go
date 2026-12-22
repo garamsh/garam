@@ -222,11 +222,14 @@ func (m *LoginMoves) asideOf(id string) string {
 	return filepath.Join(m.opts.StateDir, "set-aside", hostworkspace.ClaudeHarness, id)
 }
 
-// runs reports whether the workspace runs, whose records are not copied then.
-func (m *LoginMoves) runs(keeper RecordKeeper, name workspace.Name) bool {
+// phase is the workspace's phase, empty where there is none or it cannot be told.
+func (m *LoginMoves) phase(keeper RecordKeeper, name workspace.Name) workspace.Phase {
 	ws, err := keeper.Get(m.ctx, name)
+	if err != nil {
+		return ""
+	}
 
-	return err == nil && ws.Status.Phase == workspace.PhaseRunning
+	return ws.Status.Phase
 }
 
 // Forget has a workspace that was deleted given its records anew, should one of its name be made.
@@ -264,8 +267,15 @@ func (m *LoginMoves) Ready(name workspace.Name, botName, harness, account string
 	if strings.HasPrefix(string(name), isolatedNamePrefix) {
 		keeper = m.opts.Isolated
 	}
-	if move.done && slices.ContainsFunc(move.without, func(id string) bool { return m.held[id] == "" }) && !m.runs(keeper, name) {
-		move.done = false
+	if move.done && slices.ContainsFunc(move.without, func(id string) bool { return m.held[id] == "" }) {
+		// What was held back is copied between two runs of the workspace.
+		switch m.phase(keeper, name) {
+		case workspace.PhaseRunning, workspace.PhasePending:
+		case workspace.PhaseStopping:
+			return "the workspace ends before the records of its earlier runs are copied to it"
+		default:
+			move.done = false
+		}
 	}
 	switch {
 	case move.done:
@@ -277,7 +287,7 @@ func (m *LoginMoves) Ready(name workspace.Name, botName, harness, account string
 			m.mu.Lock()
 			defer m.mu.Unlock()
 			move.running, move.done, move.without = false, true, without
-			if errors.Is(err, hostworkspace.ErrShown) || m.ctx.Err() != nil {
+			if waits(err) || m.ctx.Err() != nil {
 				move.done, move.after, move.why = false, time.Now().Add(m.opts.Retry), fmt.Sprintf("the records of its earlier runs wait: %v", err)
 			}
 		})
@@ -323,9 +333,15 @@ func (m *LoginMoves) foldersOf(harness string) ([]recordFolder, error) {
 	return folders, nil
 }
 
+// waits reports whether err ends by itself, so that the copy is tried again: a workspace still writes in
+// the folder, or the Bot's own has not ended.
+func waits(err error) bool {
+	return errors.Is(err, hostworkspace.ErrShown) || errors.Is(err, hostworkspace.ErrRuns)
+}
+
 // copyRecords copies the Bot's records of every folder to its workspace. ErrShown is a folder a
-// workspace of before still writes in. Whatever else keeps a record back is noted, keeps the Bot from
-// nothing, and is tried again at the next start.
+// workspace of before still writes in, and ErrRuns a workspace that has not ended. Whatever else keeps
+// a record back is noted, keeps the Bot from nothing, and is tried again at the next start.
 func (m *LoginMoves) copyRecords(keeper RecordKeeper, name workspace.Name, botName, harness string) ([]string, error) {
 	folders, err := m.foldersOf(harness)
 	if err != nil {
@@ -338,7 +354,7 @@ func (m *LoginMoves) copyRecords(keeper RecordKeeper, name workspace.Name, botNa
 	}
 	for _, folder := range folders {
 		err := m.copyFrom(keeper, name, botName, harness, folder)
-		if errors.Is(err, hostworkspace.ErrShown) || m.ctx.Err() != nil {
+		if waits(err) || m.ctx.Err() != nil {
 			return nil, err
 		}
 		m.mu.Lock()

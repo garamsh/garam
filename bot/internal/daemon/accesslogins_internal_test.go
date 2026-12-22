@@ -3,6 +3,7 @@ package daemon
 import (
 	"crypto/ecdsa"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -112,13 +113,19 @@ func TestAccessServer_NamesAWorkspaceOfBeforeOnceItsRecordsAreCopied(t *testing.
 }
 
 func TestAccessServer_ABotOnAKeyThePlaceDoesNotHoldIsGivenNoLogin(t *testing.T) {
-	for _, harness := range []string{"claude-code", "codex", "opencode"} {
-		t.Run(harness, func(t *testing.T) {
+	for name, tt := range map[string]struct{ harness, account string }{
+		"claude-code": {"claude-code", "default"}, "codex": {"codex", "default"}, "opencode": {"opencode", "default"},
+		"opencode on a PC with no folder of its own": {"opencode", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
 			s, place, svc := loginsAccess(t, newMovePlace(t), nil)
-			putAdaRuns(t, svc, harness, "anthropic/x")
+			if tt.account == "" {
+				delete(s.providers["container"].Logins.opts.Own, "opencode")
+			}
+			putAdaRuns(t, svc, tt.harness, "anthropic/x")
 			key := newKey(t)
 			account, _ := accountOf(t, s, place, key)
-			require.Equal(t, "default", account, "it runs on the login where it declares nothing")
+			require.Equal(t, tt.account, account, "it runs where it declares nothing")
 			svc.mu.Lock()
 			ada, ok := svc.botLocked("ada")
 			require.True(t, ok)
@@ -128,6 +135,32 @@ func TestAccessServer_ABotOnAKeyThePlaceDoesNotHoldIsGivenNoLogin(t *testing.T) 
 			assert.Equal(t, http.StatusServiceUnavailable, answer.Code)
 			assert.Contains(t, answer.Body.String(), "no model key")
 		})
+	}
+}
+
+func TestAccessServer_ABotWhoseKeysCannotBeReadWaits(t *testing.T) {
+	for _, harness := range []string{"claude-code", "codex", "opencode"} {
+		for _, auth := range []declaration.AgentAuth{"", declaration.AuthAPIKey} {
+			t.Run(harness+" "+string(auth), func(t *testing.T) {
+				key := []egresssocket.Model{{Provider: "anthropic", Secret: "s", Placeholder: "p"}, {Provider: "openai", Secret: "s", Placeholder: "p"}}
+				s, place, svc := loginsAccess(t, newMovePlace(t), key)
+				putAdaRuns(t, svc, harness, "anthropic/x")
+				svc.mu.Lock()
+				ada, ok := svc.botLocked("ada")
+				require.True(t, ok)
+				ada.Spec.Agent.Auth = auth
+				svc.mu.Unlock()
+				file := egresssocket.ModelsFile(s.providers["container"].EgressGateway, "ada")
+				require.NoError(t, os.WriteFile(file, []byte("[{"), 0o600))
+				asked := newKey(t)
+				answer := send(t, s, place, asked, http.MethodPut, access.WorkspacesPath+"main")
+				assert.Equal(t, http.StatusServiceUnavailable, answer.Code)
+				assert.Contains(t, answer.Body.String(), "cannot be read")
+				require.NoError(t, egresssocket.WriteModels(s.providers["container"].EgressGateway, "ada", key))
+				_, named := accountOf(t, s, place, asked)
+				assert.False(t, named)
+			})
+		}
 	}
 }
 

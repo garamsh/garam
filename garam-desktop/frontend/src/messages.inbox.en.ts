@@ -14,7 +14,7 @@ export const inboxEn = {
   "inbox.taskTo": "Given to {name}",
   "inbox.openInCowork": "Open in Cowork",
   "inbox.reopen": "Reopen",
-  "inbox.yoursCount": "{count} tasks wait for you",
+  "inbox.yoursCount": "{count} waiting for you",
   "inbox.reasonCowork": "Cowork",
   "inbox.reasonMentioned": "Mention",
   "inbox.reasonReplied": "Reply",
@@ -112,4 +112,19 @@ export const inboxEn = {
     "No answer came. It may have been done, so look before you try again.",
   "heldTask.approveFailed": "Couldn’t approve the task: {reason}",
   "heldTask.refuseFailed": "Couldn’t drop the task: {reason}",
+  "heldComment.new": "{bot} wants to mention {to} in a comment",
+  "heldComment.reply": "{bot} wants to mention {to} in a reply",
+  "heldComment.onPage": "On the whole page",
+  "heldComment.to": "Replying in the conversation {name} began: “{body}”",
+  "heldComment.toDeleted":
+    "Replying in a conversation whose first comment was deleted",
+  "heldComment.readFailed": "Couldn’t read the conversation: {reason}",
+  "heldComment.leftNote":
+    "Someone it mentions is no longer in the organization.",
+  "heldComment.unnamedNote":
+    "Whom it mentions couldn’t be read, so it can’t be approved yet. Reading again.",
+  "heldComment.alwaysCovers":
+    "Always allowing covers this bot’s mail and tasks as well as its comments.",
+  "heldComment.approveFailed": "Couldn’t approve the comment: {reason}",
+  "heldComment.refuseFailed": "Couldn’t drop the comment: {reason}",
 } as const;

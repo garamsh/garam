@@ -185,6 +185,12 @@ export const hubCore = {
   approveTask: (id: string, forGood: boolean): Promise<void> =>
     MessageService.ApproveTask(id, forGood),
   refuseTask: (id: string): Promise<void> => MessageService.RefuseTask(id),
+  // The comments of bots that wait for the owner, decided as tasks are.
+  heldComments: async () => (await MessageService.HeldComments()) ?? [],
+  approveComment: (id: string, forGood: boolean): Promise<void> =>
+    MessageService.ApproveComment(id, forGood),
+  refuseComment: (id: string): Promise<void> =>
+    MessageService.RefuseComment(id),
   grantRequests: async () => (await MessageService.GrantRequests()) ?? [],
   approveGrantRequest: async (id: string) => {
     await MessageService.ApproveGrantRequest(id);

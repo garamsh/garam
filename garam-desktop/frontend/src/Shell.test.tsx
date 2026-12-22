@@ -291,19 +291,20 @@ test("opens the Store from the column's foot in an organization's space", async 
     ).toBe("true"),
   );
 });
-test("shows beside Inbox how many tasks wait for the person", async () => {
+test("shows beside Inbox how much waits for the person", async () => {
   const counts = { yours: 3, delivered: 0, doing: 0, waiting: 0, done: 0 };
   await show({
-    ...stubCore(),
+    ...stubCore({ heldComments: async () => [{ id: "c1" }] as never }),
     tasks: {
       ...taskCalls,
       inbox: async () => ({ tasks: [], counts, orgsUnread: false }),
     },
   });
 
-  expect(
-    (await screen.findByLabelText("3 tasks wait for you")).textContent,
-  ).toBe("3");
+  // Three tasks and a held comment.
+  expect((await screen.findByLabelText("4 waiting for you")).textContent).toBe(
+    "4",
+  );
 });
 
 test("keeps the Store at the foot with no organization", async () => {

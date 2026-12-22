@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import type { HubCore } from "./hub";
 import type { Core } from "./place";
 import { answeredInTime, TASK_CHANGED, type TaskCalls } from "./tasks";
 
@@ -45,29 +46,57 @@ export function useWaitingCount(
 }
 
 // How many tasks wait for the person in every space (ADR-0377's
-// `counts.yours`); zero where no tasks are kept or none was read. It is
-// read again as `shown` changes, which is as the person leaves a task,
-// and as soon as one is answered or moved.
+// `counts.yours`); zero where no tasks are kept or none was read.
 export function useYoursCount(
   calls: TaskCalls | undefined,
+  shown: string | undefined,
+) {
+  const read = useCallback(
+    async () => (await answeredInTime(calls!.inbox())).counts.yours,
+    [calls],
+  );
+  return useInboxCount(calls && read, shown);
+}
+
+// How many tasks and comments bots are held from giving or making, which
+// wait for the person's decision.
+export function useHeldCount(
+  core: Pick<HubCore, "heldTasks" | "heldComments">,
+  shown: string | undefined,
+) {
+  const read = useCallback(async () => {
+    const all = await Promise.all([
+      answeredInTime(core.heldTasks()),
+      answeredInTime(core.heldComments()),
+    ]);
+    return all[0].length + all[1].length;
+  }, [core]);
+  return useInboxCount(read, shown);
+}
+
+// A count beside the Inbox's row of the menu, zero where it is not read.
+// It is read again as `shown` changes, which is as the person leaves
+// what they answered, and as soon as one is answered or moved.
+function useInboxCount(
+  read: (() => Promise<number>) | undefined,
   shown: string | undefined,
 ) {
   const [count, setCount] = useState(0);
   // Counted up to read at once.
   const [asked, setAsked] = useState(0);
   useEffect(() => {
-    const read = () => setAsked((n) => n + 1);
-    addEventListener(TASK_CHANGED, read);
-    return () => removeEventListener(TASK_CHANGED, read);
+    const ask = () => setAsked((n) => n + 1);
+    addEventListener(TASK_CHANGED, ask);
+    return () => removeEventListener(TASK_CHANGED, ask);
   }, []);
   useEffect(() => {
-    if (!calls) return;
+    if (!read) return;
     let current = true;
     let next: ReturnType<typeof setTimeout>;
     const again = () => {
-      answeredInTime(calls.inbox())
+      read()
         .then(
-          (list) => current && setCount(list.counts.yours),
+          (n) => current && setCount(n),
           () => current && setCount(0),
         )
         .finally(() => {
@@ -79,6 +108,6 @@ export function useYoursCount(
       current = false;
       clearTimeout(next);
     };
-  }, [calls, shown, asked]);
+  }, [read, shown, asked]);
   return count;
 }

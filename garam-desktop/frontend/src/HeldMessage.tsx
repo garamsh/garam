@@ -106,15 +106,147 @@ export function HeldMessage({
   );
 }
 
-// The held tasks being decided, by ID: opened again meanwhile, one takes
-// no second press.
+// The held tasks and comments being decided, by ID: opened again
+// meanwhile, one takes no second press.
 const deciding = new Set<string>();
 
-// A task a bot gives or asks another, which waits for the owner as a
-// held mail does. Its words are the bot's and the page's writers', drawn
+// A held task or comment and how the owner decides it, its words drawn
 // as text alone. said is told what came of a decision, which outlives
-// this where the task is dropped; done, that the list is to be read
-// again.
+// this where the held thing is dropped; done, to read the list again.
+export function HeldRequest({
+  id,
+  state,
+  title,
+  subject,
+  body,
+  from,
+  to,
+  unsendable,
+  alwaysLabel,
+  covers,
+  failed,
+  approve: make,
+  refuse,
+  said,
+  done,
+  leave,
+  children,
+}: {
+  id: string;
+  state: TaskState;
+  title: string;
+  subject: string;
+  body: string;
+  from: string;
+  to: string;
+  // Why it can't be approved, where it can't: nobody approves what goes
+  // to they know not whom.
+  unsendable?: string;
+  // What approving for good is called, and what it covers.
+  alwaysLabel: string;
+  covers: string;
+  // What says that a decision failed.
+  failed: { approve: Word; refuse: Word };
+  approve: (forGood: boolean) => Promise<void>;
+  refuse: () => Promise<void>;
+  said: (words?: string) => void;
+  done: () => void;
+  leave: () => void;
+  children?: React.ReactNode;
+}) {
+  const t = useT();
+  const [, decided] = useState(0);
+  const busy = deciding.has(id);
+
+  const decide = (words: Word, call: () => Promise<void>) => {
+    if (deciding.has(id)) return;
+    deciding.add(id);
+    decided((n) => n + 1);
+    said(undefined);
+    // Said above the list, so it names what it is about.
+    const say = (what: string) =>
+      said(t("heldTask.said", { title: subject, words: what }));
+    answeredInTime(call())
+      .catch((error: unknown) => {
+        if (error instanceof Error && "status" in error && error.status === 0)
+          say(t("heldTask.noAnswer"));
+        else if (/^held_(task|comment)\./.test(codeOf(error)?.code ?? ""))
+          say(message(error, t));
+        else say(t(words, { reason: message(error, t) }));
+      })
+      .finally(() => {
+        deciding.delete(id);
+        decided((n) => n + 1);
+        done();
+        // A task may have been made, and one thing fewer waits.
+        dispatchEvent(new Event(TASK_CHANGED));
+      });
+  };
+
+  const drop = (words: Word) => (
+    <Button
+      variant="outline"
+      className="text-danger"
+      disabled={busy}
+      onClick={() => decide(failed.refuse, refuse)}
+    >
+      {t(words)}
+    </Button>
+  );
+  const approve = (forGood: boolean) => () =>
+    decide(failed.approve, () => make(forGood));
+
+  return (
+    <Held
+      title={title}
+      subject={subject}
+      body={body}
+      from={from}
+      to={to}
+      note={
+        state === TaskState.TaskRunning
+          ? t("heldTask.running")
+          : state === TaskState.TaskUnknown
+            ? t("heldTask.unknown")
+            : t("heldTask.noRule")
+      }
+      actions={
+        state === TaskState.TaskUnknown ? (
+          drop("heldTask.delete")
+        ) : state === TaskState.TaskHeld ? (
+          <>
+            <Button disabled={busy || !!unsendable} onClick={approve(false)}>
+              {t("heldTask.approve")}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy || !!unsendable}
+              onClick={approve(true)}
+            >
+              {alwaysLabel}
+            </Button>
+            {drop("heldTask.refuse")}
+            <Button variant="ghost" disabled={busy} onClick={leave}>
+              {t("held.leave")}
+            </Button>
+          </>
+        ) : undefined
+      }
+    >
+      {unsendable && state === TaskState.TaskHeld && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {unsendable}
+        </p>
+      )}
+      {children}
+      {state === TaskState.TaskHeld && (
+        <p className="text-xs text-muted-foreground">{covers}</p>
+      )}
+    </Held>
+  );
+}
+
+// A task a bot gives or asks another.
 export function HeldTaskRequest({
   core,
   held,
@@ -129,7 +261,7 @@ export function HeldTaskRequest({
   core: HubCore;
   held: HeldTask;
   // The names of the bot and of whom it is for, the latter absent while
-  // it is not read: nobody approves a task to they know not whom.
+  // it is not read.
   bot: string;
   to?: string;
   // What stands for them without a name, and whether they have left the
@@ -141,58 +273,11 @@ export function HeldTaskRequest({
   leave: () => void;
 }) {
   const t = useT();
-  const [, decided] = useState(0);
-  const busy = deciding.has(held.id);
   const to = name ?? noName;
-  const unsendable = !name || left;
-
-  const decide = (failed: Word, call: () => Promise<void>) => {
-    if (deciding.has(held.id)) return;
-    deciding.add(held.id);
-    decided((n) => n + 1);
-    said(undefined);
-    // Said above the list, so it names its task.
-    const say = (words: string) =>
-      said(
-        t("heldTask.said", {
-          title: held.title || t("inbox.untitled"),
-          words,
-        }),
-      );
-    answeredInTime(call())
-      .catch((error: unknown) => {
-        if (error instanceof Error && "status" in error && error.status === 0)
-          say(t("heldTask.noAnswer"));
-        else if (codeOf(error)?.code.startsWith("held_task."))
-          say(message(error, t));
-        else say(t(failed, { reason: message(error, t) }));
-      })
-      .finally(() => {
-        deciding.delete(held.id);
-        decided((n) => n + 1);
-        done();
-        // A task may have been made.
-        dispatchEvent(new Event(TASK_CHANGED));
-      });
-  };
-
-  const drop = (words: Word) => (
-    <Button
-      variant="outline"
-      className="text-danger"
-      disabled={busy}
-      onClick={() =>
-        decide("heldTask.refuseFailed", () => core.refuseTask(held.id))
-      }
-    >
-      {t(words)}
-    </Button>
-  );
-  const approve = (forGood: boolean) => () =>
-    decide("heldTask.approveFailed", () => core.approveTask(held.id, forGood));
-
   return (
-    <Held
+    <HeldRequest
+      id={held.id}
+      state={held.state}
       title={t(
         held.move === Move.MoveAsk ? "heldTask.ask" : "heldTask.assign",
         { bot, to },
@@ -201,43 +286,27 @@ export function HeldTaskRequest({
       body={held.body}
       from={bot}
       to={to}
-      note={
-        held.state === TaskState.TaskRunning
-          ? t("heldTask.running")
-          : held.state === TaskState.TaskUnknown
-            ? t("heldTask.unknown")
-            : t("heldTask.noRule")
+      unsendable={
+        !name || left
+          ? t(left ? "heldTask.leftNote" : "heldTask.unnamedNote")
+          : undefined
       }
-      actions={
-        held.state === TaskState.TaskUnknown ? (
-          drop("heldTask.delete")
-        ) : held.state === TaskState.TaskHeld ? (
-          <>
-            <Button disabled={busy || unsendable} onClick={approve(false)}>
-              {t("heldTask.approve")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy || unsendable}
-              onClick={approve(true)}
-            >
-              {held.scope === TaskScope.ScopeOrganization
-                ? t("heldTask.alwaysOrganization")
-                : t("heldTask.alwaysRecipient", { to })}
-            </Button>
-            {drop("heldTask.refuse")}
-            <Button variant="ghost" disabled={busy} onClick={leave}>
-              {t("held.leave")}
-            </Button>
-          </>
-        ) : undefined
+      alwaysLabel={
+        held.scope === TaskScope.ScopeOrganization
+          ? t("heldTask.alwaysOrganization")
+          : t("heldTask.alwaysRecipient", { to })
       }
+      covers={t("heldTask.alwaysCovers")}
+      failed={{
+        approve: "heldTask.approveFailed",
+        refuse: "heldTask.refuseFailed",
+      }}
+      approve={(forGood) => core.approveTask(held.id, forGood)}
+      refuse={() => core.refuseTask(held.id)}
+      said={said}
+      done={done}
+      leave={leave}
     >
-      {unsendable && held.state === TaskState.TaskHeld && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t(left ? "heldTask.leftNote" : "heldTask.unnamedNote")}
-        </p>
-      )}
       {held.due && (
         <p className="text-sm text-muted-foreground">
           {t("heldTask.due", { due: held.due })}
@@ -256,12 +325,7 @@ export function HeldTaskRequest({
           ))}
         </div>
       )}
-      {held.state === TaskState.TaskHeld && (
-        <p className="text-xs text-muted-foreground">
-          {t("heldTask.alwaysCovers")}
-        </p>
-      )}
-    </Held>
+    </HeldRequest>
   );
 }
 

@@ -1,3 +1,11 @@
+import {
+  InboxGroupHeading,
+  InboxHeading,
+  InboxRule,
+  inboxSegment,
+  inboxSegments,
+} from "@garam/design/components/inbox";
+import { StageIcon } from "@garam/design/cowork/task/stage";
 import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon, ChevronUpIcon, MailIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -671,28 +679,14 @@ export function Inbox({
 
   return (
     <div className="flex min-h-0 flex-1">
-      <InColumn pane="flex w-80 shrink-0 flex-col overflow-y-auto border-r">
-        <div className="flex min-h-full flex-col">
-          <div className="flex flex-col gap-2 p-2">
-            {!mine && (
-              <div className="flex items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-xs">
-                <span className="min-w-0 flex-1 truncate font-semibold">
-                  {t("inbox.botsInbox", { name: names(box) })}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => chooseBox(OWNER)}
-                  className="shrink-0 font-semibold text-primary hover:underline"
-                >
-                  {t("inbox.backToYours")}
-                </button>
-              </div>
-            )}
+      <InColumn pane="flex w-105 shrink-0 flex-col overflow-y-auto border-r">
+        <div className="flex min-h-full flex-col px-2">
+          <InboxHeading title={t("inbox.parts")}>
             {mine && (
               <div
                 role="tablist"
                 aria-label={t("inbox.parts")}
-                className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1"
+                className={inboxSegments}
               >
                 {(
                   [
@@ -718,12 +712,28 @@ export function Inbox({
                     role="tab"
                     aria-selected={shown === id}
                     onClick={() => setTab(id)}
-                    className="flex h-8 items-center justify-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm"
+                    className={inboxSegment}
                   >
                     {t(word)}
-                    {count > 0 && <span className="text-xs">{count}</span>}
+                    {count > 0 && <span>{count}</span>}
                   </button>
                 ))}
+              </div>
+            )}
+          </InboxHeading>
+          <div className="flex flex-col gap-2 px-3 empty:hidden">
+            {!mine && (
+              <div className="flex items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-xs">
+                <span className="min-w-0 flex-1 truncate font-semibold">
+                  {t("inbox.botsInbox", { name: names(box) })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => chooseBox(OWNER)}
+                  className="shrink-0 font-semibold text-primary hover:underline"
+                >
+                  {t("inbox.backToYours")}
+                </button>
               </div>
             )}
             {/* A locked personal Cowork adds no task and nothing held. */}
@@ -762,7 +772,7 @@ export function Inbox({
                     </li>
                   )}
                   {noticesRead && notices.length === 0 && (
-                    <li className="px-4 py-2 text-sm text-muted-foreground">
+                    <li className="px-3 py-2 text-sm text-muted-foreground">
                       {t("inbox.noNotifications")}
                     </li>
                   )}
@@ -791,11 +801,16 @@ export function Inbox({
                     return (
                       <li key={noticeKey(one)}>
                         {head && (
-                          <p
-                            className={`px-4 pt-3 pb-1 text-xs font-semibold ${needsYou(one) ? "text-warn" : "text-muted-foreground"}`}
-                          >
-                            {head}
-                          </p>
+                          <>
+                            {index > 0 && <InboxRule />}
+                            <InboxGroupHeading
+                              icon={
+                                needsYou(one) && <StageIcon stage="yours" />
+                              }
+                              label={head}
+                              yours={needsYou(one)}
+                            />
+                          </>
                         )}
                         <Row
                           current={selected === noticeKey(one) && !composing}
@@ -884,9 +899,10 @@ export function Inbox({
                 </ul>
               )}
               {mine && (
-                <p className="px-4 pt-3 pb-1 text-xs font-semibold text-muted-foreground">
-                  {t("inbox.messages")}
-                </p>
+                <>
+                  <InboxRule />
+                  <InboxGroupHeading label={t("inbox.messages")} />
+                </>
               )}
               <ul aria-label={t("inbox.messages")} className="flex flex-col">
                 {!mails && !failure && (

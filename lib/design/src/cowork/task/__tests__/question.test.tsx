@@ -193,3 +193,47 @@ describe("a question", () => {
     expectTouchSized(container);
   });
 });
+
+describe("a question beside a list", () => {
+  it("takes other words in the place it is given, and nowhere else", async () => {
+    const place = document.body.appendChild(document.createElement("div"));
+    const tasks = taskEnv();
+    mount(
+      <QuestionCard
+        page="pg"
+        question={makeQuestion("q-place")}
+        hug
+        answerIn={{ place, label: "reply to Loa" }}
+      />,
+      { tasks },
+    );
+    const box = screen.getByRole("textbox", { name: "reply to Loa" });
+    expect(place).toContainElement(box);
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    await userEvent.type(box, "after lunch{Enter}");
+    expect(tasks.port.answerQuestion).toHaveBeenCalledWith("pg", "q-place", {
+      words: "after lunch",
+    });
+    place.remove();
+  });
+
+  it("says I answered where the app has no name for the person", () => {
+    mount(
+      <QuestionCard
+        page="pg"
+        question={makeQuestion("q-mine", {
+          yours: false,
+          answer: {
+            by: { ...me, name: "" },
+            at: Date.now(),
+            words: "yes",
+          },
+        })}
+      />,
+      { tasks: taskEnv(), people: [{ id: me.id, name: "", bot: false }] },
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "question.answeredByMe justNow",
+    );
+  });
+});

@@ -1,3 +1,4 @@
+import { StatusFace } from "@garam/design/components/status-mark";
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
 import {
@@ -17,7 +18,9 @@ import {
 } from "react";
 
 import { activity } from "./activity";
+import type { ChatRow } from "./ChatList";
 import { ChatTasks, type ChatTasksProps, type MessageTasks } from "./ChatTasks";
+import { ChatWhose } from "./ChatWhose";
 import { type Entry, type HubCore, type Participant, type Upload } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
@@ -61,9 +64,8 @@ export function Conversation({
   working,
   draft,
   setDraft,
-  where,
+  row = {},
   ai,
-  status,
   profile,
   profiled = false,
   sent,
@@ -82,13 +84,10 @@ export function Conversation({
   // What was typed and not sent, kept by the screen between chats.
   draft: string;
   setDraft: Dispatch<SetStateAction<string>>;
-  // Where the other runs, once the core says.
-  where?: string;
+  // How the other stands and whose it is, as its row in the list says.
+  row?: ChatRow;
   // The company and model the other runs on, in words.
   ai?: string;
-  // How the other stands where this PC does not run it, said in place
-  // of whether it works.
-  status?: ReactNode;
   profile?: () => void;
   // The other's profile is open beside the chat.
   profiled?: boolean;
@@ -256,9 +255,16 @@ export function Conversation({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b pr-5 pl-6">
+      <header className="flex h-18 shrink-0 items-center justify-between gap-3 border-b px-8">
         <div className="flex min-w-0 items-center gap-3">
-          <HubAvatar id={other.id} size={36} />
+          <StatusFace
+            kind="bot"
+            status={row.status}
+            size={40}
+            label={row.status ? t(`team.status.${row.status}`) : ""}
+          >
+            <HubAvatar id={other.id} size={40} />
+          </StatusFace>
           <div className="flex min-w-0 flex-col">
             <h1 className="truncate text-name">
               {profile ? (
@@ -280,23 +286,7 @@ export function Conversation({
               )}
             </h1>
             <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              {status}
-              {working !== undefined && (
-                <span
-                  aria-hidden
-                  className={`size-2 shrink-0 rounded-full ${working ? "bg-ok" : "bg-muted-foreground/40"}`}
-                />
-              )}
-              {working !== undefined && (
-                <span className="shrink-0">
-                  {working ? t("chat.working") : t("conversation.idle")}
-                </span>
-              )}
-              {where && (
-                <span className="truncate">
-                  {working === undefined && !status ? where : `· ${where}`}
-                </span>
-              )}
+              <ChatWhose whose={row} />
             </p>
           </div>
         </div>

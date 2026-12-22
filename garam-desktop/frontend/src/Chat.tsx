@@ -38,7 +38,6 @@ import {
 import { useOrgPresence } from "./orgPresence";
 import { OrgUnread } from "./OrgFilter";
 import { unreadOrg } from "./orgReads";
-import { PlacedStatus } from "./PlacedStatus";
 import {
   type Core,
   ListingState,
@@ -570,11 +569,8 @@ export function Chat({
                 typeof next === "function" ? next(now[open.id] ?? "") : next,
             }))
           }
-          where={where.get(open.id)}
+          row={rows.get(open.id)}
           ai={aiOf(open)}
-          status={
-            placed && <PlacedStatus core={core} bot={onCluster.get(open.id)!} />
-          }
           profile={
             open.kind === "bot" ? () => setProfiled(!profiled) : undefined
           }

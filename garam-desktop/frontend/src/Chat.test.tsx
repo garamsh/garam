@@ -39,10 +39,6 @@ import { fakeCowork } from "./stubCowork";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
 import { stubRegisteredBots } from "./stubRegisteredBots";
-import { WorkspaceKind } from "./workspaceKind";
-
-// Stands for the second kind of workspace a microVM brings back (#3007).
-const MICROVM = "microvm" as WorkspaceKind;
 
 afterEach(() => {
   cleanup();
@@ -75,10 +71,13 @@ const owner = who("owner", Kind.KindPerson, "Sam");
 const ada = who("ada", Kind.KindBot, "Ada");
 
 // The line under the open chat's name, whose parts are separate spans.
-const headerLine = (text: string) =>
-  screen.findByText(
-    (_, element) => element?.tagName === "P" && element.textContent === text,
-  );
+// The head of the open chat: the face with its status, the name and
+// whose the chat is.
+const head = async (name: string) =>
+  (await screen.findByRole("heading", { level: 1, name })).closest("header")!;
+// What the status dot on the face in the head says, once it is drawn.
+const standing = async (name: string, status: string) =>
+  within(await head(name)).findByRole("img", { name: status });
 
 // A Bot of the place, with a task in hand where working.
 const placeBot = (name: string, working: boolean): Bot => ({
@@ -226,7 +225,7 @@ test("holds the place of the chats and the conversation while they are read, and
   expect(screen.queryByText(/Write to Ada/)).toBeNull();
 });
 
-test("says where the open bot runs and whether it works", async () => {
+test("says whose the open bot is and how it stands under its name", async () => {
   render(
     <Chat
       finding={false}
@@ -235,32 +234,19 @@ test("says where the open bot runs and whether it works", async () => {
       newBot={() => {}}
       signInToClaude={() => {}}
       core={hubOf({
-        readBot: async () => ({
-          ...(await stubCore().readBot("ada")),
-          settings: {
-            definition: {
-              role: "",
-              soul: "",
-              instructions: "",
-              harness: "",
-              model: "",
-              workerModel: "",
-            },
-            environment: {
-              internet: null,
-              files: "" as never,
-              size: "",
-              image: "",
-              runtime: "container",
-              kind: MICROVM,
-            },
-          },
+        listBots: async () => ({
+          state: ListingState.ListingRead,
+          bots: [placeBot("ada", false)],
+          detail: "",
+          user: "",
+          daemonOlder: false,
         }),
       })}
     />,
   );
 
-  expect(await headerLine("Idle· Personal PC (container)")).toBeDefined();
+  expect(await standing("Ada", "Online")).toBeDefined();
+  expect(within(await head("Ada")).getByText("My bot")).toBeDefined();
 });
 
 // A profile that names whose it is and can quote and close.
@@ -658,7 +644,7 @@ test("says what could not be read about one bot and keeps the others", async () 
     "Couldn’t read where the bots run: daemon down",
   );
   fireEvent.click(screen.getByRole("button", { name: /^Bo/ }));
-  expect(await headerLine("Idle· Personal PC")).toBeDefined();
+  expect(await head("Bo")).toBeDefined();
 });
 
 test("says the engines could not be read", async () => {
@@ -682,7 +668,7 @@ test("says the engines could not be read", async () => {
   );
 });
 
-test("shows no Idle where the place could not say which bots work", async () => {
+test("draws no status where the place could not say which bots work", async () => {
   render(
     <Chat
       finding={false}
@@ -701,8 +687,7 @@ test("shows no Idle where the place could not say which bots work", async () => 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Couldn’t read which bots are working: service down",
   );
-  expect(await screen.findByText("Personal PC")).toBeDefined();
-  expect(screen.queryByText(/Idle/)).toBeNull();
+  expect(within(await head("Ada")).queryByRole("img")).toBeNull();
 });
 
 test("lists only the bots the owner runs, and no person", async () => {
@@ -767,7 +752,8 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
   fireEvent.change(await screen.findByLabelText("Message to Ada"), {
     target: { value: "For Ada" },
   });
-  expect(await headerLine("Idle· Personal PC")).toBeDefined();
+  // The place lists no Ada, so nothing is said of how it stands.
+  expect(within(await head("Ada")).queryByRole("img")).toBeNull();
 
   fireEvent.click(
     within(screen.getByRole("list", { name: "Chats" })).getByRole("button", {
@@ -775,10 +761,7 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
     }),
   );
 
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Bo" }),
-  ).toBeDefined();
-  expect(await headerLine("Working· Personal PC")).toBeDefined();
+  expect(await standing("Bo", "In progress")).toBeDefined();
   expect(
     screen.getByLabelText<HTMLTextAreaElement>("Message to Bo").value,
   ).toBe("");
@@ -1450,8 +1433,8 @@ test.each<[string, Bot, string]>([
     const line = await screen.findByText(new RegExp(`^${said}`), {
       selector: "[role=status]",
     });
-    // The header says the bot's state once the place has answered.
-    await screen.findAllByText(said === "Working" ? /^Working$/ : /^Idle$/);
+    // The face in the head has a status once the place has answered.
+    await within(await head("Ada")).findByRole("img");
     expect(line.textContent).toMatch(new RegExp(`^${said}`));
   },
 );
@@ -1940,6 +1923,53 @@ test("offers to read the chats again where none could be read", async () => {
   );
 
   await rowsOf(2);
+});
+
+test("narrows the chats to one organization, and back", async () => {
+  acmeChats({
+    orgChats: async () => ({
+      chats: [clusterChat],
+      orgs: [{ org: "acme", name: "Acme", state: "read" }],
+    }),
+  });
+  const list = await rowsOf(2);
+
+  fireEvent.pointerDown(
+    screen.getByRole("button", { name: "All organizations" }),
+    { button: 0, ctrlKey: false },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: /Acme/ }));
+
+  expect(list.children).toHaveLength(1);
+  expect(list.children[0].textContent).toMatch(/^Cleo/);
+
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Acme" }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: /All organizations/ }),
+  );
+
+  expect(list.children).toHaveLength(2);
+});
+
+test("offers no organization where the chats are all this PC's", async () => {
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({ conversations: said("ada") })}
+    />,
+  );
+  await rowsOf(1);
+
+  expect(
+    screen.queryByRole("button", { name: "All organizations" }),
+  ).toBeNull();
 });
 
 test("counts the unread of this PC's chats and of the organizations' bots together", async () => {

@@ -30,22 +30,25 @@ export const Mark = ({ org }: { org: { id: string; name: string } }) => (
   </span>
 );
 
-// Narrows the Inbox to one organization; it chooses no space (ADR-0398).
+// Narrows a list to one organization; it chooses no space (ADR-0398).
+// menu keeps them one button's menu however few, for a narrow column.
 export function OrgFilter({
   orgs,
   total,
   only,
   choose,
+  menu = false,
 }: {
   orgs: FilteredOrg[];
   total: number;
   only: string | undefined;
   choose: (org: string | undefined) => void;
+  menu?: boolean;
 }) {
   const t = useT();
   if (orgs.length === 0) return null;
   const chosen = orgs.find((one) => one.id === only);
-  if (orgs.length <= CHIPS)
+  if (!menu && orgs.length <= CHIPS)
     return (
       <div
         role="group"

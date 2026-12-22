@@ -18,6 +18,8 @@ export const GROUPS = {
   bots: "commands.bots",
   people: "commands.people",
   settings: "commands.settings",
+  // The Cowork's page shown as a list, a table, a board or a calendar.
+  view: "commands.title",
   go: "commands.goTo",
   commands: "commands.title",
 } as const satisfies Record<string, Word>;
@@ -74,7 +76,8 @@ export function Commands({
             one.group === group &&
             (asked
               ? named || one.label.toLowerCase().includes(asked)
-              : group === "go" ||
+              : group === "view" ||
+                group === "go" ||
                 group === "commands" ||
                 (cowork && group === "pages")),
         )
@@ -139,7 +142,10 @@ export function Commands({
               setChosen(0);
             }}
             onKeyDown={keys}
-            className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground focus-visible:ring-0"
+            className={cn(
+              "h-10 min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground focus-visible:ring-0",
+              cowork ? "text-sm" : "text-base",
+            )}
           />
         </div>
         <ul

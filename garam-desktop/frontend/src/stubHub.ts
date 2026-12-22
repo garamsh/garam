@@ -85,6 +85,7 @@ export const stubHub: HubCore = {
     latest: "0.1.0",
     available: false,
     downloadUrl: "https://garam.sh/download",
+    viaSystem: false,
   }),
   addSecret: async () => {
     throw new Error("no hub");

@@ -13,7 +13,7 @@ export function UpdateNotice({ core }: { core: Pick<Core, "openLink"> }) {
   const { checked } = useUpdates();
   const [dismissed, setDismissed] = useState<string>();
   if (checked?.state !== "found" || !checked.update.available) return null;
-  const { latest, downloadUrl } = checked.update;
+  const { latest, downloadUrl, viaSystem } = checked.update;
   if (dismissed === latest) return null;
   return (
     <div
@@ -22,12 +22,14 @@ export function UpdateNotice({ core }: { core: Pick<Core, "openLink"> }) {
     >
       <span className="font-medium">{t("update.available", { latest })}</span>
       <span className="text-xs text-muted-foreground">
-        {t("update.verify")}
+        {t(viaSystem ? "update.system" : "update.verify")}
       </span>
       <span className="ml-auto flex gap-2">
-        <Button size="sm" onClick={() => core.openLink(downloadUrl)}>
-          {t("update.download")}
-        </Button>
+        {!viaSystem && (
+          <Button size="sm" onClick={() => core.openLink(downloadUrl)}>
+            {t("update.download")}
+          </Button>
+        )}
         <Button size="sm" variant="ghost" onClick={() => setDismissed(latest)}>
           {t("update.later")}
         </Button>

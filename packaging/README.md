@@ -50,6 +50,25 @@ resolves the dependencies before any script of the package runs, so the
 package cannot say this itself; the download page and this file are
 where it is said.
 
+A PC registered to one of the repositories the release publishes
+(ADR-0376) takes new releases with its system update. Each command
+registers and installs:
+
+- Debian and Ubuntu:
+  `curl -fsSL https://dl.garam.sh/signing-key.asc | sudo tee /etc/apt/keyrings/garam.asc >/dev/null && echo 'deb [signed-by=/etc/apt/keyrings/garam.asc arch=amd64] https://dl.garam.sh/garam/apt stable main' | sudo tee /etc/apt/sources.list.d/garam.list && sudo apt update && sudo apt install garam`
+- Fedora:
+  `sudo curl -fsSLo /etc/yum.repos.d/garam.repo https://dl.garam.sh/garam/rpm/garam.repo && sudo dnf install garam`
+- Arch:
+  `curl -fsSL https://dl.garam.sh/signing-key.asc | sudo pacman-key --add - && sudo pacman-key --lsign-key 316A510DE4AEFE154CBD340202891D015243F346 && printf '\n[garam]\nSigLevel = Required\nServer = https://dl.garam.sh/garam/arch/$arch\n' | sudo tee -a /etc/pacman.conf && sudo pacman -Syu garam`
+
+An older release is `sudo apt install garam=0:<version>`,
+`sudo dnf downgrade garam-<version>`, or `sudo pacman -U` with the
+package's address under `https://dl.garam.sh/garam/arch/x86_64/`, where
+`<version>` is written with `~` for `-` (`0.1.0~rc.1`). `make
+test-repositories` publishes stand-ins of the package with a throwaway
+key and installs and upgrades from them in Debian, Fedora and Arch
+containers.
+
 It replaces any of the separate packages already installed. It makes
 no system account and starts no system service. The daemon is each
 person's own `systemd --user` service (garam-bot ADR 0100): the package

@@ -762,6 +762,12 @@ and its signature, which the same tag makes from `bot/browser/chrome-for-testing
 signs with the packages key and purges from the edge
 ([ADR-0368](./adr/0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md));
 the package installs the public key at `/usr/share/garam/packages-key.asc`.
+The same tag then publishes apt, dnf and pacman repositories under
+`garam/apt/`, `garam/rpm/` and `garam/arch/`, their listings signed with
+the packages key, so a PC registered once takes releases with its system
+update
+([ADR-0376](./adr/0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)).
+`tooling/repo-publish.sh` is authoritative for what each holds.
 
 - The `.deb`, the `.rpm` and the Arch package depend on GTK 4,
   WebKitGTK 6.0 and libsoup 3.
@@ -788,7 +794,10 @@ the package installs the public key at `/usr/share/garam/packages-key.asc`.
   (`GARAM_DOWNLOAD_URL`, default `https://garam.sh/download`) and how to check the package against the
   fingerprint shown there; Settings › This PC › Advanced turns the check
   off, kept in the webview's storage, and runs it on request. The bar
-  and Advanced read the one check the app makes.
+  and Advanced read the one check the app makes. On a PC whose package
+  manager names one of garam's repositories, the running program being
+  the package's, both say to get the release through the system update
+  and offer no download (ADR-0376).
 - Settings › This PC › Advanced also shows what the PC's daemon says of
   itself (`PlaceService.Daemon`): its release and how each workspace
   provider stands, or why it says nothing (down, this account not
@@ -802,7 +811,8 @@ the package installs the public key at `/usr/share/garam/packages-key.asc`.
   for the person's password (garam-bot ADR 0078). The app reads the
   daemon again after the restart and says so where it still runs in
   developer mode because `daemon.env` gives the flag.
-- Updates come from the package source or the AppImage's update
+- The `garam` package's updates come from the repositories of ADR-0376.
+  The separate `garam-desktop` AppImage's come from its update
   information, which names the repository's latest release and its
   `.zsync` file; a pre-release is not the latest. Flatpak, Snap and
   macOS are not built.

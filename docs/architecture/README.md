@@ -2789,3 +2789,12 @@ ADRs:
   organization and the reason; no standing chip or "Checks later"; a
   sender the server did not find in the organization shows a mark and no
   organization; amends 0289 and 0308; accepted
+
+- [0376](./adr/0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)
+  — each release tag publishes apt, dnf and pacman repositories under
+  `garam/apt/`, `garam/rpm/` and `garam/arch/` of the release storage,
+  signed with the packages key; a listing is reused only where it
+  verifies, packages are checked before they are listed, the file a
+  reader starts from goes last, and pacman's database lists the newest
+  alone; the app's update notice names the system update on a PC
+  registered to one; accepted

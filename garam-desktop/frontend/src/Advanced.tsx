@@ -60,11 +60,13 @@ export function Advanced({
                   current: found.current,
                 })}
               </p>
-              <Button onClick={() => core.openLink(found.downloadUrl)}>
-                {t("advanced.download")}
-              </Button>
+              {!found.viaSystem && (
+                <Button onClick={() => core.openLink(found.downloadUrl)}>
+                  {t("advanced.download")}
+                </Button>
+              )}
               <p className="max-w-prose text-xs text-muted-foreground">
-                {t("update.verify")}
+                {t(found.viaSystem ? "update.system" : "update.verify")}
               </p>
             </>
           )}

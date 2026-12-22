@@ -116,6 +116,7 @@ import { UpdateNotice } from "./UpdateNotice";
 import { UnsavedDialog } from "./UnsavedDialog";
 import { UpdatesProvider } from "./updates";
 import { waitsForModel } from "./state";
+import { answeredInTime } from "./tasks";
 
 // How long after one answer the list is asked for again.
 const REFRESH_MS = 5_000;
@@ -295,7 +296,7 @@ function Screens({ core }: { core: Core }) {
   useEffect(() => {
     if (!screenOrgId) return;
     let current = true;
-    core.organizationRole(screenOrgId).then(
+    answeredInTime(core.organizationRole(screenOrgId)).then(
       (answer) => current && setRole({ org: screenOrgId, role: answer }),
       (error: unknown) =>
         current &&
@@ -692,14 +693,19 @@ function Screens({ core }: { core: Core }) {
   };
   // What the search finds besides the menus: the space's pages and,
   // in an organization, its people, read as the search opens.
-  const [found, setFound] = useState<{
+  // Each is kept with whose it is, so another's is never shown.
+  const [pagesFound, setPagesFound] = useState<{
+    of: string;
     pages: { id: string; name: string; above: string }[];
+  }>();
+  const [peopleFound, setPeopleFound] = useState<{
+    of: string;
     people: { id: string; name: string }[];
-  }>({ pages: [], people: [] });
+  }>();
   useEffect(() => {
     if (!commandsOpen) return;
     let current = true;
-    const pages = core
+    void core
       .coworkSpace(coworkAt)
       .tree()
       .then(
@@ -717,9 +723,12 @@ function Screens({ core }: { core: Core }) {
               above: n.path.split("/").slice(0, -1).join(" / "),
             })),
         () => [],
-      );
-    const people = org
-      ? core.members(org.id).then(
+      )
+      .then((pages) => current && setPagesFound({ of: coworkAt, pages }));
+    if (orgId) {
+      void core
+        .members(orgId)
+        .then(
           (all) =>
             (all ?? []).map((one) => ({
               id: one.id,
@@ -727,14 +736,16 @@ function Screens({ core }: { core: Core }) {
             })),
           () => [],
         )
-      : Promise.resolve([]);
-    void Promise.all([pages, people]).then(
-      ([pages, people]) => current && setFound({ pages, people }),
-    );
+        .then((people) => current && setPeopleFound({ of: orgId, people }));
+    }
     return () => {
       current = false;
     };
-  }, [commandsOpen, core, coworkAt, org]);
+  }, [commandsOpen, core, coworkAt, orgId]);
+  const found = {
+    pages: pagesFound?.of === coworkAt ? pagesFound.pages : [],
+    people: peopleFound && peopleFound.of === orgId ? peopleFound.people : [],
+  };
   const commands: Command[] = [
     ...found.pages.map((page): Command => ({
       key: `page:${page.id}`,

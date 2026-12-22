@@ -55,7 +55,8 @@ export type ChatCore = HubCore &
 // its name, a cluster's by itself. finding shows the dialog a chat is
 // started from.
 // What one organization answered when asked for its clusters' bots.
-type Answer = { bots: ChatBot[] } | { failure: string };
+type Answer = { bots: ChatBot[] } | { error: unknown };
+type Placed = ChatBot & { organization: string };
 const NONE: readonly { id: string; name: string }[] = [];
 
 // The chats are every one of the person's (ADR-0398): the bots this PC
@@ -137,9 +138,14 @@ export function Chat({
   const [answers, setAnswers] = useState<ReadonlyMap<string, Answer>>(
     new Map(),
   );
+  // The latest ask of each organization, whose answer alone is kept.
+  const turns = useRef(new Map<string, number>());
   const readCluster = useCallback(
     (id: string) => {
+      const turn = (turns.current.get(id) ?? 0) + 1;
+      turns.current.set(id, turn);
       const answer = (next?: Answer) =>
+        turns.current.get(id) === turn &&
         setAnswers((was) => {
           const now = new Map(was);
           if (next) now.set(id, next);
@@ -149,7 +155,7 @@ export function Chat({
       answer();
       answeredInTime(core.chatBots(id)).then(
         (bots) => answer({ bots }),
-        (error) => answer({ failure: message(error) }),
+        (error: unknown) => answer({ error }),
       );
     },
     [core],
@@ -173,15 +179,22 @@ export function Chat({
   );
   const failed = organizations.flatMap((one) => {
     const answer = answers.get(one.id);
-    return answer && "failure" in answer
-      ? [{ ...one, reason: answer.failure }]
+    return answer && "error" in answer
+      ? [{ ...one, reason: message(answer.error, t) }]
       : [];
   });
+  // Every cluster's bot answered so far.
+  const seen = useRef(new Map<string, Placed>());
   // A cluster's bot by its grn, which is the id it is chatted with by.
-  const onCluster = useMemo(
-    () => new Map(placedBots.map((one) => [one.grn, one] as const)),
-    [placedBots],
-  );
+  // The open one keeps what was last answered of it while its
+  // organization is not answering, so its chat stays in that space.
+  const onCluster = useMemo(() => {
+    for (const one of placedBots) seen.current.set(one.grn, one);
+    const now = new Map(placedBots.map((one) => [one.grn, one] as const));
+    const kept = open && seen.current.get(open.id);
+    if (kept) now.set(kept.grn, kept);
+    return now;
+  }, [placedBots, open]);
   // Everyone the owner can chat with: the bots it runs, on this PC or
   // a cluster that has answered.
   const bots = useMemo(
@@ -458,7 +471,9 @@ export function Chat({
         />
       );
     }
-    if (!failure && (!bots || (bots.length === 0 && pending))) {
+    // With nothing open, a chat may still be with a bot to be answered
+    // for.
+    if (!failure && (!bots || pending)) {
       return (
         <div className="mx-auto w-full max-w-3xl px-7 py-7">
           <MessagesLoading />

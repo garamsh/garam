@@ -322,6 +322,7 @@ export const en = {
   "members.cancel": "Cancel",
   "members.readFailed": "Couldn’t read the members: {reason}",
   "members.changeFailed": "Couldn’t change the members: {reason}",
+  "error.app.unanswered": "no answer in time",
   "error.internal": "The app hit an internal error. Restart it and try again.",
   ...settingsEn,
   ...chatEn,

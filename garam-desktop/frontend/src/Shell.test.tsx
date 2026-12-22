@@ -17,7 +17,7 @@ import { Kind, type Participant } from "./hub";
 import { spaceMenu, toMenu, toOrg } from "./shellTesting";
 import { orgColor } from "@garam/design/lib/org-color";
 import { stubCore } from "./stubCore";
-import { taskCalls } from "./tasks";
+import { TASK_WAIT, taskCalls } from "./tasks";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { NodeType } from "./cowork";
 import { organizationsOf } from "./stubOrganization";
@@ -27,6 +27,7 @@ stubLocalStorage();
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.useRealTimers();
 });
 
 const orgs = [
@@ -805,7 +806,7 @@ test("forgets what the search opened once another screen is shown", async () => 
   toMenu("Teams");
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-  await screen.findByRole("dialog", { name: /Find a page/ });
+  await screen.findByRole("dialog", { name: /Find/ });
   await vi.waitFor(() => {
     typeIn("road");
     expect(options()).toEqual([["RoadmapCowork", "true"]]);
@@ -973,4 +974,81 @@ test("Ctrl+K on a Cowork page offers its views, and runs the one chosen", async 
   fireEvent.click(within(palette()).getByRole("option", { name: /Table/ }));
 
   expect(await screen.findByRole("tab", { name: "Table" })).toBeTruthy();
+});
+
+test("says an administrator's role could not be read where the core never answers", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      organizationRole: () => new Promise<string>(() => {}),
+    }),
+  );
+  toMenu("Manage");
+
+  await act(() => vi.advanceTimersByTimeAsync(TASK_WAIT));
+
+  expect(
+    screen.getByText("Couldn’t read your role: no answer in time"),
+  ).toBeDefined();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
+});
+
+test("Ctrl+K shows nothing of the space left behind while the one shown is read", async () => {
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      coworkSpace: (at) => ({
+        ...fakeCowork([coworkNode("Roadmap", NodeType.NodePage)]),
+        ...(at === "o1" ? {} : { tree: () => new Promise<never>(() => {}) }),
+      }),
+    }),
+  );
+  toMenu("Cowork");
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find/ });
+  await vi.waitFor(() => {
+    typeIn("road");
+    expect(options()).toEqual([["Roadmap", "true"]]);
+  });
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+
+  toMenu("My documents");
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find/ });
+  typeIn("road");
+
+  expect(options()).toEqual([]);
+});
+
+test("Ctrl+K's New page makes it in My documents from a screen of the person's own", async () => {
+  const made: string[] = [];
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      coworkSpace: (at) => {
+        const space = fakeCowork([]);
+        return {
+          ...space,
+          pages: {
+            ...space.pages,
+            create: (...args: Parameters<typeof space.pages.create>) => {
+              made.push(at);
+              return space.pages.create(...args);
+            },
+          },
+        };
+      },
+    }),
+  );
+  toMenu("My bots");
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find/ });
+  typeIn("new page");
+  fireEvent.keyDown(within(palette()).getByRole("combobox"), {
+    key: "Enter",
+  });
+
+  await vi.waitFor(() => expect(made).toEqual([""]));
 });

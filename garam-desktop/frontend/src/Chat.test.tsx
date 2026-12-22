@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
 import {
@@ -15,7 +16,7 @@ import {
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { Chat } from "./Chat";
-import { TASK_WAIT } from "./tasks";
+import { TASK_WAIT, type TaskCalls, taskCalls } from "./tasks";
 import {
   type Entry,
   EventKind,
@@ -32,6 +33,7 @@ import {
   SignInKind,
 } from "./place";
 import { stubCore } from "./stubCore";
+import { fakeCowork } from "./stubCowork";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
 import { stubRegisteredBots } from "./stubRegisteredBots";
@@ -43,6 +45,7 @@ const MICROVM = "microvm" as WorkspaceKind;
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
 
@@ -207,7 +210,9 @@ test("holds the place of the chats and the conversation while they are read, and
     />,
   );
   await screen.findByRole("heading", { name: "Ada" });
-  expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
+  expect(
+    screen.getByRole("status", { hidden: true }).getAttribute("aria-busy"),
+  ).toBe("true");
   // The heading stands a moment before the messages are asked for.
   await waitFor(() => expect(answer).toBeDefined());
   await act(async () => answer?.([]));
@@ -1598,4 +1603,173 @@ test("says nothing of having no bot while an organization is asked or has not an
     "Couldn’t read the bots on Globex’s clusters: offline",
   );
   expect(screen.queryByText(none)).toBeNull();
+});
+
+// jsdom lays nothing out, so a task's card is told it is not on screen.
+const stubScreen = () => {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+};
+
+// Makes a task from the open chat's message and answers the space it
+// was made in.
+const taskSpaceOf = async (create: ReturnType<typeof vi.fn>) => {
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Message actions" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Make a task" }),
+  );
+  // The task's window, whose Send is not the composer's.
+  const window = await screen.findByRole("dialog");
+  fireEvent.click(within(window).getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(create).toHaveBeenCalled());
+  return create.mock.calls[0][0] as string;
+};
+
+const taskChat = (
+  bot: string,
+  create: ReturnType<typeof vi.fn>,
+  chatBots: (org: string) => Promise<(typeof placed)[]>,
+  organizations: { id: string; name: string }[],
+) => {
+  const calls = {
+    ...taskCalls,
+    fromChat: async () => [],
+    drafts: async () => [],
+    keepDraft: async () => {},
+    dropDraft: async () => {},
+    cards: async () => ({}),
+    keepCard: async () => {},
+    create,
+  } as unknown as TaskCalls;
+  const core = hubOf({
+    participants: async () => [ada, owner],
+    conversations: said(bot),
+    conversation: async () => [
+      entry({ sender: bot, recipient: "owner", body: "Ship it" }),
+    ],
+    chatBots,
+  });
+  const screenOf = (of: typeof organizations) => (
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      openLink={() => {}}
+      organizations={of}
+      account="u1"
+      cowork={{
+        coworkSpace: () => ({
+          ...fakeCowork([]),
+          people: async () => [
+            { id: "u1", name: "Sam", bot: false, you: true },
+          ],
+        }),
+        tasks: calls,
+      }}
+      core={core}
+    />
+  );
+  const { rerender } = render(screenOf(organizations));
+  return (of: typeof organizations) => rerender(screenOf(of));
+};
+
+// A task made in a chat, which the fake answers as made.
+const creating = () =>
+  vi.fn(async () => {
+    throw new Error("kept open");
+  });
+
+test.each([
+  ["this PC's bot goes to the person's own space", "ada", ""],
+  ["a cluster's bot goes to its organization's", placed.grn, "acme"],
+])("a task made in a chat with %s", async (_, bot, space) => {
+  stubScreen();
+  const create = creating();
+  taskChat(bot, create, async () => [placed], [{ id: "acme", name: "Acme" }]);
+
+  expect(await taskSpaceOf(create)).toBe(space);
+});
+
+test("keeps a cluster bot's chat in its organization's space while the bots can't be read", async () => {
+  stubScreen();
+  const create = creating();
+  let reads = 0;
+  const rerender = taskChat(
+    placed.grn,
+    create,
+    async (org) => {
+      if (org !== "acme") return [];
+      reads += 1;
+      if (reads > 1) throw new Error("offline");
+      return [placed];
+    },
+    [{ id: "acme", name: "Acme" }],
+  );
+  await screen.findByRole("heading", { level: 1, name: "Cleo" });
+
+  // Joining another organization asks them all again.
+  rerender(bothOrgs);
+  await screen.findByText("Couldn’t read the bots on Acme’s clusters: offline");
+
+  expect(await taskSpaceOf(create)).toBe("acme");
+});
+
+test("drops an answer that arrives after a later ask of the same organization", async () => {
+  let late = (_: Error) => {};
+  let reads = 0;
+  const chatBots = (org: string) => {
+    if (org !== "acme") return Promise.resolve([]);
+    reads += 1;
+    return reads === 1
+      ? new Promise<(typeof placed)[]>((_, reject) => (late = reject))
+      : Promise.resolve([placed]);
+  };
+  const rerender = taskChat("ada", creating(), chatBots, [
+    { id: "acme", name: "Acme" },
+  ]);
+  await waitFor(() => expect(reads).toBe(1));
+  rerender(bothOrgs);
+  await waitFor(() => expect(reads).toBe(2));
+
+  await act(async () => late(new Error("offline")));
+
+  expect(screen.queryByText(/offline/)).toBeNull();
+});
+
+test("holds the place of the conversation while the latest chat's organization is asked", async () => {
+  chatOf(
+    hubOf({
+      participants: async () => [ada, owner],
+      conversations: said(placed.grn),
+      chatBots: () => new Promise(() => {}),
+    }),
+  );
+  await screen.findByRole("group", { name: "Bots" });
+  await act(async () => {});
+
+  expect(
+    screen.getByRole("status", { hidden: true }).getAttribute("aria-busy"),
+  ).toBe("true");
 });

@@ -613,6 +613,9 @@ func TestSignIn_StopsTheAccountsWorkspacesOfEveryProviderOfThePlace(t *testing.T
 	p, account, _ := aPlaceOfAnEngine(t, ClaudeHarness, anOwner(t))
 	cfg := testConfig(t)
 	cfg.Logins = p.cfg.Logins
+	var told []string
+	tell := func(bot string) { told = append(told, bot) }
+	p.cfg.LoginStops, cfg.LoginStops = tell, tell
 	other := newTestProvider(t, cfg)
 	running(t, p, "w", engineSpec(ClaudeHarness, DefaultAccount))
 	running(t, other, "beside", engineSpec(ClaudeHarness, DefaultAccount))
@@ -623,6 +626,7 @@ func TestSignIn_StopsTheAccountsWorkspacesOfEveryProviderOfThePlace(t *testing.T
 	}
 	require.NoError(t, signIn("", "1"))
 	waitPhase(t, other, "beside", v1alpha1.PhaseRunning)
+	assert.Empty(t, told)
 	before, err := os.ReadFile(filepath.Join(account, "login/.credentials.json"))
 	require.NoError(t, err)
 
@@ -630,6 +634,7 @@ func TestSignIn_StopsTheAccountsWorkspacesOfEveryProviderOfThePlace(t *testing.T
 	waitPhase(t, p, "w", v1alpha1.PhaseStopped)
 	waitPhase(t, other, "beside", v1alpha1.PhaseStopped)
 	waitPhase(t, other, "second", v1alpha1.PhaseRunning)
+	assert.Equal(t, []string{"a", "a"}, told, "each workspace the sign-in stops, and no other")
 	after, err := os.ReadFile(filepath.Join(account, "login/.credentials.json"))
 	require.NoError(t, err)
 	assert.NotEqual(t, string(before), string(after))

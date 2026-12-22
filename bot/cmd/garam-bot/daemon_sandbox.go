@@ -200,6 +200,14 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 	if sb.developerMode {
 		cfg.options.Logger.Warn("developer mode is on: the host sandbox's workspaces run on the host with no sandbox, every file and address the daemon's account reaches open to them")
 	}
+	var loginStops func(bot string)
+	if cfg.loginsDir != "" {
+		loginStops = func(bot string) {
+			if err := daemon.LoginStops(cfg.options.StateDir, bot); err != nil {
+				cfg.options.Logger.Error("a task cut short by its login may be run again", "bot", bot, "error", err)
+			}
+		}
+	}
 	link := func(place string, network bool) (*hostworkspace.Provider, error) {
 		return hostworkspace.New(hostworkspace.Config{
 			Place:          place,
@@ -215,6 +223,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			LoginDir:       cfg.userLoginDir,
 			ClaudeAccounts: cfg.claudeAccountsDir,
 			Logins:         cfg.loginsDir,
+			LoginStops:     loginStops,
 			ClaudeCommand:  sb.claudeCommand,
 			Unsandboxed:    sb.developerMode,
 			Logger:         cfg.options.Logger,

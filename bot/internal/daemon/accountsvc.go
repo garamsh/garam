@@ -57,7 +57,7 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 	if err != nil || account.ID == "" {
 		return account, err
 	}
-	if why := s.LoginWaits(context.Background(), name); why != "" {
+	if why := s.loginWaits(context.Background(), name, account.ID); why != "" {
 		return EngineAccount{Message: why}, ErrAuthExhausted
 	}
 
@@ -198,14 +198,19 @@ func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 }
 
 // taskAccount is the account a Bot's task started on.
-type taskAccount struct{ task, account string }
+type taskAccount struct {
+	task, account string
+	// signIns is how many sign-ins to the account the service had seen when the task was let run.
+	signIns int
+}
 
 // taskStartedLocked notes the account the Bot's task starts on: a limit or a refusal the task meets
 // is that account's, though the Bot may have moved to another before the task ends. A Bot that runs
 // on no account notes none. s.mu is held.
 func (s *service) taskStartedLocked(name, task string) {
-	if id, ok := s.using[name]; ok {
-		s.ranOn[name] = taskAccount{task: task, account: id}
+	decl, held := s.botLocked(name)
+	if id, ok := s.using[name]; ok && held {
+		s.ranOn[name] = taskAccount{task: task, account: id, signIns: s.signIns[decl.Spec.Agent.Harness+"/"+id]}
 		return
 	}
 	delete(s.ranOn, name)
@@ -217,9 +222,10 @@ func (s *service) taskStartedLocked(name, task string) {
 // owner is told, in the Bot's condition, the accounts list and the daemon's log. The Bot then runs
 // on the next account of its list, in its running workspaces too. Where its host asks whether the
 // task runs again, the answer is yes when the Bot now runs on an account the message did not run on
-// (ADR 0072), and no otherwise. s.mu is held.
+// (ADR 0072), or has to wait for a sign-in, which its host is held for before it runs (LoginWaits), and no
+// otherwise. s.mu is held.
 func (s *service) accountFailedLocked(decl *declaration.Bot, name, task, messageID string) {
-	moved, tried := s.accountRestedLocked(decl, name, task, messageID)
+	moved, signIn, tried := s.accountRestedLocked(decl, name, task, messageID)
 	if !bot.ValidTaskID(messageID) {
 		return
 	}
@@ -228,7 +234,7 @@ func (s *service) accountFailedLocked(decl *declaration.Bot, name, task, message
 		return
 	}
 	retry := bot.RetryNot
-	if next, ok := s.using[name]; moved && ok && !slices.Contains(tried, next) {
+	if next, ok := s.using[name]; signIn || moved && ok && !slices.Contains(tried, next) {
 		retry = bot.RetryRun
 	}
 	if err := records.Answer(messageID, retry, tried); err != nil {
@@ -237,30 +243,31 @@ func (s *service) accountFailedLocked(decl *declaration.Bot, name, task, message
 }
 
 // accountRestedLocked rests or expires the account the failed task started on, as accountFailedLocked
-// says, and answers whether it did and the accounts the message ran on, this one last. s.mu is held.
-func (s *service) accountRestedLocked(decl *declaration.Bot, name, task, messageID string) (bool, []string) {
+// says, and answers whether it did, whether what refused the task was a login folder's login, which the
+// person renews or has renewed since, and the accounts the message ran on, this one last. s.mu is held.
+func (s *service) accountRestedLocked(decl *declaration.Bot, name, task, messageID string) (moved, signIn bool, tried []string) {
 	harness := decl.Spec.Agent.Harness
 	if !s.accountEngine(harness) {
-		return false, nil
+		return false, false, nil
 	}
 	ran, ok := s.ranOn[name]
 	delete(s.ranOn, name)
 	if !ok || ran.task != task {
-		return false, nil
+		return false, false, nil
 	}
 	id := ran.account
 	if !bot.ValidTaskID(messageID) {
-		return false, nil
+		return false, false, nil
 	}
 	records, err := s.recordsLocked(name)
 	if err != nil {
-		return false, nil
+		return false, false, nil
 	}
 	record, err := records.Get(messageID)
 	if err != nil {
-		return false, nil
+		return false, false, nil
 	}
-	tried := append(slices.Clone(record.Tried), id)
+	tried = append(slices.Clone(record.Tried), id)
 	said := record.Result
 	if record.Retry == bot.RetryAsked {
 		said = record.Said
@@ -275,21 +282,26 @@ func (s *service) accountRestedLocked(decl *declaration.Bot, name, task, message
 		}
 		if err := s.opts.Accounts.Rest(harness, id, until); err != nil {
 			s.log.Warn("an account that reached its limit was not rested", "harness", harness, "account", id, "error", err)
-			return false, tried
+			return false, false, tried
 		}
 		s.log.Info("an engine account reached its usage limit", "bot", name, "harness", harness, "account", id, "resumes", until.UTC().Format(time.RFC3339))
 	case accounts.CauseUnauthorized:
+		signIn = s.opts.Accounts.LoginFolders()
+		if signIn && ran.signIns != s.signIns[harness+"/"+id] {
+			// The login it was refused is not the one the person has signed in since.
+			return false, true, tried
+		}
 		if err := s.opts.Accounts.Expire(harness, id); err != nil {
 			s.log.Warn("an account its provider refused was not marked", "harness", harness, "account", id, "error", err)
-			return false, tried
+			return false, false, tried
 		}
 		s.log.Error("an engine account was refused by its provider and needs a new sign-in", "bot", name, "harness", harness, "account", id)
 	default:
-		return false, tried
+		return false, false, tried
 	}
 	s.changed(v1alpha1.ChangeLogin, harness)
 	s.moveBotsLocked(harness)
-	return true, tried
+	return true, signIn, tried
 }
 
 // moveBotsLocked has each Bot of the harness that runs on an account that no longer can move to the

@@ -204,9 +204,14 @@ func (p *adapterPlace) failFirst(n int32) {
 // answers, and answers the tasks the reporter was told of and the record.
 func runFailing(t *testing.T, text string, n int32, answers ...string) ([]string, bot.MessageRecord) {
 	t.Helper()
+	return runFailingOn(t, bot.NewMessageRecords(t.TempDir()), text, n, answers...)
+}
+
+// runFailingOn is runFailing with the message kept in records.
+func runFailingOn(t *testing.T, records *bot.MessageRecords, text string, n int32, answers ...string) ([]string, bot.MessageRecord) {
+	t.Helper()
 	p := startAdapter(t)
 	inbox := t.TempDir()
-	records := bot.NewMessageRecords(t.TempDir())
 	writeFile(t, filepath.Join(inbox, "001-m"), text)
 	require.NoError(t, records.Create("001-m", time.Now()))
 	go func() {
@@ -302,4 +307,74 @@ func TestDriver_LogsWhyATaskFailedAndNothingOfOneThatCompleted(t *testing.T) {
 	require.Len(t, failed, 1, "the one task that failed is logged once, the one that completed not at all")
 	assert.Contains(t, failed[0], "task=001-fails")
 	assert.Contains(t, failed[0], `reason="the model answered 500"`)
+}
+
+// A run its engine's login cut short is given again where it did nothing, and ends where it had called a
+// tool. A workspace that restarted for another reason runs its task again as before.
+func TestDriver_ARunThatLostItsLoginRunsAgainOnlyWhereItCalledNoTool(t *testing.T) {
+	for name, c := range map[string]struct {
+		acted    string
+		signIn   bool
+		runAgain bool
+	}{
+		"it called no tool":                 {signIn: true, runAgain: true},
+		"an earlier message called one":     {acted: "000", signIn: true, runAgain: true},
+		"it called a tool":                  {acted: "001", signIn: true},
+		"it called one, for another reason": {acted: "001", runAgain: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := startAdapter(t)
+			inbox := t.TempDir()
+			records := bot.NewMessageRecords(t.TempDir())
+			writeFile(t, filepath.Join(inbox, "001"), agentfake.HoldText)
+			require.NoError(t, records.Create("001", time.Now()))
+			waits := &sleeps{}
+			logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+			driver, err := bot.NewDriver(bot.DriverConfig{
+				Bot: driverBot(agentfake.Harness), Place: p, Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+				Records: records, RetryWait: time.Minute, Sleep: waits.sleep, Logger: logger,
+			})
+			require.NoError(t, err)
+			runUntilCleanup(t, driver)
+			working := func() bool { s, ok := p.session(); return ok && s.State == agent.SessionWorking }
+			require.Eventually(t, working, 5*time.Second, time.Millisecond)
+			if c.acted != "" {
+				require.NoError(t, records.Acted(c.acted))
+			}
+			if c.signIn {
+				require.NoError(t, records.LoginStops())
+			}
+
+			p.restart("restarted-adapter-token-0123456789abcdef")
+			if c.runAgain {
+				require.Eventually(t, working, 5*time.Second, time.Millisecond)
+				record, err := records.Get("001")
+				require.NoError(t, err)
+				assert.Empty(t, record.Outcome)
+			} else {
+				require.Eventually(t, func() bool { return driver.Status().Failed == 1 }, 5*time.Second, time.Millisecond)
+				record, err := records.Get("001")
+				require.NoError(t, err)
+				assert.Equal(t, agent.OutcomeFailed, record.Outcome)
+				assert.Contains(t, record.Result, "not run again")
+				assert.Contains(t, record.Result, agentfake.HoldText, "what it had said is kept")
+				assert.False(t, working())
+			}
+			require.Eventually(t, func() bool {
+				stopped, _, err := records.CutShort("001")
+				return err == nil && !stopped
+			}, 5*time.Second, time.Millisecond, "the stop is dealt with once")
+		})
+	}
+}
+
+func TestDriver_KeepsThatATaskCalledATool(t *testing.T) {
+	for text, acted := range map[string]bool{agentfake.BuiltinToolText: true, "write the release notes": false} {
+		records := bot.NewMessageRecords(t.TempDir())
+		runFailingOn(t, records, text, 1, bot.RetryNot)
+		require.NoError(t, records.LoginStops())
+		_, got, err := records.CutShort("001-m")
+		require.NoError(t, err)
+		assert.Equal(t, acted, got, text)
+	}
 }

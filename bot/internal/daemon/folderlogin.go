@@ -58,17 +58,54 @@ func (s *service) signInNeeded(harness, account string) {
 	s.afterAccountChange(harness)
 }
 
-// LoginWaits asks the guard about the account the Bot uses.
+// LoginWaits asks about the account the Bot uses before it is given a task. The task it lets run is noted
+// to run on that account's login of now.
 func (s *service) LoginWaits(ctx context.Context, name string) string {
 	s.mu.Lock()
-	guard, account := s.guard, s.using[name]
+	account := s.using[name]
 	bot, ok := s.botLocked(name)
-	s.mu.Unlock()
-	if guard == nil || !ok || account == "" {
+	if !ok || s.guard == nil || account == "" {
+		s.mu.Unlock()
 		return ""
 	}
+	key := bot.Spec.Agent.Harness + "/" + account
+	signIns := s.signIns[key]
+	s.mu.Unlock()
+	if why := s.loginWaits(ctx, name, account); why != "" {
+		return why
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.using[name] != account || s.signIns[key] != signIns {
+		return "the bot's account changed meanwhile"
+	}
+	if ran, ok := s.ranOn[name]; ok {
+		s.ranOn[name] = taskAccount{task: ran.task, account: account, signIns: signIns}
+	}
 
-	return guard.Check(ctx, bot.Spec.Agent.Harness, account, name)
+	return ""
+}
+
+// loginWaits answers why the Bot does not run on the account: its provider refused the login, or the
+// guard does not let it run.
+func (s *service) loginWaits(ctx context.Context, name, account string) string {
+	s.mu.Lock()
+	guard := s.guard
+	bot, ok := s.botLocked(name)
+	s.mu.Unlock()
+	if guard == nil || !ok {
+		return ""
+	}
+	harness := bot.Spec.Agent.Harness
+	list, err := s.opts.Accounts.List(harness)
+	if err != nil {
+		return "the accounts of the engine cannot be read"
+	}
+	if slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account && a.State == accounts.StateExpired }) {
+		return needsSignIn
+	}
+
+	return guard.Check(ctx, harness, account, name)
 }
 
 func (s *service) neverSignedIn(harness, account string) bool {
@@ -153,6 +190,9 @@ func (s *service) folderSignInLocked(harness, account string) (func(context.Cont
 				return errors.New("the account could not be marked ready after its sign-in")
 			}
 			// End is called with s.mu held, and only for a sign-in that did not complete.
+			s.mu.Lock()
+			s.signIns[harness+"/"+id]++
+			s.mu.Unlock()
 			s.refreshFolderLogin(harness)
 			s.afterAccountChange(harness)
 

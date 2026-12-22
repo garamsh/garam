@@ -144,6 +144,10 @@ type Driver struct {
 	attempt  int
 	acted    map[string]bool
 	reported bool
+	// fresh is set where the session was opened anew and no task was given in it, and lost is what the
+	// current run had said in the session before.
+	fresh bool
+	lost  []string
 	// items are the workers and subagents the current run's harness runs, oldest first (interface 9's
 	// ITEM-2).
 	items []*runItem
@@ -427,6 +431,7 @@ func (d *Driver) open(ctx context.Context, spec agent.SessionSpec) error {
 		return err
 	}
 	if status == http.StatusCreated {
+		d.fresh, d.lost = true, d.said[d.run]
 		d.next, d.ended, d.said, d.acted = 0, map[string]agent.Outcome{}, map[string][]string{}, map[string]bool{}
 		d.cfg.Logger.Info("session opened", "session", sessionID)
 	}
@@ -462,6 +467,12 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		// task was current.
 		return d.finish(ctx, outcome)
 	}
+	if d.fresh {
+		if ended, err := d.cutShort(ctx); err != nil || ended {
+			return err
+		}
+		d.fresh = false
+	}
 	if !d.given {
 		if err := d.give(ctx); err != nil {
 			var refused *adapterRefusal
@@ -480,6 +491,10 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 	d.setState(agent.SessionWorking)
 	events, next, err := d.client.events(ctx, sessionID, d.next, agent.MaxWait)
 	if err != nil {
+		return err
+	}
+	// Kept before the events count as read, so a failure reads them again.
+	if err := d.noteActed(events); err != nil {
 		return err
 	}
 	d.next = next
@@ -509,6 +524,43 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		return d.settle(ctx, outcome)
 	}
 	return nil
+}
+
+// noteActed keeps on disk that the current run called a tool, at its first call.
+func (d *Driver) noteActed(events []agent.Event) error {
+	if d.cfg.Records == nil || !ValidTaskID(d.current.ID) || d.acted[d.run] {
+		return nil
+	}
+	for _, event := range events {
+		if event.Task == d.run && (event.Type == agent.EventToolCall || event.Type == agent.EventToolResult) {
+			return d.cfg.Records.Acted(d.current.ID)
+		}
+	}
+	return nil
+}
+
+// loginEnded is what the result of a task says that its engine's login cut short.
+const loginEnded = "The sign-in of this bot's AI account ended or changed while the task ran, so the task stopped here. It had already used tools, so it is not run again by itself."
+
+// cutShort ends the current message where its run called a tool before the daemon stopped the workspace
+// over the engine's login: run again, it would do that twice (bot ADR 0109). It answers whether it did. A
+// run that called none is given again, once the login is there.
+func (d *Driver) cutShort(ctx context.Context) (bool, error) {
+	if d.cfg.Records == nil || !ValidTaskID(d.current.ID) {
+		return false, nil
+	}
+	stopped, acted, err := d.cfg.Records.CutShort(d.current.ID)
+	if err != nil || !stopped {
+		return false, err
+	}
+	if acted {
+		d.cfg.Logger.Warn("task stopped with its engine's login after it called a tool; not run again", "task", d.current.ID)
+		d.said[d.run] = append(d.lost, loginEnded)
+		if err := d.finish(ctx, agent.OutcomeFailed); err != nil {
+			return false, err
+		}
+	}
+	return acted, d.cfg.Records.LoginStopSeen()
 }
 
 // keepsSaid answers whether the text of a task's message events is kept: where Records keeps it, or

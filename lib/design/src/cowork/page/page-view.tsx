@@ -342,46 +342,46 @@ export function PageView({
         </p>
 
         {(sheet.length > 0 || (!readOnly && actions.addProp)) && (
-          <dl className="mt-5 grid grid-cols-[9rem_1fr] items-center gap-x-2 gap-y-0.5">
-            {sheet.map((d) => (
-              <div key={d.id} className="contents">
-                <dt>
-                  {readOnly ? (
-                    <span className="px-1.5 text-sm text-muted-foreground">
-                      {d.name}
-                    </span>
-                  ) : (
-                    <PropName
-                      def={d}
-                      rename={(n) => actions.renameProp(d.id, n)}
-                      remove={() => actions.removeProp(d.id)}
-                    />
-                  )}
-                </dt>
-                <dd>
-                  {readOnly ? (
-                    <span className="px-1.5 text-sm">
-                      <ValueText def={d} value={page.values[d.id] ?? null} />
-                    </span>
-                  ) : (
-                    <PropValue
-                      def={d}
-                      page={page}
-                      empty={t("empty")}
-                      set={(v) => actions.setValue(d.id, v)}
-                      addOption={(n) => actions.addOption(d.id, n)}
-                      handTo={actions.handTo}
-                    />
-                  )}
-                </dd>
-              </div>
-            ))}
+          <div className="mt-5 flex flex-col items-start gap-0.5">
+            <dl className="grid w-full grid-cols-[9rem_1fr] items-center gap-x-2 gap-y-0.5">
+              {sheet.map((d) => (
+                <div key={d.id} className="contents">
+                  <dt>
+                    {readOnly ? (
+                      <span className="px-1.5 text-sm text-muted-foreground">
+                        {d.name}
+                      </span>
+                    ) : (
+                      <PropName
+                        def={d}
+                        rename={(n) => actions.renameProp(d.id, n)}
+                        remove={() => actions.removeProp(d.id)}
+                      />
+                    )}
+                  </dt>
+                  <dd>
+                    {readOnly ? (
+                      <span className="px-1.5 text-sm">
+                        <ValueText def={d} value={page.values[d.id] ?? null} />
+                      </span>
+                    ) : (
+                      <PropValue
+                        def={d}
+                        page={page}
+                        empty={t("empty")}
+                        set={(v) => actions.setValue(d.id, v)}
+                        addOption={(n) => actions.addOption(d.id, n)}
+                        handTo={actions.handTo}
+                      />
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
             {!readOnly && actions.addProp && (
-              <dd className="col-span-2">
-                <AddProp add={actions.addProp} className="-ml-1.5" />
-              </dd>
+              <AddProp add={actions.addProp} className="-ml-1.5" />
             )}
-          </dl>
+          </div>
         )}
 
         <div className="mt-6">

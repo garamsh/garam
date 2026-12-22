@@ -12,7 +12,8 @@ import { useT } from "../env/env";
 import type { PropDef } from "../port/model";
 
 // A property's name; a click opens what can be done to the property
-// itself: rename it, change its kind, remove it.
+// itself: rename it, change its kind, remove it. One every page has
+// takes none of that, so it is its name alone.
 export function PropName({
   def,
   rename,
@@ -26,6 +27,17 @@ export function PropName({
 }) {
   const { t } = useT();
   const [renaming, setRenaming] = useState(false);
+  if (def.builtin)
+    return (
+      <span
+        className={cn(
+          "flex h-7 min-w-0 items-center truncate px-1.5 text-sm text-muted-foreground",
+          className,
+        )}
+      >
+        {def.name}
+      </span>
+    );
   if (renaming)
     return (
       <input

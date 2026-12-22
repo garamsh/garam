@@ -246,6 +246,22 @@ describe("the built-in templates", () => {
     expect(title()).toBe("Mine");
   });
 
+  it("leaves Ctrl+Z to the browser after writing that was undone by hand", async () => {
+    const s = server({ title: "Mine" });
+    mount(<Screen port={s.port} />);
+    await waitFor(() => expect(offered()).not.toBeNull());
+    await press("template.weekly");
+    await waitFor(() => expect(s.kept().blocks).toHaveLength(6));
+    const field = screen.getByRole("textbox", { name: "title" });
+    for (const written of ["Mine, again", "Mine"]) {
+      field.textContent = written;
+      fireEvent.input(field);
+      await waitFor(() => expect(s.kept().title).toBe(written));
+    }
+    expect(takeBack()).toBe(true);
+    expect(s.kept().blocks).toHaveLength(6);
+  });
+
   it("shows the pages inside for a to-do, and Ctrl+Z puts the views back", async () => {
     gather.mockClear();
     putBack.mockClear();

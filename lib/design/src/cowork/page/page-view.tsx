@@ -110,6 +110,8 @@ interface Started {
   putBack?: () => void;
   // How the page showed the pages inside once the template was applied.
   shown?: string;
+  // The page has come to say what was written.
+  matched?: boolean;
 }
 
 // One page, written where it is read. Its header keeps the few things
@@ -272,22 +274,29 @@ export function PageView({
     },
     moreExtra,
   );
-  // Held while the page still says what the template wrote: a line
-  // written since is the browser's to undo first. A view or a property
-  // changed since lets go of it for good, so it is never put back over.
+  // Held until anything written after the template shows: from then on
+  // undo is the browser's, even where the page comes to say the same
+  // again. A view or a property changed since lets go of it too, so it
+  // is never put back over.
   const [started, setStarted] = useState<Started>();
   const shown = JSON.stringify([page.view, page.sheet]);
-  if (started && started.page === page.id && started.shown !== shown)
-    setStarted(started.shown === undefined ? { ...started, shown } : undefined);
+  const held = started?.page === page.id ? started : undefined;
+  const asWritten =
+    !!held &&
+    page.title === held.after.title &&
+    sameLines(page.blocks, held.after.blocks);
+  if (held && held.shown !== shown) {
+    setStarted(held.shown === undefined ? { ...held, shown } : undefined);
+  } else if (held && !readOnly && asWritten !== !!held.matched) {
+    setStarted(asWritten ? { ...held, matched: true } : undefined);
+  }
   const unstarted =
-    started &&
-    started.page === page.id &&
-    started.shown === shown &&
+    held &&
+    held.shown === shown &&
     !readOnly &&
     children.length === 0 &&
-    page.title === started.after.title &&
-    sameLines(page.blocks, started.after.blocks)
-      ? started
+    asWritten
+      ? held
       : undefined;
   // The page a view is being written for.
   const applying = useRef<string | null>(null);

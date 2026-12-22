@@ -1,0 +1,188 @@
+package daemon
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/egresssocket"
+	"github.com/garamsh/garam/bot/internal/bot"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
+)
+
+func putClaudeBot(t *testing.T, s *service, name, agent string) {
+	t.Helper()
+	_, _, err := s.PutObject(v1alpha1.KindBot, name, []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"`+name+`"},`+
+		`"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code"`+agent+`},`+
+		`"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`), Precondition{})
+	require.NoError(t, err)
+}
+
+// accountNow is the harness's account id as the place answers it.
+func accountNow(t *testing.T, s *service, id string) v1alpha1.Account {
+	t.Helper()
+	list, err := s.Accounts(hostworkspace.ClaudeHarness)
+	require.NoError(t, err)
+	for _, a := range list {
+		if a.ID == id {
+			return a
+		}
+	}
+	require.Fail(t, "no account "+id)
+	return v1alpha1.Account{}
+}
+
+func reasonOf(t *testing.T, s *service, name, id string) string {
+	t.Helper()
+	m, err := s.Message(name, id)
+	require.NoError(t, err)
+	return m.Reason
+}
+
+func TestAccounts_NamesTheBotsThatWaitForASignIn_ACCT6(t *testing.T) {
+	e := &loginEngine{}
+	s, g := guardedPlace(t, e)
+	keys := t.TempDir()
+	s.SetLoginFolders(&WorkspaceProvider{Guard: g, EgressGateway: keys})
+	loginState(t, s, v1alpha1.LoginMissing)
+	putClaudeBot(t, s, "zoe", "")
+	putClaudeBot(t, s, "declares-a-key", `,"auth":"apiKey"`)
+	putClaudeBot(t, s, "has-a-key", "")
+	putClaudeBot(t, s, "declares-a-login", `,"auth":"subscription"`)
+	key := []egresssocket.Model{{Provider: "anthropic", Secret: "gkey", Placeholder: "garam-secret-k"}}
+	require.NoError(t, egresssocket.WriteModels(keys, "has-a-key", key))
+	require.NoError(t, egresssocket.WriteModels(keys, "declares-a-login", key))
+	putClaudeBot(t, s, "stopped", "")
+	_, err := s.SetStopped("stopped", true)
+	require.NoError(t, err)
+	for _, name := range []string{"ada", "has-a-key", "stopped"} {
+		_, err = s.GiveMessage(name, "m", "hello", nil, nil)
+		require.NoError(t, err)
+	}
+
+	a := accountNow(t, s, accounts.DefaultID)
+	assert.Equal(t, v1alpha1.SignInNeeded, a.SignIn)
+	assert.Equal(t, []string{"ada", "declares-a-login", "zoe"}, a.WaitingBots)
+	assert.Equal(t, v1alpha1.ReasonSignInNeeded, reasonOf(t, s, "ada", "m"))
+	assert.Empty(t, reasonOf(t, s, "has-a-key", "m"))
+	assert.Empty(t, reasonOf(t, s, "stopped", "m"))
+
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	a = accountNow(t, s, accounts.DefaultID)
+	assert.Empty(t, a.SignIn)
+	assert.Empty(t, a.WaitingBots)
+	assert.Empty(t, reasonOf(t, s, "ada", "m"))
+}
+
+func TestAccounts_NamesABotAtTheAccountItWaitsForAlone_ACCT6(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	s, _ := guardedPlace(t, e)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
+	second := e.signIns[1].account
+	putClaudeBot(t, s, "zoe", `,"accounts":["`+second+`"]`)
+
+	// The first account's login is refused: ada, who may use both, waits there and zoe does not wait.
+	require.NoError(t, s.opts.Accounts.Expire(harness, second))
+	assert.Empty(t, accountNow(t, s, accounts.DefaultID).WaitingBots, "ada runs there")
+	assert.Equal(t, []string{"zoe"}, accountNow(t, s, second).WaitingBots)
+	require.NoError(t, s.opts.Accounts.Expire(harness, accounts.DefaultID))
+	assert.Equal(t, []string{"ada"}, accountNow(t, s, accounts.DefaultID).WaitingBots)
+	assert.Equal(t, []string{"zoe"}, accountNow(t, s, second).WaitingBots)
+
+	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, time.Now().Add(time.Hour)))
+	assert.Empty(t, accountNow(t, s, accounts.DefaultID).WaitingBots, "she waits for the rest to end")
+}
+
+func TestAccounts_SaysThatASignInMayBeNeeded_ACCT6(t *testing.T) {
+	s, g := guardedPlace(t, &loginEngine{})
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	g.mu.Lock()
+	g.doubted[hostworkspace.ClaudeHarness+"/"+accounts.DefaultID] = true
+	g.mu.Unlock()
+
+	a := accountNow(t, s, accounts.DefaultID)
+	assert.Equal(t, v1alpha1.SignInMayBeNeeded, a.SignIn)
+	assert.Equal(t, v1alpha1.LoginExpired, a.State)
+	assert.Equal(t, []string{"ada"}, a.WaitingBots)
+}
+
+func TestMessage_SaysThatTheEndOfItsLoginStoppedIt_MSG12(t *testing.T) {
+	s, _ := guardedPlace(t, &loginEngine{})
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), "ada"))
+	for _, id := range []string{"cut", "failed"} {
+		_, err := s.GiveMessage("ada", id, "hello", nil, nil)
+		require.NoError(t, err)
+	}
+	require.NoError(t, records.EndedByLogin("cut"))
+	for _, id := range []string{"cut", "failed"} {
+		require.NoError(t, records.Finish(id, "failed", "so far", time.Now()))
+	}
+	assert.Equal(t, v1alpha1.ReasonSignInLost, reasonOf(t, s, "ada", "cut"))
+	assert.Empty(t, reasonOf(t, s, "ada", "failed"))
+}
+
+func TestLoginChanges_NameEveryBotThatRan_ACCT7(t *testing.T) {
+	e := &loginEngine{}
+	s, _ := guardedPlace(t, e)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	require.Equal(t, http.StatusOK, environmentOf(t, s).Code)
+	e.put("another")
+	require.Equal(t, http.StatusServiceUnavailable, environmentOf(t, s).Code)
+
+	changes, err := s.LoginChanges(hostworkspace.ClaudeHarness)
+	require.NoError(t, err)
+	require.NotEmpty(t, changes)
+	last := changes[len(changes)-1]
+	assert.Equal(t, v1alpha1.LoginChangeReplaced, last.Change)
+	assert.Equal(t, accounts.DefaultID, last.Account)
+	assert.Equal(t, []string{"ada"}, last.Bots)
+	require.NotNil(t, last.Since)
+	other, err := s.LoginChanges("codex")
+	require.NoError(t, err)
+	assert.NotContains(t, other, last, "another engine's are its own")
+	_, err = s.LoginChanges("opencode")
+	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestLeftRecords_NamesTheFoldersThatHoldSomethingAndTellsAWatcher_ACCT8(t *testing.T) {
+	p := newMovePlace(t)
+	m := p.open(t)
+	s, g := guardedPlace(t, &loginEngine{})
+	s.SetLoginFolders(&WorkspaceProvider{Guard: g, Logins: m})
+	loginState(t, s, v1alpha1.LoginMissing)
+	before := s.State(true).Cursor
+	ready(t, m, "gb-ada", "ada", accounts.DefaultID)
+
+	left, err := s.LeftRecords(hostworkspace.ClaudeHarness)
+	require.NoError(t, err)
+	assert.Equal(t, []v1alpha1.LeftRecords{{Folder: p.own, Unknown: 3}}, left)
+	require.Eventually(t, func() bool { return s.State(true).Cursor != before }, 5*time.Second, time.Millisecond)
+	none, err := s.LeftRecords("codex")
+	require.NoError(t, err)
+	assert.Empty(t, none)
+}
+
+func TestHandler_ServesTheLoginsNewsToTheOwnerAlone(t *testing.T) {
+	s, _ := guardedPlace(t, &loginEngine{})
+	for _, path := range []string{"/changes", "/records"} {
+		for _, tt := range []struct {
+			owners []int
+			code   int
+		}{{[]int{1000}, http.StatusOK}, {nil, http.StatusForbidden}} {
+			h := NewHandler(s, func() []int { return []int{1000} }, tt.owners, nil)
+			r := httptest.NewRequestWithContext(v1alpha1.WithPeer(t.Context(), 1000), http.MethodGet, "/daemon/v1alpha1/accounts/claude-code"+path, http.NoBody)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			assert.Equal(t, tt.code, w.Code, path)
+		}
+	}
+}

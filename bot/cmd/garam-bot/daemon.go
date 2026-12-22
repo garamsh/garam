@@ -352,7 +352,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	svc.SetAccountSwitchers(switchersOf(workspaces))
 	for _, p := range workspaces {
 		if p.Guard != nil {
-			svc.SetLoginGuard(p.Guard)
+			svc.SetLoginFolders(&p)
 		}
 	}
 	// A Bot of a container provider signs Claude Code in inside its workspace (LOGIN-11); the

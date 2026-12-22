@@ -28,7 +28,7 @@ func guardedPlace(t *testing.T, e *loginEngine) (*service, *LoginGuard) {
 	s.opts.Accounts = accounts.Open(nil).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
 	g := openGuard(t, s.opts.StateDir, e)
 	putAdaRuns(t, s, hostworkspace.ClaudeHarness, "")
-	s.SetLoginGuard(g)
+	s.SetLoginFolders(&WorkspaceProvider{Guard: g})
 	return s, g
 }
 
@@ -259,7 +259,7 @@ func TestFolderLogin_AnAccountRemovedWhileItIsSignedInToGetsNoLogin(t *testing.T
 	assert.Len(t, list, 1)
 }
 
-func TestSetLoginGuard_MarksTheAccountsAsTheGuardKnowsThem(t *testing.T) {
+func TestSetLoginFolders_MarksTheAccountsAsTheGuardKnowsThem(t *testing.T) {
 	const harness = hostworkspace.ClaudeHarness
 	e := &loginEngine{}
 	e.put("owner")
@@ -279,7 +279,7 @@ func TestSetLoginGuard_MarksTheAccountsAsTheGuardKnowsThem(t *testing.T) {
 	restart := func() {
 		require.NoError(t, g.Close())
 		g = openGuard(t, s.opts.StateDir, e)
-		s.SetLoginGuard(g)
+		s.SetLoginFolders(&WorkspaceProvider{Guard: g})
 	}
 	// The daemon ends after the guard kept a refusal and before the account was marked.
 	g.expire = func(string, string) {}
@@ -340,7 +340,7 @@ func TestFolderLogin_ABotOfARefusedLoginMovesToNoOther(t *testing.T) {
 	}, time.Second, time.Millisecond)
 	assert.Empty(t, runsOn(), "she could be what changed the second, and the first is good")
 	require.NoError(t, g.Close())
-	s.SetLoginGuard(openGuard(t, s.opts.StateDir, e))
+	s.SetLoginFolders(&WorkspaceProvider{Guard: openGuard(t, s.opts.StateDir, e)})
 	assert.Empty(t, runsOn(), "nor after a restart")
 	require.NoError(t, s.RemoveAccount(harness, second))
 	e.put("owner")
@@ -472,7 +472,7 @@ func TestFolderLogin_ATaskThatFailedOnTheOwnersLoginMovesTheBotForALimitAlone(t 
 	}
 }
 
-func TestSetLoginGuard_RemovesWhatASignInThatWasKilledLeftOfNoAccount(t *testing.T) {
+func TestSetLoginFolders_RemovesWhatASignInThatWasKilledLeftOfNoAccount(t *testing.T) {
 	const harness = hostworkspace.ClaudeHarness
 	e := &loginEngine{}
 	s, g := guardedPlace(t, e)
@@ -494,7 +494,7 @@ func TestSetLoginGuard_RemovesWhatASignInThatWasKilledLeftOfNoAccount(t *testing
 	s.dropUnfinished(harness, g)
 	assert.True(t, store.Holds(harness, signedIn), "one that could not be listed yet stays")
 	require.NoError(t, g.Close())
-	s.SetLoginGuard(openGuard(t, s.opts.StateDir, e))
+	s.SetLoginFolders(&WorkspaceProvider{Guard: openGuard(t, s.opts.StateDir, e)})
 	assert.False(t, store.Holds(harness, killed))
 	assert.NoDirExists(t, filepath.Join(login, killed))
 	assert.DirExists(t, filepath.Join(login, listed))

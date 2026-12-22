@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.27.0"
+const SpecRelease = "0.28.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -206,6 +206,27 @@ const (
 	LoginNotInstalled = "notInstalled"
 	// AccountMissing is an account whose engine reports no login in it (ACCT-1). Since 0.26.0.
 	AccountMissing = "missing"
+)
+
+// What the person is asked about an account's login (ACCT-6). The enumeration is open (VER-5). Since
+// 0.28.0.
+const (
+	SignInNeeded      = "needed"
+	SignInMayBeNeeded = "mayBeNeeded"
+)
+
+// The kinds of a login's change (ACCT-7). The enumeration is open (VER-5). Since 0.28.0.
+const (
+	LoginChangeSignedIn = "signedIn"
+	LoginChangeRenewed  = "renewed"
+	LoginChangeGone     = "gone"
+	LoginChangeReplaced = "replaced"
+)
+
+// The reasons of a message (MSG-12). The enumeration is open (VER-5). Since 0.28.0.
+const (
+	ReasonSignInNeeded = "signInNeeded"
+	ReasonSignInLost   = "signInLost"
 )
 
 // The auth kinds of a Bot (OBJ-9). The enumeration is open (VER-5).

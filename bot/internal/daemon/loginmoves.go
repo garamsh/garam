@@ -76,6 +76,8 @@ type LoginMoves struct {
 	kept  keptMoves
 	// names are the names of the accounts' earlier folders below Whole, by account.
 	names map[string]string
+	// told is called with an engine of whose folders something else is kept.
+	told func(harness string)
 }
 
 // recordMove is the copy of one workspace's records of one harness.
@@ -532,10 +534,36 @@ func (m *LoginMoves) noteLocked(folder string, change func(*KeptFolder)) {
 	if err := m.saveLocked(); err != nil {
 		m.opts.Logger.Error("what stayed in an engine's earlier folder is not kept", "folder", folder, "error", err)
 	}
+	if told := m.told; told != nil {
+		// told takes the place's lock, which is not taken with m.mu held.
+		m.work.Go(func() { told(now.Harness) })
+	}
 	if now.LeftBehind != before.LeftBehind || now.Unknown != before.Unknown || now.Unread != before.Unread || now.Notes != before.Notes {
 		m.opts.Logger.Warn("an engine's earlier folder holds what was given to no Bot, and stays as it is", "folder", folder, "harness", now.Harness,
 			"account", now.Account, "leftBehind", now.LeftBehind, "unknownRecords", now.Unknown, "unread", now.Unread, "engineNotes", now.Notes)
 	}
+}
+
+// tell has told called for each later change of what is kept.
+func (m *LoginMoves) tell(told func(harness string)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.told = told
+}
+
+// Kept are the folders of the harness that something stayed in, by their paths.
+func (m *LoginMoves) Kept(harness string) map[string]KeptFolder {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	kept := map[string]KeptFolder{}
+	for folder, k := range m.kept.Folders {
+		if k.Harness == harness && (k.LeftBehind || k.Unknown > 0 || k.Unread > 0 || k.Notes || len(k.NotCopied) > 0) {
+			k.NotCopied = slices.Clone(k.NotCopied)
+			kept[folder] = k
+		}
+	}
+
+	return kept
 }
 
 // saveLocked writes what is kept. m.mu is held.

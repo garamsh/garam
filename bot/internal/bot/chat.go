@@ -219,30 +219,59 @@ func (c *ChatSource) Done(_ context.Context, m Message, _ agent.Outcome) error {
 	return nil
 }
 
-// call makes one request of the bot's chat at route under its address, with the bot's token and a
-// proof of it, and answers garam's status and body.
+// call makes one request of the bot's chat at route under its address, with the bot's token, and answers
+// garam's status and body.
 func (c *ChatSource) call(ctx context.Context, route, query string, payload []byte) (int, []byte, error) {
-	token := c.cfg.Identity.Token()
-	if token == "" {
-		return 0, nil, errors.New("the bot holds no controller token to reach its chat with")
-	}
-	client, err := c.client()
+	got, err := c.cfg.request(ctx, c.client, http.MethodPost, route, query, payload)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, fmt.Errorf("reach the chat: %w", err)
+	}
+	if got.status == http.StatusUnauthorized {
+		c.cfg.Identity.Refused(got.token)
+	}
+	if got.status == http.StatusTooManyRequests {
+		if seconds, err := strconv.Atoi(got.header.Get(headerRetryAfter)); err == nil && seconds > 0 {
+			return 0, nil, &RetryLater{After: time.Duration(seconds) * time.Second}
+		}
+	}
+	return got.status, got.body, nil
+}
+
+// garamAnswer is garam's answer to a request, and the token the request carried.
+type garamAnswer struct {
+	token  string
+	status int
+	header http.Header
+	body   []byte
+}
+
+// errNoControllerToken is a request made before the first token, or after one expired or was refused.
+var errNoControllerToken = errors.New("the bot holds no controller token")
+
+// request makes one request of the bot at route under its address, with the bot's token and a proof of
+// it. Its error names no URL, so no cursor.
+func (cfg MailboxConfig) request(ctx context.Context, clientOf func() (*http.Client, error), method, route, query string, payload []byte) (garamAnswer, error) {
+	token := cfg.Identity.Token()
+	if token == "" {
+		return garamAnswer{}, errNoControllerToken
+	}
+	client, err := clientOf()
+	if err != nil {
+		return garamAnswer{}, err
 	}
 	// The address is one segment, as the mailbox's is.
-	path := "/bots/" + url.PathEscape(c.cfg.Address) + route
-	proof, err := c.cfg.Identity.Proof(http.MethodPost, c.cfg.Origin+path, token)
+	path := "/bots/" + url.PathEscape(cfg.Address) + route
+	proof, err := cfg.Identity.Proof(method, cfg.Origin+path, token)
 	if err != nil {
-		return 0, nil, err
+		return garamAnswer{}, err
 	}
 	var reader io.Reader
 	if payload != nil {
 		reader = bytes.NewReader(payload)
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(c.cfg.URL, "/")+path+query, reader)
+	request, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(cfg.URL, "/")+path+query, reader)
 	if err != nil {
-		return 0, nil, err
+		return garamAnswer{}, err
 	}
 	request.Header.Set("Authorization", "DPoP "+token)
 	request.Header.Set(headerProof, proof)
@@ -251,27 +280,18 @@ func (c *ChatSource) call(ctx context.Context, route, query string, payload []by
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		// The error names no URL, so no cursor.
 		var failed *url.Error
 		if errors.As(err, &failed) {
 			err = failed.Err
 		}
-		return 0, nil, fmt.Errorf("reach the chat: %w", err)
+		return garamAnswer{}, err
 	}
 	defer func() { _ = response.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxDelivery))
 	if err != nil {
-		return 0, nil, fmt.Errorf("read the chat's answer: %w", err)
+		return garamAnswer{}, fmt.Errorf("read the answer: %w", err)
 	}
-	if response.StatusCode == http.StatusUnauthorized {
-		c.cfg.Identity.Refused(token)
-	}
-	if response.StatusCode == http.StatusTooManyRequests {
-		if seconds, err := strconv.Atoi(response.Header.Get(headerRetryAfter)); err == nil && seconds > 0 {
-			return 0, nil, &RetryLater{After: time.Duration(seconds) * time.Second}
-		}
-	}
-	return response.StatusCode, body, nil
+	return garamAnswer{token: token, status: response.StatusCode, header: response.Header, body: body}, nil
 }
 
 // chatRefusal is garam's refusal of a chat call, which names the status and the code and nothing of the

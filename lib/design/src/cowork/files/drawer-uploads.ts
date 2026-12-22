@@ -61,9 +61,9 @@ export function reorder(
   return moves;
 }
 
-// The files on their way into a drawer. Each one made is told to `kept`;
-// once none is on its way, `movePage` mends the order and the lines of
-// those made go.
+// The files on their way into a drawer. Each one made is told to
+// `kept`; once none is on its way, `movePage` mends the order and the
+// lines of those made go.
 export function useDrawerUploads(
   drawer: string | null,
   actions: {

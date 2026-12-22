@@ -133,6 +133,7 @@ func (s *accessServer) dropOtherRoute(ctx context.Context, c caller, t target) e
 		return providerError(err)
 	}
 	if err == nil {
+		t.provider.forget(other)
 		c.place.RemoveWorkspace(string(other))
 	}
 	return nil
@@ -154,6 +155,7 @@ func (s *accessServer) dropAtOtherProviders(ctx context.Context, c caller, t tar
 			cancel()
 			switch {
 			case err == nil:
+				p.forget(held)
 				c.place.RemoveWorkspace(string(held))
 			case !errors.Is(err, workspace.ErrNotFound):
 				s.log.Warn("a workspace the bot had at another provider is not deleted", "provider", name, "workspace", held, "error", err)

@@ -115,6 +115,13 @@ type WorkspaceProvider struct {
 	Logins *LoginMoves
 }
 
+// forget is called once the provider deleted the workspace name.
+func (p *WorkspaceProvider) forget(name workspace.Name) {
+	if p.Logins != nil {
+		p.Logins.Forget(name)
+	}
+}
+
 // AccessOptions configure interface 7's server.
 type AccessOptions struct {
 	Places AccessPlaces

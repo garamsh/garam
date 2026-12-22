@@ -59,7 +59,7 @@ func TestAdopt_TakesOverEachAccountWithItsLabelStateAndOrder(t *testing.T) {
 	assert.Equal(t, "Account abc", list[3].Label)
 	unmoved, err := s.Unmoved()
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{a, b, "abc"}, unmoved)
+	assert.Equal(t, map[string]string{a: a, b: b, "abc": "abc"}, unmoved)
 
 	// What the place learned since is not undone by the next start, whose folder is there again.
 	require.NoError(t, s.Moved(b))
@@ -74,7 +74,52 @@ func TestAdopt_TakesOverEachAccountWithItsLabelStateAndOrder(t *testing.T) {
 	assert.Equal(t, "House", list[2].Label)
 	unmoved, err = s.Unmoved()
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{b, "abc"}, unmoved)
+	assert.Equal(t, map[string]string{b: b, "abc": "abc"}, unmoved)
+}
+
+func TestAdopt_AFolderWithNoAccountsNameGivesAnAccountOfItsOwnId(t *testing.T) {
+	root, state := t.TempDir(), t.TempDir()
+	dir := filepath.Join(root, "claude-accounts")
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "My_acct"), 0o700))
+	require.NoError(t, accounts.Open(nil).WithClaude(root, dir).SetOrder(claude, []string{"My_acct", "default"}))
+	s := accounts.Open(nil).WithLogins(filepath.Join(state, "accounts"), filepath.Join(state, "logins"))
+	require.NoError(t, s.Adopt(dir))
+	list, err := s.List(claude)
+	require.NoError(t, err)
+	require.Len(t, list, 2)
+	id := list[0].ID
+	assert.True(t, hostworkspace.ValidAccount(id), id)
+	assert.Equal(t, "My_acct", list[0].Label)
+	unmoved, err := s.Unmoved()
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{id: "My_acct"}, unmoved)
+	choice, err := s.Choose(claude, []string{"My_acct"}, false)
+	require.NoError(t, err)
+	assert.Equal(t, id, choice.ID, "a Bot's list goes on naming it as before")
+	require.NoError(t, s.Adopt(dir))
+	assert.Equal(t, []string{id, "default"}, ids(t, s, claude), "it is taken over once")
+}
+
+func TestDropRemoved_TakesALoginThatCameBackToARemovedAccountOutOfUse(t *testing.T) {
+	dir, a, b := aPlaceOfBefore(t)
+	state := t.TempDir()
+	logins := filepath.Join(state, "logins", claude)
+	s := accounts.Open(nil).WithLogins(filepath.Join(state, "accounts"), filepath.Dir(logins))
+	require.NoError(t, s.Adopt(dir))
+	for _, id := range []string{a, "abc"} {
+		require.NoError(t, s.Remove(claude, id))
+	}
+	require.NoError(t, os.MkdirAll(filepath.Join(logins, "abc.kept", "login"), 0o700))
+	for _, id := range []string{a, b, "abc"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(logins, id, "login"), 0o700))
+		require.NoError(t, s.DropRemoved(id))
+	}
+	assert.NoDirExists(t, filepath.Join(logins, a))
+	assert.NoDirExists(t, filepath.Join(logins, "abc"))
+	assert.DirExists(t, filepath.Join(logins, b), "an account that is kept has its login")
+	kept, err := filepath.Glob(filepath.Join(logins, "abc.kept*"))
+	require.NoError(t, err)
+	assert.Len(t, kept, 2, "a login the person made is not deleted")
 }
 
 func TestAdopt_AnAccountThePersonRemovedIsNotTakenOverAgain(t *testing.T) {

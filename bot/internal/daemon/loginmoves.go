@@ -2,8 +2,6 @@ package daemon
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,6 +27,7 @@ import (
 type RecordKeeper interface {
 	SetAside(ctx context.Context, account, folder, aside string) error
 	Records(ctx context.Context, harness, folder string) ([]hostworkspace.Record, int, error)
+	Get(ctx context.Context, name workspace.Name) (workspace.Workspace, error)
 	CopyRecords(ctx context.Context, name workspace.Name, harness, folder string, paths []string) (files, unread int, err error)
 }
 
@@ -74,9 +73,9 @@ type LoginMoves struct {
 	held, left map[string]string
 	// moves is where the copy of each workspace's records of a harness stands.
 	moves map[string]*recordMove
-	// found is what each folder's records are, read once.
-	found map[string]*foundRecords
 	kept  keptMoves
+	// names are the names of the accounts' earlier folders below Whole, by account.
+	names map[string]string
 }
 
 // recordMove is the copy of one workspace's records of one harness.
@@ -85,18 +84,12 @@ type recordMove struct {
 	// why it waits, and until when it is not tried again.
 	why   string
 	after time.Time
-}
-
-// foundRecords are the records of one folder, by the Bot that ran them.
-type foundRecords struct {
-	of map[string][]string
+	// without are the accounts whose folders were not set aside yet when it was done.
+	without []string
 }
 
 // keptMoves is what the place keeps of the moves, for the next start and for the person to be told.
 type keptMoves struct {
-	// Copied is, for each workspace, the digest of the records of each folder it was copied: records an
-	// older daemon added since give another.
-	Copied map[string]map[string]string `json:"copied,omitempty"`
 	// Folders are the folders something stayed in.
 	Folders map[string]KeptFolder `json:"folders,omitempty"`
 }
@@ -136,7 +129,7 @@ func NewLoginMoves(opts LoginMovesOptions) (*LoginMoves, error) {
 	}
 	m := &LoginMoves{
 		opts: opts, asideTried: make(chan struct{}),
-		held: map[string]string{}, left: map[string]string{}, moves: map[string]*recordMove{}, found: map[string]*foundRecords{},
+		held: map[string]string{}, left: map[string]string{}, moves: map[string]*recordMove{},
 	}
 	if err := os.MkdirAll(AccountsDir(opts.StateDir), 0o700); err != nil {
 		return nil, err
@@ -148,9 +141,6 @@ func NewLoginMoves(opts LoginMovesOptions) (*LoginMoves, error) {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("what was moved to the login folders: %w", err)
 	}
-	if m.kept.Copied == nil {
-		m.kept.Copied = map[string]map[string]string{}
-	}
 	if m.kept.Folders == nil {
 		m.kept.Folders = map[string]KeptFolder{}
 	}
@@ -158,11 +148,12 @@ func NewLoginMoves(opts LoginMovesOptions) (*LoginMoves, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the accounts whose folders are not set aside: %w", err)
 	}
-	for _, id := range unmoved {
+	m.names = unmoved
+	for id := range unmoved {
 		m.held[id] = "its earlier folder is being set aside"
 	}
 	m.ctx, m.cancel = context.WithCancel(context.Background())
-	m.work.Go(func() { m.setAside(unmoved) })
+	m.work.Go(func() { m.setAside(slices.Sorted(maps.Keys(unmoved))) })
 
 	return m, nil
 }
@@ -195,8 +186,11 @@ func (m *LoginMoves) setAside(ids []string) {
 
 // setAsideOne reports whether nothing more is to be tried for the account. Its Bots wait until then.
 func (m *LoginMoves) setAsideOne(id string) bool {
-	folder := filepath.Join(m.opts.Whole, id)
+	folder := m.wholeOf(id)
 	err := m.opts.Provider.SetAside(m.ctx, id, folder, m.asideOf(id))
+	if err == nil || errors.Is(err, hostworkspace.ErrLeftBehind) {
+		err = errors.Join(err, m.opts.Accounts.DropRemoved(id))
+	}
 	if err == nil {
 		err = m.opts.Accounts.Moved(id)
 	}
@@ -221,8 +215,25 @@ func (m *LoginMoves) setAsideOne(id string) bool {
 	return true
 }
 
+// wholeOf is the account's earlier folder.
+func (m *LoginMoves) wholeOf(id string) string { return filepath.Join(m.opts.Whole, m.names[id]) }
+
 func (m *LoginMoves) asideOf(id string) string {
 	return filepath.Join(m.opts.StateDir, "set-aside", hostworkspace.ClaudeHarness, id)
+}
+
+// runs reports whether the workspace runs, whose records are not copied then.
+func (m *LoginMoves) runs(keeper RecordKeeper, name workspace.Name) bool {
+	ws, err := keeper.Get(m.ctx, name)
+
+	return err == nil && ws.Status.Phase == workspace.PhaseRunning
+}
+
+// Forget has a workspace that was deleted given its records anew, should one of its name be made.
+func (m *LoginMoves) Forget(name workspace.Name) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	maps.DeleteFunc(m.moves, func(key string, _ *recordMove) bool { return strings.HasPrefix(key, string(name)+"/") })
 }
 
 // OwnLogin reports whether a Bot of the harness runs on the person's own login of an engine that keeps
@@ -249,20 +260,23 @@ func (m *LoginMoves) Ready(name workspace.Name, botName, harness, account string
 		move = &recordMove{}
 		m.moves[key] = move
 	}
+	keeper := m.opts.Provider
+	if strings.HasPrefix(string(name), isolatedNamePrefix) {
+		keeper = m.opts.Isolated
+	}
+	if move.done && slices.ContainsFunc(move.without, func(id string) bool { return m.held[id] == "" }) && !m.runs(keeper, name) {
+		move.done = false
+	}
 	switch {
 	case move.done:
 		return ""
 	case !move.running && m.ctx.Err() == nil && !time.Now().Before(move.after):
 		move.running, move.why = true, "the records of its earlier runs are being copied to it"
-		keeper := m.opts.Provider
-		if strings.HasPrefix(string(name), isolatedNamePrefix) {
-			keeper = m.opts.Isolated
-		}
 		m.work.Go(func() {
-			err := m.copyRecords(keeper, name, botName, harness)
+			without, err := m.copyRecords(keeper, name, botName, harness)
 			m.mu.Lock()
 			defer m.mu.Unlock()
-			move.running, move.done = false, true
+			move.running, move.done, move.without = false, true, without
 			if errors.Is(err, hostworkspace.ErrShown) || m.ctx.Err() != nil {
 				move.done, move.after, move.why = false, time.Now().Add(m.opts.Retry), fmt.Sprintf("the records of its earlier runs wait: %v", err)
 			}
@@ -312,16 +326,20 @@ func (m *LoginMoves) foldersOf(harness string) ([]recordFolder, error) {
 // copyRecords copies the Bot's records of every folder to its workspace. ErrShown is a folder a
 // workspace of before still writes in. Whatever else keeps a record back is noted, keeps the Bot from
 // nothing, and is tried again at the next start.
-func (m *LoginMoves) copyRecords(keeper RecordKeeper, name workspace.Name, botName, harness string) error {
+func (m *LoginMoves) copyRecords(keeper RecordKeeper, name workspace.Name, botName, harness string) ([]string, error) {
 	folders, err := m.foldersOf(harness)
 	if err != nil {
 		m.opts.Logger.Warn("the records of a Bot's earlier runs are not looked for", "bot", botName, "error", err)
-		return err
+		return nil, err
+	}
+	without, err := m.heldFrom(keeper, name, botName, harness)
+	if err != nil {
+		return nil, err
 	}
 	for _, folder := range folders {
 		err := m.copyFrom(keeper, name, botName, harness, folder)
 		if errors.Is(err, hostworkspace.ErrShown) || m.ctx.Err() != nil {
-			return err
+			return nil, err
 		}
 		m.mu.Lock()
 		m.noteLocked(folder.path, func(f *KeptFolder) {
@@ -335,29 +353,59 @@ func (m *LoginMoves) copyRecords(keeper RecordKeeper, name workspace.Name, botNa
 		if err != nil {
 			m.opts.Logger.Warn("a Bot starts without the records of its earlier runs, which stay where they are", "bot", botName, "folder", folder.path, "error", err)
 		}
+		if folder.account == "" {
+			continue
+		}
+		// It was said of the folder the account had before.
+		m.mu.Lock()
+		if whole := m.wholeOf(folder.account); err == nil && slices.Contains(m.kept.Folders[whole].NotCopied, botName) {
+			m.noteLocked(whole, func(f *KeptFolder) {
+				f.NotCopied = slices.DeleteFunc(slices.Clone(f.NotCopied), func(b string) bool { return b == botName })
+			})
+		}
+		m.mu.Unlock()
 	}
 
-	return nil
+	return without, nil
+}
+
+// heldFrom are the accounts whose folders are not set aside, so that what the Bot left there is not
+// copied yet, which is noted. ErrShown is one the Bot's own workspace of before ran on.
+func (m *LoginMoves) heldFrom(keeper RecordKeeper, name workspace.Name, botName, harness string) ([]string, error) {
+	if harness != hostworkspace.ClaudeHarness {
+		return nil, nil
+	}
+	ws, err := keeper.Get(m.ctx, name)
+	if err != nil && !errors.Is(err, workspace.ErrNotFound) {
+		return nil, fmt.Errorf("%w: the account the workspace ran on cannot be told: %v", hostworkspace.ErrShown, err)
+	}
+	ran := ws.Spec.Labels[hostworkspace.LabelAccount]
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	held := slices.Sorted(maps.Keys(m.held))
+	for _, id := range held {
+		if ran == id || ran == m.names[id] {
+			return nil, fmt.Errorf("%w: its earlier account %s: %s", hostworkspace.ErrShown, id, m.held[id])
+		}
+	}
+	for _, id := range held {
+		m.noteLocked(m.wholeOf(id), func(f *KeptFolder) {
+			f.Harness, f.Account = harness, id
+			if !slices.Contains(f.NotCopied, botName) {
+				f.NotCopied = append(slices.Clone(f.NotCopied), botName)
+			}
+		})
+	}
+
+	return held, nil
 }
 
 func (m *LoginMoves) copyFrom(keeper RecordKeeper, name workspace.Name, botName, harness string, folder recordFolder) error {
-	found, err := m.recordsOf(harness, folder)
+	paths, err := m.recordsOf(harness, folder, botName)
 	if err != nil {
 		return err
 	}
-	paths := found.of[botName]
 	if len(paths) == 0 {
-		return nil
-	}
-	sum := sha256.New()
-	for _, p := range paths {
-		sum.Write([]byte(p + "\x00"))
-	}
-	digest := hex.EncodeToString(sum.Sum(nil))
-	m.mu.Lock()
-	copied := m.kept.Copied[string(name)][folder.path] == digest
-	m.mu.Unlock()
-	if copied {
 		return nil
 	}
 	files, unread, err := keeper.CopyRecords(m.ctx, name, harness, folder.path, paths)
@@ -367,62 +415,48 @@ func (m *LoginMoves) copyFrom(keeper RecordKeeper, name workspace.Name, botName,
 	if unread > 0 {
 		return fmt.Errorf("%d of its files and folders cannot be read", unread)
 	}
-	m.opts.Logger.Info("the records of a Bot's earlier runs were copied to it", "bot", botName, "folder", folder.path, "files", files)
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.kept.Copied[string(name)] == nil {
-		m.kept.Copied[string(name)] = map[string]string{}
-	}
-	m.kept.Copied[string(name)][folder.path] = digest
+	m.opts.Logger.Info("the records of a Bot's earlier runs are with it", "bot", botName, "folder", folder.path, "copied", files)
 
-	return m.saveLocked()
+	return nil
 }
 
-// recordsOf reads the folder's records once and gives each to the one Bot whose run it is of. A record
-// of no Bot's run, or of the runs of more than one, is no Bot's: it stays and is counted.
-func (m *LoginMoves) recordsOf(harness string, folder recordFolder) (*foundRecords, error) {
+// recordsOf reads the folder's records and answers those of the runs of the Bot alone. A record of no
+// Bot's run, or of the runs of more than one, is no Bot's: it stays and is counted. Nothing is kept for
+// the next question: a Bot may be deleted, and another given its name.
+func (m *LoginMoves) recordsOf(harness string, folder recordFolder, botName string) ([]string, error) {
 	if folder.still {
 		if err := m.opts.Shown(harness, folder.path); err != nil {
 			return nil, err
 		}
 	}
-	m.mu.Lock()
-	found := m.found[folder.path]
-	m.mu.Unlock()
-	if found != nil {
-		return found, nil
+	records, unread, err := m.opts.Provider.Records(m.ctx, harness, folder.path)
+	if err != nil {
+		return nil, err
 	}
 	owners, err := m.owners(harness)
 	if err != nil {
 		return nil, err
 	}
-	records, unread, err := m.opts.Provider.Records(m.ctx, harness, folder.path)
-	if err != nil {
-		return nil, err
-	}
-	found = &foundRecords{of: map[string][]string{}}
+	var paths []string
 	unknown, notes := 0, false
 	for _, r := range records {
 		notes = notes || r.Notes
-		if of := owners[r.Workdir]; len(of) == 1 {
-			for owner := range of {
-				found.of[owner] = append(found.of[owner], r.Path)
-			}
-			continue
+		of := owners[r.Workdir]
+		switch {
+		case len(of) != 1:
+			unknown++
+		case of[botName]:
+			paths = append(paths, r.Path)
 		}
-		unknown++
 	}
-	for _, paths := range found.of {
-		slices.Sort(paths)
-	}
+	slices.Sort(paths)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.found[folder.path] = found
 	m.noteLocked(folder.path, func(f *KeptFolder) {
 		f.Harness, f.Account, f.Unknown, f.Unread, f.Notes = harness, folder.account, unknown, unread, notes
 	})
 
-	return found, nil
+	return paths, nil
 }
 
 // owners are the Bots each working folder is of, as the engine's records name it: a task's is

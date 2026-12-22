@@ -32,6 +32,9 @@ const readyTimeout = 30 * time.Second
 // accountID is the grammar of an account's id, which names its folder.
 var accountID = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,62}[a-z0-9])?$`)
 
+// ValidAccount reports whether id may name an account's login folder.
+func ValidAccount(id string) bool { return accountID.MatchString(id) }
+
 // LoginFile is the state of an account's login file, told apart without opening it.
 type LoginFile = guest.LoginFile
 

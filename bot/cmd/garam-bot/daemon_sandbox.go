@@ -255,6 +255,13 @@ func loginMoves(cfg daemonConfig, provider, isolated *hostworkspace.Provider) (*
 	for harness, engine := range hostEngines(cfg) {
 		own[harness] = engine.LoginDir
 	}
+	// A person may keep their own folder elsewhere behind a link, which reading the records follows
+	// nowhere else.
+	for _, harness := range []string{hostworkspace.ClaudeHarness, "codex"} {
+		if real, err := filepath.EvalSymlinks(own[harness]); own[harness] != "" && err == nil {
+			own[harness] = real
+		}
+	}
 	opts := daemon.LoginMovesOptions{
 		StateDir: cfg.options.StateDir, Accounts: cfg.options.Accounts, Whole: cfg.claudeAccountsDir,
 		Own: own, Provider: provider, Logger: cfg.options.Logger,

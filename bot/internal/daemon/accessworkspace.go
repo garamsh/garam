@@ -123,7 +123,7 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		if c.bot.Harness != "claude-code" {
 			spec.Labels[labelHarness] = c.bot.Harness
 		}
-		account, err := loginAccount(c, t)
+		account, err := s.loginAccount(c, t)
 		if err != nil {
 			return err
 		}
@@ -182,6 +182,7 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 			if err = provider.Delete(ctx, t.name); err != nil {
 				return providerError(err)
 			}
+			t.provider.forget(t.name)
 			if len(spec.SocketDirs) > 0 && !slices.Equal(held.Spec.SocketDirs, spec.SocketDirs) {
 				s.log.Warn("a workspace made without the tool socket directory is made again, and its data is deleted",
 					"bot", c.name, "workspace", t.name, "provider", t.provider.Name)
@@ -222,15 +223,21 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 // whose accounts all rest or were refused waits, and has no workspace until one resumes. Where the
 // workspaces run on login folders a Bot on a model key has none, and one of an engine that keeps its
 // login among its conversations has the person's own (bot ADR 0109).
-func loginAccount(c caller, t target) (string, error) {
+func (s *accessServer) loginAccount(c caller, t target) (string, error) {
 	if t.provider.Logins != nil {
 		_, key, err := gatewayModel(c, t)
 		if err != nil {
-			return "", err
+			s.log.Warn("a Bot's model keys could not be read", "bot", c.name, "error", err)
+			return "", waiting("the bot's model keys cannot be read")
 		}
 		if key {
 			c.place.LeaveEngineAccount(c.name)
 			return "", nil
+		}
+		if c.bot.APIKey && (hostworkspace.Profiles[c.bot.Harness].Account != nil || t.provider.Logins.OwnLogin(c.bot.Harness)) {
+			// It declares a key, so it is given no login in its place.
+			c.place.LeaveEngineAccount(c.name)
+			return "", waiting("the place holds no model key for the bot, which declares that it runs on one")
 		}
 		if t.provider.Logins.OwnLogin(c.bot.Harness) {
 			return hostworkspace.DefaultAccount, nil

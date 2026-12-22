@@ -19,9 +19,11 @@
 ## Decision
 
 1. **Settings holds "Groups on this PC", and Manage holds no groups.**
-2. **Manage's members are a table** with the person's avatar, name and
-   role and one menu for each row. A removal or a handover of ownership
-   is confirmed in a dialog.
+2. **Manage's members are a table** with an avatar, name and role and
+   one menu for each row. It lists the organization's people and the
+   bots of its teams, narrowed by kind, team and role, and a row's menu
+   adds that person or bot to a team. A removal or a handover of
+   ownership is confirmed in a dialog.
 3. **An invitation is made in a dialog** opened from the members and
    from the overview. Its token is shown there once, and the dialog does
    not close while the call runs. The pending invitations are a table of

@@ -380,7 +380,9 @@ member, read through `OrgMailService`, as notices that only inform, with no repl
 and no mark ([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). Admin's members lists the organization's people with their roles
 (`OrganizationService.Members`) and changes a role, removes a member or
 hands the owner's ownership over, each through the platform's member
-calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md));
+calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md)).
+It lists the bots of the organization's teams beside the people, read
+through `TeamService`, which also adds either to a team;
 an admin is not offered an owner's row or the owner role, and the
 platform refuses what the role does not allow. Leaving offers two
 leaves: `OrganizationService.Leave` only forgets the organization on this PC

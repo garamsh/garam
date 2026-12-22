@@ -115,7 +115,7 @@ export function ChatList({
               type="button"
               aria-current={one.id === open || undefined}
               onClick={() => choose(one)}
-              className="flex h-12 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors [--status-surface:var(--sidebar)] hover:bg-sidebar-accent hover:[--status-surface:var(--sidebar-accent)] aria-[current]:[--status-surface:var(--sidebar-accent)] aria-[current]:bg-sidebar-accent aria-[current]:font-medium"
+              className="flex h-12.5 w-full items-center gap-2.5 rounded-md pr-2.5 pl-5.5 text-left text-sm transition-colors [--status-surface:var(--sidebar)] hover:bg-sidebar-accent hover:[--status-surface:var(--sidebar-accent)] aria-[current]:[--status-surface:var(--sidebar-accent)] aria-[current]:bg-sidebar-accent aria-[current]:font-medium"
             >
               <StatusFace
                 kind="bot"

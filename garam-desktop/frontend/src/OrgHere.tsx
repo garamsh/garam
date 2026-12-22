@@ -100,6 +100,7 @@ export function OrgHere({
       {/* Leaving is the one button; this PC forgetting the organization
           while the person stays a member waits behind ⋯. */}
       <div className="flex items-center justify-end gap-2 p-4">
+        <p className="mr-auto min-w-0 text-sm">{t("here.line")}</p>
         {!left && (
           <Button
             variant="destructive"

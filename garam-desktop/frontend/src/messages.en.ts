@@ -266,6 +266,7 @@ export const en = {
   "here.leftNotForgotten":
     "You left {name}, but this PC could not forget it: {reason}. Use ⋯ › “Remove from this PC” to forget it here.",
   "here.more": "More for {name}",
+  "here.line": "Leave this organization",
   "here.cancel": "Cancel",
   "here.leave": "Remove",
 
@@ -324,6 +325,19 @@ export const en = {
   "members.transferAsk":
     "Hand your ownership to {name}? They become an owner and you take the role they hold now. Other owners stay as they are.",
   "members.transferConfirm": "Hand over ownership",
+  "members.all": "All",
+  "members.people": "People",
+  "members.bots": "Bots",
+  "members.invited": "Invited",
+  "members.kinds": "Kind of member",
+  "members.any": "Any",
+  "members.team": "Team",
+  "members.bot": "Bot",
+  "members.none": "No one matches.",
+  "members.retry": "Try again",
+  "members.addToTeam": "Add to a team…",
+  "members.addTitle": "Add {name} to a team",
+  "members.add": "Add",
   "members.cancel": "Cancel",
   "members.readFailed": "Couldn’t read the members: {reason}",
   "members.changeFailed": "Couldn’t change the members: {reason}",

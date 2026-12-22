@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Members } from "./Members";
 import type { Member } from "./organization";
+import type { Team, TeamBot } from "./teams";
 
 afterEach(cleanup);
 
@@ -65,6 +66,10 @@ function show(
     setMemberRole: vi.fn(async () => {}),
     removeMember: vi.fn(async () => {}),
     transferOwnership: vi.fn(async () => {}),
+    teams: vi.fn(async (): Promise<Team[]> => []),
+    teamBots: vi.fn(async (): Promise<TeamBot[]> => []),
+    teamMembers: vi.fn(async (): Promise<string[]> => []),
+    addTeamMember: vi.fn(async () => {}),
     ...over,
   };
   render(<Members core={core} org="o1" role={role} />);
@@ -181,4 +186,61 @@ test("says when the people cannot be read", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Couldn’t read the members: offline",
   );
+});
+
+const dev: Team = { id: "dev", grn: "team/dev", name: "Dev", parent: "" };
+const scout: TeamBot = { id: "b-1", name: "Scout" };
+
+const names = () =>
+  screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => row.querySelector("[title]")?.textContent);
+
+test("narrows the list by kind, team and role", async () => {
+  show("owner", {
+    teams: vi.fn(async () => [dev]),
+    teamBots: vi.fn(async () => [scout]),
+    teamMembers: vi.fn(async () => ["u-2", "b-1"]),
+  });
+  const chip = (name: RegExp) => screen.findByRole("button", { name });
+
+  fireEvent.click(await chip(/^Bots\s*1$/));
+  expect(names()).toEqual(["Scout"]);
+  fireEvent.click(await chip(/^People\s*3$/));
+  expect(names()).toEqual(["Sam", "Bo", "Cy"]);
+  fireEvent.click(await chip(/^All\s*4$/));
+  await open(screen.findByRole("combobox", { name: "Team" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Dev" }));
+  await waitFor(() => expect(names()).toEqual(["Bo", "Scout"]));
+  await open(screen.findByRole("combobox", { name: "Role" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Owner" }));
+  expect(screen.getByText("No one matches.")).toBeTruthy();
+});
+
+test("puts a member in a team from their menu", async () => {
+  const core = show("owner", { teams: vi.fn(async () => [dev]) });
+
+  await pick("Bo", "Add to a team…");
+  const dialog = await screen.findByRole("dialog");
+  await open(Promise.resolve(within(dialog).getByRole("combobox")));
+  fireEvent.click(await screen.findByRole("option", { name: "Dev" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+
+  await waitFor(() =>
+    expect(core.addTeamMember).toHaveBeenCalledWith("o1", "dev", "u-2"),
+  );
+});
+
+test("offers to read again where the members were not read", async () => {
+  const members = vi
+    .fn<() => Promise<Member[]>>()
+    .mockRejectedValueOnce(new Error("down"))
+    .mockResolvedValue(people);
+  show("owner", { members });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+  expect(await screen.findByRole("table", { name: "Members" })).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

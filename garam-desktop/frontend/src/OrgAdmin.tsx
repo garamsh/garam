@@ -68,6 +68,8 @@ export function OrgAdmin({
   );
   // Counts the invitations made here, so the list of them is read again.
   const [invited, setInvited] = useState(0);
+  // How many invitations wait, as their list counted them.
+  const [waiting, setWaiting] = useState<number>();
   return (
     <div className="flex min-h-0 flex-1">
       <InColumn>
@@ -93,21 +95,27 @@ export function OrgAdmin({
           <Overview core={core} org={org} show={show} opened={opened} />
         )}
         {section === "members" && (
-          <>
-            <Members
-              core={core}
-              org={org.id}
-              role={role}
-              action={
-                <InviteMember
-                  core={core}
-                  org={org.id}
-                  made={() => setInvited((n) => n + 1)}
-                />
-              }
-            />
-            <OrgInvitations key={invited} core={core} org={org.id} />
-          </>
+          <Members
+            core={core}
+            org={org.id}
+            role={role}
+            action={
+              <InviteMember
+                core={core}
+                org={org.id}
+                made={() => setInvited((n) => n + 1)}
+              />
+            }
+            invited={waiting}
+            invitations={
+              <OrgInvitations
+                key={invited}
+                core={core}
+                org={org.id}
+                counted={setWaiting}
+              />
+            }
+          />
         )}
         {section === "bots" && <Computers core={core} org={org.id} />}
         {section === "products" && <OProducts core={core} org={org.id} />}

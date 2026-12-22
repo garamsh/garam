@@ -263,6 +263,7 @@ export const ko: Record<Word, string> = {
   "here.leftNotForgotten":
     "{name}에서 탈퇴했지만 이 PC에서 잊지 못했습니다: {reason}. ⋯ › “이 PC에서 제거”로 이 PC에서 잊으세요.",
   "here.more": "{name} 더 보기",
+  "here.line": "이 조직에서 탈퇴",
   "here.cancel": "취소",
   "here.leave": "제거",
 
@@ -321,6 +322,19 @@ export const ko: Record<Word, string> = {
   "members.transferAsk":
     "소유권을 {name}님에게 넘길까요? 그분이 소유자가 되고 나는 그분의 지금 역할을 맡습니다. 다른 소유자는 그대로입니다.",
   "members.transferConfirm": "소유권 넘기기",
+  "members.all": "전체",
+  "members.people": "사람",
+  "members.bots": "봇",
+  "members.invited": "초대함",
+  "members.kinds": "구성원 종류",
+  "members.any": "전체",
+  "members.team": "팀",
+  "members.bot": "봇",
+  "members.none": "해당하는 사람이 없습니다.",
+  "members.retry": "다시 시도",
+  "members.addToTeam": "팀에 넣기…",
+  "members.addTitle": "{name}을(를) 팀에 넣기",
+  "members.add": "넣기",
   "members.cancel": "취소",
   "members.readFailed": "구성원을 읽지 못했습니다: {reason}",
   "members.changeFailed": "구성원을 바꾸지 못했습니다: {reason}",

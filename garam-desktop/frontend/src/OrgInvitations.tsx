@@ -1,3 +1,9 @@
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@garam/design/ui/alert-dialog";
 import { Button } from "@garam/design/ui/button";
 import {
   Dialog,
@@ -21,9 +27,9 @@ import {
   TableRow,
 } from "@garam/design/ui/table";
 import { UserPlusIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import type { Invited } from "./administration";
+import type { Invitation, Invited } from "./administration";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
@@ -87,7 +93,12 @@ export function InviteMember({
           {t("invitations.open")}
         </Button>
       </DialogTrigger>
-      <DialogContent aria-describedby={undefined} className="gap-4 p-6">
+      <DialogContent
+        aria-describedby={undefined}
+        className="gap-4 p-6"
+        // A screen closed or covered by a key would lose the token.
+        data-holds-shortcuts=""
+      >
         <DialogTitle className="text-xl font-bold">
           {t("invitations.open")}
         </DialogTitle>
@@ -136,33 +147,49 @@ export function InviteMember({
   );
 }
 
-// The invitations to the organization nobody used, each revoked while
-// unused.
+// The invitations to the organization nobody used, each cancelled
+// while unused.
 export function OrgInvitations({
   core,
   org,
+  counted,
 }: {
-  core: Pick<Core, "orgInvitations" | "revokeInvitation">;
+  core: Pick<Core, "members" | "orgInvitations" | "revokeInvitation">;
   org: string;
+  // Told how many wait, once they are read.
+  counted?: (count: number) => void;
 }) {
   const t = useT();
-  const { date } = useFormat();
+  const { date, dateTime } = useFormat();
+  // Who invited is told by name, where they are still a member.
+  const people = useRead(useCallback(() => core.members(org), [core, org]));
+  const inviter = (grn: string) =>
+    people.data?.find((one) => one.id === grn)?.name || "—";
+  const roleOf = (i: Invitation) => (ROLES[i.role] ? t(ROLES[i.role]) : i.role);
   const { data, failure, refresh } = useRead(
     useCallback(() => core.orgInvitations(org), [core, org]),
   );
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<string>();
+  // The invitation waiting for its cancelling to be confirmed.
+  const [asked, setAsked] = useState<Invitation>();
+  const length = data?.length;
+  useEffect(() => {
+    if (length !== undefined) counted?.(length);
+  }, [length, counted]);
   const revoke = (id: string) => {
     setWorking(true);
     setProblem(undefined);
     core.revokeInvitation(org, id).then(
       () => {
         setWorking(false);
+        setAsked(undefined);
         refresh();
       },
       (error: unknown) => {
         setProblem(t("requests.failed", { reason: message(error, t) }));
         setWorking(false);
+        setAsked(undefined);
       },
     );
   };
@@ -171,7 +198,14 @@ export function OrgInvitations({
       aria-label={t("invitations.title")}
       className="flex flex-col gap-3 pt-2"
     >
-      <h2 className="text-base font-semibold">{t("invitations.title")}</h2>
+      <h2 className="flex items-baseline gap-2 text-base font-semibold">
+        {t("invitations.title")}
+        {!!data?.length && (
+          <span className="text-sm font-normal text-muted-foreground">
+            {data.length}
+          </span>
+        )}
+      </h2>
       {(failure || problem) && (
         <p role="alert" className="text-xs text-danger">
           {problem ?? t("invitations.readFailed", { reason: failure ?? "" })}
@@ -187,7 +221,13 @@ export function OrgInvitations({
               <TableHead className="text-muted-foreground">
                 {t("members.roleColumn")}
               </TableHead>
-              <TableHead className="w-2/5 text-muted-foreground">
+              <TableHead className="text-muted-foreground">
+                {t("invitations.by")}
+              </TableHead>
+              <TableHead className="text-muted-foreground">
+                {t("invitations.sent")}
+              </TableHead>
+              <TableHead className="text-muted-foreground">
                 {t("invitations.expires")}
               </TableHead>
               <TableHead className="w-24">
@@ -198,16 +238,22 @@ export function OrgInvitations({
           <TableBody>
             {data.map((i) => (
               <TableRow key={i.id}>
-                <TableCell className="py-2!">
-                  {ROLES[i.role] ? t(ROLES[i.role]) : i.role}
+                <TableCell className="py-2!">{roleOf(i)}</TableCell>
+                <TableCell className="max-w-0 truncate py-2!">
+                  {inviter(i.createdBy)}
                 </TableCell>
+                <TableCell className="py-2!">{date(i.createdAt)}</TableCell>
                 <TableCell className="py-2!">{date(i.expiresAt)}</TableCell>
                 <TableCell className="py-2! text-right">
                   <Button
                     variant="ghost"
                     size="sm"
                     disabled={working}
-                    onClick={() => revoke(i.id)}
+                    aria-label={t("invitations.revokeOf", {
+                      role: roleOf(i),
+                      sent: dateTime(i.createdAt),
+                    })}
+                    onClick={() => setAsked(i)}
                   >
                     {t("invitations.revoke")}
                   </Button>
@@ -216,6 +262,40 @@ export function OrgInvitations({
             ))}
           </TableBody>
         </Table>
+      )}
+      {asked && (
+        <AlertDialog
+          open
+          onOpenChange={(open) => !open && !working && setAsked(undefined)}
+        >
+          <AlertDialogContent className="gap-3 p-6 data-[size=default]:max-w-lg data-[size=default]:sm:max-w-lg">
+            <AlertDialogTitle className="text-xl font-bold">
+              {t("invitations.revokeTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("invitations.revokeAsk", {
+                role: roleOf(asked),
+                expires: date(asked.expiresAt),
+              })}
+            </AlertDialogDescription>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                disabled={working}
+                onClick={() => setAsked(undefined)}
+              >
+                {t("invitations.keep")}
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={working}
+                onClick={() => revoke(asked.id)}
+              >
+                {t("invitations.revoke")}
+              </Button>
+            </div>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
     </section>
   );

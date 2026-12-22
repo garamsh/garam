@@ -150,6 +150,9 @@ export function SpaceMenu({
     const shown = item === current;
     const nests = nesting(item);
     const out = shown && nests && open;
+    // The open list of chats marks the chat chosen, so its row is left
+    // unmarked, and what folds it or starts a chat shows on approach.
+    const quiet = out && item === "chat";
     return (
       <li key={item} className="group/row">
         <div className="relative">
@@ -167,9 +170,8 @@ export function SpaceMenu({
                 "bg-sidebar-accent font-semibold text-sidebar-accent-foreground",
               // A row whose list folds out is marked a step lighter
               // than the list's own chosen row, open or folded.
-              shown &&
-                nests &&
-                "bg-sidebar-accent/60 font-semibold text-sidebar-accent-foreground",
+              shown && nests && "font-semibold text-sidebar-accent-foreground",
+              shown && nests && !quiet && "bg-sidebar-accent/60",
             )}
           >
             <Icon
@@ -197,7 +199,8 @@ export function SpaceMenu({
                 aria-hidden
                 className={cn(
                   "size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,rotate] duration-200 ease-out group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none",
-                  out && "rotate-90 opacity-100",
+                  out && "rotate-90",
+                  out && !quiet && "opacity-100",
                 )}
               />
             )}
@@ -207,6 +210,8 @@ export function SpaceMenu({
               className={cn(
                 "absolute top-1/2 -translate-y-1/2",
                 nests ? "right-7" : "right-1",
+                quiet &&
+                  "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100",
               )}
             >
               {action}

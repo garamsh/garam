@@ -218,7 +218,16 @@ test("an invitation is made with a role, its token shown once, and revoked while
   fireEvent.click(screen.getByRole("button", { name: "Invite a member" }));
   expect(screen.queryByText("tok-123")).toBeNull();
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-  fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+  // Cancelling is asked about first, and says which invitation it is.
+  fireEvent.click(
+    screen.getByRole("button", { name: /^Cancel invitation: Member, sent / }),
+  );
+  expect(revokeInvitation).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Cancel invitation",
+    }),
+  );
   await waitFor(() =>
     expect(revokeInvitation).toHaveBeenCalledWith("o1", "i1"),
   );
@@ -313,7 +322,9 @@ test.each([
       ).toContain("not an administrator"),
     );
     expect(screen.queryByText(/opened/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Revoke" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /^Cancel invitation/ }),
+    ).toBeNull();
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
   },
 );

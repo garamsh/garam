@@ -741,6 +741,11 @@ on a desktop connected to it, with no default cluster offered
   around a refresh, so a refresh token is spent once. A rotated token
   the keyring refuses to keep stays in memory and is saved again at the
   next call; a keyring that cannot be read leaves the session in memory.
+  A locked keyring is read as locked and not as signed out, and the
+  session it holds is neither written over nor deleted. The keyring's
+  password prompt is shown once at start and then only for a step of
+  the person's own
+  ([ADR-0385](./adr/0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)).
 - The page holds no credential and calls no address: the core holds
   both. It reads garam's browser address only to have it opened.
 - It holds no bot's token or connector's key, calls no workspace, bot
@@ -776,8 +781,9 @@ keyring, and calls the connectors' servers itself.
   keychain, an unreadable key, or a key missing over sealed files, the
   Cowork is locked: a person and a bot are refused every read and write,
   nothing on disk is read, written or removed, and the screen says so in
-  one line with a button that asks the keychain again, which opens the
-  files without a restart. A personal chat and the Inbox say the same
+  one line with a button that has the person unlock the keyring and
+  asks the keychain again, which opens the files without a restart, as
+  unlocking it outside the app does. A personal chat and the Inbox say the same
   line, and an organization's chat says nothing of the person's keyring,
   though what is written there and not sent is then held only while the
   app runs. Reads are answered as locked while the keychain waits for

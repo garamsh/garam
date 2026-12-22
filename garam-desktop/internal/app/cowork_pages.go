@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -58,8 +59,12 @@ type OrgPages interface {
 // CoworkPageService is what the page's CoworkPort calls: the pages of
 // the person's own space, whose ID is empty, or of an organization.
 type CoworkPageService struct {
-	own  PageStore
-	orgs OrgPages
+	keyringAsker
+	// opening makes the person's unlock and the watch open the Cowork
+	// once.
+	opening sync.Mutex
+	own     PageStore
+	orgs    OrgPages
 	// changes tells the page of a write to the person's own space.
 	changes *CoworkService
 	// unlocked runs what a locked Cowork put off, nil where nothing was.
@@ -96,9 +101,22 @@ func (s *CoworkPageService) Notices() CoworkNotices {
 	return out
 }
 
-// Unlock asks the keychain for the key of the person's locked Cowork
-// again, and where it answers opens what is on the disk.
+// Unlock has the person unlock the keyring, asks the keychain for the
+// key of their locked Cowork again, and where it answers opens what is
+// on the disk.
 func (s *CoworkPageService) Unlock(ctx context.Context) error {
+	// A keyring left locked is said by the Cowork, as locked.
+	_ = s.askKeyring(ctx)
+	return s.open(ctx)
+}
+
+// open opens a locked Cowork, without asking the person.
+func (s *CoworkPageService) open(ctx context.Context) error {
+	s.opening.Lock()
+	defer s.opening.Unlock()
+	if s.own.Locked() == nil {
+		return nil
+	}
 	if err := s.own.Unlock(ctx); err != nil {
 		return err
 	}

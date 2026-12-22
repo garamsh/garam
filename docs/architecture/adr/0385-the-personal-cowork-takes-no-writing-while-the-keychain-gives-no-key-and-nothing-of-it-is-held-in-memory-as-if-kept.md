@@ -47,6 +47,17 @@ Linux desktop, so this lost people's work without telling them
    was locked is kept in memory and applied to the unsent records when
    it opens, so that one account never reads another's.
 
+5. **Only the person's own step shows the keyring's prompt.** The app
+   asks for a locked keyring once at its start, and again only for a
+   step of theirs that needs it: unlocking the Cowork, signing in or
+   out, or keeping or removing a secret or a connector. Every other
+   call reads whether the keyring is locked, which shows nothing, and
+   is refused as locked. Those who ask at once share one prompt. A
+   locked keyring is never answered as holding no sign-in.
+6. **A keyring unlocked anywhere opens the Cowork.** While the Cowork is
+   locked the app reads the keyring's `Locked` property every five
+   seconds, and opens the Cowork once it is unlocked.
+
 ## Consequences
 
 - A PC with no Secret Service, such as a headless Linux session, has no

@@ -34,7 +34,9 @@ func NewVault(ctx context.Context, ring secret.Keyring) session.Vault {
 // keyring again; so a refresh token already spent at the issuer is not
 // lost to a keyring that went away, and the person is not signed out
 // for it. A keyring that cannot be read answers as holding nothing for
-// what memory does not hold, and the session goes on in memory.
+// what memory does not hold, and the session goes on in memory. A
+// locked one is answered as locked instead: what it holds is there, so
+// nobody is signed out, and nothing is written over it.
 type resilientVault struct {
 	mu      sync.Mutex
 	keyring keychainVault
@@ -50,6 +52,9 @@ func (v *resilientVault) Get(name string) ([]byte, error) {
 		return held, nil
 	}
 	value, err := v.keyring.Get(name)
+	if errors.Is(err, secret.ErrKeyringLocked) {
+		return nil, err
+	}
 	if err != nil && !errors.Is(err, session.ErrNoValue) {
 		return nil, session.ErrNoValue
 	}
@@ -68,11 +73,13 @@ func (v *resilientVault) Set(name string, value []byte) error {
 func (v *resilientVault) Delete(name string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	_ = v.memory.Delete(name)
-	// A keyring that cannot forget leaves a token the platform has
-	// revoked, which the next start finds refused.
-	_ = v.keyring.Delete(name)
-	return nil
+	// A locked keyring keeps the session, so it is not said forgotten.
+	// One that cannot forget leaves a token the platform has revoked,
+	// which the next start finds refused.
+	if err := v.keyring.Delete(name); errors.Is(err, secret.ErrKeyringLocked) {
+		return err
+	}
+	return v.memory.Delete(name)
 }
 
 // flush hands a value memory holds to the keyring and forgets the copy

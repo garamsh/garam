@@ -344,11 +344,31 @@ function Screens({ core }: { core: Core }) {
   }, [view, state.read, state.blocked, hub, looks, org]);
 
   useEffect(() => {
-    core.signedIn().then(setSignedIn, (error: unknown) => {
-      setAccountFailure(
-        t("shell.readSignInFailed", { reason: message(error, t) }),
+    let current = true;
+    let next: ReturnType<typeof setTimeout>;
+    // A locked keyring fails this until it is unlocked, and reading it
+    // shows no prompt.
+    const read = () => {
+      core.signedIn().then(
+        (answer) => {
+          if (!current) return;
+          setSignedIn(answer);
+          setAccountFailure(undefined);
+        },
+        (error: unknown) => {
+          if (!current) return;
+          setAccountFailure(
+            t("shell.readSignInFailed", { reason: message(error, t) }),
+          );
+          next = setTimeout(read, REFRESH_MS);
+        },
       );
-    });
+    };
+    read();
+    return () => {
+      current = false;
+      clearTimeout(next);
+    };
   }, [core]);
   useEffect(() => {
     if (!signedIn) return;

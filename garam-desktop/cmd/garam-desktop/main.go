@@ -35,6 +35,7 @@ import (
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	secretkeyring "github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
+	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
@@ -112,7 +113,13 @@ func main() {
 			shareSync.Touch()
 		}
 	})
-	accountService := app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks)
+	ask := secretkeyring.Keyring{}.Unlock
+	accountService := app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask)
+	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes),
+		func(ctx context.Context) error {
+			// A locked Cowork took none of the hub's documents at start.
+			return app.MoveDocuments(ctx, hub.Documents, cowork)
+		}), ask)
 	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() })
 	wails = application.New(application.Options{
 		Name: "garam",
@@ -142,8 +149,8 @@ func main() {
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
-			app.Bound(app.NewConnectorService(hub.Connectors)),
-			app.Bound(app.NewSecretService(hub.Secrets)),
+			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
+			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
 			app.Bound(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases))),
@@ -153,10 +160,7 @@ func main() {
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
 			app.Bound(app.NewDocumentService(hub.Documents)),
 			app.Bound(coworkNodes),
-			app.Bound(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes), func(ctx context.Context) error {
-				// A locked Cowork took none of the hub's documents at start.
-				return app.MoveDocuments(ctx, hub.Documents, cowork)
-			})),
+			app.Bound(pages),
 			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn)),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
@@ -194,6 +198,7 @@ func main() {
 			e.Cancel()
 		}
 	})
+	go app.OpenWhenUnlocked(context.Background(), pages, secretservice.Locked, place.ClockSleep, keyringWatch)
 	signals := make(chan os.Signal, 2)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {
@@ -216,6 +221,10 @@ func main() {
 		log.Fatal(err)
 	}
 }
+
+// keyringWatch is how often a locked Cowork reads whether the keyring
+// has been unlocked.
+const keyringWatch = 5 * time.Second
 
 // windowOptions is the app's one window.
 func windowOptions() application.WebviewWindowOptions {
@@ -258,6 +267,12 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	db, err := store.Open(ctx, path)
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err
+	}
+	// The start asks for a locked keyring once. Dismissed, it is asked
+	// again by a step of the person's own alone, and what needs it
+	// meanwhile is refused as locked.
+	if err := (secretkeyring.Keyring{}).Unlock(ctx); err != nil {
+		slog.WarnContext(ctx, "the keyring stays locked", "error", err)
 	}
 	cowork, err := disk.Open(ctx, disk.Root(path), secretkeyring.Keyring{}, time.Now)
 	if err != nil {

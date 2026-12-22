@@ -21,6 +21,9 @@ var garamOffValues = []string{"--set=connector.garamURL=", "--set=connector.gara
 
 // garamParts are what a render holds of garam: the connector's garam arguments, the identity Secret
 // and the right on it, and the garam volumes.
+// workloadIdentityVolume is the volume and mount of the connector's workload proof.
+const workloadIdentityVolume = "workload-identity"
+
 func garamParts(t *testing.T, objects []unstructured.Unstructured) []string {
 	t.Helper()
 	var found []string
@@ -36,7 +39,7 @@ func garamParts(t *testing.T, objects []unstructured.Unstructured) []string {
 		}
 	}
 	for _, volume := range connector.Spec.Template.Spec.Volumes {
-		if volume.Name == "garam-root" || volume.Name == "registration" || volume.Name == "workload-identity" {
+		if volume.Name == "garam-root" || volume.Name == "registration" || volume.Name == workloadIdentityVolume {
 			found = append(found, "volume "+volume.Name)
 		}
 	}

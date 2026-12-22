@@ -36,6 +36,9 @@ type bot struct {
 	// sockets are the controller-mode tools the place serves at a socket in the workspace (WS-1), whose tokens
 	// are its own to issue (interface 8's CTRL-1).
 	sockets []string
+	// services are the services the bot declares, and reached the ones of them the place reaches by a
+	// route of its egress gateway (WS-1, bot ADR 0108); the others are held unavailable.
+	services, reached []string
 	// userLogin is a bot whose harness reaches its model by the place owner's own login, as at a PC:
 	// its workspace names no model, and its session tokens no model token (WS-1, TOK-1).
 	userLogin bool

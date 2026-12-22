@@ -176,6 +176,24 @@ func checkServices(services []Service) error {
 		if u, err := url.Parse(s.URL); err != nil || u.Scheme != "https" || u.Host == "" {
 			return fmt.Errorf("service %s URL %q is not an absolute https URL", s.Name, s.URL)
 		}
+		if err := checkPlaceholder(s.Placeholder); err != nil {
+			return fmt.Errorf("service %s placeholder: %w", s.Name, err)
+		}
+	}
+
+	return nil
+}
+
+// checkPlaceholder holds a service's placeholder to 1 to MaxPlaceholderBytes visible ASCII characters,
+// which a header's value carries as it is (SVC-1).
+func checkPlaceholder(p string) error {
+	if p == "" || len(p) > MaxPlaceholderBytes {
+		return fmt.Errorf("is empty or over %d bytes", MaxPlaceholderBytes)
+	}
+	for _, r := range p {
+		if r < 0x21 || r > 0x7e {
+			return errors.New("holds a character that is not visible ASCII")
+		}
 	}
 
 	return nil

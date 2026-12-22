@@ -34,6 +34,24 @@ func modelRoutes(ctx context.Context, model ModelIssuer, declared Declared) ([]w
 	return model.ModelRoutes(ctx, declared.Accounts)
 }
 
+// ServiceIssuer is a place's binding of the routes its workspaces reach a declared service by (bot ADR
+// 0108): the egress gateway puts the bot's token for the service in place of each route's placeholder.
+type ServiceIssuer interface {
+	// ServiceRoutes answers a binding for each of services the place reaches by a route now, and none
+	// for another: a service without one is unavailable to the Bot.
+	ServiceRoutes(ctx context.Context, services []string) ([]workspace.SecretBinding, error)
+}
+
+// serviceRoutes answers what the place's issuer binds for the Bot's declared services, and none where it
+// has no issuer.
+func serviceRoutes(ctx context.Context, place Place, declared Declared) ([]workspace.SecretBinding, error) {
+	issuer := place.services()
+	if issuer == nil || len(declared.Services) == 0 {
+		return nil, nil
+	}
+	return issuer.ServiceRoutes(ctx, declared.Services)
+}
+
 // ToolIssuer is a place's tool proxy as the server reaches it: the tools the place holds available for a
 // Bot (WS-1), the roots the proxy's certificate chains to (TRUST-1), and the Bot's tool tokens (TOK-1).
 // A place with none answers a Bot that declares tools waiting_for_gateway.

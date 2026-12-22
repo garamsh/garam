@@ -618,7 +618,7 @@ func TestAdapter_VerifiesAToolAgainstItsTrustFilesRootsAlone(t *testing.T) {
 
 func codehub() v1alpha1.Service {
 	return v1alpha1.Service{
-		Name: v1alpha1.ServiceCodehub, URL: "https://codehub.place.test",
+		Name: v1alpha1.ServiceCodehub, URL: "https://codehub.place.test", Placeholder: "{{connection:codehub}}",
 	}
 }
 

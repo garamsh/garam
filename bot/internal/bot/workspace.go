@@ -122,8 +122,11 @@ type WorkspaceStatus struct {
 	Reason            string          `json:"reason,omitempty"`
 	WaitingForGateway bool            `json:"waitingForGateway,omitempty"`
 	MachineLimited    bool            `json:"machineLimited,omitempty"`
-	TokensWrittenAt   time.Time       `json:"tokensWrittenAt,omitzero"`
-	Refusal           string          `json:"refusal,omitempty"`
+	// ServicesUnavailable names the services the Bot declares that the place reaches by no route of its
+	// egress gateway, so the workspace holds no token for them and no file is written (bot ADR 0108).
+	ServicesUnavailable []string  `json:"servicesUnavailable,omitempty"`
+	TokensWrittenAt     time.Time `json:"tokensWrittenAt,omitzero"`
+	Refusal             string    `json:"refusal,omitempty"`
 }
 
 // NewWorkspace returns a Workspace reaching the connector under cfg.
@@ -415,6 +418,7 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 	}
 	w.mu.Lock()
 	w.answer = space
+	w.status.ServicesUnavailable = unreached(w.cfg.Services, space.Services)
 	w.mu.Unlock()
 	// A workspace that names a model reaches it with the model's key, also at a PC, where an llm
 	// secret its Machine binds stands in for the owner's login (interface 12 LINK-6).
@@ -440,6 +444,22 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 		return 0, err
 	}
 	return stand, nil
+}
+
+// unreached are the names of the declared services the place gives no placeholder: it reaches them by
+// no route of its egress gateway, as a Pod, host or container place does not, and the Bot's workspace
+// has no way to present them (bot ADR 0108). The Bot goes on without them rather than send a request
+// that fails with a 401.
+func unreached(declared []v1alpha1.ServicePermission, placeholders map[string]string) []string {
+	var names []string
+	for _, s := range declared {
+		if placeholders[s.Name] == "" {
+			names = append(names, s.Name)
+		}
+	}
+	slices.Sort(names)
+
+	return names
 }
 
 // sessionTokens makes the session tokens call for tools, and keeps whether the place's gateway is

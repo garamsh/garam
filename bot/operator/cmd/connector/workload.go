@@ -25,7 +25,10 @@ const jwksPath = "/openid/v1/jwks"
 // cluster-connection WID-1 has it. The issuer and subject are the proof's own iss and sub, so the
 // administrator names neither; the kubernetes keys are the API server's, read from its discovery, and the
 // spiffe keys are the bundle file --workload-jwks-file holds.
-func workloadIdentity(o options, kube kubernetes.Interface) (func(context.Context) (clusteridentity.WorkloadIdentity, error), error) {
+// workloadReader reads the workload identity the connector registers with garam.
+type workloadReader = func(context.Context) (clusteridentity.WorkloadIdentity, error)
+
+func workloadIdentity(o options, kube kubernetes.Interface) (workloadReader, error) {
 	file := o.workloadProofFile
 	if file == "" {
 		file = defaultWorkloadProofFile
@@ -39,7 +42,8 @@ func workloadIdentity(o options, kube kubernetes.Interface) (func(context.Contex
 			}
 			keys, err := kube.Discovery().RESTClient().Get().AbsPath(jwksPath).DoRaw(ctx)
 			if err != nil {
-				return clusteridentity.WorkloadIdentity{}, fmt.Errorf("read the API server's service account keys at %s: %w", jwksPath, err)
+				return clusteridentity.WorkloadIdentity{},
+					fmt.Errorf("read the API server's service account keys at %s: %w", jwksPath, err)
 			}
 			return identityOf(workloadKubernetes, claims.Issuer, claims.Subject, keys)
 		}, nil
@@ -63,7 +67,8 @@ func workloadIdentity(o options, kube kubernetes.Interface) (func(context.Contex
 			return identityOf(workloadSPIFFE, "spiffe://"+parsed.Host, claims.Subject, keys)
 		}, nil
 	}
-	return nil, fmt.Errorf("--workload-proof is %q, and must be %s or %s", o.workloadProof, workloadProofKubernetes, workloadProofSPIFFE)
+	return nil, fmt.Errorf("--workload-proof is %q, and must be %s or %s",
+		o.workloadProof, workloadProofKubernetes, workloadProofSPIFFE)
 }
 
 const (

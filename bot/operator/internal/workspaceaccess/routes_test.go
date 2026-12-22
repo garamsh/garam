@@ -128,3 +128,46 @@ func TestAcquire_GivesAWorkspaceOfAProviderWithoutGatewayHostsNeitherProxyNorHos
 	assert.Empty(t, held[0].Spec.GatewayHosts)
 	assert.Empty(t, held[0].Spec.Env)
 }
+
+// A Bot's declared service the place reaches by a route of its gateway is bound in its workspace and
+// answered the route's placeholder, and one it reaches by none is answered absent, with no binding, so the
+// runtime holds it unavailable instead of presenting a placeholder nothing replaces (bot ADR 0108).
+// serviceName is the service the place reaches by a route.
+const serviceName = "codehub"
+
+func TestAcquire_BindsTheRouteOfEachServiceThePlaceReachesAndAnswersItsPlaceholder(t *testing.T) {
+	for name, test := range map[string]struct {
+		bindings    bool
+		wantBound   []workspace.SecretBinding
+		wantAnswers map[string]string
+	}{
+		"a provider that takes bindings": {
+			bindings:    true,
+			wantBound:   []workspace.SecretBinding{{Placeholder: "{sandbox-route:codehub}", Secret: serviceName}},
+			wantAnswers: map[string]string{serviceName: "{sandbox-route:codehub}"},
+		},
+		"control: a provider that takes none, which can bind nothing": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, options{secretBindings: test.bindings})
+			h.issuer.routed = []string{serviceName}
+			declared := h.bot()
+			declared.Services = []string{serviceName, "wiki"}
+			h.toolless(declared)
+			p := h.instance(declared)
+
+			answered := p.acquire()
+
+			require.Equal(t, http.StatusOK, answered.status, answered.raw)
+			var ws access.Workspace
+			require.NoError(t, json.Unmarshal([]byte(answered.raw), &ws))
+			assert.Equal(t, test.wantAnswers, ws.Services, "the service with a route; the one with none is absent")
+			held, err := h.provider.List(t.Context())
+			require.NoError(t, err)
+			require.Len(t, held, 1)
+			assert.Equal(t, test.wantBound, held[0].Spec.SecretBindings)
+			read := p.call(http.MethodGet, mainPath, nil)
+			assert.Equal(t, test.wantAnswers, workspaceOf(t, read).Services, "a read answers what the acquire did")
+		})
+	}
+}

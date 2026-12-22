@@ -492,9 +492,11 @@ func (p *place) addBot(args []string) (any, error) {
 		return nil, errors.New("bot takes NAMESPACE NAME and its flags")
 	}
 	// A cluster serves no controller-mode tool until B6, and has no place owner's login.
-	if slices.Contains(args, "--socket-tool") || slices.Contains(args, "--user-login") {
+	if slices.Contains(args, "--socket-tool") || slices.Contains(args, "--user-login") ||
+		slices.Contains(args, "--service") || slices.Contains(args, "--unreachable-service") {
 		return map[string]string{
-			"cannotModel": "a cluster serves no controller-mode tool at a socket, and has no place owner's login",
+			"cannotModel": "a cluster serves no controller-mode tool at a socket, has no place owner's login, " +
+				"and binds its services' routes by the connector's own tests (internal/workspaceaccess)",
 		}, nil
 	}
 	key := workspaceaccess.Bot{Namespace: args[0], Name: args[1]}

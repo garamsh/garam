@@ -529,7 +529,7 @@ func TestAdapter_RefusesTheGatewayForAProfileThatCannotPointItsAgentAtOne(t *tes
 func TestAdapter_PresentsCodehubToTheAgentAsChReadsIt(t *testing.T) {
 	r := newRig(t, fakeProfile())
 	spec := r.spec
-	spec.Services = []v1alpha1.Service{{Name: "codehub", URL: "https://codehub.example"}}
+	spec.Services = []v1alpha1.Service{{Name: "codehub", URL: "https://codehub.example", Placeholder: "{{connection:codehub}}"}}
 	r.start("s", spec)
 	seen := r.seen("s", "env")
 

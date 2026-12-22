@@ -119,10 +119,10 @@ A service is reached by the bot's workspace directly, with the service's own cli
   - **`audience`**: the audience the deployment accepts, of 1 to 253 visible ASCII characters.
 
   An implementation MUST refuse an entry that breaks any of these.
-- **SVC-2.** A reader that serves a service obtains, at the place, a token of the entry's `audience` alone under the bot's own identity, by an RFC 8693 exchange of the bot's controller token at the controller binding's token endpoint, and writes it into the bot's workspace as `api/agent/v1alpha1/`'s CRED-1 allows.
-  - **A reader MUST hold the service unavailable**, obtaining nothing, where the Bot is not run under a controller binding, or where `audience` is one of the place's own audiences that TOOL-2 lists for `federated`.
-  - **A reader MUST NOT write any other credential for the service** into a workspace, nor send the token anywhere but into the bot's workspace.
-  - **The controller decides what it issues.** Whether the controller issues a token for `audience`, and what the deployment allows the bot, is the controller's and the deployment's, not this declaration's.
+- **SVC-2.** A reader that serves a service reaches it through its egress gateway, not with a token it holds: the bot's workspace sends a placeholder where the service's client takes a token, and the gateway replaces it with the bot's own token for the service, which its token broker obtains from the service's `audience` (bot ADR 0108).
+  - **A reader MUST hold the service unavailable** where it has no gateway route for it: a cluster with no `EgressRoute` of the service's name that is `Ready` and names a `connection`, a place with no egress gateway, and `audience` one of the place's own audiences that TOOL-2 lists for `federated`. An unavailable service is presented to the harness by no placeholder, no file and no token, and the reader reports why in the bot's status (`servicesUnavailable`), so a bot that declares it does not send a request that fails with a 401 unexplained.
+  - **A reader MUST NOT write any credential for the service** into a workspace, nor send a token for it anywhere. A token file, a token or a dummy value in its place is not allowed.
+  - **The gateway and the deployment decide what is issued.** Whether the token broker issues a token for `audience`, and what the deployment allows the bot, is theirs, not this declaration's.
 
 ## Definition
 

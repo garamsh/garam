@@ -60,14 +60,12 @@ func (s *service) signWorkload(key *rsa.PrivateKey, client string, id WorkloadId
 	}
 	issued := s.cfg.Now().Truncate(time.Second)
 	return jwt.Signed(signer).Claims(workloadClaims{
-		Claims: jwt.Claims{
-			Issuer:   client,
-			Subject:  client,
-			Audience: jwt.Audience{s.cfg.BaseURL + workloadPath},
-			IssuedAt: jwt.NewNumericDate(issued),
-			Expiry:   jwt.NewNumericDate(issued.Add(signedLifetime)),
-			ID:       base64.RawURLEncoding.EncodeToString(nonce),
-		},
+		Issuer:           client,
+		Subject:          client,
+		Audience:         jwt.Audience{s.cfg.BaseURL + workloadPath},
+		IssuedAt:         jwt.NewNumericDate(issued),
+		Expiry:           jwt.NewNumericDate(issued.Add(signedLifetime)),
+		ID:               base64.RawURLEncoding.EncodeToString(nonce),
 		WorkloadIdentity: id,
 	}).Serialize()
 }

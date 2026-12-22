@@ -122,10 +122,8 @@ const ServiceCodehub = "codehub"
 // ServiceNames are the names of the services this release presents (SVC-1).
 var ServiceNames = []string{ServiceCodehub}
 
-// ServicePlaceholder is what a service's client sends where it takes a token: the name of the egress
-// gateway's connection of the service, which the gateway replaces with the connection's own token
-// (SVC-1). It is no secret and names no token.
-func ServicePlaceholder(name string) string { return "{{connection:" + name + "}}" }
+// MaxPlaceholderBytes bounds a service's placeholder (SVC-1).
+const MaxPlaceholderBytes = 256
 
 // Service is one service the harness reaches directly, with its own client, not as an MCP server.
 // Added in release 0.5.0. Release 0.12.0 removed its token file: the egress gateway holds the token.
@@ -134,6 +132,10 @@ type Service struct {
 	Name string `json:"name"`
 	// URL is the service's https base URL.
 	URL string `json:"url"`
+	// Placeholder is what the service's client sends where it takes a token, as the place named it: the
+	// stand-in its egress gateway replaces with the bot's token for the service. It is no secret, and the
+	// place's, never the adapter's (SVC-1, release 0.12.0).
+	Placeholder string `json:"placeholder"`
 }
 
 // SessionState is where a session is.

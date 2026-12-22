@@ -73,6 +73,15 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 			return fmt.Errorf("read the %s place's model routes: %w", t.provider, err)
 		}
 	}
+	if caps.SecretBindings {
+		services, err := serviceRoutes(ctx, t.place, c.declared)
+		if err != nil {
+			return fmt.Errorf("read the %s place's service routes: %w", t.provider, err)
+		}
+		// A service route is bound before a model route, so the bindings' bound takes a model route
+		// before a service the Bot declares.
+		spec.SecretBindings = append(services, spec.SecretBindings[:min(len(spec.SecretBindings), workspace.MaxSecretBindings-len(services))]...)
+	}
 	if caps.Labels {
 		spec.Labels = labelsOf(s.cfg.Release, c.bot, c.declared.UID, c.attachment)
 	}
@@ -151,6 +160,19 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 			model.BaseURL = routeURL(t.place.ModelURL, route)
 		}
 	}
+	var services map[string]string
+	if caps, err := t.place.Provider.Capabilities(r.Context()); err == nil && caps.SecretBindings {
+		bound, err := serviceRoutes(r.Context(), t.place, c.declared)
+		if err != nil {
+			return fmt.Errorf("read the %s place's service routes: %w", t.provider, err)
+		}
+		for _, b := range bound {
+			if services == nil {
+				services = map[string]string{}
+			}
+			services[b.Secret] = b.Placeholder
+		}
+	}
 	held, err := s.toolsOf(r.Context(), c, t)
 	if err != nil {
 		return err // with ErrToolsNotKnown, 503 waiting_for_gateway with Retry-After, as TOK-1 answers it
@@ -179,7 +201,7 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 		retry(w, 0)
 	}
 	writeJSON(w, http.StatusOK, access.Workspace{
-		Attachment: c.attachment, Phase: knownPhase(ws.Status.Phase), Reason: ws.Status.Reason, Model: model, Tools: tools,
+		Attachment: c.attachment, Phase: knownPhase(ws.Status.Phase), Reason: ws.Status.Reason, Model: model, Tools: tools, Services: services,
 	})
 	return nil
 }

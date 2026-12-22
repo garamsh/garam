@@ -230,11 +230,12 @@ components:
         trustFile: { type: string, description: "The workspace file holding the PEM roots the server's certificate is verified against (TOOL-2). Added in release 0.3.0." }
     Service:
       type: object
-      required: [name, url]
+      required: [name, url, placeholder]
       description: A service the harness reaches directly with its own client, not as an MCP server (SVC-1). Added in release 0.5.0; release 0.12.0 removed its tokenFile.
       properties:
         name: { type: string, enum: [codehub], description: "The service, which says how the adapter presents it (SVC-1)." }
         url: { type: string, description: "The service's https base URL." }
+        placeholder: { type: string, minLength: 1, maxLength: 256, description: "What the service's client sends where it takes a token, as the place named it: visible ASCII, which the place's egress gateway replaces with the bot's token (SVC-1, release 0.12.0)." }
     SessionState:
       type: string
       enum: [idle, working, unknown]

@@ -245,12 +245,12 @@ func workloadVolume(t *testing.T, connector appsv1.Deployment) (corev1.Volume, c
 	var volume corev1.Volume
 	var mount corev1.VolumeMount
 	for _, v := range connector.Spec.Template.Spec.Volumes {
-		if v.Name == "workload-identity" {
+		if v.Name == workloadIdentityVolume {
 			volume = v
 		}
 	}
 	for _, m := range connector.Spec.Template.Spec.Containers[0].VolumeMounts {
-		if m.Name == "workload-identity" {
+		if m.Name == workloadIdentityVolume {
 			mount = m
 		}
 	}
@@ -326,7 +326,8 @@ func TestChart_ProvesTheWorkloadByEitherMethod(t *testing.T) {
 			`--set=connector.garamMachine.url=https://machine.garam.example`)...)
 		connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
 		volume, _ := workloadVolume(t, connector)
-		if got := volume.Projected.Sources[0].ServiceAccountToken.Audience; got != "https://machine.garam.example/oauth/token" {
+		got := volume.Projected.Sources[0].ServiceAccountToken.Audience
+		if got != "https://machine.garam.example/oauth/token" {
 			t.Errorf("the workload identity volume's audience = %q, want the machine origin's token endpoint", got)
 		}
 	})

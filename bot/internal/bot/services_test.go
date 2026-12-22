@@ -17,8 +17,9 @@ import (
 	"github.com/garamsh/garam/bot/internal/bot"
 )
 
-// A Bot that names codehub reaches it through the egress gateway's connection, so the workspace is
-// written no token file for it (interface 2's CRED-1, SVC-1).
+// A Bot that names codehub reaches it through the egress gateway, so the workspace is written no token
+// file for it (interface 2's CRED-1, SVC-1), and a place that answers no route for it is reported in the
+// status as not reaching it (bot ADR 0108).
 func TestWorkspace_WritesNoTokenFileForADeclaredService(t *testing.T) {
 	c := &trustingConnector{}
 	server := httptest.NewTLSServer(c)
@@ -60,4 +61,5 @@ func TestWorkspace_WritesNoTokenFileForADeclaredService(t *testing.T) {
 	}
 	assert.Contains(t, paths, bot.ModelKeyPath, "control: the session's own files are written")
 	assert.Equal(t, []v1alpha1.ServicePermission{declared}, w.Services(), "the declared service is presented to the session")
+	assert.Equal(t, []string{"codehub"}, w.Status().ServicesUnavailable, "a service the place answers no placeholder for is reported")
 }

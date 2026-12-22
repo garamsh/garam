@@ -122,6 +122,24 @@ func TestMyOrgChats_SaysAnOrganizationThatDoesNotAnswerInTimeIsSlow(t *testing.T
 	assert.Equal(t, "read", got.Orgs[1].State)
 }
 
+func TestMyOrgChats_AnswersAnErrorWhereTheSignInIsRefusedEverywhere(t *testing.T) {
+	f := newFake()
+	f.extra = func(w http.ResponseWriter, _ *http.Request, path string) bool {
+		switch path {
+		case "/v1/me/chats":
+			return answer(w, 404, map[string]any{"error": "not found"})
+		case "/v1/orgs/acme/chat", "/v1/orgs/bolt/chat":
+			return answer(w, 401, map[string]any{"error": "expired"})
+		}
+		return false
+	}
+	c, _ := signedIn(t, f)
+
+	_, err := c.MyOrgChats(t.Context(), "", []string{"acme", "bolt"})
+
+	require.Error(t, err)
+}
+
 func TestReadChat_MarksTheChatReadUpToTheMessage(t *testing.T) {
 	f := newFake()
 	var asked string

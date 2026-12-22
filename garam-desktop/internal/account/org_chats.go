@@ -76,7 +76,7 @@ func (c *Client) MyOrgChats(ctx context.Context, only string, orgs []string) (Or
 			if only != "" {
 				orgs = []string{only}
 			}
-			return chatsOfEach(ctx, api, orgs, cmp.Or(c.limit, orgChatsWait)), nil
+			return chatsOfEach(ctx, api, orgs, cmp.Or(c.limit, orgChatsWait))
 		}
 		if resp.JSON200 == nil {
 			return OrgChats{}, refusal(resp.HTTPResponse, resp.Body)
@@ -99,13 +99,18 @@ func (c *Client) MyOrgChats(ctx context.Context, only string, orgs []string) (Or
 
 // chatsOfEach reads the conversations of each organization by itself,
 // several at a time and each within wait. One that cannot be read is
-// said as slow or unavailable and keeps nothing of the others back, so
-// where every one failed each can still be asked again.
+// said as slow or unavailable and keeps nothing of the others back.
+// Where every one was refused the sign-in or not reached, that is the
+// answer instead: it says the session ended or the line is down. The
+// whole takes at most half as long again as one, however many there are.
 func chatsOfEach(
 	ctx context.Context, api *platformsdk.ClientWithResponses, orgs []string, wait time.Duration,
-) OrgChats {
+) (OrgChats, error) {
 	chats := make([][]OrgChat, len(orgs))
 	reads := make([]document.OrgRead, len(orgs))
+	lost := make([]error, len(orgs))
+	ctx, stop := context.WithTimeout(ctx, wait+wait/2)
+	defer stop()
 	turns := make(chan struct{}, orgChatsAtOnce)
 	var all sync.WaitGroup
 	for i, org := range orgs {
@@ -114,41 +119,52 @@ func chatsOfEach(
 			defer func() { <-turns }()
 			readCtx, cancel := context.WithTimeout(ctx, wait)
 			defer cancel()
-			got, err := orgChatsOf(readCtx, api, org)
+			got, cut, err := orgChatsOf(readCtx, api, org)
 			state := orgRead
 			switch {
 			case errors.Is(readCtx.Err(), context.DeadlineExceeded) && err != nil:
 				state = "slow"
 			case err != nil:
 				state = "unavailable"
+				if cut {
+					lost[i] = err
+				}
 			}
 			chats[i], reads[i] = got, document.OrgRead{Org: org, State: state}
 		})
 	}
 	all.Wait()
-	return OrgChats{Chats: append([]OrgChat{}, slices.Concat(chats...)...), Orgs: reads}
+	if len(orgs) > 0 && !slices.Contains(lost, nil) {
+		return OrgChats{}, lost[0]
+	}
+	return OrgChats{Chats: append([]OrgChat{}, slices.Concat(chats...)...), Orgs: reads}, nil
 }
 
-func orgChatsOf(ctx context.Context, api *platformsdk.ClientWithResponses, org string) ([]OrgChat, error) {
+// orgChatsOf reads one organization's conversations; cut says it failed
+// for the sign-in or the line, not for anything of the organization.
+func orgChatsOf(
+	ctx context.Context, api *platformsdk.ClientWithResponses, org string,
+) (chats []OrgChat, cut bool, err error) {
 	var out []OrgChat
 	params := &platformsdk.ListChatsParams{}
 	for {
 		resp, err := api.ListChatsWithResponse(ctx, org, params)
 		if err != nil {
-			return nil, errorx.Wrap(err, "read the chats", errorx.KindUnavailable)
+			return nil, true, errorx.Wrap(err, "read the chats", errorx.KindUnavailable)
 		}
 		if resp.JSON200 == nil {
 			// Somebody who may not read the chats there has none.
 			if resp.StatusCode() == http.StatusForbidden {
-				return nil, nil
+				return nil, false, nil
 			}
-			return nil, refusal(resp.HTTPResponse, resp.Body)
+			return nil, resp.StatusCode() == http.StatusUnauthorized,
+				refusal(resp.HTTPResponse, resp.Body)
 		}
 		for _, one := range resp.JSON200.Conversations {
 			out = append(out, orgChat(org, one.With, one.Group, one.Unread, one.Last))
 		}
 		if resp.JSON200.NextPageToken == nil {
-			return out, nil
+			return out, false, nil
 		}
 		params.PageToken = resp.JSON200.NextPageToken
 	}

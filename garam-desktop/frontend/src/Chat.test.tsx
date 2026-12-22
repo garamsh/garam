@@ -1904,6 +1904,29 @@ test("opens no chat before the organizations answered which is the latest", asyn
   expect(markChatRead).not.toHaveBeenCalled();
 });
 
+test("opens this PC's chat after a moment, without marking it read", async () => {
+  const markChatRead = vi.fn(async () => {});
+  acmeChats({
+    orgChats: () => new Promise(() => {}),
+    conversation: async () => [entry({})],
+    markChatRead,
+  });
+
+  expect(
+    await screen.findByRole(
+      "heading",
+      { level: 1, name: "Ada" },
+      { timeout: 3000 },
+    ),
+  ).toBeDefined();
+  await screen.findByText("Hello");
+  expect(markChatRead).not.toHaveBeenCalled();
+
+  const list = screen.getByRole("list", { name: "Chats" });
+  fireEvent.click(within(list).getByRole("button", { name: /Ada/ }));
+  await waitFor(() => expect(markChatRead).toHaveBeenCalled());
+});
+
 test("offers to read the chats again where none could be read", async () => {
   const orgChats = vi
     .fn()

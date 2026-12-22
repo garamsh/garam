@@ -71,6 +71,9 @@ export type ChatCore = HubCore &
 type Answer = { bots: ChatBot[] } | { error: unknown };
 type Placed = ChatBot & { organization: string };
 const NONE: readonly { id: string; name: string }[] = [];
+// How long a chat of this PC waits to be opened by itself for the
+// organizations to say whether theirs is later.
+const ORG_WAIT_MS = 1_000;
 const STATUSES = ["online", "away", "offline", "working"] as const;
 
 // The chats are every one of the person's (ADR-0398): the bots this PC
@@ -469,18 +472,32 @@ export function Chat({
     placeRead,
     t,
   ]);
+  // Long enough for the organizations to answer where they are going
+  // to at once; a chat of this PC is not kept waiting for longer.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), ORG_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  // The chat opened before the organizations answered: nobody chose it,
+  // so it is not marked read until the owner does or writes to it.
+  const [unchosen, setUnchosen] = useState<string>();
   // With nothing named, the latest chat shows, or the first bot where
   // there is none yet.
   useEffect(() => {
     if (open || opened || !bots || !chatsRead.data) return;
     // Which chat is the latest is not known until the organizations'
     // were answered or could not be, and one shown is marked read.
-    if (orgChats.data?.asked !== asked && !orgChats.failure) return;
+    const early = orgChats.data?.asked !== asked && !orgChats.failure;
+    if (early && !(waited && last.size > 0)) return;
     // The latest chat may be with a bot still to be answered for.
     const latest = recent.keys().next().value;
     if (latest && pending && !bots.some((one) => one.id === latest)) return;
     const first = chats[0] ?? bots[0];
-    if (first) setOpen(first);
+    if (first) {
+      setOpen(first);
+      setUnchosen(early ? first.id : undefined);
+    }
   }, [
     open,
     opened,
@@ -492,12 +509,15 @@ export function Chat({
     asked,
     orgChats.data,
     orgChats.failure,
+    waited,
+    last,
   ]);
   useEffect(() => {
     if (!opened || !bots || acted.current === opened) return;
     const other = bots.find((one) => one.id === opened.participant);
     if (!other && pending) return;
     acted.current = opened;
+    setUnchosen(undefined);
     setOpen(other);
     setShown(other && opened);
     setMissing(other ? undefined : opened.participant);
@@ -506,6 +526,7 @@ export function Chat({
   const choose = (one: Participant) => {
     setShown(undefined);
     setMissing(undefined);
+    setUnchosen(undefined);
     setOpen(one);
     setFinding(false);
   };
@@ -558,6 +579,8 @@ export function Chat({
             open.kind === "bot" ? () => setProfiled(!profiled) : undefined
           }
           profiled={profiled}
+          unchosen={open.id === unchosen}
+          onWrote={() => setUnchosen(undefined)}
           sent={() => {
             chatsRead.refresh();
             orgChats.refresh();

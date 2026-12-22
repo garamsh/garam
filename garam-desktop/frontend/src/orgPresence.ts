@@ -3,13 +3,17 @@ import { useEffect, useState } from "react";
 import type { Core } from "./place";
 import { answeredInTime } from "./tasks";
 
+// How long an answer is drawn after it came.
+const HOLDS_MS = 90_000;
+
 // How the members and bots of an organization stand, by GRN.
 export type Standing = ReadonlyMap<string, string>;
 
 // What each organization's members and bots last reported, each asked
 // again every so often and taken as it answers, so one that is slow
-// holds no other back. One that was never read has no entry. orgs is
-// their ids joined with spaces.
+// holds no other back. One that was never read, or not read for too
+// long, has no entry: what was said of it may no longer hold (ADR-0398).
+// orgs is their ids joined with spaces.
 export function useOrgPresence(
   core: Pick<Core, "presence">,
   orgs: string,
@@ -19,6 +23,13 @@ export function useOrgPresence(
   useEffect(() => {
     let current = true;
     const next = new Map<string, ReturnType<typeof setTimeout>>();
+    const expiry = new Map<string, ReturnType<typeof setTimeout>>();
+    const forget = (org: string) =>
+      setRead((was) => {
+        const now = new Map(was);
+        now.delete(org);
+        return now;
+      });
     const ask = (org: string) => {
       answeredInTime(core.presence(org))
         .then(
@@ -28,6 +39,8 @@ export function useOrgPresence(
               list.map((one) => [one.who, one.status] as const),
             );
             setRead((was) => new Map(was).set(org, standing));
+            clearTimeout(expiry.get(org));
+            expiry.set(org, setTimeout(forget, HOLDS_MS, org));
           },
           () => {},
         )
@@ -43,6 +56,7 @@ export function useOrgPresence(
     return () => {
       current = false;
       next.forEach(clearTimeout);
+      expiry.forEach(clearTimeout);
     };
   }, [core, orgs, every]);
   return read;

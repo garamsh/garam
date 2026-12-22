@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { type HubCore, OWNER } from "./hub";
 import { botChats } from "./orgChats";
@@ -94,6 +94,9 @@ export function useUnreadChats(
   shown: string | undefined,
   orgs: string,
 ) {
+  // The bots each organization last answered, counted by while it is
+  // asked again, so one that does not answer holds no count back.
+  const offered = useRef(new Map<string, string[]>());
   const read = useCallback(async () => {
     const ids = orgs ? orgs.split(" ") : [];
     const [here, there, participants, placed] = await Promise.all([
@@ -103,12 +106,23 @@ export function useUnreadChats(
         : undefined,
       answeredInTime(core.participants()),
       Promise.all(
-        ids.map((org) => answeredInTime(core.chatBots(org)).catch(() => [])),
+        ids.map((org) => {
+          const known = offered.current.get(org);
+          const asked = answeredInTime(core.chatBots(org)).then(
+            (bots) => bots.map((one) => one.grn),
+            () => offered.current.get(org) ?? [],
+          );
+          const kept = asked.then((grns) => {
+            offered.current.set(org, grns);
+            return grns;
+          });
+          return known ?? kept;
+        }),
       ),
     ]);
     const opens = new Set([
       ...participants.filter((one) => one.kind === "bot").map((one) => one.id),
-      ...placed.flat().map((one) => one.grn),
+      ...placed.flat(),
     ]);
     return [...here, ...botChats(there)]
       .filter((one) => opens.has(one.with))

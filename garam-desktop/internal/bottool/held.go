@@ -116,6 +116,10 @@ var (
 	// It stays as TaskUnknown until the owner drops it.
 	ErrHeldUnsure = errorx.NewWithCode(errorx.KindFailedPrecondition, "held_task.unsure",
 		"it is not known whether this was sent, so it is not sent again", nil)
+	// ErrHeldNotAllowed is a task that was sent and whose approval for
+	// good could not be kept.
+	ErrHeldNotAllowed = errorx.NewWithCode(errorx.KindUnavailable, "held_task.not_allowed",
+		"the task was sent, but it could not be kept that it is always allowed", nil)
 	// errNoHeld is a hub that keeps no held task.
 	errNoHeld = errorx.New(errorx.KindUnavailable,
 		"this needs the owner's approval first, and the hub cannot keep it for them now")
@@ -328,7 +332,11 @@ func (h *HeldTasks) Approve(ctx context.Context, id string, forGood bool) error 
 	if !forGood {
 		return nil
 	}
-	return h.allow(ctx, k.Bot, k.Reached)
+	if err := h.allow(ctx, k.Bot, k.Reached); err != nil {
+		slog.WarnContext(ctx, "a sent task's approval for good was not kept", "error", err)
+		return ErrHeldNotAllowed
+	}
+	return nil
 }
 
 // failed keeps what became of the held task id, whose doing failed with

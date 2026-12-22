@@ -165,8 +165,11 @@ export function threadsOf(mails: readonly Mail[], reader: string): Thread[] {
   return [...byWith.values()].reverse();
 }
 
+// How long after a read that named not everyone it is made again.
+const MEMBERS_AGAIN_MS = 2_000;
+
 // The names of the members of the organizations whose bots have a task
-// held, by their ID; one not read yet goes by its ID.
+// held, by their ID, read until each one a task is for is named.
 function useMembers(
   cowork: CoworkCore | undefined,
   registered: Registration[] | undefined,
@@ -175,39 +178,49 @@ function useMembers(
   const [members, setMembers] = useState<ReadonlyMap<string, string>>(
     new Map(),
   );
-  const orgs = [
-    ...new Set(
-      (held ?? [])
-        .filter((one) => one.organization)
-        .flatMap(
-          (one) =>
-            registered?.find((of) => of.bot === one.bot)?.organization ?? [],
-        ),
-    ),
-  ]
-    .sort()
-    .join("\n");
+  // Each organization and whom a task of its bot is for, as one string
+  // so that the same ones polled again start no read.
+  const wanted = JSON.stringify(
+    (held ?? [])
+      .filter((one) => one.organization)
+      .flatMap((one) => {
+        const org = registered?.find((of) => of.bot === one.bot)?.organization;
+        return org ? [[org, one.to]] : [];
+      })
+      .sort(),
+  );
   useEffect(() => {
-    if (!cowork || !orgs) return;
+    const pairs = JSON.parse(wanted) as [string, string][];
+    if (!cowork || pairs.length === 0) return;
     let current = true;
-    for (const org of orgs.split("\n"))
-      cowork
-        .coworkSpace(org)
-        .people()
-        .then(
-          (all) =>
-            current &&
-            setMembers(
-              (was) =>
-                new Map([...was, ...all.map((p) => [p.id, p.name] as const)]),
-            ),
-          // The ID stands where the organization does not answer.
-          () => undefined,
-        );
+    let next: ReturnType<typeof setTimeout>;
+    const found = new Set<string>();
+    const read = async () => {
+      await Promise.all(
+        [...new Set(pairs.map(([org]) => org))].map((org) =>
+          answeredInTime(cowork.coworkSpace(org).people()).then(
+            (all) => {
+              if (!current) return;
+              for (const one of all) found.add(one.id);
+              setMembers(
+                (was) =>
+                  new Map([...was, ...all.map((p) => [p.id, p.name] as const)]),
+              );
+            },
+            // Read again below.
+            () => undefined,
+          ),
+        ),
+      );
+      if (current && pairs.some(([, to]) => !found.has(to)))
+        next = setTimeout(() => void read(), MEMBERS_AGAIN_MS);
+    };
+    void read();
     return () => {
       current = false;
+      clearTimeout(next);
     };
-  }, [cowork, orgs]);
+  }, [cowork, wanted]);
   return members;
 }
 
@@ -390,11 +403,11 @@ export function Inbox({
   });
 
   const members = useMembers(cowork, registered, heldTasks.data);
-  // Whom a held task is for: a member of the bot's organization, or a
-  // participant on this PC.
+  // Whom a held task is for: a member of the bot's organization, absent
+  // until read, or a participant on this PC.
   const toName = (one: HeldTask) =>
     one.organization
-      ? (members.get(one.to) ?? one.to)
+      ? members.get(one.to)
       : one.to === OWNER
         ? t("inbox.you")
         : names(one.to);
@@ -690,7 +703,9 @@ export function Inbox({
                                         : "heldTask.assign",
                                       {
                                         bot: names(one.heldTask.bot),
-                                        to: toName(one.heldTask),
+                                        to:
+                                          toName(one.heldTask) ??
+                                          t("heldTask.unnamed"),
                                       },
                                     )
                                   : "held" in one

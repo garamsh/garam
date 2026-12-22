@@ -84,6 +84,10 @@ export const inboxEn = {
   "held.readFailed": "Couldn’t read the conversation: {reason}",
   "held.noChat": "{sender} and {recipient} haven’t chatted yet.",
   "store.waitingCount": "{count} waiting for you",
+  "heldTask.said": "“{title}”: {words}",
+  "heldTask.unnamed": "(name not read)",
+  "heldTask.unnamedNote":
+    "Whom this is for couldn’t be read, so it can’t be approved yet. Reading again.",
   "heldTask.assign": "{bot} wants to give {to} a task",
   "heldTask.ask": "{bot} wants to ask {to} about a task",
   "heldTask.noRule": "No rule lets this bot send this yet.",

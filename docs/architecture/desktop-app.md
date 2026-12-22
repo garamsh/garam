@@ -166,7 +166,8 @@ as text: approved, approved for good as wide as its scope says, refused
 or left; one being done has no buttons, and one that may have been made
 is only deleted. What came of a decision is said above the list, since a
 dropped task leaves it, and a second press is not taken while one is
-out. A bot's mailbox, chosen at the head,
+out. One for a member of an organization not yet named is not
+approved, and the members are read again until they are. A bot's mailbox, chosen at the head,
 is read only: opening it marks nothing read and offers no reply.
 Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),

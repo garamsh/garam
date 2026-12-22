@@ -282,3 +282,13 @@ func TestHeldTasks_ThatFailedBeforeTheyWereSentStillWait(t *testing.T) {
 	require.ErrorIs(t, sent.held.Approve(t.Context(), one.ID, false), org.fail)
 	assert.Equal(t, []bottool.HeldTask{one}, heldTasks(t, sent))
 }
+
+func TestHeldTasks_SentAndNotKeptAsAllowedSayJustThat(t *testing.T) {
+	org, sent := &orgTasks{}, &messages{allowFails: errFull}
+	_, one := heldByReg(t, org, sent)
+
+	require.ErrorIs(t, sent.held.Approve(t.Context(), one.ID, true), bottool.ErrHeldNotAllowed)
+
+	assert.Len(t, org.given, 1)
+	assert.Empty(t, heldTasks(t, sent))
+}

@@ -161,7 +161,8 @@ test.each([
 
   await act(async () => press("Approve"));
 
-  expect(await screen.findByText(words)).toBeTruthy();
+  const said = await screen.findByText(words);
+  expect(said.textContent).toContain("Send the report");
   expect(queryButton("Approve")).toBeNull();
 });
 
@@ -199,4 +200,63 @@ test("cancels a decision that gets no answer and says it may have been done", as
     (screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement)
       .disabled,
   ).toBe(false);
+});
+
+test("approves nothing for a member not named, and reads the members again", async () => {
+  let reads = 0;
+  const cowork: CoworkCore = {
+    coworkSpace: () => ({
+      ...fakeCowork([]),
+      people: async () => {
+        if (++reads === 1) throw new Error("offline");
+        return [{ id: "grn:user:lee", name: "Lee", bot: false, you: false }];
+      },
+    }),
+  };
+  await show(
+    {
+      heldTasks: async () => [held({ organization: true, to: "grn:user:lee" })],
+    },
+    {
+      cowork,
+      registrations: async () => [
+        {
+          bot: "ada",
+          organization: "acme",
+          state: RegistrationState.StateActive,
+        } as Registration,
+      ],
+    },
+  );
+
+  const approve = () =>
+    screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement;
+  expect(screen.queryByText(/grn:user:lee/)).toBeNull();
+  expect(screen.getByText(/can’t be approved yet/)).toBeTruthy();
+  expect(approve().disabled).toBe(true);
+
+  expect(
+    await screen.findByRole(
+      "heading",
+      { name: /give Lee a task/ },
+      { timeout: 4000 },
+    ),
+  ).toBeTruthy();
+  expect(approve().disabled).toBe(false);
+});
+
+test("says a task was sent where only always allowing was not saved", async () => {
+  await show({
+    heldTasks: async () => [held()],
+    approveTask: async () => {
+      throw new Error("no", { cause: { code: "held_task.not_allowed" } });
+    },
+  });
+
+  await act(async () => press("Always allow to Kim"));
+
+  expect(
+    await screen.findByText(/was sent, but “always allow” couldn’t be saved/),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Couldn’t approve/)).toBeNull();
 });

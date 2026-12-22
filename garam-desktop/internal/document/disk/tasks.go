@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"slices"
+	"strconv"
 
 	"github.com/google/uuid"
 
@@ -224,14 +225,14 @@ func (s *Store) MakeTaskPage(_ context.Context, author, id, parent, title, body 
 	if p, ok := s.pages[id]; ok && id != "" {
 		return s.taskPage(p)
 	}
-	name, err := document.NodeName(title)
-	if err != nil {
+	// The rules are the page family's: any page holds pages, and a title
+	// may be empty or hold any character of a line.
+	if err := cowork.CheckTitle(title); err != nil {
 		return document.TaskPage{}, err
 	}
 	if err := document.BodyOf(document.NodePage, body); err != nil {
 		return document.TaskPage{}, err
 	}
-	under := ""
 	if parent != "" {
 		up, err := s.held(parent)
 		if err != nil {
@@ -240,20 +241,32 @@ func (s *Store) MakeTaskPage(_ context.Context, author, id, parent, title, body 
 		if s.trashed(up) {
 			return document.TaskPage{}, document.ErrReserved
 		}
-		under = s.pathOf(parent)
-		if _, err := s.drawerAt(under); err != nil {
-			return document.TaskPage{}, err
-		}
-	}
-	if name, err = s.freeKeptName(under, name); err != nil {
-		return document.TaskPage{}, err
 	}
 	p := page.Page{
 		ID: cmp.Or(id, uuid.NewString()), Parent: parent, Position: len(s.childIDs(parent)) + 1, Kind: cowork.PageKindPage,
-		Title: name, Body: body, Properties: map[cowork.PropertyID]json.RawMessage{},
+		Title: s.freeTitle(parent, title), Body: body, Properties: map[cowork.PropertyID]json.RawMessage{},
 		Author: author, CreatedAt: s.now().UTC(),
 	}
 	return s.changeTask(author, p, document.VersionCreate, change)
+}
+
+// freeTitle is title, numbered where a page beside it has it already,
+// so that the node view still tells the two apart by path. An empty
+// title names no path and is left so.
+func (s *Store) freeTitle(parent, title string) string {
+	if title == "" {
+		return ""
+	}
+	taken := map[string]bool{}
+	for _, kid := range s.childIDs(parent) {
+		taken[s.pages[kid].Title] = true
+	}
+	try := title
+	for i := 2; taken[try]; i++ {
+		suffix := " (" + strconv.Itoa(i) + ")"
+		try = document.CutName(title, cowork.MaxTitleRunes-len(suffix)) + suffix
+	}
+	return try
 }
 
 // changeTask runs change on p and keeps what it leaves; the caller

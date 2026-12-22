@@ -1,3 +1,5 @@
+import type { FilePort } from "@garam/design/cowork/files/port";
+
 import {
   ClosingService,
   CoworkPageService,
@@ -17,6 +19,7 @@ import { type TaskCalls, taskCalls } from "./tasks";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type { Sheet } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
+import { filePort } from "./coworkFiles";
 
 // The types of what the Cowork takes and answers are generated from the
 // core's Go types (make -C garam-desktop gen); these are the page's
@@ -414,12 +417,15 @@ export type ClosingCore = typeof closingCore;
 export const coworkCore: CoworkCore = {
   coworkSpace: (space: string): CoworkSpace =>
     space === "" ? personal : organization(space),
+  files: filePort,
   tasks: taskCalls,
   comments: commentCalls,
 };
 
 export interface CoworkCore {
   coworkSpace: (space: string) => CoworkSpace;
+  // The files of a space; absent, the screens draw and take none.
+  files?: (space: string) => FilePort;
   // The tasks of the spaces; absent, the screens draw and offer none.
   tasks?: TaskCalls;
   comments?: CommentCalls;

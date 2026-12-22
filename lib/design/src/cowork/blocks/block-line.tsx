@@ -121,6 +121,11 @@ export function BlockLine({
       <p className="flex items-center gap-2 py-1 text-page">
         <FileIcon aria-hidden className="size-4 text-muted-foreground" />
         {b.file?.name}
+        {b.file?.onPC && (
+          <span className="text-xs text-muted-foreground">
+            {t("file.onPC")}
+          </span>
+        )}
       </p>
     );
   if (b.type === "table" && b.rows?.length) {

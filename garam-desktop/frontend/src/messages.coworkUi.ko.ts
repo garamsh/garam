@@ -148,6 +148,7 @@ export const coworkWordsKo: Record<Word, string> = {
   "file.tooLarge": "파일 하나는 {limit}까지 올릴 수 있어요.",
   "file.full": "남은 용량이 부족해요. {left} 남았어요.",
   "file.returning": "지운 파일의 자리는 7일 뒤에 돌아와요.",
+  "file.onPC": "주인의 PC에 있음",
   lineMenu: "줄 메뉴",
   dragToMove: "끌어서 옮기기",
   turnInto: "바꾸기",

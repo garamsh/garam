@@ -284,3 +284,16 @@ describe("a file line of an older body", () => {
     expect(toMarkdown(blocks, () => "")).toBe(old);
   });
 });
+
+describe("a file line of a shared page's copy", () => {
+  const body = "[plan.pdf](file:pc:p-1)";
+
+  it("is a name on the owner's PC, and written back as it stood", () => {
+    const blocks = fromMarkdown(body, "me");
+    expect(blocks[0]).toMatchObject({
+      type: "file",
+      file: { name: "plan.pdf", onPC: true },
+    });
+    expect(toMarkdown(blocks, () => "")).toBe(body);
+  });
+});

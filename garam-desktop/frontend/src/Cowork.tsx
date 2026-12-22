@@ -1,5 +1,6 @@
 import { CoworkProvider, type CoworkEnv } from "@garam/design/cowork/env/env";
 import type { Word as CoworkWord } from "@garam/design/cowork/env/words";
+import type { FilePort } from "@garam/design/cowork/files/port";
 import { Palette } from "@garam/design/cowork/palette/palette";
 import {
   discard,
@@ -57,6 +58,8 @@ interface Kept {
   // and no account's.
   account: string;
   port: Port;
+  // One for the space's life: the uploads under way are kept by it.
+  files?: FilePort;
   place: Place;
   opened?: { id: string; comment?: string };
   // The person as the space names them, and the titles its lines name
@@ -87,6 +90,7 @@ const keptFor = (core: CoworkCore, space: string, account: string): Kept => {
       () => made.viewer,
       (id) => made.pages[id]?.title ?? "",
     ),
+    files: core.files?.(space),
     place: { at: "home" },
     viewer: "",
     pages: {},
@@ -461,6 +465,7 @@ function SpaceCowork({
     signedIn: { person: owner || OWNER, org: space },
     tasks,
     comments,
+    files: keptFor(core, space, owner).files,
     people: [...named.values()],
     teams: [],
     find: port,

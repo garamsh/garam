@@ -30,8 +30,13 @@ function readLine(markdown: string): Said {
   if (/^---+$/.test(line.trim())) return { type: "divider", text: "" };
   const page = /^\[[^[\]\n]*\]\(node:([^()\s]+)\)$/.exec(line);
   if (page) return { type: "page", text: "", ref: page[1] };
-  const file = /^\[([^[\]\n]*)\]\(file:[^()\s]+\)$/.exec(line);
-  if (file) return { type: "file", text: "", file: { name: file[1] } };
+  const file = /^\[([^[\]\n]*)\]\(file:(pc:)?[^()\s]+\)$/.exec(line);
+  if (file)
+    return {
+      type: "file",
+      text: "",
+      file: { name: file[1], ...(file[2] && { onPC: true }) },
+    };
   const question = /^\[\]\(question:([^()\s]+)\)$/.exec(line);
   if (question) return { type: "question", text: "", ref: question[1] };
   if (/^<!-- bot .*-->$/.test(line)) return { type: "hidden", text: "" };

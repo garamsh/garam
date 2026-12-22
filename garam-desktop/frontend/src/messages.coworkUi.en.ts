@@ -148,6 +148,7 @@ export const coworkWordsEn: Record<Word, string> = {
   "file.tooLarge": "One file can be up to {limit}.",
   "file.full": "Not enough room. {left} left.",
   "file.returning": "The room of deleted files comes back after 7 days.",
+  "file.onPC": "On the owner's PC",
   lineMenu: "Line menu",
   dragToMove: "Drag to move",
   turnInto: "Turn into",

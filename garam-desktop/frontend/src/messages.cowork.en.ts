@@ -58,7 +58,6 @@ export const coworkEn = {
     "It and what it holds are deleted with their history. This cannot be undone.",
   "cowork.memoryEmpty": "No bot has kept a memory here yet",
   "cowork.memoryOrg": "A bot’s memory is read by the bot and its owner.",
-  "cowork.fileOf": "{type}, {size}",
   "cowork.noFile": "No file yet",
   "cowork.readFailed": "Couldn’t read the Cowork: {reason}",
   "cowork.writeFailed": "Couldn’t change the Cowork: {reason}",

@@ -60,7 +60,6 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
     "이 항목과 담긴 것이 기록과 함께 지워집니다. 되돌릴 수 없습니다.",
   "cowork.memoryEmpty": "아직 여기에 기억을 둔 봇이 없어요",
   "cowork.memoryOrg": "봇의 기억은 그 봇과 주인만 읽습니다.",
-  "cowork.fileOf": "{type}, {size}",
   "cowork.noFile": "아직 파일이 없어요",
   "cowork.readFailed": "Cowork를 읽지 못했어요: {reason}",
   "cowork.writeFailed": "Cowork를 바꾸지 못했어요: {reason}",

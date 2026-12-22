@@ -20,5 +20,4 @@ allowBuilds:
 
 # pdf.js draws in Node with this native canvas; the screens run in a
 # browser, which has its own.
-ignoredOptionalDependencies:
-  - "@napi-rs/canvas"
+ignoredOptionalDependencies: ["@napi-rs/canvas"]

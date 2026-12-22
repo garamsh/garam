@@ -791,6 +791,15 @@ keyring, and calls the connectors' servers itself.
   waits for its owner. An organization's Cowork and the chat go on
   ([ADR-0385](./adr/0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)).
   A damaged file is named in one line. The screens reach pages by ID.
+- Files of any kind in Cowork are not built
+  ([ADR-0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)).
+  A dropped file is still kept in its line as a picture of up to 400 KiB
+  or as a name alone. What is decided: a file is a page the line links,
+  sent and sealed in parts of 4 MiB, on this PC for the personal space
+  and through the core for an organization; the core serves files to the
+  screens on a loopback address of its own; the renderers are one
+  registry in `lib/design`; HTML and SVG are framed without reach of the
+  app; and a bot saves a file to its workspace and adds one from it.
   The rest of the desktop still reaches them through a projection onto nodes by path (`.trash` and `.memory` are
   two reserved pages), and a bot reaches them through `bottool`; moving
   those onto IDs is unbuilt

@@ -21,7 +21,7 @@ export function moreItems(
     history?: () => void;
     markdown: () => void;
     saveTemplate?: () => void;
-    duplicate: () => void;
+    duplicate?: () => void;
   },
   // What the app adds, after the screen's own.
   extra: MoreItem[] = [],
@@ -47,7 +47,7 @@ export function moreItems(
       key: "s",
       run: run.saveTemplate,
     });
-  if (!readOnly)
+  if (!readOnly && run.duplicate)
     items.push({
       id: "duplicate",
       label: t("duplicate"),

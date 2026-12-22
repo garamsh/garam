@@ -374,42 +374,33 @@ func fileNameOf(p page.Page) string {
 	return p.Title
 }
 
-// FileContent is one version of a page's file, read where it is kept.
-type FileContent struct {
-	File document.CoworkFile
-	// Tag changes with the bytes.
-	Tag string
-	// Open reads it, and answers ErrUnknownNode once the page is gone.
-	Open func(context.Context) (io.ReadSeekCloser, error)
-}
-
 // PageFile answers the file of the page id as it stands: ErrNoFile
 // where it holds none.
-func (s *Store) PageFile(_ context.Context, id string) (FileContent, error) {
+func (s *Store) PageFile(_ context.Context, id string) (document.FileContent, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.vault.Locked(); err != nil {
-		return FileContent{}, err
+		return document.FileContent{}, err
 	}
 	p, err := s.pageByID(id)
 	if err != nil {
-		return FileContent{}, err
+		return document.FileContent{}, err
 	}
 	if p.File == nil {
-		return FileContent{}, document.ErrNoFile
+		return document.FileContent{}, document.ErrNoFile
 	}
 	info := *p.File
-	out := FileContent{
+	out := document.FileContent{
 		File: document.CoworkFile{Page: id, Name: fileNameOf(p), Type: info.MediaType, Size: int64(info.Bytes), Version: p.Version},
 		Tag:  info.ID,
 	}
 	if info.ID == "" {
 		data, err := s.vault.File(id)
 		if errors.Is(err, fs.ErrNotExist) {
-			return FileContent{}, document.ErrNoFile
+			return document.FileContent{}, document.ErrNoFile
 		}
 		if err != nil {
-			return FileContent{}, err
+			return document.FileContent{}, err
 		}
 		// An earlier release told the type by the name, so it is told
 		// again from the bytes.

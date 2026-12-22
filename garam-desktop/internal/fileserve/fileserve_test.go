@@ -97,7 +97,9 @@ func TestRead_ExposesTheRangeHeadersToTheAppAlone(t *testing.T) {
 		res, body := do(t, http.MethodGet, address, "", "Origin", app, "Range", c.ranges)
 		assert.Equal(t, c.status, res.StatusCode, c.ranges)
 		assert.Equal(t, c.contentRange, res.Header.Get("Content-Range"), c.ranges)
-		if c.status != http.StatusRequestedRangeNotSatisfiable {
+		if c.status == http.StatusRequestedRangeNotSatisfiable {
+			assert.Equal(t, "no-store", res.Header.Get("Cache-Control"), c.ranges)
+		} else {
 			assert.Equal(t, c.body, body, c.ranges)
 		}
 		assert.Equal(t, app, res.Header.Get("Access-Control-Allow-Origin"), c.ranges)
@@ -154,7 +156,7 @@ func TestView_FramesHTMLAndSVGUnderTheirPolicy(t *testing.T) {
 func TestSend_TakesTheAppsOriginAlone(t *testing.T) {
 	s := listen(t, time.Now)
 	var taken []string
-	address := s.Send(4, func(_ context.Context, r io.Reader) error {
+	address := s.Send("", 4, func(_ context.Context, r io.Reader) error {
 		body, err := io.ReadAll(r)
 		if err == nil {
 			taken = append(taken, string(body))
@@ -216,4 +218,86 @@ func TestPort_LetsAnAddressLapse(t *testing.T) {
 	}
 	c.now = c.now.Add(61 * time.Minute)
 	assert.Equal(t, http.StatusNotFound, status(read))
+}
+
+// A refused request extends nothing, and an accepted one does.
+func TestPort_ARefusedRequestDoesNotKeepAnAddress(t *testing.T) {
+	c := &clock{now: time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)}
+	s := listen(t, c.Now)
+	refused, used := s.Read(file("video/mp4")), s.Read(file("video/mp4"))
+
+	c.now = c.now.Add(50 * time.Minute)
+	res, _ := do(t, http.MethodPost, refused, "")
+	assert.Equal(t, http.StatusMethodNotAllowed, res.StatusCode)
+	res, _ = do(t, http.MethodGet, refused, "", "Range", "bytes=20-")
+	assert.Equal(t, http.StatusRequestedRangeNotSatisfiable, res.StatusCode)
+	res, _ = do(t, http.MethodOptions, refused, "", "Origin", app)
+	assert.Equal(t, http.StatusNoContent, res.StatusCode)
+	res, _ = do(t, http.MethodGet, used, "")
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+
+	c.now = c.now.Add(20 * time.Minute)
+	res, _ = do(t, http.MethodGet, refused, "")
+	assert.Equal(t, http.StatusNotFound, res.StatusCode)
+	res, _ = do(t, http.MethodGet, used, "")
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+}
+
+func TestPort_AnAddressOfAFileThatIsGoneEnds(t *testing.T) {
+	s := listen(t, time.Now)
+	gone := true
+	f := file("image/png")
+	open := f.Open
+	f.Open = func(ctx context.Context) (io.ReadSeekCloser, error) {
+		if gone {
+			return nil, fileserve.ErrGone
+		}
+		return open(ctx)
+	}
+	address := s.Read(f)
+
+	res, _ := do(t, http.MethodGet, address, "")
+	assert.Equal(t, http.StatusNotFound, res.StatusCode)
+	gone = false
+	res, _ = do(t, http.MethodGet, address, "")
+	assert.Equal(t, http.StatusNotFound, res.StatusCode, "ended, whatever the file does later")
+}
+
+func TestPort_SigningOutEndsTheOrganizationsAddresses(t *testing.T) {
+	s := listen(t, time.Now)
+	theirs := file("image/png")
+	theirs.Space = "org-1"
+	mine, shared := s.Read(file("image/png")), s.Read(theirs)
+	send := s.Send("org-1", 4, func(context.Context, io.Reader) error { return nil })
+
+	s.EndOrganizations()
+
+	for address, status := range map[string]int{mine: http.StatusOK, shared: http.StatusNotFound} {
+		res, _ := do(t, http.MethodGet, address, "")
+		assert.Equal(t, status, res.StatusCode)
+	}
+	res, _ := do(t, http.MethodPut, send, "abcd", "Origin", app)
+	assert.Equal(t, http.StatusNotFound, res.StatusCode)
+}
+
+func TestSend_TakesOneRequestAtATimeAndSaysWhyItRefused(t *testing.T) {
+	s := listen(t, time.Now)
+	arrived, release := make(chan struct{}), make(chan struct{})
+	address := s.Send("", 4, func(context.Context, io.Reader) error {
+		arrived <- struct{}{}
+		<-release
+		return &fileserve.Refusal{Status: http.StatusTooManyRequests, Code: "cowork.files_full", Left: 7}
+	})
+	first := make(chan string)
+	go func() {
+		_, body := do(t, http.MethodPut, address, "abcd", "Origin", app)
+		first <- body
+	}()
+	<-arrived
+
+	res, _ := do(t, http.MethodPut, address, "abcd", "Origin", app)
+	assert.Equal(t, http.StatusConflict, res.StatusCode)
+
+	close(release)
+	assert.JSONEq(t, `{"status":429,"code":"cowork.files_full","left":7}`, <-first)
 }

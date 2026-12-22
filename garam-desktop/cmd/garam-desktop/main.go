@@ -104,8 +104,14 @@ func main() {
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
 	go personalBots.Retry(context.Background())
+	// The files of Cowork are served beside the app's own assets, and a
+	// document framed from there reaches nothing of the app.
+	files, err := fileserve.Listen(fileserve.AppOrigin(runtime.GOOS), time.Now)
+	if err != nil {
+		log.Fatal(err)
+	}
 	unsent := cowork.Unsent()
-	hooks := app.AccountHooks{SignedIn: personalBots.Retry, Known: unsent.KeepFor}
+	hooks := app.AccountHooks{SignedIn: personalBots.Retry, Known: unsent.KeepFor, SignedOut: files.EndOrganizations}
 	if hub.Apps != nil {
 		hooks.Disconnected = hub.Apps.Unbind
 	}
@@ -125,12 +131,6 @@ func main() {
 			return app.MoveDocuments(ctx, hub.Documents, cowork)
 		}), ask)
 	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() })
-	// The files of Cowork are served beside the app's own assets, and a
-	// document framed from there reaches nothing of the app.
-	files, err := fileserve.Listen(fileserve.AppOrigin(runtime.GOOS), time.Now)
-	if err != nil {
-		log.Fatal(err)
-	}
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -170,6 +170,11 @@ func main() {
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
 			app.Bound(app.NewDocumentService(hub.Documents)),
 			app.Bound(coworkNodes),
+			app.Bound(app.NewCoworkFileService(cowork,
+				func(org string) app.FileSpace { return signedIn.OrgFiles(org) }, files, coworkNodes,
+				func(name string) (string, error) {
+					return wails.Dialog.SaveFile().SetFilename(name).PromptForSingleSelection()
+				})),
 			app.Bound(pages),
 			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn)),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
@@ -202,6 +207,14 @@ func main() {
 			Handler: application.AssetFileServerFS(dist),
 		},
 	}
+	// An upload nothing has been sent to for a day goes.
+	go func() {
+		for range time.Tick(time.Hour) {
+			if err := cowork.SweepUploads(context.Background()); err != nil {
+				slog.Warn("abandoned uploads were not cleared", "error", err)
+			}
+		}
+	}()
 	handKey := fileserve.Shut(&options, files.Origin())
 	wails = application.New(options)
 	window = wails.Window.NewWithOptions(windowOptions())

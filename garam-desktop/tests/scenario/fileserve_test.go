@@ -137,7 +137,7 @@ func runProbe(blocks string) error {
 		"webm":    read["video.webm"],
 		"mp4":     read["video.mp4"],
 		"text":    files.Read(held("notes.txt", "text/plain", []byte("0123456789"))),
-		"send": files.Send(1<<10, func(_ context.Context, r io.Reader) error {
+		"send": files.Send("", 1<<10, func(_ context.Context, r io.Reader) error {
 			body, err := io.ReadAll(r)
 			saw.add(&saw.Sent, string(body))
 			return err

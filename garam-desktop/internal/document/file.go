@@ -1,6 +1,8 @@
 package document
 
 import (
+	"context"
+	"io"
 	"strconv"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -63,11 +65,22 @@ var (
 // ErrUploadSize refuses a file over limit bytes.
 func ErrUploadSize(limit int64) error {
 	return errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.file_size",
-		"the file is larger than a file may be", map[string]string{"limit": strconv.FormatInt(limit, 10)})
+		"the file is larger than a file may be",
+		map[string]string{"limit": strconv.FormatInt(limit, 10), "mib": strconv.FormatInt(limit>>20, 10)})
 }
 
 // ErrFilesFull refuses a file with no room: left is the bytes free.
 func ErrFilesFull(left int64) error {
 	return errorx.NewWithCode(errorx.KindResourceExhausted, "cowork.files_full",
 		"there is no room left for the file", map[string]string{"left": strconv.FormatInt(left, 10)})
+}
+
+// FileContent is one version of a page's file, read where it is kept.
+type FileContent struct {
+	File CoworkFile
+	// Tag changes with the bytes.
+	Tag string
+	// Open reads it, and answers an error of the not-found, permission or
+	// locked kind once the file is not to be read any more.
+	Open func(context.Context) (io.ReadSeekCloser, error)
 }

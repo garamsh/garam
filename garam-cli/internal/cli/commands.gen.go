@@ -28,7 +28,7 @@ var apiOperations = []apiOperation{
 			{Name: "nickname", In: "body", Kind: "string", Required: true, Help: "The new nickname, 1 to 100 characters once trimmed."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "nickname"},
+		Columns:  []string{"grn", "nickname", "hasPassword"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUpdateMeRequestWithBody(server, contentType, body)
 		},

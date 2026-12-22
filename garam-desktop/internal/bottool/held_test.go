@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -151,6 +152,14 @@ func TestHeldTasks_OfThePersonalCoworkAreDoneOnceHoweverAnApprovalEnds(t *testin
 	})
 }
 
+// toolsOfReg are the tools of an organization's bot, whose tasks to
+// others wait in sent.held.
+func toolsOfReg(org *orgTasks, sent *messages) bottool.Service {
+	return bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{OrganizationTasks: org}, &servers{}, nil, always,
+		bottool.WithHeldTasks(sent.held),
+		bottool.WithChannels(func(context.Context, string) (string, error) { return "org:acme", nil }))
+}
+
 // heldByReg holds one task of an organization's bot in a new Cowork,
 // and answers it with its store.
 func heldByReg(t *testing.T, org *orgTasks, sent *messages) (*disk.Store, bottool.HeldTask) {
@@ -158,10 +167,7 @@ func heldByReg(t *testing.T, org *orgTasks, sent *messages) (*disk.Store, bottoo
 	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	sent.hold, sent.held = true, approvals(store, nil, nil, org, sent)
-	s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{OrganizationTasks: org}, &servers{}, nil, always,
-		bottool.WithHeldTasks(sent.held),
-		bottool.WithChannels(func(context.Context, string) (string, error) { return "org:acme", nil }))
-	assertHeld(t, s.Call(t.Context(), call(tasktool.GiveTask, `{"to":"grn:acme/iam/user/kim","title":"Ship"}`)))
+	assertHeld(t, toolsOfReg(org, sent).Call(t.Context(), call(tasktool.GiveTask, `{"to":"grn:acme/iam/user/kim","title":"Ship"}`)))
 	held := heldTasks(t, sent)
 	require.Len(t, held, 1)
 	return store, held[0]
@@ -292,4 +298,83 @@ func TestHeldTasks_SentAndNotKeptAsAllowedSayJustThat(t *testing.T) {
 
 	assert.Len(t, org.given, 1)
 	assert.Empty(t, heldTasks(t, sent))
+}
+
+// TestHeldTasks_CalledForAgainWaitOnce holds that the same task waits
+// once, and that one that differs in anything it says waits beside it.
+func TestHeldTasks_CalledForAgainWaitOnce(t *testing.T) {
+	s, _, _, sent := tasksOfMira(t)
+	ctx := t.Context()
+	sent.hold = true
+	give := func(bot, arguments string) {
+		c := call(tasktool.GiveTask, arguments)
+		c.Bot = bot
+		assertHeld(t, s.Call(ctx, c))
+	}
+	const same = `{"to":"noor","title":"Ship","body":"All of it","due":"2027-01-02","question":"When?","buttons":[{"label":"Now"}]}`
+	for range 3 {
+		give("mira", same)
+	}
+	first := heldTasks(t, sent)
+	require.Len(t, first, 1)
+	for i, other := range []string{
+		strings.Replace(same, "Ship", "Test", 1), strings.Replace(same, "All of it", "Some", 1),
+		strings.Replace(same, "01-02", "01-03", 1), strings.Replace(same, "When?", "Why?", 1),
+		strings.Replace(same, "Now", "Later", 1), strings.Replace(same, `"noor"`, `"zoe"`, 1),
+	} {
+		give("mira", other)
+		assert.Len(t, heldTasks(t, sent), i+2, other)
+	}
+	give("zoe", same)
+	all := heldTasks(t, sent)
+	require.Len(t, all, 8, "another bot's is its own")
+	assert.Equal(t, first[0], all[0])
+
+	id, over := answered(t, s.Call(ctx, call(tasktool.GiveTask, `{"to":"me","title":"Mine","body":"One"}`)))
+	onPage := on(id, over, `,"to":"noor"`)
+	give("mira", onPage)
+	give("mira", onPage)
+	assert.Len(t, heldTasks(t, sent), 9)
+	for _, body := range []string{"Two", "One"} {
+		edited := s.Call(ctx, call(bottool.EditNode, `{"id":"`+id+`","body":"`+body+`"}`))
+		require.False(t, edited.Failed, edited.Text)
+	}
+	give("mira", onPage)
+	assert.Len(t, heldTasks(t, sent), 10, "the page is at another version, though it says the same")
+}
+
+// TestHeldTasks_ApprovedAndNotKnownToBeDoneAreNotHeldAgain holds that a
+// bot calling again for a task that is being sent, or that may have
+// been, is told so and nothing more waits; and that it may once the
+// owner dropped it.
+func TestHeldTasks_ApprovedAndNotKnownToBeDoneAreNotHeldAgain(t *testing.T) {
+	org, sent := &orgTasks{began: make(chan struct{}), end: make(chan struct{}), lost: true}, &messages{}
+	store, one := heldByReg(t, org, sent)
+	s := toolsOfReg(org, sent)
+	again := func() bottool.Answer {
+		return s.Call(t.Context(), call(tasktool.GiveTask, `{"to":"grn:acme/iam/user/kim","title":"Ship"}`))
+	}
+	done := make(chan error)
+	go func() { done <- sent.held.Approve(t.Context(), one.ID, false) }()
+	<-org.began
+	running := again()
+	assert.True(t, running.Failed)
+	assert.Contains(t, running.Text, "it is being sent now")
+	assert.Len(t, heldTasks(t, sent), 1)
+	close(org.end)
+	require.ErrorIs(t, <-done, bottool.ErrHeldUnsure)
+
+	unknown := again()
+	assert.True(t, unknown.Failed)
+	assert.Contains(t, unknown.Text, "it is not known whether it was sent")
+	require.Len(t, heldTasks(t, sent), 1)
+	require.NoError(t, sent.held.Refuse(t.Context(), one.ID))
+	assertHeld(t, again())
+
+	// An approval the app closed in is told as unknown before the owner
+	// has listed what waits.
+	closedIn(t, store)
+	sent.held = approvals(store, nil, nil, org, sent)
+	s = toolsOfReg(org, sent)
+	assert.Contains(t, again().Text, "it is not known whether it was sent")
 }

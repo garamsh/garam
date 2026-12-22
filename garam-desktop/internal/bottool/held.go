@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"reflect"
 	"slices"
 	"sync"
 	"time"
@@ -123,6 +124,12 @@ var (
 	// good could not be kept.
 	ErrHeldNotAllowed = errorx.NewWithCode(errorx.KindUnavailable, "held_task.not_allowed",
 		"the task was sent, but it could not be kept that it is always allowed", nil)
+	// What a bot is told that calls again for a task the owner approved.
+	errTaskRunning = errorx.New(errorx.KindFailedPrecondition,
+		"your owner approved this same task and it is being sent now, so do not send it again")
+	errTaskUnknown = errorx.New(errorx.KindFailedPrecondition,
+		"your owner approved this same task and it is not known whether it was sent, so it was not sent again: "+
+			"it waits for your owner to look into it")
 	// errNoHeld is a hub that keeps no held task.
 	errNoHeld = errorx.New(errorx.KindUnavailable,
 		"this needs the owner's approval first, and the hub cannot keep it for them now")
@@ -190,13 +197,43 @@ func (h *HeldTasks) change(ctx context.Context, f func([]keptTask) ([]keptTask, 
 	return h.store.KeepHeldTasks(ctx, data)
 }
 
-// hold keeps k for the owner, a comment that waits already once.
+// asks says whether k is the task was, called for again: the same words
+// to the same one, on the page as it was then.
+func (k keptTask) asks(was keptTask) bool {
+	return k.Comment == nil && was.Comment == nil &&
+		k.Bot == was.Bot && k.Organization == was.Organization && k.To == was.To && k.Move == was.Move &&
+		k.Page == was.Page && k.Version == was.Version && k.Over == was.Over && k.Parent == was.Parent &&
+		k.Title == was.Title && k.Body == was.Body && k.Due == was.Due && reflect.DeepEqual(k.Question, was.Question)
+}
+
+// hold keeps k for the owner, once where it waits already. A task that
+// was approved and is not known to be done is refused to its bot, which
+// would else give it twice.
 func (h *HeldTasks) hold(ctx context.Context, k keptTask) error {
 	// The ID names the page a new task of the personal Cowork takes.
 	k.ID, k.State, k.HeldAt = uuid.NewString(), TaskHeld, h.now().UTC()
+	// An approval that was cut short is settled before k is held to it.
+	if _, err := h.waiting(ctx); err != nil {
+		return err
+	}
 	return h.change(ctx, func(all []keptTask) ([]keptTask, error) {
 		if slices.ContainsFunc(all, k.repeats) {
 			return all, nil
+		}
+		var approved error
+		for _, was := range all {
+			switch {
+			case !k.asks(was):
+			case was.State == TaskHeld:
+				return all, nil
+			case was.State == TaskRunning:
+				approved = errTaskRunning
+			default:
+				approved = errTaskUnknown
+			}
+		}
+		if approved != nil {
+			return nil, approved
 		}
 		return append(all, k), nil
 	})

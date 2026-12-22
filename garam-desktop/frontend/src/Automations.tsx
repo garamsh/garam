@@ -188,6 +188,13 @@ function Row({
       <p className="line-clamp-3 text-sm whitespace-pre-wrap text-muted-foreground">
         {one.instruction}
       </p>
+      {one.status.held && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            one.status.unchecked ? "automations.unchecked" : "automations.held",
+          )}
+        </p>
+      )}
       {one.status.error && (
         <p role="alert" className="text-xs text-danger">
           {t("automations.failed", { reason: one.status.error })}
@@ -200,12 +207,16 @@ function Row({
             ? moment(format, one.status.lastFiredAt)
             : t("automations.never")}
         </dd>
-        <dt className="text-muted-foreground">{t("automations.next")}</dt>
-        <dd>
-          {one.status.nextAt
-            ? moment(format, one.status.nextAt)
-            : t("automations.noneWhileOff")}
-        </dd>
+        {!one.status.held && (
+          <>
+            <dt className="text-muted-foreground">{t("automations.next")}</dt>
+            <dd>
+              {one.status.nextAt
+                ? moment(format, one.status.nextAt)
+                : t("automations.noneWhileOff")}
+            </dd>
+          </>
+        )}
       </dl>
       <div className="flex justify-end gap-2">
         {/* A file that holds no automation is changed in the file. */}

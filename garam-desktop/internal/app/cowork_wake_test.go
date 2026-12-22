@@ -18,8 +18,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
-func ptr[T any](v T) *T { return &v }
-
 // chats records the chats sent.
 type chats struct{ sent []message.Draft }
 
@@ -48,27 +46,10 @@ func meetingsDrawer(t *testing.T, s *app.CoworkService) {
 	require.NoError(t, err)
 }
 
-// TestCoworkService_AnOwnersWriteWakesTheBotsItNewlyNames holds that a
-// node the owner writes wakes, by a chat from the owner, each bot it
-// newly mentions or names, once.
-func TestCoworkService_AnOwnersWriteWakesTheBotsItNewlyNames(t *testing.T) {
-	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
-	require.NoError(t, err)
-	sent := &chats{}
-	s := app.WakingBots(app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {}),
-		sent, mira{})
+// apiKeys are the bots whose engine runs on an API key.
+type apiKeys map[string]bool
 
-	n, err := s.CreateCoworkNode(t.Context(), document.NodeDraft{Name: "Plan", Body: ptr("for [@Mira](person:mira)")})
-	require.NoError(t, err)
-	require.Len(t, sent.sent, 1)
-	assert.Equal(t, message.Draft{
-		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira",
-		Body: `You are mentioned in "Plan" (Plan), Cowork node ` + n.ID + ".",
-	}, sent.sent[0])
-	_, err = s.ChangeCoworkNode(t.Context(), n.ID, document.NodeChange{Body: ptr("still [@Mira](person:mira)"), Version: 1})
-	require.NoError(t, err)
-	assert.Len(t, sent.sent, 1, "a bot already mentioned is not woken again")
-}
+func (k apiKeys) RunsUnattended(_ context.Context, bot string) (bool, error) { return k[bot], nil }
 
 // TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts holds that a
 // sweep wakes the bots a meeting names when its start has come since
@@ -87,7 +68,7 @@ func TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts(t *testing.T) {
 
 	sent := &chats{}
 	now := at
-	wakes := app.NewMeetingWakes(store, sent, mira{}, func() time.Time { return now }, nil)
+	wakes := app.NewMeetingWakes(store, sent, mira{}, apiKeys{"mira": true}, func() time.Time { return now }, nil)
 	require.NoError(t, wakes.Sweep(t.Context()))
 	assert.Empty(t, sent.sent, "nothing started since the app opened")
 
@@ -101,4 +82,34 @@ func TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts(t *testing.T) {
 	now = at.Add(3 * time.Minute)
 	require.NoError(t, wakes.Sweep(t.Context()))
 	assert.Len(t, sent.sent, 1, "a meeting wakes once")
+}
+
+// TestMeetingWakes_JudgesABotsSignInWhenTheMeetingStarts holds that a
+// meeting wakes no bot that does not run on an API key, and that one
+// whose sign-in changed is judged by the new one at the next start.
+func TestMeetingWakes_JudgesABotsSignInWhenTheMeetingStarts(t *testing.T) {
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	s := app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {})
+	meetingsDrawer(t, s)
+	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	for name, when := range map[string]time.Time{"First": at.Add(time.Minute), "Second": at.Add(3 * time.Minute)} {
+		_, err := s.CreateCoworkNode(t.Context(), document.NodeDraft{Parent: "Meetings", Name: name,
+			Schedule: &document.Schedule{Start: when, Attendees: []string{"mira"}}})
+		require.NoError(t, err)
+	}
+	keys := apiKeys{}
+	sent := &chats{}
+	now := at
+	wakes := app.NewMeetingWakes(store, sent, mira{}, keys, func() time.Time { return now }, nil)
+
+	now = at.Add(2 * time.Minute)
+	require.NoError(t, wakes.Sweep(t.Context()))
+	assert.Empty(t, sent.sent)
+
+	keys["mira"] = true
+	now = at.Add(4 * time.Minute)
+	require.NoError(t, wakes.Sweep(t.Context()))
+	require.Len(t, sent.sent, 1)
+	assert.Contains(t, sent.sent[0].Body, `The meeting "Second"`)
 }

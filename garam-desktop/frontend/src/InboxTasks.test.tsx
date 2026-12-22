@@ -116,10 +116,12 @@ test("answers a task's question beside the list by picking a button", async () =
   const answer = vi.fn(async () => ({
     task: task({ stage: "delivered" as never }),
   }));
-  show({ answer });
+  const questions = vi.fn(async () => [question()]);
+  show({ answer, questions });
 
   fireEvent.click(await rowOf(/Pick a day/));
   fireEvent.click(await screen.findByRole("button", { name: "Friday" }));
+  expect(questions).toHaveBeenCalledWith("", "p");
 
   await waitFor(() =>
     expect(answer).toHaveBeenCalledWith("", "p", "q1", { button: 0 }),

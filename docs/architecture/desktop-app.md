@@ -348,6 +348,15 @@ records and its invitations, each checked by the organization's own
 server. Usage has no screen: the core binds none of what it reads, and
 it is not listed.
 
+`TeamService` reads and changes an organization's teams, the platform's
+groups: the teams with the team each is under
+([ADR-0396](./adr/0396-contacts-are-teams-people-and-bots-and-a-question-to-a-team-is-asked-openly-and-answered-for.md)),
+a team's members, the organization's bots and who is online, and it
+creates, renames, moves and deletes a team and adds and removes a
+member. The platform alone decides who may, and its refusal of a change
+to the tree keeps its code. A server that gives no parent shows every
+team at the top. No screen draws them yet.
+
 A bot is talked to in Chat alone
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)).
 Its details are one profile panel (`BotProfile.tsx`), opened beside the

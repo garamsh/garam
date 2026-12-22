@@ -120,6 +120,57 @@ export interface Overview {
 }
 
 /**
+ * Presence is what a member or a bot of an organization last reported
+ * of itself.
+ */
+export interface Presence {
+    /**
+     * Who is the GRN of the member or the bot.
+     */
+    "who": string;
+
+    /**
+     * Status is online, away or offline.
+     */
+    "status": string;
+}
+
+/**
+ * Team is one of an organization's teams, which the platform calls a
+ * group. It is no group of this PC's hub.
+ */
+export interface Team {
+    /**
+     * ID is what the organization's paths name the team by.
+     */
+    "id": string;
+    "grn": string;
+
+    /**
+     * Name is what the organization calls it.
+     */
+    "name": string;
+
+    /**
+     * Parent is the GRN of the team it stands directly under, empty at
+     * the top and where the account may not read that team.
+     */
+    "parent": string;
+}
+
+/**
+ * TeamBot is a bot of an organization, as a team may hold it: one it
+ * runs, or a personal bot registered with it.
+ */
+export interface TeamBot {
+    /**
+     * ID is the bot's GRN.
+     */
+    "id": string;
+    "name": string;
+}
+
+/**
  * UsageNotice is one stop of a bot's workspace the organization was
  * told of.
  */

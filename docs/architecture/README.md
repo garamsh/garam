@@ -2857,3 +2857,14 @@ ADRs:
   — the Cowork's column holds its pins and pages alone; the trash, the
   home and new nodes are reached from its row, the palette and a page's
   command menu; supersedes 0291 in part; accepted
+- [0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
+  — a bot makes, changes, starts and stops, gives to, permits and
+  deletes other bots by switches on its profile, off at first and done
+  without asking where on, with one more for bots that hold more; never
+  itself, never past what it and its owner hold, recorded each time,
+  thirty an hour for a line of bots; only who could do the same chats
+  with one, gives it a task or changes that task's page; a deleted bot
+  is kept seven days; a PC keeps its bots' switches and garam an
+  organization's; the desktop's allows of connectors and secrets move
+  beside them, and messages between a PC's bots need none; amends 0227,
+  0321 and 0365 in part; accepted, not built

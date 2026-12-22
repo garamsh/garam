@@ -39,7 +39,7 @@ func (b BotBoard) as(ctx context.Context, bot string, scope ...string) (*platfor
 	if err != nil {
 		return nil, a, "", err
 	}
-	return api, a, botGRN(a.Organization, a.Slug), nil
+	return api, a, RegisteredBotGRN(a.Organization, a.Slug), nil
 }
 
 func boardProduct(p platformsdk.Product) bottool.Product {

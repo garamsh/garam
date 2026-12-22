@@ -76,6 +76,14 @@ type DeclarationPage struct {
 	Changes []Change `json:"changes"`
 	// TrustPolicy is the organization's trusted signers (DECL-17), absent where it keeps none.
 	TrustPolicy json.RawMessage `json:"trustPolicy,omitempty"`
+	// Place names the organization and the record (DECL-20), absent where neither has a name.
+	Place *Place `json:"place,omitempty"`
+}
+
+// Place is Place of openapi.yaml.
+type Place struct {
+	Organization string `json:"organization,omitempty"`
+	Cluster      string `json:"cluster,omitempty"`
 }
 
 // declaredObject is DeclaredObject of openapi.yaml: what DECL-7 lets a declaration carry, and no more.
@@ -124,7 +132,7 @@ func (s *Server) watchDeclarations(w http.ResponseWriter, r *http.Request) error
 			s.mu.Unlock()
 			return err
 		}
-		page.TrustPolicy = c.trustPolicy
+		page.TrustPolicy, page.Place = c.trustPolicy, c.place
 		if first {
 			carried, first = page.TrustPolicy, false
 		}

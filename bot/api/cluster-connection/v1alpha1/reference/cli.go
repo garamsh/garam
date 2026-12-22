@@ -259,6 +259,11 @@ func fixtureRequest(name string, args []string) (FixtureRequest, error) {
 			return FixtureRequest{}, fmt.Errorf("read %s: %w", args[1], err)
 		}
 		return FixtureRequest{Cluster: GRN(strings.TrimSpace(args[0])), TrustPolicy: read}, nil
+	case name == "place":
+		if len(args) != 3 {
+			return FixtureRequest{}, usageError("place takes a cluster, an organization's name and a cluster's name")
+		}
+		return FixtureRequest{Cluster: GRN(strings.TrimSpace(args[0])), Place: Place{Organization: args[1], Cluster: args[2]}}, nil
 	case name == "connection":
 		if len(args) != 2 {
 			return FixtureRequest{}, usageError("connection takes a cluster and a file")

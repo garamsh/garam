@@ -53,7 +53,7 @@ func toolBot(t *testing.T, name string) {
 func toolPath(bot, tool string) string { return "/objects/Bot/" + bot + "/tools/" + tool }
 
 // echoList offers one tool, echo, of one string argument.
-const echoList = `{"tools":[{"name":"echo","description":"Says the text back",` +
+const echoList = `{"instructions":"You are the echo.","tools":[{"name":"echo","description":"Says the text back",` +
 	`"inputSchema":{"type":"object","properties":{"text":{"type":"string"}}}}]}`
 
 func putList(t *testing.T, bot string) {
@@ -180,6 +180,7 @@ func toolsKeepList(t *testing.T) {
 	got.unmarshal(t, &list)
 	require.Len(t, list.Tools, 1)
 	assert.Equal(t, "echo", list.Tools[0].Name)
+	assert.Equal(t, "You are the echo.", list.Instructions, "TOOLS-6")
 	assert.JSONEq(t, `{"type":"object","properties":{"text":{"type":"string"}}}`, string(list.Tools[0].InputSchema))
 
 	run(t, "restart")

@@ -735,3 +735,24 @@ test("the search opened in Cowork says where a page is, under one name for its c
     document.querySelector('[data-slot="dialog-overlay"]')?.className,
   ).toContain("flat-shade");
 });
+
+test("Ctrl+K on a Cowork page offers its views, and runs the one chosen", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  await show(searched());
+  toMenu("Cowork");
+  fireEvent.click(await screen.findByRole("treeitem", { name: /Roadmap/ }));
+  await screen.findByRole("textbox", { name: "Title" });
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find, go, create/ });
+  typeIn("view: table");
+  fireEvent.click(within(palette()).getByRole("option", { name: /Table/ }));
+
+  expect(await screen.findByRole("tab", { name: "Table" })).toBeTruthy();
+});

@@ -418,6 +418,26 @@ func TestAdapter_FailsATaskTheHarnessDiesOn(t *testing.T) {
 	assert.Contains(t, end.Reason, "the harness fell over", "the harness's last words")
 }
 
+func TestAdapter_CompletesATaskWithAnUnreadableLineBeforeItsAnswer(t *testing.T) {
+	r := newRig(t)
+	r.start("s")
+
+	events := r.run("s", "one", askUnread)
+
+	assert.Equal(t, "the answer", events[len(events)-2].Text)
+	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome)
+}
+
+func TestAdapter_FailsATaskWhoseResultCannotBeRead(t *testing.T) {
+	r := newRig(t)
+	r.start("s")
+
+	end := done(t, r.run("s", "one", askUnreadEnd))
+
+	assert.Equal(t, v1alpha1.OutcomeFailed, end.Outcome)
+	assert.Equal(t, "the harness ended without a result", end.Reason)
+}
+
 func TestAdapter_ContinuesTheHarnessConversationOfACompletedTask(t *testing.T) {
 	r := newRig(t)
 	r.start("s")

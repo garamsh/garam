@@ -99,6 +99,17 @@ func newControllerRig(t *testing.T) *controllerRig {
 	return &controllerRig{sink: sink, mode: mode, server: server}
 }
 
+// instructedSink is a memorySink that also has words about its entries.
+type instructedSink struct {
+	*memorySink
+	said string
+	err  error
+}
+
+func (s instructedSink) ControllerInstructions(context.Context, toolproxy.Bot, string) (string, error) {
+	return s.said, s.err
+}
+
 // bearer adds a tool token to each request it sends.
 type bearer struct {
 	token string
@@ -285,4 +296,37 @@ func TestController_AsksATokenFromBeforeAStartToTryAgainWhileWarming(t *testing.
 	status, code = restarted.post(t, "hub", old)
 	assert.Equal(t, http.StatusUnauthorized, status)
 	assert.Equal(t, toolproxyapi.CodeInvalidToken, code)
+}
+
+// DMN-9 and CTRL-3: initialize answers what the sink says of the entry, and a sink that fails to say it
+// still has its tools served.
+func TestController_AnswersInitializeWithTheSinksInstructions(t *testing.T) {
+	for name, c := range map[string]struct {
+		said, want string
+		err        error
+	}{
+		"said":   {said: "You are kim.", want: "You are kim."},
+		"failed": {said: "half", err: errors.New("not read"), want: ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newControllerRig(t)
+			mode, err := toolproxy.NewController(toolproxy.ControllerConfig{
+				Sink: instructedSink{memorySink: g.sink, said: c.said, err: c.err}, SigningKey: newKey(t),
+			})
+			require.NoError(t, err)
+			server := httptest.NewServer(mode.Surface())
+			t.Cleanup(server.Close)
+			g.mode, g.server = mode, server
+			token, _, err := mode.Issue(t.Context(), g.sink.bot, "hub")
+			require.NoError(t, err)
+
+			session, err := g.connect(t, "hub", token)
+
+			require.NoError(t, err)
+			assert.Equal(t, c.want, session.InitializeResult().Instructions)
+			listed, err := session.ListTools(t.Context(), nil)
+			require.NoError(t, err)
+			assert.NotEmpty(t, listed.Tools)
+		})
+	}
 }

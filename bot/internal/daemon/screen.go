@@ -293,7 +293,31 @@ func listenOn(socket string, handler http.Handler, mode os.FileMode, allowed []i
 			inner.ServeHTTP(w, r)
 		})
 	}
-	go func() { _ = server.Serve(listener) }()
+	// Close closes only a listener Serve has taken, so the server is
+	// answered once it accepts: a Close at once would otherwise leave
+	// the socket's file for the goroutine to remove, later than a new
+	// socket may stand at the same path.
+	taken := make(chan struct{})
+	announced := &announcedListener{Listener: listener, announce: sync.OnceFunc(func() { close(taken) })}
+	go func() { _ = server.Serve(announced) }()
+	<-taken
 
 	return server, nil
+}
+
+// announcedListener announces its first Accept, which Serve calls after
+// taking the listener, or its Close where Serve ends before that.
+type announcedListener struct {
+	net.Listener
+	announce func()
+}
+
+func (l *announcedListener) Accept() (net.Conn, error) {
+	l.announce()
+	return l.Listener.Accept()
+}
+
+func (l *announcedListener) Close() error {
+	defer l.announce()
+	return l.Listener.Close()
 }

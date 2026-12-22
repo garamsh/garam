@@ -28,7 +28,7 @@ system-deps:
 	@if pkg-config --exists $(PKG_CONFIG_MODULES); then \
 		echo 'system-deps: $(PKG_CONFIG_MODULES) found'; \
 	elif test -n "$$CI"; then \
-		sudo apt-get update -qq && sudo apt-get install -y -qq $(SYSTEM_PACKAGES) && echo 'system-deps: installed $(SYSTEM_PACKAGES)'; \
+		$(REPO_ROOT)/tooling/ci/apt-install.sh $(SYSTEM_PACKAGES) && echo 'system-deps: installed $(SYSTEM_PACKAGES)'; \
 	else \
 		echo 'system-deps: pkg-config finds none of $(PKG_CONFIG_MODULES) — install $(SYSTEM_PACKAGES)'; exit 1; \
 	fi
@@ -112,7 +112,7 @@ PACKAGE_PACKAGES := rpm file libarchive-tools librsvg2-dev libglib2.0-bin
 
 package-deps: system-deps
 	@if test -n "$$CI"; then \
-		sudo apt-get install -y -qq $(PACKAGE_PACKAGES) && echo 'package-deps: installed $(PACKAGE_PACKAGES)'; \
+		$(REPO_ROOT)/tooling/ci/apt-install.sh $(PACKAGE_PACKAGES) && echo 'package-deps: installed $(PACKAGE_PACKAGES)'; \
 	else \
 		echo 'package-deps: needs $(PACKAGE_PACKAGES), not checked outside CI'; \
 	fi
@@ -169,7 +169,7 @@ package: package-deps
 	fi
 	@if test -n "$$CI"; then \
 		docker run --rm -v '$(CURDIR)/$(DIST):/dist:ro' $(FEDORA_TEST_IMAGE) sh -ec \
-			'dnf install -y -q /dist/garam-desktop-$(VERSION).x86_64.rpm; libs="$$(ldd /usr/bin/garam-desktop)"; ! echo "$$libs" | grep "not found"' && \
+			'dnf install -y -q $(DNF_NET) /dist/garam-desktop-$(VERSION).x86_64.rpm; libs="$$(ldd /usr/bin/garam-desktop)"; ! echo "$$libs" | grep "not found"' && \
 		echo 'package: the .rpm installs on $(FEDORA_TEST_IMAGE)'; \
 	fi
 	@echo 'package: $(VERSION)' && ls -l $(DIST)

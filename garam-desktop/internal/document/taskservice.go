@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -28,12 +29,21 @@ type TaskService struct {
 	participants Participants
 	origins      TaskOrigins
 	now          func() time.Time
+	// changed is told the page a task was made or moved on.
+	changed func(page string)
 }
 
 // NewTaskService builds a TaskService over pages.
 func NewTaskService(pages TaskPages, participants Participants, origins TaskOrigins, now func() time.Time) *TaskService {
-	return &TaskService{pages: pages, participants: participants, origins: origins, now: now}
+	return &TaskService{
+		pages: pages, participants: participants, origins: origins, now: now, changed: func(string) {},
+	}
 }
+
+// OnChanged has f told each page a task is made or moved on, so that a
+// screen that shows it reads it again. It is set before the service is
+// used.
+func (s *TaskService) OnChanged(f func(page string)) { s.changed = f }
 
 // TaskPerson is a participant a task names.
 type TaskPerson struct {
@@ -216,19 +226,20 @@ func (s *TaskService) Give(ctx context.Context, who string, d TaskDraft) (Task, 
 			return err
 		}
 		m := MoveRecord{Move: string(cowork.MoveAssign), By: who, At: at, To: to}
-		if ask != nil {
-			m.Question = p.ask(*ask, who, at)
-		}
 		for _, mentioned := range Mentions(d.Body) {
 			p.Record.notice(mentioned, NoticeMentioned, who, at)
 		}
 		p.Record.moved(p.Task, next, m)
+		if ask != nil {
+			p.Record.Moves[len(p.Record.Moves)-1].Question = p.ask(*ask, who, at)
+		}
 		p.Task, p.Due, p.Origin = next, due, d.Origin
 		return nil
 	})
 	if err != nil {
 		return Task{}, err
 	}
+	s.changed(p.ID)
 	return s.task(ctx, p, who), nil
 }
 
@@ -315,6 +326,9 @@ func (s *TaskService) Answer(ctx context.Context, who, page, question string, d 
 	})
 	if stood.ID == "" {
 		return TaskQuestion{}, err
+	}
+	if err == nil {
+		s.changed(page)
 	}
 	return s.questionFor(ctx, who, after, stood), err
 }
@@ -529,16 +543,23 @@ func (s *TaskService) change(ctx context.Context, who, page string, change func(
 	if err != nil {
 		return Task{}, err
 	}
+	s.changed(p.ID)
 	return s.task(ctx, p, who), nil
 }
 
-// check refuses a caller, or one a call names, who is no participant.
+// check refuses a caller, or one a call names, who is neither this PC's
+// person nor one of its bots, named by their ID.
 func (s *TaskService) check(ctx context.Context, who ...string) error {
 	for _, id := range who {
 		if id == "" {
 			continue
 		}
-		if _, err := s.participants.Resolve(ctx, id); err != nil {
+		p, err := s.participants.Resolve(ctx, id)
+		// A group's ID resolves to its lead, which is not who was named.
+		if err == nil && (p.ID != id || p.Kind != participant.KindBot && !IsPerson(id)) {
+			err = participant.ErrUnknown
+		}
+		if err != nil {
 			return errorx.Wrap(err, "name a participant of the task")
 		}
 	}

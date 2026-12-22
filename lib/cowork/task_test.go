@@ -238,3 +238,32 @@ func TestParseOrigin_ReadsWhatStringWrites(t *testing.T) {
 		assert.ErrorIs(t, err, cowork.ErrOrigin, s)
 	}
 }
+
+func TestWhatIsAskedGoesWhenTheTaskLeavesWhoeverHadIt(t *testing.T) {
+	doing := cowork.Task{Status: cowork.StatusDoing, Assignee: "bot", RequestedBy: "owner"}
+	review := cowork.Task{Status: cowork.StatusReview, Assignee: "bot", Next: "owner", RequestedBy: "owner"}
+	to := func(t cowork.Task, assignee string) cowork.Task {
+		t.Assignee = assignee
+		return t
+	}
+	planned := review
+	planned.Status, planned.Next = cowork.StatusPlanned, ""
+
+	for name, c := range map[string]struct {
+		was, now cowork.Task
+		askedBy  string
+		want     bool
+	}{
+		"another's, given to someone else": {doing, to(doing, "other"), "owner", true},
+		"the assignee's, given away":       {review, to(review, "owner"), "bot", true},
+		"another's, given to nobody":       {doing, to(doing, ""), "third", true},
+		"the assignee's, leaving review":   {review, planned, "bot", true},
+		"another's, leaving review":        {review, planned, "third", false},
+		"the same assignee again":          {doing, doing, "owner", false},
+		"a page that was no task":          {cowork.Task{}, doing, "owner", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, c.want, c.was.Withdraws(c.now, c.askedBy))
+		})
+	}
+}

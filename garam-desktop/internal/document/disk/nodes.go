@@ -79,7 +79,8 @@ func (s *Store) create(author string, d document.NodeDraft, reach string) (docum
 	if err != nil {
 		return document.Node{}, err
 	}
-	if err := document.CheckServerProperties(d.Properties, d.Drawer); err != nil {
+	under, _ := s.idAt(parent)
+	if err := document.CheckServerProperties(d.Properties, d.Drawer, s.sheetOf(under), nil); err != nil {
 		return document.Node{}, err
 	}
 	at := s.now().UTC()
@@ -137,7 +138,8 @@ func (s *Store) changeNode(editor string, cur document.Node, c document.NodeChan
 	if err := writable(cur, reach); err != nil {
 		return document.Node{}, err
 	}
-	if err := document.CheckServerProperties(c.Properties, c.Drawer); err != nil {
+	under, _ := s.idAt(cur.Parent)
+	if err := document.CheckServerProperties(c.Properties, c.Drawer, s.sheetOf(under), cur.Drawer); err != nil {
 		return document.Node{}, err
 	}
 	in, err := s.drawerAt(cur.Parent)
@@ -147,6 +149,11 @@ func (s *Store) changeNode(editor string, cur document.Node, c document.NodeChan
 	old := func(v int) (string, error) {
 		ver, err := s.version(cur.ID, v)
 		return ver.Body, err
+	}
+	// A to-do's fields are written whole, so ones read before the node
+	// changed would undo what changed it, a task's move among them.
+	if c.Todo != nil && c.Version != 0 && c.Version != cur.Version {
+		return document.Node{}, document.ErrConflict
 	}
 	next, err := document.ApplyNode(cur, in, editor, c, old)
 	if err != nil {

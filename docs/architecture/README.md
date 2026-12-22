@@ -2797,7 +2797,7 @@ ADRs:
   index of GRNs and times; a bot looks in its Inbox when its owner says
   so, no task or mention wakes it, and a subscription bot runs nothing
   by itself; supersedes 0281 and 0295 decision 5 in part, amends 0320
-  and 0335; accepted, not built
+  and 0335; added to by 0380; accepted, not built
 
 - [0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
   — a desktop Inbox row is the title and time over the sender, their
@@ -2823,3 +2823,6 @@ ADRs:
   bot; a shared personal page's conversations come home before its copy
   is deleted; supersedes 0299, 0363 and 0377 in part; accepted, not
   built
+- [0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)
+  — a task whose assignee changes takes back every open question, by one
+  function of `lib/cowork`; adds to 0377; accepted

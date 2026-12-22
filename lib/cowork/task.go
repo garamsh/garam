@@ -79,9 +79,9 @@ const (
 	MoveProgress Move = "progress"
 	// MoveWait is the assignee waiting on something outside.
 	MoveWait Move = "wait"
-	// MoveAsk is the assignee needing someone's answer to go on. Any
-	// later move out of the review it leaves, but the answer, goes on
-	// without one: its keeper withdraws what the assignee asked.
+	// MoveAsk is the assignee needing someone's answer to go on. Its
+	// keeper takes back the questions a later change leaves behind, as
+	// [Task.Withdraws] says.
 	MoveAsk Move = "ask"
 	// MoveReturn is the assignee giving it back, with the reason.
 	MoveReturn Move = "return"
@@ -301,6 +301,21 @@ func (t Task) Answered(who, askedBy string) (Task, error) {
 		t.Next = askedBy
 	}
 	return t, nil
+}
+
+// Withdraws reports whether the change that left t as after takes back
+// an open question askedBy asked. A task that goes to someone else, or
+// to nobody, takes back every one of them, so that nobody answers what
+// another was asked. One that leaves review takes back what its assignee
+// asked (ADR-0380).
+func (t Task) Withdraws(after Task, askedBy string) bool {
+	if !t.Is() {
+		return false
+	}
+	if t.Assignee != after.Assignee {
+		return true
+	}
+	return askedBy == t.Assignee && t.status() == StatusReview && after.status() != StatusReview
 }
 
 // Withdrawn is the task after askedBy took back a question nobody had

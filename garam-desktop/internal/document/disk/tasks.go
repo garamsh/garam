@@ -16,18 +16,23 @@ import (
 
 var _ document.TaskPages = (*Store)(nil)
 
-// taskOf is the task a page's built-in values say it is.
+// taskOf is the task a page's built-in values say it is. A task from
+// before its asker was kept was asked for by the page's author.
 func taskOf(p page.Page) cowork.Task {
 	str := func(id cowork.PropertyID) string {
 		var s string
 		_ = json.Unmarshal(p.Properties[id], &s)
 		return s
 	}
-	return cowork.Task{
+	t := cowork.Task{
 		Status: cowork.Status(str(cowork.PropertyStatus)), Assignee: str(cowork.PropertyAssignee),
 		Accountable: str(cowork.PropertyAccountable), Next: str(cowork.PropertyNext),
 		RequestedBy: str(cowork.PropertyRequestedBy),
 	}
+	if t.Is() && t.RequestedBy == "" {
+		t.RequestedBy = p.Author
+	}
+	return t
 }
 
 // setTask puts t's values on the page, taking away each it has none of.
@@ -91,7 +96,10 @@ func (s *Store) written(p *page.Page) error {
 		}
 	}
 	before := taskOf(was)
-	now := r.Written(before, taskOf(*p), mentions, p.Editor, p.ChangedAt)
+	now, err := r.Written(before, taskOf(*p), mentions, p.Editor, p.ChangedAt)
+	if err != nil {
+		return err
+	}
 	if now != taskOf(*p) {
 		setTask(p, now)
 	}
@@ -106,9 +114,9 @@ func (s *Store) written(p *page.Page) error {
 	return setRecord(p, r)
 }
 
-// inMemory says whether the page is the bots' memory or under it.
-func (s *Store) inMemory(p page.Page) bool {
-	memory := s.reservedID("memory")
+// under says whether the page is the bots' memory, whose ID is memory,
+// or under it.
+func (s *Store) under(p page.Page, memory string) bool {
 	for range 64 {
 		if p.ID == memory {
 			return true
@@ -158,7 +166,7 @@ func (s *Store) taskPage(p page.Page) (document.TaskPage, error) {
 // held answers the page id a task may be on.
 func (s *Store) held(id string) (page.Page, error) {
 	p, ok := s.pages[id]
-	if !ok || p.Reserved != "" || s.inMemory(p) {
+	if !ok || p.Reserved != "" || s.under(p, s.reservedID("memory")) {
 		return page.Page{}, document.ErrUnknownNode
 	}
 	return p, nil
@@ -169,11 +177,9 @@ func (s *Store) TaskPages(_ context.Context) ([]document.TaskPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []document.TaskPage{}
+	memory := s.reservedID("memory")
 	for _, p := range s.pages {
-		if p.Reserved != "" || s.inMemory(p) || s.trashed(p) {
-			continue
-		}
-		if len(p.Tasks) == 0 && !taskOf(p).Is() {
+		if len(p.Tasks) == 0 && !taskOf(p).Is() || p.Reserved != "" || s.under(p, memory) || s.trashed(p) {
 			continue
 		}
 		t, err := s.taskPage(p)
@@ -234,7 +240,7 @@ func (s *Store) MakeTaskPage(_ context.Context, author, parent, title, body stri
 			return document.TaskPage{}, err
 		}
 	}
-	if name, err = s.freeName(under, name); err != nil {
+	if name, err = s.freeKeptName(under, name); err != nil {
 		return document.TaskPage{}, err
 	}
 	p := page.Page{

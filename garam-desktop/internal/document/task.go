@@ -33,18 +33,34 @@ var (
 // serverProperties are the properties a task's moves alone write.
 var serverProperties = []cowork.PropertyID{cowork.PropertyNext, cowork.PropertyRequestedBy, cowork.PropertyOrigin}
 
-// CheckServerProperties refuses a node's properties, or a drawer's
-// fields, that name one a task's moves alone write (ADR-0377 decision 7).
-func CheckServerProperties(p Properties, d *Drawer) error {
+// CheckServerProperties refuses a write that would change a property a
+// task's moves alone write (ADR-0377 decision 7), or declare a field of
+// such a name. sheet is that of the node's parent, and had the node's
+// drawer before the write, both nil where there is none. A field a
+// person made under such a name before stays theirs.
+func CheckServerProperties(p Properties, d *Drawer, sheet *cowork.Sheet, had *Drawer) error {
 	for _, id := range serverProperties {
-		if _, ok := p[string(id)]; ok {
+		name := string(id)
+		if _, ok := p[name]; ok && !ownField(sheet, name) {
 			return ErrServerProperty
 		}
-		if d != nil && slices.ContainsFunc(d.Fields, func(f Field) bool { return f.Name == string(id) }) {
+		if d != nil && d.declares(name) && !had.declares(name) {
 			return ErrServerProperty
 		}
 	}
 	return nil
+}
+
+// ownField says whether the sheet's property of name is a person's own,
+// not the built-in one.
+func ownField(sheet *cowork.Sheet, name string) bool {
+	return sheet != nil && slices.ContainsFunc(sheet.Properties, func(def cowork.Definition) bool {
+		return def.Name == name && !slices.Contains(serverProperties, def.ID)
+	})
+}
+
+func (d *Drawer) declares(name string) bool {
+	return d != nil && slices.ContainsFunc(d.Fields, func(f Field) bool { return f.Name == name })
 }
 
 // What a move record says happened, beside lib/cowork's moves.
@@ -73,6 +89,10 @@ type TaskRecord struct {
 	Notices   map[string]NoticeRecord `json:"notices,omitempty"`
 	DoneAt    *time.Time              `json:"doneAt,omitempty"`
 }
+
+// MaxTaskMoves is how many moves a page keeps, the oldest dropped first
+// (ADR-0380). Its questions and answers are all kept.
+const MaxTaskMoves = 200
 
 // MoveRecord is one thing that happened to a task.
 type MoveRecord struct {
@@ -163,14 +183,24 @@ type TaskPages interface {
 // something that is no move, and records what that did: was is the task
 // before and now as the write set it. A status or an assignee set so is
 // a move too (ADR-0377 decision 3), and the values a move alone writes
-// stay as was holds them (decision 7).
-func (r *TaskRecord) Written(was, now cowork.Task, mentions []string, editor string, at time.Time) cowork.Task {
+// stay as was holds them (decision 7). A task given to someone else so
+// follows the rule an assign does.
+func (r *TaskRecord) Written(was, now cowork.Task, mentions []string, editor string, at time.Time) (cowork.Task, error) {
 	now.Next, now.RequestedBy = was.Next, was.RequestedBy
 	for _, who := range mentions {
 		r.notice(who, NoticeMentioned, editor, at)
 	}
 	if !was.Is() && !now.Is() || was.Assignee == now.Assignee && statusOf(was) == statusOf(now) {
-		return now
+		return now, nil
+	}
+	if was.Is() && now.Is() && was.Assignee != now.Assignee {
+		held := now
+		held.Assignee = was.Assignee
+		given, err := held.Apply(cowork.MoveAssign, editor, now.Assignee)
+		if err != nil {
+			return cowork.Task{}, err
+		}
+		now = given
 	}
 	kind, to := movedChange, ""
 	switch {
@@ -189,7 +219,7 @@ func (r *TaskRecord) Written(was, now cowork.Task, mentions []string, editor str
 		now.Next = now.RequestedBy
 	}
 	r.moved(was, now, MoveRecord{Move: kind, By: editor, At: at, To: to})
-	return now
+	return now, nil
 }
 
 func statusOf(t cowork.Task) cowork.Status {
@@ -199,21 +229,20 @@ func statusOf(t cowork.Task) cowork.Status {
 	return t.Status
 }
 
-// moved records m, which left was as now: what the assignee asked and
-// nobody answered is withdrawn where the task leaves review, another's
-// "later" ends, and whom the change calls on is told.
+// moved records m, which left was as now: the open questions the change
+// takes back are withdrawn (cowork.Task.Withdraws), another's "later"
+// ends, and whom the change calls on is told.
 func (r *TaskRecord) moved(was, now cowork.Task, m MoveRecord) {
 	m.ID, m.Status = uuid.NewString(), statusOf(now)
-	left := statusOf(was) == cowork.StatusReview &&
-		(statusOf(now) != cowork.StatusReview || was.Assignee != now.Assignee)
-	if left && m.Move != movedAnswer {
-		for i, q := range r.Questions {
-			if q.open() && q.By == was.Assignee {
-				r.Questions[i].WithdrawnAt = &m.At
-			}
+	for i, q := range r.Questions {
+		if q.open() && was.Withdraws(now, q.By) {
+			r.Questions[i].WithdrawnAt = &m.At
 		}
 	}
 	r.Moves = append(r.Moves, m)
+	if over := len(r.Moves) - MaxTaskMoves; over > 0 {
+		r.Moves = slices.Delete(r.Moves, 0, over)
+	}
 	for who := range r.Later {
 		if who != m.By {
 			delete(r.Later, who)

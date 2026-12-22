@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { HubCore } from "./hub";
+import { type HubCore, OWNER } from "./hub";
 import type { Core } from "./place";
 import { answeredInTime, TASK_CHANGED, type TaskCalls } from "./tasks";
 
@@ -55,7 +55,7 @@ export function useYoursCount(
     async () => (await answeredInTime(calls!.inbox())).counts.yours,
     [calls],
   );
-  return useInboxCount(calls && read, shown);
+  return useMenuCount(calls && read, shown);
 }
 
 // How many tasks and comments bots are held from giving or making,
@@ -71,24 +71,45 @@ export function useHeldCount(
     ]);
     return all[0].length + all[1].length;
   }, [core]);
-  return useInboxCount(read, shown);
+  return useMenuCount(read, shown);
 }
 
-// A count beside the Inbox's row of the menu, zero where it is not
-// read. It is read again as `shown` changes, which is as the person
-// leaves what they answered, and as soon as one is answered or moved.
-function useInboxCount(
+// Sent as an open chat is read, so the mark beside Chat is read again.
+export const CHAT_READ = "garam:chat-read";
+
+// How many chats the owner has not read, among the bots named or among
+// all of them.
+export function useUnreadChats(
+  core: Pick<HubCore, "conversations">,
+  among: ReadonlySet<string> | undefined,
+  shown: string | undefined,
+) {
+  const read = useCallback(
+    async () =>
+      (await answeredInTime(core.conversations(OWNER)))
+        .filter((one) => !among || among.has(one.with))
+        .reduce((sum, one) => sum + one.unread, 0),
+    [core, among],
+  );
+  return useMenuCount(read, shown, CHAT_READ);
+}
+
+// A count beside a row of the menu, zero where it is not read. It is
+// read again as `shown` changes, which is as the person leaves what
+// they answered, and at each event named changed.
+function useMenuCount(
   read: (() => Promise<number>) | undefined,
   shown: string | undefined,
+  changed: string = TASK_CHANGED,
 ) {
   const [count, setCount] = useState(0);
   // Counted up to read at once.
   const [asked, setAsked] = useState(0);
   useEffect(() => {
     const ask = () => setAsked((n) => n + 1);
-    addEventListener(TASK_CHANGED, ask);
-    return () => removeEventListener(TASK_CHANGED, ask);
-  }, []);
+    addEventListener(changed, ask);
+    return () => removeEventListener(changed, ask);
+  }, [changed]);
   useEffect(() => {
     if (!read) return;
     let current = true;

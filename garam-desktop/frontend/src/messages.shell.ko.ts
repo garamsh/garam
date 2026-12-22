@@ -99,6 +99,9 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "conversation.you": "나",
   "conversation.messageTo": "{name}에게 메시지",
   "conversation.send": "보내기",
+  "star.favorites": "즐겨찾기",
+  "star.starred": "별표 표시됨",
+  "star.others": "그 밖",
   "star.star": "별표",
   "markdown.copyCode": "코드 복사",
 

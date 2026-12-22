@@ -2,8 +2,10 @@ package account_test
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -213,6 +215,99 @@ func TestBotTasks_ReportsThePlatformsRefusal(t *testing.T) {
 	}
 }
 
+// shipSeen is what the page p of taskGaram says.
+var shipSeen = document.TaskSeen{Version: 3, Title: "Ship", Body: "[](question:q)"}
+
+// TestBotTasks_MovesAnApprovedTaskOnAPageThatIsAsItWas holds that what
+// the owner approved is sent over the page they were shown alone.
+func TestBotTasks_MovesAnApprovedTaskOnAPageThatIsAsItWas(t *testing.T) {
+	const kim = "grn:acme/iam/user/kim"
+	draft := tasktool.MoveDraft{Move: tasktool.MoveAssign, Over: "m2", To: kim}
+	trashed := func(h func(http.ResponseWriter, *http.Request, string)) func(http.ResponseWriter, *http.Request, string) {
+		return func(w http.ResponseWriter, r *http.Request, path string) {
+			if strings.HasSuffix(path, "/pages/p") {
+				_, _ = io.WriteString(w, `{"id":"p","title":"Ship","body":"[](question:q)","version":3,"trashedAt":"2026-12-22T09:00:00Z"}`)
+				return
+			}
+			h(w, r, path)
+		}
+	}
+	edited, renamed := shipSeen, shipSeen
+	edited.Version, renamed.Title = 2, "Mine"
+	cases := map[string]struct {
+		was     document.TaskSeen
+		trashed bool
+		want    error
+	}{
+		"as it was": {was: shipSeen}, "edited": {was: edited, want: tasktool.ErrMoved},
+		"renamed": {was: renamed, want: tasktool.ErrMoved}, "in the trash": {was: shipSeen, trashed: true, want: document.ErrTrashed},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			bodies := map[string]string{}
+			garam := taskGaram(bodies)
+			if c.trashed {
+				garam = trashed(garam)
+			}
+			client, _ := botClient(t, garam)
+			err := account.RegisteredBots{Client: client}.Tasks(keeper{}).MoveApproved(t.Context(), "keeper", "key", "p", c.was, draft)
+			if c.want != nil {
+				require.ErrorIs(t, err, c.want)
+				assert.Empty(t, bodies, "nothing was sent")
+				return
+			}
+			require.NoError(t, err)
+			assert.JSONEq(t, `{"move":"assign","over":"m2","to":"`+kim+`"}`, bodies["/v1/orgs/acme/cowork/pages/p/task/moves"])
+		})
+	}
+}
+
+// TestBotTasks_SaysWhereAnApprovedTaskMayHaveBeenDone holds that a
+// refusal says nobody was given the task, and that a lost answer or a
+// failure of the platform says it is not known.
+func TestBotTasks_SaysWhereAnApprovedTaskMayHaveBeenDone(t *testing.T) {
+	refuse := func(status int) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, `{"status":`+strconv.Itoa(status)+`,"detail":"no"}`)
+		}
+	}
+	cases := map[string]struct {
+		answer http.HandlerFunc
+		unsure bool
+	}{
+		"refused": {refuse(http.StatusForbidden), false}, "too many": {refuse(http.StatusTooManyRequests), false},
+		"failed": {refuse(http.StatusInternalServerError), true}, "no gateway": {refuse(http.StatusBadGateway), true},
+		"unread": {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) }, true},
+		"lost": {func(w http.ResponseWriter, _ *http.Request) {
+			conn, _, err := http.NewResponseController(w).Hijack()
+			if err == nil {
+				_ = conn.Close()
+			}
+		}, true},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			garam := taskGaram(map[string]string{})
+			client, _ := botClient(t, func(w http.ResponseWriter, r *http.Request, path string) {
+				if r.Method == http.MethodPost {
+					c.answer(w, r)
+					return
+				}
+				garam(w, r, path)
+			})
+			tasks := account.RegisteredBots{Client: client}.Tasks(keeper{})
+			err := tasks.GiveApproved(t.Context(), "keeper", "key", tasktool.Draft{Title: "Ship"})
+			require.Error(t, err)
+			assert.Equal(t, c.unsure, errors.Is(err, bottool.ErrUnsure), "%v", err)
+			err = tasks.MoveApproved(t.Context(), "keeper", "key", "p", shipSeen, tasktool.MoveDraft{Move: tasktool.MoveTake, Over: "m2"})
+			require.Error(t, err)
+			assert.Equal(t, c.unsure, errors.Is(err, bottool.ErrUnsure), "%v", err)
+		})
+	}
+}
+
 // TestBotTasks_FindsAPageBeforeAMove holds what a move to someone new
 // is checked against, for a task and for a page that is none.
 func TestBotTasks_FindsAPageBeforeAMove(t *testing.T) {
@@ -220,7 +315,7 @@ func TestBotTasks_FindsAPageBeforeAMove(t *testing.T) {
 	found, err := account.RegisteredBots{Client: client}.Tasks(keeper{}).Found(t.Context(), "keeper", "p")
 	require.NoError(t, err)
 	assert.Equal(t, bottool.Found{
-		Title: "Ship", Over: "m2", Parties: []string{"grn:acme/iam/user/kim", keeperGRN, keeperGRN},
+		Seen: shipSeen, Over: "m2", Parties: []string{"grn:acme/iam/user/kim", keeperGRN, keeperGRN},
 	}, found)
 
 	garam := taskGaram(map[string]string{})
@@ -235,5 +330,5 @@ func TestBotTasks_FindsAPageBeforeAMove(t *testing.T) {
 	})
 	found, err = account.RegisteredBots{Client: client}.Tasks(keeper{}).Found(t.Context(), "keeper", "p")
 	require.NoError(t, err)
-	assert.Equal(t, bottool.Found{Title: "Ship", Over: "m2"}, found)
+	assert.Equal(t, bottool.Found{Seen: shipSeen, Over: "m2"}, found)
 }

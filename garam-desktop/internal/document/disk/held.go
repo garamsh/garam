@@ -21,6 +21,15 @@ func (s *Store) HeldTasks(_ context.Context) ([]byte, error) {
 	return data, err
 }
 
+// OnPurge has f told of the pages a delete for good takes, before they
+// go. It runs while the store is held, so it reads no page, and where
+// it fails nothing is deleted.
+func (s *Store) OnPurge(f func(ctx context.Context, ids []string) error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.purging = f
+}
+
 // KeepHeldTasks keeps data in place of what was kept.
 func (s *Store) KeepHeldTasks(_ context.Context, data []byte) error {
 	return s.vault.PutBlob(heldTasksBlob, data)

@@ -406,7 +406,7 @@ export function ClusterProfile({
   close,
   chat,
 }: {
-  core: Pick<HubCore, "chatBotAvailability" | "send">;
+  core: Pick<HubCore, "chatBotAvailability" | "checkTasks">;
   bot: ChatBot;
   close: () => void;
   chat?: () => void;

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -65,7 +66,7 @@ func (b BotTasks) Found(ctx context.Context, bot, id string) (bottool.Found, err
 	if page.JSON200 == nil {
 		return bottool.Found{}, taskRefusal(page.HTTPResponse, page.Body)
 	}
-	out := bottool.Found{Title: page.JSON200.Title}
+	out := bottool.Found{Seen: seen(*page.JSON200)}
 	t, err := readTask(ctx, api, org, id)
 	if errors.Is(err, cowork.ErrTask) {
 		// The page is no task now, and a move that made it none is its last.
@@ -83,6 +84,71 @@ func (b BotTasks) Found(ctx context.Context, bot, id string) (bottool.Found, err
 	}
 	out.Over, out.Parties = t.Last.ID, bottool.Parties(t)
 	return out, nil
+}
+
+func seen(p platformsdk.CoworkPage) document.TaskSeen {
+	return document.TaskSeen{Version: p.Version, Title: p.Title, Body: text(p.Body)}
+}
+
+// GiveApproved implements bottool.Tasks. The platform keeps no key, so
+// one whose answer was lost is bottool.ErrUnsure.
+func (b BotTasks) GiveApproved(ctx context.Context, bot, _ string, d tasktool.Draft) error {
+	_, err := b.As(bot, "").Give(ctx, d)
+	return err
+}
+
+// MoveApproved implements bottool.Tasks. A move carries no version of
+// its page to the platform, so the page is read right before it and an
+// edit of its body between the two is not seen. The task itself is
+// moved only over the move d names.
+func (b BotTasks) MoveApproved(
+	ctx context.Context, bot, _, id string, was document.TaskSeen, d tasktool.MoveDraft,
+) error {
+	api, a, err := b.as(ctx, bot, actionDocumentRead)
+	if err != nil {
+		return err
+	}
+	page, err := api.GetCoworkPageWithResponse(ctx, a.Organization, id)
+	switch {
+	case err != nil:
+		return errorx.Wrap(err, "read the task's page", errorx.KindUnavailable)
+	case page.JSON200 == nil:
+		return taskRefusal(page.HTTPResponse, page.Body)
+	case page.JSON200.TrashedAt != nil:
+		return document.ErrTrashed
+	case seen(*page.JSON200) != was:
+		return tasktool.ErrMoved
+	}
+	_, err = b.As(bot, "").Move(ctx, id, d)
+	return err
+}
+
+// unsure is err of a write that was sent and may have been done, which
+// reads as err does and is bottool.ErrUnsure.
+type unsure struct{ error }
+
+func (u unsure) Unwrap() error { return u.error }
+
+func (u unsure) Is(target error) bool { return target == bottool.ErrUnsure }
+
+// lost is err, of a write the platform gave no answer to. One whose
+// connection was never made reached nobody.
+func lost(err error) error {
+	var op *net.OpError
+	if errors.As(err, &op) && op.Op == "dial" {
+		return err
+	}
+	return unsure{err}
+}
+
+// unwritten is why the platform's answer to a write says nothing was
+// written: a refusal. Any other answer leaves it open.
+func unwritten(resp *http.Response, body []byte) error {
+	err := taskRefusal(resp, body)
+	if resp.StatusCode >= http.StatusBadRequest && resp.StatusCode < http.StatusInternalServerError {
+		return err
+	}
+	return unsure{err}
 }
 
 // botTasks is BotTasks as one bot. forOwner says its owner asked for
@@ -105,7 +171,7 @@ const movesRead = 50
 var taskRefusals = []error{
 	cowork.ErrTask, cowork.ErrTaskMove, cowork.ErrTaskParty, cowork.ErrTaskTo, cowork.ErrTaskNote, cowork.ErrOrigin,
 	cowork.ErrQuestion, cowork.ErrAnswer, cowork.ErrTitle, cowork.ErrPageKind,
-	document.ErrServerProperty, document.ErrAnswered, document.ErrQuestionWithdrawn,
+	document.ErrServerProperty, document.ErrAnswered, document.ErrQuestionWithdrawn, document.ErrTrashed,
 }
 
 // refusedRunes is how much of a refusal's own words a bot is shown.
@@ -379,10 +445,10 @@ func (b botTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, er
 	}
 	resp, err := api.CreateCoworkTaskWithResponse(ctx, a.Organization, draft)
 	if err != nil {
-		return tasktool.Task{}, errorx.Wrap(err, "give the task", errorx.KindUnavailable)
+		return tasktool.Task{}, lost(errorx.Wrap(err, "give the task", errorx.KindUnavailable))
 	}
 	if resp.JSON201 == nil {
-		return tasktool.Task{}, taskRefusal(resp.HTTPResponse, resp.Body)
+		return tasktool.Task{}, unwritten(resp.HTTPResponse, resp.Body)
 	}
 	return orgTask(*resp.JSON201), nil
 }
@@ -405,10 +471,10 @@ func (b botTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (ta
 		Move: platformsdk.CoworkTaskMoveKind(d.Move), Over: d.Over, To: optional(d.To), Note: optional(d.Note), Ask: orgAsk(d.Ask),
 	})
 	if err != nil {
-		return tasktool.Task{}, errorx.Wrap(err, "move the task", errorx.KindUnavailable)
+		return tasktool.Task{}, lost(errorx.Wrap(err, "move the task", errorx.KindUnavailable))
 	}
 	if resp.JSON200 == nil {
-		return tasktool.Task{}, taskRefusal(resp.HTTPResponse, resp.Body)
+		return tasktool.Task{}, unwritten(resp.HTTPResponse, resp.Body)
 	}
 	return orgTask(*resp.JSON200), nil
 }

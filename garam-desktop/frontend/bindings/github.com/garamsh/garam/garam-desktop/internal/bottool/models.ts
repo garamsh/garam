@@ -34,10 +34,16 @@ export interface HeldTask {
 
     /**
      * Page is the task's page, empty for a new task. Title is its title,
-     * and Body, Due and Parent are a new one's.
+     * and Due and Parent are a new one's alone.
      */
     "page": string;
     "title": string;
+
+    /**
+     * Body is the page's as the bot wrote this, a new one's or one that
+     * is there, and what To reads: a page that says something else when
+     * the owner approves it is ErrHeldMoved.
+     */
     "body": string;
     "due": string;
     "parent": string;
@@ -46,5 +52,60 @@ export interface HeldTask {
      * Question is what To is asked, null where nothing is.
      */
     "question": document$0.TaskQuestionDraft | null;
+
+    /**
+     * Scope is whom approving it for good covers.
+     */
+    "scope": TaskScope;
+    "state": TaskState;
     "heldAt": string;
 }
+
+/**
+ * TaskScope is whom approving a held task for good lets the bot's tasks
+ * and mail go to from then on.
+ */
+export enum TaskScope {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * ScopeRecipient is To alone.
+     */
+    ScopeRecipient = "recipient",
+
+    /**
+     * ScopeOrganization is anyone in the bot's organization, whose mail
+     * to it one grant covers.
+     */
+    ScopeOrganization = "organization",
+};
+
+/**
+ * TaskState is where a held task stands.
+ */
+export enum TaskState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * TaskHeld waits for the owner, and nobody was given it.
+     */
+    TaskHeld = "held",
+
+    /**
+     * TaskRunning was approved and is being done now.
+     */
+    TaskRunning = "running",
+
+    /**
+     * TaskUnknown was approved and may have been done or not. It is never
+     * done again: the owner looks in the Cowork, drops it, and has the bot
+     * write it again if nobody was given it.
+     */
+    TaskUnknown = "unknown",
+};

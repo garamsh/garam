@@ -151,6 +151,16 @@ func (signedOutTasks) Found(context.Context, string, string) (bottool.Found, err
 	return bottool.Found{}, errSignedOut
 }
 
+func (signedOutTasks) GiveApproved(context.Context, string, string, tasktool.Draft) error {
+	return errSignedOut
+}
+
+func (signedOutTasks) MoveApproved(
+	context.Context, string, string, string, document.TaskSeen, tasktool.MoveDraft,
+) error {
+	return errSignedOut
+}
+
 func (s signedOutTasks) As(string, string) tasktool.Tasks { return s }
 
 func (signedOutTasks) Questions(context.Context, string, string) ([]tasktool.Question, error) {

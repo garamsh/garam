@@ -111,6 +111,42 @@ func TestTasks_ASubscriptionBotWorksThemInItsOwnersChatAndAFiringIsHeld(t *testi
 	s.idle(t, mira.ID)
 }
 
+// TestTasks_ABotToldToCheckItsTasksIsNotAskedByItsOwner holds over the
+// whole hub that what a bot gives another while it looks at its tasks,
+// on the owner's press of Check tasks now, waits for the owner: what it
+// reads then others wrote.
+func TestTasks_ABotToldToCheckItsTasksIsNotAskedByItsOwner(t *testing.T) {
+	cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	s := beginWith(t, func(p *app.HubParts) { p.Cowork, p.Tasks, p.HeldTasks = cowork, cowork, cowork })
+	ctx := t.Context()
+	mira, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "mira", SOUL: "You help."})
+	require.NoError(t, err)
+	noor, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "noor", SOUL: "You help."})
+	require.NoError(t, err)
+	s.serve(t)
+	page := app.WithHeldTasks(app.NewMessageService(s.hub.Messages), s.hub.HeldTasks)
+	arguments := map[string]string{"to": noor.ID, "title": "Pay the bill"}
+
+	_, err = page.CheckTasks(ctx, mira.ID, "Look at your tasks.")
+	require.NoError(t, err)
+	task := s.wake(t, mira.ID)
+	given := s.call(t, mira.ID, tasktool.GiveTask, arguments)
+	require.False(t, given.IsError, text(t, given))
+	assert.Contains(t, text(t, given), `"state":"held"`)
+	theirs, err := s.hub.Tasks.Tasks(ctx, noor.ID)
+	require.NoError(t, err)
+	assert.Empty(t, theirs.Tasks)
+	s.end(t, mira.ID, task.id, "")
+
+	_, err = page.SendMessage(ctx, mira.ID, "Have noor pay the bill.")
+	require.NoError(t, err)
+	task = s.wake(t, mira.ID)
+	given = s.call(t, mira.ID, tasktool.GiveTask, arguments)
+	taskOf(t, text(t, given))
+	s.end(t, mira.ID, task.id, "")
+}
+
 func onlyTitled(all []document.Task, title string) []document.Task {
 	return slices.DeleteFunc(all, func(d document.Task) bool { return d.Title != title })
 }

@@ -790,8 +790,9 @@ hub decides is how a bot reaches them:
     call's task is a chat the owner wrote themselves
     (`message.Service.OwnersChat`). Only `MessageService`, which the
     page calls, marks a message so (`Message.Own`): an automation's
-    firing, a meeting's start and whatever else sends as the owner is
-    not, and neither is a message of a release before the mark.
+    firing, a meeting's start, the fixed words of Check tasks now
+    (`MessageService.CheckTasks`) and whatever else sends as the owner
+    is not, and neither is a message of a release before the mark.
   - From any other task, giving a task to another, or asking someone the
     task does not name, passes the check of a mail to them
     (`ReachInTask`), a registered bot's as mail to its organization. A
@@ -800,15 +801,31 @@ hub decides is how a bot reaches them:
     checked, and in the owner's chat each one sent, counts to the hourly
     limit of mail, the owner's among them, and one over it is refused.
   - What the check would hold as mail waits for the owner as the bot
-    wrote it (`bottool.HeldTasks`): to whom, the task's title and the
-    question. `MessageService` lists what waits (`HeldTasks`), does one
-    once, or with the grant of the bot's mail to them for good, as a
-    held mail has (`ApproveTask`), and drops it (`RefuseTask`). An
-    approved one is asked for by the bot. One whose task moved, whose
-    page or recipient is gone, or that the Cowork refuses is dropped
-    with the reason, and one that failed for now still waits. They are
-    kept sealed with the personal Cowork's files (ADR 0371), and in
-    memory where the Cowork is. The Inbox does not show them yet.
+    wrote it (`bottool.HeldTasks`): to whom, the task's title, its
+    page's body and the question. `MessageService` lists what waits
+    (`HeldTasks`), does one once, or with the grant of the bot's mail to
+    them for good, as a held mail has (`ApproveTask`), and drops it
+    (`RefuseTask`). That grant is one to the recipient in the owner's
+    Cowork and to anyone of the organization in an organization's, which
+    a held task's `scope` says. An approved one is asked for by the bot.
+    One whose task moved, whose page says anything but what the owner
+    was shown, whose page is in the trash, whose page or recipient is
+    gone, or that the Cowork refuses is dropped with the reason, and one
+    that failed for now still waits. A page of the personal Cowork
+    deleted for good takes what waits on it and under it along.
+  - The version of the page is a condition of the personal Cowork's
+    move, under one lock. The platform's move takes the task's last move
+    and no version, so `account.BotTasks` reads the page right before it
+    and an edit between the two is not seen.
+  - An approval is kept as `running` before anything is done, and gives
+    one task at most. A held task's ID is its new page's or its move's
+    in the personal Cowork, which so says whether one that was cut short
+    was done. The platform takes no such key: where its answer was lost,
+    or the app closed in it, the held task is `unknown`, which no
+    approval sends again and the owner drops once they have looked.
+  - Held tasks are kept sealed with the personal Cowork's files (ADR
+    0371), and in memory where the Cowork is. The Inbox does not show
+    them yet.
   - A bot registered with an organization is given no task of the
     personal Cowork, which it could not see.
 - **Tasks in the Inbox are decided and not built**

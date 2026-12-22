@@ -85,8 +85,9 @@ type Message struct {
 	// (ADR-0320).
 	Automation string `json:"-"`
 	// Own says the owner wrote the message themselves in the app. What
-	// the hub sends as the owner, a meeting's start or an automation's
-	// firing among it, is not: that is the default (ADR-0377 decision 6).
+	// the hub sends as the owner, a meeting's start, an automation's
+	// firing or the fixed words of Check tasks now among it, is not: that
+	// is the default (ADR-0377 decision 6).
 	Own bool `json:"-"`
 	// Standing is where the sender stands to the recipient's
 	// organization, as the message server marked mail it carried here:

@@ -326,10 +326,19 @@ func nodeList(title string, nodes []document.Node) string {
 	return b.String()
 }
 
+// breaks makes every line break a model may read as one a space.
+var breaks = strings.NewReplacer(
+	"\r\n", " ", "\r", " ", "\n", " ", "\v", " ", "\f", " ", "\u0085", " ", "\u2028", " ", "\u2029", " ",
+)
+
+// oneLine is a name others wrote as it stands in a line of an answer,
+// which no word of it leaves.
+func oneLine(s string) string { return breaks.Replace(s) }
+
 // linkLine is a node as a line of a list: a link to it, its type and
 // its path.
 func linkLine(n document.Node) string {
-	return fmt.Sprintf("[%s](node:%s) · %s · %s", n.Name, n.ID, n.Type, n.Path)
+	return fmt.Sprintf("[%s](node:%s) · %s · %s", oneLine(n.Name), n.ID, n.Type, oneLine(n.Path))
 }
 
 type readNodeArguments struct {
@@ -387,10 +396,10 @@ func (a coworkCall) read(ctx context.Context) (any, error) {
 func written(n document.Node) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n\n- id: %s\n- type: %s\n- path: %s\n- version: %d\n- author: %s\n- editor: %s\n- changed: %s\n",
-		n.Name, n.ID, n.Type, n.Path, n.Version, n.Author, n.Editor, n.ChangedAt.Format(time.RFC3339))
+		oneLine(n.Name), n.ID, n.Type, oneLine(n.Path), n.Version, n.Author, n.Editor, n.ChangedAt.Format(time.RFC3339))
 	for _, k := range slices.Sorted(maps.Keys(n.Properties)) {
 		v, _ := json.Marshal(n.Properties[k])
-		fmt.Fprintf(&b, "- %s: %s\n", k, v)
+		fmt.Fprintf(&b, "- %s: %s\n", oneLine(k), v)
 	}
 	if n.Drawer != nil {
 		fields := make([]string, 0, len(n.Drawer.Fields))
@@ -401,7 +410,7 @@ func written(n document.Node) string {
 			}
 			fields = append(fields, field+")")
 		}
-		fmt.Fprintf(&b, "- fields: %s\n- default type: %s\n", strings.Join(fields, "; "), n.Drawer.DefaultType)
+		fmt.Fprintf(&b, "- fields: %s\n- default type: %s\n", oneLine(strings.Join(fields, "; ")), n.Drawer.DefaultType)
 	}
 	if n.Body != "" {
 		b.WriteString("\n" + n.Body + "\n")
@@ -427,7 +436,7 @@ func section(b *strings.Builder, heading string, nodes []document.Node, whole bo
 		if len(body) > followedRunes {
 			body = append(body[:followedRunes], []rune("…")...)
 		}
-		fmt.Fprintf(b, "\n### %s\n\n%s\n", n.Name, quotedBody(string(body), nil))
+		fmt.Fprintf(b, "\n### %s\n\n%s\n", oneLine(n.Name), quotedBody(string(body), nil))
 	}
 }
 

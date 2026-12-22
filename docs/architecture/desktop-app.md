@@ -225,8 +225,9 @@ A bot is talked to in Chat alone
 Its details are one profile panel (`BotProfile.tsx`), opened beside the
 chat by the bot's name in the Chat header and beside the table by a row
 of Bots: its look, name, state and where it runs; Chat, which opens its
-chat; Check tasks now, which sends it the owner's chat with a fixed
-instruction to look at its tasks
+chat; Check tasks now, which sends it a chat with a fixed instruction to
+look at its tasks, none of the owner's own words, so what it gives
+another then is held
 ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)),
 a cluster bot's profile too, and no engine's sign-in holds it back, the
 press being the owner's own; Pause, Resume or Don't pause; in an organization's Bots, its

@@ -250,7 +250,7 @@ func TestTasks_ToAnotherWaitAsTheyWereWrittenAndAreDoneOnceOnApproval(t *testing
 	question := &document.TaskQuestionDraft{Text: "Today?", Buttons: []document.TaskButton{{Label: "Yes", Kind: cowork.ButtonDefault}}}
 	assert.Equal(t, bottool.HeldTask{
 		ID: held[0].ID, Bot: "mira", To: "noor", Move: cowork.MoveAssign, Title: "Ship", Body: "All of it.",
-		Due: "2026-12-24", Question: question, HeldAt: held[0].HeldAt,
+		Due: "2026-12-24", Question: question, Scope: bottool.ScopeRecipient, State: bottool.TaskHeld, HeldAt: held[0].HeldAt,
 	}, held[0])
 	assert.Equal(t, []string{"Mine", mine, "Which?"}, []string{held[1].Title, held[1].Page, held[1].Question.Text})
 	assertSealed(t, store.Location(), "All of it.", "Ship", "Which?")
@@ -308,10 +308,13 @@ func TestHeldTasks_ThatCanNoLongerBeDoneAreDroppedWithTheReason(t *testing.T) {
 			_, err := tasks.Move(t.Context(), "mira", id, document.TaskMoveDraft{Move: cowork.MoveTake, Over: over})
 			require.NoError(t, err)
 		}, bottool.ErrHeldMoved},
-		"page gone": {"noor", func(t *testing.T, _ *document.TaskService, store *disk.Store, id, _ string) {
+		"renamed": {"noor", func(t *testing.T, _ *document.TaskService, store *disk.Store, id, _ string) {
+			_, err := store.MoveNode(t.Context(), participant.OwnerID, id, document.NodeMove{Name: "Yours"})
+			require.NoError(t, err)
+		}, bottool.ErrHeldMoved},
+		"in the trash": {"noor", func(t *testing.T, _ *document.TaskService, store *disk.Store, id, _ string) {
 			_, err := store.TrashNode(t.Context(), participant.OwnerID, id)
 			require.NoError(t, err)
-			require.NoError(t, store.PurgeNode(t.Context(), id))
 		}, bottool.ErrHeldNoPage},
 		"nobody": {"gone", func(*testing.T, *document.TaskService, *disk.Store, string, string) {}, bottool.ErrHeldNobody},
 	}
@@ -590,6 +593,28 @@ type orgTasks struct {
 	as    [][2]string
 	given []tasktool.Draft
 	fail  error
+	// lost gives a task and answers that it is not known.
+	lost bool
+	// began and end, where set, hold a task approved between the two.
+	began, end chan struct{}
+}
+
+func (o *orgTasks) GiveApproved(ctx context.Context, bot, _ string, d tasktool.Draft) error {
+	if o.began != nil {
+		close(o.began)
+		<-o.end
+	}
+	if _, err := o.As(bot, "").Give(ctx, d); err != nil {
+		return err
+	}
+	if o.lost {
+		return fmt.Errorf("the connection closed: %w", bottool.ErrUnsure)
+	}
+	return nil
+}
+
+func (o *orgTasks) MoveApproved(context.Context, string, string, string, document.TaskSeen, tasktool.MoveDraft) error {
+	return o.fail
 }
 
 func (o *orgTasks) As(bot, chat string) tasktool.Tasks {
@@ -637,6 +662,7 @@ func TestTasks_ARegisteredBotWorksItsOrganizationsInAndOutOfItsOwnersChat(t *tes
 	require.Len(t, held, 1)
 	assert.True(t, held[0].Organization)
 	assert.Equal(t, "grn:acme/iam/user/kim", held[0].To)
+	assert.Equal(t, bottool.ScopeOrganization, held[0].Scope, "its mail's grant covers the organization")
 
 	// What failed for now still waits, and is done once it can be.
 	org.fail = errorx.New(errorx.KindUnavailable, "garam.sh does not answer")

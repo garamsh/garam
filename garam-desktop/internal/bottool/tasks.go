@@ -29,12 +29,23 @@ type Tasks interface {
 	// Found answers where the page id stands before a move on it, a page
 	// that is no task yet included.
 	Found(ctx context.Context, bot, id string) (Found, error)
+	// GiveApproved and MoveApproved do as bot what it wrote and its owner
+	// approved, asked for by the bot. A move is refused with
+	// tasktool.ErrMoved where the page says anything but seen. key names
+	// it: a Cowork that keeps keys does one key once. One that keeps none
+	// answers ErrUnsure where it cannot tell whether it was done.
+	GiveApproved(ctx context.Context, bot, key string, d tasktool.Draft) error
+	MoveApproved(ctx context.Context, bot, key, id string, seen document.TaskSeen, d tasktool.MoveDraft) error
 }
 
-// Found is where a page stands before a move on it: its title, its last
-// move, empty for none, and whom its task names.
+// ErrUnsure is a write that was sent and may have been done or not: no
+// answer said which.
+var ErrUnsure = errors.New("it is not known whether it was done")
+
+// Found is where a page stands before a move on it: what it says, its
+// last move, empty for none, and whom its task names.
 type Found struct {
-	Title   string
+	Seen    document.TaskSeen
 	Over    string
 	Parties []string
 }
@@ -57,6 +68,9 @@ type OwnersTasks interface {
 	// Asked answers the task in which ask of bot still waits for the
 	// owner: the one at the page id, or any where id is empty.
 	Asked(ctx context.Context, bot, id string, ask tasktool.Ask) (tasktool.Task, bool, error)
+	// Did says whether what key names was done: a move on the page id, or
+	// where id is empty a new task given.
+	Did(ctx context.Context, id, key string) (bool, error)
 }
 
 // Channels answers the participant that stands on this PC for the
@@ -202,8 +216,9 @@ func (t checkedTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft)
 	if !held {
 		return t.Tasks.Move(ctx, id, d)
 	}
-	return t.hold(ctx, keptTask{Over: d.Over, Reached: reached, HeldTask: HeldTask{
-		To: d.To, Move: cowork.Move(d.Move), Page: id, Title: found.Title, Question: personalAsk(d.Ask),
+	return t.hold(ctx, keptTask{Over: d.Over, Version: found.Seen.Version, Reached: reached, HeldTask: HeldTask{
+		To: d.To, Move: cowork.Move(d.Move), Page: id, Title: found.Seen.Title, Body: found.Seen.Body,
+		Question: personalAsk(d.Ask),
 	}})
 }
 
@@ -215,7 +230,10 @@ func (t checkedTasks) hold(ctx context.Context, k keptTask) (tasktool.Task, erro
 	if err := k.Move.CheckSaid("", k.Question.Question()); err != nil {
 		return tasktool.Task{}, err
 	}
-	k.Bot, k.Organization = t.bot, t.limited
+	k.Bot, k.Organization, k.Scope = t.bot, t.limited, ScopeRecipient
+	if t.limited {
+		k.Scope = ScopeOrganization
+	}
 	if err := t.service.held.hold(ctx, k); err != nil {
 		return tasktool.Task{}, err
 	}

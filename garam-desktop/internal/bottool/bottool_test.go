@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -25,6 +26,8 @@ import (
 // told. It allows a connector's call to the bots given it, and asks the
 // owner for any other.
 type messages struct {
+	// kept guards what calls at once record.
+	kept   sync.Mutex
 	drafts []message.Draft
 	refuse error
 	// given holds the connectors each bot is given.
@@ -60,11 +63,15 @@ func (m *messages) OwnersChat(_ context.Context, _, task string) (bool, error) {
 
 func (m *messages) ReachInTask(_ context.Context, bot, to string) (bool, error) {
 	time.Sleep(m.pause)
+	m.kept.Lock()
+	defer m.kept.Unlock()
 	m.reached = append(m.reached, [2]string{bot, to})
 	return m.hold && to != participant.OwnerID, m.refuse
 }
 
 func (m *messages) RecordToolUse(_ context.Context, bot, task, tool string) error {
+	m.kept.Lock()
+	defer m.kept.Unlock()
 	m.used = append(m.used, [3]string{bot, task, tool})
 	return m.recordFails
 }

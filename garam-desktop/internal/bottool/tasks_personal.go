@@ -42,7 +42,10 @@ func (p PersonalTasks) Questions(ctx context.Context, bot, id string) ([]tasktoo
 
 // Found implements Tasks.
 func (p PersonalTasks) Found(ctx context.Context, bot, id string) (Found, error) {
-	n, err := p.Cowork.Node(ctx, bot, id)
+	if _, err := p.Cowork.Node(ctx, bot, id); err != nil {
+		return Found{}, err
+	}
+	seen, err := p.Service.Seen(ctx, id)
 	if err != nil {
 		return Found{}, err
 	}
@@ -50,7 +53,7 @@ func (p PersonalTasks) Found(ctx context.Context, bot, id string) (Found, error)
 	if err != nil {
 		return Found{}, err
 	}
-	out := Found{Title: n.Name}
+	out := Found{Seen: seen}
 	if len(history) > 0 {
 		out.Over = history[len(history)-1].ID
 	}
@@ -97,6 +100,29 @@ func (p PersonalTasks) Asked(ctx context.Context, bot, id string, ask tasktool.A
 		}
 	}
 	return tasktool.Task{}, false, nil
+}
+
+// Did implements OwnersTasks.
+func (p PersonalTasks) Did(ctx context.Context, id, key string) (bool, error) {
+	return p.Service.Did(ctx, id, key)
+}
+
+// GiveApproved implements Tasks.
+func (p PersonalTasks) GiveApproved(ctx context.Context, bot, key string, d tasktool.Draft) error {
+	draft := personalDraft(d)
+	draft.Key = key
+	_, err := moved(p.Service.Give(ctx, bot, draft))
+	return err
+}
+
+// MoveApproved implements Tasks.
+func (p PersonalTasks) MoveApproved(
+	ctx context.Context, bot, key, id string, seen document.TaskSeen, d tasktool.MoveDraft,
+) error {
+	draft := personalMoveDraft(d)
+	draft.Key, draft.Seen = key, &seen
+	_, err := moved(p.Service.Move(ctx, bot, id, draft))
+	return err
 }
 
 // personalTasks is PersonalTasks as one bot, in the owner's chat of the
@@ -177,6 +203,16 @@ func personalAsk(a *tasktool.Ask) *document.TaskQuestionDraft {
 	return out
 }
 
+func personalDraft(d tasktool.Draft) document.TaskDraft {
+	return document.TaskDraft{
+		Parent: d.Parent, Title: d.Title, Body: d.Body, Assignee: d.Assignee, Due: d.Due, Ask: personalAsk(d.Ask),
+	}
+}
+
+func personalMoveDraft(d tasktool.MoveDraft) document.TaskMoveDraft {
+	return document.TaskMoveDraft{Move: cowork.Move(d.Move), Over: d.Over, To: d.To, Note: d.Note, Ask: personalAsk(d.Ask)}
+}
+
 // moved answers t, or the refusal of a write that did not name the last
 // move as tasktool has it.
 func moved(t document.Task, err error) (tasktool.Task, error) {
@@ -247,9 +283,7 @@ func (p personalTasks) Read(ctx context.Context, id string) (tasktool.Page, erro
 // Give implements tasktool.Tasks. A task given in the owner's chat was
 // asked for by the owner, and made from the message that asked.
 func (p personalTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error) {
-	draft := document.TaskDraft{
-		Parent: d.Parent, Title: d.Title, Body: d.Body, Assignee: d.Assignee, Due: d.Due, Ask: personalAsk(d.Ask),
-	}
+	draft := personalDraft(d)
 	if p.chat != "" {
 		draft.ForOwner = participant.OwnerID
 		draft.Origin = cowork.Origin{Kind: cowork.OriginChat, ID: p.chat}.String()
@@ -259,9 +293,7 @@ func (p personalTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Tas
 
 // Move implements tasktool.Tasks.
 func (p personalTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (tasktool.Task, error) {
-	return moved(p.Service.Move(ctx, p.bot, id, document.TaskMoveDraft{
-		Move: cowork.Move(d.Move), Over: d.Over, To: d.To, Note: d.Note, Ask: personalAsk(d.Ask),
-	}))
+	return moved(p.Service.Move(ctx, p.bot, id, personalMoveDraft(d)))
 }
 
 // Answer implements tasktool.Tasks.

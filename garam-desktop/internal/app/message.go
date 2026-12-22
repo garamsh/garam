@@ -142,6 +142,20 @@ func (s *MessageService) SendMessage(ctx context.Context, bot, body string) (mes
 	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body})
 }
 
+// CheckTasks has the bot look at its tasks now, by instruction, the
+// screen's fixed words: a chat as SendMessage sends, but none the owner
+// wrote themselves (message.Draft.Own). What the bot reads for it is
+// what others gave it, so a task it gives another in it is held as one
+// from any other task is.
+func (s *MessageService) CheckTasks(ctx context.Context, bot, instruction string) (message.Message, error) {
+	if org, ok := clusterBot(bot); ok {
+		return s.sendCluster(ctx, org, bot, instruction)
+	}
+	return s.messages.Send(ctx, message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot, Body: instruction,
+	})
+}
+
 // SendMessageWithFiles keeps the owner's chat to the bot with the
 // files attached to it. The core keeps their bytes.
 func (s *MessageService) SendMessageWithFiles(
@@ -295,9 +309,10 @@ func (s *MessageService) HeldTasks(ctx context.Context) ([]bottool.HeldTask, err
 }
 
 // ApproveTask does the held task as its bot wrote it, once, and where
-// forGood lets the bot's tasks and mail to the one it is for go from
-// now on. One that can no longer be done is dropped, and the error says
-// why.
+// forGood lets the bot's tasks and mail to its scope go from now on.
+// One that can no longer be done is dropped, and the error says why. One
+// that may have been done or not is never done again, and waits as
+// unknown for RefuseTask.
 func (s *MessageService) ApproveTask(ctx context.Context, id string, forGood bool) error {
 	if s.held == nil {
 		return bottool.ErrNotHeld
@@ -305,7 +320,8 @@ func (s *MessageService) ApproveTask(ctx context.Context, id string, forGood boo
 	return s.held.Approve(ctx, id, forGood)
 }
 
-// RefuseTask drops the held task, which nobody is given.
+// RefuseTask drops the held task, which nobody is given, or one that is
+// unknown.
 func (s *MessageService) RefuseTask(ctx context.Context, id string) error {
 	if s.held == nil {
 		return bottool.ErrNotHeld

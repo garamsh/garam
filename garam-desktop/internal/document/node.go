@@ -136,6 +136,9 @@ var (
 	ErrReserved = errorx.NewWithCode(errorx.KindPermissionDenied, "cowork.reserved",
 		"the trash and the bots' memory are kept by garam: they are not made, moved, renamed or deleted, "+
 			"nothing is written in the memory here, and what is in the trash is restored before it is changed", nil)
+	// ErrTrashed is the platform's refusal of a change of a page in the
+	// trash.
+	ErrTrashed     = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.trashed", "a page in the trash is restored before it is changed", nil)
 	ErrUnknownNode = errorx.NewWithCode(errorx.KindNotFound, "cowork.unknown", "no such node", nil)
 	ErrUnknownPath = errorx.NewWithCode(errorx.KindNotFound, "cowork.unknown_parent", "no drawer at this path", nil)
 	ErrTaken       = errorx.NewWithCode(errorx.KindAlreadyExists, "cowork.taken", "the drawer holds a node of this name", nil)

@@ -150,9 +150,13 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "태스크가 누구를 기다리는지, 누가 맡겼는지, 무엇에서 만들었는지는 태스크의 단계로만 바뀝니다.",
   "error.cowork.task_moved": "읽은 뒤에 태스크가 바뀌었습니다.",
   "error.held_task.unknown": "이 태스크는 더 이상 보류되어 있지 않습니다.",
-  "error.held_task.moved": "봇이 쓴 뒤에 태스크가 바뀌어 보내지 않았습니다.",
+  "error.held_task.moved":
+    "봇이 쓴 뒤에 태스크나 페이지가 바뀌어 보내지 않았습니다.",
   "error.held_task.nobody": "봇이나 받을 상대가 없어져 보내지 않았습니다.",
-  "error.held_task.no_page": "태스크의 페이지가 없어져 보내지 않았습니다.",
+  "error.held_task.no_page":
+    "태스크의 페이지가 없어졌거나 휴지통에 있어 보내지 않았습니다.",
+  "error.held_task.unsure":
+    "보내졌는지 알 수 없습니다. Cowork에서 확인한 뒤 지우고, 보내지지 않았으면 봇에게 다시 맡기세요.",
   "error.held_task.refused": "Cowork가 받지 않는 내용이라 보내지 않았습니다.",
   "error.cowork.answered": "이 질문에는 이미 답이 있습니다.",
   "error.cowork.question_withdrawn": "거둬들인 질문입니다.",
@@ -162,6 +166,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.property":
     "값은 서랍의 필드 하나에 속하고 그 필드가 받는 값이어야 합니다.",
   "error.cowork.query": "1~200자로 검색하세요.",
+  "error.cowork.trashed":
+    "휴지통에 있는 페이지는 복원한 뒤에 바꿀 수 있습니다.",
   "error.cowork.reserved":
     "휴지통과 봇 메모리는 garam이 관리합니다. 휴지통의 항목은 복원한 뒤에 바꾸세요.",
   "error.cowork.unknown": "그런 항목이 없습니다.",

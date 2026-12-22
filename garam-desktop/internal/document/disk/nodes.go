@@ -403,7 +403,7 @@ func (s *Store) RestoreNode(_ context.Context, editor, id string) (document.Node
 
 // PurgeNode implements document.NodeStore: the node's files, what it
 // holds and the history of each go.
-func (s *Store) PurgeNode(_ context.Context, id string) error {
+func (s *Store) PurgeNode(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cur, err := s.find(id)
@@ -413,7 +413,7 @@ func (s *Store) PurgeNode(_ context.Context, id string) error {
 	if cur.Reserved != "" || !document.InTrash(cur.Path) {
 		return document.ErrNotTrashed
 	}
-	return s.remove(cur)
+	return s.remove(ctx, cur)
 }
 
 // version reads version v of the node id. None is ErrUnknownVersion.

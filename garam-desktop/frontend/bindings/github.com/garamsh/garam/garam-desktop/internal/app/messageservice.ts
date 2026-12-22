@@ -45,9 +45,10 @@ export function ApproveMessage(id: string, forGood: boolean): $CancellablePromis
 
 /**
  * ApproveTask does the held task as its bot wrote it, once, and where
- * forGood lets the bot's tasks and mail to the one it is for go from
- * now on. One that can no longer be done is dropped, and the error says
- * why.
+ * forGood lets the bot's tasks and mail to its scope go from now on.
+ * One that can no longer be done is dropped, and the error says why. One
+ * that may have been done or not is never done again, and waits as
+ * unknown for RefuseTask.
  */
 export function ApproveTask(id: string, forGood: boolean): $CancellablePromise<void> {
     return $Call.ByID(1644068378, id, forGood);
@@ -60,6 +61,17 @@ export function ApproveTask(id: string, forGood: boolean): $CancellablePromise<v
  */
 export function ChatBots(org: string): $CancellablePromise<account$0.ChatBot[] | null> {
     return $Call.ByID(30231926, org);
+}
+
+/**
+ * CheckTasks has the bot look at its tasks now, by instruction, the
+ * screen's fixed words: a chat as SendMessage sends, but none the owner
+ * wrote themselves (message.Draft.Own). What the bot reads for it is
+ * what others gave it, so a task it gives another in it is held as one
+ * from any other task is.
+ */
+export function CheckTasks(bot: string, instruction: string): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(854718324, bot, instruction);
 }
 
 /**
@@ -164,7 +176,8 @@ export function RefuseMessage(id: string): $CancellablePromise<void> {
 }
 
 /**
- * RefuseTask drops the held task, which nobody is given.
+ * RefuseTask drops the held task, which nobody is given, or one that is
+ * unknown.
  */
 export function RefuseTask(id: string): $CancellablePromise<void> {
     return $Call.ByID(560609703, id);

@@ -18,10 +18,11 @@ const (
 	LayoutTable    Layout = "table"
 	LayoutBoard    Layout = "board"
 	LayoutCalendar Layout = "calendar"
+	LayoutList     Layout = "list"
 )
 
 // Layouts are the layouts a view may have.
-var Layouts = []Layout{LayoutTable, LayoutBoard, LayoutCalendar}
+var Layouts = []Layout{LayoutTable, LayoutBoard, LayoutCalendar, LayoutList}
 
 // Direction is the way a sort key orders.
 type Direction string
@@ -36,6 +37,23 @@ const (
 type SortKey struct {
 	Property  PropertyID `json:"property"`
 	Direction Direction  `json:"direction"`
+}
+
+// The facts of a page a query may sort by beside its properties
+// (ADR-0388). No property's ID holds a dot. A filter, a write and a
+// sheet's view that name one are refused.
+const (
+	SortChanged PropertyID = ".changed"
+	SortSize    PropertyID = ".size"
+	SortType    PropertyID = ".type"
+)
+
+// facts are the sort names as definitions, which order as their kinds
+// do. They are in no [Defined], so nothing else reads them.
+var facts = Defined{
+	SortChanged: {ID: SortChanged, Kind: KindDate},
+	SortSize:    {ID: SortSize, Kind: KindNumber},
+	SortType:    {ID: SortType, Kind: KindText},
 }
 
 // Query is a filter, every condition of which a child passes, and a
@@ -68,6 +86,11 @@ func (v View) Check(defs Defined) error {
 	if _, err := v.Query.Compile(defs, Context{}); err != nil {
 		return err
 	}
+	for _, k := range v.Sort {
+		if _, ok := facts[k.Property]; ok {
+			return ErrView
+		}
+	}
 	group, place := defs[v.GroupBy], defs[v.DateBy]
 	switch {
 	case (v.Layout == LayoutBoard) != (v.GroupBy != ""),
@@ -90,21 +113,44 @@ type Row struct {
 	Title    string
 	Position string
 	Values   Values
+	// Changed is when the page last changed, Size how many bytes its
+	// content is, and Type a file's checked media type or else the
+	// page's kind. Only a sort reads them.
+	Changed time.Time
+	Size    int64
+	Type    string
 }
 
-// value is the row's value for a property, its title for the title.
+// value is the row's value for a property, its title for the title and
+// its fact for a sort name.
 func (r Row) value(d Definition) Value {
-	if d.ID == PropertyTitle {
-		if r.Title == "" {
+	switch d.ID {
+	case PropertyTitle:
+		return textOrNone(r.Title)
+	case SortChanged:
+		if r.Changed.IsZero() {
 			return Value{}
 		}
-		return Text(r.Title)
+		// To the second, which is what a cursor writes: a finer time
+		// would order a row differently once read back.
+		return DateValue(Date{Start: r.Changed.UTC().Truncate(time.Second)})
+	case SortSize:
+		return Number(float64(r.Size))
+	case SortType:
+		return textOrNone(r.Type)
 	}
 	v := r.Values[d.ID]
 	if v.kind != d.Kind {
 		return Value{}
 	}
 	return v
+}
+
+func textOrNone(s string) Value {
+	if s == "" {
+		return Value{}
+	}
+	return Text(s)
 }
 
 // Compiled is a query read against the properties a page's children
@@ -140,6 +186,9 @@ func (q Query) Compile(defs Defined, ctx Context) (Compiled, error) {
 	seen := map[PropertyID]bool{}
 	for _, k := range q.Sort {
 		def, ok := defs[k.Property]
+		if fact, is := facts[k.Property]; is {
+			def, ok = fact, true
+		}
 		compare := kinds[def.Kind].compare
 		if !ok || compare == nil || seen[k.Property] || k.Direction != Ascending && k.Direction != Descending {
 			return Compiled{}, ErrSort
@@ -264,9 +313,16 @@ func (c Compiled) read(s string) (Row, error) {
 		if !ok {
 			return Row{}, ErrCursor
 		}
-		if k.def.ID == PropertyTitle {
+		switch k.def.ID {
+		case PropertyTitle:
 			r.Title = v.str
-		} else {
+		case SortChanged:
+			r.Changed = v.date.Start
+		case SortSize:
+			r.Size = int64(v.num)
+		case SortType:
+			r.Type = v.str
+		default:
 			r.Values[k.def.ID] = v
 		}
 	}

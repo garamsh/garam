@@ -751,7 +751,8 @@ var relayPeer = fmt.Sprintf("map[kubernetes.io/metadata.name:%s]/map[app.kuberne
 func TestChart_OpensTheTaskToolsRelayFromTheProxyToTheConnectorAlone(t *testing.T) {
 	on := render(t, proxyValues...)
 	connector := named[appsv1.Deployment](t, on, "Deployment", releaseNamespace, releaseName+"-connector")
-	if args := connector.Spec.Template.Spec.Containers[0].Args; !slices.Contains(args, fmt.Sprintf("--tool-relay-address=:%d", toolRelayPort)) {
+	relayAddress := fmt.Sprintf("--tool-relay-address=:%d", toolRelayPort)
+	if args := connector.Spec.Template.Spec.Containers[0].Args; !slices.Contains(args, relayAddress) {
 		t.Errorf("the connector's arguments = %v, want its relay address", args)
 	}
 	var admitted []string

@@ -23,7 +23,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/rest"
 
@@ -77,7 +76,8 @@ func TestOptions_RefuseAProxyWithoutWhatItNeedsOrWithItsSurfacesOrNamespacesToge
 		"no API server requests at once":   append(slices.Clone(whole), "--kube-burst=0"),
 		"a relay with no roots":            append(slices.Clone(whole), "--relay-url=https://connector:8445"),
 		"relay roots with no relay":        append(slices.Clone(whole), "--relay-trust-configmap=ns/name"),
-		"relay roots of no namespace":      append(slices.Clone(whole), "--relay-url=https://connector:8445", "--relay-trust-configmap=name"),
+		"relay roots of no namespace": append(slices.Clone(whole),
+			"--relay-url=https://connector:8445", "--relay-trust-configmap=name"),
 	} {
 		assert.Error(t, parsed(t, args...).check(), name)
 	}
@@ -245,13 +245,16 @@ func TestBuild_RelaysTheHubEntryOfItsConnectorOverTheRootsItPublishes(t *testing
 	issued, err := certificate.Issue("connector", []string{"connector.garam-system.svc"}, time.Now(), time.Hour)
 	require.NoError(t, err)
 	kube := fake.NewClientset(&corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "garam-system", Name: "trust"},
-		Data:       map[string]string{"ca.crt": string(certificate.Bundle(issued))},
+		Namespace: "garam-system", Name: "trust",
+		Data: map[string]string{"ca.crt": string(certificate.Bundle(issued))},
 	})
 	get, _ := served(t)
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	d := deps{kube: kube, signingKey: key, serving: pending{get: get, pending: &atomic.Bool{}}, log: slog.New(slog.DiscardHandler)}
+	d := deps{
+		kube: kube, signingKey: key, serving: pending{get: get, pending: &atomic.Bool{}},
+		log: slog.New(slog.DiscardHandler),
+	}
 
 	none, err := build(parsed(t, whole...), d)
 	require.NoError(t, err)

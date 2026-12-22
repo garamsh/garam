@@ -57,7 +57,7 @@ func started(t *testing.T, declarations declaration.Service, bots workspaceacces
 	t.Helper()
 	tasks := &taskTools{}
 	require.NoError(t, tasks.bind(bottasks.Config{
-		Bots:       hubBots{record: "grn:acme/iam/cluster/c-1", declarations: declarations, bots: bots},
+		Bots:       hubBots{record: clusterRecord, declarations: declarations, bots: bots},
 		Delegation: noDelegation{}, Garam: "https://garam.invalid/api", HTTP: http.DefaultClient,
 	}, slog.New(slog.DiscardHandler)))
 	return tasks
@@ -79,7 +79,7 @@ func listed(t *testing.T, tasks *taskTools, path, token string) *httptest.Respon
 
 func declaredMira() (*taskDeclarations, taskBots) {
 	return &taskDeclarations{applied: map[string]declaration.AppliedBot{
-		brokerBot: {DeclarationID: "b-1", UID: brokerBotUID},
+		brokerBot: {DeclarationID: brokerDeclaration, UID: brokerBotUID},
 	}}, taskBots{held: map[string]workspaceaccess.Declared{
 		brokerBot: {UID: brokerBotUID, ControllerTools: []string{bottasks.Tool}},
 	}}

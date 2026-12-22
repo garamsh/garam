@@ -288,10 +288,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
 		principal: principals.of, announced: gate.On, log: log,
 	}
-	tasks := &taskTools{}
-	if o.toolRelayAddress != "" {
-		env.controllers = tasks
-	}
+	tasks := newTaskTools(o.toolRelayAddress, &env)
 	workspaces, err := workspaceAccess(ctx, o.workspaces, env)
 	if err != nil {
 		return err
@@ -330,12 +327,8 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	} else {
 		log.Info("garam is off: nothing is registered, declared or reported")
 	}
-	if tasks.controller != nil {
-		relay, err := net.Listen("tcp", o.toolRelayAddress)
-		if err != nil {
-			return fmt.Errorf("listen for the tool proxy: %w", err)
-		}
-		tokenConfig.RelayListener, tokenConfig.Relayed = relay, tasks.relayed()
+	if err := tasks.relayOn(o.toolRelayAddress, &tokenConfig); err != nil {
+		return err
 	}
 	tokens := bottoken.NewService(tokenConfig)
 	listener, err := net.Listen("tcp", o.botTokenAddress)

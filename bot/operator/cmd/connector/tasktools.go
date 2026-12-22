@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"slices"
@@ -103,7 +104,9 @@ func (t *taskTools) bind(cfg bottasks.Config, log *slog.Logger) error {
 
 // Served implements workspaceaccess.ControllerIssuer. A Bot the cluster's declarations are not yet read
 // for is served none, so its other tools are answered meanwhile.
-func (t *taskTools) Served(ctx context.Context, bot workspaceaccess.Bot, uid string, declared []string) ([]string, error) {
+func (t *taskTools) Served(
+	ctx context.Context, bot workspaceaccess.Bot, uid string, declared []string,
+) ([]string, error) {
 	if t.controller == nil || !slices.Contains(declared, bottasks.Tool) {
 		return nil, nil
 	}
@@ -118,7 +121,9 @@ func (t *taskTools) Served(ctx context.Context, bot workspaceaccess.Bot, uid str
 }
 
 // ControllerToken implements workspaceaccess.ControllerIssuer.
-func (t *taskTools) ControllerToken(ctx context.Context, bot workspaceaccess.Bot, uid, tool string) (access.Token, error) {
+func (t *taskTools) ControllerToken(
+	ctx context.Context, bot workspaceaccess.Bot, uid, tool string,
+) (access.Token, error) {
 	if t.controller == nil {
 		return access.Token{}, errors.New("the place serves no controller-mode tool")
 	}
@@ -127,6 +132,28 @@ func (t *taskTools) ControllerToken(ctx context.Context, bot workspaceaccess.Bot
 		return access.Token{}, err
 	}
 	return access.Token{Token: token, ExpiresIn: int64(life / time.Second)}, nil
+}
+
+// newTaskTools returns the task tools, unbound, and has env's places answer them where address serves them.
+func newTaskTools(address string, env *workspaceEnv) *taskTools {
+	tasks := &taskTools{}
+	if address != "" {
+		env.controllers = tasks
+	}
+	return tasks
+}
+
+// relayOn gives tokens the relay's listener at address and what it serves, where the task tools are bound.
+func (t *taskTools) relayOn(address string, tokens *bottoken.Config) error {
+	if t.controller == nil {
+		return nil
+	}
+	relay, err := net.Listen("tcp", address)
+	if err != nil {
+		return fmt.Errorf("listen for the tool proxy: %w", err)
+	}
+	tokens.RelayListener, tokens.Relayed = relay, t.relayed()
+	return nil
 }
 
 // relayed serves the task tools at the path the tool proxy relays them by (interface 8's CTRL-4), and

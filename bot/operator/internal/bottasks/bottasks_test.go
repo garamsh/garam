@@ -23,11 +23,14 @@ import (
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
-const kim = "grn:acme/iam/user/kim"
+const (
+	kim           = "grn:acme/iam/user/kim"
+	botsNamespace = "bots"
+)
 
 var (
-	keeper = toolproxy.Bot{Namespace: "bots", Name: "keeper", UID: "u-1"}
-	other  = toolproxy.Bot{Namespace: "bots", Name: "other", UID: "u-2"}
+	keeper = toolproxy.Bot{Namespace: botsNamespace, Name: "keeper", UID: "u-1"}
+	other  = toolproxy.Bot{Namespace: botsNamespace, Name: "other", UID: "u-2"}
 )
 
 type exchange struct {
@@ -104,8 +107,9 @@ func TestService_ActsAsTheDesktopDoes(t *testing.T) {
 		tasks, err := s.TasksOf(tasktooltest.Bot)
 		require.NoError(t, err)
 		return tasktooltest.Subject{Tasks: tasks, Scopes: func() [][]string {
-			var out [][]string
-			for _, e := range d.exchanges() {
+			exchanges := d.exchanges()
+			out := make([][]string, 0, len(exchanges))
+			for _, e := range exchanges {
 				out = append(out, e.scope)
 			}
 			return out
@@ -119,14 +123,14 @@ func TestService_OffersTheTaskToolsToADeclaredBotAlone(t *testing.T) {
 	offered, err := s.ControllerTools(t.Context(), keeper, bottasks.Tool)
 
 	require.NoError(t, err)
-	var names []string
+	names := make([]string, 0, len(offered))
 	for _, tool := range offered {
 		names = append(names, tool.Name)
 		assert.True(t, tasktool.Is(tool.Name))
 	}
 	assert.Len(t, names, len(tasktool.Tools()))
 	// A Bot that is gone, one of the name made again, and another entry hold nothing.
-	for _, gone := range []toolproxy.Bot{{Namespace: "bots", Name: "gone", UID: "u-1"}, {Namespace: "bots", Name: "keeper", UID: "u-3"}} {
+	for _, gone := range []toolproxy.Bot{{Namespace: botsNamespace, Name: "gone", UID: "u-1"}, {Namespace: botsNamespace, Name: "keeper", UID: "u-3"}} {
 		_, err = s.ControllerTools(t.Context(), gone, bottasks.Tool)
 		assert.ErrorIs(t, err, toolproxy.ErrUnknown)
 		_, err = s.CallControllerTool(t.Context(), gone, bottasks.Tool, tasktool.ListTasks, json.RawMessage(`{}`))

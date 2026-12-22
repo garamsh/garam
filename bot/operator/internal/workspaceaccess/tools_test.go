@@ -287,6 +287,9 @@ func times(issued time.Time, expiry *jwt.NumericDate) claimChange {
 	}
 }
 
+// taskEntry is the controller-mode entry the place of these tests serves.
+const taskEntry = "hub"
+
 // controllers serves the entries it names for every Bot, and counts the tokens it issues.
 type controllers struct {
 	served []string
@@ -303,11 +306,11 @@ func (c *controllers) ControllerToken(_ context.Context, bot workspaceaccess.Bot
 }
 
 func TestWorkspaceAndTokens_AnswerAControllerModeToolThePlaceServesAtTheRelayWithItsOwnToken(t *testing.T) {
-	entries := &controllers{served: []string{"hub"}}
+	entries := &controllers{served: []string{taskEntry}}
 	h := newHarness(t, options{controllers: entries})
 	declared := h.bot()
-	declared.Tools = []string{githubTool, "hub", "mail"}
-	declared.ControllerTools = []string{"hub", "mail"}
+	declared.Tools = []string{githubTool, taskEntry, "mail"}
+	declared.ControllerTools = []string{taskEntry, "mail"}
 	h.namespaces.mu.Lock()
 	h.namespaces.bots[workspaceaccess.Bot{Namespace: watched, Name: mira}] = declared
 	h.namespaces.mu.Unlock()
@@ -317,17 +320,17 @@ func TestWorkspaceAndTokens_AnswerAControllerModeToolThePlaceServesAtTheRelayWit
 	tools := workspaceOf(t, p.call(http.MethodGet, mainPath, nil)).Tools
 	assert.Equal(t, []access.Tool{
 		{Name: githubTool, URL: toolsBaseURL + githubTool},
-		{Name: "hub", URL: "https://tools.invalid/tool-proxy/v1alpha1/controller/hub"},
+		{Name: taskEntry, URL: "https://tools.invalid/tool-proxy/v1alpha1/controller/hub"},
 	}, tools, "the entry the place serves, and no other")
 
 	answer := p.tokensWith(nil)
 	require.Equal(t, http.StatusOK, answer.status, answer.raw)
 	var tokens access.SessionTokens
 	require.NoError(t, json.Unmarshal([]byte(answer.raw), &tokens))
-	assert.Equal(t, "controller-token-of-hub", tokens.Tools["hub"].Token)
+	assert.Equal(t, "controller-token-of-hub", tokens.Tools[taskEntry].Token)
 	assert.NotEmpty(t, tokens.Tools[githubTool].Token)
 	assert.Equal(t, []string{mira + "/" + declared.UID + "/hub"}, entries.issued)
 	for _, asked := range h.issuer.askedTools() {
-		assert.NotEqual(t, "hub", asked, "the tool proxy is asked for no token of the entry")
+		assert.NotEqual(t, taskEntry, asked, "the tool proxy is asked for no token of the entry")
 	}
 }

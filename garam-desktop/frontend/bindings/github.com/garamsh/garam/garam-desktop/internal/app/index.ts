@@ -26,6 +26,7 @@ import * as OrgKeyService from "./orgkeyservice.js";
 import * as OrgMailService from "./orgmailservice.js";
 import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
+import * as PersonalBotService from "./personalbotservice.js";
 import * as PlaceService from "./placeservice.js";
 import * as RegisteredBotService from "./registeredbotservice.js";
 import * as ScreenService from "./screenservice.js";
@@ -59,6 +60,7 @@ export {
     OrgMailService,
     OrganizationService,
     ParticipantService,
+    PersonalBotService,
     PlaceService,
     RegisteredBotService,
     ScreenService,
@@ -92,6 +94,7 @@ export type {
     DaemonStart,
     DaemonStatus,
     DeleteAnswer,
+    Disconnected,
     Listing,
     LoginAnswer,
     MemoryLine,
@@ -101,6 +104,8 @@ export type {
     Offer,
     OrgKeys,
     OrganizationDecisions,
+    PersonalBotSwitch,
+    PersonalBotTrouble,
     ScreenActivity,
     SecretAnswer,
     Sender,

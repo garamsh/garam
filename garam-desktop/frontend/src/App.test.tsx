@@ -308,6 +308,25 @@ test("goes back to the chat from its sign-in", async () => {
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
 });
 
+test("disconnecting this device empties the account and asks to sign in again", async () => {
+  const disconnectDevice = vi.fn(async () => ({ revoked: true }));
+  render(<App core={{ ...coreOf(async () => []), disconnectDevice }} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Disconnect this device" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Disconnect this device" }),
+  );
+
+  await screen.findByText(/This device is disconnected\./);
+  expect(disconnectDevice).toHaveBeenCalledOnce();
+  expect(
+    screen.queryByRole("button", { name: "Disconnect this device" }),
+  ).toBeNull();
+});
+
 test("opens the chat with no account, where this PC holds no bot", async () => {
   render(
     <App core={{ ...coreOf(async () => []), signedIn: async () => false }} />,

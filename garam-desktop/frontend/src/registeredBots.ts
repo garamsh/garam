@@ -1,4 +1,7 @@
-import { RegisteredBotService } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import {
+  PersonalBotService,
+  RegisteredBotService,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as registeredbot from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 
 // The types of what the registered bots take and answer are generated
@@ -32,5 +35,21 @@ export const registeredBotCore = {
   // not touched.
   endRegistered: async (id: string) => {
     await RegisteredBotService.End(id);
+  },
+  // Whether garam answers for the personal bot, or holds none for it
+  // yet.
+  botSwitch: async (bot: string) => await PersonalBotService.Switch(bot),
+  // Switches the personal bot on or off and answers it as garam now
+  // holds it.
+  setBotOn: async (bot: string, on: boolean) =>
+    await PersonalBotService.SetOn(bot, on),
+  // What garam's record of the personal bots is missing: bots it holds
+  // none for, and deleted bots whose record it still holds.
+  personalBotTrouble: async () => {
+    const trouble = await PersonalBotService.Trouble();
+    return {
+      undeclared: trouble.undeclared ?? [],
+      undeleted: trouble.undeleted ?? [],
+    };
   },
 };

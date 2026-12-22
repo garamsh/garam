@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { BotIcon } from "lucide-react";
 
 import { BotProfile } from "./BotProfile";
+import { PersonalBotNotice } from "./PersonalBotNotice";
 import { type BotRow, BotTable } from "./BotTable";
 import { Dot } from "./Dot";
 import { EmptyPane } from "./EmptyPane";
@@ -37,14 +38,18 @@ export function BotList({
 }) {
   const t = useT();
   const format = useFormat();
+  const notice = <PersonalBotNotice core={core} bots={bots} />;
   if (!bots.length) {
     return (
-      <EmptyPane
-        icon={BotIcon}
-        heading
-        line={t("botList.none")}
-        action={<Button onClick={newBot}>{t("chat.newBot")}</Button>}
-      />
+      <>
+        {notice}
+        <EmptyPane
+          icon={BotIcon}
+          heading
+          line={t("botList.none")}
+          action={<Button onClick={newBot}>{t("chat.newBot")}</Button>}
+        />
+      </>
     );
   }
   const rows = bots.map((bot): BotRow => {
@@ -59,27 +64,30 @@ export function BotList({
     };
   });
   return (
-    <BotTable
-      title={t("menu.bots")}
-      rows={rows}
-      chosen={selected}
-      choose={open}
-      core={core}
-      changed={changed}
-    >
-      {selected !== undefined && (
-        <BotProfile
-          key={selected}
-          core={core}
-          name={selected}
-          bot={bots.find((bot) => bot.name === selected)}
-          now={Date.now()}
-          changed={changed}
-          paused={paused}
-          close={() => open(undefined)}
-          chat={() => chat(selected)}
-        />
-      )}
-    </BotTable>
+    <>
+      {notice}
+      <BotTable
+        title={t("menu.bots")}
+        rows={rows}
+        chosen={selected}
+        choose={open}
+        core={core}
+        changed={changed}
+      >
+        {selected !== undefined && (
+          <BotProfile
+            key={selected}
+            core={core}
+            name={selected}
+            bot={bots.find((bot) => bot.name === selected)}
+            now={Date.now()}
+            changed={changed}
+            paused={paused}
+            close={() => open(undefined)}
+            chat={() => chat(selected)}
+          />
+        )}
+      </BotTable>
+    </>
   );
 }

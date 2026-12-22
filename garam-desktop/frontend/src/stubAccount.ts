@@ -7,6 +7,7 @@ export const stubAccount: Pick<
   | "startSignIn"
   | "finishSignIn"
   | "signOut"
+  | "disconnectDevice"
   | "me"
   | "rename"
   | "language"
@@ -20,6 +21,7 @@ export const stubAccount: Pick<
   startSignIn: async () => ({ url: "" }),
   finishSignIn: async () => {},
   signOut: async () => {},
+  disconnectDevice: async () => ({ revoked: true }),
   me: async () => ({ name: "sam", orgs: [] }),
   rename: async (name) => name.trim(),
   language: async () => "system",

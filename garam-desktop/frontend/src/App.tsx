@@ -164,6 +164,8 @@ export function App({ core }: { core: Core }) {
   const [signedIn, setSignedIn] = useState<boolean>();
   const [signingIn, setSigningIn] = useState(false);
   const [accountFailure, setAccountFailure] = useState<string>();
+  // How this device was last disconnected, until the person signs in.
+  const [disconnected, setDisconnected] = useState<"revoked" | "unreached">();
   // Who is signed in, absent until the core could read it.
   const [person, setPerson] = useState<Person>();
   const [personFailure, setPersonFailure] = useState<string>();
@@ -364,6 +366,7 @@ export function App({ core }: { core: Core }) {
   const signedInNow = () => {
     setSigningIn(false);
     setSignedIn(true);
+    setDisconnected(undefined);
     setAccountFailure(undefined);
     // The language this account chose, which may be another than this
     // PC last kept.
@@ -386,6 +389,21 @@ export function App({ core }: { core: Core }) {
       (error: unknown) => {
         setAccountFailure(
           t("shell.signOutFailed", { reason: message(error, t) }),
+        );
+      },
+    );
+  };
+
+  const disconnect = () => {
+    setAccountFailure(undefined);
+    core.disconnectDevice().then(
+      ({ revoked }) => {
+        setDisconnected(revoked ? "revoked" : "unreached");
+        setSignedIn(false);
+      },
+      (error: unknown) => {
+        setAccountFailure(
+          t("shell.disconnectFailed", { reason: message(error, t) }),
         );
       },
     );
@@ -1084,6 +1102,8 @@ export function App({ core }: { core: Core }) {
                     person,
                     signIn: () => setSigningIn(true),
                     signOut,
+                    disconnect,
+                    disconnected,
                     rename,
                   }}
                 />

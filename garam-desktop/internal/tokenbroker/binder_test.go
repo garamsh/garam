@@ -319,3 +319,14 @@ func TestBind_AskedOfPersonalBotsWithinTheTimeOfOneRequestToGaram(t *testing.T) 
 		t.Fatal("Bind waited past the time of one request")
 	}
 }
+
+func TestUnbind_TakesEveryAppFromTheGatewayAndForgetsTheBots(t *testing.T) {
+	gw := &apps{}
+	b := tokenbroker.NewBinder(registrations{}, &platform{}, gw)
+	require.NoError(t, b.Bind(t.Context()))
+	require.NotEmpty(t, gw.set[0])
+
+	require.NoError(t, b.Unbind(t.Context()))
+
+	assert.Empty(t, gw.set[len(gw.set)-1], "the gateway holds no app")
+}

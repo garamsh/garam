@@ -9,11 +9,16 @@ import (
 // ParticipantService is the hub's participants.
 type ParticipantService struct {
 	participants participant.Service
+	// personal keeps garam's record of the personal bots as they are
+	// made; nil keeps none.
+	personal personalRecord
 }
 
-// NewParticipantService returns the service over participants.
-func NewParticipantService(participants participant.Service) *ParticipantService {
-	return &ParticipantService{participants: participants}
+// NewParticipantService returns the service over participants. A bot it
+// makes is declared to garam as the person's own through personal,
+// which is nil where this PC has no account.
+func NewParticipantService(participants participant.Service, personal personalRecord) *ParticipantService {
+	return &ParticipantService{participants: participants, personal: personal}
 }
 
 // Participants lists the owner and the bots.
@@ -35,7 +40,11 @@ func (s *ParticipantService) CreateGroup(ctx context.Context, group participant.
 
 // CreateBot creates a bot and answers it, with the identifier it got.
 func (s *ParticipantService) CreateBot(ctx context.Context, bot participant.NewBot) (participant.Participant, error) {
-	return s.participants.CreateBot(ctx, bot)
+	made, err := s.participants.CreateBot(ctx, bot)
+	if err == nil && s.personal != nil {
+		s.personal.made(context.WithoutCancel(ctx), made.ID)
+	}
+	return made, err
 }
 
 // SetEngine has the bot run on engine, a catalog ID, after its current

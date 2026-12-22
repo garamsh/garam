@@ -25,6 +25,9 @@ export const accountCore = {
   signOut: async () => {
     await AccountService.SignOut();
   },
+  // Ends this device's session and empties its keychain; revoked says
+  // garam ended the session too.
+  disconnectDevice: async () => await AccountService.DisconnectDevice(),
   me: async () => await AccountService.Me(),
   // Changes the person's name; answers the one kept, which is trimmed.
   rename: async (name: string) => await AccountService.Rename(name),

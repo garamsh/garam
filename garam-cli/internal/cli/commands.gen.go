@@ -1061,7 +1061,7 @@ var apiOperations = []apiOperation{
 			{Name: "connection", In: "body", Kind: "string", Required: true, Help: "The name of the organization's app connection, as the gateway's broker secret names it."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"accessToken", "expiresAt", "header.name", "header.scheme"},
+		Columns:  []string{"accessToken", "expiresAt", "header.name", "header.scheme", "kind", "user_agent_comment"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewIssueRegisteredBotConnectionTokenRequestWithBody(server, path[0], path[1], contentType, body)
 		},

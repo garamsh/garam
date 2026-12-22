@@ -89,10 +89,16 @@ type Hub struct {
 	// a PC with no gateway or no account.
 	Apps   *tokenbroker.Binder
 	Broker *tokenbroker.Broker
+	// PersonalRemovals are HubParts.PersonalRemovals as the hub holds them.
+	PersonalRemovals *PersonalRemovals
 }
 
 // HubParts is what the hub is given from outside it.
 type HubParts struct {
+	// PersonalRemovals are the deleted personal bots whose record garam
+	// still holds, which the binder binds no bot of the name to; nil
+	// holds none.
+	PersonalRemovals *PersonalRemovals
 	// Daemon is the place's daemon, which the bots are reached through.
 	Daemon *place.Client
 	// Keyring keeps the connectors' tokens.
@@ -243,7 +249,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if parts.Daemon != nil {
 		local = parts.Daemon
 	}
-	apps, broker := appsOf(platform2, registered, gateway, local, parts.TokenServices)
+	apps, broker := appsOf(platform2, registered, gateway, local, parts.TokenServices, parts.PersonalRemovals)
 	toolOptions := []bottool.Option{
 		bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
 		bottool.WithApplications(applicationAsks{
@@ -263,24 +269,25 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		participants, parts.Daemon, parts.Sleep)
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
-		Board:         board,
-		Organizations: organizations,
-		Decisions:     decisions,
-		Participants:  published,
-		Permissions:   permissions,
-		Messages:      gated,
-		Registered:    registered,
-		Applications:  applications,
-		Access:        access,
-		Material:      handled,
-		Automations:   automations,
-		Documents:     documents,
-		Connectors:    connected,
-		Secrets:       secrets,
-		LLMUsage:      llmUsageOf(gateway, ledger),
-		Apps:          apps,
-		Broker:        broker,
-		Tools:         tools,
+		Board:            board,
+		Organizations:    organizations,
+		Decisions:        decisions,
+		Participants:     published,
+		Permissions:      permissions,
+		Messages:         gated,
+		Registered:       registered,
+		Applications:     applications,
+		Access:           access,
+		Material:         handled,
+		Automations:      automations,
+		Documents:        documents,
+		Connectors:       connected,
+		Secrets:          secrets,
+		LLMUsage:         llmUsageOf(gateway, ledger),
+		Apps:             apps,
+		Broker:           broker,
+		PersonalRemovals: parts.PersonalRemovals,
+		Tools:            tools,
 	}, nil
 }
 

@@ -233,6 +233,12 @@ export const ko: Record<Word, string> = {
   "profile.cancel": "취소",
   "profile.organizations": "조직",
   "profile.signOut": "로그아웃",
+  "profile.disconnect": "이 기기 끊기",
+  "profile.disconnectAsk": "이 기기를 끊을까요?",
+  "profile.disconnectCancel": "취소",
+  "profile.disconnected": "이 기기를 끊었습니다. 다시 쓰려면 로그인하세요.",
+  "profile.disconnectedUnreached":
+    "이 기기를 여기서 끊었습니다. garam에 닿지 못해 세션은 나중에 저절로 끝납니다. 다시 쓰려면 로그인하세요.",
   "profile.renameFailed": "이름을 변경하지 못했습니다: {reason}",
 
   "here.title": "이 PC",

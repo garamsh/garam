@@ -15,6 +15,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as account$0 from "../account/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * Availability reads whether bot can take a message. A nil after reads
  * at once; the version a caller holds waits for a change.
@@ -28,6 +32,15 @@ export function Availability(bot: account$0.Bot, after: number | null): $Cancell
  */
 export function Bots(place: account$0.Place): $CancellablePromise<account$0.Bot[] | null> {
     return $Call.ByID(1712588716, place);
+}
+
+/**
+ * DisconnectDevice ends this device's session and deletes the session
+ * and the device key from the keychain. The person signs in again to
+ * use garam from it.
+ */
+export function DisconnectDevice(): $CancellablePromise<$models.Disconnected> {
+    return $Call.ByID(1276591906);
 }
 
 /**

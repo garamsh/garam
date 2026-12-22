@@ -498,6 +498,43 @@ describe("a screen taken down and brought back over the same port", () => {
   });
 });
 
+describe("closing while a write of the app's own is out", () => {
+  it.each(["on the screen", "left behind"])(
+    "waits for it and what follows it, of a page %s",
+    async (where) => {
+      const { port, server } = portFor();
+      const hook = await open(port);
+      let release = () => {};
+      const out = new Promise<void>((done) => (release = done));
+      let written = Promise.resolve();
+      await act(async () => {
+        written = hook.result.current.afterSaves(
+          async () => {
+            await out;
+            return { ...server.get("p")! };
+          },
+          () => ({ title: "Followed" }),
+        );
+      });
+      if (where === "left behind") hook.unmount();
+      expect(holdsAny(port)).toBe(true);
+
+      let kept: boolean | undefined;
+      const closing = keepAll(port).then((all) => (kept = all));
+      await act(async () => {});
+      expect(kept).toBeUndefined();
+
+      await act(async () => {
+        release();
+        await written;
+        await closing;
+      });
+      expect(kept).toBe(true);
+      expect(server.get("p")?.title).toBe("Followed");
+    },
+  );
+});
+
 describe("a page the person may no longer read", () => {
   it("is taken off the screen with what waited to be written", async () => {
     const { port, changePage } = portFor();

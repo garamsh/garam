@@ -157,7 +157,7 @@ func (c comments) Resolve(ctx context.Context, on hubtool.CommentedPage, id stri
 
 // Notices implements hubtool.Comments. Reading them starts nothing.
 func (c comments) Notices(ctx context.Context, unread bool) ([]hubtool.Notice, bool, error) {
-	query := url.Values{"pageSize": {strconv.Itoa(noticesListed)}}
+	query := url.Values{pageSize: {strconv.Itoa(noticesListed)}}
 	if unread {
 		query.Set("unread", "true")
 	}

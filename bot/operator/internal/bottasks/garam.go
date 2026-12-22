@@ -26,6 +26,9 @@ const (
 	scopeSend    = "iam:message.send"
 )
 
+// pageSize is the query that says how many a list answers at most.
+const pageSize = "pageSize"
+
 // maxAnswerBytes bounds an answer of garam's read: a page's body is at most 1 MiB, and a list 100 tasks.
 const maxAnswerBytes = 8 << 20
 
@@ -110,8 +113,7 @@ func (s *Service) send(ctx context.Context, bot string, held tokens, c call, out
 	response, err := s.cfg.HTTP.Do(request)
 	if err != nil {
 		// The URL of the error holds the call's arguments.
-		var failed *url.Error
-		if errors.As(err, &failed) {
+		if failed, ok := errors.AsType[*url.Error](err); ok {
 			err = failed.Err
 		}
 		s.cfg.Log.Warn("garam gave a tool call no answer", "bot", bot, "method", c.method, "error", err)

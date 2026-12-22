@@ -97,13 +97,14 @@ func TestService_SendsAsTheBotAtTheMailAndChatRoutes(t *testing.T) {
 // TestService_RefusesAMessageBeforeItIsSent holds what the tools refuse of themselves: nothing is asked of
 // garam and nothing counts to the hour's limit.
 func TestService_RefusesAMessageBeforeItIsSent(t *testing.T) {
+	const toWhom = "a member or a bot of your organization"
 	cases := map[string]struct{ tool, to, want string }{
 		"a chat to a bot":             {hubtool.SendChat, otherGRN, hubtool.NotSent(hubtool.KindChat, otherGRN).Error()},
 		"mail to itself":              {hubtool.SendMail, keeperGRN, "a message goes to someone else"},
 		"mail to me":                  {hubtool.SendMail, "me", "a message goes to someone else"},
-		"another organization's bot":  {hubtool.SendMail, "grn:globex/iam/bot/other", "a member or a bot of your organization"},
-		"an organization of a prefix": {hubtool.SendMail, "grn:acm/iam/bot/other", "a member or a bot of your organization"},
-		"a name that is no GRN":       {hubtool.SendMail, "other", "a member or a bot of your organization"},
+		"another organization's bot":  {hubtool.SendMail, "grn:globex/iam/bot/other", toWhom},
+		"an organization of a prefix": {hubtool.SendMail, "grn:acm/iam/bot/other", toWhom},
+		"a name that is no GRN":       {hubtool.SendMail, "other", toWhom},
 		"a bot that names a route":    {hubtool.SendMail, "grn:acme/iam/bot/..", "no identifier"},
 		"mail to a person":            {hubtool.SendMail, kim, "use send_chat"},
 	}

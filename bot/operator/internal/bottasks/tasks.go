@@ -209,7 +209,7 @@ func (t tasks) Self(context.Context) (string, error) { return t.grn, nil }
 
 // List implements tasktool.Tasks.
 func (t tasks) List(ctx context.Context, done bool) (tasktool.List, error) {
-	query := url.Values{"pageSize": {strconv.Itoa(tasksListed)}}
+	query := url.Values{pageSize: {strconv.Itoa(tasksListed)}}
 	if done {
 		query.Set("done", "true")
 	}
@@ -257,7 +257,7 @@ func (t tasks) Read(ctx context.Context, id string) (tasktool.Page, error) {
 		Moves         []move  `json:"moves"`
 		NextPageToken *string `json:"nextPageToken"`
 	}
-	if err := t.get(ctx, id, "/task/moves", url.Values{"pageSize": {strconv.Itoa(movesRead)}}, &moves); err != nil {
+	if err := t.get(ctx, id, "/task/moves", url.Values{pageSize: {strconv.Itoa(movesRead)}}, &moves); err != nil {
 		return tasktool.Page{}, err
 	}
 	var questions struct {

@@ -184,8 +184,9 @@ func TestService_OffersTheToolsToADeclaredBotAlone(t *testing.T) {
 	for _, tool := range offered {
 		names = append(names, tool.Name)
 	}
-	want := []string{}
-	for _, tool := range slices.Concat(tasktool.Tools(), hubtool.Tools()) {
+	tools := slices.Concat(tasktool.Tools(), hubtool.Tools())
+	want := make([]string, 0, len(tools))
+	for _, tool := range tools {
 		want = append(want, tool.Name)
 	}
 	assert.Equal(t, want, names)

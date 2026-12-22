@@ -1586,7 +1586,7 @@ export interface paths {
         };
         /**
          * Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
-         * @description The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+         * @description The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
          */
         get: operations["getBotRegistration"];
         put?: never;
@@ -3235,7 +3235,7 @@ export interface paths {
         };
         /**
          * Download a file node's file. Requires `iam:document.read`.
-         * @description The file is sent as an attachment and never rendered (ADR-0287).
+         * @description The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable`. A person or a bot takes 4 files at once, and an organization half of the 16 one process sends; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A download garam cannot complete ends short of its `Content-Length` (ADR-0387).
          */
         get: operations["getCoworkFile"];
         /**
@@ -3281,7 +3281,7 @@ export interface paths {
         };
         /**
          * How much the organization's Cowork holds. Requires `iam:document.read`.
-         * @description The bytes of every node, version and file, and the limit they count against (ADR-0287).
+         * @description The bytes of every node, version and file, and the limit they count against (ADR-0287). `files` says what the files sent in parts take and may take, which counts against a limit of its own (ADR-0387).
          */
         get: operations["getCoworkUsage"];
         put?: never;
@@ -3804,6 +3804,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/cowork/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.
+         * @description Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
+         *
+         *     Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest. A draft that names both a page and a parent, or a version without its page, is 400 `cowork.upload_target`, and a size below 0 is 400 `cowork.upload_size`. A person or a bot has at most 20 uploads open in an organization, past which it is 429 `cowork.uploads`; their unfinished uploads reserve at most a quarter of the room of its files, one file larger than that excepted, past which it is 429 `cowork.uploads_room`.
+         *
+         *     A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
+         */
+        post: operations["startCoworkUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/uploads/{upload}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an upload and the parts it holds. Requires `iam:document.write` on the page the file goes to.
+         * @description What an interrupted client sends the rest from. An upload that lapsed, was cancelled, or was started by someone else is 404 `cowork.upload_unknown` (ADR-0387).
+         */
+        get: operations["getCoworkUpload"];
+        put?: never;
+        post?: never;
+        /**
+         * Give an upload up.
+         * @description Deletes what was sent and gives the room back. Whoever started the upload may, even where the page it goes to is closed to them or gone, and so may an owner or an admin of the organization. An upload that is unknown, or is another's to someone who is neither, is 404 `cowork.upload_unknown` (ADR-0387).
+         */
+        delete: operations["cancelCoworkUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/uploads/{upload}/parts/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send one part of a file. Requires `iam:document.write` on the page the file goes to.
+         * @description The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A part that is already being sent is 409 `cowork.upload_part_busy`. A person or a bot has 4 parts or files under way at once, and an organization half of the 16 one process takes; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A store that is not answering is 503 `cowork.files_unavailable` (ADR-0387).
+         */
+        put: operations["putCoworkUploadPart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/uploads/{upload}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
+         * @description Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a page whose file is no longer the one of the version named 409, and a parent in the trash or gone is refused, with what was sent kept until the upload lapses. An unknown upload is 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
+         */
+        post: operations["finishCoworkUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/cowork/pages": {
         parameters: {
             query?: never;
@@ -4126,10 +4214,30 @@ export interface paths {
         get?: never;
         /**
          * Keep a file in a page of kind file. Requires `iam:document.write`.
-         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363).
+         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363). It takes a place as a part of `putCoworkUploadPart` does, and past a share is 429 `cowork.pieces_held` with `Retry-After`.
          */
         put: operations["putCoworkPageFile"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/file/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get an address that shows a page's file in isolation. Requires `iam:document.read`.
+         * @description For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only. Where garam has no host to show it from, it is 409 `cowork.view_unconfigured`, and a screen draws the file's source.
+         */
+        post: operations["viewCoworkFile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7802,6 +7910,13 @@ export interface components {
             operationRef: string;
             grantId: string;
         };
+        RegistrationGone: components["schemas"]["Error"] & {
+            /**
+             * @description The registration ended. Absent where the caller is not told there is one.
+             * @enum {string}
+             */
+            registration_state?: "ended";
+        };
         /** @description An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members. */
         Error: {
             /** @description `about:blank`: the problem is the status itself, and `kind` and `reason` say which refusal it was. */
@@ -7822,6 +7937,26 @@ export interface components {
             path?: string;
             /** @description The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons. */
             resource?: string;
+            /**
+             * Format: int64
+             * @description The most bytes one file holds. Present with `cowork.file_size`.
+             */
+            limit?: number;
+            /**
+             * Format: int64
+             * @description The bytes the organization's files still have room for. Present with `cowork.files_full`.
+             */
+            left?: number;
+            /**
+             * Format: int64
+             * @description The bytes of deleted files that are still counted. Present with `cowork.files_full`.
+             */
+            returning?: number;
+            /**
+             * Format: date-time
+             * @description When the first of `returning` comes back. Present with `cowork.files_full` where `returning` is not 0.
+             */
+            returnsAt?: string;
         };
         /** @description What the Store shows of a product. */
         ProductPromotion: {
@@ -8000,7 +8135,45 @@ export interface components {
         CoworkProperties: {
             [key: string]: unknown;
         };
+        /** @description A file about to be sent. Without `page` it becomes a new page, under `parent` or at the top, titled `name`. With `page` it replaces that page's file, written over `version`; `page` and `version` come together, and not with `parent` (400). A replaced page takes `name` as its title only where its title is the old file's name; any other title stays. */
+        CoworkUploadDraft: {
+            /** @description The file's name, kept sealed with the file: the name it is saved under, and among text formats what picks its type. */
+            name: string;
+            /**
+             * Format: int64
+             * @description The file's exact size in bytes, which its parts add up to.
+             */
+            size: number;
+            /** @description The ID of the page the new page goes under. */
+            parent?: string;
+            /** @description The ID of the page of kind `file` whose file is replaced. */
+            page?: string;
+            /** @description The version the file was written over. */
+            version?: number;
+        };
+        CoworkUpload: {
+            id: string;
+            /** Format: int64 */
+            size: number;
+            /** @description The bytes of each part but the last. The file has `size` divided by `partSize`, rounded up, parts, and none where it is empty. */
+            partSize: number;
+            /**
+             * Format: date-time
+             * @description When it lapses unless another part is sent.
+             */
+            expiresAt: string;
+            /** @description The numbers of the parts kept, in order. */
+            parts: number[];
+        };
+        CoworkFileView: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         CoworkFile: {
+            /** @description The file's name, as its upload gave it; absent for a file kept without one, which the page's title names. */
+            name?: string;
             mediaType: string;
             bytes: number;
         };
@@ -8308,6 +8481,42 @@ export interface components {
             bytes: number;
             /** Format: int64 */
             limit: number;
+            files?: components["schemas"]["CoworkFilesUsage"];
+        };
+        /** @description What the organization's files sent in parts take, in bytes (ADR-0387). `used`, `reserved` and `returning` all count against `limit`. */
+        CoworkFilesUsage: {
+            /** @description Whether an upload can be started; false where garam has no file store. */
+            available: boolean;
+            /**
+             * Format: int64
+             * @description The files of pages, of versions and of the trash.
+             */
+            used: number;
+            /**
+             * Format: int64
+             * @description Held for uploads that are not finished, each at its whole size.
+             */
+            reserved: number;
+            /**
+             * Format: int64
+             * @description Deleted and still counted; it comes back when the store has removed it.
+             */
+            returning: number;
+            /**
+             * Format: date-time
+             * @description When the first of `returning` comes back; absent where there is none.
+             */
+            returnsAt?: string;
+            /**
+             * Format: int64
+             * @description The most the organization's files take.
+             */
+            limit: number;
+            /**
+             * Format: int64
+             * @description The most one file holds.
+             */
+            fileLimit: number;
         };
         /** @enum {string} */
         CoworkExportFormat: "markdown" | "html";
@@ -9440,6 +9649,8 @@ export interface components {
         questionId: string;
         /** @description Leaves out each task and every page under one, as a tree drawn beside the pages does. garam decides which they are, and the bound of the list counts what is left (ADR-0377). */
         withoutTasks: boolean;
+        /** @description An upload's identifier. */
+        coworkUpload: string;
         /** @description A Cowork page's identifier. */
         coworkPage: string;
         /** @description The identifier of a view on a page's sheet. */
@@ -9527,6 +9738,10 @@ export interface components {
     };
     requestBodies: never;
     headers: {
+        /** @description `bytes`: the file is read by range. */
+        AcceptRanges: "bytes";
+        /** @description Changes with the file's bytes; `If-Range` takes it. */
+        CoworkFileETag: string;
         /** @description An answer carrying a credential is never cached (RFC 6749 §5.1). */
         NoStore: "no-store";
         /** @description The contract version this answer follows, `operation-authority.v1`. */
@@ -12650,7 +12865,15 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
+            /** @description No registration to read. The answers differ only in `registration_state`, present for a caller who may read the ended registration. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RegistrationGone"];
+                };
+            };
             503: components["responses"]["Error"];
         };
     };
@@ -15894,8 +16117,16 @@ export interface operations {
     };
     getCoworkFile: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                /** @description The version of the page whose file is read; the latest where absent. */
+                version?: number;
+            };
+            header?: {
+                /** @description The bytes wanted, as RFC 9110 writes them. */
+                Range?: string;
+                /** @description An `ETag` answered earlier. `Range` applies only while it still names the bytes. */
+                "If-Range"?: string;
+            };
             path: {
                 /** @description Organization identifier (the last GRN segment). */
                 org: components["parameters"]["org"];
@@ -15909,6 +16140,21 @@ export interface operations {
             /** @description The file's bytes. */
             200: {
                 headers: {
+                    ETag: components["headers"]["CoworkFileETag"];
+                    "Accept-Ranges": components["headers"]["AcceptRanges"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description The range of the file's bytes that was asked for. */
+            206: {
+                headers: {
+                    ETag: components["headers"]["CoworkFileETag"];
+                    "Accept-Ranges": components["headers"]["AcceptRanges"];
+                    /** @description The bytes answered and the size of the file, e.g. `bytes 0-99/1000`. */
+                    "Content-Range"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15919,6 +16165,8 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            416: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -17078,6 +17326,164 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    startCoworkUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkUploadDraft"];
+            };
+        };
+        responses: {
+            /** @description The upload, holding no part yet. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkUpload"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An upload's identifier. */
+                upload: components["parameters"]["coworkUpload"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The upload. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkUpload"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    cancelCoworkUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An upload's identifier. */
+                upload: components["parameters"]["coworkUpload"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The upload is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putCoworkUploadPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An upload's identifier. */
+                upload: components["parameters"]["coworkUpload"];
+                /** @description The part's number, from 0. */
+                part: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The part is kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    finishCoworkUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An upload's identifier. */
+                upload: components["parameters"]["coworkUpload"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listCoworkPages: {
         parameters: {
             query?: {
@@ -17720,6 +18126,37 @@ export interface operations {
             409: components["responses"]["Error"];
             413: components["responses"]["Error"];
             429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    viewCoworkFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkFileView"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

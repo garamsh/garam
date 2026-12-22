@@ -120,6 +120,8 @@ export function HeldTaskRequest({
   held,
   bot,
   to: name,
+  noName,
+  left,
   said,
   done,
   leave,
@@ -130,6 +132,10 @@ export function HeldTaskRequest({
   // it is not read: nobody approves a task to they know not whom.
   bot: string;
   to?: string;
+  // What stands for them without a name, and whether they have left the
+  // organization, which approves nothing either.
+  noName: string;
+  left: boolean;
   said: (words?: string) => void;
   done: () => void;
   leave: () => void;
@@ -137,7 +143,8 @@ export function HeldTaskRequest({
   const t = useT();
   const [, decided] = useState(0);
   const busy = deciding.has(held.id);
-  const to = name ?? t("heldTask.unnamed");
+  const to = name ?? noName;
+  const unsendable = !name || left;
 
   const decide = (failed: Word, call: () => Promise<void>) => {
     if (deciding.has(held.id)) return;
@@ -206,12 +213,12 @@ export function HeldTaskRequest({
           drop("heldTask.delete")
         ) : held.state === TaskState.TaskHeld ? (
           <>
-            <Button disabled={busy || !name} onClick={approve(false)}>
+            <Button disabled={busy || unsendable} onClick={approve(false)}>
               {t("heldTask.approve")}
             </Button>
             <Button
               variant="outline"
-              disabled={busy || !name}
+              disabled={busy || unsendable}
               onClick={approve(true)}
             >
               {held.scope === TaskScope.ScopeOrganization
@@ -226,9 +233,9 @@ export function HeldTaskRequest({
         ) : undefined
       }
     >
-      {!name && held.state === TaskState.TaskHeld && (
+      {unsendable && held.state === TaskState.TaskHeld && (
         <p role="status" className="text-sm text-muted-foreground">
-          {t("heldTask.unnamedNote")}
+          {t(left ? "heldTask.leftNote" : "heldTask.unnamedNote")}
         </p>
       )}
       {held.due && (

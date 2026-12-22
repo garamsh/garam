@@ -165,19 +165,22 @@ export function threadsOf(mails: readonly Mail[], reader: string): Thread[] {
   return [...byWith.values()].reverse();
 }
 
-// How long after a read that named not everyone it is made again.
+// How long after an organization did not answer it is read again,
+// twice as long each time up to the longest.
 const MEMBERS_AGAIN_MS = 2_000;
+const MEMBERS_LONGEST_MS = 60_000;
 
 // The names of the members of the organizations whose bots have a task
-// held, by their ID, read until each one a task is for is named.
+// held, by their ID, and which of those a task is for are no longer
+// members. Read until each is named: one that has left, only as often
+// as the longest wait.
 function useMembers(
   cowork: CoworkCore | undefined,
   registered: Registration[] | undefined,
   held: HeldTask[] | undefined,
 ) {
-  const [members, setMembers] = useState<ReadonlyMap<string, string>>(
-    new Map(),
-  );
+  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set<string>());
   // Each organization and whom a task of its bot is for, as one string
   // so that the same ones polled again start no read.
   const wanted = JSON.stringify(
@@ -194,26 +197,42 @@ function useMembers(
     if (!cowork || pairs.length === 0) return;
     let current = true;
     let next: ReturnType<typeof setTimeout>;
-    const found = new Set<string>();
+    let backoff = MEMBERS_AGAIN_MS;
     const read = async () => {
+      let unanswered = false;
+      const left = new Map<string, boolean>();
       await Promise.all(
         [...new Set(pairs.map(([org]) => org))].map((org) =>
           answeredInTime(cowork.coworkSpace(org).people()).then(
             (all) => {
               if (!current) return;
-              for (const one of all) found.add(one.id);
-              setMembers(
+              const here = new Set(all.map((p) => p.id));
+              for (const [of, to] of pairs)
+                if (of === org) left.set(to, !here.has(to));
+              setNames(
                 (was) =>
                   new Map([...was, ...all.map((p) => [p.id, p.name] as const)]),
               );
             },
-            // Read again below.
-            () => undefined,
+            () => {
+              unanswered = true;
+            },
           ),
         ),
       );
-      if (current && pairs.some(([, to]) => !found.has(to)))
-        next = setTimeout(() => void read(), MEMBERS_AGAIN_MS);
+      if (!current) return;
+      setGone((was) => {
+        const now = new Set(was);
+        for (const [to, out] of left)
+          if (out) now.add(to);
+          else now.delete(to);
+        return now;
+      });
+      if (unanswered) {
+        next = setTimeout(() => void read(), backoff);
+        backoff = Math.min(backoff * 2, MEMBERS_LONGEST_MS);
+      } else if ([...left.values()].some(Boolean))
+        next = setTimeout(() => void read(), MEMBERS_LONGEST_MS);
     };
     void read();
     return () => {
@@ -221,7 +240,7 @@ function useMembers(
       clearTimeout(next);
     };
   }, [cowork, wanted]);
-  return members;
+  return { names, gone };
 }
 
 // Without tasks there are no notices of a page.
@@ -407,10 +426,16 @@ export function Inbox({
   // until read, or a participant on this PC.
   const toName = (one: HeldTask) =>
     one.organization
-      ? members.get(one.to)
+      ? members.names.get(one.to)
       : one.to === OWNER
         ? t("inbox.you")
         : names(one.to);
+
+  const hasLeft = (one: HeldTask) =>
+    one.organization && members.gone.has(one.to);
+  // What stands for one with no name here.
+  const noName = (one: HeldTask) =>
+    t(hasLeft(one) ? "heldTask.left" : "heldTask.unnamed");
 
   const noticeSender = (one: Notice) =>
     "ask" in one
@@ -705,7 +730,7 @@ export function Inbox({
                                         bot: names(one.heldTask.bot),
                                         to:
                                           toName(one.heldTask) ??
-                                          t("heldTask.unnamed"),
+                                          noName(one.heldTask),
                                       },
                                     )
                                   : "held" in one
@@ -972,6 +997,8 @@ export function Inbox({
                   held={notice.heldTask}
                   bot={names(notice.heldTask.bot)}
                   to={toName(notice.heldTask)}
+                  noName={noName(notice.heldTask)}
+                  left={hasLeft(notice.heldTask)}
                   said={setTaskSaid}
                   done={heldTasks.refresh}
                   leave={() => setSelected(undefined)}

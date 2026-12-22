@@ -86,6 +86,8 @@ export const inboxEn = {
   "store.waitingCount": "{count} waiting for you",
   "heldTask.said": "“{title}”: {words}",
   "heldTask.unnamed": "(name not read)",
+  "heldTask.left": "(not in the organization)",
+  "heldTask.leftNote": "This person is no longer in the organization.",
   "heldTask.unnamedNote":
     "Whom this is for couldn’t be read, so it can’t be approved yet. Reading again.",
   "heldTask.assign": "{bot} wants to give {to} a task",

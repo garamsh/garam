@@ -260,3 +260,98 @@ test("says a task was sent where only always allowing was not saved", async () =
   ).toBeTruthy();
   expect(screen.queryByText(/Couldn’t approve/)).toBeNull();
 });
+
+// An organization's held task for Lee, whose members are what people
+// answers.
+const forLee = (people: () => Promise<unknown>) =>
+  show(
+    {
+      heldTasks: async () => [held({ organization: true, to: "grn:user:lee" })],
+    },
+    {
+      cowork: {
+        coworkSpace: () => ({ ...fakeCowork([]), people: people as never }),
+      },
+      registrations: async () => [
+        {
+          bot: "ada",
+          organization: "acme",
+          state: RegistrationState.StateActive,
+        } as Registration,
+      ],
+    },
+  );
+
+const after = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+test("waits twice as long after each read unanswered, up to a minute", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const people = vi.fn(async () => {
+    throw new Error("offline");
+  });
+  await forLee(people);
+
+  // Reads at 0, 2, 6, 14 and 30 seconds.
+  await after(40_000);
+  expect(people).toHaveBeenCalledTimes(5);
+  // Then 62, 122 and 182.
+  await after(150_000);
+  expect(people).toHaveBeenCalledTimes(8);
+});
+
+test("says one has left, approves nothing for them, and reads once a minute", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const people = vi.fn(async () => []);
+  await forLee(people);
+
+  expect(
+    await screen.findByText("This person is no longer in the organization."),
+  ).toBeTruthy();
+  const disabled = (name: string) =>
+    (screen.getByRole("button", { name }) as HTMLButtonElement).disabled;
+  expect(disabled("Approve")).toBe(true);
+  expect(disabled("Refuse")).toBe(false);
+  await after(50_000);
+  expect(people).toHaveBeenCalledTimes(1);
+  await after(20_000);
+  expect(people).toHaveBeenCalledTimes(2);
+});
+
+test("approves nothing for one named before who has since left", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const lee = held({ organization: true, to: "grn:user:lee" });
+  let waiting = [lee];
+  let members = [{ id: "grn:user:lee", name: "Lee", bot: false, you: false }];
+  await show(
+    { heldTasks: async () => waiting },
+    {
+      cowork: {
+        coworkSpace: () => ({
+          ...fakeCowork([]),
+          people: async () => members,
+        }),
+      },
+      registrations: async () => [
+        {
+          bot: "ada",
+          organization: "acme",
+          state: RegistrationState.StateActive,
+        } as Registration,
+      ],
+    },
+  );
+  await screen.findByRole("heading", { name: /give Lee a task/ });
+
+  // Another task has the members read again.
+  members = [];
+  waiting = [lee, { ...lee, id: "h2", to: "grn:user:kim" }];
+  await after(3_000);
+
+  expect(
+    screen.getByText("This person is no longer in the organization."),
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+});

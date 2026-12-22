@@ -59,8 +59,11 @@ type Hub struct {
 	Tasks *document.TaskService
 	// HeldTasks are what bots send others in tasks that waits for the
 	// owner, nil where the hub is given nowhere to keep them.
-	HeldTasks  *bottool.HeldTasks
-	Connectors connectors.Service
+	HeldTasks *bottool.HeldTasks
+	// BotComments is what this PC's bots read and write about the
+	// owner's pages, nil on a PC that keeps no Cowork.
+	BotComments *BotComments
+	Connectors  connectors.Service
 	// Board is the platform as each registered bot itself reads and
 	// moves the organization's products and orders (ADR-0275).
 	Board   bottool.Board
@@ -151,6 +154,9 @@ type HubParts struct {
 	// HeldTasks keeps what a bot sends another in a task until the owner
 	// approves it, sealed. Nil keeps none, and refuses what would wait.
 	HeldTasks bottool.HeldStore
+	// Comments are what is said about the pages of Cowork as this PC
+	// keeps it, nil where Cowork is.
+	Comments OwnComments
 	// DecisionMaxAge is how long an organization's decision fetched
 	// stands while garam.sh cannot be reached; zero is
 	// orgpolicy.DefaultMaxAge.
@@ -282,13 +288,19 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	board := boardOf(platform2, registered)
 	coworks := bottool.Coworks{
 		Organization: coworkOf(platform2, registered), OrganizationTasks: botTasksOf(platform2, registered),
+		OrganizationComments: botCommentsOf(platform2, registered),
 	}
 	tasks := tasksOf(parts.Tasks, participants, kept, parts.Now)
+	var botComments *BotComments
 	if parts.Cowork != nil {
 		personal := bottool.PersonalCowork{Nodes: parts.Cowork}
 		coworks.Personal = personal
 		if tasks != nil {
 			coworks.PersonalTasks = bottool.PersonalTasks{Service: tasks, Cowork: personal}
+		}
+		if tasks != nil && parts.Comments != nil {
+			botComments = NewBotComments(parts.Tasks, parts.Comments, tasks, participants)
+			coworks.PersonalComments = botComments
 		}
 	}
 	var held *bottool.HeldTasks
@@ -317,6 +329,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Documents:        documents,
 		Tasks:            tasks,
 		HeldTasks:        held,
+		BotComments:      botComments,
 		Connectors:       connected,
 		Secrets:          secrets,
 		LLMUsage:         llmUsageOf(gateway, ledger),

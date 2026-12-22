@@ -823,6 +823,9 @@ hub decides is how a bot reaches them:
     was done. The platform takes no such key: where its answer was lost,
     or the app closed in it, the held task is `unknown`, which no
     approval sends again and the owner drops once they have looked.
+  - The same task called for again, to the same one with the same words
+    and on the same version of its page, waits once. Where the first is
+    `running` or `unknown` nothing more waits and the bot is told which.
   - Held tasks are kept sealed with the personal Cowork's files (ADR
     0371), and in memory where the Cowork is. The Inbox does not show
     them yet.
@@ -830,11 +833,58 @@ hub decides is how a bot reaches them:
     personal Cowork, which it could not see.
 - **Tasks in the Inbox are decided and not built**
   ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
-- **A bot in a page's conversations is decided and not built**
-  ([ADR 0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
-  It is mentioned and answered as a person is, finds the notice when it
-  looks in its Inbox, and lists, writes and resolves comments with tools
-  of its own. No comment wakes it.
+- **A bot takes part in a page's conversations through four tools**
+  ([ADR 0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md),
+  [ADR 0382](./adr/0382-a-bot-of-a-pc-reads-what-is-said-on-a-shared-personal-pages-copy-and-writes-on-its-pc-alone.md)):
+  `list_comments`, `comment_on_page`, `resolve_conversation`, which
+  reopens one too, and `mark_notices_read`. `bottool.Comments` is what
+  they work over: `app.BotComments` for the personal Cowork and
+  `account.BotComments` for an organization's. garam-server does not
+  serve the organization's side yet, and a list from a server that
+  answers no conversations is refused as unsupported.
+  - A list answers IDs, times, counts and states as facts, and the
+    title, the words a conversation is on, each comment and each name
+    under `material`, quoted, as a task's words are. It shows 30
+    conversations, or the latest 40 comments of one, and names where to
+    go on.
+  - A new conversation is on a quote, or on the page as a whole. Words
+    the page holds more than once are refused with the lines they start
+    in, each by its block ID, and the bot names one or quotes more. On a
+    personal page a block is `<version>:<line>`, which is carried to the
+    page as it is now.
+  - On a shared personal page a bot reads the copy's conversations and
+    this PC's, told apart by `unshared`, and writes on this PC alone.
+    `app.BotComments` refuses a reply, a resolving and a reopening on
+    the copy, and a conversation whose `unshared` was left out or is not
+    so.
+  - The token of an organization's bot is for `iam:document.read` to
+    read, `iam:document.comment` to write, and `iam:message.send` beside
+    it only where the comment mentions anyone but the bot.
+  - A comment that mentions someone who has not written in its
+    conversation passes the check of a mail to them (`ReachInTask`) and
+    counts to its hourly limit. Where that mail would wait, the whole
+    comment does, but in the owner's own chat. A reply that mentions
+    nobody new, and a mention of the bot itself or of the owner, do not
+    wait. On a personal page a reply that tells anyone else counts to
+    that limit as one mail, and is refused over it.
+  - What waits is kept with the held tasks and approved, refused,
+    settled and dropped by the same code (`bottool.HeldTasks`).
+    `MessageService` lists it apart from the tasks (`HeldComments`,
+    `ApproveComment`, `RefuseComment`), and approving one for good
+    grants the bot's mail to each it mentions, or to the organization.
+    One whose conversation is resolved or gone, or whose words no longer
+    stand between the same sides (`before` and `after`, up to 32 UTF-16
+    units each), is dropped with the reason. The same comment called for
+    again is held to the rule of the same task. One cut short on a page
+    whose comments do not open is answered as `unknown` until they do,
+    and stops nothing else that waits. The Inbox does not show them yet.
+- **`list_inbox` answers a bot's notices beside its mail**: who
+  mentioned it, who replied where it wrote, and what a task tells it,
+  from `document.TaskService` for the personal Cowork and from
+  `listBotCoworkNotices` for an organization's. They are read when the
+  bot looks and at no other time, so none starts a task. A page in the
+  trash or deleted, or one the organization no longer lets the bot read,
+  tells nothing and its conversations do not open.
 
 ## Organizations
 

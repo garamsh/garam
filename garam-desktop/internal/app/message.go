@@ -329,6 +329,34 @@ func (s *MessageService) RefuseTask(ctx context.Context, id string) error {
 	return s.held.Refuse(ctx, id)
 }
 
+// HeldComments answers the comments of bots that wait for the owner,
+// the oldest first: each mentions someone who has not written in its
+// conversation.
+func (s *MessageService) HeldComments(ctx context.Context) ([]bottool.HeldComment, error) {
+	if s.held == nil {
+		return []bottool.HeldComment{}, nil
+	}
+	return s.held.Comments(ctx)
+}
+
+// ApproveComment makes the held comment as its bot wrote it, once, and
+// ends as ApproveTask does.
+func (s *MessageService) ApproveComment(ctx context.Context, id string, forGood bool) error {
+	if s.held == nil {
+		return bottool.ErrCommentNotHeld
+	}
+	return s.held.ApproveComment(ctx, id, forGood)
+}
+
+// RefuseComment drops the held comment, which is not made, or one that
+// is unknown.
+func (s *MessageService) RefuseComment(ctx context.Context, id string) error {
+	if s.held == nil {
+		return bottool.ErrCommentNotHeld
+	}
+	return s.held.RefuseComment(ctx, id)
+}
+
 // GrantRequests answers the grant requests waiting for the owner.
 func (s *MessageService) GrantRequests(ctx context.Context) ([]message.Request, error) {
 	return s.messages.Requests(ctx)

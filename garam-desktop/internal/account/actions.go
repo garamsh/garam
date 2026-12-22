@@ -12,6 +12,9 @@ const (
 	// writes, the bot's memory among them.
 	actionDocumentRead  = "iam:document.read"
 	actionDocumentWrite = "iam:document.write"
+	// actionDocumentComment is a comment on a page and the resolving of a
+	// conversation, which a bot that may not write the page may do.
+	actionDocumentComment = "iam:document.comment"
 	// actionProductRead, actionProductWork and actionProductOrder are
 	// the product board's reads, the work on its items, and the orders.
 	actionProductRead  = "iam:product.read"

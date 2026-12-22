@@ -492,13 +492,18 @@ func (s *Store) taken(parent, name, mine string) (bool, error) {
 	return false, nil
 }
 
-// remove deletes cur, what it holds and every file of each, once what
-// is kept of them elsewhere is gone (OnPurge).
+// remove deletes cur and what it holds for good.
 func (s *Store) remove(ctx context.Context, cur document.Node) error {
 	ids := []string{cur.ID}
 	for i := 0; i < len(ids); i++ {
 		ids = append(ids, s.childIDs(ids[i])...)
 	}
+	return s.purge(ctx, ids)
+}
+
+// purge deletes the pages ids and every file of each, once what is kept
+// of them elsewhere is gone (OnPurge).
+func (s *Store) purge(ctx context.Context, ids []string) error {
 	if s.purging != nil {
 		if err := s.purging(ctx, ids); err != nil {
 			return err

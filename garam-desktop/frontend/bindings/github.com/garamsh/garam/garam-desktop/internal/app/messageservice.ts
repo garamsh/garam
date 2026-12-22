@@ -30,6 +30,14 @@ export function AnswerOwnerAsk(id: string, choice: message$0.Choice): $Cancellab
 }
 
 /**
+ * ApproveComment makes the held comment as its bot wrote it, once, and
+ * ends as ApproveTask does.
+ */
+export function ApproveComment(id: string, forGood: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4044239612, id, forGood);
+}
+
+/**
  * ApproveGrantRequest grants what the request asks for.
  */
 export function ApproveGrantRequest(id: string): $CancellablePromise<void> {
@@ -124,6 +132,15 @@ export function GrantRequests(): $CancellablePromise<message$0.Request[] | null>
 }
 
 /**
+ * HeldComments answers the comments of bots that wait for the owner,
+ * the oldest first: each mentions someone who has not written in its
+ * conversation.
+ */
+export function HeldComments(): $CancellablePromise<bottool$0.HeldComment[] | null> {
+    return $Call.ByID(2704836395);
+}
+
+/**
  * HeldMessages answers the messages waiting for the owner.
  */
 export function HeldMessages(): $CancellablePromise<message$0.Message[] | null> {
@@ -159,6 +176,14 @@ export function MessageFile(id: string, index: number): $CancellablePromise<mess
  */
 export function OwnerAsks(): $CancellablePromise<message$0.Ask[] | null> {
     return $Call.ByID(1160675259);
+}
+
+/**
+ * RefuseComment drops the held comment, which is not made, or one that
+ * is unknown.
+ */
+export function RefuseComment(id: string): $CancellablePromise<void> {
+    return $Call.ByID(62279127, id);
 }
 
 /**

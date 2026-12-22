@@ -601,6 +601,7 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndThe
 		tasktool.UpdateTask, tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask,
 		bottool.WriteMeetingNotes, bottool.PostInRoom, bottool.Recall, bottool.ReadMemory,
 		bottool.Remember, bottool.ReviseMemory, bottool.Forget,
+		bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation, bottool.MarkNoticesRead,
 	}, s.listed(t, bot), "the daemon advertises the registered bot the messaging tools, the board's and the Cowork's")
 	assert.Contains(t, s.listed(t, helper.ID), bottool.ListDocuments, "and the personal bot all")
 	assert.NotContains(t, s.listed(t, helper.ID), bottool.ListProducts, "but none of the board's, which it is not registered for")

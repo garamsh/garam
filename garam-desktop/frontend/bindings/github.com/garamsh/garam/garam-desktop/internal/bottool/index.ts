@@ -7,5 +7,6 @@ export {
 } from "./models.js";
 
 export type {
+    HeldComment,
     HeldTask
 } from "./models.js";

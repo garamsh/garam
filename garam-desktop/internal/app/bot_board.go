@@ -188,3 +188,49 @@ func (signedOutTasks) Move(context.Context, string, tasktool.MoveDraft) (tasktoo
 func (signedOutTasks) Answer(context.Context, string, string, tasktool.AnswerDraft) (tasktool.Task, error) {
 	return tasktool.Task{}, errSignedOut
 }
+
+// botCommentsOf answers what is said about the organization's pages as
+// the registered bots read and write it, else a refusal that asks to
+// sign in.
+func botCommentsOf(platform registeredbot.Platform, acting account.Acting) bottool.Comments {
+	if p, ok := platform.(interface {
+		Comments(account.Acting) bottool.Comments
+	}); ok {
+		return p.Comments(acting)
+	}
+	return signedOutComments{}
+}
+
+// signedOutComments is the bottool.Comments of a PC with no account:
+// every call says to sign in.
+type signedOutComments struct{}
+
+func (signedOutComments) Title(context.Context, string, string) (string, error) {
+	return "", errSignedOut
+}
+
+func (signedOutComments) List(
+	context.Context, string, document.CommentedPage, document.CommentQuery,
+) (document.CommentList, error) {
+	return document.CommentList{}, errSignedOut
+}
+
+func (signedOutComments) Blocks(context.Context, string, string) ([]document.CommentBlock, error) {
+	return nil, errSignedOut
+}
+
+func (signedOutComments) Add(
+	context.Context, string, document.CommentedPage, document.CommentDraft,
+) (document.Comment, error) {
+	return document.Comment{}, errSignedOut
+}
+
+func (signedOutComments) Resolve(context.Context, string, document.CommentedPage, string, bool) error {
+	return errSignedOut
+}
+
+func (signedOutComments) Notices(context.Context, string, bool) ([]document.TaskNotice, bool, error) {
+	return nil, false, errSignedOut
+}
+
+func (signedOutComments) ReadNotices(context.Context, string, []string) error { return errSignedOut }

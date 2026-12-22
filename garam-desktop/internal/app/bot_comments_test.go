@@ -336,6 +336,11 @@ func TestBotComments_OnASharedPageSeeBothSidesAndSendNothing(t *testing.T) {
 		assert.True(t, wrong.Failed)
 		assert.Contains(t, wrong.Text, "no such comment")
 	}
+	o.post.hold = true
+	bringing := o.call(t, "mira", bottool.CommentOnPage, map[string]any{
+		"page": o.page.ID, "thread": theirs.ID, "unshared": false, "text": mention("noor")})
+	assert.True(t, bringing.Failed, "it is refused and never held")
+	assert.Empty(t, o.waiting(t))
 	// What a bot names as a conversation is no way out for words either.
 	words := o.call(t, "mira", bottool.ListComments, map[string]any{
 		"page": o.page.ID, "thread": "SECRET in a thread", "unshared": false})

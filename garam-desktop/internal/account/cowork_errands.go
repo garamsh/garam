@@ -70,6 +70,9 @@ func (c *Client) ErrandBots(ctx context.Context) ([]document.ErrandBot, error) {
 		if b.Status != nil {
 			bot.Status = string(*b.Status)
 		}
+		if b.PcName != nil {
+			bot.PC = *b.PcName
+		}
 		bots = append(bots, bot)
 	}
 	return bots, nil

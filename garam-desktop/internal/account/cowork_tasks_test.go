@@ -101,7 +101,7 @@ func (a *tasksAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		problem(http.StatusConflict, map[string]any{"kind": "failed_precondition", "reason": "cowork.errand_live", "status": 409, "detail": "another bot has it"})
 	case path == "/v1/me/bots":
 		answer(http.StatusOK, map[string]any{"bots": []any{
-			map[string]any{"grn": "grn:root/iam/bot/1", "name": "haru", "createdAt": placedAt, "status": "working"},
+			map[string]any{"grn": "grn:root/iam/bot/1", "name": "haru", "createdAt": placedAt, "status": "working", "pcName": "study"},
 			map[string]any{"grn": "grn:root/iam/bot/2", "name": "sam", "createdAt": placedAt, "switchedOffAt": placedAt},
 		}})
 	case path == "/v1/me/cowork/notices/read":
@@ -264,7 +264,7 @@ func TestErrandBots_SaysWhichAreOffAndWhatTheyAreAt(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []document.ErrandBot{
-		{GRN: "grn:root/iam/bot/1", Name: "haru", Status: "working"},
+		{GRN: "grn:root/iam/bot/1", Name: "haru", Status: "working", PC: "study"},
 		{GRN: "grn:root/iam/bot/2", Name: "sam", Off: true},
 	}, bots)
 }

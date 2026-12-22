@@ -187,12 +187,14 @@ type TaskErrandDraft struct {
 }
 
 // ErrandBot is one personal bot of the person, as garam holds it. Status
-// is what its PC last told of it, empty where garam says none.
+// is what its PC last told of it and PC is that PC's name, each empty
+// where garam says none.
 type ErrandBot struct {
 	GRN    string `json:"grn"`
 	Name   string `json:"name"`
 	Off    bool   `json:"off"`
 	Status string `json:"status,omitempty"`
+	PC     string `json:"pc,omitempty"`
 }
 
 // TaskCounts is how many tasks of a list are at each stage.

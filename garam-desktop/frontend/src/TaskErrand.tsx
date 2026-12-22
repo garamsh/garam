@@ -124,8 +124,7 @@ export function TaskErrand({
       id: one.grn,
       name: one.name,
       face: here?.id,
-      // Where the PC's name goes, which garam does not tell yet.
-      line: "",
+      line: one.pc ?? "",
       status:
         one.status === "working" || one.status === "online"
           ? one.status

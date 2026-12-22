@@ -356,13 +356,15 @@ export interface Drawer {
 
 /**
  * ErrandBot is one personal bot of the person, as garam holds it. Status
- * is what its PC last told of it, empty where garam says none.
+ * is what its PC last told of it and PC is that PC's name, each empty
+ * where garam says none.
  */
 export interface ErrandBot {
     "grn": string;
     "name": string;
     "off": boolean;
     "status"?: string;
+    "pc"?: string;
 }
 
 /**

@@ -57,8 +57,14 @@ function show(of: core.Task, over: Partial<TaskCalls> = {}) {
   const calls: TaskCalls = {
     ...taskCalls,
     errandBots: vi.fn(async () => [
-      { grn: "grn:naru", name: "naru", off: false, status: "online" },
-      { grn: "grn:loa", name: "loa", off: false },
+      {
+        grn: "grn:naru",
+        name: "naru",
+        off: false,
+        status: "online",
+        pc: "study",
+      },
+      { grn: "grn:loa", name: "loa", off: false, pc: "study" },
     ]),
     assignErrand: vi.fn(async () => of),
     releaseErrand: vi.fn(async () => {}),
@@ -103,9 +109,10 @@ test("gives the task over its last move, and reads it again", async () => {
   await menu();
   // This PC's Codex bot takes no task yet, and stands last.
   expect(rows().map((row) => row.textContent)).toEqual([
-    "loa",
+    "loastudy",
     "naruCodex bots can’t take this yet",
   ]);
+  expect(screen.getByText("study")).toBeTruthy();
   fireEvent.click(rows()[0]);
   await waitFor(() => expect(changed).toHaveBeenCalled());
   expect(calls.assignErrand).toHaveBeenCalledExactlyOnceWith("acme", "p", {
@@ -128,7 +135,7 @@ test("says what the bot is at, and takes the task back", async () => {
 test("still takes the task back where no more may be given", async () => {
   show(task({ mayErrand: "off", errand: errand() }));
   await menu();
-  expect(rows().map((row) => row.textContent)).toEqual(["loa"]);
+  expect(rows().map((row) => row.textContent)).toEqual(["loastudy"]);
   expect(screen.getByText("Take it back")).toBeTruthy();
 });
 

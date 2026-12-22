@@ -4,8 +4,8 @@
 > Date: 2026-12-22
 
 The owner's decision of 2026-12-22 (sauce), with its answers of the same
-day and the findings of a security review, drafted before the code. It
-fills the place ADR-0389 leaves open, a tool that makes a bot, and
+day and the findings of two security reviews, drafted before the code.
+It fills the place ADR-0389 leaves open, a tool that makes a bot, and
 changes where
 [ADR-0321](./0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)
 and
@@ -68,9 +68,12 @@ for an organization is garam-server ADR-0392.
 
    Before the first switch is turned on, the part says in one line each
    that the bot can be deceived by what it reads, that only people who
-   could do the same may chat with it or give it a task, and that its
-   conversations start anew. The seventh adds that the bot can then use
-   the connectors of the bots it manages.
+   could do the same may chat with it or give it a task, and whether its
+   conversations start anew (decision 9). The seventh adds that the bot
+   can then use the connectors of the bots it manages, and pages shared
+   with them that the person may not open. Where a bot has changed this
+   one, turning on "Change permissions" or the seventh shows it first
+   (decision 8).
 3. **All are off at first**, on a bot a person makes, a bot a bot makes
    and every bot there is when this ships.
 4. **The switches of a PC's bot are the PC's, and its owner sets them.**
@@ -114,8 +117,10 @@ for an organization is garam-server ADR-0392.
      and kind of workspace. What cannot be is not weighed: a bot that
      was given any role, team, project, lead, shared page, plugin,
      screen or folder of the PC is refused, whatever the changer has.
-     The page of a task the changer gave it does not count. Otherwise a
-     bot would act through another with what it was not given.
+     One page does not count: that of a task the changer made and gave
+     it, which is still its and not done, and which the changer may read
+     now. Otherwise a bot would act through another with what it was not
+     given.
    - Taking back, stopping and deleting give nothing and are not held to
      this.
 
@@ -123,9 +128,18 @@ for an organization is garam-server ADR-0392.
    a bot may also manage one that holds more. It never reaches a bot
    that has "Change permissions" or the seventh switch itself on: by
    that bot's instructions it could turn on its own. It gives no more
-   than it holds still. A person turns it on who may handle what such
-   bots hold, and each use asks the owner's rights and the
-   organization's policy again.
+   than it holds still. The person who turns it on holds the rights to
+   manage bots and permissions, which are not all that such bots may
+   hold: a page shared with one may be closed to that person. Each use
+   asks the owner's rights and the organization's policy again.
+
+   **What a bot wrote into another is shown before that other is given
+   more.** The rules above read the moment. A bot could change one that
+   is weak now, and a person could then give that one "Change
+   permissions". So a person who turns that or the seventh on for a bot
+   that a bot has changed is shown who changed what and when, and its
+   role and instructions as they are now, and confirms them. A change
+   after that asks again. It holds on a PC and in an organization.
 9. **A bot does no more than its owner may, and takes orders only from
    who could do the same.** On a PC the owner is the one person of the
    PC. In an organization every act asks the policy service about the
@@ -139,10 +153,24 @@ for an organization is garam-server ADR-0392.
      instruction (bot ADR 0105), and every member may chat with one.
    - **A task is given to it by the same people alone.** A task given
      before is held, unread, unless its giver is one of them.
-   - **A message and what is written in Cowork still reach it, as
-     material.** None is a permission or an approval, whoever sent it.
+   - **A task stays theirs.** Where anybody else changes the title,
+     text, values or files of its page, answers a question on it or
+     moves it with a note, the task stops for that bot: it is listed as
+     held and its page is not served to the bot, until a person with the
+     right reads what changed and confirms it. A comment is material and
+     stops nothing.
+   - **A message, a comment and what else is written in Cowork still
+     reach it, as material.** None is a permission or an approval,
+     whoever sent it.
    - **Turning the first switch on starts its conversations anew**, so
-     that what others said before is not in them. Its memory is kept.
+     that what others said before is not in them. Its memory is kept. It
+     holds for Claude Code, Codex and OpenCode on a cluster whose
+     adapter keeps the bot's home (interface 2, release 0.9.0), where
+     each turn is a conversation of its own. An adapter of before keeps
+     one conversation for all turns until the bot is stopped and
+     started, and there the part says so before the switch is turned on.
+     A bot of a PC talks with its owner alone, so nothing of others' is
+     in its conversations but as material.
 10. **A new bot belongs to its maker's owner, and says who made it.** On
     a PC that is the PC's owner. On a cluster it is the organization,
     whoever owns the bot that made it. The maker is kept beside the bot
@@ -183,7 +211,9 @@ for an organization is garam-server ADR-0392.
     alone. On a PC the hub does so now. On a cluster it is one word in
     the Bot's declaration that its place applies, which is what #3246
     asks for and garam-server#138 and #3226 wait on: it is built once,
-    for a person's button and a bot's tool. Until a cluster's place
+    for a person's button and a bot's tool. garam holds the stop, and
+    the trash, itself and writes the word from it, so that no client's
+    write of a declaration takes either away. Until a cluster's place
     applies it, "Start and stop" is shown there as not available.
     Stopping by hand is how a person ends what a bot does, so another
     bot starts only what a bot stopped or a place stopped by itself.
@@ -269,8 +299,13 @@ most each one costs:
   someone with the right, or an automation, may act on it. Starting the
   conversations anew does not clear those. People are told so where they
   turn a switch on.
-- **A PC in developer mode holds none of this.** Its bots run in no
-  sandbox and can write `hub.db` (ADR-0253). The part says so there.
+- **A PC in developer mode holds none of this, and that is a risk left
+  open.** Its bots run in no sandbox and can write `hub.db` (ADR-0253),
+  so any of them can turn on its own switches and those of the others,
+  and take the record away. The switches there say what the owner means
+  and are no boundary. The part says it above the switches for as long
+  as the mode is on: "In developer mode a bot can go past these
+  switches".
 - Never within reach: a secret's value, a connector or switch the bot
   does not hold, its own settings, another PC, another organization, a
   personal bot from an organization or the reverse, and anything past
@@ -317,6 +352,8 @@ most each one costs:
 - Turning a switch on for a bot members chat with ends those chats and
   the tasks they give it, their history kept, until the switches are
   off. A bot that manages is best a bot of its own.
+- Somebody who edits the page of a task a manager bot is on stops it
+  there until a person with the right confirms the page.
 - A manager bot changes the bots it made, and is refused a bot a person
   gave more, or put in a team. The owner turns
   the last switch on, or changes that bot themselves.

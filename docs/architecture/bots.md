@@ -40,9 +40,10 @@ How garam-server stores, wakes and judges these is garam-server's
   first, and one that is on is done without asking. A bot never acts on
   itself, gives nothing it does not hold, and changes no bot that holds
   more unless the last is on. Only a person who could do the same chats
-  with it or gives it a task. For a bot on a cluster garam keeps the
-  switches, asks of the owner and the bot, and records each change
-  (garam-server ADR-0392); the tools are its connector's.
+  with it or gives it a task, and a task whose page anybody else changes
+  is held for it until such a person confirms it. For a bot on a cluster
+  garam keeps the switches, asks of the owner and the bot, and records
+  each change (garam-server ADR-0392); the tools are its connector's.
 - **No plan and no limit counted in bot run time**
   ([ADR-0326](./adr/0326-garam-has-no-plan-or-limit-counted-in-bot-run-time.md)).
   No bot-hour is counted and no run-time limit, plan's cap or machine

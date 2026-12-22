@@ -13,16 +13,19 @@ import { type Refusal, refusalOf } from "@garam/design/cowork/port/port";
 import { QuestionCard } from "@garam/design/cowork/task/question";
 import { StageIcon } from "@garam/design/cowork/task/stage";
 import { TaskFrame } from "@garam/design/cowork/task/task-frame";
+import { particles } from "@garam/design/cowork/errand/josa";
 import { beginningOf, TaskReply } from "@garam/design/cowork/task/task-window";
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useState } from "react";
 
+import { ownBot } from "./ownBot";
 import { sentWhen } from "./sentWhen";
 import { OWNER } from "./hub";
 import type { CoworkCore } from "./cowork";
 import { useFormat, useT } from "./i18n";
 import { Avatar, Row } from "./InboxRow";
 import { RowsLoading } from "./Loading";
+import { TaskErrand } from "./TaskErrand";
 import type { Word } from "./messages.en";
 import {
   answeredInTime,
@@ -31,6 +34,7 @@ import {
   type TaskCalls,
 } from "./tasks";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type { Participant } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import { usePolled } from "./usePolled";
 import { useTaskScreenEnv } from "./useTaskScreenEnv";
 
@@ -148,13 +152,22 @@ function partyOf(task: document.Task, me: string | undefined) {
   return next && next.id !== me ? next : undefined;
 }
 
+const ROW_STATES: ReadonlySet<string> = new Set([
+  "waiting",
+  "working",
+  "asking",
+  "stopped",
+]);
+
 // The open tasks under the stage each is at, in the order the core
 // answers them, and the done ones folded at the end.
 export function TaskRows({
   tasks,
   current,
   open,
+  participants,
 }: {
+  participants: readonly Participant[];
   // narrowed says the list is one organization's.
   tasks: Tasks & { narrowed?: boolean };
   current?: string;
@@ -193,6 +206,18 @@ export function TaskRows({
     );
   };
 
+  // What a bot of the person's is at on a task says more than its stage.
+  // Another's bot, and a newer server's state, are told by the stage.
+  const errandWord = ({ errand, org }: document.Task) => {
+    if (!errand || !ROW_STATES.has(errand.state)) return undefined;
+    if (errand.owner.id !== tasks.viewers.get(org ?? "")) return undefined;
+    const name = ownBot(participants, errand.bot.name)?.name ?? errand.bot.name;
+    return t(`errand.row.${errand.state}` as "errand.row.asking", {
+      name,
+      ga: particles(name).ga,
+    });
+  };
+
   const stages = [...new Set((list?.tasks ?? []).map((one) => one.stage))];
   return (
     <>
@@ -226,7 +251,11 @@ export function TaskRows({
               />
               <ul aria-label={word} className="flex flex-col">
                 {of.map((one) =>
-                  row(one, one.last.id ? one.last.at : undefined, word),
+                  row(
+                    one,
+                    one.last.id ? one.last.at : undefined,
+                    errandWord(one) ?? word,
+                  ),
                 )}
               </ul>
             </li>
@@ -325,9 +354,13 @@ export function TaskPane({
   openCowork,
   openLink,
   changed,
+  participants,
+  newBot,
 }: {
   core: CoworkCore & { tasks: TaskCalls };
   task: document.Task;
+  participants: readonly Participant[];
+  newBot: () => void;
   // Who is signed in; an organization's unsent words are kept by them.
   account?: string;
   openCowork?: (space: string, page: string, comment?: string) => void;
@@ -347,6 +380,7 @@ export function TaskPane({
   const tasks = env.tasks;
   const { shown, read, failed } = useQuestions(core.tasks, task);
   const [replyAt, setReplyAt] = useState<HTMLDivElement | null>(null);
+  const [errandAt, setErrandAt] = useState<HTMLDivElement | null>(null);
   // What the page begins with, read again as the task moves.
   const [beginning, setBeginning] = useState("");
   const port = tasks?.port;
@@ -413,6 +447,8 @@ export function TaskPane({
             organization !== name && <OrgBadge name={organization} />
           }
         >
+          {/* The button that gives the task to a bot stands here. */}
+          <div ref={setErrandAt} className="contents" />
           {openCowork && (
             <Button
               variant="outline"
@@ -468,6 +504,14 @@ export function TaskPane({
               ))}
             </TaskFrame>
           </div>
+          <TaskErrand
+            calls={core.tasks}
+            task={task}
+            participants={participants}
+            newBot={newBot}
+            changed={changed}
+            buttonAt={errandAt}
+          />
           {problem && (
             <p role="alert" className="mt-3 text-xs text-destructive">
               {t(`cowork.task.task.failed.${problem}` as Word)}

@@ -79,7 +79,15 @@ export function AssignMenu({
 
   if (blocked)
     return (
-      <span className="inline-flex min-w-0" title={t("assign.blocked")}>
+      <span
+        className="inline-flex min-w-0 items-center gap-2"
+        title={t("assign.blocked")}
+      >
+        {/* The short of it is seen beside the button, by those who
+            cannot point at it too. */}
+        <span aria-hidden className="truncate text-xs text-muted-foreground">
+          {t("assign.blockedShort")}
+        </span>
         <Button
           variant="outline"
           size="sm"
@@ -98,7 +106,7 @@ export function AssignMenu({
   const releaseRow = given && (
     <Button
       variant="ghost"
-      className="h-13 w-full justify-start gap-3 rounded-none border-t px-3 font-normal"
+      className="h-13 w-full justify-start gap-3 rounded-none border-t border-t-border px-3 font-normal"
       onClick={then(release)}
     >
       <UserMinusIcon aria-hidden />
@@ -107,18 +115,19 @@ export function AssignMenu({
   );
   const menu = (
     <>
-      {list === "unread" ? (
-        <>
-          <div className="flex flex-col items-center gap-3 px-6 py-5 text-center text-sm text-muted-foreground">
-            <p role="alert">{t("assign.unread")}</p>
-            {retry && (
-              <Button variant="outline" size="sm" onClick={retry}>
-                {t("assign.retry")}
-              </Button>
-            )}
-          </div>
-          {releaseRow}
-        </>
+      {/* What was read before stands under the notice. */}
+      {list === "unread" && (
+        <div className="flex flex-col items-center gap-3 px-6 py-5 text-center text-sm text-muted-foreground">
+          <p role="alert">{t("assign.unread")}</p>
+          {retry && (
+            <Button variant="outline" size="sm" onClick={retry}>
+              {t("assign.retry")}
+            </Button>
+          )}
+        </div>
+      )}
+      {bots.length === 0 && list === "unread" ? (
+        releaseRow
       ) : bots.length === 0 && list === "reading" ? (
         <div aria-busy className="flex flex-col gap-2 p-3">
           <Skeleton className="h-9" />
@@ -156,7 +165,11 @@ export function AssignMenu({
                 .map((bot) => `${bot.name}: ${reason(bot)}`)
                 .join(", ")}
             </span>
-            <CommandList label={t("assign.list")} className="p-1">
+            {/* Six bots show whole where the screen is tall enough. */}
+            <CommandList
+              label={t("assign.list")}
+              className="max-h-[min(--spacing(80),calc(var(--radix-popover-content-available-height,100dvh)_-_--spacing(28)))] p-1"
+            >
               <CommandEmpty>{t("assign.noMatch")}</CommandEmpty>
               {[
                 ...bots.filter((bot) => !bot.unavailable),
@@ -211,6 +224,7 @@ export function AssignMenu({
     <Root
       open={open}
       onOpenChange={(next) => {
+        if (next && busy) return;
         setOpen(next);
         if (next) opened?.();
       }}
@@ -220,8 +234,10 @@ export function AssignMenu({
           variant="outline"
           size="sm"
           aria-label={holder && t("assign.given", { name: holder.name })}
-          disabled={busy}
-          className={className}
+          // Not `disabled`, which would drop the focus the menu hands
+          // back as something is picked.
+          aria-disabled={busy || undefined}
+          className={cn("aria-disabled:opacity-50", className)}
         >
           {holder ? (
             <>

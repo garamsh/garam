@@ -157,6 +157,44 @@ type Task struct {
 	Moves     []cowork.Move `json:"moves"`
 	Later     *time.Time    `json:"later,omitempty"`
 	DoneAt    *time.Time    `json:"doneAt,omitempty"`
+	// Errand is the live one of an organization's task, and MayErrand
+	// whether the reader may give one: `yes`, or why not. Both are empty
+	// from a garam that gives no errands, and in the personal Cowork.
+	Errand    *TaskErrand `json:"errand,omitempty"`
+	MayErrand string      `json:"mayErrand,omitempty"`
+}
+
+// TaskErrand is a task its assignee has a bot of their own do (ADR-0398
+// decision 8).
+type TaskErrand struct {
+	ID       string        `json:"id"`
+	Bot      TaskPerson    `json:"bot"`
+	Owner    TaskPerson    `json:"owner"`
+	State    string        `json:"state"`
+	Since    *time.Time    `json:"since,omitempty"`
+	Question *TaskQuestion `json:"question,omitempty"`
+}
+
+// TaskErrandDraft is one press that gives a task to a bot. ID names the
+// press, Over is the task's last move as the person saw it, and Replaces
+// the live errand this one takes the place of, empty where the task has
+// none.
+type TaskErrandDraft struct {
+	ID       string `json:"id"`
+	Bot      string `json:"bot"`
+	Over     string `json:"over"`
+	Replaces string `json:"replaces,omitempty"`
+}
+
+// ErrandBot is one personal bot of the person, as garam holds it. Status
+// is what its PC last told of it and PC is that PC's name, each empty
+// where garam says none.
+type ErrandBot struct {
+	GRN    string `json:"grn"`
+	Name   string `json:"name"`
+	Off    bool   `json:"off"`
+	Status string `json:"status,omitempty"`
+	PC     string `json:"pc,omitempty"`
 }
 
 // TaskCounts is how many tasks of a list are at each stage.

@@ -31,11 +31,14 @@ export type Activity = {
 
 // The activity of the chat of the owner with other, entries and events
 // oldest first. A chat with a bot on a cluster has no tasks here, so it
-// has none.
+// has none. atWork says other has a task in hand now: a task stays
+// given while its bot is stopped or cannot be reached, so its start
+// alone does not say it is being worked.
 export function activity(
   entries: Entry[],
   events: Event[],
   other: string,
+  atWork: boolean,
 ): Activity {
   const found: Activity = { above: new Map(), below: new Map() };
   let ahead = false;
@@ -47,7 +50,7 @@ export function activity(
     const steps = of.filter((one) => one.kind !== EventKind.EventWorkerStart);
     const work = { question: id, steps };
     if (task === TaskState.TaskPending || task === TaskState.TaskGiven) {
-      const state = since ? "working" : ahead ? "queued" : "waiting";
+      const state = since && atWork ? "working" : ahead ? "queued" : "waiting";
       found.below.set(id, { ...work, state, since });
       ahead = true;
       continue;

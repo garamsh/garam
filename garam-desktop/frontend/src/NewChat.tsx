@@ -39,7 +39,8 @@ export function NewChat({
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
-  const chosen = everyone.find((one) => one.id === picked);
+  // One the search hides is not chosen, so Enter starts nothing unseen.
+  const chosen = found.find((one) => one.id === picked);
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent

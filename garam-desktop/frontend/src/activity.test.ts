@@ -43,7 +43,7 @@ const answer = entry("9", {
 });
 
 test("puts finished work above its answer, timed from its start", () => {
-  const found = activity([entry("1", {}), answer], [start("1")], "ada");
+  const found = activity([entry("1", {}), answer], [start("1")], "ada", true);
 
   expect(found.above.get("9")).toEqual({
     question: "1",
@@ -60,6 +60,7 @@ test("keeps the steps of work that was not answered under its question", () => {
     [entry("1", { task: TaskState.TaskFailed })],
     [start("1"), used],
     "ada",
+    true,
   );
 
   expect(found.below.get("1")).toEqual({ question: "1", steps: [used] });
@@ -67,7 +68,7 @@ test("keeps the steps of work that was not answered under its question", () => {
 });
 
 test("says nothing of finished work it knows no time or step of", () => {
-  const found = activity([entry("1", {}), answer], [], "ada");
+  const found = activity([entry("1", {}), answer], [], "ada", true);
 
   expect(found.above.size + found.below.size).toBe(0);
 });
@@ -80,8 +81,9 @@ test("tells work started, work waiting to start and work queued behind it apart"
     [entry("1", given), entry("2", pending)],
     [start("1")],
     "ada",
+    true,
   );
-  const not = activity([entry("1", pending)], [], "ada");
+  const not = activity([entry("1", pending)], [], "ada", true);
 
   expect(started.below.get("1")).toMatchObject({
     state: "working",
@@ -89,4 +91,15 @@ test("tells work started, work waiting to start and work queued behind it apart"
   });
   expect(started.below.get("2")).toMatchObject({ state: "queued" });
   expect(not.below.get("1")).toMatchObject({ state: "waiting" });
+});
+
+test("does not call a started task worked once its bot holds none", () => {
+  const found = activity(
+    [entry("1", { task: TaskState.TaskGiven })],
+    [start("1")],
+    "ada",
+    false,
+  );
+
+  expect(found.below.get("1")).toMatchObject({ state: "waiting" });
 });

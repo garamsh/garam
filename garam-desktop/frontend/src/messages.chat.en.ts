@@ -36,6 +36,7 @@ export const chatEn = {
   "activity.queued": "Waiting for its turn",
   "activity.worked": "Worked {time}",
   "activity.steps": "Tools used: {count}",
+  "activity.answers": "Answers from bots: {count}",
   "activity.used": "Used {tool}",
   "activity.answered": "{name}: {body}",
   "activity.seconds": "{count} s",

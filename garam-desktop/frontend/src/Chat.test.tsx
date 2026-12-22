@@ -1409,3 +1409,142 @@ test("keeps Send again pressed while another chat is opened and back", async () 
   const again = await screen.findByRole("button", { name: "Send again" });
   expect(again).toHaveProperty("disabled", true);
 });
+
+// The chat with Ada where one message is given to it and was started,
+// and the place lists the bot as given.
+const givenChat = (bot: Bot) =>
+  hubOf({
+    conversation: async () => [
+      entry({ id: "q", recipient: "ada", task: TaskState.TaskGiven }),
+    ],
+    conversationEvents: async () => [
+      {
+        id: "s",
+        kind: EventKind.EventWorkerStart,
+        sender: "ada",
+        task: "q",
+        tool: "",
+        body: "",
+        at: "2026-12-11T10:00:00Z",
+      },
+    ],
+    listBots: async () => ({
+      state: ListingState.ListingRead,
+      bots: [bot],
+      detail: "",
+      user: "",
+      daemonOlder: false,
+    }),
+  });
+
+test.each<[string, Bot, string]>([
+  ["holds its task", placeBot("ada", true), "Working"],
+  ["is stopped", { ...placeBot("ada", true), stopped: true }, "Waiting for"],
+  [
+    "cannot be reached",
+    { ...placeBot("ada", true), fault: Fault.Unresponsive },
+    "Waiting for",
+  ],
+])(
+  "says a started task of a bot that %s by what the bot does now",
+  async (_, bot, said) => {
+    render(
+      <Chat
+        finding={false}
+        setFinding={() => {}}
+        profile={() => null}
+        newBot={() => {}}
+        signInToClaude={() => {}}
+        core={givenChat(bot)}
+      />,
+    );
+
+    const line = await screen.findByText(new RegExp(`^${said}`), {
+      selector: "[role=status]",
+    });
+    // The header says the bot's state once the place has answered.
+    await screen.findAllByText(said === "Working" ? /^Working$/ : /^Idle$/);
+    expect(line.textContent).toMatch(new RegExp(`^${said}`));
+  },
+);
+
+test("marks a chat read only once its window is in use", async () => {
+  const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+  const markChatRead = vi.fn(async () => {});
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({ conversation: async () => [entry({})], markChatRead })}
+    />,
+  );
+  await screen.findByText("Hello");
+  expect(markChatRead).not.toHaveBeenCalled();
+
+  focus.mockReturnValue(true);
+  act(() => void dispatchEvent(new Event("focus")));
+
+  await waitFor(() => expect(markChatRead).toHaveBeenCalledWith("ada"));
+  focus.mockRestore();
+});
+
+test("starts no chat with a picked bot the search hides", async () => {
+  const setFinding = vi.fn();
+  render(
+    <Chat
+      finding={true}
+      setFinding={setFinding}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({})}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("radio", { name: /Ada/ }));
+  const start = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Start chat",
+  });
+  expect(start.disabled).toBe(false);
+
+  const search = screen.getByLabelText("To");
+  fireEvent.change(search, { target: { value: "zzz" } });
+  fireEvent.submit(search.closest("form")!);
+
+  expect(start.disabled).toBe(true);
+  expect(setFinding).not.toHaveBeenCalled();
+});
+
+test("counts another bot's answer as no tool used", async () => {
+  const step = (id: string, kind: EventKind, tool: string) => ({
+    id,
+    kind,
+    sender: "bo",
+    task: "q",
+    tool,
+    body: "Done",
+    at: "2026-12-11T10:00:10Z",
+  });
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({
+        conversation: async () => [
+          entry({ id: "q", recipient: "ada", task: TaskState.TaskFailed }),
+        ],
+        conversationEvents: async () => [
+          step("a", EventKind.EventToolUse, "send_chat"),
+          step("b", EventKind.EventAnswer, ""),
+        ],
+      })}
+    />,
+  );
+
+  expect(await screen.findByText("Tools used: 1")).toBeDefined();
+});

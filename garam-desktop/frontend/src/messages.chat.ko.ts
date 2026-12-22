@@ -37,6 +37,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "activity.queued": "차례를 기다리는 중",
   "activity.worked": "{time} 작업",
   "activity.steps": "도구 {count}번 사용",
+  "activity.answers": "다른 봇의 답 {count}개",
   "activity.used": "{tool} 사용",
   "activity.answered": "{name}: {body}",
   "activity.seconds": "{count}초",

@@ -143,6 +143,16 @@ export function stateOf(
   };
 }
 
+// Whether the Bot has its task in hand now: one that is stopped or at
+// fault holds none, whatever the hub still says it gave.
+export function atWork({
+  stopped,
+  fault,
+  activity: { current },
+}: Bot): boolean {
+  return !stopped && !fault && Boolean(current);
+}
+
 // waitsForModel says the Bot is running and waits for its model: the
 // gateway, or the place's Claude login it uses in its place.
 export function waitsForModel({ stopped, available }: Bot): boolean {

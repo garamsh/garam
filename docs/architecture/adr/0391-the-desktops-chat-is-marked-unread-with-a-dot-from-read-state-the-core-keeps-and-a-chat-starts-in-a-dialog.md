@@ -18,8 +18,9 @@ kept what was read of mail alone.
    row of the menu carries the same dot while its list is folded in or
    away. A dot says its count to a screen reader.
 2. **The core keeps which chats to the owner were read.** A chat a bot
-   sent is unread until the page shows that chat, which marks all of it
-   read (`MessageService.MarkChatRead`), and `Conversations` answers
+   sent is unread until the page shows that chat in a window in use,
+   one shown and focused, which marks all of it read
+   (`MessageService.MarkChatRead`), and `Conversations` answers
    each chat's unread count. What was kept before this counts as read
    (desktop migration 0062). A chat with a bot on a cluster is the
    platform's and is not counted.
@@ -34,7 +35,9 @@ kept what was read of mail alone.
    list of activity stands under the chat.** While the message is in
    hand, one line under it says whether the bot works, is behind an
    earlier message or has not started, how long, and the last thing it
-   did. Once it is answered, a folded line above the answer says how
+   did. It says the bot works only while the bot has a task in hand by
+   its own report: a task stays given while its bot is stopped or cannot
+   be reached. Once it is answered, a folded line above the answer says how
    long it took and, opened, lists the steps; with no answer the line
    stays under the message. The time is from the worker's start to the
    answer.

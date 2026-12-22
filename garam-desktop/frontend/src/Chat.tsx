@@ -12,7 +12,7 @@ import {
 
 import { ClaudeInstall } from "./ClaudeInstall";
 import type { CoworkCore } from "./cowork";
-import { useFormat, useT } from "./i18n";
+import { useT } from "./i18n";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
 import { EmptyPane } from "./EmptyPane";
@@ -36,7 +36,7 @@ import {
   SignInKind,
 } from "./place";
 import { PlaceStateContext } from "./PlaceState";
-import { clock, stateOf } from "./state";
+import { atWork } from "./state";
 import { usePolled } from "./usePolled";
 
 // What the chat screen asks of the core besides the hub: which bots
@@ -95,7 +95,6 @@ export function Chat({
   setFinding: (finding: boolean) => void;
 }) {
   const t = useT();
-  const format = useFormat();
   // Absent until the core answers.
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
@@ -287,18 +286,12 @@ export function Chat({
       : had;
   }, [last, bots, open]);
   const working = useMemo(
-    () =>
-      new Set(
-        listing.data?.bots
-          ?.filter(
-            (bot) =>
-              stateOf(bot, t, (at) => clock(at, format.time)).kind ===
-              "working",
-          )
-          .map((bot) => bot.name),
-      ),
-    [listing.data, t, format],
+    () => new Set(listing.data?.bots?.filter(atWork).map((bot) => bot.name)),
+    [listing.data],
   );
+  // Whether the last read of the place says which bots work.
+  const placeRead =
+    !listing.failure && listing.data?.state === ListingState.ListingRead;
   // With nothing named, the latest chat shows, or the first bot where
   // there is none yet.
   useEffect(() => {
@@ -333,9 +326,9 @@ export function Chat({
           core={core}
           other={open}
           shown={shown}
-          // Unknown until the place has answered once.
+          // Unknown where the place did not answer.
           working={
-            open.kind !== "bot" || !listing.data || placed
+            open.kind !== "bot" || !placeRead || placed
               ? undefined
               : working.has(open.id)
           }

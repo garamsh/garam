@@ -86,10 +86,16 @@ export function DoneActivity({ work, names }: { work: Done; names: Names }) {
   const format = useFormat();
   const length = useLength();
   const step = useStep(names);
+  // Another bot's answer is a step, not a tool used.
+  const tools = work.steps.filter(
+    (event) => event.kind === EventKind.EventToolUse,
+  ).length;
   const line =
-    work.seconds === undefined
-      ? t("activity.steps", { count: work.steps.length })
-      : t("activity.worked", { time: length(work.seconds) });
+    work.seconds !== undefined
+      ? t("activity.worked", { time: length(work.seconds) })
+      : tools
+        ? t("activity.steps", { count: tools })
+        : t("activity.answers", { count: work.steps.length });
   if (work.steps.length === 0) {
     return <p className="text-xs text-muted-foreground">{line}</p>;
   }

@@ -29,6 +29,7 @@ import { Transcript } from "./Transcript";
 import { unanswered } from "./unanswered";
 import { useResent } from "./resending";
 import { usePolled } from "./usePolled";
+import { useWindowInUse } from "./useWindowInUse";
 import { CHAT_READ } from "./waiting";
 
 // What a file attached to a message holds, as the core takes it: the
@@ -73,7 +74,7 @@ export function Conversation({
   core: HubCore;
   other: Participant;
   shown?: { message: string };
-  // The other has a task in hand; absent where that is not known.
+  // The other has a task in hand now; absent where that is not known.
   working?: boolean;
   // What was typed and not sent, kept by the screen between chats.
   draft: string;
@@ -132,10 +133,12 @@ export function Conversation({
     }
     end.current?.scrollIntoView?.({ block: "end" });
   }, [count, found, shown]);
-  // What is on the screen is read. One the core could not mark stays
-  // marked unread in the list, and the next message tries again.
+  // What is on the screen of a window in use is read. One the core could
+  // not mark stays marked unread in the list, and the next message tries
+  // again.
+  const inUse = useWindowInUse();
   useEffect(() => {
-    if (!count) return;
+    if (!count || !inUse) return;
     core.markChatRead(other.id).then(
       () => {
         dispatchEvent(new Event(CHAT_READ));
@@ -143,7 +146,7 @@ export function Conversation({
       },
       () => {},
     );
-  }, [core, other.id, count]);
+  }, [core, other.id, count, inUse]);
 
   const [now, setNow] = useState(Date.now);
   const { marks, waiting, next } = unanswered(entries ?? [], cluster, now);
@@ -204,7 +207,12 @@ export function Conversation({
 
   // Another bot's answer is said under its id, which is its name.
   const nameOf = (id: string) => (id === other.id ? other.name : id);
-  const work = activity(entries ?? [], events ?? [], other.id);
+  const work = activity(
+    entries ?? [],
+    events ?? [],
+    other.id,
+    working === true,
+  );
   const transcript = (
     shownEntries: Entry[],
     of?: (entry: Entry) => MessageTasks,

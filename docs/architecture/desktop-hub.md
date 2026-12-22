@@ -738,6 +738,16 @@ hub decides is how a bot reaches them:
   `CoworkService`; `MeetingWakes` sweeps the tree every 30 seconds and
   wakes the bots a meeting names when it starts, by the owner's chat as
   an automation fires; the platform wakes its own (ADR 0295).
+- **The personal Cowork keeps tasks** (`document.TaskService`, ADR
+  0377 decision 18), by `lib/cowork`'s `Task` and `Question` with
+  participant IDs. A page's moves, questions, answers, each
+  participant's "later" and notice are sealed with the page
+  (`page.Page.Tasks`), and one answer stands for a question. Every
+  write of a page passes `TaskRecord.Written`: a status or an assignee
+  set by a to-do's write is recorded as a move, `next`, `requested_by`
+  and `origin` stay as they were, and a node's property or a drawer's
+  field of one of those names is refused. `Hub.Tasks` holds the
+  service; no tool and no screen calls it yet.
 - **Tasks in the Inbox are decided and not built**
   ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
   The wakes on a mention and on an assignment above go with them: a

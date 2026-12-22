@@ -79,6 +79,9 @@ func (s *Store) create(author string, d document.NodeDraft, reach string) (docum
 	if err != nil {
 		return document.Node{}, err
 	}
+	if err := document.CheckServerProperties(d.Properties, d.Drawer); err != nil {
+		return document.Node{}, err
+	}
 	at := s.now().UTC()
 	if d, err = d.Prepare(in, author, at); err != nil {
 		return document.Node{}, err
@@ -132,6 +135,9 @@ func (s *Store) change(editor, id string, c document.NodeChange, reach string) (
 // the caller holds the store.
 func (s *Store) changeNode(editor string, cur document.Node, c document.NodeChange, reach string) (document.Node, error) {
 	if err := writable(cur, reach); err != nil {
+		return document.Node{}, err
+	}
+	if err := document.CheckServerProperties(c.Properties, c.Drawer); err != nil {
 		return document.Node{}, err
 	}
 	in, err := s.drawerAt(cur.Parent)

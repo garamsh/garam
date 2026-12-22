@@ -21,6 +21,7 @@ export const STATUSES = [
   TodoStatus.TodoPlanned,
   TodoStatus.TodoDoing,
   TodoStatus.TodoWaiting,
+  TodoStatus.TodoReview,
   TodoStatus.TodoDone,
 ];
 

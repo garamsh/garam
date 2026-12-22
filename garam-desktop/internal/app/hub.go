@@ -54,7 +54,10 @@ type Hub struct {
 	Messages     message.Service
 	Automations  automation.Service
 	Documents    document.Service
-	Connectors   connectors.Service
+	// Tasks are the personal Cowork's (ADR-0377 decision 18), nil on a
+	// PC that keeps no Cowork.
+	Tasks      *document.TaskService
+	Connectors connectors.Service
 	// Board is the platform as each registered bot itself reads and
 	// moves the organization's products and orders (ADR-0275).
 	Board   bottool.Board
@@ -139,6 +142,9 @@ type HubParts struct {
 	// bots work in through the hub's tools (ADR-0295). Nil serves them
 	// none.
 	Cowork document.NodeStore
+	// Tasks are the pages of that Cowork as its tasks are kept, nil
+	// where Cowork is.
+	Tasks document.TaskPages
 	// DecisionMaxAge is how long an organization's decision fetched
 	// stands while garam.sh cannot be reached; zero is
 	// orgpolicy.DefaultMaxAge.
@@ -287,6 +293,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Material:         handled,
 		Automations:      automations,
 		Documents:        documents,
+		Tasks:            tasksOf(parts.Tasks, participants, kept, parts.Now),
 		Connectors:       connected,
 		Secrets:          secrets,
 		LLMUsage:         llmUsageOf(gateway, ledger),

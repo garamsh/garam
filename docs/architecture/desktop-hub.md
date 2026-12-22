@@ -823,6 +823,9 @@ hub decides is how a bot reaches them:
     was done. The platform takes no such key: where its answer was lost,
     or the app closed in it, the held task is `unknown`, which no
     approval sends again and the owner drops once they have looked.
+  - The same task called for again, to the same one with the same words
+    and on the same version of its page, waits once. Where the first is
+    `running` or `unknown` nothing more waits and the bot is told which.
   - Held tasks are kept sealed with the personal Cowork's files (ADR
     0371), and in memory where the Cowork is. The Inbox does not show
     them yet.

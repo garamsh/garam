@@ -32,7 +32,20 @@ export type SlashChoice =
   | { kind: "link"; page?: string }
   | { kind: "subpage"; title?: string }
   | { kind: "bot"; bot: string }
-  | { kind: "task" };
+  | { kind: "task" }
+  | { kind: "extra"; id: string; run: () => void };
+
+// A line the app adds for what a page's lines cannot make or ask here:
+// it is run once the / and its words have left the line.
+export interface SlashExtra {
+  id: string;
+  label: string;
+  // Further words it is found by, in either language.
+  also: string;
+  icon: LucideIcon;
+  group: "slash.bots" | "slash.links";
+  run: () => void;
+}
 
 // The words the menu says, in the reader's language: the messages file
 // of each app holds them.
@@ -216,6 +229,7 @@ export function SlashMenu({
   bot,
   task,
   omit,
+  extras,
   t,
   choose,
   close,
@@ -230,6 +244,7 @@ export function SlashMenu({
   task?: string;
   // The kinds of line not offered.
   omit?: BlockType[];
+  extras?: SlashExtra[];
   t: (word: SlashWord) => string;
   choose: (choice: SlashChoice) => void;
   close: () => void;
@@ -256,10 +271,26 @@ export function SlashMenu({
         ? { ...item, choice: { kind: "bot" as const, bot: bot ?? "" } }
         : item,
     );
+    const added = (group: SlashExtra["group"]): Item[] =>
+      (extras ?? [])
+        .filter((x) => x.group === group)
+        .map((x) => ({
+          group,
+          label: x.label,
+          icon: x.icon,
+          also: x.also,
+          choice: { kind: "extra", id: x.id, run: x.run },
+        }));
     // The bots' group stays first and whole.
     const at = rest.findIndex((item) => item.group === "slash.blocks");
-    return [...rest.slice(0, at), ...begin, ...rest.slice(at)];
-  }, [bot, omit, task]);
+    return [
+      ...rest.slice(0, at),
+      ...added("slash.bots"),
+      ...begin,
+      ...rest.slice(at),
+      ...added("slash.links"),
+    ];
+  }, [bot, omit, task, extras]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;
@@ -312,7 +343,13 @@ export function SlashMenu({
         const Icon = item.icon;
         const head = i === 0 || shown[i - 1].group !== item.group;
         return (
-          <div key={item.word ?? item.choice.kind}>
+          <div
+            key={
+              item.choice.kind === "extra"
+                ? item.choice.id
+                : (item.word ?? item.choice.kind)
+            }
+          >
             {head && (
               <p className="px-2 pt-2 pb-1 text-xs text-muted-foreground">
                 {t(item.group)}

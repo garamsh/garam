@@ -117,6 +117,19 @@ function palette(over: Partial<Parameters<typeof Palette>[0]> = {}) {
 }
 
 describe("Ctrl+K", () => {
+  it("only tints the page behind it", () => {
+    palette();
+    expect(document.querySelector('[data-slot="dialog-overlay"]')).toHaveClass(
+      "flat-shade",
+    );
+  });
+
+  it("makes nothing where it is only asked to pick a page and given no way", async () => {
+    palette({ make: undefined });
+    await userEvent.type(screen.getByRole("combobox"), "A new one");
+    expect(screen.queryByRole("option", { name: /newPageNamed/ })).toBeNull();
+  });
+
   it("goes to the page chosen, and closes", async () => {
     const calls = palette();
     await userEvent.type(screen.getByRole("combobox"), "kick");

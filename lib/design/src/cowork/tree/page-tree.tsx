@@ -272,66 +272,74 @@ export function PageTree({
             </span>
           )}
           {editable && (
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label={t("block.subpage")}
-              title={t("block.subpage")}
-              onClick={(e) => {
-                e.stopPropagation();
-                setOpen((o) => ({ ...o, [p.id]: true }));
-                onNewPage(p.id);
-              }}
+            // The row's controls take no width until it is pointed at or
+            // holds the focus, so the name has the whole row.
+            <span
               className={cn(
-                "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
-                reveal(design, "item"),
+                "-ml-1 flex shrink-0 overflow-hidden",
+                design.chrome === "hover" &&
+                  "w-0 group-focus-within/item:w-auto group-hover/item:w-auto has-data-[state=open]:w-auto touch:w-auto",
               )}
             >
-              <PlusIcon className="size-3.5" />
-            </button>
-          )}
-          {editable && (
-            <DropdownMenu
-              open={menuFor === p.id}
-              onOpenChange={(on) => setMenuFor(on ? p.id : null)}
-            >
-              <DropdownMenuTrigger
+              <button
+                type="button"
                 tabIndex={-1}
-                aria-label={t("pageMenu")}
-                title={t("pageMenu")}
-                onClick={(e) => e.stopPropagation()}
+                aria-label={t("block.subpage")}
+                title={t("block.subpage")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpen((o) => ({ ...o, [p.id]: true }));
+                  onNewPage(p.id);
+                }}
                 className={cn(
                   "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
                   reveal(design, "item"),
                 )}
               >
-                <MoreHorizontalIcon className="size-3.5" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                className="w-auto min-w-52"
-                onCloseAutoFocus={(e) => {
-                  e.preventDefault();
-                  document
-                    .querySelector<HTMLElement>(`[data-tree-row="${p.id}"]`)
-                    ?.focus();
-                }}
+                <PlusIcon className="size-3.5" />
+              </button>
+              <DropdownMenu
+                open={menuFor === p.id}
+                onOpenChange={(on) => setMenuFor(on ? p.id : null)}
               >
-                {(
-                  [
-                    ["up", "moveUp", "Alt ↑"],
-                    ["down", "moveDown", "Alt ↓"],
-                    ["in", "moveIn", "Alt →"],
-                    ["out", "moveOut", "Alt ←"],
-                  ] as const
-                ).map(([how, word, key]) => (
-                  <DropdownMenuItem key={how} onSelect={() => place(p, how)}>
-                    {t(word)}
-                    <DropdownMenuShortcut>{key}</DropdownMenuShortcut>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                <DropdownMenuTrigger
+                  tabIndex={-1}
+                  aria-label={t("pageMenu")}
+                  title={t("pageMenu")}
+                  onClick={(e) => e.stopPropagation()}
+                  className={cn(
+                    "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
+                    reveal(design, "item"),
+                  )}
+                >
+                  <MoreHorizontalIcon className="size-3.5" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  className="w-auto min-w-52"
+                  onCloseAutoFocus={(e) => {
+                    e.preventDefault();
+                    document
+                      .querySelector<HTMLElement>(`[data-tree-row="${p.id}"]`)
+                      ?.focus();
+                  }}
+                >
+                  {(
+                    [
+                      ["up", "moveUp", "Alt ↑"],
+                      ["down", "moveDown", "Alt ↓"],
+                      ["in", "moveIn", "Alt →"],
+                      ["out", "moveOut", "Alt ←"],
+                    ] as const
+                  ).map(([how, word, key]) => (
+                    <DropdownMenuItem key={how} onSelect={() => place(p, how)}>
+                      {t(word)}
+                      <DropdownMenuShortcut>{key}</DropdownMenuShortcut>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </span>
           )}
         </div>
         {unfolded && kids.length > 0 && (

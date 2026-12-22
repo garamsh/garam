@@ -321,6 +321,8 @@ export const botsEn = {
     "garam still holds these deleted bots: {names}. It deletes them at the next sign-in.",
   "botSwitch.readFailed": "Couldn’t read the switch: {reason}",
   "botSwitch.failed": "Couldn’t switch it: {reason}",
+  "settings.memoryPages": "Memory pages",
+  "settings.memoryPagesNone": "This bot has no memory page",
   "settings.memoryNone": "Nothing remembered yet",
   "settings.memoryFailed": "Couldn’t read the memory: {reason}",
   "settings.restart": "Restart…",

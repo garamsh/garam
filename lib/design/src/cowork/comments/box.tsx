@@ -34,6 +34,7 @@ export function CommentBox({
   send,
   cancel,
   holds,
+  tall,
 }: {
   // What it is written about, by which it is found again.
   about: string;
@@ -49,6 +50,8 @@ export function CommentBox({
   cancel?: () => void;
   // Told as the box begins to hold words, and as it holds none again.
   holds?: (words: boolean) => void;
+  // The box that stands at the foot of a task beside a list.
+  tall?: boolean;
 }) {
   const { t } = useCommentEnv();
   const {
@@ -118,7 +121,9 @@ export function CommentBox({
       onBlur={references.close}
       className="flex flex-col gap-2"
     >
-      <div className="flex min-h-9 items-center rounded-md border border-input px-3 py-1.5 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 touch:min-h-11 dark:bg-input/30">
+      <div
+        className={`flex items-center border border-input focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 ${tall ? "min-h-12 rounded-xl px-4 py-3" : "min-h-9 rounded-md px-3 py-1.5 touch:min-h-11 dark:bg-input/30"}`}
+      >
         <Editable
           ref={line}
           html={html}

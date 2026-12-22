@@ -164,7 +164,7 @@ func (p *Provider) readyRequest(spec v1alpha1.Spec, l layout) (guest.PrepareRequ
 
 // folder is the account's login folder as the guest helper readies it at path.
 func (a AccountLogin) folder(path string) *guest.LoginFolder {
-	return &guest.LoginFolder{Path: path, Folder: a.Folder, File: filepath.Join(a.Folder, a.File), Keep: a.Kept}
+	return &guest.LoginFolder{Path: path, Folder: a.Folder, File: filepath.Join(a.Folder, a.File), Keep: a.Kept, Locks: a.Locks}
 }
 
 // ownMounts binds the workspace's own HOME and engine folder, with the engine's configuration

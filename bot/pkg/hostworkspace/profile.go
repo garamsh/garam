@@ -55,9 +55,12 @@ type AccountLogin struct {
 	// File is the name of the login file. The provider names it to keep it and to see that it
 	// changed, and opens it nowhere.
 	File string
-	// Kept are the engine's own locks and temporary files, relative to the account's folder, as
-	// patterns of filepath.Match.
+	// Kept are the engine's own files beside the login, such as one it writes before it renames it
+	// over the login, relative to the account's folder, as patterns of filepath.Match.
 	Kept []string
+	// Locks are the folders the engine makes as locks, as Kept has files: Claude Code holds a lock by
+	// an empty folder.
+	Locks []string
 	// Variable, where set, is the environment variable that names the login file's folder to the
 	// engine. Where it is empty, a link of the login file's name in the engine folder leads there.
 	Variable string
@@ -87,9 +90,9 @@ var Profiles = map[string]Profile{
 			Folder: "login",
 			File:   ".credentials.json",
 			Kept: []string{
-				"login.lock", "login/.credentials.json.tmp.*", "login/.oauth_refresh.lock",
-				"login/.oauth_refresh.lock.owner", "login/.oauth_refresh.lock.owner.tmp.*", "login/.storage-write.lock",
+				"login/.credentials.json.tmp.*", "login/.oauth_refresh.lock.owner", "login/.oauth_refresh.lock.owner.tmp.*",
 			},
+			Locks:    []string{"login.lock", "login/.oauth_refresh.lock", "login/.storage-write.lock"},
 			Variable: "CLAUDE_SECURESTORAGE_CONFIG_DIR",
 		},
 	},

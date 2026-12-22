@@ -38,9 +38,22 @@ func (p *Provider) readyFolders(spec v1alpha1.Spec, l layout) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), readyTimeout)
 	defer cancel()
-	var answer guest.PrepareAnswer
+	_, err = p.prepare(ctx, binds, req)
 
-	return p.folderCommand(ctx, "prepare", binds, req, &answer)
+	return err
+}
+
+// prepare runs the guest helper's prepare and logs what it could not remove.
+func (p *Provider) prepare(ctx context.Context, binds []string, req guest.PrepareRequest) (guest.PrepareAnswer, error) {
+	var answer guest.PrepareAnswer
+	if err := p.folderCommand(ctx, "prepare", binds, req, &answer); err != nil {
+		return guest.PrepareAnswer{}, err
+	}
+	if len(answer.Left) > 0 {
+		p.log.Warn("what a workspace left could not be removed", "count", len(answer.Left), "first", answer.Left[0], "binds", binds)
+	}
+
+	return answer, nil
 }
 
 // folderCommand runs one of the guest helper's folder commands in a sandbox that shows the folders of
@@ -110,9 +123,9 @@ func (p *Provider) LoginFile(ctx context.Context, harness, account string) (Logi
 func (p *Provider) readyLoginFolder(ctx context.Context, harness, dir string) (LoginFile, error) {
 	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
 	defer cancel()
-	var answer guest.PrepareAnswer
 	req := guest.PrepareRequest{Login: Profiles[harness].Account.folder(readyLogin)}
-	if err := p.folderCommand(ctx, "prepare", []string{"--bind", dir, readyLogin}, req, &answer); err != nil {
+	answer, err := p.prepare(ctx, []string{"--bind", dir, readyLogin}, req)
+	if err != nil {
 		return LoginFile{}, err
 	}
 
@@ -131,6 +144,9 @@ func (p *Provider) RunEngine(ctx context.Context, c EngineCommand) (int, error) 
 	if err != nil {
 		return 0, err
 	}
+	account := p.accounts.of(c.Harness + "/" + c.Account)
+	account.RLock()
+	defer account.RUnlock()
 
 	return p.runEngineOn(ctx, c, dir, false)
 }
@@ -139,9 +155,10 @@ func (p *Provider) RunEngine(ctx context.Context, c EngineCommand) (int, error) 
 const signInGrace = 10 * time.Second
 
 // SignIn runs the engine's own sign-in, as RunEngine runs a command, in a login folder made for it,
-// which no Bot has seen. Where it exits 0 and left a login, that folder takes the account's place
-// whole and the workspaces of the account are stopped, so that each next start is on the new login;
-// otherwise the account's folder is as it was. It answers the exit code.
+// which no Bot has seen. Where it exits 0 and left a login, the workspaces of the account are
+// stopped, and once each has ended that folder takes the account's place whole, so that each next
+// start is on the new login; otherwise, and where one does not end, the account's folder is as it was.
+// It answers the exit code.
 func (p *Provider) SignIn(ctx context.Context, c EngineCommand) (int, error) {
 	if Profiles[c.Harness].Account == nil || !accountID.MatchString(c.Account) {
 		return 0, fmt.Errorf("the place keeps no login folder %q for %s", c.Account, c.Harness)
@@ -150,12 +167,23 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand) (int, error) {
 	if err := os.MkdirAll(accounts, 0o700); err != nil {
 		return 0, err
 	}
-	fresh := filepath.Join(accounts, c.Account+signInSuffix)
-	// A sign-in that was killed left it. Nobody signs in to one account twice at once.
-	if err := errors.Join(os.RemoveAll(fresh), os.MkdirAll(filepath.Join(fresh, Profiles[c.Harness].Account.Folder), 0o700)); err != nil {
+	// What a sign-in that was killed left. Nobody signs in to one account twice at once.
+	old, err := filepath.Glob(filepath.Join(accounts, c.Account+signInSuffix+"*"))
+	if err != nil {
 		return 0, err
 	}
-	defer os.RemoveAll(fresh)
+	for _, dir := range old {
+		p.discard(ctx, dir)
+	}
+	fresh, err := os.MkdirTemp(accounts, c.Account+signInSuffix)
+	if err != nil {
+		return 0, err
+	}
+	// The end of ctx does not keep the old login on the disk.
+	defer p.discard(context.WithoutCancel(ctx), fresh)
+	if err := os.MkdirAll(filepath.Join(fresh, Profiles[c.Harness].Account.Folder), 0o700); err != nil {
+		return 0, err
+	}
 	code, err := p.runEngineOn(ctx, c, fresh, true)
 	if err != nil || code != 0 {
 		return code, err
@@ -167,15 +195,32 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand) (int, error) {
 	if !state.Present {
 		return 0, fmt.Errorf("the %s sign-in ended and left no login", c.Harness)
 	}
-	if err := takePlace(fresh, filepath.Join(accounts, c.Account)); err != nil {
+	// No workspace of the account starts between the stop and the change.
+	account := p.accounts.of(c.Harness + "/" + c.Account)
+	account.Lock()
+	defer account.Unlock()
+	if err := p.StopAccount(ctx, c.Harness, c.Account, signInGrace); err != nil {
 		return 0, err
 	}
 
-	return 0, p.StopAccount(ctx, c.Harness, c.Account, signInGrace)
+	return 0, takePlace(fresh, filepath.Join(accounts, c.Account))
 }
 
-// signInSuffix ends the name of the folder a sign-in runs in. No account's id holds a dot.
-const signInSuffix = ".signin"
+// signInSuffix is in the name of the folder a sign-in runs in, after the account's id, which holds no
+// dot, and before what makes it one of its own.
+const signInSuffix = ".signin-"
+
+// discard removes the folder of a sign-in or the login folder one took the place of. A Bot may have
+// written in it, so it is emptied in a sandbox. One that stays is logged, and tried again at the
+// account's next sign-in; it is in no workspace's way.
+func (p *Provider) discard(ctx context.Context, dir string) {
+	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
+	defer cancel()
+	_, err := p.prepare(ctx, []string{"--bind", dir, readyLogin}, guest.PrepareRequest{Empty: readyLogin})
+	if err := errors.Join(err, os.Remove(dir)); err != nil {
+		p.log.Warn("an old login folder could not be removed", "folder", dir, "error", err)
+	}
+}
 
 // takePlace puts the folder fresh at place in one step, leaving what was there at fresh.
 func takePlace(fresh, place string) error {
@@ -186,19 +231,38 @@ func takePlace(fresh, place string) error {
 	return unix.Renameat2(unix.AT_FDCWD, fresh, unix.AT_FDCWD, place, unix.RENAME_EXCHANGE)
 }
 
-// StopAccount stops every workspace that runs on the account, so none starts again by itself: the
-// next start of each is its caller's.
+// StopAccount stops every workspace that runs on the account and answers once each has ended, so none
+// starts again by itself: the next start of each is its caller's. It answers an error where one did
+// not end.
 func (p *Provider) StopAccount(ctx context.Context, harness, account string, grace time.Duration) error {
 	all, err := p.List(ctx)
 	if err != nil {
 		return err
 	}
+	var stopped []v1alpha1.Name
 	for _, ws := range all {
 		if harnessOf(ws.Spec) != harness || ws.Spec.Labels[LabelAccount] != account {
 			continue
 		}
 		if _, err := p.Stop(ctx, ws.Name, grace); err != nil && !errors.Is(err, v1alpha1.ErrNotFound) {
 			return err
+		}
+		stopped = append(stopped, ws.Name)
+	}
+	// Past its grace and the helper's margins a workspace is killed.
+	ctx, cancel := context.WithTimeout(ctx, grace+3*stopMargin)
+	defer cancel()
+	for _, name := range stopped {
+		p.mu.Lock()
+		proc := p.live[name]
+		p.mu.Unlock()
+		if proc == nil {
+			continue
+		}
+		select {
+		case <-proc.done:
+		case <-ctx.Done():
+			return fmt.Errorf("the workspace %s did not end: %w", name, ctx.Err())
 		}
 	}
 

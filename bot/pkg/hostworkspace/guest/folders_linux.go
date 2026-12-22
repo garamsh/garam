@@ -20,56 +20,122 @@ func prepare(in io.Reader, out io.Writer) error {
 	if err := json.NewDecoder(io.LimitReader(in, maxRequest)).Decode(&req); err != nil {
 		return fmt.Errorf("prepare: the request: %w", err)
 	}
+	var answer PrepareAnswer
 	if req.Home != "" {
-		if err := inFolder(req.Home, func(home *os.Root) error { return realFolders(home, req.HomeFolders) }); err != nil {
+		if err := inFolder(req.Home, func(home folder) error { return home.realFolders(req.HomeFolders) }); err != nil {
 			return fmt.Errorf("prepare: the home: %w", err)
 		}
 	}
 	if req.Engine != "" {
-		if err := inFolder(req.Engine, func(engine *os.Root) error { return prepareEngine(engine, req) }); err != nil {
+		err := inFolder(req.Engine, func(engine folder) error { return prepareEngine(engine, req, &answer) })
+		if err != nil {
 			return fmt.Errorf("prepare: the engine folder: %w", err)
 		}
 	}
-	var answer PrepareAnswer
 	if req.Login != nil {
-		err := inFolder(req.Login.Path, func(login *os.Root) error {
+		err := inFolder(req.Login.Path, func(login folder) error {
 			var err error
-			answer.Login, err = prepareLogin(login, *req.Login)
+			answer.Login, err = prepareLogin(login, *req.Login, &answer)
 			return err
 		})
 		if err != nil {
 			return fmt.Errorf("prepare: the login folder: %w", err)
 		}
 	}
+	if req.Empty != "" {
+		err := inFolder(req.Empty, func(old folder) error { return old.empty(".", &answer) })
+		if err != nil {
+			return fmt.Errorf("prepare: the folder to empty: %w", err)
+		}
+	}
 
 	return json.NewEncoder(out).Encode(answer)
 }
 
-// inFolder opens the folder at path and hands it to do.
-func inFolder(path string, do func(*os.Root) error) error {
+// folder is an open folder a Bot could have written in. No call on it follows a link out of it.
+type folder struct {
+	*os.Root
+	path string
+}
+
+// ownerAll is the owner's whole access. A Bot may have taken it from a folder, which keeps its owner
+// from reading or emptying it.
+const ownerAll = 0o700
+
+// inFolder opens the folder at path, a mount point of the sandbox and so no link, and hands it to do.
+func inFolder(path string, do func(folder) error) error {
+	if err := os.Chmod(path, ownerAll); err != nil {
+		return err
+	}
 	root, err := os.OpenRoot(path)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
 
-	return do(root)
+	return do(folder{Root: root, path: path})
+}
+
+// open gives the folder at name, which is one and no link, back to its owner.
+func (f folder) open(name string, info fs.FileInfo) error {
+	if info.Mode().Perm()&ownerAll == ownerAll {
+		return nil
+	}
+
+	return f.Chmod(name, ownerAll)
+}
+
+// remove takes out name and all below it, whatever access a Bot left on a folder there. What cannot
+// be removed is told in answer.
+func (f folder) remove(name string, answer *PrepareAnswer) {
+	if f.RemoveAll(name) == nil {
+		return
+	}
+	// What cannot be opened is met again, and told, by the removal.
+	_ = fs.WalkDir(f.FS(), name, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || !entry.IsDir() {
+			return nil
+		}
+		if info, err := f.Lstat(path); err == nil && info.IsDir() {
+			_ = f.open(path, info)
+		}
+		return nil
+	})
+	if err := f.RemoveAll(name); err != nil {
+		answer.Left = append(answer.Left, filepath.Join(f.path, name))
+	}
+}
+
+// empty takes everything out of the folder at name.
+func (f folder) empty(name string, answer *PrepareAnswer) error {
+	names, err := f.entries(name)
+	if err != nil {
+		return err
+	}
+	for _, entry := range names {
+		f.remove(filepath.Join(name, entry), answer)
+	}
+
+	return nil
 }
 
 // realFolders makes each of folders a folder of its own, in place of anything else of that name.
-func realFolders(root *os.Root, folders []string) error {
-	for _, folder := range folders {
-		info, err := root.Lstat(folder)
+func (f folder) realFolders(folders []string) error {
+	for _, name := range folders {
+		info, err := f.Lstat(name)
 		if err == nil && info.IsDir() {
+			if err := f.open(name, info); err != nil {
+				return err
+			}
 			continue
 		}
 		if err == nil {
-			err = root.Remove(folder)
+			err = f.Remove(name)
 		}
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
-		if err := root.Mkdir(folder, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+		if err := f.Mkdir(name, ownerAll); err != nil && !errors.Is(err, fs.ErrExist) {
 			return err
 		}
 	}
@@ -77,16 +143,14 @@ func realFolders(root *os.Root, folders []string) error {
 	return nil
 }
 
-func prepareEngine(engine *os.Root, req PrepareRequest) error {
-	names, err := entries(engine, ".")
+func prepareEngine(engine folder, req PrepareRequest, answer *PrepareAnswer) error {
+	names, err := engine.entries(".")
 	if err != nil {
 		return err
 	}
 	for _, name := range names {
 		if matches(req.Remove, name) {
-			if err := engine.RemoveAll(name); err != nil {
-				return err
-			}
+			engine.remove(name, answer)
 		}
 	}
 	if req.Link == "" {
@@ -98,9 +162,7 @@ func prepareEngine(engine *os.Root, req PrepareRequest) error {
 	case err != nil:
 		return err
 	case req.LinkTarget != "" || info.Mode()&fs.ModeSymlink != 0:
-		if err := engine.RemoveAll(req.Link); err != nil {
-			return err
-		}
+		engine.remove(req.Link, answer)
 	}
 	if req.LinkTarget == "" {
 		return nil
@@ -111,38 +173,25 @@ func prepareEngine(engine *os.Root, req PrepareRequest) error {
 
 // prepareLogin leaves the login file and the engine's own locks in the folder, and answers the state
 // of the login file.
-func prepareLogin(root *os.Root, login LoginFolder) (LoginFile, error) {
+func prepareLogin(root folder, login LoginFolder, answer *PrepareAnswer) (LoginFile, error) {
 	if login.Folder != "" {
-		if err := realFolders(root, []string{login.Folder}); err != nil {
+		if err := root.realFolders([]string{login.Folder}); err != nil {
 			return LoginFile{}, err
 		}
 	}
-	for _, folder := range []string{".", login.Folder} {
-		if folder == "" {
+	for _, dir := range []string{".", login.Folder} {
+		if dir == "" {
 			continue
 		}
-		names, err := entries(root, folder)
+		names, err := root.entries(dir)
 		if err != nil {
 			return LoginFile{}, err
 		}
 		for _, name := range names {
-			path := filepath.Join(folder, name)
-			if path == login.Folder {
-				continue
-			}
-			info, err := root.Lstat(path)
-			if errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
-			if err != nil {
-				return LoginFile{}, err
-			}
-			regular := info.Mode().IsRegular()
-			if path == login.File && regular || matches(login.Keep, path) && (regular || info.IsDir()) {
-				continue
-			}
-			if err := root.RemoveAll(path); err != nil {
-				return LoginFile{}, err
+			if path := filepath.Join(dir, name); path != login.Folder {
+				if err := cleanLoginEntry(root, login, path, answer); err != nil {
+					return LoginFile{}, err
+				}
 			}
 		}
 	}
@@ -164,9 +213,33 @@ func prepareLogin(root *os.Root, login LoginFolder) (LoginFile, error) {
 	return LoginFile{Present: true, Inode: stat.Ino, Changed: stat.Ctim.Nano(), Size: info.Size()}, nil
 }
 
-// entries are the names in the folder of root.
-func entries(root *os.Root, folder string) ([]string, error) {
-	dir, err := root.Open(folder)
+// cleanLoginEntry removes what is at path in the login folder unless it is the login file or the
+// engine's own beside it.
+func cleanLoginEntry(root folder, login LoginFolder, path string, answer *PrepareAnswer) error {
+	info, err := root.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	switch {
+	case info.Mode().IsRegular() && (path == login.File || matches(login.Keep, path)):
+		return nil
+	case info.IsDir() && matches(login.Locks, path):
+		if err := root.open(path, info); err != nil {
+			return err
+		}
+		return root.empty(path, answer)
+	}
+	root.remove(path, answer)
+
+	return nil
+}
+
+// entries are the names in the folder at name.
+func (f folder) entries(name string) ([]string, error) {
+	dir, err := f.Open(name)
 	if err != nil {
 		return nil, err
 	}

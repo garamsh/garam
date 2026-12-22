@@ -16,6 +16,8 @@ func supported() error {
 	return errors.New("hostworkspace: the host sandbox runs on Linux alone")
 }
 
+func (p *Provider) layOut(v1alpha1.Name, v1alpha1.Spec) error { return supported() }
+
 func (p *Provider) launch(v1alpha1.Name, v1alpha1.Spec) (*process, error) {
 	return nil, supported()
 }

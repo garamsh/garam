@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -470,4 +471,207 @@ func TestLogins_OpensNoLoginFile(t *testing.T) {
 		assert.True(t, os.SameFile(before, after))
 		assert.Equal(t, before.Size(), after.Size())
 	}
+}
+
+// shut is a folder that holds a file and whose owner may not write in it, below a folder it may not
+// open, as a Bot can leave with chmod.
+func shut(t *testing.T, path string) {
+	t.Helper()
+	writeFiles(t, filepath.Join(path, "in"), map[string]string{"f": "x"})
+	require.NoError(t, os.Chmod(filepath.Join(path, "in"), 0o500)) //nolint:gosec // the mode is what is tested
+	require.NoError(t, os.Chmod(path, 0))
+	t.Cleanup(func() {
+		_ = os.Chmod(path, 0o700)                      //nolint:gosec // the test's own
+		_ = os.Chmod(filepath.Join(path, "in"), 0o700) //nolint:gosec // the test's own
+	})
+}
+
+func TestLogins_AFolderABotShutStopsNoStartAndNoSignIn(t *testing.T) {
+	requireSandbox(t)
+	for harness, e := range loginFiles {
+		t.Run(harness, func(t *testing.T) {
+			p, account, ran := aPlaceOfAnEngine(t, harness, anOwner(t))
+			running(t, p, "w", engineSpec(harness, DefaultAccount))
+			again(t, p, "w", func(dir string) {
+				shut(t, filepath.Join(account, "x"))
+				shut(t, filepath.Join(dir, "engine", "rules"))
+				if filepath.Dir(e.file) != "." {
+					shut(t, filepath.Join(account, filepath.Dir(e.file), "y"))
+					require.NoError(t, os.Chmod(filepath.Join(account, filepath.Dir(e.file)), 0))
+				}
+				require.NoError(t, os.Chmod(filepath.Join(dir, "engine"), 0))
+				require.NoError(t, os.Chmod(filepath.Join(dir, "home"), 0))
+				require.NoError(t, os.Chmod(account, 0))
+			})
+			assert.NoDirExists(t, filepath.Join(account, "x"))
+			assert.FileExists(t, filepath.Join(account, e.file), "the login stays")
+
+			// A sign-in replaces a folder a Bot shut while it ran, twice, and leaves no old login.
+			for range 2 {
+				shut(t, filepath.Join(account, "z"))
+				code, _ := ran(p.SignIn, map[string]string{"EXIT": "0", "LEAVES": e.file})
+				assert.Zero(t, code)
+				names, err := os.ReadDir(filepath.Dir(account))
+				require.NoError(t, err)
+				assert.Len(t, names, 2, "%v", names)
+			}
+			// What a sign-in that was killed left is removed by the next.
+			shut(t, account+signInSuffix+"1")
+			_, _ = ran(p.SignIn, map[string]string{"EXIT": "3"})
+			assert.NoDirExists(t, account+signInSuffix+"1")
+		})
+	}
+}
+
+// TestLogins_KeepsAHeldLockAndNothingInIt holds that a start frees no lock another workspace holds
+// while it renews the login, and that no name kept for the engine carries a Bot's own data.
+func TestLogins_KeepsAHeldLockAndNothingInIt(t *testing.T) {
+	requireSandbox(t)
+	o := anOwner(t)
+	p := newTestProvider(t, loginsConfig(t, o))
+	claude, codex := filepath.Join(p.cfg.Logins, ClaudeHarness, DefaultAccount), filepath.Join(p.cfg.Logins, "codex", DefaultAccount)
+	locks := []string{"login.lock", "login/.oauth_refresh.lock", "login/.storage-write.lock"}
+	for _, lock := range locks {
+		writeFiles(t, filepath.Join(claude, lock), map[string]string{"data": "x"})
+	}
+	writeFiles(t, claude, map[string]string{"login/.credentials.json.tmp.1": "a renewal", "login/.oauth_refresh.lock.owner.tmp.d/data": "x"})
+	require.NoError(t, os.Symlink(o.dir, filepath.Join(claude, "login/.credentials.json.tmp.2")))
+	writeFiles(t, codex, map[string]string{".auth-1": "a renewal", ".auth-2/data": "x", "auth.lock/data": "x"})
+	for _, harness := range []string{ClaudeHarness, "codex"} {
+		_, err := p.LoginFile(t.Context(), harness, DefaultAccount)
+		require.NoError(t, err)
+	}
+	for _, lock := range locks {
+		names, err := os.ReadDir(filepath.Join(claude, lock))
+		require.NoError(t, err, lock)
+		assert.Empty(t, names, lock)
+	}
+	for dir, want := range map[string][]string{
+		filepath.Join(claude, "login"): {".credentials.json", ".credentials.json.tmp.1", ".oauth_refresh.lock", ".storage-write.lock"},
+		codex:                          {".auth-1", "auth.json"},
+	} {
+		names, err := os.ReadDir(dir)
+		require.NoError(t, err)
+		var got []string
+		for _, n := range names {
+			got = append(got, n.Name())
+		}
+		assert.Equal(t, want, got)
+	}
+	o.untouched(t)
+}
+
+func TestSignIn_ChangesNoLoginWhileAWorkspaceOfTheAccountGoesOn(t *testing.T) {
+	requireSandbox(t)
+	p, account, _ := aPlaceOfAnEngine(t, ClaudeHarness, anOwner(t))
+	running(t, p, "w", engineSpec(ClaudeHarness, DefaultAccount))
+	// A run that is being ended and does not end.
+	stuck := &process{done: make(chan struct{})}
+	stuck.ending.Store(true)
+	p.mu.Lock()
+	real := p.live["w"]
+	p.live["w"] = stuck
+	p.mu.Unlock()
+	defer real.kill()
+	defer close(stuck.done)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() {
+		// The caller gives up once the workspace was asked to stop.
+		for ctx.Err() == nil {
+			p.mu.Lock()
+			rec, err := p.cfg.load("w")
+			p.mu.Unlock()
+			if err == nil && !rec.Running {
+				cancel()
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	_, err := p.SignIn(ctx, EngineCommand{Harness: ClaudeHarness, Account: DefaultAccount, Env: map[string]string{"EXIT": "0", "LEAVES": "login/.credentials.json"}})
+	assert.ErrorContains(t, err, "did not end")
+	raw, err := os.ReadFile(filepath.Join(account, "login/.credentials.json"))
+	require.NoError(t, err)
+	assert.Equal(t, "claude-default", string(raw))
+	names, err := os.ReadDir(filepath.Dir(account))
+	require.NoError(t, err)
+	assert.Len(t, names, 2, "the new login is not left beside it")
+}
+
+// TestLogins_AStartThatTakesLongHoldsUpNoOtherWorkspace holds a start at the readying of its folders,
+// as one Bot's many files do, and moves one such workspace to another account and stops another
+// meanwhile.
+func TestLogins_AStartThatTakesLongHoldsUpNoOtherWorkspace(t *testing.T) {
+	requireSandbox(t)
+	cfg := loginsConfig(t, anOwner(t))
+	bwrap, err := exec.LookPath("bwrap")
+	require.NoError(t, err)
+	hold := filepath.Join(shortDir(t), "hold")
+	slow := filepath.Join(shortDir(t), "bwrap")
+	script := "#!/bin/sh\ncase \"$*\" in *'--hostname folders '*/slow*) while [ -e " + hold + " ]; do sleep 0.02; done;; esac\nexec " + bwrap + " \"$@\"\n"
+	require.NoError(t, os.WriteFile(slow, []byte(script), 0o700)) //nolint:gosec // it is run
+	cfg.Bwrap = slow
+	p := newTestProvider(t, cfg)
+	require.NoError(t, os.WriteFile(hold, nil, 0o600))
+	spec := engineSpec(ClaudeHarness, DefaultAccount)
+	spec.Resources = resources
+	stopped := engineSpec("codex", DefaultAccount)
+	stopped.Resources = resources
+	made := make(chan error, 2)
+	for name, spec := range map[v1alpha1.Name]v1alpha1.Spec{"slow": spec, "slow-stopped": stopped} {
+		go func() {
+			_, _, err := p.Create(t.Context(), name, spec)
+			made <- err
+		}()
+		require.Eventually(t, func() bool {
+			ws, err := p.Get(t.Context(), name)
+			return err == nil && ws.Status.Phase == v1alpha1.PhasePending
+		}, 5*time.Second, 10*time.Millisecond)
+	}
+	running(t, p, "b", engineSpec(ClaudeHarness, DefaultAccount))
+	running(t, p, "c", engineSpec("codex", DefaultAccount))
+	moved, err := p.SwitchAccount(t.Context(), "a", "second")
+	require.NoError(t, err)
+	assert.Equal(t, 2, moved)
+	_, err = p.Stop(t.Context(), "slow-stopped", 0)
+	require.NoError(t, err)
+	select {
+	case err := <-made:
+		t.Fatalf("the slow start did not wait: %v", err)
+	default:
+	}
+	require.NoError(t, os.Remove(hold))
+	for range 2 {
+		require.NoError(t, <-made)
+	}
+	waitPhase(t, p, "slow", v1alpha1.PhaseStopped)
+	waitPhase(t, p, "slow-stopped", v1alpha1.PhaseStopped)
+	_, err = p.Start(t.Context(), "slow")
+	require.NoError(t, err)
+	waitPhase(t, p, "slow", v1alpha1.PhaseRunning)
+	_, out := run(t, p, "slow", "cat", engines[ClaudeHarness].login)
+	assert.Equal(t, "claude-second", out)
+}
+
+func TestNew_RefusesALoginsFolderThatHoldsOrLiesInAnother(t *testing.T) {
+	requireSandbox(t)
+	base := loginsConfig(t, anOwner(t))
+	base.ClaudeAccounts = filepath.Join(filepath.Dir(base.StateDir), "claude-accounts")
+	link := filepath.Join(shortDir(t), "link")
+	require.NoError(t, os.MkdirAll(base.ClaudeAccounts, 0o700))
+	require.NoError(t, os.Symlink(base.ClaudeAccounts, link))
+	for _, logins := range []string{
+		base.StateDir, filepath.Join(base.StateDir, "logins"), filepath.Dir(base.StateDir), base.RuntimeDir,
+		base.LoginDir, filepath.Join(base.LoginDir, "logins"), base.ClaudeAccounts, link, base.Engines["codex"].LoginDir,
+	} {
+		cfg := base
+		cfg.Logins = logins
+		p, err := New(cfg)
+		if !assert.ErrorContains(t, err, "the logins folder", logins) {
+			_ = p.Close()
+		}
+	}
+	p, err := New(base)
+	require.NoError(t, err)
+	require.NoError(t, p.Close())
 }

@@ -105,6 +105,20 @@ type Provider struct {
 	// processes while it holds mu, and waits for a process with mu released.
 	mu   sync.Mutex
 	live map[v1alpha1.Name]*process
+	// starts is held by the one call that makes, starts or deletes a workspace, by its name, and
+	// accounts is read-held while a workspace of a login starts and held while a sign-in takes the
+	// login's place, by harness and account. A lock of starts is taken before one of accounts, and
+	// both before mu.
+	starts, accounts locks
+}
+
+// locks are locks by a key, each made when it is first asked for.
+type locks struct{ held sync.Map }
+
+func (l *locks) of(key string) *sync.RWMutex {
+	lock, _ := l.held.LoadOrStore(key, new(sync.RWMutex))
+
+	return lock.(*sync.RWMutex) //nolint:forcetypeassert // the map holds nothing else
 }
 
 var _ v1alpha1.Provider = (*Provider)(nil)
@@ -134,6 +148,9 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if cfg.Logins != "" && (!filepath.IsAbs(cfg.Logins) || filepath.Clean(cfg.Logins) != cfg.Logins || cfg.Logins == "/") {
 		return nil, fmt.Errorf("hostworkspace: the logins folder %q is not a clean absolute path below the root", cfg.Logins)
+	}
+	if err := cfg.checkLogins(); err != nil {
+		return nil, err
 	}
 	if err := cfg.checkEgressGateway(); err != nil {
 		return nil, err
@@ -232,6 +249,32 @@ func (c Config) otherPrincipalsPath(path string) (string, bool) {
 	}
 
 	return "", false
+}
+
+// checkLogins refuses a logins folder that holds or lies in another folder of the place or of the
+// person's: a start removes everything but the login from an account's login folder.
+func (c Config) checkLogins() error {
+	if c.Logins == "" {
+		return nil
+	}
+	others := []string{c.StateDir, c.RuntimeDir, c.LoginDir, c.ClaudeAccounts, c.EgressGateway}
+	for _, e := range c.Engines {
+		others = append(others, e.LoginDir)
+	}
+	for _, dir := range others {
+		if dir == "" {
+			continue
+		}
+		for _, d := range []string{dir, resolve(dir)} {
+			for _, l := range []string{c.Logins, resolve(c.Logins)} {
+				if within(l, d) || within(d, l) {
+					return fmt.Errorf("hostworkspace: the logins folder %q holds or lies in %q, and everything but the logins is removed from it", c.Logins, dir)
+				}
+			}
+		}
+	}
+
+	return nil
 }
 
 // checkEgressGateway refuses an egress gateway's folder that is not a clean absolute path below the

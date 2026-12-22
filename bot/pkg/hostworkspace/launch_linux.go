@@ -18,31 +18,38 @@ import (
 // supported reports whether the host can run the sandbox: Linux can.
 func supported() error { return nil }
 
-// launch starts one run of the workspace's sandbox: its scratch folders made anew, the helper's
-// socket, the egress proxy where the workspace sends out, and the sandbox's process, which dies with
-// the provider's.
-func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, error) {
+// layOut makes the workspace's folders ready for a run of spec. It is called with p.mu released, since
+// a Bot that filled a folder makes it take long, and by one caller at a time for a workspace.
+func (p *Provider) layOut(name v1alpha1.Name, spec v1alpha1.Spec) error {
 	l := p.layout(name, p.sendsOut(spec))
 	dir := p.cfg.dir(name)
 	if err := os.RemoveAll(filepath.Join(dir, "scratch")); err != nil {
-		return nil, err
+		return err
 	}
 	for _, d := range []string{l.data, l.tmp, filepath.Join(l.run, filepath.Base(agentRunDir))} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	// A run that ended without its cleanup, such as with the provider killed, left the mount points
 	// of its missing configuration entries on the host.
 	removePlaceholders(readPlaceholders(filepath.Join(dir, placeholdersFile)))
 	if err := emptyEntries(l.empty); err != nil {
-		return nil, err
+		return err
 	}
-	if p.cfg.Logins != "" {
-		if err := p.readyFolders(spec, l); err != nil {
-			return nil, err
-		}
+	if p.cfg.Logins == "" {
+		return nil
 	}
+
+	return p.readyFolders(spec, l)
+}
+
+// launch starts one run of the workspace's sandbox: its scratch folders made anew, the helper's
+// socket, the egress proxy where the workspace sends out, and the sandbox's process, which dies with
+// the provider's.
+func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, error) {
+	l := p.layout(name, p.sendsOut(spec))
+	dir := p.cfg.dir(name)
 	sb := p.sandbox(name, spec, l)
 	if sb.err != nil {
 		return nil, sb.err

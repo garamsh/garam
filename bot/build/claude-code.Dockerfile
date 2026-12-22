@@ -4,7 +4,7 @@
 # presents (ADR 0054). The build context is the repository root, admitted by .dockerignore,
 # and `make build-images` is the entry point that builds it.
 
-FROM golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS build
+FROM golang:1.27@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS build
 WORKDIR /src
 
 # Layer caching: resolve dependencies before copying source.
@@ -27,7 +27,7 @@ ADD https://github.com/garamsh/codehub.git#${CODEHUB_REF} /src
 WORKDIR /src
 RUN cargo build --release --locked -p ch && cp target/release/ch /ch
 
-FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="garam-bot-claude-code" \
       org.opencontainers.image.source="https://github.com/garamsh/garam/bot" \

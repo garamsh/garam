@@ -1436,7 +1436,7 @@ export interface paths {
         };
         /**
          * List the signed-in person's personal bots.
-         * @description The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1).
+         * @description The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone, and is absent until garam serves that route.
          */
         get: operations["listPersonalBots"];
         put?: never;
@@ -1518,6 +1518,34 @@ export interface paths {
          * @description Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. Which bots and who may are as `getBotSwitch` says.
          */
         delete: operations["switchOnBot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/runner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tell what the bots of the caller's PC are doing.
+         * @description One request for every bot of a PC, sent at most once in 2 seconds while something changes and every 30 seconds to say that the PC is still there. The PC is the session's device. garam holds what it said for 90 seconds after its last request, whatever that one carried, so a PC that loses power leaves no bot at work.
+         *
+         *     The PC counts its changes in `revision`. A request with `changes` is the one after the revision garam holds: garam keeps the changes and holds the new revision. The same request sent again changes nothing. Any other revision is not kept. The answer always has the revision garam holds, and where that is not the one the PC sent, the PC sends every bot with `all`, which replaces all that garam had of it. It does so when it starts, too. `all` with no bots is a PC that is quitting: its bots are offline at once.
+         *
+         *     One request holds 1,000 bots. A PC with more sends the first 1,000 with `all`, and the rest as `changes` of the revisions that follow, one request after another without the 2 seconds between. Until the last is kept, the bots still to come are told as `offline`.
+         *
+         *     Of a bot registered with an organization the PC says what it does in that organization's workspace alone, and never what it does for its owner or for another organization. The caller must own a personal bot, and hold `iam:bot.pc-host` on a registered one. A bot that fails this is named in `refused` and the rest is kept (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
+         *
+         *     garam does not serve this yet, and a garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
+         */
+        put: operations["reportMyRunner"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1849,7 +1877,7 @@ export interface paths {
         get?: never;
         /**
          * Report that a registered bot is online, away or offline. Presents the bot's credential.
-         * @description The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+         * @description The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400. A desktop tells its bots together by `reportMyRunner` once garam serves that, and here until then. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
          */
         put: operations["reportRegisteredBotPresence"];
         post?: never;
@@ -5153,14 +5181,40 @@ export interface paths {
         };
         /**
          * Who of the organization is online. Requires `iam:presence.read`.
-         * @description The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278).
+         * @description The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278). A person's own bot is in no organization's list; `listPersonalBots` has its status.
+         *
+         *     garam answers every participant to whoever holds `iam:presence.read`, reads no `states`, and sends neither `since` nor `work`. Once it serves garam-server ADR-0395, an entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot. A bot at work is then told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
          */
         get: operations["listPresence"];
         /**
          * Report a participant's status. Requires `iam:presence.report`.
-         * @description Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+         * @description Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
          */
         put: operations["reportPresence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/presence/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow who of the organization is online or at work. Requires `iam:presence.read`.
+         * @description A `text/event-stream` that begins with one `list` event, a `PresenceList` as `listPresence` answers it with `states=working`, and then sends a `change` event, a `PresenceChange`, holding the entries that changed since, gathered for one second. A participant that was not heard from for 90 seconds is such a change. garam writes a comment line every 30 seconds besides, so a caller can tell a quiet stream from one that is cut: one that hears nothing for 90 seconds shows no status. A caller that opens it again begins with a new list.
+         *
+         *     Who may be told of whom is asked when the stream opens and again each minute. An entry the caller may no longer read is named in `gone`, and the stream ends where `iam:presence.read` itself is refused (garam-server ADR-0395).
+         *
+         *     garam does not serve this yet. A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
+         */
+        get: operations["streamPresence"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -7267,6 +7321,7 @@ export interface components {
              * @description When the bot was switched off (`switchOffPersonalBot`). Omitted while it is on.
              */
             switchedOffAt?: string;
+            status?: components["schemas"]["PresenceState"];
         };
         PersonalBotList: {
             bots: components["schemas"]["PersonalBot"][];
@@ -8075,20 +8130,80 @@ export interface components {
             /** @description The cover is read at the product's image path. */
             hasImage: boolean;
         };
-        /** @enum {string} */
+        /**
+         * @description What a report of one participant says, `online`, `away` or `offline`.
+         * @enum {string}
+         */
         PresenceStatus: "online" | "away" | "offline";
+        /**
+         * @description What a participant is told to be. `working` is a bot's alone: it has a task in hand and waits for nobody. A bot that waits for a person is `online`.
+         * @enum {string}
+         */
+        PresenceState: "online" | "away" | "offline" | "working";
+        /** @description The page a bot is working on, to a caller who holds `iam:document.read` on that page. Anybody else is told that the bot works and of no page. */
+        PresenceWork: {
+            /** @description The page's ID. */
+            page: string;
+            title: string;
+        };
         PresenceEntry: {
             /** @description The GRN of the member or bot. */
             who: string;
-            status: components["schemas"]["PresenceStatus"];
+            status: components["schemas"]["PresenceState"];
             /**
              * Format: date-time
              * @description When the participant last reported.
              */
             seenAt: string;
+            /**
+             * Format: date-time
+             * @description Since when the status holds. Absent until garam serves garam-server ADR-0395.
+             */
+            since?: string;
+            work?: components["schemas"]["PresenceWork"];
         };
         PresenceList: {
             entries: components["schemas"]["PresenceEntry"][];
+        };
+        /** @description What changed of an organization's statuses, as `streamPresence` sends it. */
+        PresenceChange: {
+            /** @description Each replaces the entry of the same `who`. */
+            entries: components["schemas"]["PresenceEntry"][];
+            /** @description The GRNs of those to be shown no longer: who left, and whom the caller may no longer read, which nothing tells apart. */
+            gone: string[];
+        };
+        /** @description What a bot of the PC is doing. */
+        RunnerBot: {
+            /** @description The bot's GRN. A registered bot's names the organization whose workspace this is of; a personal bot's is under `root`, and is told to its owner alone. */
+            bot: string;
+            status: components["schemas"]["PresenceState"];
+            /** @description The ID of the Cowork page it is working on, with `working` alone. It is kept only where it is a page of the bot's organization. No other word of the work is sent. */
+            page?: string;
+        };
+        RunnerReport: {
+            /**
+             * Format: int64
+             * @description The PC's count of its changes: with `changes`, the count these make it; without, the one it is at.
+             */
+            revision: number;
+            /** @description The bots that changed, or with `all` every bot the PC runs, up to the first 1,000. */
+            changes?: components["schemas"]["RunnerBot"][];
+            /**
+             * @description True where `changes` replaces all that garam has of the PC. A bot that is not among them is no longer run there, or comes in the revisions that follow.
+             * @default false
+             */
+            all: boolean;
+        };
+        RunnerState: {
+            /**
+             * Format: int64
+             * @description The revision garam holds of the PC; 0 where it holds none.
+             */
+            revision: number;
+            /** @description The GRNs of the bots the caller may not report for, whose entries were not kept. */
+            refused: string[];
+            /** @description True where a task that the caller gave to a bot of this PC waits to be taken. garam gives none yet, and answers false. */
+            errands: boolean;
         };
         PresenceReport: {
             status: components["schemas"]["PresenceStatus"];
@@ -12817,6 +12932,33 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    reportMyRunner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunnerReport"];
+            };
+        };
+        responses: {
+            /** @description What garam holds of the PC. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnerState"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listMyBotReplies: {
         parameters: {
             query?: {
@@ -13447,7 +13589,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Recorded, or turned away by the write floor. */
+            /** @description Recorded. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -20066,7 +20208,10 @@ export interface operations {
     };
     listPresence: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that and its entry may have `work`. Any other word is 400. garam does not read this yet, and answers as without it. */
+                states?: "working"[];
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -20085,6 +20230,7 @@ export interface operations {
                     "application/json": components["schemas"]["PresenceList"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -20115,6 +20261,33 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    streamPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream, for as long as the caller holds it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

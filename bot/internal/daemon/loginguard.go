@@ -391,6 +391,10 @@ func (g *LoginGuard) Check(ctx context.Context, harness, account, botName string
 			g.mu.Unlock()
 			return why
 		}
+		if g.checks[key] == c {
+			// One that found no answer is kept for a while, and says nothing of this login.
+			delete(g.checks, key)
+		}
 		g.mu.Unlock()
 	}
 }

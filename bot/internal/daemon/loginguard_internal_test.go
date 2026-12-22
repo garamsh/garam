@@ -449,6 +449,21 @@ func TestLoginGuard_ASuspectedLoginIsAskedOfThoughTheFileLooksAsItWasAndUntilThe
 	assert.Equal(t, needsSignIn, checked(t, g, "ada"))
 }
 
+func TestLoginGuard_ALoginSuspectedJustAfterAMissedAnswerIsAskedOfAtOnce(t *testing.T) {
+	e := &loginEngine{}
+	e.put("owner")
+	g := openGuard(t, t.TempDir(), e)
+	require.Empty(t, checked(t, g, "ada"))
+	e.put("owner")
+	e.set(func() { e.err = errors.New("the provider is not reached") })
+	require.NotEmpty(t, checked(t, g, "ada"))
+	g.Suspect(hostworkspace.ClaudeHarness, accounts.DefaultID)
+	e.set(func() { e.err = nil })
+	start := time.Now()
+	assert.Empty(t, checked(t, g, "ada"), "the answer missed before is not of the suspicion")
+	assert.Less(t, time.Since(start), guardHeld)
+}
+
 func TestLoginGuard_ARefusalOfTheLoginBeforeASignInMarksNothingAfterIt(t *testing.T) {
 	e := &loginEngine{}
 	e.put("")

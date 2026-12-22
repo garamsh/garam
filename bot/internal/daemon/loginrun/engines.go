@@ -120,15 +120,22 @@ func (e Engines) claudeOwner(ctx context.Context, account string) (string, error
 	return e.askClaude(ctx, account)
 }
 
-// askClaude reads `claude auth status`. It says the same of a login its provider refused as where it
+func (e Engines) askClaude(ctx context.Context, account string) (string, error) {
+	return claudeAnswer(func(stdout, stderr io.Writer) error {
+		_, err := e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{
+			Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: stdout, Stderr: stderr,
+			Args: []string{"--debug-file", "/dev/stderr", "auth", "status", "--json"},
+		})
+		return err
+	})
+}
+
+// claudeAnswer reads `claude auth status`, which run runs. It says the same of a login its provider refused as where it
 // could not reach the provider, signed in with no email or organization, so its debug log is asked
 // which it was. A log that says neither is no answer.
-func (e Engines) askClaude(ctx context.Context, account string) (string, error) {
+func claudeAnswer(run func(stdout, stderr io.Writer) error) (string, error) {
 	out, log := &hostworkspace.Bounded{Left: maxAnswer}, &hostworkspace.Bounded{Left: maxAnswer}
-	if _, err := e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{
-		Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: out, Stderr: log,
-		Args: []string{"--debug-file", "/dev/stderr", "auth", "status", "--json"},
-	}); err != nil {
+	if err := run(out, log); err != nil {
 		return "", err
 	}
 	var status struct {

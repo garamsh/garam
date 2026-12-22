@@ -374,6 +374,10 @@ Responsibility documents:
   participants, a bot's creation, chat, mail and the permission check,
   products, connectors, automations, documents and the organizations
   a PC joined; not yet built
+- [desktop-update.md](./desktop-update.md) — how an installed garam
+  moves to a newer version while its bots go on working: each bot's
+  runner, the versions on disk and their launcher, what is checked, and
+  how a version that does not start is undone; not yet built
 - [screen-targets.md](./screen-targets.md) — how a bot works a
   browser, a phone or a desktop through the `screen` tools, who
   watches, takes over and stops it, and what each placement needs;
@@ -2815,7 +2819,8 @@ ADRs:
   verifies, packages are checked before they are listed, the file a
   reader starts from goes last, and pacman's database lists the newest
   alone; the app's update notice names the system update on a PC
-  registered to one; supersedes 0368 decision 3 in part; accepted
+  registered to one; supersedes 0368 decision 3 in part; decision 10
+  superseded in part by 0395; accepted
 
 - [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
   — everything said about a Cowork page is a comment, in a conversation
@@ -2882,3 +2887,10 @@ ADRs:
   organization's; the desktop's allows of connectors and secrets move
   beside them, and messages between a PC's bots need none; amends 0227,
   0321 and 0365 in part; accepted, not built
+- [0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
+  — garam updates inside the app: each bot's workspace is run by a
+  runner in a unit of its own that a new daemon takes over, versions lie
+  side by side under a launcher that runs what was turned on, checks it,
+  puts data back and falls back, and a password is asked for only when
+  the system part changes; a PC registered to a repository has the
+  button too; supersedes 0376 decision 10 in part; accepted, not built

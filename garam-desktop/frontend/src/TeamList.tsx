@@ -6,7 +6,7 @@ import { useT } from "./i18n";
 import type { TeamChange } from "./TeamDialog";
 import { Faces } from "./TeamFaces";
 import { TeamMenu } from "./TeamMenu";
-import { DEPTH, rollOf, type Team } from "./teams";
+import { rollOf, type Team } from "./teams";
 import type { Teamwork } from "./useTeams";
 
 const LIST_FACES = 3;
@@ -42,8 +42,7 @@ export function TeamList({
       const under = flat ? [] : work.tree.under(team);
       const shown = whole !== turned.has(team.id);
       rows.push({ team, depth, folds: under.length ? shown : undefined });
-      // A tree that loops stops at the depth the list draws.
-      if (shown && depth < DEPTH - 1) walk(under, depth + 1);
+      if (shown) walk(under, depth + 1);
     }
   };
   walk(teams, 0);
@@ -69,7 +68,7 @@ export function TeamList({
           return (
             <li key={team.id} className={`${COLUMNS} min-h-14 border-t`}>
               <div
-                className={`flex min-w-0 items-center gap-1 ${INDENT[depth]}`}
+                className={`flex min-w-0 items-center gap-1 ${INDENT[Math.min(depth, INDENT.length - 1)]}`}
               >
                 {folds === undefined ? (
                   <span className="size-7 shrink-0" />
@@ -90,6 +89,7 @@ export function TeamList({
                 )}
                 <button
                   type="button"
+                  data-team={team.id}
                   className="min-w-0 truncate text-left text-sm font-semibold hover:underline"
                   onClick={() => open(team)}
                 >

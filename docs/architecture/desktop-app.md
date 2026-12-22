@@ -78,6 +78,12 @@ as one screen of the teams under it and everyone in it or in them, and
 the people and bots no team holds are listed under the teams. Each
 team's members are read on their own, eight at a time; while one has not
 answered, or did not, no count of it or of who is in no team is given.
+Bots that could not be read are said, and the teams are drawn without
+their names. Teams whose parents lead back to them are drawn at the top,
+where they can be moved. Whether the dashboard or the list was chosen is
+kept on the PC. What a person is on is read from the tasks of the Inbox,
+which are those that name the viewer: no route reads an organization's
+tasks, so a person shown with none may still be doing some.
 Who may change a team is the platform's answer, which the screen says
 where it refuses. Manage
 holds the administration's sections for an owner or admin, the products

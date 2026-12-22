@@ -1,8 +1,10 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -10,7 +12,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { Core } from "./place";
 import { stubCore } from "./stubCore";
 import { Teams, type TeamsPart } from "./Teams";
-import type { Team } from "./teams";
+import { readMembers, type Team } from "./teams";
 
 afterEach(cleanup);
 
@@ -173,7 +175,7 @@ test("makes a team, and says why the platform refused one", async () => {
   expect(createTeam).toHaveBeenCalledWith("o1", "Ops", "");
 });
 
-test("lays 200 teams out as a tree opened team by team, five deep", async () => {
+test("lays 200 teams out as a tree opened team by team, past five deep", async () => {
   const deep = ["a", "b", "c", "d", "e", "f"].map((id, i, all) =>
     team(id, all[i - 1]),
   );
@@ -192,8 +194,11 @@ test("lays 200 teams out as a tree opened team by team, five deep", async () => 
     fireEvent.click(
       within(list).queryByRole("button", { name: `Teams under ${id}` }) ?? list,
     );
-  expect(within(list).getByRole("button", { name: "e" })).toBeDefined();
-  expect(within(list).queryByRole("button", { name: "f" })).toBeNull();
+  // What is deeper than the platform makes a tree is shown too.
+  expect(within(list).getByRole("button", { name: "f" })).toBeDefined();
+  expect(
+    within(list).queryByRole("button", { name: "Teams under f" }),
+  ).toBeNull();
 
   // Found by name from anywhere in the tree.
   fireEvent.change(screen.getByRole("searchbox", { name: "Find a team" }), {
@@ -228,4 +233,162 @@ test("shows 300 members of one team, and a long name", async () => {
       "listitem",
     ),
   ).toHaveLength(300);
+});
+
+test("draws teams that are each under the other at the top", async () => {
+  const core = acme([team("a", "b"), team("b", "a"), team("c", "a")], {
+    a: ["u/ann"],
+    b: ["u/bo"],
+    c: [],
+  });
+  show(core);
+
+  expect(await card("a")).toBeDefined();
+  expect(await card("b")).toBeDefined();
+  expect(screen.queryByRole("heading", { level: 2, name: "c" })).toBeNull();
+});
+
+test("keeps the parent a move can’t read, as what it shows", async () => {
+  const moveTeam = vi.fn(async () => {});
+  show(acme([team("web", "gone")], { web: [] }, { moveTeam }), "dashboard");
+  fireEvent.pointerDown(
+    await screen.findByRole("button", { name: "Actions for web" }),
+    { button: 0, pointerType: "mouse" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Move" }));
+  const dialog = await screen.findByRole("dialog", { name: "Move web" });
+  const to = within(dialog).getByRole<HTMLSelectElement>("combobox");
+  expect(to.selectedOptions[0].textContent).toBe(
+    "The team it is under (can’t be read)",
+  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "Move" }));
+  await waitFor(() =>
+    expect(moveTeam).toHaveBeenCalledWith("o1", "web", "team/gone"),
+  );
+});
+
+test("draws the teams where the bots can’t be read, and says so", async () => {
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["u/ann", "grn:o1/iam/bot/kai"] },
+      {
+        teamBots: async () => {
+          throw new Error("no");
+        },
+      },
+    ),
+  );
+
+  expect(await card("dev")).toBeDefined();
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t read the bots",
+  );
+});
+
+test("moves the focus to a team’s title, and back to its card", async () => {
+  show(acme([team("dev"), team("web", "dev")], { dev: [], web: [] }));
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("dev"));
+  expect(document.activeElement?.tagName).toBe("H1");
+  fireEvent.click(screen.getByRole("button", { name: /^web/ }));
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("web"));
+
+  fireEvent.click(screen.getByRole("button", { name: "dev" }));
+  expect(document.activeElement?.getAttribute("data-team")).toBe("web");
+  fireEvent.click(screen.getByRole("button", { name: "Teams" }));
+  expect(document.activeElement?.getAttribute("data-team")).toBe("dev");
+});
+
+test("removes a member from the team that holds them, and moves a team", async () => {
+  const removeTeamMember = vi.fn(async () => {});
+  const moveTeam = vi.fn(async () => {});
+  show(
+    acme(
+      [team("dev"), team("web", "dev"), team("ops")],
+      { dev: [], web: ["u/ann"], ops: [] },
+      { removeTeamMember, moveTeam },
+    ),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+  const rows = await screen.findByRole("list", { name: "Members" });
+  fireEvent.pointerDown(
+    await within(rows).findByRole("button", { name: "Actions for Ann" }),
+    { button: 0, pointerType: "mouse" },
+  );
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Remove from web" }),
+  );
+  await waitFor(() =>
+    expect(removeTeamMember).toHaveBeenCalledWith("o1", "web", "u/ann"),
+  );
+
+  fireEvent.pointerDown(
+    screen.getByRole("button", { name: "Actions for dev" }),
+    { button: 0, pointerType: "mouse" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Move" }));
+  const dialog = await screen.findByRole("dialog", { name: "Move dev" });
+  fireEvent.change(within(dialog).getByRole("combobox"), {
+    target: { value: "team/ops" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Move" }));
+  await waitFor(() =>
+    expect(moveTeam).toHaveBeenCalledWith("o1", "dev", "team/ops"),
+  );
+});
+
+test("drops what an organization answers after another was chosen", async () => {
+  let answer: (teams: Team[]) => void = () => {};
+  const core = acme(
+    [],
+    {},
+    {
+      teams: (org) =>
+        org === "o1"
+          ? new Promise<Team[]>((resolve) => {
+              answer = resolve;
+            })
+          : Promise.resolve([team("new")]),
+      teamMembers: async () => [],
+    },
+  );
+  const teams = (org: string) => (
+    <Teams
+      core={core}
+      org={org}
+      part="dashboard"
+      show={() => {}}
+      showMember={() => {}}
+    >
+      {null}
+    </Teams>
+  );
+  const { rerender } = render(teams("o1"));
+  rerender(teams("o2"));
+  expect(await card("new")).toBeDefined();
+
+  await act(async () => answer([team("old")]));
+  expect(screen.queryByRole("heading", { level: 2, name: "old" })).toBeNull();
+});
+
+test("asks for the members of no more than eight teams at once", async () => {
+  const waiting: (() => void)[] = [];
+  let most = 0;
+  const found = vi.fn();
+  const read = readMembers(
+    Array.from({ length: 20 }, (_, i) => team(`t${i}`)),
+    () =>
+      new Promise<string[]>((resolve) => {
+        waiting.push(() => resolve([]));
+        most = Math.max(most, waiting.length);
+      }),
+    found,
+    () => false,
+  );
+  while (found.mock.calls.length < 20) {
+    await act(async () => waiting.shift()?.());
+  }
+  await read;
+  expect(most).toBe(8);
 });

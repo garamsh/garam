@@ -1,10 +1,8 @@
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@garam/design/ui/tabs";
-import { UsersIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { EmptyPane } from "./EmptyPane";
 import { useT } from "./i18n";
 import { RowsLoading } from "./Loading";
 import type { Core } from "./place";
@@ -48,6 +46,11 @@ export function Teams({
   const [chosen, setChosen] = useState<string>();
   const [find, setFind] = useState("");
   const [change, setChange] = useState<TeamChange>();
+  // The card pressed on each screen, by the team it showed, "" at the
+  // top, and the one the focus goes back to.
+  const pressed = useRef(new Map<string, string>());
+  const [back, setBack] = useState<string>();
+  const screen = useRef<HTMLDivElement>(null);
   const teams = work.teams ?? [];
   const team = chosen ? work.tree.find(chosen) : undefined;
   const ofTeams = part === "dashboard" || part === "teams";
@@ -56,9 +59,18 @@ export function Teams({
     ? teams.filter((one) => one.name.toLocaleLowerCase().includes(wanted))
     : work.tree.top;
   const open = (to?: Team) => {
+    const returns = !to || (!!team && work.tree.above(team).includes(to));
+    setBack(returns ? pressed.current.get(to?.id ?? "") : undefined);
+    if (!returns) pressed.current.set(team?.id ?? "", to.id);
     setFind("");
     setChosen(to?.id);
   };
+  useEffect(() => {
+    if (!back) return;
+    [...(screen.current?.querySelectorAll<HTMLElement>("[data-team]") ?? [])]
+      .find((one) => one.dataset.team === back)
+      ?.focus();
+  }, [back]);
   const done = (made: TeamChange) => {
     setChange(undefined);
     if (made.kind === "delete" && made.team.id === chosen) setChosen(undefined);
@@ -103,7 +115,10 @@ export function Teams({
     );
   }
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-10 py-7">
+    <div
+      ref={screen}
+      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-10 py-7"
+    >
       {!team && (
         <header className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -143,21 +158,23 @@ export function Teams({
           {t("team.readFailed", { reason: work.failure })}
         </p>
       )}
+      {work.botsUnread && (
+        <p role="alert" className="text-xs text-danger">
+          {t("team.botsUnread")}
+        </p>
+      )}
       {!work.teams ? (
         !work.failure && <RowsLoading />
       ) : teams.length === 0 ? (
-        <EmptyPane
-          icon={UsersIcon}
-          line={t("team.none")}
-          action={
-            <Button
-              variant="outline"
-              onClick={() => setChange({ kind: "create", parent: "" })}
-            >
-              {t("team.create.new")}
-            </Button>
-          }
-        />
+        <div className="flex flex-1 flex-col items-center justify-center gap-4">
+          <p className="text-sm text-muted-foreground">{t("team.none")}</p>
+          <Button
+            variant="outline"
+            onClick={() => setChange({ kind: "create", parent: "" })}
+          >
+            {t("team.create.new")}
+          </Button>
+        </div>
       ) : team ? (
         <TeamPage
           key={team.id}
@@ -165,6 +182,7 @@ export function Teams({
           org={org}
           work={work}
           team={team}
+          back={back}
           open={open}
           ask={setChange}
           show={showMember}
@@ -229,7 +247,7 @@ function Unassigned({
     <section aria-label={t("team.unassigned")} className="flex flex-col gap-2">
       <h2 className="text-sm font-semibold">
         {t("team.unassigned")}
-        {roll.state === "read" && ` ${rest.length}`}
+        {roll.state === "read" && !work.botsUnread && ` ${rest.length}`}
       </h2>
       {roll.state !== "read" && (
         <p

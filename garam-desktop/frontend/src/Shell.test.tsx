@@ -1049,3 +1049,19 @@ test("Ctrl+K's New page makes it in My documents from a screen of the person's o
 
   await vi.waitFor(() => expect(made).toEqual([""]));
 });
+
+test("keeps whether Teams shows the dashboard or the list", async () => {
+  const core = stubCore({ ...organizationsOf(orgs, "o1") });
+  await show(core);
+  toMenu("Teams");
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: "List" }));
+  cleanup();
+
+  await show(core);
+  toMenu("Teams");
+  expect(
+    (await screen.findByRole("tab", { name: "List" })).getAttribute(
+      "aria-selected",
+    ),
+  ).toBe("true");
+});

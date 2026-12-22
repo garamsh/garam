@@ -8,7 +8,7 @@ import {
 } from "@garam/design/ui/breadcrumb";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { useT } from "./i18n";
 import { message } from "./message";
@@ -31,6 +31,7 @@ export function TeamPage({
   org,
   work,
   team,
+  back,
   open,
   ask,
   show,
@@ -39,6 +40,8 @@ export function TeamPage({
   org: string;
   work: Teamwork;
   team: Team;
+  // The team under this one the person comes back from.
+  back?: string;
   // Opens a team; none is the teams' first screen.
   open: (team?: Team) => void;
   ask: (change: TeamChange) => void;
@@ -46,7 +49,12 @@ export function TeamPage({
   show: (id: string, bot: boolean) => void;
 }) {
   const t = useT();
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(
+    () => work.tree.under(team).findIndex((one) => one.id === back) >= SUBTEAMS,
+  );
+  // The card that opened this page is gone, so its title takes the focus.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
   const [kind, setKind] = useState<(typeof KINDS)[number]>("all");
   const [find, setFind] = useState("");
   const [failure, setFailure] = useState<string>();
@@ -97,7 +105,11 @@ export function TeamPage({
           </BreadcrumbList>
         </Breadcrumb>
         <div className="flex items-start gap-3">
-          <h1 className="screen-title min-w-0 flex-1 break-words">
+          <h1
+            ref={title}
+            tabIndex={-1}
+            className="screen-title min-w-0 flex-1 break-words outline-none"
+          >
             {team.name}
           </h1>
           <Button variant="outline" onClick={() => ask({ kind: "add", team })}>
@@ -109,9 +121,7 @@ export function TeamPage({
       {under.length > 0 && (
         <section className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
-            <h2 className="flex-1 text-sm font-semibold">
-              {t("team.under", { count: String(under.length) })}
-            </h2>
+            <h2 className="flex-1 text-sm font-semibold">{t("team.under")}</h2>
             {under.length > SUBTEAMS && (
               <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
                 {t(all ? "team.under.fewer" : "team.under.all")}
@@ -125,6 +135,7 @@ export function TeamPage({
                 <li key={one.id}>
                   <button
                     type="button"
+                    data-team={one.id}
                     className="flex min-h-14 w-full items-center gap-3 rounded-xl border bg-card px-4 py-2 text-left [--status-surface:var(--card)] hover:bg-muted"
                     onClick={() => open(one)}
                   >

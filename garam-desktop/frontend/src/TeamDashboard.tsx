@@ -48,6 +48,7 @@ export function TeamDashboard({
               <h2 className="min-w-0 flex-1 truncate text-base font-semibold">
                 <button
                   type="button"
+                  data-team={team.id}
                   className="max-w-full truncate after:absolute after:inset-0 after:rounded-xl"
                   onClick={() => open(team)}
                 >

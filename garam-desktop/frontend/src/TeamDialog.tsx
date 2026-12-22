@@ -124,6 +124,12 @@ export function TeamDialog({
                 className={SELECT}
               >
                 <option value="">{t("team.move.top")}</option>
+                {change.team.parent &&
+                  !teams.some((one) => one.grn === change.team.parent) && (
+                    <option value={change.team.parent}>
+                      {t("team.move.unread")}
+                    </option>
+                  )}
                 {teams
                   .filter((one) => !barred.has(one))
                   .map((one) => (

@@ -23,6 +23,7 @@ export interface Person {
 interface Read {
   teams: Team[];
   people: Person[];
+  botsUnread: boolean;
   presence: Presence[];
   doing: ReadonlyMap<string, string>;
 }
@@ -52,12 +53,14 @@ export function useTeams(core: Core, org: string) {
     Promise.all([
       answeredInTime(core.teams(org)),
       answeredInTime(core.members(org)),
-      answeredInTime(core.teamBots(org)),
+      or(core.teamBots(org), null),
       or(core.presence(org), []),
       core.tasks ? or(core.tasks.inbox(), undefined) : undefined,
     ]).then(
       ([teams, people, bots, presence, inbox]) => {
         if (!current) return;
+        // The inbox holds the tasks that name the viewer, so this says
+        // what a person is on of those alone.
         const doing = new Map<string, string>();
         for (const task of inbox?.tasks ?? []) {
           if (task.org !== org || task.stage !== Stage.StageDoing) continue;
@@ -68,6 +71,7 @@ export function useTeams(core: Core, org: string) {
           teams,
           presence,
           doing,
+          botsUnread: !bots,
           people: [
             ...(people ?? []).map((one) => ({
               id: one.id,
@@ -76,7 +80,11 @@ export function useTeams(core: Core, org: string) {
               you: one.you,
               bot: false,
             })),
-            ...bots.map((one) => ({ id: one.id, name: one.name, bot: true })),
+            ...(bots ?? []).map((one) => ({
+              id: one.id,
+              name: one.name,
+              bot: true,
+            })),
           ],
         });
         setFailure(undefined);
@@ -128,7 +136,7 @@ export function useTeams(core: Core, org: string) {
       people.get(id) ?? {
         id,
         name: id.split(/[/:]/).pop() || id,
-        bot: false,
+        bot: /(^|\/)bot\//.test(id),
       },
     [people],
   );
@@ -139,6 +147,7 @@ export function useTeams(core: Core, org: string) {
     people,
     person,
     members,
+    botsUnread: !!data?.botsUnread,
     failure,
     refresh,
   };

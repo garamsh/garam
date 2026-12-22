@@ -61,9 +61,6 @@ export async function readMembers(
   );
 }
 
-// The deepest a team is drawn under another in the list.
-export const DEPTH = 5;
-
 export interface TeamTree {
   // The teams under none that is read.
   top: Team[];
@@ -77,28 +74,37 @@ export interface TeamTree {
 
 export function teamTree(teams: readonly Team[]): TeamTree {
   const byGrn = new Map(teams.map((one) => [one.grn, one]));
-  const children = new Map<string, Team[]>();
-  const top: Team[] = [];
-  for (const one of teams) {
-    // A parent the account may not read is not given.
-    if (!byGrn.has(one.parent)) top.push(one);
-    else children.set(one.parent, [...(children.get(one.parent) ?? []), one]);
-  }
-  const under = (team: Team) => children.get(team.grn) ?? [];
-  // A tree that loops is walked once.
-  const within = (team: Team) => {
-    const seen = new Set([team]);
-    for (const one of seen) for (const child of under(one)) seen.add(child);
-    return [...seen];
-  };
-  const above = (team: Team) => {
+  // Whether the parents of a team lead back to it.
+  const loops = (team: Team) => {
     const seen = new Set<Team>();
     let at = byGrn.get(team.parent);
     while (at && at !== team && !seen.has(at)) {
       seen.add(at);
       at = byGrn.get(at.parent);
     }
-    return [...seen].reverse();
+    return at === team;
+  };
+  // A parent the account may not read is not given. A team in a loop is
+  // drawn at the top, where it can be opened and moved out of it.
+  const parents = new Map(
+    teams.map((one) => [one, loops(one) ? undefined : byGrn.get(one.parent)]),
+  );
+  const children = new Map<Team, Team[]>();
+  const top: Team[] = [];
+  for (const [one, parent] of parents) {
+    if (!parent) top.push(one);
+    else children.set(parent, [...(children.get(parent) ?? []), one]);
+  }
+  const under = (team: Team) => children.get(team) ?? [];
+  const within = (team: Team) => {
+    const all = [team];
+    for (const one of all) all.push(...under(one));
+    return all;
+  };
+  const above = (team: Team) => {
+    const all: Team[] = [];
+    for (let at = parents.get(team); at; at = parents.get(at)) all.unshift(at);
+    return all;
   };
   return {
     top,

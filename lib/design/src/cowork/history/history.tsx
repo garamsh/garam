@@ -18,6 +18,7 @@ import {
 } from "../../ui/sheet";
 import { FLAT_SHADE } from "../env/design";
 import { ago, Face, useName, useT } from "../env/env";
+import { wroteFor } from "../errand/wrote-for";
 import { Shut } from "../page/shut";
 import type { Version } from "../port/model";
 import { historyRows } from "./rows";
@@ -100,6 +101,30 @@ export function History({
     preview(open && shown && !latest ? shown : null);
     return () => preview(null);
   }, [open, shown, latest, preview]);
+  // A line for each bot that wrote these on an errand, once however
+  // many of them it wrote.
+  const onErrands = (of: Version[]) => [
+    ...new Set(
+      of
+        .flatMap((v) => v.errands ?? [])
+        .map((e) =>
+          wroteFor(
+            t,
+            e.bot.name || name(e.bot.id),
+            e.for.name || name(e.for.id),
+          ),
+        ),
+    ),
+  ];
+  const errandLines = (of: Version[]) =>
+    onErrands(of).map((line) => (
+      <span
+        key={line}
+        className="block text-xs wrap-anywhere text-muted-foreground"
+      >
+        {line}
+      </span>
+    ));
   const versionLine = (
     v: Version,
     from: Version | undefined,
@@ -130,6 +155,7 @@ export function History({
               : t("history.for", { cause: v.cause })}
           </span>
         )}
+        {!nested && errandLines([v])}
       </span>
       <span className="text-xs text-muted-foreground">{ago(t, v.at)}</span>
     </button>
@@ -204,16 +230,22 @@ export function History({
                     <button
                       type="button"
                       onClick={() => setChosen({ v: end, from: row.start })}
-                      className="flex min-w-0 flex-1 items-center gap-2 self-stretch pr-2 text-left text-sm"
+                      className="flex min-w-0 flex-1 items-center gap-2 self-stretch py-1 pr-2 text-left text-sm"
                     >
                       <Face id={row.who} size={18} />
-                      <span className="min-w-0 flex-1 truncate">
-                        {name(row.who)}
-                        <span className="text-muted-foreground">
-                          {" · "}
-                          {row.cause}
-                          {working && ` · ${t("history.working")}`}
+                      <span className="min-w-0 flex-1">
+                        <span className="flex min-w-0 gap-2">
+                          <span className="shrink-0">{name(row.who)}</span>
+                          <span className="truncate text-muted-foreground">
+                            {row.cause}
+                          </span>
+                          {working && (
+                            <span className="shrink-0 text-muted-foreground">
+                              {t("history.working")}
+                            </span>
+                          )}
                         </span>
+                        {errandLines(row.items)}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {ago(t, end.at)}

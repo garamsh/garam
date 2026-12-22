@@ -65,12 +65,21 @@ type CoworkPageEdit struct {
 	Version int     `json:"version"`
 }
 
+// CoworkErrandAuthor is a bot that wrote on an errand and the assignee
+// it wrote for.
+type CoworkErrandAuthor struct {
+	Bot CommentPerson `json:"bot"`
+	For CommentPerson `json:"for"`
+}
+
 // CoworkPageVersion is a page as one version left it.
 type CoworkPageVersion struct {
-	Version    int                        `json:"version"`
-	At         time.Time                  `json:"at"`
-	Editor     string                     `json:"editor"`
-	Authors    []string                   `json:"authors"`
+	Version int       `json:"version"`
+	At      time.Time `json:"at"`
+	Editor  string    `json:"editor"`
+	Authors []string  `json:"authors"`
+	// Errands are those of Authors that wrote on an errand.
+	Errands    []CoworkErrandAuthor       `json:"errands,omitempty"`
 	Name       string                     `json:"name,omitempty"`
 	Title      string                     `json:"title"`
 	Body       *string                    `json:"body,omitempty"`

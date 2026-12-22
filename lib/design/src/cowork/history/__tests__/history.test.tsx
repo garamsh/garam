@@ -117,6 +117,28 @@ describe("the history", () => {
     );
   });
 
+  it("says once whom a bot's errand was written for", () => {
+    const errands = [
+      {
+        bot: { id: "haru", name: "Haru", bot: true },
+        for: { id: "sam", name: "Sam", bot: false },
+      },
+    ];
+    const written = (minutes: number, task: "start" | "end") =>
+      version({
+        at: at(minutes),
+        by: "haru",
+        authors: ["haru"],
+        cause: "Tidy",
+        task,
+        errands,
+      });
+    open([written(2, "end"), written(4, "start")]);
+    expect(
+      screen.getAllByText(/^errand\.wrote bot=Haru .*owner=Sam /),
+    ).toHaveLength(1);
+  });
+
   it("says there are no versions yet", () => {
     open([]);
     expect(screen.getByText("historyNone")).toBeVisible();

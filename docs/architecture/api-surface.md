@@ -890,6 +890,15 @@ The browser listener's contract is versioned by its paths
   garam-server answers 404 on them until it pins the revision that
   carries them and serves them. A task's rules are
   `lib/cowork/task.go`'s.
+- **Conversations on a Cowork page are specified and not built**
+  ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
+  The comment lists answer `threads` with where each one's words stand
+  now, a comment replies in one or names a place, and a change, a
+  deletion, a resolving and a bot's notices are operations of their
+  own, on an organization's page, a personal page's copy and a page
+  shared with the caller alike. garam-server serves the flat list of
+  ADR-0299 until it pins the revision that carries them. A place's
+  rules are `lib/cowork/comment.go`'s.
 - **A refusal is an RFC 9457 problem**, `application/problem+json`:
   `type` `about:blank`, `title` the reason phrase, `status`, `detail`
   for a person and `instance` the request's path, with `kind`,

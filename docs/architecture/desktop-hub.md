@@ -744,6 +744,11 @@ hub decides is how a bot reaches them:
   tasks when its owner says so, or at set times where its engine runs
   on an API key, and eight task tools take the place of `add_todo`,
   `assign_todo` and `finish_todo`.
+- **A bot in a page's conversations is decided and not built**
+  ([ADR 0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
+  It is mentioned as a person is, finds the notice when it looks in its
+  Inbox, and lists, writes and resolves comments with tools of its own.
+  No comment wakes it.
 
 ## Organizations
 

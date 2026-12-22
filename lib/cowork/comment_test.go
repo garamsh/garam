@@ -76,6 +76,7 @@ func TestPin_RefusesWhatThePageDoesNotHold(t *testing.T) {
 		"other sides":  {cowork.Quote{Text: "RETRY LATER", Before: "succeeds "}, cowork.ErrPlaceGone},
 		"blank words":  {cowork.Quote{Text: " \n"}, cowork.ErrPlace},
 		"no words":     {cowork.Quote{}, cowork.ErrPlace},
+		"broken words": {cowork.Quote{Text: "a\xff"}, cowork.ErrPlace},
 		"a long quote": {cowork.Quote{Text: strings.Repeat("a", cowork.MaxQuoteRunes+1)}, cowork.ErrPlace},
 	} {
 		_, _, err := cowork.Pin(launch, tc.quote, cowork.Hint{})

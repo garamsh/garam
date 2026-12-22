@@ -1,6 +1,9 @@
 # ADR 0377: A task is a Cowork page with an assignee that reaches their Inbox by reference, its moves follow one rule in lib/cowork, and no task wakes a bot
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0379](./0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
+> (decision 13's one notice for each page and person, for a comment's
+> notice alone)
 > Date: 2026-12-22
 
 Drafted for the task and Inbox bundle of the first release. sauce

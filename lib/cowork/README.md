@@ -5,9 +5,10 @@ The rules of a Cowork page that every keeper of one applies
 each, a page's sheet and its views, the filter, sort, grouping and
 cursor of `queryCoworkView`, the roles a share names with the IAM
 action each adds, and the roles an organization may make its default
-(`access.go`), and a task's stages, its moves and whose each is, and
-the origin it was made from (`task.go`, ADR-0377). The doc comments in
-the package are authoritative for each rule.
+(`access.go`), a task's stages, its moves and whose each is, and the
+origin it was made from (`task.go`, ADR-0377), and a comment's check and
+where the words it is on stand (`comment.go`, ADR-0379). The doc
+comments in the package are authoritative for each rule.
 
 - **To be imported by** garam-server's `platform/`, by version, for
   the organizations' Cowork, and by `garam-desktop/` for the personal

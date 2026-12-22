@@ -1,6 +1,9 @@
 # ADR 0363: Cowork pages are served by a page family of operations beside the deprecated node one, and lib/cowork holds the kinds, checks and view rules
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0379](./0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
+> (decision 8's one conversation beside every page, and decision 9's
+> "A page's conversation follows the page")
 > Date: 2026-12-21
 
 Drafted for bundle 1 of garam-server's ADR 0356 (garam-server#119):

@@ -2800,3 +2800,12 @@ ADRs:
   organization and the reason; no standing chip or "Checks later"; a
   sender the server did not find in the organization shows a mark and no
   organization; amends 0289 and 0308; accepted
+
+- [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
+  — everything said about a Cowork page is a comment, in a conversation
+  on some of its words or on the page; no page has a room beside it; the
+  place is kept sealed beside the body, by Yjs positions or carried
+  offsets, and one rule in `lib/cowork` finds it again or gives it up;
+  a mention tells by a notice that holds no word, and wakes no bot; a
+  shared personal page's conversations come home before its copy is
+  deleted; supersedes 0299, 0363 and 0377 in part; accepted, not built

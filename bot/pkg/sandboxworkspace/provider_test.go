@@ -382,6 +382,48 @@ func TestCreate_ReplacesTheWorkloadThroughASuspendAndKeepsTheClaim(t *testing.T)
 	assert.Equal(t, map[string]string{"bot.garam.sh/owner": "u2", labelWorkspace: "ws"}, sandbox.GetLabels())
 }
 
+// The claim is collected with its Sandbox, so what keeps a workspace's files is that nothing but
+// Delete deletes the Sandbox.
+func TestProvider_OnlyDeleteDeletesTheSandboxAndTheClaimWithIt(t *testing.T) {
+	p, f := newTestProvider(t)
+	_, _, err := p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	require.NoError(t, p.WriteFile(t.Context(), "ws", "/workspace/kept", []byte("data")))
+	deletes := func() int {
+		count := 0
+		for _, action := range f.dynamic.Actions() {
+			if action.GetResource() == sandboxes && strings.HasPrefix(action.GetVerb(), "delete") {
+				count++
+			}
+		}
+		return count
+	}
+
+	image, env, resources := testSpec(), testSpec(), testSpec()
+	image.Image = "registry.example/next@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+	env.Env = map[string]string{"A": "b"}
+	resources.Resources.CPU, resources.Resources.MemoryBytes = resources.Resources.CPU*2, resources.Resources.MemoryBytes*2
+	for _, spec := range []v1alpha1.Spec{image, env, resources} {
+		_, _, err = p.Create(t.Context(), "ws", spec)
+		require.NoError(t, err)
+		_, err = p.Stop(t.Context(), "ws", 0)
+		require.NoError(t, err)
+		_, err = p.Start(t.Context(), "ws")
+		require.NoError(t, err)
+	}
+	disk := resources
+	disk.Resources.DiskBytes *= 2
+	_, _, err = p.Create(t.Context(), "ws", disk)
+	require.ErrorIs(t, err, v1alpha1.ErrConflict, "another disk is refused, not a new claim")
+	assert.Zero(t, deletes())
+	assert.Equal(t, []byte("data"), f.claims["data-ws"]["/workspace/kept"])
+
+	// Control: Delete does delete it, and the claim goes with it.
+	require.NoError(t, p.Delete(t.Context(), "ws"))
+	assert.Equal(t, 1, deletes())
+	assert.NotContains(t, f.claims, "data-ws")
+}
+
 func TestCreate_AReplaceToOtherImagesDropsTheSuspendSnapshotAndOneToTheSameKeepsIt(t *testing.T) {
 	p, f := newTestProvider(t)
 	_, _, err := p.Create(t.Context(), "ws", testSpec())

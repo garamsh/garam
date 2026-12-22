@@ -520,6 +520,16 @@ func TestChart_GivesTheAgentSandboxPlaceItsStorageClass(t *testing.T) {
 	}
 }
 
+// The namespace holds the Sandboxes and their claims, so neither an uninstall nor an upgrade that names
+// another namespace may delete it (operator ADR 0129).
+func TestChart_KeepsTheAgentSandboxPlacesNamespace(t *testing.T) {
+	objects := render(t, slices.Clone(sandboxWorkspaceValues)...)
+	kept := named[corev1.Namespace](t, objects, "Namespace", "", sandboxNamespace)
+	if got := kept.Annotations["helm.sh/resource-policy"]; got != "keep" {
+		t.Errorf("the Namespace %s's resource policy = %q, want keep", sandboxNamespace, got)
+	}
+}
+
 // Without the value the place keeps a claim, so the provider adds no emptyDir (operator ADR 0126).
 func TestChart_KeepsTheAgentSandboxPlacesClaimByDefault(t *testing.T) {
 	got := workspaceArgs(t, render(t, slices.Clone(sandboxWorkspaceValues)...))

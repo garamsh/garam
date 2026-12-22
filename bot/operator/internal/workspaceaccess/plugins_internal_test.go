@@ -172,7 +172,7 @@ func newPluginHarness(t *testing.T, plugins ...botv1.Plugin) *pluginHarness {
 func newBoundPluginHarness(t *testing.T, bindings []workspace.SecretBinding, plugins ...botv1.Plugin) *pluginHarness {
 	t.Helper()
 	h := &pluginHarness{
-		bots: &pluginBots{declared: Declared{UID: "mira-uid", Plugins: plugins}},
+		bots: &pluginBots{declared: Declared{UID: miraUID, Plugins: plugins}},
 		mvmd: newFakeMvmd(),
 	}
 	provider := workspacefake.New(workspace.Capabilities{Labels: true, SecretBindings: true})
@@ -183,11 +183,11 @@ func newBoundPluginHarness(t *testing.T, bindings []workspace.SecretBinding, plu
 	})
 	require.NoError(t, err)
 	h.service = built.(*service)
-	h.name = workspaceName(sweepRelease, mira, "mira-uid", "main")
+	h.name = workspaceName(sweepRelease, mira, miraUID, "main")
 	_, _, err = provider.Create(context.Background(), h.name, workspace.Spec{
 		Image:     "registry.invalid/agent@sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		Resources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}, Ports: []uint16{7700},
-		Labels: labelsOf(sweepRelease, mira, "mira-uid", "main"), SecretBindings: bindings,
+		Labels: labelsOf(sweepRelease, mira, miraUID, "main"), SecretBindings: bindings,
 	})
 	require.NoError(t, err)
 	return h

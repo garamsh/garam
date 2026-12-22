@@ -207,6 +207,7 @@ export function SlashMenu({
   rect,
   chosen,
   bot,
+  omit,
   t,
   choose,
   close,
@@ -216,6 +217,8 @@ export function SlashMenu({
   chosen: number;
   // The bot a task is handed to; with none, the menu has no such line.
   bot?: string;
+  // The kinds of line not offered.
+  omit?: BlockType[];
   t: (word: SlashWord) => string;
   choose: (choice: SlashChoice) => void;
   close: () => void;
@@ -223,12 +226,16 @@ export function SlashMenu({
   const list = useRef<HTMLDivElement>(null);
   const items = useMemo(
     () =>
-      ITEMS.filter((item) => bot || item.choice.kind !== "bot").map((item) =>
+      ITEMS.filter(
+        (item) =>
+          (bot || item.choice.kind !== "bot") &&
+          !(item.choice.kind === "block" && omit?.includes(item.choice.type)),
+      ).map((item) =>
         item.choice.kind === "bot"
           ? { ...item, choice: { kind: "bot" as const, bot: bot ?? "" } }
           : item,
       ),
-    [bot],
+    [bot, omit],
   );
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();

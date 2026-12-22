@@ -1,4 +1,10 @@
-import { act, renderHook, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  act,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -245,6 +251,14 @@ describe("an empty page's starting points", () => {
     mount(<Templates templates={[]} apply={() => {}} askBot={askBot} />);
     await userEvent.click(screen.getByRole("button", { name: "block.bot" }));
     expect(askBot).toHaveBeenCalledTimes(1);
+  });
+
+  it("names templates only for an app that keeps them", () => {
+    mount(<Templates templates={[]} apply={() => {}} askBot={() => {}} />);
+    expect(screen.getByText("fromTemplate")).toBeDefined();
+    cleanup();
+    mount(<Templates apply={() => {}} askBot={() => {}} />);
+    expect(screen.queryByText("fromTemplate")).toBeNull();
   });
 
   it("gives every press 44px with a finger", () => {

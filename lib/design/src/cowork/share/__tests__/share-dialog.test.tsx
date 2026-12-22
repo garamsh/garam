@@ -24,7 +24,12 @@ const own = makePage("own", {
 const child = makePage("child", { parent: "own", title: "Agenda" });
 
 function dialog(
-  over: { role?: Role | null; page?: typeof own; restricted?: boolean } = {},
+  over: {
+    role?: Role | null;
+    page?: typeof own;
+    restricted?: boolean;
+    shareRoles?: Role[];
+  } = {},
 ) {
   const page = over.page ?? own;
   const pages = byId(top, own, child, page);
@@ -49,6 +54,7 @@ function dialog(
       setOrgRole={calls.setOrgRole}
       setPublicLink={calls.setPublicLink}
     />,
+    { shareRoles: over.shareRoles },
   );
   return calls;
 }
@@ -64,6 +70,16 @@ describe("the Share dialog", () => {
     expect(row("Design team")).toHaveTextContent("role.comment");
     expect(screen.getByText("share.org")).toBeVisible();
     expect(row("Minji")).toHaveTextContent("share.reach n=1");
+  });
+
+  it("offers only the roles the app keeps", async () => {
+    dialog({ shareRoles: ["comment", "edit"] });
+    await userEvent.click(within(row("Minji")).getByRole("button"));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "role.comment",
+      "role.edit",
+      "share.remove",
+    ]);
   });
 
   it("lets a manager change a role among all four", async () => {

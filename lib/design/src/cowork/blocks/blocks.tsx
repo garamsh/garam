@@ -73,7 +73,7 @@ export function Blocks({
   actions: BlocksActions;
   botActions: BotBlockActions;
 }) {
-  const { t, viewer } = useEnv();
+  const { t, viewer, omit } = useEnv();
   const ty = useTyping();
   const refs = useRef(new Map<string, HTMLDivElement | null>());
   const focusNext = useRef<{ id: string; at: number | "start" | "end" } | null>(
@@ -441,7 +441,7 @@ export function Blocks({
   // Files dropped or pasted become file lines after the line they land
   // on, or at the end.
   const addFiles = async (files: File[], after?: string) => {
-    if (readOnly || !files.length) return;
+    if (readOnly || !files.length || omit?.includes("file")) return;
     const made = await Promise.all(files.map((f) => fileBlock(f, viewer)));
     const next = [...latest.current];
     const at = after ? next.findIndex((x) => x.id === after) + 1 : next.length;
@@ -627,6 +627,7 @@ export function Blocks({
       })}
       {slash && (
         <SlashMenu
+          omit={omit}
           query={slash.query}
           rect={slash.rect}
           chosen={slash.chosen}

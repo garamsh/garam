@@ -298,3 +298,54 @@ describe("the touch size", () => {
     expectTouchSized(document.body);
   });
 });
+
+describe("what an app leaves out or adds", () => {
+  it("shows the app's footer and ⋯ items, and no line for what it lacks", async () => {
+    const run = vi.fn();
+    const a: PageActions = {
+      ...actions(),
+      saveTemplate: undefined,
+      setOrgRole: undefined,
+      setPublicLink: undefined,
+    };
+    mount(
+      <PageView
+        page={page}
+        pages={byId(top, page)}
+        sheet={[]}
+        role="manage"
+        orgDefault="edit"
+        owner=""
+        save="saved"
+        here={[]}
+        chats={0}
+        chatOpen={false}
+        preview={null}
+        closePreview={() => {}}
+        templates={[]}
+        titleRef={createRef<HTMLDivElement>()}
+        actions={a}
+        body={() => <p>body</p>}
+        inside={() => null}
+        footer={<p>comments here</p>}
+        moreExtra={[{ id: "export", label: "Export", key: "e", run }]}
+        restrictable={false}
+        shareNote="a copy is kept on the server"
+      />,
+    );
+    const user = userEvent.setup();
+    expect(screen.getByText("comments here")).toBeTruthy();
+
+    await user.keyboard("{Control>}{Alt>}[KeyE]{/Alt}{/Control}");
+    expect(run).toHaveBeenCalled();
+    await user.keyboard("{Control>}{Alt>}[KeyS]{/Alt}{/Control}");
+
+    await user.click(screen.getByRole("button", { name: /share/i }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText("a copy is kept on the server"),
+    ).toBeTruthy();
+    expect(within(dialog).queryAllByRole("checkbox")).toHaveLength(0);
+    expect(within(dialog).queryAllByRole("listitem")).toHaveLength(0);
+  });
+});

@@ -84,10 +84,13 @@ func newOffice(t *testing.T, body string) *office {
 
 // open serves the bots over what the PC keeps, as a start of the app
 // does, with what is held kept in store.
-func (o *office) open(store bottool.HeldStore) {
+func (o *office) open(store bottool.HeldStore) { o.keep(store, o.home) }
+
+// keep is open with what is said kept in own.
+func (o *office) keep(store bottool.HeldStore, own app.OwnComments) {
 	tasks := document.NewTaskService(o.home, o.folk, nil, time.Now)
 	cowork := bottool.PersonalCowork{Nodes: o.home}
-	comments := app.NewBotComments(o.home, o.home, tasks, o.folk)
+	comments := app.NewBotComments(o.home, own, tasks, o.folk)
 	comments.Through(o.comments)
 	coworks := bottool.Coworks{
 		Personal: cowork, PersonalTasks: bottool.PersonalTasks{Service: tasks, Cowork: cowork}, PersonalComments: comments,
@@ -509,6 +512,20 @@ func TestHeldComments_CalledForAgainWaitOnce(t *testing.T) {
 	require.NoError(t, o.held.ApproveComment(t.Context(), first[0].ID, false))
 	bring("mira", mention("noor"), "Ship it")
 	assert.Len(t, o.waiting(t), 5, "one that was made waits no more")
+
+	other, err := o.home.CreatePage(t.Context(), participant.OwnerID, "", "")
+	require.NoError(t, err)
+	for i, in := range []map[string]any{
+		{"page": o.page.ID}, {"page": other.ID},
+		{"page": o.page.ID, "thread": o.add(t, document.CommentDraft{Body: "One."}).ID, "unshared": true},
+		{"page": o.page.ID, "thread": o.add(t, document.CommentDraft{Body: "Two."}).ID, "unshared": true},
+	} {
+		in["text"] = mention("noor")
+		for range 2 {
+			require.Contains(t, o.call(t, "mira", bottool.CommentOnPage, in).Text, `"state":"held"`)
+		}
+		assert.Len(t, o.waiting(t), 6+i, "another page and another conversation are their own")
+	}
 }
 
 // TestHeldComments_OfOnePageThatDoesNotOpenStopNoOther holds that a
@@ -550,6 +567,10 @@ func TestHeldComments_OfOnePageThatDoesNotOpenStopNoOther(t *testing.T) {
 	assert.Equal(t, []bottool.TaskState{bottool.TaskUnknown, bottool.TaskHeld, bottool.TaskHeld},
 		[]bottool.TaskState{all[0].State, all[1].State, all[2].State})
 	require.ErrorIs(t, o.held.ApproveComment(t.Context(), all[0].ID, false), bottool.ErrCommentUnsure)
+	again := o.call(t, "mira", bottool.CommentOnPage, map[string]any{"page": o.page.ID, "text": mention("noor") + "cut short"})
+	assert.True(t, again.Failed)
+	assert.Contains(t, again.Text, "it is not known whether it was sent")
+	require.Len(t, o.waiting(t), 3)
 	require.NoError(t, o.held.ApproveComment(t.Context(), all[1].ID, false))
 	require.NoError(t, o.held.RefuseComment(t.Context(), all[2].ID))
 	tasks, err := o.held.List(t.Context())
@@ -775,4 +796,45 @@ func TestBotComments_ALongListIsReadInParts(t *testing.T) {
 	assert.Equal(t, 11, latest.Earlier)
 	rest := o.lists(t, map[string]any{"thread": first, "unshared": true, "earlierThan": latest.Said[0].ID})
 	assert.Len(t, rest.Said, 11)
+}
+
+// slowHome keeps a comment only once it is let to.
+type slowHome struct {
+	*failingHome
+	began, let chan struct{}
+}
+
+func (s *slowHome) AddComment(ctx context.Context, who, page string, d document.CommentDraft) (document.Comment, error) {
+	close(s.began)
+	<-s.let
+	return s.Store.AddComment(ctx, who, page, d)
+}
+
+// TestHeldComments_BeingMadeAreNotHeldAgain holds that a bot calling
+// again for a comment that is being made is told so, and that nothing
+// more waits.
+func TestHeldComments_BeingMadeAreNotHeldAgain(t *testing.T) {
+	o := newOffice(t, "Ship it.")
+	o.post.hold = true
+	slow := &slowHome{failingHome: o.home, began: make(chan struct{}), let: make(chan struct{})}
+	o.keep(o.home, slow)
+	bring := func() bottool.Answer {
+		return o.call(t, "mira", bottool.CommentOnPage, map[string]any{"page": o.page.ID, "text": mention("noor"), "quote": "Ship"})
+	}
+	require.Contains(t, bring().Text, `"state":"held"`)
+	id := o.waiting(t)[0].ID
+	done := make(chan error, 1)
+	go func() { done <- o.held.ApproveComment(t.Context(), id, false) }()
+	<-slow.began
+	running := bring()
+	waits := o.waiting(t)
+	close(slow.let)
+	require.NoError(t, <-done)
+
+	assert.True(t, running.Failed)
+	assert.Contains(t, running.Text, "it is being sent now")
+	require.Len(t, waits, 1)
+	assert.Equal(t, bottool.TaskRunning, waits[0].State)
+	assert.Empty(t, o.waiting(t))
+	assert.Len(t, o.kept(t), 1)
 }

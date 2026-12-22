@@ -875,9 +875,9 @@ hub decides is how a bot reaches them:
     One whose conversation is resolved or gone, or whose words no longer
     stand between the same sides (`before` and `after`, up to 32 UTF-16
     units each), is dropped with the reason. The same comment called for
-    again waits once. One cut short on a page whose comments do not open
-    is answered as `unknown` until they do, and stops nothing else that
-    waits. The Inbox does not show them yet.
+    again is held to the rule of the same task. One cut short on a page
+    whose comments do not open is answered as `unknown` until they do,
+    and stops nothing else that waits. The Inbox does not show them yet.
 - **`list_inbox` answers a bot's notices beside its mail**: who
   mentioned it, who replied where it wrote, and what a task tells it,
   from `document.TaskService` for the personal Cowork and from

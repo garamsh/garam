@@ -112,7 +112,8 @@ export function SignOut(): $CancellablePromise<void> {
 }
 
 /**
- * SignedIn reports whether the app holds a live session.
+ * SignedIn reports whether the app holds a live session. It fails
+ * where a locked keyring holds the answer.
  */
 export function SignedIn(): $CancellablePromise<boolean> {
     return $Call.ByID(3009793981);

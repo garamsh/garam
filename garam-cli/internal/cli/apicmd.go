@@ -77,7 +77,8 @@ func (f apiField) flagName() string {
 		case r == '_':
 			b.WriteByte('-')
 		case r >= 'A' && r <= 'Z':
-			if i > 0 {
+			// A header's name is already hyphened: `If-Range`.
+			if i > 0 && f.Name[i-1] != '-' {
 				b.WriteByte('-')
 			}
 			b.WriteRune(r + 'a' - 'A')

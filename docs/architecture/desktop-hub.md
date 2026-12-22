@@ -649,6 +649,19 @@ once the registered bot's record carries the value (#2779;
   granted it. The mail limit and the wake chain's limits are the
   owner's settings; the bot-to-bot switch is gone (decision 13,
   ADR-0321, migration 0051).
+- **Decided, not built: a personal bot manages the PC's other personal
+  bots by switches**, rows of `grants` that `internal/permission`
+  answers, off at first and set by the owner in the profile's "What this
+  bot can do"
+  ([ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)).
+  A bot is never its own target, gives no more than it holds, changes no
+  bot that holds more unless a switch of its own allows it, and makes at
+  most thirty changes an hour with the bots of its line. Each change is
+  recorded in `hub.db`. A bot in an organization has the organization's
+  switches alone. The Permissions tab goes: a bot's connectors and
+  secrets are listed under the switches on the bot that holds them, from
+  the rows there are, the PC-wide limits move to Settings, and a bot
+  messages the PC's other bots of its owner with no allow.
 - Mail garam carries here keeps the mark the message server put on it
   (`messages.standing`: `in_org`, `out_of_org` or `unknown`), which the
   hub stores and never works out. The Inbox shows it on each message
@@ -1096,6 +1109,9 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
+  — not built: what a bot may do to other bots is switches on its
+  profile, a PC's kept in `hub.db`
 - [ADR-0374](./adr/0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
   — the desktop calls garam as a registered bot with a delegated DPoP
   token for the one action each path needs and keeps no credential

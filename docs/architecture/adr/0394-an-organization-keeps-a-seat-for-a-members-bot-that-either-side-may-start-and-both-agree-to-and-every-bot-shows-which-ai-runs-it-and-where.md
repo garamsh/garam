@@ -182,9 +182,9 @@ gives rights.
    - **An engine that keeps its login with its records is not offered on
      a subscription for a seat.** OpenCode is one: it runs for a seat on
      an API key alone. A person's own OpenCode bots stay as they are,
-     and the screen says that they can read each other's conversations.
-     An engine whose login is in the system's keyring, as Antigravity's
-     is, runs on an API key, as now.
+     and the screen says that they can read each other's conversations
+     and the person's own in OpenCode. An engine whose login is in the
+     system's keyring, as Antigravity's is, runs on an API key, as now.
    - **A workspace is given the login folder its spec names, and none
      where it names none.** Today a Claude Code workspace with no
      account named is given the person's `~/.claude` (`loginFolder` in
@@ -192,22 +192,55 @@ gives rights.
      its own engine folder and no login folder. A test starts one of
      each engine, with an account, with an API key and with nothing
      named, and finds no file of the person's or of another bot's.
-   - **The sign-in runs in the sandbox too**, with that login folder and
-     nothing else of an engine's, after garam has emptied it of all but
-     the login file. A bot can write in the folder, and what it left
-     must not be read as configuration outside a sandbox.
+   - **No engine process that would read a folder a bot can write as its
+     configuration runs outside a sandbox.** That holds for the sign-in
+     and for asking whether an account is signed in, which run on the
+     host today with the account's folder as `CLAUDE_CONFIG_DIR`
+     (`bot/internal/daemon/loginrun`): a bot could leave a
+     `settings.json` there, and it would be read with the person's own
+     rights. Each runs in a sandbox, with an empty configuration folder
+     that is thrown away and the login folder, and no other file of the
+     person's.
+   - **garam follows no link in a folder a bot can write, or could write
+     before.** A bot can put a link where the login folder, its `.codex`
+     or an old record was. So whatever garam does inside such a folder,
+     emptying it of all but the login, laying Codex's link, copying a
+     record over, is done in a sandbox that is given the folders
+     concerned and nothing else, where a link to a file of the person's
+     leads nowhere. On the host garam names only folders whose parents
+     no bot can write, and binds those.
+   - **An engine's configuration in the bot's own folder is read-only to
+     the bot, as it is now**, so that a bot deceived once does not keep
+     a hook or an instruction for its next run. The folder is kept
+     outside the workspace's data and bound at each start, with the
+     configuration over it. This list is by name, and holds what the
+     engines' versions of the day read: a kind of configuration a new
+     version adds is open until it is added. It opens that bot alone,
+     and nobody's records.
    - **A PC in developer mode, where bots run in no sandbox, accepts no
      seat and runs no seat's bot.** Nothing would keep the sides apart
      there.
-   - **What stays open:** the bot's shell can read the login, as now,
-     and can remove it, which signs every bot of that account out. With
-     it a bot that is deceived can use the person's subscription, and
-     reach what their provider lets that login reach, such as connectors
-     kept in the provider's own account. The acceptance screen says so.
-     A person who does not want it uses an API key. Claude Code also
-     writes into that file the sign-in of an MCP server it is told to
-     add. garam gives a bot its connectors another way, but a bot's
-     shell could do it, and the others would see it.
+   - **What stays open:** the bot's shell can read the login, as now.
+     With it a bot that is deceived can use the person's subscription,
+     and reach what their provider lets that login reach, such as
+     connectors kept in the provider's own account. The acceptance
+     screen says so. A person who does not want it uses an API key.
+     Claude Code also writes into that file the sign-in of an MCP server
+     it is told to add. garam gives a bot its connectors another way,
+     but a bot's shell could do it, and the others would see it.
+   - **It can also remove the login, or put another account's in its
+     place.** Removing it signs every bot of that account out. With
+     another's in place, every bot that uses the folder, a seat's among
+     them, works under an account that is not its owner's, and what it
+     is given to read goes there. garam keeps which account the person
+     signed in to, as the engine names it, and asks the engine again
+     before a run where the login file changed. Where the account is
+     another one, or none, the bots that use it are stopped and the
+     person is told; only a sign-in of theirs starts them. It asks in a
+     sandbox with an empty configuration folder, since Claude Code
+     repeats the account it remembers in one that was used. This finds a
+     change and does not prevent it: a run that has begun goes on until
+     it is stopped.
    - **This is built first, for a person's own bots**, whose gap it
      closes, and seats use it. It changes bot ADR 0099 decisions 1 and 3
      and the default account of bot ADR 0077, by a bot ADR that comes
@@ -438,11 +471,21 @@ once. No real account was used.
 - **A lock left by a bot that was killed** a moment before stops a
   renewal, with words to try again in a minute. An old one is taken
   over.
+- **Configuration read-only over a folder of its own**, with bubblewrap
+  alone: Codex starts and gets as far as its request with `config.toml`,
+  `hooks.json`, `AGENTS.md`, `AGENTS.override.md`, `prompts/`, `skills/`
+  and `rules/` so bound. A shell could not write, remove or rename one,
+  nor move the folder. It could move the whole HOME and make another,
+  which lasted for that run alone: at the next start the configuration
+  was empty again.
+- **Which account a login is.** Asked by `claude auth status` in an
+  empty folder, Claude Code asks the provider and names the account of
+  the login that is there. In a folder that was used it named the one
+  before, until its next run. For Codex this was not shown.
 - Not checked: what a provider does on seeing a spent token, a real
   account, whether a provider limits how many sign-ins one subscription
   has, and macOS. `CLAUDE_SECURESTORAGE_CONFIG_DIR` is not in Claude
   Code's documentation.
-
 ## What an installed 0.1.0 desktop meets
 
 0.1.0 shipped on 2026-12-22. Every 30 seconds it reads each

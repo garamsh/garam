@@ -104,15 +104,10 @@ type Service interface {
 	// without a grant.
 	DeclineAll(ctx context.Context, action permission.Action, resource string) error
 
-	// AskOwner keeps a choice bot asks the owner: the question and the
-	// choices it offers, leave and reply where none are named. A retry is
-	// offered only to a bot with a task in hand, which it runs again.
-	AskOwner(ctx context.Context, bot, question string, choices []Choice) (Ask, error)
 	// Asks answers the asks the owner has not answered, oldest first.
 	Asks(ctx context.Context) ([]Ask, error)
-	// AnswerAsk closes the open ask id with a choice it offers; a retry
-	// gives the bot its task again as the owner's chat. An ask answered
-	// before is ErrUnknown.
+	// AnswerAsk closes the open ask id with a choice it offers. An ask
+	// answered before is ErrUnknown.
 	AnswerAsk(ctx context.Context, id string, choice Choice) (Ask, error)
 	// AskToRegister keeps bot's ask that the owner send o, an
 	// application to register one of the owner's bots with an

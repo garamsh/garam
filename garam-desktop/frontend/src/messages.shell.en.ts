@@ -84,8 +84,6 @@ export const shellEn = {
   "error.message.daemon_unreachable":
     "This PC’s daemon can’t be asked now. Check that the garam bot service is running, then try again.",
   "error.message.gone": "The daemon has no such bot or message.",
-  "error.message.ask_task_gone":
-    "The task is no longer the one in hand, so it can’t be tried again. The ask stays open.",
   "error.message.refused": "The daemon refuses the message.",
   "error.place.unreachable": "The garam bot service on this PC isn’t running.",
   "error.place.not_admitted": "This account can’t use the garam bot service.",

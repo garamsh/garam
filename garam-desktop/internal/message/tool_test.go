@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 )
 
@@ -91,4 +92,45 @@ func TestUseTool_ADenialSaysWhyWhereTheOrganizationDenies(t *testing.T) {
 		assert.Contains(t, err.Error(), c.want)
 		assert.Equal(t, c.reason != "", strings.Contains(err.Error(), "organization"))
 	}
+}
+
+func TestReach_AsksTheOwnerForTheGrantOfABotsMail(t *testing.T) {
+	h := team(t)
+	noor, err := h.participants.Resolve(t.Context(), "noor")
+	require.NoError(t, err)
+
+	require.ErrorIs(t, h.Reach(t.Context(), "mira", "noor"), message.ErrNeedsGrant)
+	require.ErrorIs(t, h.Reach(t.Context(), "mira", "noor"), message.ErrNeedsGrant)
+
+	requests, err := h.Requests(t.Context())
+	require.NoError(t, err)
+	require.Len(t, requests, 1, "asked once")
+	assert.Equal(t, permission.ActionMailSend, requests[0].Action)
+	assert.Equal(t, noor.ID, requests[0].Resource)
+	require.NoError(t, h.Grant(t.Context(), requests[0].ID))
+	assert.NoError(t, h.Reach(t.Context(), "mira", "noor"))
+	assert.Error(t, h.Reach(t.Context(), "mira", "nobody"))
+}
+
+func TestOwnersChat_IsTheOwnersOwnWordsInHandAndNoFiringOrMailOrOtherTask(t *testing.T) {
+	h := team(t)
+	chat := h.send(t, "give noor the report")
+	h.deliver(t)
+	owners, err := h.OwnersChat(t.Context(), "mira", chat.ID)
+	require.NoError(t, err)
+	assert.True(t, owners)
+
+	_, err = h.OwnersChat(t.Context(), "noor", chat.ID)
+	assert.ErrorIs(t, err, message.ErrNoTask, "the task of another bot")
+	_, err = h.OwnersChat(t.Context(), "mira", "")
+	assert.ErrorIs(t, err, message.ErrNoTask)
+
+	fired, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "noor", Body: "each morning", Automation: "daily",
+	})
+	require.NoError(t, err)
+	h.deliver(t)
+	owners, err = h.OwnersChat(t.Context(), "noor", fired.ID)
+	require.NoError(t, err)
+	assert.False(t, owners, "an automation's firing is not the owner asking in their chat")
 }

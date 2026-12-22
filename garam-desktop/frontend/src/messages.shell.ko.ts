@@ -83,8 +83,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.message.daemon_unreachable":
     "지금은 이 PC의 데몬에 물어볼 수 없습니다. garam 봇 서비스가 실행 중인지 확인한 뒤 다시 시도해 주세요.",
   "error.message.gone": "데몬에 그런 봇이나 메시지가 없습니다.",
-  "error.message.ask_task_gone":
-    "그 작업은 더 이상 진행 중이 아니어서 다시 시도할 수 없습니다. 물음은 그대로 남습니다.",
   "error.message.refused": "데몬이 메시지를 거부했습니다.",
   "error.place.unreachable": "이 PC의 garam 봇 서비스가 꺼져 있습니다.",
   "error.place.not_admitted": "이 계정으로는 garam 봇 서비스를 쓸 수 없습니다.",

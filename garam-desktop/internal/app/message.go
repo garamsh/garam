@@ -288,14 +288,13 @@ func (s *MessageService) RefuseGrantRequest(ctx context.Context, id string) erro
 	return s.messages.Decline(ctx, id)
 }
 
-// OwnerAsks answers the choices bots asked the owner that wait for an
-// answer, the oldest first.
+// OwnerAsks answers the applications bots asked the owner to send that
+// wait for an answer, the oldest first.
 func (s *MessageService) OwnerAsks(ctx context.Context) ([]message.Ask, error) {
 	return s.messages.Asks(ctx)
 }
 
-// AnswerOwnerAsk answers the ask with one of its choices. Retry gives
-// the bot its task again; reply is the page's to open the chat for.
+// AnswerOwnerAsk answers the ask with one of its choices.
 func (s *MessageService) AnswerOwnerAsk(ctx context.Context, id string, choice message.Choice) (message.Ask, error) {
 	return s.messages.AnswerAsk(ctx, id, choice)
 }

@@ -16,6 +16,10 @@ Drafted for garamsh/garam#3173, found while checking the provider on a real clus
 
 The place sets `DataVolume` to one of two values, and empty is the first. `claim` is what ADR 0095 decided: a claim template `data`, mounted at `/workspace`. `none` gives the Sandbox no claim template and the container no data mount, and the runtime keeps the workspace's root disk across a stop and a start. The provider checks nothing about the cluster to choose; the place says which it is, and a value other than the two is refused when the provider is made. Under `none` the disk's size is the container's `ephemeral-storage` limit, `Resources.DiskBytes`, which the runtime reads for the root disk; a request is not set, so the size is not held against the node's capacity.
 
+Under `claim` the place may name the claim's StorageClass, and empty leaves the class to the cluster's default. The claim is deleted with its Sandbox, so a class whose `reclaimPolicy` is `Delete` removes the files with it, and the class a place names is where its operator decides how the volumes behind the claims are kept. A StorageClass named under `none` is refused when the provider is made, since there is no claim for it to hold. A Sandbox's claim templates cannot be changed, so a Sandbox keeps the class it was made with.
+
+The same holds for the data volume: a Sandbox made under one value is not given the workload of the other. A `Create` whose spec differs from the one the Sandbox was made with is refused as unsupported and writes nothing, since the new template would mount a claim the Sandbox does not have or leave its claim unmounted, and ending the Pod of a Sandbox with no claim deletes the files in its `emptyDir`. Moving the files is the operator's; the provider does not copy them.
+
 ## Consequences
 
 - A cluster whose runtime keeps the root disk runs the provider without a StorageClass on its nodes.

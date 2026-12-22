@@ -279,10 +279,9 @@ workflows that build and test them (ADR-0334).
   module it selects with its reason: changed, depending on a changed
   one, a root file changed, or a file it does not know changed
   (`tooling/ci/affected.sh`, over the table `tooling/ci/modules`). One
-  `ci (<module>)` job runs
-  `make -C <module> ci` for each selected module, and
-  `desktop-package` and `bundle-package` build and install-test the
-  packages unless the change holds only documents, tests and test
+  `ci (…)` job runs garam-desktop's gate and one the other selected
+  modules', which are shorter than a job's setup, and `packages` builds
+  and install-tests the packages (`make packages-check`) unless the change holds only documents, tests and test
   data, which the same script judges. `ci-ok` needs all of them and
   fails when one failed, was cancelled, or was skipped while selected. A promotion into `main`
   selects every module and packages, and
@@ -296,10 +295,10 @@ workflows that build and test them (ADR-0334).
   `tooling/ci/cache-key.sh` names their folders and keys.
 - **A superseded run is cancelled; a release run is not.** `ci.yml` and
   `bot-ci.yml` each declare a concurrency group keyed on
-  `github.workflow` and `github.ref` — under their one trigger that ref
-  is the pull request's merge ref, one value per pull request — with
+  `github.workflow` and the pull request's number, with
   `cancel-in-progress`, so a push that replaces a head stops the run
-  reading the old one. `release.yml` declares none, and the absence is
+  reading the old one, and so does closing or merging the pull request
+  (`ci-closed.yml`, `bot-ci-closed.yml`), whose run takes no runner. `release.yml` declares none, and the absence is
   what enforces it: a group cancels a pending run of that group when a
   newer one queues behind it, whichever way `cancel-in-progress` is
   set, so a group there could leave a release tag publishing nothing
@@ -307,7 +306,7 @@ workflows that build and test them (ADR-0334).
   half-published with the next version as the only repair (ADR-0039
   §Consequences).
 - **The package-install tests pull their base images from
-  `mirror.gcr.io`.** `desktop-package` and `bundle-package` run
+  `mirror.gcr.io`.** `packages` runs
   `test-package-arch` and `test-packages` (ADR-0217), installing the
   built packages in unprivileged Arch, Debian and Fedora containers
   whose images — Docker's official `archlinux:base`,

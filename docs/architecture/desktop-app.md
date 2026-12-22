@@ -71,8 +71,21 @@ them is the menu in two groups
 ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md), `menuOf`
 in `shellMenu.ts`): the person's own, Chat, Inbox, My bots and My
 documents, the same whichever organization is chosen, and under a rule
-the chosen one's Teams, Cowork and Manage. Teams holds the
-organization's bots and its people, a tab each (`Teams.tsx`). Manage
+the chosen one's Teams, Cowork and Manage. Teams draws the
+organization's teams (`Teams.tsx`): as cards of those at the top of the
+tree, or as a list of the teams, the people or the bots. A team opens
+as one screen of the teams under it and everyone in it or in them, and
+the people and bots no team holds are listed under the teams. Each
+team's members are read on their own, eight at a time; while one has not
+answered, or did not, no count of it or of who is in no team is given.
+Bots that could not be read are said, and the teams are drawn without
+their names. Teams whose parents lead back to them are drawn at the top,
+where they can be moved. Whether the dashboard or the list was chosen is
+kept on the PC. What a person is on is read from the tasks of the Inbox,
+which are those that name the viewer: no route reads an organization's
+tasks, so a person shown with none may still be doing some.
+Who may change a team is the platform's answer, which the screen says
+where it refuses. Manage
 holds the administration's sections for an owner or admin, the products
 among them, and the products alone for anyone else; neither is shown
 before the role is read, and a role that could not be read is said, with
@@ -300,9 +313,8 @@ again with growing pauses and, after five refusals, is shown as not saved, the
 writing kept in the editor until the next edit tries it once more. This editor no
 longer writes the body whole, while bots, the CLI and import still do.
 
-**Not built: the Teams screen, and one mark of what a bot
-is doing** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
-Teams is to draw the organization's teams. The Inbox is to hold every
+**Not built: one mark of what a bot is doing** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+The Inbox is to hold every
 organization's in one list, joined with what this PC keeps, and name one
 that could not be read above the rest. A face is to
 carry a green dot, a turning ring or a grey dot from one component of
@@ -371,7 +383,7 @@ a team's members, the organization's bots and who is online, and it
 creates, renames, moves and deletes a team and adds and removes a
 member. The platform alone decides who may, and its refusal of a change
 to the tree keeps its code. A server that gives no parent shows every
-team at the top. No screen draws them yet.
+team at the top.
 
 A bot is talked to in Chat alone
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)).

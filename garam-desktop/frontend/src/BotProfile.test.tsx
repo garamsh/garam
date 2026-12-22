@@ -12,7 +12,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
 import { BotProfile } from "./BotProfile";
-import { toMenu } from "./shellTesting";
+import { toMenu, toTeamsList } from "./shellTesting";
 import { LanguageProvider } from "./i18n";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
@@ -345,6 +345,7 @@ test("pauses a registered bot from its organization's Teams, and the shell undoe
   render(<App core={core} />);
   await screen.findByRole("button", { name: "Acme home" });
   toMenu("Teams");
+  await toTeamsList("Bots");
   fireEvent.click(
     within(
       await screen.findByRole("navigation", { name: "Bots of Acme" }),

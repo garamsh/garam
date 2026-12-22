@@ -14,7 +14,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "./App";
 import { LanguageProvider } from "./i18n";
 import { Kind, type Participant } from "./hub";
-import { spaceMenu, toMenu, toOrg } from "./shellTesting";
+import { spaceMenu, toMenu, toTeamsList, toOrg } from "./shellTesting";
 import { orgColor } from "@garam/design/lib/org-color";
 import { stubCore } from "./stubCore";
 import { TASK_WAIT, taskCalls } from "./tasks";
@@ -159,14 +159,11 @@ test("opens a screen of the person's own without changing the chosen organizatio
   expect(chooseOrganization).not.toHaveBeenCalled();
 });
 
-test("offers Teams as the organization's bots and its people, a tab each", async () => {
+test("lists the organization's bots and its people under Teams", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
 
   toMenu("Teams");
-  const parts = await screen.findByRole("tablist", { name: "Teams" });
-  fireEvent.mouseDown(within(parts).getByRole("tab", { name: "People" }), {
-    button: 0,
-  });
+  await toTeamsList("People");
   expect(
     await screen.findByRole("heading", { level: 1, name: "Your membership" }),
   ).toBeDefined();
@@ -1051,4 +1048,25 @@ test("Ctrl+K's New page makes it in My documents from a screen of the person's o
   });
 
   await vi.waitFor(() => expect(made).toEqual([""]));
+});
+
+test("keeps whether Teams shows the dashboard or the list", async () => {
+  const core = stubCore({
+    ...organizationsOf(orgs, "o1"),
+    teams: async () => [
+      { id: "t1", grn: "grn:o1/iam/group/t1", name: "Core", parent: "" },
+    ],
+  });
+  await show(core);
+  toMenu("Teams");
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: "List" }));
+  cleanup();
+
+  await show(core);
+  toMenu("Teams");
+  expect(
+    (await screen.findByRole("tab", { name: "List" })).getAttribute(
+      "aria-selected",
+    ),
+  ).toBe("true");
 });

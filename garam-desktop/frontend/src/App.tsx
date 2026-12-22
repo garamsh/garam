@@ -107,6 +107,7 @@ import { CLOSE_TAB, NEW_TAB, type Tab, TabBar } from "./TabBar";
 import { SignIn } from "./SignIn";
 import { Store } from "./Store";
 import { StarsContext, useStoredStars } from "./stars";
+import { useStored } from "./stored";
 
 import { useLanguage, useT } from "./i18n";
 import { LinkOpener } from "./linkOpener";
@@ -120,6 +121,10 @@ import { answeredInTime } from "./tasks";
 
 // How long after one answer the list is asked for again.
 const REFRESH_MS = 5_000;
+
+// The dashboard where nothing else was chosen or kept.
+const parseTeamsView = (stored: unknown): TeamsPart =>
+  stored === "teams" ? "teams" : "dashboard";
 // How often the page asks which organizations were not told who opened a
 // registered bot.
 
@@ -183,7 +188,17 @@ function Screens({ core }: { core: Core }) {
   const [offering, setOffering] = useState(false);
   const [adminSection, setAdminSection] = useState<AdminSection>("overview");
   // The part of the Teams screen shown.
-  const [teamsPart, setTeamsPart] = useState<TeamsPart>("bots");
+  // Which of the dashboard and the list the person chose, kept on this
+  // PC.
+  const [teamsView, keepTeamsView] = useStored("teams:view", parseTeamsView);
+  const [teamsPart, setTeamsPart] = useState<TeamsPart>(teamsView);
+  const chooseTeamsPart = useCallback(
+    (part: TeamsPart) => {
+      setTeamsPart(part);
+      keepTeamsView(() => (part === "dashboard" ? part : "teams"));
+    },
+    [keepTeamsView],
+  );
   // The organization the screen shown is of, which stays where another
   // is chosen; the chosen one until a screen of one is opened.
   const [at, setAt] = useState<string>();
@@ -198,6 +213,7 @@ function Screens({ core }: { core: Core }) {
   // What the search asked Cowork and People to open.
   const [opening, setOpening] = useState<CoworkOpening>();
   const [member, setMember] = useState<{ id: string }>();
+  const forgetMember = useCallback(() => setMember(undefined), []);
   // The screens kept open in the tab bar, besides the one shown.
   const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [undo, setUndo] = useState<Undoable>();
@@ -1230,7 +1246,17 @@ function Screens({ core }: { core: Core }) {
                   }}
                 />
               ) : shown === "teams" && screenOrg ? (
-                <Teams part={teamsPart} show={setTeamsPart}>
+                <Teams
+                  key={screenOrg.id}
+                  core={core}
+                  org={screenOrg.id}
+                  part={teamsPart}
+                  show={chooseTeamsPart}
+                  showMember={(id, bot) => {
+                    setTeamsPart(bot ? "bots" : "people");
+                    setMember({ id });
+                  }}
+                >
                   {teamsPart === "bots" ? (
                     <OrgBots
                       key={screenOrg.id}
@@ -1242,6 +1268,8 @@ function Screens({ core }: { core: Core }) {
                       botsChanged={retry}
                       paused={paused}
                       chat={chatWith}
+                      opened={member}
+                      onOpened={forgetMember}
                     />
                   ) : (
                     <OrgPeople
@@ -1256,6 +1284,7 @@ function Screens({ core }: { core: Core }) {
                       }}
                       changed={readOrganizations}
                       opened={member}
+                      onOpened={forgetMember}
                       chat={chatWith}
                     />
                   )}

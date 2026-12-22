@@ -1,7 +1,7 @@
 import { BOT_STATUS } from "@garam/design/lib/bot-status";
 import { Button } from "@garam/design/ui/button";
 import { BotIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile, ClusterProfile, RegistrationProfile } from "./BotProfile";
@@ -34,6 +34,11 @@ type OrgBotsProps = {
   paused: (done: Undoable) => void;
   // Opens the chat with a bot, by the id it is chatted with by.
   chat: (bot: string) => void;
+  // A bot to show, by its GRN: a new object each time.
+  opened?: { id: string };
+  // The bot asked for is shown, and is not to be shown again when the
+  // list is next opened.
+  onOpened?: () => void;
 };
 
 // An organization's Bots (ADR-0365): the bots of this PC, each with its
@@ -59,6 +64,8 @@ function Bots({
   botsChanged,
   paused,
   chat,
+  opened,
+  onOpened,
 }: OrgBotsProps) {
   const t = useT();
   const format = useFormat();
@@ -84,6 +91,8 @@ function Bots({
   }, [core, org.id]);
   const placed = useRead(readPlaced);
   const [chosen, setChosen] = useState<string>();
+  // The bot asked for by another screen, chosen once it is read.
+  const answered = useRef<{ id: string }>(undefined);
   // The bot whose profile offers it to the organization.
   const [registering, setRegistering] = useState<string>();
   const here = (data ?? []).filter(
@@ -139,6 +148,23 @@ function Bots({
       where: bot.instanceName,
     })),
   ];
+  useEffect(() => {
+    if (!opened || answered.current === opened) return;
+    const slug = opened.id.split("/").pop();
+    const registration = data?.find(
+      (r) => r.organization === org.id && r.slug === slug,
+    );
+    const id = placed.data?.some(({ bot }) => bot.grn === opened.id)
+      ? opened.id
+      : registration &&
+        (bots?.some((bot) => bot.name === registration.bot)
+          ? registration.bot
+          : registration.id);
+    if (!id) return;
+    answered.current = opened;
+    setChosen(id);
+    onOpened?.();
+  }, [opened, onOpened, data, placed.data, bots, org.id]);
   const close = () => setChosen(undefined);
   const profile = () => {
     const bot = bots?.find((one) => one.name === chosen);

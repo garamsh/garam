@@ -30,6 +30,7 @@ export function OrgPeople({
   manage,
   changed,
   opened,
+  onOpened,
   chat,
 }: {
   core: Core;
@@ -43,6 +44,7 @@ export function OrgPeople({
   changed: () => void;
   // A member to show, as the search found them: a new object each time.
   opened?: { id: string };
+  onOpened?: () => void;
   // Opens the chat with a bot in Chat (ADR-0365).
   chat: (bot: string) => void;
 }) {
@@ -61,8 +63,10 @@ export function OrgPeople({
   );
   const [selected, setSelected] = useState<string>();
   useEffect(() => {
-    if (opened) setSelected(opened.id);
-  }, [opened]);
+    if (!opened) return;
+    setSelected(opened.id);
+    onOpened?.();
+  }, [opened, onOpened]);
   const [filter, setFilter] = useState<"all" | "people" | "bots">("all");
   // The bots of this organization that work on this PC; the bots of
   // other people are not listed by any route the app can read.

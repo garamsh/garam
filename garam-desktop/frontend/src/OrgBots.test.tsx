@@ -550,3 +550,29 @@ test("a registered bot that is not on this PC says the AI garam answered, and wh
     await within(await open("scribe")).findByText("On this PC"),
   ).toBeDefined();
 });
+
+test("chooses the bot another screen asked for, once, and says it did", async () => {
+  const onOpened = vi.fn();
+  const core = stubCore({
+    chatBots: async () => [placed("d1", "indexer")],
+    chatBotAvailability: ready,
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
+      chat={() => {}}
+      opened={{ id: "grn:o1/iam/bot/d1" }}
+      onOpened={onOpened}
+    />,
+  );
+
+  expect(
+    await screen.findByRole("complementary", { name: "Profile of indexer" }),
+  ).toBeDefined();
+  expect(onOpened).toHaveBeenCalledTimes(1);
+});

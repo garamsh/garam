@@ -6,9 +6,11 @@
 
 The owner's decision of 2026-12-22 (sauce), drafted before the code:
 a bot has contacts of its own, which show the members of its teams and
-one contact for every other team, and it searches for a member of
-another team when it wants one. How garam-server finds, decides and
-stores is garam-server ADR-0394.
+one contact for another team, and it searches for a member of another
+team when it wants one. On 2026-12-23 the owner decided that a team may
+stand inside a team, since a thousand bots cannot be told apart in one
+level of teams. How garam-server finds, decides and stores is
+garam-server ADR-0394.
 
 ## Contents
 - Context
@@ -34,8 +36,10 @@ stores is garam-server ADR-0394.
   message each filter a list the screen loaded whole.
 - **A team has an identifier and no mailbox.**
   `grn:<org>/iam/group/<id>` is a principal that holds roles
-  (garam-server ADR-0363). It has no parent team and no manager: whoever
-  may change a team is an administrator of the organization.
+  (garam-server ADR-0363). It has no manager: whoever may change a team
+  is an administrator, of the organization or of that team.
+- **A thousand bots in teams of ten are a hundred teams.** Beside each
+  other in one level, they are a list no bot reads and no person keeps.
 
 ## Decision
 
@@ -60,24 +64,38 @@ stores is garam-server ADR-0394.
 3. **What a bot's contacts show by themselves**, in this order:
    - **own**: every member of each team it is in, people and bots, and
      the person who answers for it. In no team, that person alone.
-   - **teams**: every other team, as its address and not its members.
+   - **teams**: the near teams, each as its address and not its members.
+     Near are the team above each of its own, the teams beneath them,
+     the teams beside them under the same team, and any team it
+     exchanged mail or tasks with in the last 30 days. Teams at the top
+     stand beside each other. In no team, a bot is shown those at the
+     top.
    - **kept**: whom it kept for itself (decision 9).
 
-   At most 30 of `own` and 30 of `teams` are answered, the nearest
-   first, and the answer says where there are more. Nearest is whom it
-   exchanged mail or tasks with in the last 30 days, the latest first,
-   then for a team one that shares a member with its own, then by name.
-   Thirty of each measured 15 KiB of JSON with Korean introductions, and
-   a hundred of each 50 KiB, of which a bot uses one line.
+   At most 30 of `own` and 30 of `teams` are answered, and the answer
+   says where there are more. Whom it exchanged mail or tasks with in
+   the last 30 days comes first, the latest first; then the team above,
+   those beneath, those beside; then by name.
+
+   | A thousand bots, ten a team, ten teams under each team | `own` | `teams` | Lines |
+   |---|---|---|---|
+   | a bot of one of the 100 teams at the bottom | 9 bots and who answers for it | 1 above, 9 beside | 20 |
+   | a bot of one of the 10 teams between | the same | 1 above, 10 beneath, 9 beside | 30 |
+   | the most there can be, less `kept` | 30 | 30 | 60 |
+
+   A person in the team, and a team written to lately, is one line more.
+   In the tool's JSON, with an introduction in both languages on every
+   line, the three are 10, 14 and 29 KiB.
 4. **Everyone else is searched**, by a name or by the work: "who looks
    at payment errors". A search answers five, the best first, with its
    own teams and recent contacts first among equals. Where more than one
    fits, the bot compares them or asks; the tool says so.
 5. **An entry says what it takes to choose**: its address, name and
-   kind; one line of introduction and whose words that is; its teams;
-   who answers for it; what may be sent to it by this caller; and
-   whether it is there now. It never holds an email address, a role on
-   the organization, a policy or a bot's instructions.
+   kind; one line of introduction and whose words that is; its teams,
+   and of a team the teams it stands under; who answers for it; what may
+   be sent to it by this caller; and whether it is there now. It never
+   holds an email address, a role on the organization, a policy or a
+   bot's instructions.
 6. **An introduction is one line, up to 200 characters: what it does and
    when to write to it**, in Korean and in English where both are used.
    Until one is written, a declared bot's is its
@@ -99,10 +117,14 @@ stores is garam-server ADR-0394.
    sender learns a new address. An answer comes from the team and says
    who wrote it.
    - **With no contact named, or one that left, was suspended, was
-     switched off or is an empty seat, the organization's administrators
-     and owners receive.** garam has no manager of a team, and an
-     organization always has an owner who is not suspended, so there is
-     always someone. The team's page says that nobody is named.
+     switched off or is an empty seat, the contact of the team above
+     receives, and so on up.** Where no team above has one who can, the
+     organization's administrators and owners do, of whom one always
+     stands who is not suspended. The nearest team above knows the work.
+     An organization of a hundred teams would otherwise have its
+     administrators receive for each it named nobody for. The mail says
+     which team it was written to, and the team's page says who receives
+     and why.
    - **The first to take a piece of mail holds it**, by one write that
      succeeds once. Two administrators, or later a whole team, cannot
      both answer.
@@ -125,7 +147,7 @@ stores is garam-server ADR-0394.
     | Tool | Input | Answers |
     |---|---|---|
     | `list_contacts` | none | `own`, `teams`, `kept`, and where there are more |
-    | `find_contacts` | `query`, one to five wordings of up to 200 characters; `kind`, one of `person`, `bot`, `team`; `team`, a team's id. One of `query` and `team` is required | with `query`, up to 5; with `team` alone, up to 30 of its members |
+    | `find_contacts` | `query`, one to five wordings of up to 200 characters; `kind`, one of `person`, `bot`, `team`; `team`, a team's id. One of `query` and `team` is required | with `query`, up to 5, and with `team` too, from that team and all beneath it; with `team` alone, up to 30, its members and then the teams directly beneath it |
 
     `find_contacts` tells the bot to give the work in several wordings,
     in Korean and in English. The bot is a model already, so synonyms
@@ -134,8 +156,12 @@ stores is garam-server ADR-0394.
     were in both languages (garam-server ADR-0394).
 11. **A contact in a tool's answer** has the members `id`, `name`,
     `kind`, `about`, `aboutBy`, `teams`, `answersFor`, `sendBy`,
-    `presence`, `alike`, in a search `match`, kept, `note`, and of a
-    seat `filledBy` or `vacant`.
+    `presence`, `alike`, in a search `match`, kept, `note`, of a seat
+    `filledBy` or `vacant`, and of a team `path`.
+    - `path` is the names of the teams it stands under, the top first,
+      and each of `teams` has one too. It tells two teams named
+      "Frontend" apart. It is to read: no tool takes it, and it changes
+      when a team is moved.
     - `sendBy` names the tools that reach it from this caller:
       `send_mail`, `send_chat`, or nothing where it is switched off or
       suspended. It is what a send would be decided by at that moment,
@@ -160,10 +186,11 @@ stores is garam-server ADR-0394.
     instead**, only to a caller who exchanged something with them. A
     send to them is refused with `contact.gone` and an entry `instead`,
     and is not passed on: it was written to someone else. Instead is, in
-    this order, the seat the bot was in, the team the bot or the
-    person was in, the person who answered for the bot, and the
-    organization's administrators. To any other caller they are not
-    found, as one that never was.
+    this order, the seat the bot was in, the team the bot or the person
+    was in or the nearest above it that stands, the person who answered
+    for the bot, and the organization's administrators. Of a deleted
+    team it is the nearest team that stood above it. To any other caller
+    they are not found, as one that never was.
 14. **What a bot sends is bounded by garam, over every place it runs**:
 
     | Bound | Of one bot |
@@ -218,18 +245,38 @@ stores is garam-server ADR-0394.
       it reaches the bot while the bot fills the seat. After that it is
       someone gone (decision 13), and `instead` is the seat.
 
+19. **A team may stand under one other team, up to five levels.**
+    - The address does not change when a team is moved, since its id is
+      drawn when it is made and says nothing of where it stands. A note,
+      a team contact and waiting mail stay right.
+    - A move takes everything beneath along. Deleting a team lifts the
+      teams directly beneath it to where it stood, and deletes none.
+    - **Being beneath a team gives nothing.** A role or a share given to
+      a team reaches its own members and not those of the teams beneath
+      it, and a member of a team beneath is no member of the one above.
+      Where a team stands decides three things alone: which teams are
+      near, who receives where no contact is named, and how the screen
+      draws them.
+    - So moving a team gives nobody a permission. It can give waiting
+      mail to another reader, and asks the right to change both the team
+      and the one it goes under.
+
+    How this is stored and refused, and why nothing is inherited, is
+    garam-server ADR-0394 decisions 15 to 17.
+
 ## What each caller sees
 
 | Caller | By itself | By search | Never |
 |---|---|---|---|
-| a cluster's bot | its teams' members, the other teams | every person, bot and team of its organization its policies let it read and write to | another organization, a personal bot |
+| a cluster's bot | its teams' members, the near teams | every person, bot and team of its organization its policies let it read and write to | another organization, a personal bot |
 | a member's bot in a seat | the same, narrowed to what its owner may see too | the same | its owner's personal bots |
 | a personal bot on a PC | its owner and their other personal bots | the same, by name or work | any organization |
-| a person in an organization | their teams' members, their bots, the other teams | every person, bot and team their policies let them read | another member's personal bots, an email address |
+| a person in an organization | their teams' members, their bots, the near teams | every person, bot and team their policies let them read | another member's personal bots, an email address |
 | anyone of another organization | nothing | nothing | whether an entry exists |
 
 - What a policy forbids is not shown, the caller's own team included,
-  and no count, "more" or refusal tells of it.
+  and no count, "more" or refusal tells of it. A team above that is
+  forbidden is left out of a `path` in the same way.
 - **Another organization is not searched.** An address already known is
   written to by the routes that take it today, for a bot whose contact
   is public (ADR-0321). There is no public directory.
@@ -261,6 +308,16 @@ stores is garam-server ADR-0394.
   thousand entries it is a quarter of a megabyte in every task.
 - **A list each bot keeps of its own.** It would be wrong the day a team
   changes.
+- **Every other team shown by default.** At a hundred teams it is most
+  of what a bot reads, and the tree already says which are near.
+- **A team's address that holds its path**, such as
+  `group/commerce/payments`. Every move would change the address of all
+  beneath it.
+- **Mail with no contact going straight to the administrators.** They
+  would receive for a hundred teams whose work they do not know.
+- **A role given to a team reaching the teams beneath it.** Moving a
+  team, or adding a member far below, would then give permissions
+  (garam-server ADR-0394 decision 17).
 - **The members of every team shown by default.** The owner decided for
   one contact a team: whoever writes to a team does not know who in it
   is right.
@@ -281,11 +338,16 @@ stores is garam-server ADR-0394.
 
 - A bot starts with whom it works with, and reaches the rest by one
   call that costs under 2 KiB.
-- The first part ships on names, roles and teams that are there, with no
-  table. Introductions, team mail, kept entries, gone entries and the
-  bounds follow without a change of address, tool or route.
-- An organization that names no contact for its teams has its
+- The first part ships on names, roles and teams, with no table and one
+  column, the team above. Introductions, team mail, kept entries, gone
+  entries and the bounds follow without a change of address, tool or
+  route.
+- An organization that names a contact for its top teams alone has
+  someone who receives for every team. One that names none has its
   administrators receive for all of them.
+- An organization whose teams stand under none sees up to 30 of them by
+  default, and more once it puts them under others.
+- A role meant for a whole branch is given to each team of it.
 - Every bot of an organization may read the names of its people, bots
   and teams, which it could not before. An organization narrows it by a
   policy.
@@ -296,7 +358,11 @@ stores is garam-server ADR-0394.
 ## Signs the decision was wrong
 
 - Bots go on asking people whom to write to.
-- Administrators' Inboxes fill with mail for teams.
+- Administrators' Inboxes, or those of the top teams' contacts, fill
+  with mail for teams beneath.
+- Organizations give one role to every team of a branch by hand, again
+  and again, which would ask for an act that does it.
+- Teams stand at the fifth level and an organization asks for a sixth.
 - A bot reads `list_contacts` at the start of every task and the answer
   is most of what it reads.
 - Members write introductions to be found rather than to describe.
@@ -310,7 +376,7 @@ Each has a default above, so nothing waits:
 - The words on the screen. "연락처 / Contacts" for the whole and "대표 연락처
   / Team contact" for who receives for a team.
 - Whether a team should have a manager of its own, who names the contact
-  and receives when none is named. Decision 7 has the administrators do
-  both, since garam has no such role.
+  and receives when none is named. By default there is none: who may
+  change the team names the contact, and the team above receives.
 - Whether a member may leave themself out of search. Decision 5 shows
   every member's name to the organization, as the member list does.

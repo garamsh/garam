@@ -46,10 +46,11 @@ How garam-server stores, wakes and judges these is garam-server's
   each change (garam-server ADR-0392); the tools are its connector's.
 - **Decided, not built: a bot has contacts and finds the rest**
   ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)):
-  by itself it sees the members of its teams and the address of every
-  other team, and it searches for anyone else by name or by work. A team
-  is written to at its GRN, and its named contact receives, or the
-  organization's administrators where none is named. A member's bot is
+  by itself it sees the members of its teams and the addresses of the
+  teams above, beneath and beside them, and it searches for anyone else
+  by name or by work. A team is written to at its GRN, which a move does
+  not change, and its named contact receives, or the nearest team's
+  above it, or the organization's administrators. A member's bot is
   written to at its seat's address, which outlives the bot. garam-server
   ADR-0394 decides what is shown and keeps the mail.
 - **No plan and no limit counted in bot run time**

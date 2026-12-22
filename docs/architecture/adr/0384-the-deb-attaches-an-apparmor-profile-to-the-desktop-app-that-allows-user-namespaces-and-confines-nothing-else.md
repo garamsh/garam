@@ -41,6 +41,10 @@ the issue.
   step.
 - The profile confines nothing, so the app may make user namespaces as
   may a program it starts that attaches to no profile of its own.
+- On Ubuntu 26.04.1 the app stays up without this profile too:
+  WebKitGTK's bubblewrap runs under Ubuntu's profile `bwrap`.
+- Debian 12's AppArmor 3.0.8 does not parse `abi <abi/4.0>`, in this
+  profile or in ADR-0361's. The postinstall ignores a failed load.
 - The separate `garam-desktop` `.deb` and the AppImage carry no profile.
 
 ## Rejected

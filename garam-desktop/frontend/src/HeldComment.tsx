@@ -106,8 +106,8 @@ function Conversation({
       comments && space !== undefined
         ? await answeredInTime(
             comments.list(
-              // A bot replies on the person's own page only in what this
-              // PC holds.
+              // A bot replies on the person's own page only in
+              // what this PC holds.
               { space, page: held.page, ...(!space && { unshared: true }) },
               { thread: held.thread },
             ),

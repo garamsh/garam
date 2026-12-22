@@ -58,8 +58,8 @@ export function useYoursCount(
   return useInboxCount(calls && read, shown);
 }
 
-// How many tasks and comments bots are held from giving or making, which
-// wait for the person's decision.
+// How many tasks and comments bots are held from giving or making,
+// which wait for the person's decision.
 export function useHeldCount(
   core: Pick<HubCore, "heldTasks" | "heldComments">,
   shown: string | undefined,
@@ -74,9 +74,9 @@ export function useHeldCount(
   return useInboxCount(read, shown);
 }
 
-// A count beside the Inbox's row of the menu, zero where it is not read.
-// It is read again as `shown` changes, which is as the person leaves
-// what they answered, and as soon as one is answered or moved.
+// A count beside the Inbox's row of the menu, zero where it is not
+// read. It is read again as `shown` changes, which is as the person
+// leaves what they answered, and as soon as one is answered or moved.
 function useInboxCount(
   read: (() => Promise<number>) | undefined,
   shown: string | undefined,

@@ -1,12 +1,24 @@
 import { Button } from "../../ui/button";
 import { ErrandFace, type ErrandFaceOf } from "./face";
-import type { Errand, ErrandBotStatus } from "./model";
+import { particles } from "./josa";
+import type { Errand, ErrandBotStatus, ErrandState } from "./model";
 import type { ErrandT } from "./words";
 
+// A newer server's state is told as no more than that the bot has it.
+const STATES: ErrandState[] = [
+  "waiting",
+  "working",
+  "asking",
+  "stopped",
+  "given",
+];
+
 // What stands of an errand, under its task: the bot's face and a line
-// saying where it is. A stopped one is started again by its owner.
+// saying where it is, with its owner's name to anybody else (ADR-0398
+// decision 9). A stopped one is started again by its owner.
 export function ErrandLine({
   errand,
+  mine,
   status,
   restart,
   busy,
@@ -14,6 +26,8 @@ export function ErrandLine({
   t,
 }: {
   errand: Errand;
+  // Whether the reader is the errand's owner.
+  mine: boolean;
   // The bot's status, where the reader knows it.
   status?: ErrandBotStatus;
   // Given to the owner alone.
@@ -22,6 +36,8 @@ export function ErrandLine({
   face: ErrandFaceOf;
   t: ErrandT;
 }) {
+  const state = STATES.includes(errand.state) ? errand.state : "given";
+  const { name } = errand.bot;
   return (
     <div className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
       <ErrandFace
@@ -32,9 +48,10 @@ export function ErrandLine({
         t={t}
       />
       <span className="min-w-0 wrap-anywhere">
-        {t(`errand.state.${errand.state}`, { name: errand.bot.name })}
+        {t(`errand.state.${state}`, { name, ga: particles(name).ga })}
+        {!mine && ` · ${t("errand.owner", { owner: errand.owner.name })}`}
       </span>
-      {errand.state === "stopped" && restart && (
+      {state === "stopped" && mine && restart && (
         <Button
           variant="outline"
           size="sm"

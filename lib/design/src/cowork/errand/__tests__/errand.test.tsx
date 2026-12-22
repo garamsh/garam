@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { AssignMenu } from "../assign-menu";
+import { particles } from "../josa";
 import { ErrandLine } from "../line";
 import type { Errand, ErrandQuestion } from "../model";
 import { ErrandQuestionCard } from "../question-card";
@@ -108,7 +109,7 @@ describe("an errand's question", () => {
     );
     expect(screen.getByText("Not the rate")).toBeInTheDocument();
     expect(screen.getByText("No shell")).toBeInTheDocument();
-    await press("errand.handedBack.chat Haru");
+    await press("errand.handedBack.chat Haru 와(과)");
     expect(chat).toHaveBeenCalled();
   });
 
@@ -120,6 +121,18 @@ describe("an errand's question", () => {
       }),
     );
     expect(screen.getByText("errand.handedBack.onPc Haru")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("draws only the words of a kind it does not know", () => {
+    card(
+      asked({
+        kind: "later" as ErrandQuestion["kind"],
+        text: "Something new",
+        buttons: [{ label: "Yes", kind: "primary" }],
+      }),
+    );
+    expect(screen.getByText("Something new")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -135,21 +148,60 @@ describe("what stands of an errand", () => {
 
   it("offers its owner to start a stopped one again", async () => {
     const restart = vi.fn();
-    render(<ErrandLine errand={errand} restart={restart} face={face} t={t} />);
+    render(
+      <ErrandLine errand={errand} mine restart={restart} face={face} t={t} />,
+    );
     await press("errand.restart");
     expect(restart).toHaveBeenCalled();
+  });
+
+  it("tells anybody else the owner, and offers them nothing", () => {
+    render(
+      <ErrandLine
+        errand={errand}
+        mine={false}
+        restart={vi.fn()}
+        face={face}
+        t={t}
+      />,
+    );
+    expect(
+      screen.getByText("errand.state.stopped Haru 이(가) · errand.owner Sam"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("tells a state it does not know as given", () => {
+    render(
+      <ErrandLine
+        errand={{ ...errand, state: "later" as Errand["state"] }}
+        mine
+        face={face}
+        t={t}
+      />,
+    );
+    expect(screen.getByText(/errand.state.given/)).toBeInTheDocument();
+  });
+
+  it("puts the particle the name takes", () => {
+    expect(particles("하루")).toEqual({ ga: "가", eul: "를", wa: "와" });
+    expect(particles("도윤")).toEqual({ ga: "이", eul: "을", wa: "과" });
+    expect(particles("Haru").ga).toBe("이(가)");
   });
 
   it("names the bot and for whom it wrote", () => {
     render(<ErrandWrote bot={bot} owner={sam} face={face} t={t} />);
     expect(screen.getByText("Haru").parentElement).toHaveTextContent(
-      "errand.wrote Haru Sam",
+      "errand.wrote Haru 이(가) Sam 을(를)",
     );
   });
 });
 
 describe("the button that gives a task away", () => {
-  const menu = (given?: string) => {
+  const menu = (
+    given?: string,
+    more?: Partial<Parameters<typeof AssignMenu>[0]>,
+  ) => {
     const pick = vi.fn();
     render(
       <AssignMenu
@@ -169,6 +221,7 @@ describe("the button that gives a task away", () => {
         newBot={vi.fn()}
         face={face}
         t={t}
+        {...more}
       />,
     );
     return pick;
@@ -184,5 +237,50 @@ describe("the button that gives a task away", () => {
     ]);
     await userEvent.click(rows[0]!);
     expect(pick).toHaveBeenCalledWith("haru");
+  });
+
+  it("says it could not read the bots, and still takes one back", async () => {
+    const retry = vi.fn();
+    const release = vi.fn();
+    menu("haru", { bots: [], list: "unread", retry, release });
+    await press("assign.action");
+    expect(screen.queryByText("assign.noBot")).toBeNull();
+    await press("assign.retry");
+    expect(retry).toHaveBeenCalled();
+    await press("assign.release");
+    expect(release).toHaveBeenCalled();
+  });
+
+  it("says nothing of having no bot while they are read", async () => {
+    menu(undefined, { bots: [], list: "reading" });
+    await press("assign.action");
+    expect(screen.queryByText("assign.noBot")).toBeNull();
+  });
+
+  it("says why where it is blocked, and takes nothing while busy", () => {
+    menu(undefined, { blocked: true });
+    expect(
+      screen.getByRole("button", { name: "assign.action" }),
+    ).toHaveAccessibleDescription("assign.blocked");
+  });
+
+  it("is not opened while something is being done", () => {
+    menu(undefined, { busy: true });
+    expect(screen.getByRole("button")).toBeDisabled();
+  });
+
+  it("rises from the bottom on a phone", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    menu();
+    await press("assign.action");
+    expect(screen.getByRole("dialog", { name: "assign.list" })).toHaveAttribute(
+      "data-side",
+      "bottom",
+    );
+    vi.unstubAllGlobals();
   });
 });

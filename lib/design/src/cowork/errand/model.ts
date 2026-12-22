@@ -76,9 +76,10 @@ export interface AssignBot {
   name: string;
   // The id its face is drawn from, where it is not `id`.
   face?: string;
-  // What it is for, under its name.
-  line: string;
-  status: ErrandBotStatus;
+  // Its PC's name or what it is for, under its name, where known.
+  line?: string;
+  // Absent where it is not told; no mark is drawn then.
+  status?: ErrandBotStatus;
   // Why it cannot be picked: it is switched off, or the engine it runs
   // on takes no task yet. A bot whose PC is off can be picked.
   unavailable?: { why: "off" } | { why: "engine"; engine: string };

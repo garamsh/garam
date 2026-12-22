@@ -15,10 +15,16 @@ export type ErrandWord =
   | "assign.noBot"
   | "assign.newBot"
   | "assign.blocked"
+  | "assign.current"
+  | "assign.unread"
+  | "assign.retry"
   | `errand.bot.${ErrandBotStatus}`
+  // `{name}` of the bot and `{ga}` after it (`josa.ts`).
   | `errand.state.${ErrandState}`
+  // `{owner}`, to whoever is not the owner.
+  | "errand.owner"
   | "errand.restart"
-  // `{bot}` and `{owner}`.
+  // `{bot}`, `{ga}` after it, `{owner}` and `{eul}` after them.
   | "errand.wrote"
   | "errand.askedOwner"
   | "errand.read.let"
@@ -37,7 +43,9 @@ export type ErrandWord =
   // `{count}`.
   | "errand.copy.length"
   | "errand.copy.let"
-  // `{bot}`.
+  | "errand.handedBack.done"
+  | "errand.handedBack.why"
+  // `{bot}` and `{wa}` after it.
   | "errand.handedBack.chat"
   | "errand.handedBack.onPc"
   | "errand.answered.let"

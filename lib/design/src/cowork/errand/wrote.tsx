@@ -1,4 +1,5 @@
 import { ErrandFace, type ErrandFaceOf } from "./face";
+import { particles } from "./josa";
 import type { ErrandBotStatus, ErrandPerson } from "./model";
 import type { ErrandT } from "./words";
 
@@ -27,7 +28,9 @@ export function ErrandWrote({
 }) {
   const [before, after = ""] = t("errand.wrote", {
     bot: HERE,
+    ga: particles(bot.name).ga,
     owner: owner.name,
+    eul: particles(owner.name).eul,
   }).split(HERE);
   return (
     <p className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">

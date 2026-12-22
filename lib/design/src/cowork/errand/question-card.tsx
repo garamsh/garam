@@ -4,6 +4,7 @@ import { cn } from "../../lib/utils";
 import { Button } from "../../ui/button";
 import { TONE } from "../task/question";
 import { ErrandFace, type ErrandFaceOf } from "./face";
+import { particles } from "./josa";
 import type {
   ErrandAnswerDraft,
   ErrandBotStatus,
@@ -23,7 +24,8 @@ const readerName = (reader: ErrandReader, t: ErrandT) => {
 // the bot offers. Which pages, readers and skill are asked about is
 // told to the owner alone; another reader is told the owner was asked.
 // Every word of the bot's is drawn as text. Other words than a button
-// are sent from the app's box (`window/composer`).
+// are sent from the app's box (`window/composer`). A kind this does not
+// know draws its words and no button.
 export function ErrandQuestionCard({
   question,
   mine,
@@ -48,7 +50,8 @@ export function ErrandQuestionCard({
 }) {
   const { kind, handedBack, answer: given, by } = question;
   const handed = kind === "handed_back";
-  const hidden = !mine && !handed && kind !== "question";
+  const hidden =
+    !mine && (kind === "read" || kind === "readers" || kind === "copy");
   const open = mine && question.yours && !given;
 
   const title = hidden
@@ -94,11 +97,19 @@ export function ErrandQuestionCard({
       </p>
       {handed && handedBack && (
         <>
-          {[handedBack.done, handedBack.why].filter(Boolean).map((words, i) => (
-            <p key={i} className="wrap-anywhere whitespace-pre-wrap">
-              {words}
-            </p>
-          ))}
+          {(["done", "why"] as const).map(
+            (part) =>
+              handedBack[part] && (
+                <div key={part} className="flex flex-col gap-0.5">
+                  <p className="text-xs text-muted-foreground">
+                    {t(`errand.handedBack.${part}`)}
+                  </p>
+                  <p className="wrap-anywhere whitespace-pre-wrap">
+                    {handedBack[part]}
+                  </p>
+                </div>
+              ),
+          )}
         </>
       )}
       {!hidden && (question.pages?.length ?? 0) > 0 && (
@@ -162,7 +173,10 @@ export function ErrandQuestionCard({
             onClick={chat}
             className={cn("self-start touch:min-h-11", TONE.primary)}
           >
-            {t("errand.handedBack.chat", { bot: by.name })}
+            {t("errand.handedBack.chat", {
+              bot: by.name,
+              wa: particles(by.name).wa,
+            })}
           </Button>
         ) : (
           <p className="text-sm text-muted-foreground">

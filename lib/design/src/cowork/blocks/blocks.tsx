@@ -26,7 +26,11 @@ import { block, newId, plain } from "../editor/blocks";
 import { composing } from "../editor/composing";
 import { FormatBubble } from "../editor/format-bubble";
 import { useReferences } from "../editor/reference-menu";
-import { SlashMenu, type SlashChoice } from "../editor/slash-menu";
+import {
+  SlashMenu,
+  type SlashChoice,
+  type SlashExtra,
+} from "../editor/slash-menu";
 import { typing, useTyping } from "../editor/typing";
 import { type FromComment, useCommentLink } from "../comments/context";
 import { useEnv } from "../env/env";
@@ -93,6 +97,7 @@ export function Blocks({
   readOnly,
   titleOf,
   bot,
+  extras,
   actions,
   botActions,
 }: {
@@ -103,6 +108,7 @@ export function Blocks({
   // The bot a / command hands a task to; with none, the command is
   // left out.
   bot?: string;
+  extras?: SlashExtra[];
   actions: BlocksActions;
   botActions: BotBlockActions;
 }) {
@@ -574,6 +580,11 @@ export function Blocks({
         // the body.
         set(base);
         beginTask(b, "");
+        return;
+      }
+      case "extra": {
+        set(base);
+        choice.run();
         return;
       }
       case "bot": {
@@ -1069,6 +1080,7 @@ export function Blocks({
       {slash && (
         <SlashMenu
           omit={omit}
+          extras={extras}
           query={slash.query}
           rect={slash.rect}
           chosen={slash.chosen}

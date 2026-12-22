@@ -12,11 +12,10 @@ import { CanvasEditor } from "./CanvasEditor";
 import { CanvasRead } from "./CanvasUnreadable";
 import { canvasOf, emptyCanvas, encodeCanvas } from "./canvasDocument";
 import type { CanvasImages } from "./canvasImages";
-import { MEMORY, type CoworkNode, type CoworkSpace } from "./cowork";
+import type { CoworkSpace } from "./cowork";
 import type { Port } from "./coworkPort";
 import { useT } from "./i18n";
 import type { LiveEditor } from "./liveEditor";
-import { Markdown } from "./Markdown";
 import { message } from "./message";
 import { useRead } from "./useRead";
 
@@ -141,58 +140,6 @@ export function Trash({
           </AlertDialogContent>
         </AlertDialog>
       )}
-    </div>
-  );
-}
-
-// The bots' memory: on this PC, what the person's bots keep, read where
-// it is listed; in an organization, each bot's memory is its own and its
-// owner's.
-export function Memory({ cowork }: { cowork: CoworkSpace }) {
-  const t = useT();
-  const read = useCallback(
-    () =>
-      cowork.storage === "pc"
-        ? cowork.children(MEMORY)
-        : Promise.resolve([] as CoworkNode[]),
-    [cowork],
-  );
-  const kept = useRead(read);
-  const [open, setOpen] = useState<CoworkNode>();
-  return (
-    <div className="flex flex-col gap-4">
-      <h1 className="screen-title">{t("cowork.memory")}</h1>
-      {cowork.storage === "server" ? (
-        <p className="text-sm text-muted-foreground">{t("cowork.memoryOrg")}</p>
-      ) : kept.failure ? (
-        <p role="alert" className="text-xs text-danger">
-          {t("cowork.readFailed", { reason: kept.failure })}
-        </p>
-      ) : kept.data?.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t("cowork.memoryEmpty")}
-        </p>
-      ) : (
-        <ul
-          aria-label={t("cowork.memory")}
-          className="flex flex-col divide-y rounded-xl border"
-        >
-          {(kept.data ?? []).map((n) => (
-            <li key={n.id}>
-              <button
-                type="button"
-                onClick={() =>
-                  void cowork.node(n.id).then(setOpen, () => undefined)
-                }
-                className="flex w-full px-4 py-2 text-left text-sm font-semibold hover:bg-muted/40"
-              >
-                {n.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {open?.body && <Markdown text={open.body} page />}
     </div>
   );
 }

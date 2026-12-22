@@ -26,7 +26,7 @@ export function StageIcon({ stage }: { stage: Stage }) {
     <Icon
       aria-hidden
       className={cn(
-        "size-4 shrink-0",
+        "size-3.75 shrink-0",
         stage === "yours" ? "text-warn" : "text-muted-foreground",
       )}
     />

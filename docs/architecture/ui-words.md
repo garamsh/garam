@@ -40,6 +40,9 @@ it showed before.
 | Mailbox | Inbox |
 | Grant, permission of a bot | "What this bot can do", a section of its profile ([ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md), not built) |
 | Management switches | "Make bots", "Change other bots", "Start and stop", "Give connectors and secrets", "Change permissions", "Delete bots", "Manage bots with more rights than this one", and "Turn all on" above them (not built) |
+| Directory of people, bots and teams | Contacts ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md), not built) |
+| Whoever receives a team's mail | Team contact (not built) |
+| The team a team stands under | Parent team (not built) |
 
 ## Bot state
 
@@ -54,3 +57,17 @@ and the states only it derives ("Place offline", "Stopped", "No report
 yet") are garam-server's; the desktop's organization Bots derives the
 same states for a bot on a cluster from its availability as the
 console does, and says them in `BOT_STATUS`'s words (ADR-0303).
+
+## Notices
+
+A problem shows where it is: a screen's own stays on that screen. Only
+a problem of the whole app, or news of it, shows above the screens, as
+one line with the others behind a count, and news of an organization
+only in its space and the person's own.
+
+A notice says what did not work and what the person can do, and where
+there is nothing to do and nothing to know, nothing is shown. A failure
+the app is already retrying is said only once it lasts, and goes when it
+recovers; one that could lose what the person wrote is never held back.
+Every notice can be dismissed. The error as returned and internal IDs
+are under "Details", with secrets taken out.

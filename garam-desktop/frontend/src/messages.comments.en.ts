@@ -7,7 +7,7 @@ export const commentWordsEn: Record<CommentWord, string> = {
   "comment.reply": "Reply",
   "comment.send": "Send",
   "comment.count": "Comments: {n}",
-  "comment.all": "All comments",
+  "comment.all": "Comments",
   "comment.none": "No comments yet.",
   "comment.unread": "The comments could not be read.",
   "comment.onPage": "The whole page",

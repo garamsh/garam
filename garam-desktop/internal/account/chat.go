@@ -87,13 +87,17 @@ func (c *Client) ChatBots(ctx context.Context, org string) ([]ChatBot, error) {
 }
 
 // PostChat says body to the member or bot to in org's chat, as the
-// signed-in person.
-func (c *Client) PostChat(ctx context.Context, org, to, body string) (ChatMessage, error) {
+// signed-in person, answering the message repliedTo where that is one.
+func (c *Client) PostChat(ctx context.Context, org, to, body, repliedTo string) (ChatMessage, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return ChatMessage{}, err
 	}
-	resp, err := api.PostChatMessageWithResponse(ctx, org, platformsdk.ChatDraft{To: to, Body: body})
+	draft := platformsdk.ChatDraft{To: to, Body: body}
+	if repliedTo != "" {
+		draft.RepliedTo = &repliedTo
+	}
+	resp, err := api.PostChatMessageWithResponse(ctx, org, draft)
 	if err != nil {
 		return ChatMessage{}, errorx.Wrap(err, "send the chat", errorx.KindUnavailable)
 	}

@@ -11,6 +11,7 @@ import {
   CommandList,
   CommandShortcut,
 } from "../../ui/command";
+import { FLAT_SHADE } from "../env/design";
 import { useT } from "../env/env";
 import type { Pages } from "../tree/tree";
 import { findPages, findTrashed, pathOf } from "./search";
@@ -44,7 +45,8 @@ export function Palette({
   close: () => void;
   go: (id: string) => void;
   pick: (page: string | { title: string }) => void;
-  make: (title: string) => void;
+  // Absent where the palette only picks a page: nothing is made from it.
+  make?: (title: string) => void;
   // Absent for a reader: the trash is listed with nothing to press.
   restore?: (id: string) => void;
   commands: PaletteCommand[];
@@ -108,6 +110,7 @@ export function Palette({
       title={t("search")}
       description={t("searchHint")}
       className="sm:max-w-xl"
+      overlayClassName={FLAT_SHADE}
     >
       <Command shouldFilter={false} loop>
         <CommandInput
@@ -136,7 +139,7 @@ export function Palette({
               ))}
             </CommandGroup>
           )}
-          {q && !trashWord && (
+          {q && !trashWord && (picking || make) && (
             <CommandGroup heading={t("make")}>
               <CommandItem
                 value="make"
@@ -144,7 +147,7 @@ export function Palette({
                   done(() =>
                     picking
                       ? pick({ title: query.trim() })
-                      : make(query.trim()),
+                      : make?.(query.trim()),
                   )
                 }
               >

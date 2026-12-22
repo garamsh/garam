@@ -299,6 +299,29 @@ func TestRun_DeletesOnlyOnATombstone(t *testing.T) {
 	assert.True(t, ok, "control: the other declaration's object stays")
 }
 
+// A Bot's workspaces are named by its UID, and a workspace whose Bot's UID is gone is swept with its
+// files. An edit of a declaration is therefore applied to the object held: the UID stays.
+func TestRun_AppliesAnEditedDeclarationToTheObjectHeldWithoutDeletingIt(t *testing.T) {
+	h := newHarness(t)
+	h.declare(poolA, pool(watched, "a", 1))
+	service := h.run(h.config())
+	h.settled(service, hasOutcome(poolA, declaration.Applied))
+	require.Eventually(t, func() bool { _, ok := h.objects.get(ref(watched, "a")); return ok }, eventually, tick)
+	held, _ := h.objects.get(ref(watched, "a"))
+
+	h.declare(poolA, pool(watched, "a", 2))
+
+	require.Eventually(t, func() bool {
+		got, ok := h.objects.get(ref(watched, "a"))
+		return ok && got.Object["spec"].(map[string]any)[maxField] == int64(2)
+	}, eventually, tick)
+	edited, _ := h.objects.get(ref(watched, "a"))
+	assert.Equal(t, held.GetUID(), edited.GetUID())
+	for _, write := range h.objects.written() {
+		assert.NotContains(t, write, "delete ")
+	}
+}
+
 func TestRun_ReportsAnOwnObjectTheFullSetDoesNotNameAsOrphaned(t *testing.T) {
 	h := newHarness(t)
 	h.objects.put(garamOwned(watched, "gone", h.record, "pool-gone", 2))

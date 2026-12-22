@@ -505,6 +505,31 @@ func TestChart_GivesTheAgentSandboxPlaceItsDataVolume(t *testing.T) {
 	}
 }
 
+// workspaces.agentSandbox.storageClass reaches the connector as the flag, and with none set the claims
+// take the cluster's default class, so no flag is given (bot ADR 0103).
+func TestChart_GivesTheAgentSandboxPlaceItsStorageClass(t *testing.T) {
+	got := workspaceArgs(t, render(t, append(slices.Clone(sandboxWorkspaceValues),
+		"--set=workspaces.agentSandbox.storageClass=keeps-files")...))
+	if !slices.Contains(got, "--agent-sandbox-storage-class=keeps-files") {
+		t.Errorf("the connector's workspace arguments %v lack --agent-sandbox-storage-class=keeps-files", got)
+	}
+	for _, arg := range workspaceArgs(t, render(t, slices.Clone(sandboxWorkspaceValues)...)) {
+		if strings.HasPrefix(arg, "--agent-sandbox-storage-class") {
+			t.Errorf("with no storageClass set the connector is given %q", arg)
+		}
+	}
+}
+
+// The namespace holds the Sandboxes and their claims, so neither an uninstall nor an upgrade that names
+// another namespace may delete it (operator ADR 0129).
+func TestChart_KeepsTheAgentSandboxPlacesNamespace(t *testing.T) {
+	objects := render(t, slices.Clone(sandboxWorkspaceValues)...)
+	kept := named[corev1.Namespace](t, objects, "Namespace", "", sandboxNamespace)
+	if got := kept.Annotations["helm.sh/resource-policy"]; got != "keep" {
+		t.Errorf("the Namespace %s's resource policy = %q, want keep", sandboxNamespace, got)
+	}
+}
+
 // Without the value the place keeps a claim, so the provider adds no emptyDir (operator ADR 0126).
 func TestChart_KeepsTheAgentSandboxPlacesClaimByDefault(t *testing.T) {
 	got := workspaceArgs(t, render(t, slices.Clone(sandboxWorkspaceValues)...))

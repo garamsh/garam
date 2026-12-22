@@ -198,6 +198,10 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 			*o = withSandboxes(*o)
 			o.sandboxDataVolume = "volume"
 		}},
+		{"agent-sandbox with a StorageClass and no claim to hold it", func(o *workspaceOptions) {
+			*o = withSandboxes(*o)
+			o.sandboxDataVolume, o.sandboxStorageClass = "none", "keeps-files"
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

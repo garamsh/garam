@@ -288,3 +288,32 @@ func TestReceive_KeepsTheMarkTheMessageServerPutOnTheMail(t *testing.T) {
 	h.deliver(t)
 	assert.Empty(t, h.said(t), "received mail wakes nobody")
 }
+
+func TestSend_AgainKeepsWhatTheOriginalWas(t *testing.T) {
+	h := team(t)
+	ctx := t.Context()
+	first, err := h.Service.Send(ctx, message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira",
+		Body: "report", Automation: "nightly",
+	})
+	require.NoError(t, err)
+
+	again, err := h.Service.Send(ctx, message.Draft{Sender: participant.OwnerID, Recipient: "mira", Again: first.ID})
+
+	require.NoError(t, err)
+	assert.NotEqual(t, first.ID, again.ID)
+	assert.Equal(t, first.ID, again.RepliedTo)
+	assert.Equal(t, "report", again.Body)
+	assert.Equal(t, "nightly", again.Automation, "its task may call no more than the first")
+	assert.False(t, again.Own, "the owner did not write what an automation sent")
+}
+
+func TestSend_AgainRefusesAMessageTheOwnerDidNotSendThatBot(t *testing.T) {
+	h := team(t)
+	first, err := h.post(t, message.KindChat, participant.OwnerID, "mira", "report", "")
+	require.NoError(t, err)
+
+	_, err = h.Service.Send(t.Context(), message.Draft{Sender: participant.OwnerID, Recipient: "noor", Again: first.ID})
+
+	assert.ErrorIs(t, err, message.ErrUnknown)
+}

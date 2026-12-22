@@ -20,10 +20,10 @@ const readerName = (reader: ErrandReader, t: ErrandT) => {
 
 // What an errand's bot asked its owner, or handed back to them. garam's
 // own buttons (let it read, start over) stand apart from the answers
-// the bot offers. Which pages, readers and skill are asked about is told
-// to the owner alone; another reader is told the owner was asked. Every
-// word of the bot's is drawn as text. Other words than a button are
-// sent from the app's box (`window/composer`).
+// the bot offers. Which pages, readers and skill are asked about is
+// told to the owner alone; another reader is told the owner was asked.
+// Every word of the bot's is drawn as text. Other words than a button
+// are sent from the app's box (`window/composer`).
 export function ErrandQuestionCard({
   question,
   mine,

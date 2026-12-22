@@ -45,3 +45,24 @@ func TestShut_RefusesACallWithoutTheKey(t *testing.T) {
 		}
 	}
 }
+
+func TestGuard_TakesABoundCallOnlyAsAPost(t *testing.T) {
+	var passed bool
+	handler := fileserve.Guard("key", "")(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		passed = true
+	}))
+	for _, c := range []struct {
+		method, path string
+		passes       bool
+	}{
+		{http.MethodPost, "/wails/runtime", true},
+		{http.MethodGet, "/wails/runtime", false},
+		{http.MethodGet, "/wails/stream/poll", true},
+	} {
+		passed = false
+		r := httptest.NewRequest(c.method, "wails://localhost"+c.path, nil)
+		r.Header.Set("X-Garam-Runtime-Key", "key")
+		handler.ServeHTTP(httptest.NewRecorder(), r)
+		assert.Equal(t, c.passes, passed, "%s %s", c.method, c.path)
+	}
+}

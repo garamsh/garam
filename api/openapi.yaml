@@ -3521,9 +3521,11 @@ paths:
         answer and no failure (ADR-0398 decision 7).
 
 
-        Organizations are read, and `org` and `orgs` hold, as in
-        `listMyCoworkTasks`. `unread` is of what was read. garam does not
-        serve this yet.
+        Each organization is read by itself, and `org` and `orgs` hold, as
+        `listMyCoworkTasks` says of a garam that does so. `unread` is of
+        what was read. garam does not serve this yet, and a garam of before
+        answers 404; a caller answered 404 without `org` reads `listChats`
+        of each organization.
       parameters:
         - $ref: '#/components/parameters/onlyOrg'
         - $ref: '#/components/parameters/pageSize'
@@ -4473,8 +4475,10 @@ paths:
         mentions or answers the caller is not among them:
         `listMyCoworkNotices` tells it (ADR-0379).
 
-        Organizations are read, and `org` and `orgs` hold, as in
-        `listMyCoworkTasks`. `orgs` has those the caller is a member of
+        Once garam reads each organization by itself, organizations are
+        read, and `org` and `orgs` hold, as `listMyCoworkTasks` says;
+        until then this is one read of them all, `org` is not read, and
+        `orgs` is absent. `orgs` is to have those the caller is a member of
         now; the mail of one they left is answered without `org` alone.
       parameters:
         - $ref: '#/components/parameters/onlyOrg'
@@ -10944,13 +10948,18 @@ paths:
         (ADR-0377).
 
 
-        Each organization is read by itself and `orgs` says how each
-        went. One that could not be read keeps nothing of the others
-        back, and the answer is an error only where every one failed.
-        `org` reads one alone. `counts` is of what was read. A page token
-        holds the place in each, so what is read of an organization
-        that failed before is neither skipped nor told twice
-        (garam-server ADR-0395 decision 7).
+        garam reads every organization as one: one that cannot be read
+        fails the whole answer, `org` is not read, and `orgs` is absent.
+
+
+        Once it serves garam-server ADR-0395 decision 7, each organization
+        is read by itself and `orgs` says how each went. One that could
+        not be read then keeps nothing of the others back, and the answer
+        is an error only where every one failed. `org` reads one alone.
+        `counts` is of what was read. A page token holds the place in
+        each, so what is read of an organization that failed before is
+        neither skipped nor told twice. An answer without `orgs` is from a
+        garam that read them all, whatever `org` said.
       parameters:
         - $ref: '#/components/parameters/onlyOrg'
         - $ref: '#/components/parameters/pageSize'
@@ -10982,8 +10991,8 @@ paths:
         the ones done in that span; a client groups them by day in
         its own time zone. `counts` is of the whole list in the
         span. `reopen` of `moveCoworkTask` opens one again
-        (ADR-0377). Organizations are read, and `org` and `orgs` hold,
-        as in `listMyCoworkTasks`.
+        (ADR-0377). Organizations are read, `org` is or is not read, and
+        `orgs` is there or absent, as `listMyCoworkTasks` says.
       parameters:
         - $ref: '#/components/parameters/onlyOrg'
         - name: from
@@ -11030,8 +11039,9 @@ paths:
         and holds none of their words: the title is read as the list
         is, and a notice of a page the caller may no longer read is
         neither listed nor counted (ADR-0377, ADR-0379). Organizations
-        are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`;
-        a notice of no organization is answered without `org` alone.
+        are read, `org` is or is not read, and `orgs` is there or absent,
+        as `listMyCoworkTasks` says; a notice of no organization is
+        answered without `org` alone.
       parameters:
         - $ref: '#/components/parameters/onlyOrg'
         - $ref: '#/components/parameters/pageSize'
@@ -13306,7 +13316,9 @@ components:
       in: query
       description: >-
         Reads this organization alone, by its identifier. One the caller
-        is not an active member of is 404, as one that is not there.
+        is not an active member of is 404, as one that is not there. A
+        garam that does not read it answers for every organization, and its
+        answer has no `orgs`.
       x-go-name: OnlyOrg
       schema:
         type: string
@@ -18192,13 +18204,14 @@ components:
           maxItems: 3
           description: >-
             The teams the other one is in, in that organization, by name,
-            of those the caller may read. Empty for a group.
+            of those on which the caller holds `iam:group.read`. The rest
+            are left out and not told of. Empty for a group.
           items:
             $ref: '#/components/schemas/MyChatTeam'
         moreTeams:
           type: integer
           minimum: 0
-          description: How many more of those the caller may read.
+          description: How many more there are of those on which the caller holds `iam:group.read`.
     MyChatTeam:
       type: object
       required: [grn, name]

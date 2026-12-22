@@ -6452,14 +6452,14 @@ type MyChat struct {
 	Group bool         `json:"group"`
 	Last  *ChatMessage `json:"last,omitempty"`
 
-	// MoreTeams How many more of those the caller may read.
+	// MoreTeams How many more there are of those on which the caller holds `iam:group.read`.
 	MoreTeams int `json:"moreTeams"`
 
 	// Org The organization's identifier.
 	Org     string `json:"org"`
 	OrgName string `json:"orgName"`
 
-	// Teams The teams the other one is in, in that organization, by name, of those the caller may read. Empty for a group.
+	// Teams The teams the other one is in, in that organization, by name, of those on which the caller holds `iam:group.read`. The rest are left out and not told of. Empty for a group.
 	Teams  []MyChatTeam `json:"teams"`
 	Unread int          `json:"unread"`
 
@@ -8303,7 +8303,7 @@ type ListMyBotRepliesParams struct {
 
 // ListMyChatsParams defines parameters for ListMyChats.
 type ListMyChatsParams struct {
-	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there.
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
 	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
 
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -8336,7 +8336,7 @@ type ListCoworkCopyCommentsParams struct {
 
 // ListMyCoworkNoticesParams defines parameters for ListMyCoworkNotices.
 type ListMyCoworkNoticesParams struct {
-	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there.
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
 	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
 
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -8369,7 +8369,7 @@ type ExportCoworkSharedPageParams struct {
 
 // ListMyCoworkTasksParams defines parameters for ListMyCoworkTasks.
 type ListMyCoworkTasksParams struct {
-	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there.
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
 	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
 
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -8381,7 +8381,7 @@ type ListMyCoworkTasksParams struct {
 
 // ListMyDoneCoworkTasksParams defines parameters for ListMyDoneCoworkTasks.
 type ListMyDoneCoworkTasksParams struct {
-	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there.
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
 	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
 
 	// From Done at or after this time.
@@ -8399,7 +8399,7 @@ type ListMyDoneCoworkTasksParams struct {
 
 // ListMyOrgMailParams defines parameters for ListMyOrgMail.
 type ListMyOrgMailParams struct {
-	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there.
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
 	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
 
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -9898,7 +9898,7 @@ type ClientInterface interface {
 	//
 	// What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
 	//
-	// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `unread` is of what was read. garam does not serve this yet.
+	// Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. garam does not serve this yet, and a garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
 	//
 	// Corresponds with GET /v1/me/chats (the `ListMyChats` operationId).
 	ListMyChats(ctx context.Context, params *ListMyChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10010,7 +10010,7 @@ type ClientInterface interface {
 
 	// ListMyCoworkNotices List what others' changes in Cowork tell the caller, in every organization.
 	//
-	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`; a notice of no organization is answered without `org` alone.
+	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
 	//
 	// Corresponds with GET /v1/me/cowork/notices (the `ListMyCoworkNotices` operationId).
 	ListMyCoworkNotices(ctx context.Context, params *ListMyCoworkNoticesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10133,14 +10133,16 @@ type ClientInterface interface {
 	//
 	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
 	//
-	// Each organization is read by itself and `orgs` says how each went. One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice (garam-server ADR-0395 decision 7).
+	// garam reads every organization as one: one that cannot be read fails the whole answer, `org` is not read, and `orgs` is absent.
+	//
+	// Once it serves garam-server ADR-0395 decision 7, each organization is read by itself and `orgs` says how each went. One that could not be read then keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
 	//
 	// Corresponds with GET /v1/me/cowork/tasks (the `ListMyCoworkTasks` operationId).
 	ListMyCoworkTasks(ctx context.Context, params *ListMyCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyDoneCoworkTasks List the caller's tasks that are done, in every organization.
 	//
-	// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`.
+	// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says.
 	//
 	// Corresponds with GET /v1/me/cowork/tasks/done (the `ListMyDoneCoworkTasks` operationId).
 	ListMyDoneCoworkTasks(ctx context.Context, params *ListMyDoneCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10149,7 +10151,7 @@ type ClientInterface interface {
 	//
 	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 	// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
-	// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
+	// Once garam reads each organization by itself, organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; until then this is one read of them all, `org` is not read, and `orgs` is absent. `orgs` is to have those the caller is a member of now; the mail of one they left is answered without `org` alone.
 	//
 	// Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 	ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14490,7 +14492,7 @@ func (c *Client) SwitchOffPersonalBot(ctx context.Context, personalBotSlug Perso
 //
 // What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
 //
-// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `unread` is of what was read. garam does not serve this yet.
+// Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. garam does not serve this yet, and a garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
 //
 // Corresponds with GET /v1/me/chats (the `ListMyChats` operationId).
 func (c *Client) ListMyChats(ctx context.Context, params *ListMyChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14742,7 +14744,7 @@ func (c *Client) SetCoworkCopyShares(ctx context.Context, coworkCopySource Cowor
 
 // ListMyCoworkNotices List what others' changes in Cowork tell the caller, in every organization.
 //
-// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`; a notice of no organization is answered without `org` alone.
+// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
 //
 // Corresponds with GET /v1/me/cowork/notices (the `ListMyCoworkNotices` operationId).
 func (c *Client) ListMyCoworkNotices(ctx context.Context, params *ListMyCoworkNoticesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15015,7 +15017,9 @@ func (c *Client) ExportCoworkSharedPage(ctx context.Context, coworkShareID Cowor
 //
 // The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
 //
-// Each organization is read by itself and `orgs` says how each went. One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice (garam-server ADR-0395 decision 7).
+// garam reads every organization as one: one that cannot be read fails the whole answer, `org` is not read, and `orgs` is absent.
+//
+// Once it serves garam-server ADR-0395 decision 7, each organization is read by itself and `orgs` says how each went. One that could not be read then keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
 //
 // Corresponds with GET /v1/me/cowork/tasks (the `ListMyCoworkTasks` operationId).
 func (c *Client) ListMyCoworkTasks(ctx context.Context, params *ListMyCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15032,7 +15036,7 @@ func (c *Client) ListMyCoworkTasks(ctx context.Context, params *ListMyCoworkTask
 
 // ListMyDoneCoworkTasks List the caller's tasks that are done, in every organization.
 //
-// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`.
+// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says.
 //
 // Corresponds with GET /v1/me/cowork/tasks/done (the `ListMyDoneCoworkTasks` operationId).
 func (c *Client) ListMyDoneCoworkTasks(ctx context.Context, params *ListMyDoneCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15051,7 +15055,7 @@ func (c *Client) ListMyDoneCoworkTasks(ctx context.Context, params *ListMyDoneCo
 //
 // Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 // What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
-// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
+// Once garam reads each organization by itself, organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; until then this is one read of them all, `org` is not read, and `orgs` is absent. `orgs` is to have those the caller is a member of now; the mail of one they left is answered without `org` alone.
 //
 // Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 func (c *Client) ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -42196,7 +42200,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
 	//
-	// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `unread` is of what was read. garam does not serve this yet.
+	// Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. garam does not serve this yet, and a garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -42320,7 +42324,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyCoworkNoticesWithResponse List what others' changes in Cowork tell the caller, in every organization.
 	//
-	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`; a notice of no organization is answered without `org` alone.
+	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -42457,7 +42461,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
 	//
-	// Each organization is read by itself and `orgs` says how each went. One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice (garam-server ADR-0395 decision 7).
+	// garam reads every organization as one: one that cannot be read fails the whole answer, `org` is not read, and `orgs` is absent.
+	//
+	// Once it serves garam-server ADR-0395 decision 7, each organization is read by itself and `orgs` says how each went. One that could not be read then keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -42466,7 +42472,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyDoneCoworkTasksWithResponse List the caller's tasks that are done, in every organization.
 	//
-	// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`.
+	// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -42477,7 +42483,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 	// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
-	// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
+	// Once garam reads each organization by itself, organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; until then this is one read of them all, `org` is not read, and `orgs` is absent. `orgs` is to have those the caller is a member of now; the mail of one they left is answered without `org` alone.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -73532,7 +73538,7 @@ func (c *ClientWithResponses) SwitchOffPersonalBotWithResponse(ctx context.Conte
 //
 // What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
 //
-// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `unread` is of what was read. garam does not serve this yet.
+// Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. garam does not serve this yet, and a garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -73740,7 +73746,7 @@ func (c *ClientWithResponses) SetCoworkCopySharesWithResponse(ctx context.Contex
 
 // ListMyCoworkNoticesWithResponse List what others' changes in Cowork tell the caller, in every organization.
 //
-// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`; a notice of no organization is answered without `org` alone.
+// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -73967,7 +73973,9 @@ func (c *ClientWithResponses) ExportCoworkSharedPageWithResponse(ctx context.Con
 //
 // The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
 //
-// Each organization is read by itself and `orgs` says how each went. One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice (garam-server ADR-0395 decision 7).
+// garam reads every organization as one: one that cannot be read fails the whole answer, `org` is not read, and `orgs` is absent.
+//
+// Once it serves garam-server ADR-0395 decision 7, each organization is read by itself and `orgs` says how each went. One that could not be read then keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -73982,7 +73990,7 @@ func (c *ClientWithResponses) ListMyCoworkTasksWithResponse(ctx context.Context,
 
 // ListMyDoneCoworkTasksWithResponse List the caller's tasks that are done, in every organization.
 //
-// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`.
+// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -73999,7 +74007,7 @@ func (c *ClientWithResponses) ListMyDoneCoworkTasksWithResponse(ctx context.Cont
 //
 // Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 // What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
-// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
+// Once garam reads each organization by itself, organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; until then this is one read of them all, `org` is not read, and `orgs` is absent. `orgs` is to have those the caller is a member of now; the mail of one they left is answered without `org` alone.
 //
 // Returns a wrapper object for the known response body format(s).
 //

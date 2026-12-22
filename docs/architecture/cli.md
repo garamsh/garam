@@ -75,6 +75,8 @@ garam-cli gen` runs and `make -C garam-cli check-gen` holds current.
 - **Output.** `-o json` is the API's own answer. A table shows the
   answer's scalar properties in declared order, and an answer with none
   prints as JSON.
+  An organization that an answer of every organization could not read is
+  named on stderr, since the table has no row for it.
 - **Unknown words.** A word a noun does not hold, or a stray argument
   after it, is a usage error naming the word: exit 2, and no request is
   sent. It holds for every noun, derived or hand-written, and for the
@@ -91,7 +93,7 @@ garam-cli gen` runs and `make -C garam-cli check-gen` holds current.
   removed if garam refuses or cannot be reached. The command prints the
   answer without the secret and names the file on stderr; without
   `--out`, or with a file already there, it sends nothing.
-- **Coverage.** Each of the platform's 369 operations
+- **Coverage.** Each of the platform's 370 operations
   is derived, served by a hand-written command, excluded with its
   reason, or pending, and in exactly one of those. `cligen` refuses
   anything else, and so does

@@ -36,7 +36,7 @@ func TestAPIOperations_PlaceEveryOperationOfTheSpecification(t *testing.T) {
 	}{
 		// The counts docs/architecture/cli.md §Coverage states; an
 		// operation added or removed changes both.
-		{"../../../api/openapi.yaml", "commands.yaml", apiOperations, 369},
+		{"../../../api/openapi.yaml", "commands.yaml", apiOperations, 370},
 	} {
 		t.Run(tc.config, func(t *testing.T) {
 			raw, err := os.ReadFile(tc.spec)
@@ -259,13 +259,15 @@ func TestAPICommand_ReadsAWrappedListAsRows(t *testing.T) {
 
 // TestAPICommand_ReadsTheRowsTheConfigurationNames: a list of every
 // organization answers its rows beside how each organization went, and
-// the table's rows are the list's own.
+// the table's rows are the list's own. One that was not read is named
+// beside the table.
 func TestAPICommand_ReadsTheRowsTheConfigurationNames(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/v1/me/org-mail", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"mail":[{"id":"mail-1","org":"acme","orgName":"Acme"}],` +
-			`"orgs":[{"org":"acme","name":"Acme","state":"read"},{"org":"zeta","name":"Zeta","state":"slow"}]}`))
+			`"orgs":[{"org":"acme","name":"Acme","state":"read"},{"org":"zeta","name":"Zeta","state":"slow"},` +
+			`{"org":"yarn","name":"Yarn","state":"unavailable"}]}`))
 	}))
 	t.Cleanup(srv.Close)
 	signedInTo(t, srv.URL)
@@ -276,6 +278,12 @@ func TestAPICommand_ReadsTheRowsTheConfigurationNames(t *testing.T) {
 	require.Len(t, lines, 2, stdout)
 	assert.Regexp(t, `^ID\s+ORG`, lines[0])
 	assert.Regexp(t, `^mail-1\s+acme`, lines[1])
+	assert.Equal(t, "zeta did not answer in time and is not in the list.\n"+
+		"yarn could not be read and is not in the list.\n", stderr)
+
+	_, stderr, _, err = runRoot(t, "me", "org-mail", "list", "--endpoint", srv.URL, "-o", "json")
+	require.NoError(t, err)
+	assert.Empty(t, stderr, "the JSON has them itself")
 }
 
 // TestAuditRecordsList_ReadsAPageAndSaysARefusal: the generated command

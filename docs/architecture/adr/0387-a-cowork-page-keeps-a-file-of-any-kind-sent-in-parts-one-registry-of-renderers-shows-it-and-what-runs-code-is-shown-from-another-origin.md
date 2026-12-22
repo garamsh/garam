@@ -60,7 +60,15 @@ bytes are kept, sealed, counted and deleted.
 
    Each asks `document.write` on the page the file goes to, and only who
    started an upload continues it. An upload lapses 24 hours after its
-   last part. `putCoworkPageFile` stays for a file of up to 8 MiB.
+   last part. `putCoworkPageFile` stays for a file of up to 8 MiB. Parts
+   are numbered from 0, and an empty file has none.
+
+   The name given at the start is the file's own, kept sealed with it.
+   It picks among the text formats (decision 4) and is what a download
+   is saved as. A new page takes it as its title. A replaced page's
+   title changes to it only where that title equals the old file's name.
+   A file kept without a name is downloaded under its page's title, and
+   replacing it leaves the title.
 
    What a deleted file took is still counted for seven days.
    `getCoworkUsage` and a refusal for lack of room say how much of it is
@@ -149,7 +157,9 @@ bytes are kept, sealed, counted and deleted.
      `srcdoc` and have no address, so it costs them nothing. The same
      test sends the frame to a console address. Were one to load, the
      frame's sandbox would still give it an opaque origin.
-   - Where no view host is set, HTML and SVG are drawn as their source.
+   - Where no view host is set, `viewCoworkFile` is 409
+     `cowork.view_unconfigured`, and HTML and SVG are drawn as their
+     source.
 7. **A PDF is drawn by pdf.js in the page, and none of its code runs.**
    It is drawn to a canvas through the library, not the bundled viewer:
    no scripting, no XFA, no form layer, `isEvalSupported: false`, and

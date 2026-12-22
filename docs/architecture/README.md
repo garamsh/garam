@@ -2853,3 +2853,8 @@ ADRs:
   gives no key, says so with a button that asks again, and holds nothing
   in memory as if kept; supersedes 0371 decision 4, and what 0377 and
   0379 say of holding it in memory, in part; accepted
+- [0389](./adr/0389-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)
+  — the desktop's Chat rows and menu row are marked unread with a dot
+  from read state the core keeps, menu counts are grey numbers, a chat
+  starts in a dialog and Cowork's row carries its actions; amends 0264,
+  0292, 0362 and 0365; accepted

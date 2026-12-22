@@ -84,7 +84,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   supersedes ADR 0230's topic conversations; migration 0039 folded the
   topics kept into it), and a bot's `send_chat` answers it.
   `internal/app/` binds sending, conversations, the inbox, held
-  messages, grant requests and the settings to the page.
+  messages, grant requests and the settings to the page. A chat a bot
+  sent the owner is unread until the page shows the chat
+  (`MessageService.MarkChatRead`), and `Conversations` answers each
+  one's unread count
+  ([ADR 0389](./adr/0389-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
 - The owner's chat carries up to 10 files, each up to 10 MiB and all up
   to 25 MiB (`MessageService.SendMessageWithFiles`). The hub keeps each
   file's name, type and bytes in `message_files` with the message; an

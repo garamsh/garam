@@ -114,7 +114,7 @@ func main() {
 	unsent := cowork.Unsent()
 	garam := account.RegisteredBots{Client: signedIn}
 	reporter := presence.NewService(local, app.NewPresenceRoster(hub.Registered, garam, hub.PersonalRemovals),
-		app.NewPresenceWork(hub.Messages, hub.HeldTasks), garam, hub.Registered, place.ClockSleep, time.Now)
+		app.NewPresenceWork(hub.Messages, hub.HeldTasks), app.NewPresenceRunner(garam), hub.Registered, place.ClockSleep, time.Now)
 	hooks := app.AccountHooks{SignedIn: func(ctx context.Context) {
 		reporter.Again()
 		personalBots.Retry(ctx)

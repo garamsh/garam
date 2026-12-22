@@ -91,6 +91,9 @@ func (s *Store) coworkPage(p page.Page, body bool) document.CoworkPage {
 		out.Body = &p.Body
 	}
 	out.CommentsState = s.commentsState(p.ID)
+	if p.File != nil {
+		out.File = &document.CoworkPageFile{Type: p.File.MediaType, Size: int64(p.File.Bytes)}
+	}
 	return out
 }
 
@@ -212,6 +215,17 @@ func (s *Store) place(p *page.Page, after string) error {
 // CreatePage makes a blank page under parent, the top where empty,
 // after the sibling after, first where empty.
 func (s *Store) CreatePage(_ context.Context, author, parent, after string) (document.CoworkPage, error) {
+	return s.createPage(author, parent, after, nil)
+}
+
+// CreateDrawer makes a blank drawer at the top after the sibling after,
+// first where empty.
+func (s *Store) CreateDrawer(_ context.Context, author, after string) (document.CoworkPage, error) {
+	sheet := cowork.NewDrawer()
+	return s.createPage(author, "", after, &sheet)
+}
+
+func (s *Store) createPage(author, parent, after string, sheet *cowork.Sheet) (document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.vault.Locked(); err != nil {
@@ -228,7 +242,7 @@ func (s *Store) CreatePage(_ context.Context, author, parent, after string) (doc
 	}
 	p := page.Page{
 		ID: id.String(), Parent: parent, Kind: cowork.PageKind("page"),
-		Properties: map[cowork.PropertyID]json.RawMessage{}, Author: author, CreatedAt: s.now().UTC(),
+		Properties: map[cowork.PropertyID]json.RawMessage{}, Sheet: sheet, Author: author, CreatedAt: s.now().UTC(),
 	}
 	if err := s.place(&p, after); err != nil {
 		return document.CoworkPage{}, err
@@ -315,6 +329,11 @@ func (s *Store) SetPageSheet(_ context.Context, editor, id string, sheet cowork.
 	if p.Version != version {
 		return document.CoworkPage{}, document.ErrStalePage
 	}
+	sheet = sheet.Keep(p.Sheet)
+	if err := cowork.CheckDrawer(p.Kind, s.parentOf(p), p.Reserved, sheet, p.Sheet); err != nil {
+		return document.CoworkPage{}, err
+	}
+	sheet = sheet.AddList(p.Sheet)
 	sheet.Properties = slices.Clone(sheet.Properties)
 	for i, d := range sheet.Properties {
 		if d.ID == "" {
@@ -649,7 +668,7 @@ func propertyIDs(a, b map[cowork.PropertyID]json.RawMessage) []cowork.PropertyID
 
 // QueryPageView answers a page's children as its view of layout filters
 // and sorts them, and in their order where its sheet has no such view.
-func (s *Store) QueryPageView(_ context.Context, id string, layout cowork.Layout) ([]document.CoworkPage, error) {
+func (s *Store) QueryPageView(_ context.Context, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.vault.Locked(); err != nil {
@@ -665,9 +684,16 @@ func (s *Store) QueryPageView(_ context.Context, id string, layout cowork.Layout
 	if p.Sheet != nil {
 		sheet = *p.Sheet
 	}
-	i := slices.IndexFunc(sheet.Views, func(v cowork.View) bool { return v.Layout == layout })
-	if i >= 0 && (len(sheet.Views[i].Filter) > 0 || len(sheet.Views[i].Sort) > 0) {
-		compiled, err := sheet.Views[i].Compile(defs, cowork.Context{})
+	view := cowork.View{ID: string(layout), Layout: layout}
+	if i := slices.IndexFunc(sheet.Views, func(v cowork.View) bool { return v.Layout == layout }); i >= 0 {
+		view = sheet.Views[i]
+	}
+	query := cowork.Query{Filter: view.Filter, Sort: view.Sort}
+	if sort != nil {
+		query.Sort = []cowork.SortKey{*sort}
+	}
+	if len(query.Filter) > 0 || len(query.Sort) > 0 {
+		compiled, err := query.Compile(defs, cowork.Context{})
 		if err != nil {
 			return nil, err
 		}
@@ -681,7 +707,14 @@ func (s *Store) QueryPageView(_ context.Context, id string, layout cowork.Layout
 					}
 				}
 			}
-			rows = append(rows, cowork.Row{ID: k.ID, Title: k.Title, Position: position(n), Values: values})
+			row := cowork.Row{
+				ID: k.ID, Title: k.Title, Position: position(n), Values: values,
+				Changed: k.ChangedAt, Size: int64(len(k.Body)), Type: string(k.Kind),
+			}
+			if k.File != nil {
+				row.Size, row.Type = int64(k.File.Bytes), k.File.MediaType
+			}
+			rows = append(rows, row)
 		}
 		ordered := []page.Page{}
 		for _, row := range compiled.Apply(rows) {

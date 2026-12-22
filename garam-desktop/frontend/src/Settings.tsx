@@ -5,6 +5,7 @@ import type { Person } from "./account";
 import { Automations } from "./Automations";
 import { AiSettings } from "./AiAccounts";
 import { Connectors } from "./Connectors";
+import { Groups } from "./Groups";
 import { JoinOrg } from "./JoinOrg";
 import { useT } from "./i18n";
 import { Look } from "./Look";
@@ -24,6 +25,7 @@ export const SECTIONS = {
   notifications: "settings.notifications",
   look: "settings.look",
   connectors: "settings.connectors",
+  groups: "settings.groups",
   advanced: "settings.advanced",
 } as const satisfies Record<string, Word>;
 
@@ -139,6 +141,12 @@ function Page({
         <div className="flex flex-col gap-8 [&>*+*]:border-t [&>*+*]:pt-6">
           <Connectors core={core} />
           <Secrets core={core} />
+        </div>
+      );
+    case "groups":
+      return (
+        <div className="pt-2">
+          <Groups core={core} />
         </div>
       );
     case "advanced":

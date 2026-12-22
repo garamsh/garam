@@ -225,11 +225,16 @@ test.each([
       commentsState: { open: 1, revision },
     });
     const list = space.pages.list;
-    space.pages.list = async (trashed) =>
-      (await list(trashed)).map((one) => ({
-        ...one,
-        commentsState: { open: 1, revision },
-      }));
+    space.pages.list = async (trashed) => {
+      const read = await list(trashed);
+      return {
+        ...read,
+        pages: read.pages.map((one) => ({
+          ...one,
+          commentsState: { open: 1, revision },
+        })),
+      };
+    };
     const p = port(space);
     await p.getPage("n-Plan");
     const changed = vi.fn();
@@ -276,4 +281,36 @@ test("an open page is not asked again while the read before is out", async () =>
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("a drawer is a marked top page, and a server that drops the mark is told of", async () => {
+  const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
+  const stored = await space.pages.get("n-Readme");
+  const marked = { ...stored, sheet: { ...stored.sheet, drawer: true } };
+  space.pages.createDrawer = vi.fn(async () => marked);
+  const p = port(space);
+
+  expect((await p.createPage(null, undefined, { drawer: true })).drawer).toBe(
+    true,
+  );
+
+  space.pages.createDrawer = vi.fn(async () => stored);
+  await expect(
+    p.createPage(null, undefined, { drawer: true }),
+  ).rejects.toMatchObject({ code: "cowork.drawer_unknown" });
+});
+
+test("a list in an order of its own is asked of the core", async () => {
+  const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
+  space.pages.queryView = vi.fn(async () => []);
+  const p = port(space);
+
+  await p.queryView("n-Readme", "list", {
+    sort: { by: "size", desc: true },
+  });
+
+  expect(space.pages.queryView).toHaveBeenCalledWith("n-Readme", "list", {
+    property: ".size",
+    direction: "descending",
+  });
 });

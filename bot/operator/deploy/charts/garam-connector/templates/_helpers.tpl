@@ -6,6 +6,13 @@ ConfigMap names are its flags' defaults, which the manager's flags name too.
 {{- define "garam-connector.identitySecret" -}}garam-connector-identity{{- end -}}
 {{- define "garam-connector.trustConfigMap" -}}garam-connector-trust{{- end -}}
 {{- define "garam-connector.certificateSecret" -}}garam-connector-bot-token{{- end -}}
+{{/* The Secrets the key pins are kept in, as a JSON list, divided by Bot (ADR 0131). Another number begins
+every pin again, which refuses the credentials issued before it. */}}
+{{- define "garam-connector.keyPinsSecrets" -}}
+{{- $names := list -}}
+{{- range $i := until 16 }}{{ $names = append $names (printf "garam-connector-key-pins-%d" $i) }}{{ end -}}
+{{- toJson $names -}}
+{{- end -}}
 {{- define "garam-connector.claimName" -}}garam-connector-claim{{- end -}}
 {{- define "garam-connector.audience" -}}garam-connector{{- end -}}
 {{- define "garam-connector.botTokenPort" -}}8443{{- end -}}

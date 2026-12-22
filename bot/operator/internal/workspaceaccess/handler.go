@@ -100,21 +100,32 @@ func (s *service) authenticate(r *http.Request) (caller, error) {
 	if !namesOnly(r.Header.Values(headerBot), held.bot) {
 		return c, fmt.Errorf("%w: Garam-Bot names another bot than the credential's", errUnknownBot)
 	}
-	thumbprint, err := s.proofs.verify(r, credential)
+	thumbprint, err := s.proofs.verify(r, credential, held)
 	if err != nil {
 		return c, err
 	}
 	c.instance = instance{
 		namespace: held.bot.Namespace, name: held.object.Name, pod: pod.UID, container: pod.Container,
 	}
-	if !s.pins.take(c.instance, thumbprint) {
+	holder := pinnedPod{bot: held.bot, name: held.object.Name, uid: pod.UID}
+	pinned, err := s.pins.take(ctx, holder, pod.run(), thumbprint)
+	if err != nil {
+		return c, err
+	}
+	if !pinned {
 		// A restart the binding cache has not seen yet is a new instance, so read the Pod again first.
 		again, err := s.instanceOf(ctx, held, declared, true)
 		if err != nil {
 			return c, err
 		}
 		c.instance.container = again.Container
-		if again.Container == pod.Container || !s.pins.take(c.instance, thumbprint) {
+		if again.Container == pod.Container {
+			return c, errKey
+		}
+		if pinned, err = s.pins.take(ctx, holder, again.run(), thumbprint); err != nil {
+			return c, err
+		}
+		if !pinned {
 			return c, errKey
 		}
 	}

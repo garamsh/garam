@@ -132,21 +132,21 @@ conformance-server: ## Run conformance.md's server suite against the reference s
 	exit $$status
 
 # The client suite against cmd/connector, every placeholder of conformance.md's command line given,
-# and the identity Secret the connector chart creates empty (ADR 0091). Its tests run in parallel, so
+# and the Secrets the connector chart creates empty (ADR 0091, ADR 0131). Its tests run in parallel, so
 # client/reports/at-least-every-5m's real five minutes overlap the rest. It starts envtest and one
 # connector per test, so it is a heavy job.
 CONFORMANCE_CONNECTOR ?= $(LOCALBIN)/connector
 CONFORMANCE_CLIENT ?= $(CONFORMANCE_CONNECTOR) --garam-url={base-url} --garam-root-file={trust-file} \
 	--registration-token-file={token-file} --release-namespace={release-namespace} --release-name={release-name} \
 	--watch-namespaces={watch-namespaces} --rotation-period={rotation-period} --report-only={report-only} \
-	--bot-token-address={listen-address}
+	--bot-token-address={listen-address} --key-pins-secrets=garam-connector-key-pins-0
 .PHONY: conformance-client
 conformance-client: setup-envtest ## Run conformance.md's client suite against cmd/connector.
 	go build -o "$(CONFORMANCE_CONNECTOR)" ./cmd/connector
 	@log=$$(mktemp); status=0; \
 	cd $(CONFORMANCE_MODULE) || exit 1; \
 	KUBEBUILDER_ASSETS="$$("$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" \
-	CONFORMANCE_CLIENT='$(CONFORMANCE_CLIENT)' CONFORMANCE_CLIENT_SECRETS=garam-connector-identity \
+	CONFORMANCE_CLIENT='$(CONFORMANCE_CLIENT)' CONFORMANCE_CLIENT_SECRETS=garam-connector-identity,garam-connector-key-pins-0 \
 		go test -tags=conformance $(CONFORMANCE_DIR)/client/ -v -count=1 -parallel 12 -timeout 20m 2>&1 | tee "$$log" || status=$$?; \
 	echo "conformance-client: every test of conformance.md's client suite, against cmd/connector:" \
 		"$$(grep -c '^    --- PASS' "$$log") passed, $$(grep -c '^    --- FAIL' "$$log") failed," \

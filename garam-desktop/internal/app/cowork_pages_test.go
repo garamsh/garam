@@ -72,10 +72,11 @@ func TestCoworkPageService_ALockedCoworkSaysSoAndUnlockOpensWhatTheDiskHeld(t *t
 	pages, err := s.Pages(t.Context(), "", false)
 	require.NoError(t, err)
 	var ids []string
-	for _, p := range pages {
+	for _, p := range pages.Pages {
 		ids = append(ids, p.ID)
 	}
 	assert.Contains(t, ids, kept.ID)
+	assert.True(t, pages.Drawers, "this PC's pages keep drawers")
 	assert.Equal(t, []string{app.CoworkChanged}, told)
 	assert.Equal(t, 1, moved)
 }

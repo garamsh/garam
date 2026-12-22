@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/go-jose/go-jose/v4"
@@ -80,7 +81,7 @@ func (p Pods) Pod(ctx context.Context, namespace, name string) (bottoken.Pod, bo
 	read := bottoken.Pod{
 		UID: string(pod.UID), ServiceAccount: pod.Spec.ServiceAccountName, Deleting: pod.DeletionTimestamp != nil,
 	}
-	read.Container = runtimeContainer(pod)
+	read.Container, read.Started, read.Restarts = runtimeContainer(pod)
 	owner := metav1.GetControllerOf(pod)
 	if owner == nil || owner.APIVersion != "apps/v1" || owner.Kind != "StatefulSet" {
 		return read, true, nil
@@ -102,18 +103,18 @@ func (p Pods) Pod(ctx context.Context, namespace, name string) (bottoken.Pod, bo
 	return read, true, nil
 }
 
-// runtimeContainer is the containerID of pod's runtime container while it runs, and empty while it does not
-// or the Pod is being deleted.
-func runtimeContainer(pod *corev1.Pod) string {
+// runtimeContainer is the containerID of pod's runtime container while it runs, when it started and how
+// often it restarted, and empty while it does not run or the Pod is being deleted.
+func runtimeContainer(pod *corev1.Pod) (id string, started time.Time, restarts int32) {
 	if pod.DeletionTimestamp != nil {
-		return ""
+		return "", time.Time{}, 0
 	}
 	for _, status := range pod.Status.ContainerStatuses {
 		if status.Name == RuntimeContainer && status.State.Running != nil {
-			return status.ContainerID
+			return status.ContainerID, status.State.Running.StartedAt.Time, status.RestartCount
 		}
 	}
-	return ""
+	return "", time.Time{}, 0
 }
 
 // TrustStore is the ConfigMap Name in Namespace, under Key. The chart creates it empty, and the

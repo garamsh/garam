@@ -343,13 +343,15 @@ person's task done by their bot** ([ADR-0398](./adr/0398-the-menu-holds-the-pers
 One function of the core is to decide, from what the daemon says, the
 mark of this PC's bots, which the page decides for now. A task whose
 assignee is the person is to
-have "Assign to my bot", which lists their personal bots and starts the
-one picked.
+have "Assign to my bot", which lists their personal bots, each with the
+name of its PC where garam has one
+([ADR-0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)),
+and starts the one picked.
 
 Settings holds the person's sections (profile, AI accounts, notifications,
-look), this PC's (connectors, secrets, automations, workspaces, bot-to-bot
-limits, advanced) and, with no organization or when asked for, Join /
-Create: joining one of the account's organizations, and a link to garam.sh,
+look), this PC's (connectors, secrets, groups, automations, workspaces,
+bot-to-bot limits, advanced) and, with no organization or when asked for,
+Join / Create: joining one of the account's organizations, and a link to garam.sh,
 which makes accounts and organizations. The organization's own screens
 are the lower group's ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
 Teams' bots lists in one table
@@ -366,19 +368,23 @@ Its people lists who is in it, people and bots together (the registered
 bots of this PC and the bots on its clusters, ADR-0365),
 with the person's own membership and leaving; Manage, for an owner or
 admin, holds an overview, members with the invitations to the
-organization, groups, bots and clusters, the requests of bots to join,
+organization, bot clusters, the requests of bots to join,
 the access log, read from the platform in one call for every registered
 bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)), and the organization's settings
 ([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
 which asks `/v1/me` and the organization's members; one the organization does
-not list is a member's. The hub holds the groups
-on this PC, under no organization, and every organization chosen shows the
-same ones. The Inbox's Notifications hold the mail an administrator sent to every
+not list, or the core could not read, is a member's. The hub holds the groups
+on this PC, under no organization, so Settings holds them and no
+organization's Admin does
+([ADR-0397](./adr/0397-the-desktop-keeps-this-pcs-groups-in-settings-and-its-manage-invites-and-confirms-in-dialogs.md)).
+The Inbox's Notifications hold the mail an administrator sent to every
 member, read through `OrgMailService`, as notices that only inform, with no reply
 and no mark ([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). Admin's members lists the organization's people with their roles
 (`OrganizationService.Members`) and changes a role, removes a member or
 hands the owner's ownership over, each through the platform's member
-calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md));
+calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md)).
+It lists the bots of the organization's teams beside the people, read
+through `TeamService`, which also adds either to a team;
 an admin is not offered an owner's row or the owner role, and the
 platform refuses what the role does not allow. Leaving offers two
 leaves: `OrganizationService.Leave` only forgets the organization on this PC
@@ -947,20 +953,18 @@ keyring, and calls the connectors' servers itself.
   answers no more. A frame of the app reaches no bound call: a runtime
   call needs a key the core hands the top page as it loads, and the
   page's `frame-src` is the file port alone.
-- Drawers in Cowork are not built
-  ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)).
-  What is decided, for both spaces: a drawer is a top page whose sheet
-  says so, made by a button beside the tree's heading or from a top
-  page's menu; it opens on the list of what it holds, and files dropped
-  on it become pages in it; a file under a page is no row of the tree;
-  and a move that changes who may reach a page says so. `lib/cowork`
-  holds the mark's rules, the list layout and the sorts by a page's
-  facts, and `api/openapi.yaml` their fields; the shared screens of
-  `lib/design` draw a drawer, its list and its moves through a port
-  whose drawer calls no app gives yet, and no keeper applies the
-  rules. Until then a
-  page is called a drawer only by the projection onto nodes above,
-  wherever it has a sheet.
+- The app makes and shows drawers
+  ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)):
+  the core marks, keeps and orders them in both spaces, the tree makes
+  one and takes files let go on its row, a file under a page is no row,
+  "Move…" and the trash stand in a list's rows, and a move says what it
+  changed. An organization's pages are read as one tree, a level at a
+  time where the server answers none or a tree at its bound, and the two
+  controls that make a drawer are drawn only where the listing says the
+  server knows drawers. The pages are read once more after files sent
+  into a drawer are all kept. The order picked for a list lasts while
+  the page is open. The palette offers no drawer command and no search
+  inside a drawer. The web does not build drawers yet.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,

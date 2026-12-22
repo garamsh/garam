@@ -20,17 +20,24 @@ import (
 // maxProof bounds a proof read, as a DPoP proof of ES256 is well under a KiB.
 const maxProof = 4 << 10
 
+// proofMargin is how far ahead of the server's clock a process's may be for a proof it signed before the
+// server started to be refused still.
+const proofMargin = 5 * time.Second
+
 // proofs verifies each request's DPoP proof and remembers the jti of each it took (PROOF-1).
 type proofs struct {
 	// origins are the scheme://host[:port] a process reaches the server at, the only ones a htu names.
 	origins map[string]bool
 	now     func() time.Time
+	// started is when this process started. A process before it may have taken the jti of a proof signed
+	// before then (ADR 0131).
+	started time.Time
 
 	mu   sync.Mutex
 	seen map[string]time.Time
 }
 
-func newProofs(origins []string, now func() time.Time) (*proofs, error) {
+func newProofs(origins []string, now func() time.Time, started time.Time) (*proofs, error) {
 	held := make(map[string]bool, len(origins))
 	for _, origin := range origins {
 		u, err := url.Parse(origin)
@@ -42,25 +49,26 @@ func newProofs(origins []string, now func() time.Time) (*proofs, error) {
 	if len(held) == 0 {
 		return nil, errors.New("no origin is configured")
 	}
-	return &proofs{origins: held, now: now, seen: map[string]time.Time{}}, nil
+	// A proof's iat is in whole seconds.
+	return &proofs{origins: held, now: now, started: started.Truncate(time.Second), seen: map[string]time.Time{}}, nil
 }
 
 // verify answers the thumbprint of the key of the request's one proof, for its method, URL and
-// credential, or errProof.
-func (p *proofs) verify(r *http.Request, credential string) (string, error) {
-	thumbprint, err := p.check(r, credential)
+// credential, which verified as held, or errProof.
+func (p *proofs) verify(r *http.Request, credential string, held bound) (string, error) {
+	thumbprint, err := p.check(r, credential, held)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", errProof, err)
 	}
 	return thumbprint, nil
 }
 
-func (p *proofs) check(r *http.Request, credential string) (string, error) {
-	held := r.Header.Values(access.HeaderProof)
-	if len(held) != 1 || len(held[0]) > maxProof {
+func (p *proofs) check(r *http.Request, credential string, held bound) (string, error) {
+	sent := r.Header.Values(access.HeaderProof)
+	if len(sent) != 1 || len(sent[0]) > maxProof {
 		return "", errors.New("not one proof")
 	}
-	signed, err := jose.ParseSignedCompact(held[0], []jose.SignatureAlgorithm{jose.ES256})
+	signed, err := jose.ParseSignedCompact(sent[0], []jose.SignatureAlgorithm{jose.ES256})
 	if err != nil || len(signed.Signatures) != 1 {
 		return "", errors.New("not one ES256 signature")
 	}
@@ -96,6 +104,8 @@ func (p *proofs) check(r *http.Request, credential string) (string, error) {
 		return "", errors.New("it names another credential")
 	case claims.JTI == "" || now.Sub(time.Unix(claims.IAT, 0)).Abs() > access.ProofWindow:
 		return "", errors.New("it has no jti, or its iat is outside the window")
+	case p.servedBefore(held) && time.Unix(claims.IAT, 0).Before(p.started.Add(proofMargin)):
+		return "", errors.New("it was signed before this process started")
 	}
 	sum, err := header.JSONWebKey.Thumbprint(crypto.SHA256)
 	if err != nil {
@@ -108,6 +118,12 @@ func (p *proofs) check(r *http.Request, credential string) (string, error) {
 	}
 	p.seen[claims.JTI] = now
 	return base64.RawURLEncoding.EncodeToString(sum), nil
+}
+
+// servedBefore is whether a process before this one may have served held: it kept the pins this one found,
+// and held was issued before this one started, by a clock at most the leeway ahead.
+func (p *proofs) servedBefore(held bound) bool {
+	return held.since.Before(p.started) && held.issued.Before(p.started.Add(leeway))
 }
 
 // forget drops the jtis seen longer ago than a proof is remembered, on Run's tick rather than per

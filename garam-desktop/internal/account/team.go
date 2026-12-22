@@ -136,7 +136,7 @@ func (c *Client) Presence(ctx context.Context, org string) ([]Presence, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, err := api.ListPresenceWithResponse(ctx, org)
+	resp, err := api.ListPresenceWithResponse(ctx, org, nil)
 	if err != nil {
 		return nil, errorx.Wrap(err, "read who is online", errorx.KindUnavailable)
 	}

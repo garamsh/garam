@@ -29,6 +29,13 @@ export function Answer(space: string, page: string, question: string, d: documen
 }
 
 /**
+ * AssignErrand has a bot of the person's do an organization's task.
+ */
+export function AssignErrand(space: string, page: string, d: document$0.TaskErrandDraft): $CancellablePromise<document$0.Task> {
+    return $Call.ByID(128074234, space, page, d);
+}
+
+/**
  * Create makes a task.
  */
 export function Create(space: string, d: document$0.TaskDraft): $CancellablePromise<document$0.Task> {
@@ -41,6 +48,13 @@ export function Create(space: string, d: document$0.TaskDraft): $CancellableProm
  */
 export function Done(): $CancellablePromise<$models.TaskInbox> {
     return $Call.ByID(3177415587);
+}
+
+/**
+ * ErrandBots answers the person's personal bots, to give a task to.
+ */
+export function ErrandBots(): $CancellablePromise<document$0.ErrandBot[] | null> {
+    return $Call.ByID(3437692497);
 }
 
 /**
@@ -102,6 +116,13 @@ export function Questions(space: string, page: string): $CancellablePromise<docu
  */
 export function ReadNotice(fromServer: boolean, id: string): $CancellablePromise<void> {
     return $Call.ByID(3468828595, fromServer, id);
+}
+
+/**
+ * ReleaseErrand takes an organization's task back from the person's bot.
+ */
+export function ReleaseErrand(space: string, page: string): $CancellablePromise<void> {
+    return $Call.ByID(238522300, space, page);
 }
 
 /**

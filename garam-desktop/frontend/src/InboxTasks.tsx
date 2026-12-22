@@ -23,6 +23,7 @@ import type { CoworkCore } from "./cowork";
 import { useFormat, useT } from "./i18n";
 import { Avatar, Row } from "./InboxRow";
 import { RowsLoading } from "./Loading";
+import { TaskErrand } from "./TaskErrand";
 import type { Word } from "./messages.en";
 import {
   answeredInTime,
@@ -31,6 +32,7 @@ import {
   type TaskCalls,
 } from "./tasks";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type { Participant } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import { usePolled } from "./usePolled";
 import { useTaskScreenEnv } from "./useTaskScreenEnv";
 
@@ -325,9 +327,13 @@ export function TaskPane({
   openCowork,
   openLink,
   changed,
+  participants,
+  newBot,
 }: {
   core: CoworkCore & { tasks: TaskCalls };
   task: document.Task;
+  participants: readonly Participant[];
+  newBot: () => void;
   // Who is signed in; an organization's unsent words are kept by them.
   account?: string;
   openCowork?: (space: string, page: string, comment?: string) => void;
@@ -439,6 +445,13 @@ export function TaskPane({
             ))}
         </InboxDetailHead>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 py-9 max-md:px-4">
+          <TaskErrand
+            calls={core.tasks}
+            task={task}
+            participants={participants}
+            newBot={newBot}
+            changed={changed}
+          />
           {beginning && (
             <p className="mb-6 max-w-159 shrink-0 text-read wrap-anywhere whitespace-pre-line text-foreground/90">
               {beginning}

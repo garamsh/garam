@@ -44,6 +44,15 @@ export interface TaskCalls {
     page: string,
     question: string,
   ) => Promise<document.Task>;
+  // An organization's task given to one of the person's own bots, taken
+  // back, and the bots it can be given to (ADR-0398).
+  assignErrand: (
+    space: string,
+    page: string,
+    draft: document.TaskErrandDraft,
+  ) => Promise<document.Task>;
+  releaseErrand: (space: string, page: string) => Promise<void>;
+  errandBots: () => Promise<document.ErrandBot[]>;
   drafts: (space: string, page: string) => Promise<TaskDraft[]>;
   keepDraft: (space: string, draft: TaskDraft) => Promise<void>;
   dropDraft: (space: string, id: string) => Promise<void>;
@@ -113,6 +122,10 @@ export const taskCalls: TaskCalls = {
     CoworkTaskService.Answer(space, page, question, draft),
   withdraw: (space, page, question) =>
     CoworkTaskService.Withdraw(space, page, question),
+  assignErrand: (space, page, draft) =>
+    CoworkTaskService.AssignErrand(space, page, draft),
+  releaseErrand: (space, page) => CoworkTaskService.ReleaseErrand(space, page),
+  errandBots: () => CoworkTaskService.ErrandBots().then((bots) => bots ?? []),
   drafts: (space, page) =>
     CoworkUnsentService.Drafts(space, page).then((all) => all ?? []),
   keepDraft: (space, draft) => CoworkUnsentService.KeepDraft(space, draft),

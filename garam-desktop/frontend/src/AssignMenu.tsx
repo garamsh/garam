@@ -22,6 +22,8 @@ import { useT } from "./i18n";
 export type AssignBot = {
   id: string;
   name: string;
+  // The id its face is drawn from, where it is not `id`.
+  face?: string;
   // What it is for, under its name.
   line: string;
   status: "online" | "working" | "offline";
@@ -42,6 +44,7 @@ export function AssignMenu({
   pick,
   release,
   newBot,
+  opened,
 }: {
   bots: readonly AssignBot[];
   // The id of the bot that has the task.
@@ -51,6 +54,8 @@ export function AssignMenu({
   pick: (id: string) => void;
   release: () => void;
   newBot: () => void;
+  // Called as the menu opens, to read the bots again.
+  opened?: () => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -74,7 +79,13 @@ export function AssignMenu({
     );
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) opened?.();
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -178,7 +189,7 @@ function Face({ bot, size }: { bot: AssignBot; size: number }) {
   const t = useT();
   return (
     <span className="relative shrink-0">
-      <HubAvatar id={bot.id} size={size} />
+      <HubAvatar id={bot.face ?? bot.id} size={size} />
       <StatusMark
         kind="bot"
         status={bot.status}

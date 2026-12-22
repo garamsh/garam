@@ -20,6 +20,14 @@ export function memoryFiles(partSize = 4) {
   const pages = new Map<string, FileAbout>();
   const made = new Map<string, FileAbout>();
   const sent: string[] = [];
+  // The pages under each parent, in their order.
+  const rows = new Map<string, string[]>();
+  const parents = new Map<string, string>();
+  const row = (parent: string) => {
+    let pagesOf = rows.get(parent);
+    if (!pagesOf) rows.set(parent, (pagesOf = []));
+    return pagesOf;
+  };
   let count = 0;
   const found = (id: string) => {
     const upload = uploads.get(id);
@@ -33,15 +41,21 @@ export function memoryFiles(partSize = 4) {
     about: async (page) => pages.get(page) ?? null,
     readAddress: async (page) => `https://files.test/${page}`,
     download: async () => {},
-    movePage: async () => {},
+    listChildren: async (parent) => [...row(parent)],
+    movePage: async (page, parent, after) => {
+      const pagesOf = row(parent);
+      pagesOf.splice(pagesOf.indexOf(page), 1);
+      pagesOf.splice(after ? pagesOf.indexOf(after) + 1 : 0, 0, page);
+    },
     room: async () => ({
       usable: true,
       fileLimit: 1 << 20,
       left: 1 << 20,
       returning: 0,
     }),
-    startUpload: async ({ name, size }) => {
+    startUpload: async ({ name, size, target }) => {
       const id = `u${++count}`;
+      if ("parent" in target) parents.set(id, target.parent);
       const upload = { id, name, size, partSize, parts: [] };
       uploads.set(id, upload);
       return { ...upload, parts: [] };
@@ -65,6 +79,8 @@ export function memoryFiles(partSize = 4) {
         type: "application/octet-stream",
       });
       made.set(id, file);
+      const parent = parents.get(id);
+      if (parent !== undefined) row(parent).push(file.page);
       pages.set(file.page, file);
       uploads.delete(id);
       return file;
@@ -74,7 +90,7 @@ export function memoryFiles(partSize = 4) {
       uploads.delete(id);
     },
   };
-  return { port, replies, uploads, pages, sent };
+  return { port, replies, uploads, pages, sent, row };
 }
 
 // A call that waits until the test lets it go.

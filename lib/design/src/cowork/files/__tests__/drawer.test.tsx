@@ -17,7 +17,7 @@ import { listed } from "../../collection/listed";
 import { PageView, type PageActions } from "../../page/page-view";
 import { droppedFiles, sendToDrawer } from "../drawer-uploads";
 import type { FilePort } from "../port";
-import { reorder, uploadsOf } from "../upload";
+import { nextMove, uploadsOf } from "../upload";
 
 const drawer = (over = {}) =>
   makePage("d", { drawer: true, collection: true, view: "list", ...over });
@@ -54,76 +54,104 @@ const list = (
   );
 
 describe("files sent into a drawer", () => {
-  // A port whose files are made only as each is let go.
+  // A port whose files are sent only as each is let go.
   const gated = () => {
-    const { port } = memoryFiles();
+    const files = memoryFiles();
+    const { port } = files;
     const gates = new Map<string, ReturnType<typeof held>>();
     const started: string[] = [];
-    const finish = port.finishUpload;
-    port.finishUpload = async (id) => {
-      const name = (await port.getUpload(id)).id;
-      started.push(name);
+    const put = port.putPart;
+    port.putPart = async (id, part, bytes, signal) => {
+      started.push(id);
       const gate = held();
-      gates.set(name, gate);
+      gates.set(id, gate);
       await gate.promise;
-      return finish(id);
+      return put(id, part, bytes, signal);
     };
-    const let_ = (id: string) => act(async () => gates.get(id)!.release());
+    const release = (id: string) => act(async () => gates.get(id)!.release());
     const fail = (id: string) =>
       act(async () => gates.get(id)!.fail(refusal("cowork.files_full")));
-    return { port, started, release: let_, fail };
+    return { port, row: files.row, started, release, fail };
   };
+  const send = (port: FilePort, ...names: string[]) =>
+    act(() => sendToDrawer({ files: port }, "d", chosen(...names)));
+  const over = (port: FilePort, left = 0) =>
+    waitFor(() => expect(uploadsOf(port).list()).toHaveLength(left));
 
   it("sends three at once, lets one fail alone and mends the order", async () => {
-    const { port, started, release, fail } = gated();
-    port.movePage = vi.fn(async () => {});
+    const { port, row, started, release, fail } = gated();
+    const move = vi.spyOn(port, "movePage");
+    row("d").push("old");
     const a = actions();
     list(port, a);
-    act(() => sendToDrawer({ files: port }, "d", chosen("1", "2", "3", "4")));
+    send(port, "1", "2", "3", "4");
     await waitFor(() => expect(started).toEqual(["u1", "u2", "u3"]));
     await release("u2");
     await waitFor(() => expect(started).toHaveLength(4));
     await fail("u1");
     await release("u4");
-    expect(port.movePage).not.toHaveBeenCalled();
+    expect(move).not.toHaveBeenCalled();
     await release("u3");
     // Made 2, 4, 3: the third was chosen before the fourth.
-    await waitFor(() =>
-      expect(port.movePage).toHaveBeenCalledWith("page-u4", "d", "page-u3"),
-    );
-    expect(port.movePage).toHaveBeenCalledTimes(1);
+    await over(port, 1);
+    expect(move.mock.calls).toEqual([["page-u4", "d", "page-u3"]]);
     expect(a.kept).toHaveBeenCalled();
-    // The one that failed stays, to be tried again.
-    await waitFor(() => expect(uploadsOf(port).list()).toHaveLength(1));
-    expect(screen.getByRole("button", { name: "file.retry" })).toBeVisible();
-    // Tried again, it takes the place it was chosen for: before the rest.
-    vi.mocked(port.movePage).mockClear();
+    // Tried again, it alone is moved, ahead of the rest.
+    move.mockClear();
     await userEvent.click(screen.getByRole("button", { name: "file.retry" }));
     await waitFor(() => expect(started).toHaveLength(5));
     await release("u1");
-    await waitFor(() => expect(uploadsOf(port).list()).toEqual([]));
-    expect(vi.mocked(port.movePage).mock.calls).toEqual([
-      ["page-u2", "d", "page-u1"],
-      ["page-u3", "d", "page-u2"],
-      ["page-u4", "d", "page-u3"],
+    await over(port);
+    expect(move.mock.calls).toEqual([["page-u1", "d", "old"]]);
+    expect(row("d")).toEqual([
+      "old",
+      "page-u1",
+      "page-u2",
+      "page-u3",
+      "page-u4",
     ]);
   });
 
-  it("moves one page at a time, with the drawer closed", async () => {
-    const { port, started, release } = gated();
+  it("leaves alone what a person moved and what left the drawer", async () => {
+    const { port, row, started, release } = gated();
+    row("d").push("old");
+    send(port, "a", "b", "c", "e");
+    await waitFor(() => expect(started).toHaveLength(3));
+    await release("u3");
+    await waitFor(() => expect(started).toHaveLength(4));
+    await release("u4");
+    await release("u2");
+    // Made c, e, b. The person puts e first and takes c away.
+    await port.movePage("page-u4", "d", "");
+    row("d").splice(row("d").indexOf("page-u3"), 1);
+    const move = vi.spyOn(port, "movePage");
+    await release("u1");
+    await over(port);
+    expect(move.mock.calls).toEqual([["page-u2", "d", "page-u1"]]);
+    expect(row("d")).toEqual(["page-u4", "old", "page-u1", "page-u2"]);
+  });
+
+  it("reads the drawer again before each move", async () => {
+    const { port, row, started, release } = gated();
     const asked: string[] = [];
-    const over = held();
-    port.movePage = async (page) => {
+    const first = held();
+    const real = port.movePage;
+    port.movePage = async (page, parent, after) => {
       asked.push(page);
-      if (asked.length === 1) await over.promise;
+      await real(page, parent, after);
+      if (asked.length === 1) await first.promise;
     };
-    act(() => sendToDrawer({ files: port }, "d", chosen("a", "b", "c")));
+    send(port, "a", "b", "c");
     await waitFor(() => expect(started).toHaveLength(3));
     for (const id of ["u3", "u2", "u1"]) await release(id);
     await waitFor(() => expect(asked).toEqual(["page-u2"]));
-    await act(async () => over.release());
-    await waitFor(() => expect(asked).toEqual(["page-u2", "page-u3"]));
-    await waitFor(() => expect(uploadsOf(port).list()).toEqual([]));
+    // While the first move runs, the person puts the third file between
+    // the other two.
+    await real("page-u3", "d", "page-u1");
+    await act(async () => first.release());
+    await over(port);
+    expect(asked).toEqual(["page-u2"]);
+    expect(row("d")).toEqual(["page-u1", "page-u3", "page-u2"]);
   });
 
   it("says where to move for any order of finishing", () => {
@@ -135,12 +163,15 @@ describe("files sent into a drawer", () => {
       ["c", "a", "d", "b"],
     ]) {
       const stand = [...made];
-      const order = [...made];
-      for (const move of reorder(want, stand)) {
-        order.splice(order.indexOf(move.page), 1);
-        order.splice(order.indexOf(move.after) + 1, 0, move.page);
+      const now = [...made];
+      const placed = new Set<string>();
+      for (;;) {
+        const move = nextMove(want, [], stand, now, placed);
+        if (!move) break;
+        now.splice(now.indexOf(move.page), 1);
+        now.splice(now.indexOf(move.after) + 1, 0, move.page);
       }
-      expect(order).toEqual(want);
+      expect(now).toEqual(want);
       expect(stand).toEqual(want);
     }
   });

@@ -69,30 +69,95 @@ export interface SendingFile {
 }
 
 // The files let go on a drawer together: the pages they made, by the
-// order they were chosen in, and those pages in the order the server
-// holds them.
+// order they were chosen in, and those pages in the order they are in as
+// far as the sending knows: as made, then as moved.
 interface Batch {
   drawer: string;
   made: (string | undefined)[];
   stand: string[];
+  // What the drawer held when they were let go.
+  older: Promise<string[]>;
+  // The pages whose place has been seen to; they are not moved again.
+  placed: Set<string>;
+  // One file of the batch is finished at a time, so that `stand` is the
+  // order the pages were made in.
+  finishing: Promise<unknown>;
 }
 
-// The moves that put the pages made into the order they were chosen in,
-// each to stand right after the one chosen before it. `stand` is the
-// order they are in, and is left as the moves put them.
-export function reorder(
+// For each number, the length of the longest rising run ending at it.
+function runs(values: number[]): number[] {
+  const ends: number[] = [];
+  return values.map((value) => {
+    let low = 0;
+    let high = ends.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (ends[mid] < value) low = mid + 1;
+      else high = mid;
+    }
+    ends[low] = value;
+    return low + 1;
+  });
+}
+
+// The pages of `expected` that a person surely did not take elsewhere:
+// those in every longest run of them still in that order in `now`. Where
+// two pages changed places, nothing says which one was moved, and both
+// are left alone.
+function inOrder(expected: string[], now: string[]): Set<string> {
+  const at = new Map(now.map((page, i) => [page, i]));
+  const here = expected.filter((page) => at.has(page));
+  const places = here.map((page) => at.get(page)!);
+  const upTo = runs(places);
+  const from = runs(places.map((place) => -place).reverse()).reverse();
+  const longest = Math.max(0, ...upTo);
+  const onOne = here.map((_, i) => upTo[i] + from[i] - 1 === longest);
+  const rivals = new Map<number, number>();
+  upTo.forEach((length, i) => {
+    if (onOne[i]) rivals.set(length, (rivals.get(length) ?? 0) + 1);
+  });
+  return new Set(here.filter((_, i) => onOne[i] && rivals.get(upTo[i]) === 1));
+}
+
+// The next move that puts a page made where it was chosen to be, among
+// the pages of the drawer as it stands `now`. A page no longer there, or
+// one a person took elsewhere, is left alone, and so is every page seen
+// to before. `stand` and `placed` are left as the move puts them.
+export function nextMove(
   chosen: string[],
+  older: string[],
   stand: string[],
-): { page: string; after: string }[] {
-  const moves: { page: string; after: string }[] = [];
-  for (let i = 1; i < chosen.length; i++) {
-    const [before, page] = [chosen[i - 1], chosen[i]];
-    if (stand.indexOf(page) > stand.indexOf(before)) continue;
-    moves.push({ page, after: before });
+  now: string[],
+  placed: Set<string>,
+): { page: string; after: string } | undefined {
+  const made = new Set(stand);
+  const kept = inOrder(
+    [...older.filter((page) => !made.has(page)), ...stand],
+    now,
+  );
+  const settled = (page: string) => placed.has(page) && kept.has(page);
+  for (const [at, page] of chosen.entries()) {
+    if (placed.has(page)) continue;
+    placed.add(page);
+    if (!kept.has(page)) continue;
+    const before = chosen.slice(0, at).filter(settled).pop();
+    const next = chosen.slice(at + 1).find(settled);
+    const i = now.indexOf(page);
+    const early = before !== undefined && now.indexOf(before) > i;
+    const late = next !== undefined && now.indexOf(next) < i;
+    if (!early && !late) continue;
+    // With none chosen before it, it goes ahead of the next one, first
+    // in the drawer where that one is.
+    const after = before ?? now[now.indexOf(next!) - 1] ?? "";
     stand.splice(stand.indexOf(page), 1);
-    stand.splice(stand.indexOf(before) + 1, 0, page);
+    stand.splice(
+      before ? stand.indexOf(before) + 1 : stand.indexOf(next!),
+      0,
+      page,
+    );
+    return { page, after };
   }
-  return moves;
+  return undefined;
 }
 
 // A file that is neither made nor waiting for a person.
@@ -148,14 +213,40 @@ function uploads(port: FilePort): Uploads {
     mending = mending.then(async () => {
       const of = jobs.filter((j) => j.batch?.of === batch);
       if (of.some((j) => MOVING.includes(j.state))) return;
-      const chosen = batch.made.filter((page) => page !== undefined);
-      for (const move of reorder(chosen, batch.stand))
-        // A move refused leaves that page where it was made.
-        await port
-          .movePage(move.page, batch.drawer, move.after)
-          .catch(() => {});
+      await mend(batch);
       for (const job of of) if (job.state === "done") remove(job);
     });
+  };
+  // The drawer is read again before each move: a person may have moved
+  // its files meanwhile.
+  const mend = async (batch: Batch) => {
+    const chosen = batch.made.filter((page) => page !== undefined);
+    const older = await batch.older;
+    while (chosen.some((page) => !batch.placed.has(page))) {
+      // Where the drawer cannot be read, nothing is moved.
+      const now = await port.listChildren(batch.drawer).catch(() => []);
+      const move = nextMove(chosen, older, batch.stand, now, batch.placed);
+      if (!move) return;
+      // A move refused leaves that page where it was made.
+      await port.movePage(move.page, batch.drawer, move.after).catch(() => {});
+    }
+  };
+
+  // The files of a drawer's batch are made one after another; their
+  // parts still go together.
+  const finish = (job: Job): Promise<FileAbout> => {
+    const ask = async () => {
+      const file = await port.finishUpload(job.upload!);
+      if (job.batch) {
+        job.batch.of.made[job.batch.at] = file.page;
+        job.batch.of.stand.push(file.page);
+      }
+      return file;
+    };
+    if (!job.batch) return ask();
+    const made = job.batch.of.finishing.then(ask);
+    job.batch.of.finishing = made.catch(() => {});
+    return made;
   };
 
   const forget = async (job: Job) => {
@@ -253,12 +344,8 @@ function uploads(port: FilePort): Uploads {
         }
         set(job, { state: "finishing", sent: job.size });
         try {
-          const file = await port.finishUpload(job.upload!);
+          const file = await finish(job);
           await forget(job);
-          if (job.batch) {
-            job.batch.of.made[job.batch.at] = file.page;
-            job.batch.of.stand.push(file.page);
-          }
           set(job, { state: "done", file });
           return;
         } catch (e) {
@@ -317,8 +404,17 @@ function uploads(port: FilePort): Uploads {
         let batch: Job["batch"];
         if (drawer) {
           let of = batches.get(host);
-          if (!of)
-            batches.set(host, (of = { drawer: host, made: [], stand: [] }));
+          if (!of) {
+            of = {
+              drawer: host,
+              made: [],
+              stand: [],
+              older: port.listChildren(host).catch(() => []),
+              placed: new Set(),
+              finishing: Promise.resolve(),
+            };
+            batches.set(host, of);
+          }
           batch = { of, at: of.made.push(undefined) - 1 };
         }
         jobs.push({

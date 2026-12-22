@@ -44,13 +44,11 @@ How garam-server stores, wakes and judges these is garam-server's
   is held for it until such a person confirms it. For a bot on a cluster
   garam keeps the switches, asks of the owner and the bot, and records
   each change (garam-server ADR-0392); the tools are its connector's.
-<<<<<<< HEAD
 - **Decided, not built: every bot shows which AI runs it and where**
   ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md) decision 19):
   the company and the model, and a personal PC or an organization's
   cluster. A cluster's is read from the declaration; a PC's is what the
   PC reports, and says so.
-=======
 - **Decided, not built: a bot has contacts and finds the rest**
   ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)):
   by itself it sees the members of its teams and the addresses of the
@@ -60,7 +58,6 @@ How garam-server stores, wakes and judges these is garam-server's
   above it, or the organization's administrators. A member's bot is
   written to at its seat's address, which outlives the bot. garam-server
   ADR-0394 decides what is shown and keeps the mail.
->>>>>>> origin/dev
 - **No plan and no limit counted in bot run time**
   ([ADR-0326](./adr/0326-garam-has-no-plan-or-limit-counted-in-bot-run-time.md)).
   No bot-hour is counted and no run-time limit, plan's cap or machine

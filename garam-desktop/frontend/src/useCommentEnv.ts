@@ -2,7 +2,7 @@ import type { CommentEnv } from "@garam/design/cowork/env/env";
 import type { CoworkPort } from "@garam/design/cowork/port/port";
 import { type RefObject, useMemo } from "react";
 
-import { commentPort } from "./comments";
+import { commentPort, type UnreadComments } from "./comments";
 import type { CoworkCore } from "./cowork";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";
@@ -15,14 +15,19 @@ export function useCommentEnv(
   space: string,
   open: RefObject<(page: string, comment: string) => void>,
   roleOn: CoworkPort["roleOn"],
+  told?: RefObject<(page: string, unread: UnreadComments) => void>,
 ): CommentEnv | undefined {
   const t = useT();
   const port = useMemo(
     () =>
       core.comments &&
       core.tasks && {
-        ...commentPort(core.comments, core.tasks, space, (page, comment) =>
-          open.current(page, comment),
+        ...commentPort(
+          core.comments,
+          core.tasks,
+          space,
+          (page, comment) => open.current(page, comment),
+          (page, unread) => told?.current(page, unread),
         ),
         roleOn,
       },

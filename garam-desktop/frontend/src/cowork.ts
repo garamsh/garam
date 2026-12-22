@@ -114,6 +114,10 @@ export interface CoworkSpace {
   // personal space has no publish.
   sharing: (id: string) => Promise<PageSharing>;
   setShares: (id: string, shares: ShareDraft[]) => Promise<PageSharing>;
+  // The ways out of a personal page's comments that cannot be read, each
+  // taken only once the person confirms it.
+  forgetShare?: (id: string) => Promise<void>;
+  setAsideComments?: (id: string) => Promise<void>;
   publish?: (id: string) => Promise<PageSharing>;
   unpublish?: (id: string) => Promise<PageSharing>;
   exportPage: (
@@ -271,6 +275,8 @@ const personal: CoworkSpace = {
   sharing: async (id) => await CoworkShareService.CoworkSharing(id),
   setShares: async (id, shares) =>
     await CoworkShareService.SetCoworkShares(id, shares),
+  forgetShare: async (id) => await CoworkShareService.ForgetCoworkShare(id),
+  setAsideComments: commentCalls.setAside,
   exportPage: async (id, format) =>
     await CoworkShareService.ExportCoworkPage(id, format),
   askableBots,

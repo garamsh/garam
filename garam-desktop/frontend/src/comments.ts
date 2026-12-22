@@ -23,6 +23,14 @@ export interface CommentCalls {
     change: document.CommentChange,
   ) => Promise<document.Comment>;
   remove: (on: document.CommentedPage, id: string) => Promise<void>;
+  // Moves a comments file that does not open aside, once confirmed.
+  setAside: (page: string) => Promise<void>;
+}
+
+// What of a page's comments the last whole list left out.
+export interface UnreadComments {
+  copy?: document.Unread;
+  own?: document.Unread;
 }
 
 export const commentCalls: CommentCalls = {
@@ -34,9 +42,11 @@ export const commentCalls: CommentCalls = {
     await CoworkCommentService.ChangeCoworkComment(on, id, change),
   remove: async (on, id) =>
     await CoworkCommentService.DeleteCoworkComment(on, id),
+  setAside: async (page) =>
+    await CoworkCommentService.SetAsideCoworkComments(page),
 };
 
-// What is typed and not sent is kept where the task screens keep theirs.
+// What is typed and not sent is kept where the task screens keep it.
 export type ReplyCalls = Pick<TaskCalls, "reply" | "keepReply" | "dropReply">;
 
 const ms = (at: unknown) => Date.parse(at as string);
@@ -77,6 +87,7 @@ export function commentPort(
   replies: ReplyCalls,
   space: string,
   open: (page: string, comment: string) => void,
+  told?: (page: string, unread: UnreadComments) => void,
 ): CommentPort {
   // The core asks which side holds a conversation of the person's own
   // page: this PC alone, or the page's shared copy. Each list says it.
@@ -90,7 +101,22 @@ export function commentPort(
     of: document.CommentedPage,
     query: document.CommentQuery,
   ) => {
-    const read = await answeredInTime(calls.list(of, query));
+    // The first page of a whole list alone says what it left out.
+    const first = !query.thread && !query.after;
+    let read: document.CommentList;
+    try {
+      read = await answeredInTime(calls.list(of, query));
+    } catch (error) {
+      const code = codeOf(error);
+      if (first && code === "cowork.comments_damaged")
+        told?.(of.page!, { own: { code, status: null } });
+      throw error;
+    }
+    if (first)
+      told?.(of.page!, {
+        ...(read.copyUnread && { copy: read.copyUnread }),
+        ...(read.ownUnread && { own: read.ownUnread }),
+      });
     const threads = (read.threads ?? []).map(threadModel);
     const comments = (read.comments ?? []).map((c) => commentModel(c));
     if (space === "") {
@@ -107,18 +133,26 @@ export function commentPort(
     };
   };
 
-  // A conversation no list has named, as one a notice leads to, is asked
-  // of this PC and then of the copy. The core refuses the side that does
-  // not hold it and sends nothing anywhere.
-  const thread = async (page: string, id: string, after?: string) => {
-    const query = { thread: id, ...(after && { after }) };
-    if (space !== "" || unshared.has(id)) return list(on(page, id), query);
-    try {
-      return await list({ space, page, unshared: true }, query);
-    } catch (error) {
-      if (codeOf(error) !== "cowork.unknown_comment") throw error;
-      return list({ space, page, unshared: false }, query);
+  // Which side holds a conversation no list has named yet, as one a
+  // notice leads to, is read from the page's lists: the core takes no
+  // guess. One that no list names is asked without a side.
+  const find = async (page: string, id: string) => {
+    for (const resolved of [false, true]) {
+      let after: string | undefined;
+      do {
+        const read = await list(on(page), {
+          ...(resolved && { resolved }),
+          ...(after && { after }),
+        });
+        after = read.next;
+      } while (after && !unshared.has(id));
+      if (unshared.has(id)) return;
     }
+  };
+
+  const thread = async (page: string, id: string, after?: string) => {
+    if (space === "" && !unshared.has(id)) await find(page, id);
+    return list(on(page, id), { thread: id, ...(after && { after }) });
   };
 
   const changed = async (
@@ -138,11 +172,10 @@ export function commentPort(
           }),
     addComment: async (page, draft) => {
       const of = on(page, draft.thread);
-      const made = commentModel(
-        await answeredInTime(calls.add(of, draft)),
-        draft.thread,
-      );
-      if (of.unshared != null) unshared.set(made.id, of.unshared);
+      const answer = await answeredInTime(calls.add(of, draft));
+      const made = commentModel(answer, draft.thread);
+      // The answer says where the new comment is kept.
+      if (space === "") unshared.set(made.id, answer.unshared === true);
       return made;
     },
     changeComment: (page, id, body) => changed(page, id, { body }),

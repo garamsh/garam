@@ -45,6 +45,7 @@ import { message } from "./message";
 import { Toast, type Undoable } from "./Toast";
 import type { Core } from "./place";
 import { useRead } from "./useRead";
+import type { UnreadComments } from "./comments";
 import { useCommentEnv } from "./useCommentEnv";
 import { useTaskEnv } from "./useTaskEnv";
 
@@ -383,7 +384,19 @@ function SpaceCowork({
   const tasks = useTaskEnv(core, space, open, port.getPage);
   const openComment = useRef<(page: string, comment: string) => void>(() => {});
   openComment.current = go;
-  const comments = useCommentEnv(core, space, openComment, port.roleOn!);
+  // What the open page's list of comments left out.
+  const [unread, setUnread] = useState<UnreadComments & { page: string }>();
+  const unreadComments = useRef<(page: string, unread: UnreadComments) => void>(
+    () => {},
+  );
+  unreadComments.current = (page, left) => setUnread({ page, ...left });
+  const comments = useCommentEnv(
+    core,
+    space,
+    openComment,
+    port.roleOn!,
+    unreadComments,
+  );
   const env: CoworkEnv = {
     // Only what a browser or a mail program takes leaves the app.
     openExternal: (url) => {
@@ -580,6 +593,7 @@ function SpaceCowork({
             pickPage={openPalette}
             shared={setSharing}
             openAt={openAt?.page === place.id ? openAt : undefined}
+            unread={unread?.page === place.id ? unread : undefined}
             canvasImages={canvasImages}
           />
         ) : place.at === "trash" ? (

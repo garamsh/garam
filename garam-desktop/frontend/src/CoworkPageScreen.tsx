@@ -25,6 +25,8 @@ import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { CanvasImages } from "./canvasImages";
+import { CommentRecovery } from "./CommentRecovery";
+import type { UnreadComments } from "./comments";
 import {
   type CoworkNode,
   type CoworkSpace,
@@ -81,6 +83,8 @@ export interface PageScreenProps {
   canvasImages?: (id: string) => CanvasImages;
   // A comment to open the page at; another object opens it again.
   openAt?: { comment: string };
+  // What the page's list of comments left out.
+  unread?: UnreadComments;
 }
 
 // Where a page stands among its siblings after a move before `before`,
@@ -114,6 +118,7 @@ export function PageScreen({
   shared,
   canvasImages,
   openAt,
+  unread,
 }: PageScreenProps) {
   const t = useT();
   const name = useName();
@@ -155,6 +160,8 @@ export function PageScreen({
     [cowork, id],
   );
   const [earlier, setEarlier] = useState(false);
+  // Counts the recoveries, each of which reads the comments anew.
+  const [recovered, setRecovered] = useState(0);
   const sharingRead = useRead(readSharing);
   const [written, setWritten] = useState<PageSharing>();
   const sharing = written ?? sharingRead.data;
@@ -471,10 +478,6 @@ export function PageScreen({
         run: () => setDialog("publish"),
       });
   }
-  const otherAccount = ["cowork.other_account", "cowork.copy_missing"].includes(
-    codeOf(unshown)?.code ?? "",
-  );
-
   return (
     <>
       {failure && (
@@ -482,17 +485,25 @@ export function PageScreen({
           {failure}
         </p>
       )}
-      {otherAccount && (
-        <p role="alert" className="px-6 pt-2 text-xs text-danger">
-          {message(unshown, t)}
-        </p>
-      )}
+      <CommentRecovery
+        cowork={cowork}
+        id={id}
+        sharingFault={unshown}
+        unread={unread}
+        done={() => {
+          setUnshown(undefined);
+          setWritten(undefined);
+          sharingRead.refresh();
+          setRecovered((n) => n + 1);
+        }}
+      />
       {earlier && sharing?.shared !== false && (
         <p role="status" className="px-6 pt-2 text-xs text-muted-foreground">
           {t("cowork.earlierComments")}
         </p>
       )}
       <PageView
+        key={recovered}
         page={page}
         pages={all}
         sheet={(parent && all[parent]?.sheet) || []}

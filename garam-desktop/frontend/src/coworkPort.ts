@@ -89,12 +89,16 @@ const opensWith = (sheet: Sheet | undefined) => {
   return first.layout as string as ViewType;
 };
 
-// Gives an error the HTTP status the screens tell a refusal by, which
-// the core puts in its cause.
+// Gives an error the HTTP status and the code the screens tell a refusal
+// by, which the core puts in its cause.
 const refused = (error: unknown): never => {
   if (error instanceof Error) {
-    const status = (error.cause as { status?: unknown } | undefined)?.status;
+    const { status, code } = (error.cause ?? {}) as {
+      status?: unknown;
+      code?: unknown;
+    };
     if (typeof status === "number") Object.assign(error, { status });
+    if (typeof code === "string") Object.assign(error, { code });
   }
   throw error;
 };

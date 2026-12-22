@@ -23,6 +23,7 @@ var joinedAt = time.Date(2026, time.December, 11, 10, 0, 0, 0, time.UTC)
 
 // account is the account on garam.sh: signed in where it lists orgs.
 type account struct {
+	locked  bool
 	orgs    []organization.Organization
 	err     error
 	role    string
@@ -34,7 +35,8 @@ type account struct {
 	changes []string
 }
 
-func (a *account) SignedIn(context.Context) bool { return a.orgs != nil }
+func (a *account) SignedIn(context.Context) bool      { return a.orgs != nil }
+func (a *account) KeyringLocked(context.Context) bool { return a.locked }
 
 func (a *account) Owner(context.Context) string { return a.owner }
 

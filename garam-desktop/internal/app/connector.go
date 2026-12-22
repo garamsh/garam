@@ -10,6 +10,7 @@ import (
 // ConnectorService is the owner's personal connectors. A token goes in
 // with Add and never comes back out.
 type ConnectorService struct {
+	keyringAsker
 	connectors connectors.Service
 }
 
@@ -58,6 +59,7 @@ type ConnectorAnswer struct {
 
 // Add keeps a connector, its token in the keyring.
 func (s *ConnectorService) Add(ctx context.Context, c connectors.NewConnector) (ConnectorAnswer, error) {
+	_ = s.askKeyring(ctx)
 	added, err := s.connectors.Add(ctx, c)
 	if err != nil {
 		return keyringAnswer(err)
@@ -91,6 +93,7 @@ func (s *ConnectorService) Tools(ctx context.Context, id string) (ConnectorAnswe
 
 // Remove forgets a connector, its token and every grant of it.
 func (s *ConnectorService) Remove(ctx context.Context, id string) (ConnectorAnswer, error) {
+	_ = s.askKeyring(ctx)
 	if err := s.connectors.Remove(ctx, id); err != nil {
 		return keyringAnswer(err)
 	}
@@ -101,6 +104,7 @@ func (s *ConnectorService) Remove(ctx context.Context, id string) (ConnectorAnsw
 // such as github, and answers the code to enter and where. The page
 // opens that address in the system's browser.
 func (s *ConnectorService) StartSignIn(ctx context.Context, provider string) (ConnectorAnswer, error) {
+	_ = s.askKeyring(ctx)
 	started, err := s.connectors.StartSignIn(ctx, provider)
 	if err != nil {
 		return keyringAnswer(err)

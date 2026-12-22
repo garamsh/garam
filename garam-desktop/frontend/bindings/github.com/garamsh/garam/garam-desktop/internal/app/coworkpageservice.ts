@@ -134,8 +134,9 @@ export function Trash(space: string, id: string): $CancellablePromise<void> {
 }
 
 /**
- * Unlock asks the keychain for the key of the person's locked Cowork
- * again, and where it answers opens what is on the disk.
+ * Unlock has the person unlock the keyring, asks the keychain for the
+ * key of their locked Cowork again, and where it answers opens what is
+ * on the disk.
  */
 export function Unlock(): $CancellablePromise<void> {
     return $Call.ByID(3314272085);

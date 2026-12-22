@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Block, Grant, Page, Role } from "../port/model";
-import { type CoworkPort, refusalOf } from "../port/port";
+import { codeOf, type CoworkPort, NO_CHANGE, refusalOf } from "../port/port";
 import type { SaveState } from "./header";
 import {
   type Change,
@@ -88,6 +88,13 @@ const applied = (page: Page, change: Change): Page => ({
   ...(change.title !== undefined && { title: change.title }),
   ...(change.blocks && { blocks: change.blocks }),
 });
+// The page `fresh` with its title as it was `typed`, where a server that
+// keeps none of the spaces around it answers the same words: drawn over
+// what is being typed, its title would take the last space and the caret.
+const asTyped = (fresh: Page, ...typed: (string | undefined)[]): Page => {
+  const title = typed.find((t) => t?.trim() === fresh.title);
+  return title === undefined ? fresh : { ...fresh, title };
+};
 const nothing = (change: Change) =>
   change.title === undefined && change.blocks === undefined;
 const between = (from: Page, to: Page): Change => ({
@@ -295,9 +302,10 @@ export function usePage(port: CoworkPort, id: string) {
   // Takes the page `fresh` as the base of the change still to be kept,
   // putting that change onto it.
   const settle = useCallback(
-    (s: Session, was: Unkept | null, fresh: Page) => {
+    (s: Session, was: Unkept | null, answered: Page) => {
       // An answer that comes after the page was lost brings nothing back.
       if (s.taken) return;
+      const fresh = asTyped(answered, was?.base.title, s.latest?.title);
       s.base = fresh;
       s.pending = null;
       s.found = null;
@@ -327,7 +335,13 @@ export function usePage(port: CoworkPort, id: string) {
         s.out = change;
         say(s, "saving");
         try {
-          const next = await port.changePage(s.id, change, sent.version);
+          const next = await port
+            .changePage(s.id, change, sent.version)
+            .catch((e: unknown) => {
+              // The server already holds the page as it was sent.
+              if (codeOf(e) === NO_CHANGE) return sent;
+              throw e;
+            });
           const to =
             s.arrived && s.arrived.version > next.version ? s.arrived : next;
           s.out = null;

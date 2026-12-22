@@ -12,6 +12,7 @@ import (
 // AccountService is the person's whole account, reached through
 // garam's public API as the person.
 type AccountService struct {
+	keyringAsker
 	client *account.Client
 	gate   *NotifyGate
 	speech *Speech
@@ -19,6 +20,8 @@ type AccountService struct {
 	// which belong to the account that fetched them.
 	decisions orgpolicy.Service
 	hooks     AccountHooks
+	// locked reads whether the keyring is locked, showing no prompt.
+	locked func() (bool, error)
 }
 
 // AccountHooks are what the PC does besides the account's own when the
@@ -62,11 +65,41 @@ func (s *AccountService) SetNotification(ctx context.Context, kind account.Notif
 	return s.gate.Set(ctx, kind, on)
 }
 
-// SignedIn reports whether the app holds a live session.
-func (s *AccountService) SignedIn(ctx context.Context) bool { return s.client.SignedIn(ctx) }
+// WithKeyringRead has s read whether the keyring is locked with
+// locked. It is a function rather than a method so the page's bindings
+// do not carry it.
+func WithKeyringRead(s *AccountService, locked func() (bool, error)) *AccountService {
+	s.locked = locked
+	return s
+}
+
+// KeyringLocked reports whether the keyring is locked now, which shows
+// no prompt. A keyring that cannot be read is not said locked.
+func (s *AccountService) KeyringLocked() bool {
+	if s.locked == nil {
+		return false
+	}
+	locked, err := s.locked()
+	return err == nil && locked
+}
+
+// UnlockKeyring has the person unlock a locked keyring, and fails where
+// it stays locked.
+func (s *AccountService) UnlockKeyring(ctx context.Context) error {
+	return s.askKeyring(ctx)
+}
+
+// SignedIn reports whether the app holds a live session. It fails
+// where a locked keyring holds the answer.
+func (s *AccountService) SignedIn(ctx context.Context) (bool, error) {
+	return s.client.ReadSignedIn(ctx)
+}
 
 // StartSignIn begins the browser sign-in and answers the page to open.
 func (s *AccountService) StartSignIn(ctx context.Context) (account.SignIn, error) {
+	if err := s.askKeyring(ctx); err != nil {
+		return account.SignIn{}, err
+	}
 	return s.client.StartSignIn(ctx)
 }
 
@@ -89,6 +122,9 @@ func (s *AccountService) FinishSignIn(ctx context.Context) error {
 
 // SignOut revokes the session.
 func (s *AccountService) SignOut(ctx context.Context) error {
+	if err := s.askKeyring(ctx); err != nil {
+		return err
+	}
 	err := s.client.SignOut(ctx)
 	// The session is gone or going; the settings are not the next
 	// person's.
@@ -109,6 +145,9 @@ type Disconnected struct {
 // and the device key from the keychain. The person signs in again to
 // use garam from it.
 func (s *AccountService) DisconnectDevice(ctx context.Context) (Disconnected, error) {
+	if err := s.askKeyring(ctx); err != nil {
+		return Disconnected{}, err
+	}
 	revoked, err := s.client.Disconnect(ctx)
 	// The session is gone or going; the settings are not the next
 	// person's.

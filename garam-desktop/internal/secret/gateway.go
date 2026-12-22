@@ -197,7 +197,8 @@ func copyFor(k Secret, bot string, value Value) Copy {
 // taken back from a bot, is forgotten there. A table the gateway
 // refuses is ErrGateway, and it keeps the copies it had; each model key
 // given to a bot that names no model is ErrNoModels.
-func (s *service) SyncGateway(ctx context.Context) error {
+func (s *service) SyncGateway(ctx context.Context) (err error) {
+	defer func() { s.waits.Store(errors.Is(err, ErrKeyringLocked)) }()
 	if ready, err := s.gateway.Ready(ctx); err != nil || !ready {
 		return gatewayFailed(err)
 	}
@@ -211,6 +212,10 @@ func (s *service) SyncGateway(ctx context.Context) error {
 	}
 	return failed
 }
+
+// GatewayWaits reports whether a locked keyring held the last
+// SyncGateway back, leaving the gateway with the copies it had.
+func (s *service) GatewayWaits() bool { return s.waits.Load() }
 
 // Bindings answers, by bot, the bindings of every copy the gateway
 // keeps, none where the gateway is not ready (bot ADR 0086).

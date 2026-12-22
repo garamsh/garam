@@ -72,6 +72,7 @@ type keyring struct {
 	refuse  bool
 	deletes []string
 	reads   int
+	locked  bool
 }
 
 func (k *keyring) Available(context.Context) error {
@@ -83,6 +84,9 @@ func (k *keyring) Available(context.Context) error {
 
 func (k *keyring) Get(_ context.Context, ref string) (secret.Value, error) {
 	k.reads++
+	if k.locked {
+		return "", secret.ErrKeyringLocked
+	}
 	v, ok := k.values[ref]
 	if !ok {
 		return "", secret.ErrValueGone

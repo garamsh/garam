@@ -496,3 +496,34 @@ test("a registered bot whose organization is not told who opened it shows on the
   expect(alert.textContent).toContain("failed 3 times");
   expect(alert.textContent).toContain("garam.sh does not answer");
 });
+
+// A prompt dismissed at start leaves no answer on who is signed in, and
+// a keyring locked while the app runs leaves a stale one.
+test("a locked keyring is said where the account is, with its unlock", async () => {
+  let locked = true;
+  const unlockKeyring = vi.fn(async () => {
+    locked = false;
+  });
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        signedIn: async () => {
+          if (locked) throw new Error("locked");
+          return true;
+        },
+        keyringLocked: async () => locked,
+        unlockKeyring,
+      }}
+    />,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Unlock keyring" }),
+  );
+
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Unlock keyring" })).toBeNull(),
+  );
+  expect(unlockKeyring).toHaveBeenCalledOnce();
+});

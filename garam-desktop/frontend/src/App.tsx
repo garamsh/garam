@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
+import { KeyringNotice } from "./KeyringNotice";
 import {
   Cowork,
   dropCowork,
@@ -179,6 +180,10 @@ function Screens({ core }: { core: Core }) {
   // Absent until the core answers.
   const [signedIn, setSignedIn] = useState<boolean>();
   const [signingIn, setSigningIn] = useState(false);
+  const [keyringLocked, setKeyringLocked] = useState(false);
+  // The times the person tried to unlock it, after each of which it is
+  // read again at once.
+  const [unlockTried, setUnlockTried] = useState(0);
   const [accountFailure, setAccountFailure] = useState<string>();
   // How this device was last disconnected, until the person signs in.
   const [disconnected, setDisconnected] = useState<"revoked" | "unreached">();
@@ -212,7 +217,28 @@ function Screens({ core }: { core: Core }) {
   );
   useEffect(() => {
     void readOrganizations();
-  }, [readOrganizations, signedIn]);
+  }, [readOrganizations, signedIn, keyringLocked]);
+  // The keyring can be locked and unlocked outside the app at any time.
+  useEffect(() => {
+    let current = true;
+    let next: ReturnType<typeof setTimeout>;
+    const read = () => {
+      core
+        .keyringLocked()
+        // Unread is not said locked: the steps that need it answer.
+        .catch(() => false)
+        .then((locked) => {
+          if (!current) return;
+          setKeyringLocked(locked);
+          next = setTimeout(read, REFRESH_MS);
+        });
+    };
+    read();
+    return () => {
+      current = false;
+      clearTimeout(next);
+    };
+  }, [core, unlockTried]);
   const orgs = useMemo(() => overview?.joined ?? [], [overview]);
   const org = useMemo(
     () => orgs.find((one) => one.id === overview?.current),
@@ -344,11 +370,31 @@ function Screens({ core }: { core: Core }) {
   }, [view, state.read, state.blocked, hub, looks, org]);
 
   useEffect(() => {
-    core.signedIn().then(setSignedIn, (error: unknown) => {
-      setAccountFailure(
-        t("shell.readSignInFailed", { reason: message(error, t) }),
+    let current = true;
+    let next: ReturnType<typeof setTimeout>;
+    // A locked keyring fails this until it is unlocked, and reading it
+    // shows no prompt.
+    const read = () => {
+      core.signedIn().then(
+        (answer) => {
+          if (!current) return;
+          setSignedIn(answer);
+          setAccountFailure(undefined);
+        },
+        (error: unknown) => {
+          if (!current) return;
+          setAccountFailure(
+            t("shell.readSignInFailed", { reason: message(error, t) }),
+          );
+          next = setTimeout(read, REFRESH_MS);
+        },
       );
-    });
+    };
+    read();
+    return () => {
+      current = false;
+      clearTimeout(next);
+    };
   }, [core]);
   useEffect(() => {
     if (!signedIn) return;
@@ -846,15 +892,22 @@ function Screens({ core }: { core: Core }) {
                   settings={() => enter({ space, menu: "settings" })}
                   settingsCurrent={active === "settings"}
                   account={
-                    signedIn !== undefined &&
-                    (signedIn || !signingIn) && (
-                      <AccountMenu
-                        signedIn={signedIn}
-                        person={person}
-                        signIn={() => setSigningIn(true)}
-                        signOut={signOut}
-                      />
-                    )
+                    <>
+                      {keyringLocked && (
+                        <KeyringNotice
+                          core={core}
+                          done={() => setUnlockTried((n) => n + 1)}
+                        />
+                      )}
+                      {signedIn !== undefined && (signedIn || !signingIn) && (
+                        <AccountMenu
+                          signedIn={signedIn}
+                          person={person}
+                          signIn={() => setSigningIn(true)}
+                          signOut={signOut}
+                        />
+                      )}
+                    </>
                   }
                   action={
                     active === "chat" ? (

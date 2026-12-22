@@ -207,7 +207,8 @@ at the end, and a task unfolds beside the list with the shared question
 part; where the organizations cannot be read the personal tasks are
 listed, the screen says so, and a task already open stays open. Each
 read says how every organization went. One that was slow or did not
-answer is named above the list with a button that reads again, a count
+answer is named above the list with a button that reads that one alone,
+which is then read as often as the lists are until they hold it, a count
 that lacks it ends in "+", and filtering to one organization shows its
 rows alone, without the bots' messages. The filter is a chip for each of
 up to four organizations and a menu above that. A row names its

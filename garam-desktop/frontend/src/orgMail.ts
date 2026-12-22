@@ -19,6 +19,9 @@ export type OrgMailPage = {
 // first; a page's mail is never null.
 export const orgMailCore = {
   list: async (): Promise<OrgMailPage> => pageOf(await OrgMailService.List()),
+  // The newest page of one organization's mail, read alone.
+  ofOrg: async (org: string): Promise<OrgMailPage> =>
+    pageOf(await OrgMailService.OfOrg(org)),
   // The page of older mail the last page read named.
   older: async (pageToken: string): Promise<OrgMailPage> =>
     pageOf(await OrgMailService.Older(pageToken)),

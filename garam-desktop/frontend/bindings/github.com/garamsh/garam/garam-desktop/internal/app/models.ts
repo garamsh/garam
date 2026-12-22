@@ -650,6 +650,15 @@ export interface Offer {
 }
 
 /**
+ * OrgInbox is one organization's part of the lists of the Inbox.
+ */
+export interface OrgInbox {
+    "tasks": TaskInbox;
+    "done": TaskInbox;
+    "notices": TaskNoticeInbox;
+}
+
+/**
  * OrgKeys is one organization's API keys. Failure is why they could not
  * be read, the others' still shown; Keys is then empty.
  */

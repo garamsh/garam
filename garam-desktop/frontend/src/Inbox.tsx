@@ -17,8 +17,19 @@ import { HeldCommentRequest } from "./HeldComment";
 import { mentionedIn } from "./mentions";
 import { HeldMessage, HeldTaskRequest } from "./HeldMessage";
 import type { OrgMail, OrgMailPage } from "./orgMail";
+import {
+  filled,
+  filledTasks,
+  latestDone,
+  latestMail,
+  latestMove,
+  latestNotice,
+  type OrgPart,
+  useKept,
+  useOrgsAlone,
+} from "./orgAlone";
 import { OrgFilter, OrgUnread } from "./OrgFilter";
-import { joinReads, unreadOrg } from "./orgReads";
+import { joinReads, type OrgRead, unreadOrg } from "./orgReads";
 import {
   type Conversation,
   type GrantRequest,
@@ -270,6 +281,16 @@ const namedIn = (one: HeldComment) => [
   ...new Set([...(one.mentions ?? []), ...mentionedIn(one.body)]),
 ];
 
+// Whether a task counts in the person's number, as garam's `counts.yours`
+// does: their turn, not put off, and not one they gave themselves, have
+// not begun and are asked nothing in.
+const counted = (task: document.Task) =>
+  task.stage === "yours" &&
+  !task.later &&
+  (task.questions > 0 ||
+    task.status !== "planned" ||
+    task.requestedBy.id !== task.assignee.id);
+
 // Without tasks there are no notices of a page.
 const noNotices = async (): Promise<InboxNotices | undefined> => undefined;
 
@@ -279,7 +300,12 @@ const noNotices = async (): Promise<InboxNotices | undefined> => undefined;
 // without marking or answering it. composing shows a new message being
 // written; openChat opens a bot's chat at a message, and openCowork a
 // page of a space's Cowork.
-export function Inbox({
+export function Inbox(props: Parameters<typeof InboxOf>[0]) {
+  // What one account read is not kept for the next.
+  return <InboxOf key={props.account ?? ""} {...props} />;
+}
+
+function InboxOf({
   core,
   organizations = NO_ORGANIZATIONS,
   composing = false,
@@ -287,6 +313,7 @@ export function Inbox({
   openChat,
   orgMail = noOrgMail,
   olderOrgMail = noOrgMail,
+  orgMailOf,
   registrations = noRegistrations,
   cowork,
   account,
@@ -307,6 +334,8 @@ export function Inbox({
   orgMail?: () => Promise<OrgMailPage>;
   // Reads the page of older mail the token of the last page read names.
   olderOrgMail?: (pageToken: string) => Promise<OrgMailPage>;
+  // Reads the newest page of one organization's mail.
+  orgMailOf?: (org: string) => Promise<OrgMailPage>;
   // This PC's registrations, which say whose bot each registered one is.
   registrations?: () => Promise<Registration[]>;
   // The organizations this PC joined, for the organization of a message.
@@ -338,12 +367,37 @@ export function Inbox({
   const asks = usePolled(core.ownerAsks);
   const chats = usePolled(useCallback(() => core.conversations(OWNER), [core]));
   const connectors = usePolled(core.connectors).data;
-  const orgMails = usePolled(orgMail);
+  const orgMailRead = usePolled(orgMail);
+  const calls = cowork?.tasks;
+  const alone = useOrgsAlone(
+    useCallback(
+      async (org: string): Promise<OrgPart> => {
+        // A part that fails leaves its list's line standing.
+        const [lists, mail] = await Promise.all([
+          calls && answeredInTime(calls.ofOrg(org)).catch(() => undefined),
+          orgMailOf && answeredInTime(orgMailOf(org)).catch(() => undefined),
+        ]);
+        return { ...lists, mail };
+      },
+      [calls, orgMailOf],
+    ),
+  );
+  const orgMails = {
+    ...orgMailRead,
+    data: filled(
+      orgMailRead.data,
+      alone.parts.map((one) => one.mail),
+      "mail",
+      latestMail,
+    ),
+  };
   // The pages older than the newest, which polling does not replace,
   // and the token of the page after the last of them; until one is read
   // the newest page's token names the next.
   const [olderMails, setOlderMails] = useState<OrgMail[]>([]);
   const [olderNext, setOlderNext] = useState<{ token?: string }>();
+  // How the organizations went on the older pages.
+  const [olderReads, setOlderReads] = useState<OrgRead[]>([]);
   const [olderFailure, setOlderFailure] = useState<string>();
   const newestMails = orgMails.data?.mail ?? [];
   const nextToken = olderNext ? olderNext.token : orgMails.data?.nextPageToken;
@@ -351,13 +405,14 @@ export function Inbox({
   const heldMails = [
     ...newestMails,
     ...olderMails.filter((one) => !heldIds.has(one.id)),
-  ];
+  ].sort(latestMail);
   const showOlder = async () => {
     if (!nextToken) return;
     try {
       const page = await olderOrgMail(nextToken);
       setOlderMails((all) => [...all, ...page.mail]);
       setOlderNext({ token: page.nextPageToken });
+      setOlderReads((all) => joinReads(all, page.orgs));
       setOlderFailure(undefined);
     } catch (error) {
       setOlderFailure(error instanceof Error ? error.message : String(error));
@@ -367,11 +422,51 @@ export function Inbox({
   const registered = usePolled(registrations).data;
   const connectorName = (id: string) =>
     connectors?.find((one) => one.id === id)?.name ?? id;
-  const calls = cowork?.tasks;
-  const tasks = useInboxTasks(calls, cowork);
+  const tasksRead = useInboxTasks(
+    calls,
+    cowork,
+    alone.parts.flatMap((one) => one.tasks?.tasks ?? []),
+  );
+  const tasks = {
+    ...tasksRead,
+    open: {
+      ...tasksRead.open,
+      data: filledTasks(
+        tasksRead.open.data,
+        alone.parts.map((one) => one.tasks),
+        latestMove,
+      ),
+    },
+    done: {
+      ...tasksRead.done,
+      data: filledTasks(
+        tasksRead.done.data,
+        alone.parts.map((one) => one.done),
+        latestDone,
+      ),
+    },
+  };
   const lock = useOwnLock(cowork);
-  const pageNotices = usePolled(
+  const noticesRaw = usePolled(
     useCallback(() => (calls ? calls.notices() : noNotices()), [calls]),
+  );
+  const pageNotices = {
+    ...noticesRaw,
+    data: filled(
+      noticesRaw.data,
+      alone.parts.map((one) => one.notices),
+      "notices",
+      latestNotice,
+    ),
+  };
+  useKept(
+    alone.keep,
+    joinReads(
+      tasksRead.open.data?.orgs,
+      tasksRead.done.data?.orgs,
+      noticesRaw.data?.orgs,
+      orgMailRead.data?.orgs,
+    ),
   );
   const spaceName = useSpaceName();
   const [tab, setTab] = useState<Tab>(calls ? "tasks" : "notifications");
@@ -411,10 +506,14 @@ export function Inbox({
     tasks.done.data?.orgs,
     pageNotices.data?.orgs,
     orgMails.data?.orgs,
+    olderReads,
   );
   const failedOrgs = reads.filter(unreadOrg);
   // Something is missing, so no count is shown as the whole of it.
-  const partial = failedOrgs.length > 0 || !!tasks.open.data?.orgsUnread;
+  const partial =
+    failedOrgs.length > 0 ||
+    !!tasks.open.data?.orgsUnread ||
+    !!pageNotices.data?.orgsUnread;
   const orgsOfTasks = tasks.open.data?.tasks ?? [];
   // The organizations to narrow to: those garam names, or those of
   // what is listed where it names none.
@@ -433,9 +532,7 @@ export function Inbox({
   const filtered = [...named].map(([id, name]) => ({
     id,
     name,
-    yours: orgsOfTasks.filter(
-      (one) => one.org === id && one.stage === "yours" && !one.later,
-    ).length,
+    yours: orgsOfTasks.filter((one) => one.org === id && counted(one)).length,
   }));
   const [chosenOrg, setOnly] = useState<string>();
   const only = mine && named.has(chosenOrg ?? "") ? chosenOrg : undefined;
@@ -451,6 +548,7 @@ export function Inbox({
       : list;
   const listedTasks = {
     ...tasks,
+    narrowed: !!only,
     open: inOrg(tasks.open),
     done: inOrg(tasks.done),
   };
@@ -461,10 +559,14 @@ export function Inbox({
           ("orgMail" in one && one.orgMail.organization === only),
       )
     : notices;
-  const retry = () => {
-    tasks.refresh();
-    pageNotices.refresh();
-    orgMails.refresh();
+  const retry = (org: string) => {
+    alone.retry(org);
+    // What an older page lacked is read by going back over the pages.
+    if (olderReads.some((one) => one.org === org && unreadOrg(one))) {
+      setOlderMails([]);
+      setOlderNext(undefined);
+      setOlderReads([]);
+    }
   };
   const waiting = notices.filter(needsYou).length;
   const unreadThreads = threads.filter((one) => one.unread > 0).length;
@@ -814,7 +916,11 @@ export function Inbox({
             )}
             {mine &&
               failedOrgs.map((one) => (
-                <OrgUnread key={one.org} name={one.name} retry={retry} />
+                <OrgUnread
+                  key={one.org}
+                  name={one.name}
+                  retry={() => retry(one.org)}
+                />
               ))}
             {taskSaid && (
               <p role="alert" className="text-xs text-danger">

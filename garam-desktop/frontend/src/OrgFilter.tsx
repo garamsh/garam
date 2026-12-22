@@ -8,7 +8,8 @@ import {
 } from "@garam/design/ui/dropdown-menu";
 import { CheckIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 
-import { useT } from "./i18n";
+import { useLanguage, useT } from "./i18n";
+import { objectParticle } from "./josa";
 
 export interface FilteredOrg {
   id: string;
@@ -112,6 +113,7 @@ export function OrgUnread({
   retry: () => void;
 }) {
   const t = useT();
+  const { spoken } = useLanguage();
   return (
     <div
       role="status"
@@ -119,7 +121,10 @@ export function OrgUnread({
     >
       <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-warn" />
       <span className="min-w-0 flex-1 truncate">
-        {t("inbox.orgUnread", { name })}
+        {t("inbox.orgUnread", {
+          // Korean marks the name as the object, by how it ends.
+          name: spoken === "ko" ? name + objectParticle(name) : name,
+        })}
       </span>
       <Button variant="ghost" size="xs" onClick={retry}>
         {t("inbox.tryAgain")}

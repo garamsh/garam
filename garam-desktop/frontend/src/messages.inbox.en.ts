@@ -8,6 +8,7 @@ export const inboxEn = {
   "inbox.noTasks": "No tasks for you.",
   "inbox.noDone": "No done tasks.",
   "inbox.showDone": "Show {n}",
+  "inbox.show": "Show",
   "inbox.hideDone": "Hide",
   "inbox.orgFilter": "Organizations",
   "inbox.orgAll": "All organizations",

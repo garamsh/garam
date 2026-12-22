@@ -193,14 +193,14 @@ func (c *Client) OrgWithdraw(ctx context.Context, org, page, question string) (d
 }
 
 // MyOrgTasks reads the open tasks that name the person in every
-// organization.
-func (c *Client) MyOrgTasks(ctx context.Context) (document.TaskList, error) {
+// organization, or in only alone where it names one.
+func (c *Client) MyOrgTasks(ctx context.Context, only string) (document.TaskList, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.TaskList{}, err
 	}
 	out := document.TaskList{}
-	params := &platformsdk.ListMyCoworkTasksParams{}
+	params := &platformsdk.ListMyCoworkTasksParams{OnlyOrg: optionalText(only)}
 	for {
 		resp, err := api.ListMyCoworkTasksWithResponse(ctx, params)
 		if err != nil {
@@ -222,14 +222,14 @@ func (c *Client) MyOrgTasks(ctx context.Context) (document.TaskList, error) {
 }
 
 // MyOrgDoneTasks reads the done tasks that name the person in every
-// organization, the latest done first.
-func (c *Client) MyOrgDoneTasks(ctx context.Context) (document.TaskList, error) {
+// organization, or in only alone, the latest done first.
+func (c *Client) MyOrgDoneTasks(ctx context.Context, only string) (document.TaskList, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.TaskList{}, err
 	}
 	out := document.TaskList{}
-	params := &platformsdk.ListMyDoneCoworkTasksParams{}
+	params := &platformsdk.ListMyDoneCoworkTasksParams{OnlyOrg: optionalText(only)}
 	for {
 		resp, err := api.ListMyDoneCoworkTasksWithResponse(ctx, params)
 		if err != nil {
@@ -248,14 +248,14 @@ func (c *Client) MyOrgDoneTasks(ctx context.Context) (document.TaskList, error) 
 	}
 }
 
-// MyOrgNotices reads the newest notices of every organization, one page
-// of them.
-func (c *Client) MyOrgNotices(ctx context.Context) (document.TaskNoticeList, error) {
+// MyOrgNotices reads the newest notices of every organization, or of
+// only alone, one page of them.
+func (c *Client) MyOrgNotices(ctx context.Context, only string) (document.TaskNoticeList, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.TaskNoticeList{}, err
 	}
-	resp, err := api.ListMyCoworkNoticesWithResponse(ctx, &platformsdk.ListMyCoworkNoticesParams{})
+	resp, err := api.ListMyCoworkNoticesWithResponse(ctx, &platformsdk.ListMyCoworkNoticesParams{OnlyOrg: optionalText(only)})
 	if err != nil {
 		return document.TaskNoticeList{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 	}

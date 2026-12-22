@@ -12,6 +12,10 @@ import {
   CoworkTaskService,
   CoworkUnsentService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type {
+  TaskInbox as InboxTaskList,
+  TaskNoticeInbox as NoticeList,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 
 // The tasks of both kinds of space (ADR-0377) as the core answers them,
@@ -52,6 +56,8 @@ export interface TaskCalls {
   done: () => Promise<InboxTasks>;
   // The personal tasks made from a message of a chat.
   fromChat: () => Promise<document.Task[]>;
+  // One organization's part of the lists of the Inbox, read alone.
+  ofOrg: (org: string) => Promise<OrgInbox>;
   notices: () => Promise<InboxNotices>;
   readNotice: (fromServer: boolean, id: string) => Promise<void>;
   // The pages made from each message of an organization's chats.
@@ -75,6 +81,24 @@ export interface InboxNotices {
   orgs?: document.OrgRead[];
 }
 
+export interface OrgInbox {
+  tasks: InboxTasks;
+  done: InboxTasks;
+  notices: InboxNotices;
+}
+
+const tasksOf = (list: InboxTaskList): InboxTasks => ({
+  ...list,
+  tasks: list.tasks ?? [],
+  orgs: list.orgs ?? [],
+});
+
+const noticesOf = (list: NoticeList): InboxNotices => ({
+  ...list,
+  notices: list.notices ?? [],
+  orgs: list.orgs ?? [],
+});
+
 // Each call is the binding's own promise, or one chained on it: a call
 // that waited too long is then cancelled in the core too.
 export const taskCalls: TaskCalls = {
@@ -97,18 +121,17 @@ export const taskCalls: TaskCalls = {
   keepReply: (space, key, text) =>
     CoworkUnsentService.KeepReply(space, key, text),
   dropReply: (space, key) => CoworkUnsentService.DropReply(space, key),
-  inbox: async () => {
-    const list = await CoworkTaskService.Inbox();
-    return { ...list, tasks: list.tasks ?? [], orgs: list.orgs ?? [] };
-  },
-  done: async () => {
-    const list = await CoworkTaskService.Done();
-    return { ...list, tasks: list.tasks ?? [], orgs: list.orgs ?? [] };
-  },
+  inbox: async () => tasksOf(await CoworkTaskService.Inbox()),
+  done: async () => tasksOf(await CoworkTaskService.Done()),
   fromChat: async () => (await CoworkTaskService.FromChat()) ?? [],
-  notices: async () => {
-    const list = await CoworkTaskService.Notices();
-    return { ...list, notices: list.notices ?? [], orgs: list.orgs ?? [] };
+  notices: async () => noticesOf(await CoworkTaskService.Notices()),
+  ofOrg: async (org) => {
+    const read = await CoworkTaskService.OfOrg(org);
+    return {
+      tasks: tasksOf(read.tasks),
+      done: tasksOf(read.done),
+      notices: noticesOf(read.notices),
+    };
   },
   readNotice: (fromServer, id) => CoworkTaskService.ReadNotice(fromServer, id),
   cards: (space) =>

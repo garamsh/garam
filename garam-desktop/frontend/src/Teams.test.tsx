@@ -140,6 +140,21 @@ test("draws the status a member reported, and none for one who reported nothing"
   ).toBeDefined();
 });
 
+test("draws a bot at work with the mark that turns", async () => {
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["bot/kai"] },
+      { presence: async () => [{ who: "bot/kai", status: "working" }] },
+    ),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+
+  const rows = await screen.findByRole("list", { name: "Members" });
+  const mark = await within(rows).findByRole("img", { name: "In progress" });
+  expect(mark.dataset.status).toBe("working");
+});
+
 test("narrows a team's members to bots and by name", async () => {
   show(acme([team("dev")], { dev: ["u/ann", "bot/kai"] }));
   fireEvent.click(await screen.findByRole("button", { name: "dev" }));

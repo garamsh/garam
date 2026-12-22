@@ -35,15 +35,15 @@ type OrgMailPage struct {
 
 // MyOrgMail reads a page of the mail every member of an organization
 // was sent that reached the signed-in person, from every organization,
-// newest first, as many as the platform answers a page: the newest
-// page, or with the token a page answered, the page after it. Mail is
-// never nil.
-func (c *Client) MyOrgMail(ctx context.Context, pageToken string) (OrgMailPage, error) {
+// or from only alone where it names one, newest first, as many as the
+// platform answers a page: the newest page, or with the token a page
+// answered, the page after it. Mail is never nil.
+func (c *Client) MyOrgMail(ctx context.Context, only, pageToken string) (OrgMailPage, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return OrgMailPage{}, err
 	}
-	params := &platformsdk.ListMyOrgMailParams{}
+	params := &platformsdk.ListMyOrgMailParams{OnlyOrg: optionalText(only)}
 	if pageToken != "" {
 		params.PageToken = &pageToken
 	}

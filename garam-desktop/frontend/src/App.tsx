@@ -1192,6 +1192,7 @@ function Screens({ core }: { core: Core }) {
                   // Signed out, there is no organization mail to read.
                   orgMail={signedIn ? orgMailCore.list : undefined}
                   olderOrgMail={signedIn ? orgMailCore.older : undefined}
+                  orgMailOf={signedIn ? orgMailCore.ofOrg : undefined}
                   organizations={orgNames}
                   registrations={core.registrations}
                   cowork={core}

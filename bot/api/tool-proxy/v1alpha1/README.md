@@ -183,10 +183,10 @@ A controller-mode tool's server is the place's own client: at a PC, the daemon's
 |---|---|
 | `POST`, `GET`, `DELETE /` of an entry's socket | MCP's Streamable HTTP transport, answered by the place (CTRL-3) |
 
-- **CTRL-1.** The place's own issuer issues a controller-mode tool's token, as interface 7's TOK-1 asks of it, with no call of the issue surface. The token names one bot, by its namespace, name and uid, and one controller-mode entry it declares, and lives as TOKEN-1 says. A bot or entry the place does not hold is issued none.
-- **CTRL-2.** Each controller-mode entry a bot declares is served at a Unix socket of its own, whose MCP endpoint is its root, `/`. Any other path is answered 404 `not_found`, compared as CALL-1 compares. Every call MUST carry a token of that entry, refused as CALL-2 refuses: 401 `invalid_token`, with `WWW-Authenticate: Bearer`, to none, one not issued, altered or expired, and 403 `forbidden` to a token of another entry, or of a bot the place no longer holds or that no longer declares the entry. The socket names no bot: the token does (CALL-2). The bot's limit is LIMIT-1's, and a body's is CALL-5's.
+- **CTRL-1.** The place's own issuer issues a controller-mode tool's token, as interface 7's TOK-1 asks of it, with no call of the issue surface. The token names one bot, by its namespace, name and uid, and one controller-mode entry, one it declares or one the place serves every bot (interface 7's WS-1, release 0.5.0), and lives as TOKEN-1 says. A bot or entry the place does not hold is issued none.
+- **CTRL-2.** Each controller-mode entry a bot declares is served at a Unix socket of its own, whose MCP endpoint is its root, `/`. Any other path is answered 404 `not_found`, compared as CALL-1 compares. Every call MUST carry a token of that entry, refused as CALL-2 refuses: 401 `invalid_token`, with `WWW-Authenticate: Bearer`, to none, one not issued, altered or expired, and 403 `forbidden` to a token of another entry, or of a bot the place no longer holds or no longer serves the entry. The socket names no bot: the token does (CALL-2). The bot's limit is LIMIT-1's, and a body's is CALL-5's.
 - **CTRL-3.** The place answers MCP itself, and reads every message:
-  - `initialize`, with the tools capability;
+  - `initialize`, with the tools capability, and as `instructions` what the place has to tell the bot's harness of the entry, where it has anything, such as who the bot is (release 0.5.0, garam ADR-0386). It holds no secret, token or address;
   - `tools/list`, with exactly the tools the client offers for the token's bot and entry, an empty list where it offers none;
   - `tools/call`, handed to the client as the token's bot, with the entry, the tool's name and its arguments as the harness sent them. The client's answer is passed back, its tool error a tool error. A call of a tool absent from the list is answered as MCP answers an unknown tool, a JSON-RPC error of code `-32602`, and reaches no client. A call no client takes ends with a tool error (interface 12's CALL-6).
 
@@ -253,6 +253,7 @@ A controller-mode tool's server is the place's own client: at a PC, the daemon's
   - DECL-2's userinfo. Interface 1 admits none, so no declaration a conforming place makes names one.
 - **Release 0.3.0** adds the controller mode (CTRL-1 to CTRL-3), served at a place whose issuer is its own. A proxy with an issue surface answers a controller-mode tool 422 `unsupported` as before, so no conforming caller meets a change.
 - **Release 0.4.0** adds the relay (CTRL-4), a path of the tool surface that a proxy with an issue surface may serve. A proxy that serves none answers it 404 as before, so no conforming caller meets a change.
+- **Release 0.5.0** lets a place serve an entry to bots that do not declare it, and answer `initialize` with `instructions`. A harness reads the latter or ignores it, so no conforming caller meets a change.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster's and the daemon's.

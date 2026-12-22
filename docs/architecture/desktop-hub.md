@@ -794,7 +794,11 @@ hub decides is how a bot reaches them:
 - **A bot works tasks through the nine tools of `bot/api/tasktool`**
   (ADR 0377 decisions 5 and 13), which holds their names, schemas, calls
   and the form of an answer, so that a cluster's connector serves the
-  same ones. `bottool.PersonalTasks` answers them from
+  same ones. The list the desktop puts on each bot's `hub` carries the
+  same package's words on who the bot is, and is put again where a name
+  or a role changes
+  ([ADR 0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)).
+  `bottool.PersonalTasks` answers them from
   `document.TaskService` and `account.BotTasks` from the platform, with
   a delegated token for `iam:document.read` to list, read and answer,
   `iam:document.write` for the rest, and `iam:message.send` beside it

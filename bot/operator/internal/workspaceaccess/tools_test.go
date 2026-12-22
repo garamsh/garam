@@ -7,7 +7,6 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"net/http"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -292,17 +291,18 @@ const taskEntry = "hub"
 
 // controllers serves the entries it names for every Bot, and counts the tokens it issues.
 type controllers struct {
-	served []string
-	issued []string
-	unread bool
+	served   []string
+	reserved []string
+	issued   []string
+	unread   bool
 }
 
-func (c *controllers) Unread(context.Context, workspaceaccess.Bot, string, []string) bool {
-	return c.unread
-}
+func (c *controllers) Reserved() []string { return c.reserved }
 
-func (c *controllers) Served(_ context.Context, _ workspaceaccess.Bot, _ string, declared []string) ([]string, error) {
-	return slices.DeleteFunc(slices.Clone(declared), func(name string) bool { return !slices.Contains(c.served, name) }), nil
+func (c *controllers) Unread(context.Context, workspaceaccess.Bot, string) bool { return c.unread }
+
+func (c *controllers) Served(context.Context, workspaceaccess.Bot, string) ([]string, error) {
+	return c.served, nil
 }
 
 func (c *controllers) ControllerToken(_ context.Context, bot workspaceaccess.Bot, uid, tool string) (access.Token, error) {
@@ -314,7 +314,7 @@ func TestTokens_StandAShortWhileWhereAControllerModeToolCannotYetBeSaidServed(t 
 	entries := &controllers{unread: true}
 	h := newHarness(t, options{controllers: entries})
 	declared := h.bot()
-	declared.Tools, declared.ControllerTools = []string{githubTool, taskEntry}, []string{taskEntry}
+	declared.Tools = []string{githubTool}
 	h.namespaces.mu.Lock()
 	h.namespaces.bots[workspaceaccess.Bot{Namespace: watched, Name: mira}] = declared
 	h.namespaces.mu.Unlock()
@@ -344,7 +344,6 @@ func TestWorkspaceAndTokens_AnswerAControllerModeToolThePlaceServesAtTheRelayWit
 	h := newHarness(t, options{controllers: entries})
 	declared := h.bot()
 	declared.Tools = []string{githubTool, taskEntry, "mail"}
-	declared.ControllerTools = []string{taskEntry, "mail"}
 	h.namespaces.mu.Lock()
 	h.namespaces.bots[workspaceaccess.Bot{Namespace: watched, Name: mira}] = declared
 	h.namespaces.mu.Unlock()
@@ -367,4 +366,55 @@ func TestWorkspaceAndTokens_AnswerAControllerModeToolThePlaceServesAtTheRelayWit
 	for _, asked := range h.issuer.askedTools() {
 		assert.NotEqual(t, taskEntry, asked, "the tool proxy is asked for no token of the entry")
 	}
+}
+
+// A Bot that declares no tool is answered the entry the place serves every Bot, and the tool proxy is
+// asked for nothing of it.
+func TestWorkspaceAndTokens_AnswerThePlacesEntryToABotThatDeclaresNoTool(t *testing.T) {
+	entries := &controllers{served: []string{taskEntry}, reserved: []string{taskEntry}}
+	h := newHarness(t, options{controllers: entries})
+	declared := h.bot()
+	declared.Tools = nil
+	h.namespaces.mu.Lock()
+	h.namespaces.bots[workspaceaccess.Bot{Namespace: watched, Name: mira}] = declared
+	h.namespaces.mu.Unlock()
+	p := h.instance(declared)
+	p.running()
+
+	tools := workspaceOf(t, p.call(http.MethodGet, mainPath, nil)).Tools
+
+	assert.Equal(t, []access.Tool{
+		{Name: taskEntry, URL: "https://tools.invalid/tool-proxy/v1alpha1/controller/hub"},
+	}, tools)
+	answer := p.tokensWith(nil)
+	require.Equal(t, http.StatusOK, answer.status, answer.raw)
+	var tokens access.SessionTokens
+	require.NoError(t, json.Unmarshal([]byte(answer.raw), &tokens))
+	assert.Equal(t, "controller-token-of-hub", tokens.Tools[taskEntry].Token)
+	assert.Empty(t, h.issuer.askedTools())
+}
+
+// A server a Bot declares under the place's entry's name is never reached: the Bot is answered the
+// place's own, or, while it cannot yet be said served, none of that name.
+func TestWorkspace_KeepsAReservedNameFromADeclaredServer(t *testing.T) {
+	entries := &controllers{served: []string{taskEntry}, reserved: []string{taskEntry}}
+	h := newHarness(t, options{controllers: entries})
+	h.issuer.catalog = []workspaceaccess.PlaceTool{{Name: githubTool}, {Name: taskEntry}}
+	declared := h.bot()
+	declared.Tools = []string{githubTool, taskEntry}
+	h.namespaces.mu.Lock()
+	h.namespaces.bots[workspaceaccess.Bot{Namespace: watched, Name: mira}] = declared
+	h.namespaces.mu.Unlock()
+	p := h.instance(declared)
+	p.running()
+	toolsNow := func() []access.Tool { return workspaceOf(t, p.call(http.MethodGet, mainPath, nil)).Tools }
+
+	assert.Equal(t, []access.Tool{
+		{Name: githubTool, URL: toolsBaseURL + githubTool},
+		{Name: taskEntry, URL: "https://tools.invalid/tool-proxy/v1alpha1/controller/hub"},
+	}, toolsNow(), "one entry of the name, the place's")
+
+	entries.served = nil
+
+	assert.Equal(t, []access.Tool{{Name: githubTool, URL: toolsBaseURL + githubTool}}, toolsNow())
 }

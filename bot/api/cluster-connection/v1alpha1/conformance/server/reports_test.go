@@ -253,6 +253,19 @@ func refusesContactIntervalOutOfRange(t *testing.T) {
 		"control: a whole number of seconds in range")
 }
 
+// keepsHub holds that a server keeps what a client says of serving hub to every Bot (REP-17).
+func keepsHub(t *testing.T) {
+	record, bearer := target.Connect(t)
+	r := emptyReport()
+	r["connector"].(map[string]any)["hub"] = true
+
+	got := target.Post(t, reportsPath, bearer, r)
+
+	assert.Equal(t, http.StatusNoContent, got.Status, string(got.Body))
+	connector, _ := latest(t, record.Cluster)["connector"].(map[string]any)
+	assert.Equal(t, true, connector["hub"], "REP-17: the member is kept")
+}
+
 // withDefinitions is a report whose connector member carries definitions (REP-12).
 func withDefinitions(definitions any) map[string]any {
 	r := emptyReport()

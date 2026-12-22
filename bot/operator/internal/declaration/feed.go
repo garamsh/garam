@@ -53,6 +53,8 @@ type page struct {
 	Changes []change `json:"changes"`
 	// TrustPolicy is the organization's trusted signers (DECL-17), nil where it keeps none.
 	TrustPolicy *connection.TrustPolicySpec `json:"trustPolicy"`
+	// Place names the organization and the record (DECL-20), zero from a server that names neither.
+	Place Names `json:"place"`
 }
 
 // errCursorExpired is DECL-6's 410: the full set is read again.
@@ -106,6 +108,7 @@ func (s *service) feed(ctx context.Context) error {
 		}
 		wait = firstBackoff
 		s.holdTrustPolicy(got.TrustPolicy)
+		s.holdNames(got.Place)
 		if cursor == "" && staged == nil {
 			staged = map[string]declared{}
 		}

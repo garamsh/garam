@@ -25,6 +25,8 @@ type FixtureRequest struct {
 	Resource string `json:"resource,omitempty"`
 	// TrustPolicy is trust-policy's setting, null to clear it.
 	TrustPolicy json.RawMessage `json:"trustPolicy,omitempty"`
+	// Place is place's setting.
+	Place Place `json:"place,omitzero"`
 	// Connection is connection's file, a ConnectionFile.
 	Connection json.RawMessage `json:"connection,omitempty"`
 }
@@ -33,6 +35,12 @@ type FixtureRequest struct {
 type TrustPolicySet struct {
 	Cluster     GRN             `json:"cluster"`
 	TrustPolicy json.RawMessage `json:"trustPolicy"`
+}
+
+// PlaceSet is the fixture's answer to place.
+type PlaceSet struct {
+	Cluster GRN   `json:"cluster"`
+	Place   Place `json:"place"`
 }
 
 // ClusterChanged is the fixture's answer to revoke-keys, revoke-key and delete-cluster.
@@ -57,6 +65,7 @@ func (s *Server) Fixture() http.Handler {
 		"delete-cluster": func(q FixtureRequest) (any, error) { return s.deleteCluster(q.Cluster) },
 		"expire-cursors": func(q FixtureRequest) (any, error) { return s.expireCursors(q.Cluster) },
 		"trust-policy":   func(q FixtureRequest) (any, error) { return s.setTrustPolicy(q.Cluster, q.TrustPolicy) },
+		"place":          func(q FixtureRequest) (any, error) { return s.setPlace(q.Cluster, q.Place) },
 		"usage":          func(q FixtureRequest) (any, error) { return s.usageOf(q.Cluster) },
 		"connection":     func(q FixtureRequest) (any, error) { return s.keepConnection(q.Cluster, q.Connection) },
 		"workload-identity": func(q FixtureRequest) (any, error) {
@@ -122,6 +131,23 @@ func (s *Server) deleteCluster(grn GRN) (ClusterChanged, error) {
 	delete(s.clusters, grn)
 	c.notify()
 	return ClusterChanged{Cluster: grn}, nil
+}
+
+// setPlace keeps what the record and its organization are called, none where both are empty (DECL-20).
+// Every declarations answer from then on carries it.
+func (s *Server) setPlace(grn GRN, place Place) (PlaceSet, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.clusters[grn]
+	if !ok {
+		return PlaceSet{}, errNoCluster
+	}
+	c.place = nil
+	if place != (Place{}) {
+		c.place = &place
+	}
+	c.notify()
+	return PlaceSet{Cluster: grn, Place: place}, nil
 }
 
 // setTrustPolicy keeps policy as the trusted signers the record's organization keeps, and a null or

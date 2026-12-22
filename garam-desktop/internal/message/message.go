@@ -89,6 +89,11 @@ type Message struct {
 	// firing or the fixed words of Check tasks now among it, is not: that
 	// is the default (ADR-0377 decision 6).
 	Own bool `json:"-"`
+	// ForOrganization says the message is recorded as an organization's
+	// work: mail it carried to the bot, and the owner's Check tasks now.
+	// Every other message is the owner's work, which no organization is
+	// told of (ADR-0398 decision 6).
+	ForOrganization bool `json:"-"`
 	// Standing is where the sender stands to the recipient's
 	// organization, as the message server marked mail it carried here:
 	// one of the Standing values, and empty for a message no server
@@ -159,8 +164,12 @@ type Draft struct {
 	// Own says the owner wrote the message themselves. Only the app's own
 	// screen sets it, and it holds for the owner's messages alone.
 	Own bool
+	// ForOrganization says the owner asks for an organization's work.
+	// It holds for the owner's messages alone.
+	ForOrganization bool
 	// Again is the owner's chat to Recipient this one sends again: the
-	// new one takes that one's Body, Automation and Own and replies to
+	// new one takes that one's Body, Automation, Own and
+	// ForOrganization and replies to
 	// it, whatever else the draft says of them.
 	Again string
 }

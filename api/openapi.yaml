@@ -16518,6 +16518,12 @@ components:
             $ref: '#/components/schemas/OrgMail'
         orgs:
           $ref: '#/components/schemas/OrgReads'
+        outsideOrgs:
+          $ref: '#/components/schemas/OrgReadState'
+          description: >-
+            How reading the mail of organizations the caller is not an active member of went. Where it is not `read`, they are not in
+            the list, and the token the page was asked with tries them
+            again. Absent where `org` was named.
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
@@ -18183,14 +18189,17 @@ components:
         name:
           type: string
         state:
-          type: string
-          description: >-
-            `read` is answered, though it may hold nothing for the caller.
-            `slow` did not answer in time and `unavailable` could not be
-            read; nothing of either is in the list, and asking with `org`
-            tries it again.
-          enum: [read, slow, unavailable]
-          x-enum-varnames: [OrgReadDone, OrgReadSlow, OrgReadUnavailable]
+          $ref: '#/components/schemas/OrgReadState'
+    OrgReadState:
+      type: string
+      description: >-
+        `read` is answered, though it may hold nothing for the caller.
+        `slow` did not answer in time and `unavailable` could not be
+        read; nothing of either is in the list. Asking with `org` and the
+        token the page was asked with tries one organization again: the
+        token a page answers is absent where no other part has more.
+      enum: [read, slow, unavailable]
+      x-enum-varnames: [OrgReadDone, OrgReadSlow, OrgReadUnavailable]
     OrgReads:
       type: array
       description: >-
@@ -20446,6 +20455,12 @@ components:
           minimum: 0
         orgs:
           $ref: '#/components/schemas/OrgReads'
+        outsideOrgs:
+          $ref: '#/components/schemas/OrgReadState'
+          description: >-
+            How reading the notices of copies, which are of no organization went. Where it is not `read`, they are not in
+            the list, and the token the page was asked with tries them
+            again. Absent where `org` was named.
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.

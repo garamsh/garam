@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 )
@@ -156,7 +157,7 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 	if err != nil {
 		return err
 	}
-	messages, err := s.messages(bot, binding, token)
+	messages, mailbox, err := s.messages(bot, binding, token)
 	if err != nil {
 		return err
 	}
@@ -211,6 +212,15 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 			return err
 		}
 		background(driver.Run)
+	}
+	if mailbox != nil {
+		wait := o.Sleep
+		if wait == nil {
+			wait = sleep
+		}
+		working := func() bool { return driver != nil && driver.Status().State == agent.SessionWorking }
+		p := &presence{mailbox: mailbox, working: working, now: o.Now, sleep: wait, logger: o.Logger}
+		background(p.run)
 	}
 	var availability Availability
 	write := func(state State) error {
@@ -322,37 +332,38 @@ func (s *service) placeClients(bot *v1alpha1.Bot, binding *messageBinding) (*Tok
 }
 
 // messages is the bot's message source: the mailbox of its controller binding with its chat beside it
-// where it is given one, the inbox where that is, and none otherwise.
-func (s *service) messages(bot *v1alpha1.Bot, binding *messageBinding, token *TokenSource) (MessageSource, error) {
+// where it is given one, the inbox where that is, and none otherwise. It answers the mailbox too, nil where
+// the source has none.
+func (s *service) messages(bot *v1alpha1.Bot, binding *messageBinding, token *TokenSource) (MessageSource, *Mailbox, error) {
 	o := s.options
 	switch {
 	case binding == nil && o.InboxDir != "":
-		return NewInbox(o.InboxDir, 0, o.Sleep, o.Logger), nil
+		return NewInbox(o.InboxDir, 0, o.Sleep, o.Logger), nil, nil
 	case binding == nil:
-		return nil, nil
+		return nil, nil, nil
 	case token == nil:
-		return nil, errBindingToken
+		return nil, nil, errBindingToken
 	case o.InboxDir != "":
-		return nil, errTwoSources
+		return nil, nil, errTwoSources
 	}
 	management, err := v1alpha1.ManagementOf(bot)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrBotInvalid, err)
+		return nil, nil, fmt.Errorf("%w: %w", ErrBotInvalid, err)
 	}
 	source, controlled := management.Source()
 	if !controlled || source.Controller != binding.Name {
 		// A Bot its binding does not name would poll a mailbox its controller holds for another.
-		return nil, fmt.Errorf("%w: the Bot is not of the controller binding %s, so it has no source there", ErrBotInvalid, binding.Name)
+		return nil, nil, fmt.Errorf("%w: the Bot is not of the controller binding %s, so it has no source there", ErrBotInvalid, binding.Name)
 	}
 	mailbox, err := NewMailbox(MailboxConfig{
 		URL: binding.MessageSourceURL, Origin: binding.MessageOrigin, RootFile: binding.TrustFile,
 		Address: source.Record, Identity: token, Now: o.Now, Logger: o.Logger,
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// The chat turns people give the Bot are polled beside its mailbox, on the same binding (ADR 0105).
-	return NewBeside(mailbox, NewChatSource(mailbox), o.Sleep, o.Logger), nil
+	return NewBeside(mailbox, NewChatSource(mailbox), o.Sleep, o.Logger), mailbox, nil
 }
 
 // The controller binding's configurations that fail the start.

@@ -87,7 +87,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.connector.sign_in_again":
     "이 커넥터는 다시 로그인해야 합니다. 서버가 토큰을 거부했거나 이 PC에 토큰이 없습니다.",
 
-  "conversation.idle": "대기 중",
   "conversation.profile": "프로필",
   "conversation.sendFailed": "보내지 못했습니다: {reason}",
   "conversation.readFailed": "대화를 읽지 못했습니다: {reason}",

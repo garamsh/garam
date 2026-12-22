@@ -12,6 +12,7 @@ import (
 	bottooldaemon "github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/presence"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 	"github.com/garamsh/garam/lib/errorx"
@@ -33,6 +34,8 @@ type delivery struct {
 	// apps binds each registered bot the app connections its
 	// organization allows it (ADR-0346); nil binds none.
 	apps *tokenbroker.Binder
+	// presence tells garam what this PC's bots are doing (ADR-0398).
+	presence presence.Service
 }
 
 // carrierEvery is how often the carrier asks the organizations.
@@ -44,6 +47,16 @@ func (d *delivery) ServiceStartup(ctx context.Context, _ application.ServiceOpti
 	go app.NewCourier(d.messages, place.ClockSleep).Run(ctx, func(err error) { log.Print(err) })
 	go d.tools.Run(ctx, func(err error) { log.Print(err) })
 	go d.carry(ctx)
+	go d.presence.Run(ctx, func(err error) { log.Print(err) })
+	return nil
+}
+
+// ServiceShutdown tells garam this PC runs no bot any more. A failure
+// is logged and holds no quit: what garam holds ages out.
+func (d *delivery) ServiceShutdown() error {
+	if err := d.presence.Quit(context.Background()); err != nil {
+		log.Print(err)
+	}
 	return nil
 }
 
@@ -68,7 +81,7 @@ func (d *delivery) carry(ctx context.Context) {
 	if d.apps != nil {
 		steps = append(steps, step{d.apps.Bind, true})
 	}
-	steps = append(steps, step{d.registered.Deliver, true}, step{d.registered.Present, true}, step{d.access.Flush, false})
+	steps = append(steps, step{d.registered.Deliver, true}, step{d.access.Flush, false})
 	for {
 		for _, step := range steps {
 			err := step.run(ctx)

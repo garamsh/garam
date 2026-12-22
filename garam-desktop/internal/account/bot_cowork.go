@@ -68,7 +68,7 @@ func (b BotCowork) Self(ctx context.Context, bot string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return botGRN(a.Organization, a.Slug), nil
+	return RegisteredBotGRN(a.Organization, a.Slug), nil
 }
 
 // Children implements bottool.Cowork, page after page.

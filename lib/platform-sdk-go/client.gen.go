@@ -4474,8 +4474,11 @@ type CoworkNoticeList struct {
 	Notices       []CoworkNotice `json:"notices"`
 
 	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
-	Orgs   *OrgReads `json:"orgs,omitempty"`
-	Unread int       `json:"unread"`
+	Orgs *OrgReads `json:"orgs,omitempty"`
+
+	// OutsideOrgs How reading the notices of copies, which are of no organization went. Where it is not `read`, they are not in the list, and the token the page was asked with tries them again. Absent where `org` was named.
+	OutsideOrgs *OrgReadState `json:"outsideOrgs,omitempty"`
+	Unread      int           `json:"unread"`
 }
 
 // CoworkNoticesRead Exactly one of the two.
@@ -6938,6 +6941,9 @@ type OrgMailList struct {
 
 	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
 	Orgs *OrgReads `json:"orgs,omitempty"`
+
+	// OutsideOrgs How reading the mail of organizations the caller is not an active member of went. Where it is not `read`, they are not in the list, and the token the page was asked with tries them again. Absent where `org` was named.
+	OutsideOrgs *OrgReadState `json:"outsideOrgs,omitempty"`
 }
 
 // OrgMailSent defines model for OrgMailSent.
@@ -6957,11 +6963,11 @@ type OrgRead struct {
 	// Org The organization's identifier.
 	Org string `json:"org"`
 
-	// State `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list, and asking with `org` tries it again.
+	// State `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list. Asking with `org` and the token the page was asked with tries one organization again: the token a page answers is absent where no other part has more.
 	State OrgReadState `json:"state"`
 }
 
-// OrgReadState `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list, and asking with `org` tries it again.
+// OrgReadState `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list. Asking with `org` and the token the page was asked with tries one organization again: the token a page answers is absent where no other part has more.
 type OrgReadState string
 
 // OrgReads One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.

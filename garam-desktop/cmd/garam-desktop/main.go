@@ -36,6 +36,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/fileserve"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/presence"
 	secretkeyring "github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -111,7 +112,13 @@ func main() {
 		log.Fatal(err)
 	}
 	unsent := cowork.Unsent()
-	hooks := app.AccountHooks{SignedIn: personalBots.Retry, Known: unsent.KeepFor, SignedOut: files.EndOrganizations}
+	garam := account.RegisteredBots{Client: signedIn}
+	reporter := presence.NewService(local, app.NewPresenceRoster(hub.Registered, garam, hub.PersonalRemovals),
+		app.NewPresenceWork(hub.Messages, hub.HeldTasks), garam, hub.Registered, place.ClockSleep, time.Now)
+	hooks := app.AccountHooks{SignedIn: func(ctx context.Context) {
+		reporter.Again()
+		personalBots.Retry(ctx)
+	}, Known: unsent.KeepFor, SignedOut: files.EndOrganizations}
 	if hub.Apps != nil {
 		hooks.Disconnected = hub.Apps.Unbind
 	}
@@ -165,7 +172,7 @@ func main() {
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases))),
 			app.Bound(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
-				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps}),
+				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter}),
 			app.Bound(&repair{participants: hub.Participants}),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
 			app.Bound(app.NewDocumentService(hub.Documents)),

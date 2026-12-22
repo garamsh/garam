@@ -2865,10 +2865,12 @@ ADRs:
   beside them, and messages between a PC's bots need none; amends 0227,
   0321 and 0365 in part; accepted, not built
 - [0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
-  — an organization keeps a seat with a name, a role and instructions
-  that it asks a member to fill or a member applies for; both agree to
-  one version; the bot stays its owner's and leaves with them, the seat
-  and its tasks stay; members write to it and do not chat; its owner's
-  word to handle the inbox is the instruction; every bot shows its AI
-  and where it runs; supersedes 0335 and 0251 in part; accepted, not
+  — an organization keeps a seat with a job, an address, teams and
+  instructions, that it asks a member to fill or a member applies for;
+  the member's acceptance on one PC fills it; the bot leaves with its
+  owner, and the seat, its tasks and what waits for it stay; rights pass
+  only as an administrator confirms them; the bot works apart from its
+  owner's own, signed in to its engine in a folder of its own; no
+  server's answer deletes a bot; every bot shows its AI and where it
+  runs; supersedes 0335 and 0251 in part, amends 0295; accepted, not
   built

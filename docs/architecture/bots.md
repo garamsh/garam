@@ -45,7 +45,7 @@ How garam-server stores, wakes and judges these is garam-server's
   garam keeps the switches, asks of the owner and the bot, and records
   each change (garam-server ADR-0392); the tools are its connector's.
 - **Decided, not built: every bot shows which AI runs it and where**
-  ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md) decision 12):
+  ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md) decision 19):
   the company and the model, and a personal PC or an organization's
   cluster. A cluster's is read from the declaration; a PC's is what the
   PC reports, and says so.

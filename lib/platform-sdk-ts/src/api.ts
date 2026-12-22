@@ -1923,6 +1923,7 @@ export interface paths {
         /**
          * Read the mail organizations sent to every member that reached the caller.
          * @description Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
+         *     What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change.
          */
         get: operations["listMyOrgMail"];
         put?: never;
@@ -3089,6 +3090,7 @@ export interface paths {
         /**
          * Follow the edits made to a page or a canvas. Requires `iam:document.write`.
          * @description The Yjs updates of the node made by the other editors and by bots, as server-sent events, for as long as the caller holds the response open. An update reaches the stream whichever garam-server process kept it. Each `update` event carries `data` of the JSON `CoworkLiveEvent`: the update and the revision it was kept at, which moves by one with every update. A bot that writes a whole body sends one update.
+         *     Two more events carry no text. A `writing` event carries a `CoworkLiveWriting`: the blocks a bot is writing and until when; the marks that hold when the stream is opened are sent first. A `page` event carries a `CoworkLivePage`: a page whose title, properties, sheet, views or place changed, this one or one that is or was directly under it, sent only where the caller may read that page, so a reader reads it again. A client passes over an event whose name it does not know.
          *     The stream begins at the node's revision when it is opened and replays nothing, like the stream of a bot's work (`watchBot`), and it drops events for a subscriber that falls behind and marks no gap. An editor therefore reads `revision`: one that is not the previous plus one, or a stream that was cut, is made up for by the catch-up, which answers what was missed from the editor's state vector. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
          */
         get: operations["streamCoworkLive"];
@@ -7882,6 +7884,25 @@ export interface components {
              */
             revision: number;
         };
+        /** @description The `data` of a `writing` event of `streamCoworkLive`: a bot is writing these blocks. A later event of the same bot replaces it for the blocks it names. */
+        CoworkLiveWriting: {
+            /** @description The GRN of the bot. */
+            by: string;
+            /** @description The IDs of the blocks, as `listCoworkPageBlocks` names them. */
+            blocks: string[];
+            /**
+             * Format: date-time
+             * @description When the mark ends, unless the bot writes there again.
+             */
+            until: string;
+        };
+        /** @description The `data` of a `page` event of `streamCoworkLive`: a page that changed other than by a Yjs update. */
+        CoworkLivePage: {
+            /** @description The page's ID. */
+            page: string;
+            /** @description The version the change made or went into. */
+            version: number;
+        };
         /** @deprecated */
         CoworkNodeList: {
             nodes: components["schemas"]["CoworkNode"][];
@@ -8580,10 +8601,10 @@ export interface components {
             /** @description The GRN of the person or the registered bot that made the change. */
             by: string;
             /**
-             * @description `item` for work on an item, `revert` for taking the page back to a version or a moment, `takeBack` for taking back one principal's changes.
+             * @description `edit` for a change with a note and no item, `item` for work on an item, `revert` for taking the page back to a version or a moment, `takeBack` for taking back one principal's changes.
              * @enum {string}
              */
-            kind: "item" | "revert" | "takeBack";
+            kind: "edit" | "item" | "revert" | "takeBack";
             /** @description The ID of the item a bot was working on; set where `kind` is `item`. */
             page?: string;
             /** @description The version the page was taken back to where `kind` is `revert`, or the version since which a principal's changes were taken back where it is `takeBack`; absent for a revert to a moment. */

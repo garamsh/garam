@@ -97,7 +97,9 @@ People and Admin, `NESTS`), placed there through a slot of the shell,
 and a click on that row folds it in or out; Inbox and the Store draw
 their list as a pane of the screen. A row's chevron shows on hover and
 on the row folded out; the row shown keeps a mark whether its list is
-folded in or out (ADR-0364 decision 6).
+folded in or out (ADR-0364 decision 6). Chat carries a
+dot while something is unread and its list is not out
+([ADR-0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
 Up and Down walk the rows, Right folds out and Left folds in. The
 palette finds the space's pages, the person's bots, an organization's
 people and the settings by name, and lists the menus and the tab
@@ -128,16 +130,16 @@ chat with, named by the place each runs on as the console names them
 ([ADR-0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)); a chat with
 one shows no working dot, settings or notice of this PC and its composer
 takes no files. Chat lists, under its row of the menu, those
-the owner has a conversation with, as a row of the name, when the last
-message went and what it said, with a green dot on a bot at work; the +
-on its row finds anyone, bot or person, to start a chat
-with. There is one chat for each bot or person (the default thread), and
-the page offers no topics to open, rename or close. A conversation has a
-header with the status and where the bot runs, the bot's name as a
-button that opens its profile beside the chat (ADR-0365), and a menu to
-its chats with other bots; its composer takes
-files, sent with the message through `sendWithFiles`, and a Chat or Mail
-choice. A message's menu makes a task from it
+the owner has a conversation with, one line each of the face and the
+name, with a dot where a message is unread; the + on its row opens a
+dialog that finds a bot by name or place to start a chat with. There is
+one chat for each bot (the default thread), and the page offers no
+topics to open, rename or close. A conversation has a header with the
+status and where the bot runs, and the bot's name as a button that opens
+its profile beside the chat (ADR-0365). A bot's message carries its
+face, name and time, the owner's its time under the bubble, and each day
+opens with its date (ADR-0391). Its composer takes files, sent with the
+message through `sendWithFiles`. A message's menu makes a task from it
 ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)):
 the draft is kept on this PC until it is sent, and the task is drawn
 under the message as a card that opens the shared small window. A

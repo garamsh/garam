@@ -168,10 +168,28 @@ type TaskCounts struct {
 	Done      int `json:"done"`
 }
 
+// OrgRead is how reading one of the person's organizations went.
+type OrgRead struct {
+	Org  string `json:"org"`
+	Name string `json:"name"`
+	// State is `read`, or `slow` or `unavailable` where nothing of the
+	// organization is in the list.
+	State string `json:"state"`
+}
+
 // TaskList is tasks in the order they are listed, with their counts.
 type TaskList struct {
 	Tasks  []Task     `json:"tasks"`
 	Counts TaskCounts `json:"counts"`
+	// Orgs is how each organization went, where garam says (ADR-0398
+	// decision 7); empty from a garam that reads them all as one.
+	Orgs []OrgRead `json:"orgs,omitempty"`
+}
+
+// TaskNoticeList is the notices of the organizations, and how each went.
+type TaskNoticeList struct {
+	Notices []TaskNotice `json:"notices"`
+	Orgs    []OrgRead    `json:"orgs,omitempty"`
 }
 
 // TaskNotice is what a change to a page tells someone.

@@ -1,4 +1,10 @@
-import { FileTextIcon, PlusIcon, RotateCcwIcon, ZapIcon } from "lucide-react";
+import {
+  ArrowUpToLineIcon,
+  FileTextIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  ZapIcon,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -13,6 +19,8 @@ import {
 } from "../../ui/command";
 import { FLAT_SHADE } from "../env/design";
 import { useT } from "../env/env";
+import type { Page } from "../port/model";
+import type { Named } from "../port/port";
 import type { Pages } from "../tree/tree";
 import { findPages, findTrashed, pathOf } from "./search";
 
@@ -37,6 +45,9 @@ export function Palette({
   restore,
   commands,
   start = "",
+  under,
+  allow,
+  top,
 }: {
   // The pages the screen holds, trashed ones too.
   pages: Pages;
@@ -52,16 +63,41 @@ export function Palette({
   commands: PaletteCommand[];
   // What the field holds as it opens.
   start?: string;
+  // Narrows the field to the pages below one, as `searchUnder` finds
+  // them; nothing is made or run then.
+  under?: (query: string) => Promise<Named[]>;
+  // Which pages may be picked, and the pick of no page above, for a
+  // pick that says where a page goes.
+  allow?: (page: Page) => boolean;
+  top?: () => void;
 }) {
   const { t } = useT();
   const [query, setQuery] = useState(start);
   const q = query.trim().toLowerCase();
 
-  const pages = useMemo(() => findPages(held, q, t("untitled")), [held, q, t]);
+  const found = useMemo(
+    () => findPages(held, q, t("untitled"), allow),
+    [held, q, t, allow],
+  );
+  const [below, setBelow] = useState<{ q: string; named: Named[] }>();
+  useEffect(() => {
+    if (!under || !q) return;
+    let current = true;
+    under(q).then(
+      (named) => current && setBelow({ q, named }),
+      () => current && setBelow({ q, named: [] }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [under, q]);
+  const pages = under ? [] : found;
+  const inside = (under && below?.q === q && below.named) || [];
   const { pages: trashed, all: trashWord } = findTrashed(held, q, t("trash"));
-  const shownCommands = picking
-    ? []
-    : commands.filter((c) => !q || c.label.toLowerCase().includes(q));
+  const shownCommands =
+    picking || under
+      ? []
+      : commands.filter((c) => !q || c.label.toLowerCase().includes(q));
 
   // Where the focus was before the window opened. Closing it without
   // going anywhere gives the focus back there; going to a page puts it
@@ -116,12 +152,45 @@ export function Palette({
         <CommandInput
           value={query}
           onValueChange={setQuery}
-          placeholder={picking ? t("linkTo") : t("searchHint")}
+          placeholder={
+            !picking
+              ? t("searchHint")
+              : allow || top
+                ? t("row.moveTo")
+                : t("linkTo")
+          }
         />
         <CommandList className="max-h-96">
           <CommandEmpty>
             {trashWord ? t("trashEmpty") : t("nothingFound")}
           </CommandEmpty>
+          {inside.length > 0 && (
+            <CommandGroup heading={t("pages")}>
+              {inside.map((p) => (
+                <CommandItem
+                  key={p.id}
+                  value={`page-${p.id}`}
+                  onSelect={() => done(() => go(p.id))}
+                >
+                  <FileTextIcon />
+                  <span className="truncate">{p.name || t("untitled")}</span>
+                  {p.where && (
+                    <CommandShortcut className="max-w-[45%] truncate pl-3">
+                      {p.where}
+                    </CommandShortcut>
+                  )}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {picking && top && (
+            <CommandGroup>
+              <CommandItem value="top" onSelect={() => done(top)}>
+                <ArrowUpToLineIcon />
+                {t("row.top")}
+              </CommandItem>
+            </CommandGroup>
+          )}
           {pages.length > 0 && (
             <CommandGroup heading={t("pages")}>
               {pages.map((p) => (
@@ -139,7 +208,7 @@ export function Palette({
               ))}
             </CommandGroup>
           )}
-          {q && !trashWord && (picking || make) && (
+          {q && !trashWord && !under && !allow && (picking || make) && (
             <CommandGroup heading={t("make")}>
               <CommandItem
                 value="make"
@@ -173,7 +242,7 @@ export function Palette({
               ))}
             </CommandGroup>
           )}
-          {!picking && trashed.length > 0 && (
+          {!picking && !under && trashed.length > 0 && (
             <CommandGroup heading={t("trash")}>
               {trashed.map((p) => (
                 <CommandItem

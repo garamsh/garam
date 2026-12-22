@@ -223,7 +223,7 @@ export function PageScreen({
     if (view === "list") return;
     let current = true;
     port.queryView(id, view).then(
-      (rows) => current && setItems(rows),
+      ({ pages: rows }) => current && setItems(rows),
       (error: unknown) => current && setFailure(message(error, t)),
     );
     return () => {
@@ -231,6 +231,8 @@ export function PageScreen({
     };
   }, [port, id, view, pages]);
 
+  // Moves as the page is brought back from its history.
+  const [returned, setReturned] = useState(0);
   const history = useVersions(port, id, historyOpen, setFailure, p.adopt);
   useEffect(() => {
     guard(p.leave);
@@ -720,6 +722,7 @@ export function PageScreen({
             />
           ) : (
             <Blocks
+              stamp={returned}
               page={{ ...page, blocks }}
               extras={[
                 ...(ask
@@ -824,7 +827,13 @@ export function PageScreen({
           ...history.actions,
           restore: async (at, options) => {
             const kept = await history.actions.restore(at, options);
+            setReturned((n) => n + 1);
             changed();
+            return kept;
+          },
+          takeBack: async (who, since) => {
+            const kept = await history.actions.takeBack(who, since);
+            setReturned((n) => n + 1);
             return kept;
           },
         }}

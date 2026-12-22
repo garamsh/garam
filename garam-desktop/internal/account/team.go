@@ -136,7 +136,11 @@ func (c *Client) Presence(ctx context.Context, org string) ([]Presence, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, err := api.ListPresenceWithResponse(ctx, org, nil)
+	// With `working`, a garam that knows it tells a bot at work; one
+	// before it answers as without it.
+	resp, err := api.ListPresenceWithResponse(ctx, org, &platformsdk.ListPresenceParams{
+		States: &[]platformsdk.ListPresenceParamsStates{platformsdk.PresenceStateWorking},
+	})
 	if err != nil {
 		return nil, errorx.Wrap(err, "read who is online", errorx.KindUnavailable)
 	}

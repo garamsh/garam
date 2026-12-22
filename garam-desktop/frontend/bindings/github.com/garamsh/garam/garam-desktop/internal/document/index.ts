@@ -46,6 +46,7 @@ export type {
     NodeDraft,
     NodeMove,
     NodeVersion,
+    OrgRead,
     PageSharing,
     Person,
     Properties,

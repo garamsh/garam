@@ -1,3 +1,4 @@
+import type { BotStatus } from "@garam/design/components/status-mark";
 import { Stage } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -15,7 +16,8 @@ export interface Person {
   // A person's role in the organization, none for a bot.
   role?: string;
   you?: boolean;
-  status?: "online" | "away" | "offline";
+  // Only a bot is ever at work.
+  status?: BotStatus;
   // What the person is on, of the tasks the viewer may read.
   doing?: string;
 }
@@ -28,7 +30,7 @@ interface Read {
   doing: ReadonlyMap<string, string>;
 }
 
-const STATUSES = ["online", "away", "offline"] as const;
+const STATUSES = ["online", "away", "offline", "working"] as const;
 
 // An organization's teams and who they hold, read once and again when
 // something here changes them. Each team's members are a read of their

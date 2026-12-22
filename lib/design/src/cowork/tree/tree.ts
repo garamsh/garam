@@ -35,6 +35,14 @@ export const isWithin = (pages: Pages, id: string, root: string) => {
 export const below = (pages: Pages, id: string): number =>
   childrenOf(pages, id).reduce((n, c) => n + 1 + below(pages, c.id), 0);
 
+// Where "Move…" may take a page: not under itself or what it holds, not
+// under a file, and only where the person may write (ADR-0388
+// decision 5). The top is offered apart from these.
+export const moveTargets =
+  (pages: Pages, id: string, mayWrite: (page: Page) => boolean) =>
+  (page: Page) =>
+    !page.file && !isWithin(pages, page.id, id) && mayWrite(page);
+
 // The grants a page goes by: its own, or the nearest above it that has
 // any, with the page that set them.
 export function grantsOf(

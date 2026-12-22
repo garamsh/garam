@@ -24,6 +24,14 @@ export function List(): $CancellablePromise<account$0.OrgMailPage> {
 }
 
 /**
+ * OfOrg answers the newest page of one organization's mail, which
+ * "Try again" reads where the list of every organization lacks it.
+ */
+export function OfOrg(org: string): $CancellablePromise<account$0.OrgMailPage> {
+    return $Call.ByID(1115313065, org);
+}
+
+/**
  * Older answers the page of older mail that pageToken, the token the
  * last page read answered, names.
  */

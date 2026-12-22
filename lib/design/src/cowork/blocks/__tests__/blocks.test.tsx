@@ -4,13 +4,20 @@ import {
   screen,
   waitFor,
   within,
+  render,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { expectTouchSized, makePage, mount } from "../../../testing/cowork";
-import { held, memoryFiles, refusal } from "../../../testing/files";
+import {
+  env,
+  expectTouchSized,
+  makePage,
+  mount,
+} from "../../../testing/cowork";
+import { CoworkProvider } from "../../env/env";
+import { fileOf, held, memoryFiles, refusal } from "../../../testing/files";
 import type { BotBlockActions } from "../../bot/bot-block";
 import type { CoworkEnv } from "../../env/env";
 import { fromMarkdown, toMarkdown } from "../../editor/markdown";
@@ -325,6 +332,36 @@ describe("files dropped on the body", () => {
   }
   const written = (keep: ReturnType<typeof vi.fn>) =>
     toMarkdown(keep.mock.lastCall![0] as Block[], () => "");
+
+  it("asks a named file again once the page is brought back", async () => {
+    const { port, pages } = memoryFiles();
+    pages.set("f1", fileOf({ name: "before.txt" }));
+    const at = (stamp: number) => (
+      <CoworkProvider env={{ ...env, files: port }}>
+        <Blocks
+          page={makePage("pg", {
+            blocks: [p("a", "before.txt", { type: "page", ref: "f1" })],
+          })}
+          readOnly={false}
+          titleOf={() => undefined}
+          actions={actions()}
+          botActions={botActions()}
+          stamp={stamp}
+        />
+      </CoworkProvider>
+    );
+    const { rerender } = render(at(0));
+    await screen.findByRole("button", {
+      name: "file.download name=before.txt",
+    });
+    pages.set("f1", fileOf({ name: "after.txt" }));
+    rerender(at(1));
+    expect(
+      await screen.findByRole("button", {
+        name: "file.download name=after.txt",
+      }),
+    ).toBeVisible();
+  });
 
   it("shows one on its way here alone, and writes it once it is kept", async () => {
     const files = memoryFiles();

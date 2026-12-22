@@ -9,6 +9,9 @@ export const stubHub: HubCore = {
   setLook: async () => {},
   conversation: async () => [],
   chatBots: async () => [],
+  orgChats: async () => ({ chats: [], orgs: [] }),
+  chatsOfOrg: async () => ({ chats: [], orgs: [] }),
+  readOrgChat: async () => {},
   chatBotAvailability: async () => {
     throw new Error("no hub");
   },

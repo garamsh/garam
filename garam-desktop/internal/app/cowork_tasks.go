@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -26,9 +27,9 @@ type OrgTasks interface {
 	OrgMoveTask(ctx context.Context, org, page string, d document.TaskMoveDraft) (document.Task, error)
 	OrgAnswer(ctx context.Context, org, page, question string, d document.TaskAnswerDraft) (document.TaskAnswered, error)
 	OrgWithdraw(ctx context.Context, org, page, question string) (document.Task, error)
-	MyOrgTasks(ctx context.Context) (document.TaskList, error)
-	MyOrgDoneTasks(ctx context.Context) ([]document.Task, error)
-	MyOrgNotices(ctx context.Context) ([]document.TaskNotice, error)
+	MyOrgTasks(ctx context.Context, only string) (document.TaskList, error)
+	MyOrgDoneTasks(ctx context.Context, only string) (document.TaskList, error)
+	MyOrgNotices(ctx context.Context, only string) (document.TaskNoticeList, error)
 	ReadOrgNotice(ctx context.Context, id string) error
 }
 
@@ -62,12 +63,15 @@ type TaskInbox struct {
 	// OrgsUnread says the organizations' part could not be read, so the
 	// list holds the personal tasks alone.
 	OrgsUnread bool `json:"orgsUnread"`
+	// Orgs is how each organization went, where garam says.
+	Orgs []document.OrgRead `json:"orgs,omitempty"`
 }
 
 // TaskNoticeInbox is what changes tell the person, of every space.
 type TaskNoticeInbox struct {
 	Notices    []document.TaskNotice `json:"notices"`
 	OrgsUnread bool                  `json:"orgsUnread"`
+	Orgs       []document.OrgRead    `json:"orgs,omitempty"`
 }
 
 // refusedOwn gives a refusal of the personal Cowork the status the
@@ -199,13 +203,14 @@ func (s *CoworkTaskService) Inbox(ctx context.Context) (TaskInbox, error) {
 	}
 	waiting, cancel := context.WithTimeout(ctx, orgListWait)
 	defer cancel()
-	orgs, err := s.orgs.MyOrgTasks(waiting)
+	orgs, err := s.orgs.MyOrgTasks(waiting, "")
 	if err != nil {
 		orgs = document.TaskList{}
 	}
 	out := TaskInbox{
 		Tasks:      append(append([]document.Task{}, own.Tasks...), orgs.Tasks...),
 		OrgsUnread: orgsUnread(err),
+		Orgs:       orgs.Orgs,
 		Counts: document.TaskCounts{
 			Yours:     own.Counts.Yours + orgs.Counts.Yours,
 			Delivered: own.Counts.Delivered + orgs.Counts.Delivered,
@@ -234,11 +239,15 @@ func (s *CoworkTaskService) Done(ctx context.Context) (TaskInbox, error) {
 	}
 	waiting, cancel := context.WithTimeout(ctx, orgListWait)
 	defer cancel()
-	orgs, err := s.orgs.MyOrgDoneTasks(waiting)
+	orgs, err := s.orgs.MyOrgDoneTasks(waiting, "")
 	if err != nil {
-		orgs = nil
+		orgs = document.TaskList{}
 	}
-	out := TaskInbox{Tasks: append(append([]document.Task{}, own...), orgs...), OrgsUnread: orgsUnread(err)}
+	out := TaskInbox{
+		Tasks:      append(append([]document.Task{}, own...), orgs.Tasks...),
+		OrgsUnread: orgsUnread(err),
+		Orgs:       orgs.Orgs,
+	}
 	at := func(t document.Task) time.Time {
 		if t.DoneAt == nil {
 			return time.Time{}
@@ -277,20 +286,59 @@ func (s *CoworkTaskService) Notices(ctx context.Context) (TaskNoticeInbox, error
 	}
 	waiting, cancel := context.WithTimeout(ctx, orgListWait)
 	defer cancel()
-	orgs, err := s.orgs.MyOrgNotices(waiting)
+	orgs, err := s.orgs.MyOrgNotices(waiting, "")
 	if err != nil {
-		orgs = nil
+		orgs = document.TaskNoticeList{}
 	}
-	for i := range orgs {
-		orgs[i].FromServer = true
+	for i := range orgs.Notices {
+		orgs.Notices[i].FromServer = true
 	}
 	out := TaskNoticeInbox{
-		Notices: append(append([]document.TaskNotice{}, own...), orgs...), OrgsUnread: orgsUnread(err),
+		Notices:    append(append([]document.TaskNotice{}, own...), orgs.Notices...),
+		OrgsUnread: orgsUnread(err),
+		Orgs:       orgs.Orgs,
 	}
 	slices.SortStableFunc(out.Notices, func(a, b document.TaskNotice) int {
 		return cmp.Or(b.At.Compare(a.At), strings.Compare(a.ID, b.ID))
 	})
 	return out, nil
+}
+
+// OrgInbox is one organization's part of the lists of the Inbox.
+type OrgInbox struct {
+	Tasks   TaskInbox       `json:"tasks"`
+	Done    TaskInbox       `json:"done"`
+	Notices TaskNoticeInbox `json:"notices"`
+}
+
+// OfOrg reads one organization's tasks and notices alone, which "Try
+// again" reads where the lists of every organization lack it
+// (ADR-0398 decision 7). The personal Cowork adds nothing.
+func (s *CoworkTaskService) OfOrg(ctx context.Context, org string) (OrgInbox, error) {
+	waiting, cancel := context.WithTimeout(ctx, orgListWait)
+	defer cancel()
+	var (
+		open, done       document.TaskList
+		notices          document.TaskNoticeList
+		openErr, doneErr error
+		noticesErr       error
+		reads            sync.WaitGroup
+	)
+	reads.Go(func() { open, openErr = s.orgs.MyOrgTasks(waiting, org) })
+	reads.Go(func() { done, doneErr = s.orgs.MyOrgDoneTasks(waiting, org) })
+	reads.Go(func() { notices, noticesErr = s.orgs.MyOrgNotices(waiting, org) })
+	reads.Wait()
+	if err := errors.Join(openErr, doneErr, noticesErr); err != nil {
+		return OrgInbox{}, err
+	}
+	for i := range notices.Notices {
+		notices.Notices[i].FromServer = true
+	}
+	return OrgInbox{
+		Tasks:   TaskInbox{Tasks: append([]document.Task{}, open.Tasks...), Counts: open.Counts, Orgs: open.Orgs},
+		Done:    TaskInbox{Tasks: append([]document.Task{}, done.Tasks...), Orgs: done.Orgs},
+		Notices: TaskNoticeInbox{Notices: append([]document.TaskNotice{}, notices.Notices...), Orgs: notices.Orgs},
+	}, nil
 }
 
 // ReadNotice marks a notice read, where it is kept: on the platform, or

@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -9,6 +9,8 @@ import {
   mount,
 } from "../../../testing/cowork";
 import type { Role } from "../../port/model";
+import { held, memoryFiles, refusal } from "../../../testing/files";
+import { sendToDrawer } from "../../files/drawer-uploads";
 import { PageTree } from "../page-tree";
 
 const pages = byId(
@@ -306,4 +308,56 @@ describe("drawers in the tree", () => {
       expect.objectContaining({ id: "d", parent: "p", drawerNested: true }),
     );
   });
+});
+
+it("takes files on a drawer's row alone", () => {
+  const onFiles = vi.fn();
+  mount(
+    <PageTree
+      pages={byId(
+        makePage("p", { title: "Plain" }),
+        makePage("d", { title: "Drawer", drawer: true }),
+      )}
+      current={null}
+      roleOn={() => "edit"}
+      rules={{ owner: "me", orgDefault: "view" }}
+      onOpen={() => {}}
+      onNewPage={() => {}}
+      onMove={() => {}}
+      onFiles={onFiles}
+    />,
+  );
+  const file = new File(["a"], "a");
+  const dataTransfer = { types: ["Files"], items: [], files: [file] };
+  fireEvent.drop(screen.getByText("Plain"), { dataTransfer });
+  expect(onFiles).not.toHaveBeenCalled();
+  fireEvent.drop(screen.getByText("Drawer"), { dataTransfer });
+  expect(onFiles).toHaveBeenCalledWith("d", [file], false);
+});
+
+it("says on a closed drawer's row that a file of it was not sent", async () => {
+  const { port } = memoryFiles();
+  const made = held();
+  port.finishUpload = async () => {
+    await made.promise;
+    throw refusal("cowork.files_full");
+  };
+  mount(
+    <PageTree
+      pages={byId(makePage("d", { title: "Drawer", drawer: true }))}
+      current={null}
+      roleOn={() => "edit"}
+      rules={{ owner: "me", orgDefault: "view" }}
+      onOpen={() => {}}
+      onNewPage={() => {}}
+      onMove={() => {}}
+    />,
+    { files: port },
+  );
+  act(() => sendToDrawer({ files: port }, "d", [new File(["abc"], "a")]));
+  expect(screen.getByRole("img", { name: "tree.sending" })).toBeVisible();
+  await act(async () => made.release());
+  expect(
+    await screen.findByRole("img", { name: "tree.notSent" }),
+  ).toBeVisible();
 });

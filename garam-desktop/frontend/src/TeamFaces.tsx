@@ -20,8 +20,12 @@ export function Face({ person, size }: { person: Person; size: 24 | 32 | 40 }) {
   );
   return (
     <StatusFace
-      kind={person.bot ? "bot" : "person"}
-      status={person.status}
+      {...(person.bot
+        ? { kind: "bot", status: person.status }
+        : {
+            kind: "person",
+            status: person.status === "working" ? undefined : person.status,
+          })}
       size={size}
       label={person.status ? t(`team.status.${person.status}`) : ""}
     >

@@ -28,6 +28,8 @@ export type {
     OrderStep,
     OrderingName,
     Org,
+    OrgChat,
+    OrgChats,
     OrgKey,
     OrgMail,
     OrgMailPage,

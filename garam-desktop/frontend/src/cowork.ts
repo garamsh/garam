@@ -168,7 +168,10 @@ export interface CoworkPages {
   // function is called.
   watch: (id: string, changed: () => void) => () => void;
   // What is wrong with the person's own Cowork; both empty elsewhere.
-  notices: () => Promise<{ notice: string; damaged: string }>;
+  // locked is the code of why it takes no writing.
+  notices: () => Promise<{ locked: string; damaged: string }>;
+  // Asks the keychain for the key of the person's locked Cowork again.
+  unlock: () => Promise<void>;
 }
 
 // The page calls every space answers the same way.
@@ -215,6 +218,7 @@ const personalPages: CoworkPages = {
       if (!id || !node || node === id) changed();
     }),
   notices: async () => await CoworkPageService.Notices(),
+  unlock: async () => await CoworkPageService.Unlock(),
 };
 
 // A bot of this PC a page is asked about.
@@ -335,7 +339,8 @@ const orgPages = (org: string): CoworkPages => ({
       void editor?.leave();
     };
   },
-  notices: async () => ({ notice: "", damaged: "" }),
+  notices: async () => ({ locked: "", damaged: "" }),
+  unlock: async () => {},
 });
 
 const organization = (org: string): CoworkSpace => ({

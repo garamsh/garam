@@ -230,7 +230,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.daemonOlder":
     "이 PC의 garam 봇 서비스가 너무 오래되어 봇을 Claude에 로그인시킬 수 없습니다. 업데이트한 뒤 다시 와 주세요.",
   "claude.none":
-    "이 PC의 garam 봇 서비스에는 Claude 로그인이 없습니다. 로그인 폴더 없이 시작되었습니다.",
+    "이 PC의 garam 봇 서비스에서는 여기서 로그인할 수 없습니다. 터미널에서 `claude auth login`을 실행한 뒤 서비스를 다시 시작하세요.",
   "claude.forbidden":
     "봇의 Claude 로그인은 이 PC에서 garam 봇 서비스를 실행하는 계정만 할 수 있습니다.",
   "claude.busy": "다른 로그인이 진행 중입니다. 먼저 끝내거나 취소해 주세요.",
@@ -267,6 +267,11 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.missing": "로그인되어 있지 않습니다.",
   "claude.expired": "로그인이 만료되었습니다.",
   "claude.uncheckedPlain": "로그인을 확인하지 못했습니다.",
+  "claude.notInstalled": "이 PC에 Claude Code가 없습니다.",
+  "claude.installRun": "터미널에서 아래 명령으로 설치한 뒤 다시 확인하세요.",
+  "claude.installCurl": "curl이 없으면 먼저 curl을 설치하세요.",
+  "claude.installGuide": "설치 안내",
+  "claude.checkAgain": "다시 확인",
   "botSignIn.title": "{bot}의 Claude 로그인",
   "botSignIn.about":
     "{bot}은(는) 자기 작업 공간에서 일하므로 Claude에도 그곳에서 로그인합니다. 로그인 정보는 작업 공간 안에만 남으며 garam은 가지고 있지 않습니다.",

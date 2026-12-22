@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { NEW_ACCOUNT } from "./AccountSignIn";
+import { ClaudeInstall } from "./ClaudeInstall";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
@@ -55,6 +56,7 @@ export function ClaudeLogin({
   waiting,
   choose,
   always,
+  checked,
 }: {
   core: Core;
   // A bot reports it waits for its model (WaitingForGateway).
@@ -65,6 +67,9 @@ export function ClaudeLogin({
   // Shown as an account of the person's AI accounts, whatever state it
   // is in.
   always?: boolean;
+  // Told once the person had the PC's login read again after an
+  // install, so what else depends on it is read again too.
+  checked?: () => void;
 }) {
   const t = useT();
   const place = useContext(PlaceStateContext);
@@ -108,7 +113,10 @@ export function ClaudeLogin({
   const login =
     answer?.state === "read" ? (answer.login ?? undefined) : undefined;
   const session = login?.session ?? undefined;
-  const needsSignIn = login?.state === "missing" || login?.state === "expired";
+  const needsSignIn =
+    login?.state === "missing" ||
+    login?.state === "expired" ||
+    login?.state === "notInstalled";
   useEffect(() => choose?.(needsSignIn), [choose, needsSignIn]);
   // A sign-in that went through is now this PC's login.
   useEffect(() => {
@@ -195,6 +203,17 @@ export function ClaudeLogin({
           : t("claude.signIn")}
     </Button>
   );
+  if (login?.state === "notInstalled") {
+    return (
+      <Frame>
+        <ClaudeInstall
+          openLink={core.openLink}
+          about={t("claude.notInstalled")}
+          onCheck={() => void read().then(checked)}
+        />
+      </Frame>
+    );
+  }
   return (
     <Frame>
       {choose && signedIn && !running(session) ? (

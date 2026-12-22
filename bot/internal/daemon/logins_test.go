@@ -1,6 +1,7 @@
 package daemon_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -25,6 +26,8 @@ type fakeClaude struct {
 	// dir is the folder the latest run was started in.
 	dir string
 	run *deviceSignIn
+	// status is what Claude Code reports of any folder.
+	status string
 }
 
 func (c *fakeClaude) SignInFolder(_ context.Context, dir string) (daemon.LoginSignIn, error) {
@@ -36,6 +39,11 @@ func (c *fakeClaude) SignInFolder(_ context.Context, dir string) (daemon.LoginSi
 	c.dir = dir
 	c.run = &deviceSignIn{address: address, authorised: make(chan error, 1), ended: make(chan struct{})}
 	return c.run, nil
+}
+
+// Status is the answer a test sets; a fake that is set none answers unknown.
+func (c *fakeClaude) Status(context.Context, string) string {
+	return cmp.Or(c.status, v1alpha1.LoginUnknown)
 }
 
 // deviceSignIn is one run of fakeClaude (LOGIN-10).

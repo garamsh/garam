@@ -15,7 +15,7 @@ import (
 
 // claudeLoginMessage is what the place's Claude login says of itself: the daemon keeps no Claude
 // credential and reads none, so the entry carries sign-in sessions alone (bot ADR 0077).
-const claudeLoginMessage = "a Claude account is a Claude Code configuration folder the person signs in to; the daemon does not read the login, so an account shows as expired when Claude Code refuses it"
+const claudeLoginMessage = "a Claude account is a Claude Code configuration folder the person signs in to; the daemon does not read the login and asks Claude Code whether it is signed in, and an account shows as expired when its provider refuses it"
 
 // ClaudeSigner runs Claude Code's own sign-in, `claude auth login` with CLAUDE_CONFIG_DIR set to dir,
 // and answers the address it printed. The person finishes the login in their browser, Claude Code
@@ -25,6 +25,10 @@ type ClaudeSigner interface {
 	// SignInFolder starts the sign-in in dir. The run it answers is a LoginDeviceSignIn that shows no
 	// code. An error means no sign-in started.
 	SignInFolder(ctx context.Context, dir string) (LoginSignIn, error)
+	// Status is Claude Code's own answer about the folder dir: LoginLoggedIn, LoginMissing,
+	// LoginNotInstalled where there is no Claude Code to ask, or LoginUnknown where it answered
+	// neither. It does not say that the provider still takes the login.
+	Status(ctx context.Context, dir string) string
 }
 
 // claudeSignInLocked is the sign-in a session of a Claude account starts: Claude Code's own login in
@@ -54,7 +58,7 @@ func (s *service) claudeSignInLocked(harness, account string) (func(context.Cont
 				return nil, err
 			}
 
-			return &claudeAccountRun{LoginDeviceSignIn: asDevice(run), s: s, store: store, harness: harness, made: id}, nil
+			return &claudeAccountRun{LoginDeviceSignIn: asDevice(run), s: s, store: store, harness: harness, account: id, made: id}, nil
 		}, nil
 	}
 	dir, err := store.Folder(harness, account)
@@ -68,7 +72,7 @@ func (s *service) claudeSignInLocked(harness, account string) (func(context.Cont
 			return nil, err
 		}
 
-		return &claudeAccountRun{LoginDeviceSignIn: asDevice(run), s: s, store: store, harness: harness}, nil
+		return &claudeAccountRun{LoginDeviceSignIn: asDevice(run), s: s, store: store, harness: harness, account: account}, nil
 	}, nil
 }
 
@@ -100,6 +104,8 @@ type claudeAccountRun struct {
 	s       *service
 	store   *accounts.Store
 	harness string
+	// account is the id of the account the run signs in, empty for the default one.
+	account string
 	// made is the id of the account this run made, empty for a folder that was held.
 	made string
 
@@ -124,6 +130,15 @@ func (c *claudeAccountRun) Wait(verifying func()) error {
 	}
 	c.done = true
 	c.mu.Unlock()
+	account := c.account
+	if account == "" {
+		account = accounts.DefaultID
+	}
+	// A new sign-in lifts the refusal of the old login.
+	if err := c.store.Renewed(c.harness, account); err != nil {
+		c.s.log.Warn("a signed-in account was not marked ready", "harness", c.harness, "account", account, "error", err)
+	}
+	c.s.refreshClaudeLogin()
 	c.s.afterAccountChange(c.harness)
 
 	return nil
@@ -161,4 +176,72 @@ func gatewayHostsOf(bot AccessBot, caps workspace.Capabilities) []string {
 	}
 
 	return slices.Clone(ClaudeSubscriptionHosts)
+}
+
+// claudeStatus asks Claude Code about the folder of each account, and answers its answers by account
+// id. It answers nil where the place runs no Claude sign-in. s.mu is not held: each answer is a run
+// of Claude Code.
+func (s *service) claudeStatus() ([]accounts.Account, map[string]string) {
+	if s.opts.ClaudeSigner == nil || !s.accountEngine(hostworkspace.ClaudeHarness) {
+		return nil, nil
+	}
+	list, err := s.opts.Accounts.List(hostworkspace.ClaudeHarness)
+	if err != nil {
+		return nil, nil
+	}
+	answers := map[string]string{}
+	for _, a := range list {
+		dir, err := s.opts.Accounts.Folder(hostworkspace.ClaudeHarness, a.ID)
+		if err != nil {
+			answers[a.ID] = v1alpha1.LoginMissing
+			continue
+		}
+		answers[a.ID] = s.opts.ClaudeSigner.Status(context.Background(), dir)
+	}
+
+	return list, answers
+}
+
+// refreshClaudeLogin writes the state of the place's Claude login from claudeStatus (LOGIN-2).
+func (s *service) refreshClaudeLogin() {
+	list, answers := s.claudeStatus()
+	if answers == nil {
+		return
+	}
+	s.setClaudeLogin(claudeState(list, answers))
+}
+
+// claudeState is the state of the place's login over its accounts: signed in where any account is and
+// none has refused it, expired where each signed-in one was refused.
+func claudeState(list []accounts.Account, answers map[string]string) string {
+	state := v1alpha1.LoginMissing
+	for _, a := range list {
+		switch answers[a.ID] {
+		case v1alpha1.LoginNotInstalled:
+			return v1alpha1.LoginNotInstalled
+		case v1alpha1.LoginLoggedIn:
+			if a.State != accounts.StateExpired {
+				return v1alpha1.LoginLoggedIn
+			}
+			state = v1alpha1.LoginExpired
+		case v1alpha1.LoginUnknown:
+			if state == v1alpha1.LoginMissing {
+				state = v1alpha1.LoginUnknown
+			}
+		}
+	}
+
+	return state
+}
+
+// setClaudeLogin replaces the state of the place's Claude login and tells a watcher of a change.
+func (s *service) setClaudeLogin(state string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, ok := s.logins[hostworkspace.ClaudeHarness]
+	if !ok || l.State == state {
+		return
+	}
+	l.State = state
+	s.changed(v1alpha1.ChangeLogin, hostworkspace.ClaudeHarness)
 }

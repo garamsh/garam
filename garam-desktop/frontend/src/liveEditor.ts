@@ -40,8 +40,10 @@ export interface LiveCalls {
 export const LIVE_UPDATE = "cowork.live_update";
 
 // Whether the editor's edits reach the platform: "offline" while an
-// update waits to be sent or the stream is being opened again.
-export type LiveState = "live" | "offline";
+// update waits to be sent or the stream is being opened again, "unsaved"
+// once the platform refused it so often that it is no longer tried on
+// its own. The edit stays in the editor, and the next one tries again.
+export type LiveState = "live" | "offline" | "unsaved";
 
 export interface LiveEditor {
   text: () => string;
@@ -62,6 +64,17 @@ export interface LiveEditor {
 
 const RETRY = 2000;
 const RETRY_UP_TO = 15000;
+const REFUSALS = 5;
+
+// Whether the call did not reach the platform, rather than being refused
+// by it: the core says so with status 0.
+const unreached = (error: unknown) => {
+  const { status, cause } = (error ?? {}) as {
+    status?: unknown;
+    cause?: { status?: unknown };
+  };
+  return status === 0 || cause?.status === 0;
+};
 
 const bytes = (b64: string | null): Uint8Array =>
   b64 ? Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) : new Uint8Array();
@@ -246,30 +259,58 @@ export async function openLive(
     await catchUp();
   };
 
+  // Refusals in a row, and whether a pause before the next try is on.
+  let refusals = 0;
+  let paused = false;
+
   // Sends what the person wrote, in as few updates as the document can
   // merge into, one call at a time. Where the platform cannot be reached
-  // it tries again after a pause.
+  // or refuses it tries again after a pause, a refusal's growing longer
+  // until it is given up.
   const flush = (): Promise<void> => {
+    if (paused) return Promise.resolve();
+    let pause: number | undefined;
     sending ??= (async () => {
       while (open && outbox.length > 0) {
         const batch = outbox;
         const update = batch.length === 1 ? batch[0] : Y.mergeUpdates(batch);
         try {
           await calls.push(org, id, base64(update));
+          refusals = 0;
           outbox = outbox.slice(batch.length);
           if (outbox.length === 0) base = text();
         } catch (error) {
-          if (codeOf(error)?.code !== LIVE_UPDATE) {
+          if (unreached(error)) {
             setState("offline");
+            pause = RETRY;
             return;
           }
-          await turn(rejoin);
+          refusals++;
+          if (codeOf(error)?.code === LIVE_UPDATE) {
+            try {
+              await turn(rejoin);
+            } catch {
+              setState("offline");
+              pause = RETRY;
+              return;
+            }
+            // Taking the node's state again usually answers it at once.
+            if (refusals === 1) continue;
+          }
+          if (refusals >= REFUSALS) setState("unsaved");
+          else pause = Math.min(RETRY * 2 ** (refusals - 1), RETRY_UP_TO);
+          return;
         }
       }
       if (open && outbox.length === 0) setState("live");
     })().finally(() => {
       sending = undefined;
-      if (open && outbox.length > 0) void wait(RETRY).then(flush);
+      if (!open || outbox.length === 0 || refusals >= REFUSALS) return;
+      paused = true;
+      void wait(pause ?? RETRY).then(() => {
+        paused = false;
+        return flush();
+      });
     });
     return sending;
   };
@@ -294,7 +335,9 @@ export async function openLive(
       }
     }
     reconnecting = false;
-    if (open) setState(outbox.length === 0 ? "live" : "offline");
+    if (!open) return;
+    if (outbox.length === 0) setState("live");
+    else if (refusals < REFUSALS) setState("offline");
   };
 
   const stopUpdates = calls.onUpdate((update) => {

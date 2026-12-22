@@ -1,6 +1,6 @@
 # ADR 0371: A personal space keeps its Cowork on this PC as pages sealed under a key in the keychain, in files named by ID
 
-> Status: accepted
+> Status: accepted; decision 4 superseded by [ADR-0385](./0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)
 > Date: 2026-12-22
 
 Supersedes [ADR-0290](./0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md).

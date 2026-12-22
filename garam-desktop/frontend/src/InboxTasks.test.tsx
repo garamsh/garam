@@ -198,6 +198,45 @@ test("keeps done tasks folded, then shows what was answered and reopens one", as
   );
 });
 
+test("marks a task done where it may be, and reads it again where it has moved since", async () => {
+  const open = task({ questions: 0, moves: ["finish"] as never });
+  const inbox = vi.fn(async () => ({
+    tasks: [open],
+    counts,
+    orgsUnread: false,
+  }));
+  const move = vi.fn(async () => {
+    throw new Error("moved since");
+  });
+  show({ inbox, move, questions: async () => [] });
+
+  fireEvent.click(await rowOf(/Pick a day/));
+  const reads = inbox.mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: "Mark done" }));
+
+  await screen.findByRole("alert");
+  expect(move).toHaveBeenCalledWith(
+    "",
+    "p",
+    expect.objectContaining({ move: "finish", over: "m1" }),
+  );
+  await waitFor(() => expect(inbox.mock.calls.length).toBeGreaterThan(reads));
+});
+
+test("offers no way to end a task that may not be finished", async () => {
+  show({
+    inbox: async () => ({
+      tasks: [task({ moves: ["take", "wait", "return"] as never })],
+      counts,
+      orgsUnread: false,
+    }),
+  });
+
+  fireEvent.click(await rowOf(/Pick a day/));
+  await screen.findByRole("button", { name: "Open in Cowork" });
+  expect(screen.queryByRole("button", { name: "Mark done" })).toBeNull();
+});
+
 test("a notice of a page is marked read as it opens", async () => {
   const readNotice = vi.fn(async () => {});
   const openCowork = vi.fn();
@@ -383,4 +422,17 @@ test("an answer that comes after the Inbox is left moves no screen", async () =>
   await act(async () => answer());
 
   expect(openCowork).not.toHaveBeenCalled();
+});
+
+test("says a locked keyring keeps the personal tasks out of the Inbox", async () => {
+  const space = fakeCowork([]);
+  space.pages.notices = async () => ({
+    locked: "cowork.locked",
+    damaged: "",
+  });
+  show({}, undefined, space);
+
+  expect(
+    await screen.findByText("Unlock this PC's keyring to use your Cowork."),
+  ).toBeDefined();
 });

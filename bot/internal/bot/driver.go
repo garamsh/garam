@@ -307,6 +307,15 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 		d.setReason(ReasonWaitingForWorkspace)
 		return errNotReady
 	}
+	// With no model named and no login to use, the session would name none, which the adapter
+	// refuses (SES-1): it is not asked.
+	if space.Model.BaseURL == "" && !d.cfg.UserLogin {
+		if d.Status().Reason != ReasonAdapterUnavailable {
+			d.cfg.Logger.Warn("session not opened: the workspace names no model and there is no login to use")
+		}
+		d.setReason(ReasonAdapterUnavailable)
+		return errNotReady
+	}
 	if err := d.open(ctx, d.spec(space, info)); err != nil {
 		d.setReason(ReasonAdapterUnavailable)
 		return err

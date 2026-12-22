@@ -154,18 +154,3 @@ func TestReshape_AFailedRemovalIsReportedAndKeepsWhatItDidNotRemove(t *testing.T
 	_, statErr := os.Stat(filepath.Join(root, "Outer", "Side.md"))
 	assert.NoError(t, statErr)
 }
-
-func TestOpen_WithNoKeychainAndOldNotesTheNoticeSaysSoAndNothingIsDeleted(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "cowork")
-	tree(t, root)
-	s, err := Open(t.Context(), root, &pagetest.Keyring{Down: true}, time.Now)
-	require.NoError(t, err)
-	assert.Equal(t, "there is no keychain, so old notes cannot be opened", s.Notice())
-	assert.True(t, hasLegacy(root))
-	_, err = os.Stat(filepath.Join(root, "Outer", "Side.md"))
-	assert.NoError(t, err)
-
-	clean, err := Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{Down: true}, time.Now)
-	require.NoError(t, err)
-	assert.Empty(t, clean.Notice())
-}

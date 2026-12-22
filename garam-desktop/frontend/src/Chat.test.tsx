@@ -1151,6 +1151,30 @@ test("says in a bot's chat that it cannot answer until this PC signs in to Claud
   expect(signInToClaude).toHaveBeenCalledOnce();
 });
 
+test("waits for no answer beside the notice that the bot cannot answer yet", async () => {
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({
+        conversation: async () => [entry({ task: TaskState.TaskPending })],
+        login: async () => ({
+          state: LoginState.LoginRead,
+          login: { harness: "claude-code", state: "missing" },
+          detail: "",
+        }),
+      })}
+    />,
+  );
+
+  await screen.findByRole("button", { name: "Sign in to Claude" });
+  await screen.findByText(entry({}).body);
+  expect(screen.queryByText("Waiting for Ada…")).toBeNull();
+});
+
 test("says in a bot's chat that its workspace is blocked where the host sandbox is not ready, and nothing where it is", async () => {
   const status =
     (ready: boolean): Core["daemonStatus"] =>
@@ -1189,4 +1213,38 @@ test("says in a bot's chat that its workspace is blocked where the host sandbox 
 
   chat(status(false));
   await screen.findByText(said);
+});
+
+test("says in a bot's chat that Claude Code is not installed, how to install it, and offers no sign-in", async () => {
+  let state = "notInstalled";
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({
+        login: async () => ({
+          state: LoginState.LoginRead,
+          login: { harness: "claude-code", state },
+          detail: "",
+        }),
+      })}
+    />,
+  );
+
+  await screen.findByText(
+    "Ada can’t answer: Claude Code isn’t installed on this PC.",
+  );
+  expect(
+    screen.getByText("curl -fsSL https://claude.ai/install.sh | bash"),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Sign in to Claude" }),
+  ).toBeNull();
+  // Once it is installed, checking again offers the sign-in.
+  state = "missing";
+  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+  await screen.findByRole("button", { name: "Sign in to Claude" });
 });

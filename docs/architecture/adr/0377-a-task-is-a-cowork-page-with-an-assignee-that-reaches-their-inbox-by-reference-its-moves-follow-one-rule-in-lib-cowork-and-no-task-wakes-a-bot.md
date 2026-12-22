@@ -7,7 +7,11 @@
 > [ADR-0380](./0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)
 > (a changed assignee takes back every open question);
 > [ADR-0383](./0383-a-bot-declared-on-a-cluster-works-tasks-through-its-places-connector-which-holds-its-garam-token-and-gives-the-workspace-a-tool-token.md)
-> (decision 11's "a bot placed on a cluster is not an assignee")
+> (decision 11's "a bot placed on a cluster is not an assignee");
+> superseded in part by
+> [ADR-0385](./0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)
+> (nothing of the personal Cowork is held in memory where no keychain
+> answers)
 > Date: 2026-12-22
 
 Drafted for the task and Inbox bundle of the first release. sauce

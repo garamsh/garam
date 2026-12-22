@@ -3,7 +3,10 @@
 > Status: accepted; superseded in part by
 > [ADR-0382](./0382-a-bot-of-a-pc-reads-what-is-said-on-a-shared-personal-pages-copy-and-writes-on-its-pc-alone.md)
 > (decision 12's conversations begin on the copy, for a bot of the PC,
-> whose own stay there)
+> whose own stay there); superseded in part by
+> [ADR-0385](./0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)
+> (nothing of the personal Cowork is held in memory where no keychain
+> answers)
 > Date: 2026-12-22
 
 Drafted for the comment bundle of the first release. sauce confirmed the

@@ -236,18 +236,54 @@ test("moves a page to the trash, restores it, and deletes one for good once aske
 
 test("says in one line each what is wrong with the person's own Cowork", async () => {
   const space = sample();
-  space.pages.notices = async () => ({
-    notice: "no keychain",
-    damaged: "2 files",
-  });
+  space.pages.notices = async () => ({ locked: "", damaged: "2 files" });
   show(space);
 
   expect(
-    await screen.findByText("Old notes are not shown: no keychain"),
+    await screen.findByText("Some notes could not be opened: 2 files"),
   ).toBeTruthy();
+});
+
+test("a locked Cowork says so, takes no writing and asks the keyring again", async () => {
+  const space = sample();
+  let locked = "cowork.locked";
+  let asked = 0;
+  space.pages.notices = async () => ({ locked, damaged: "" });
+  space.pages.unlock = async () => {
+    asked += 1;
+    locked = "";
+  };
+  show(space);
+
+  const unlock = await screen.findByRole("button", { name: "Unlock keyring" });
   expect(
-    screen.getByText("Some notes could not be opened: 2 files"),
+    screen.getByText("Unlock this PC's keyring to use your Cowork."),
   ).toBeTruthy();
+  expect(screen.queryByText("Stored on this PC")).toBeNull();
+  expect(screen.queryByRole("button", { name: "New page" })).toBeNull();
+
+  fireEvent.click(unlock);
+  expect(await screen.findByText("Stored on this PC")).toBeTruthy();
+  expect(asked).toBe(1);
+  expect(screen.queryByRole("button", { name: "Unlock keyring" })).toBeNull();
+});
+
+test("an unlock the keyring refuses is said in the person's words", async () => {
+  const space = sample();
+  space.pages.notices = async () => ({ locked: "cowork.locked", damaged: "" });
+  space.pages.unlock = async () => {
+    throw new Error("the keyring of this PC gives no key", {
+      cause: { code: "cowork.locked", status: 0 },
+    });
+  };
+  show(space);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Unlock keyring" }),
+  );
+
+  expect(await screen.findByText(/The keyring did not open/)).toBeTruthy();
+  expect(screen.queryByText(/gives no key/)).toBeNull();
 });
 
 test("the Cowork is in Korean", async () => {

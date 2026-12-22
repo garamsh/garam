@@ -11,8 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/cowork"
@@ -192,4 +194,39 @@ func TestCoworkTaskService_FromChatAnswersTheTasksMadeFromAMessage(t *testing.T)
 	require.Len(t, got, 1)
 	assert.Equal(t, made.Page, got[0].Page)
 	assert.Equal(t, "chat/m1", got[0].Origin)
+}
+
+// A locked personal Cowork takes nothing from the organizations' lists
+// and refuses a task made in it with its code.
+func TestCoworkTaskService_ALockedCoworkLeavesTheOrganizationsListed(t *testing.T) {
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{Shut: true}, time.Now)
+	require.NoError(t, err)
+	orgs := &orgTasks{
+		list:    document.TaskList{Tasks: []document.Task{{Page: "org-page"}}},
+		notices: []document.TaskNotice{{ID: "org-notice"}},
+	}
+	s := app.NewCoworkTaskService(document.NewTaskService(store, ownerAndBots{}, everyChat{}, time.Now), orgs)
+
+	inbox, err := s.Inbox(t.Context())
+	require.NoError(t, err)
+	require.Len(t, inbox.Tasks, 1)
+	assert.Equal(t, "org-page", inbox.Tasks[0].Page)
+	notices, err := s.Notices(t.Context())
+	require.NoError(t, err)
+	require.Len(t, notices.Notices, 1)
+	fromChat, err := s.FromChat(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, fromChat)
+
+	_, err = s.Create(t.Context(), "", document.TaskDraft{Title: "x", Assignee: participant.OwnerID})
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, page.CodeLocked, code)
+
+	held := app.WithHeldTasks(app.NewMessageService(nil), bottool.NewHeldTasks(store, bottool.Coworks{}, nil, nil, time.Now))
+	heldTasks, err := held.HeldTasks(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, heldTasks)
+	heldComments, err := held.HeldComments(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, heldComments)
 }

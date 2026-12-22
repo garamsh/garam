@@ -11,9 +11,14 @@ import (
 )
 
 // Keyring is a keychain in memory. Down makes it answer as a computer
-// with no Secret Service does.
+// with no Secret Service does, and Shut as one whose keyring is locked
+// and stays so.
 type Keyring struct {
 	Down bool
+	Shut bool
+	// Asked, where set, is called as a value is asked for, before any
+	// answer: a test's stand for a keychain waiting on its owner.
+	Asked func()
 
 	mu     sync.Mutex
 	values map[string]secret.Value
@@ -31,8 +36,14 @@ func (k *Keyring) Available(context.Context) error {
 
 // Get implements secret.Keyring.
 func (k *Keyring) Get(_ context.Context, ref string) (secret.Value, error) {
+	if k.Asked != nil {
+		k.Asked()
+	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if k.Shut {
+		return "", secret.ErrKeyringLocked
+	}
 	v, ok := k.values[ref]
 	if !ok {
 		return "", secret.ErrValueGone
@@ -44,6 +55,9 @@ func (k *Keyring) Get(_ context.Context, ref string) (secret.Value, error) {
 func (k *Keyring) Set(_ context.Context, ref string, value secret.Value) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if k.Shut {
+		return secret.ErrKeyringLocked
+	}
 	if k.values == nil {
 		k.values = map[string]secret.Value{}
 	}

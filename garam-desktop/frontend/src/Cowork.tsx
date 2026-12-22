@@ -40,7 +40,7 @@ import { useLanguage, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { RowsLoading } from "./Loading";
 import type { Word } from "./messages.en";
-import { message } from "./message";
+import { codeOf, message } from "./message";
 import { Toast, type Undoable } from "./Toast";
 import type { Core } from "./place";
 import { useRead } from "./useRead";
@@ -220,7 +220,52 @@ export function Cowork({
       <RowsLoading />
     );
   const owner = props.space ? account! : "";
+  if (!props.space) return <OwnCowork {...props} />;
   return <SpaceCowork key={owner} owner={owner} {...props} />;
+}
+
+// The person's own Cowork, drawn only once its key is had: without it
+// nothing is read or written (ADR-0385), so it says so and asks again.
+function OwnCowork(props: Parameters<typeof SpaceCowork>[0]) {
+  const t = useT();
+  const { core, space } = props;
+  const cowork = useMemo(() => core.coworkSpace(space), [core, space]);
+  const read = useCallback(() => cowork.pages.notices(), [cowork]);
+  const notices = useRead(read);
+  const [asking, setAsking] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const unlock = () => {
+    setAsking(true);
+    setFailure(undefined);
+    cowork.pages
+      .unlock()
+      .catch((error: unknown) =>
+        // The line above already asks for the keyring: this says that
+        // asking did not open it.
+        setFailure(
+          codeOf(error)?.code === "cowork.locked"
+            ? t("cowork.stillLocked")
+            : message(error, t),
+        ),
+      )
+      .finally(() => {
+        notices.refresh();
+        setAsking(false);
+      });
+  };
+  const locked = notices.data?.locked;
+  if (!notices.data && !notices.failure) return <RowsLoading />;
+  if (!locked) return <SpaceCowork {...props} />;
+  return (
+    <div className="flex flex-col items-start gap-3 p-6">
+      <p role="alert" className="text-sm text-muted-foreground">
+        {failure ?? t(`error.${locked}` as Word)}
+      </p>
+      <Button disabled={asking} onClick={unlock}>
+        {t("cowork.unlock")}
+      </Button>
+    </div>
+  );
 }
 
 // The shared screens (ADR-0370) over the core's bindings, with the
@@ -534,11 +579,6 @@ function SpaceCowork({
         </nav>
       </InColumn>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {notices?.notice && (
-          <p role="status" className="truncate px-6 pt-2 text-xs text-warning">
-            {t("cowork.notice", { reason: notices.notice })}
-          </p>
-        )}
         {notices?.damaged && (
           <p role="alert" className="truncate px-6 pt-2 text-xs text-danger">
             {t("cowork.damaged", { reason: notices.damaged })}

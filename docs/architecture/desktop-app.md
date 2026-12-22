@@ -201,7 +201,7 @@ got no answer may have been made, and its draft says so. A page search
 leaves tasks out, and a listing without tasks leaves out the pages under
 them too. A task and a reply not yet sent, and the cards of a chat, are
 kept on this PC by organization, sealed as the personal Cowork's pages
-are and held in memory alone where there is no keychain. The
+are and not kept while the Cowork is locked. The
 organizations' are a record of their own, thrown away where it does not
 open, which does not keep the person from being known. Leaving an
 account forgets what was kept of its organizations, as does another
@@ -238,8 +238,10 @@ An organization's canvas is edited live (garam-server ADR 0338): opening it for 
 joins the platform's Yjs state into the editor's `content` text, every edit is
 pushed as an update, and the node's stream brings the other people's and the bots'
 edits in; a cut stream, a revision that skips one, or a refused update is made up
-for by the catch-up or by joining again. This editor no longer writes the body
-whole, while bots, the CLI and import still do.
+for by the catch-up or by joining again. A push refused over and over is tried
+again with growing pauses and, after five refusals, is shown as not saved, the
+writing kept in the editor until the next edit tries it once more. This editor no
+longer writes the body whole, while bots, the CLI and import still do.
 
 Settings holds the person's sections (profile, AI accounts, notifications,
 look), this PC's (connectors, secrets, automations, workspaces, bot-to-bot
@@ -471,7 +473,9 @@ the words are `canvas.problem.*` and `canvas.image.*` in
 An error the core returns reaches the page worded by a code. The core
 names the refusal with `errorx.NewWithCode(kind, code, message, params)`
 (or `WrapWithCode`); `app.MarshalError` sends `{code, params}` as the
-error's `cause` through the Wails binding, and `message(error, t)` words
+error's `cause` through the Wails binding, to which every service is
+bound with `app.Bound` (Wails gives a bound method's error to its
+service's marshaler only), and `message(error, t)` words
 `error.<code>` where `messages.shell.en.ts` has it. An error with no
 code, or a code with no words, shows the core's English message. To add
 a code: give the sentinel or call site a code, add `error.<code>` to
@@ -620,6 +624,15 @@ catalog names it (ADR-0226). The token a
 sign-in makes never reaches the app: the daemon writes it to the
 place's login store (LOGIN-4, LOGIN-7, ADR 0058).
 
+- The state is the daemon's, from Claude Code's own status command
+  (LOGIN-2, interface 12 release 0.26.0). On `missing` and `expired`
+  the chat of a bot on this PC's login and these screens offer the
+  sign-in, and an account with no login is shown "Not signed in" with
+  its own button. On `notInstalled` they say Claude Code is not
+  installed, show its official installer's command and guide with a
+  "Check again" button, and offer no sign-in; the app installs nothing. The
+  screen of a PC's first bot shows the same, and in Settings "Check again" reads
+  the engines' accounts too.
 - The dashboard shows the step "Sign in to Claude for your bots" where
   the login is anything but `loggedIn`, or where a Bot reports
   `WaitingForGateway`, and a Bot's profile shows it where that Bot
@@ -754,10 +767,17 @@ keyring, and calls the connectors' servers itself.
   first start the markdown tree of ADR-0290 is read, sealed, read back
   and only then removed; a value with no slot is kept verbatim. With no
   keychain, an unreadable key, or a key missing over sealed files, the
-  Cowork is held in memory for the session and nothing on disk is read,
-  written or removed; the screen says so, and names a damaged file, in
-  one line each. The screens reach pages by ID. The rest of the desktop
-  still reaches them through a projection onto nodes by path (`.trash` and `.memory` are
+  Cowork is locked: a person and a bot are refused every read and write,
+  nothing on disk is read, written or removed, and the screen says so in
+  one line with a button that asks the keychain again, which opens the
+  files without a restart. A personal chat and the Inbox say the same
+  line, and an organization's chat says nothing of the person's keyring,
+  though what is written there and not sent is then held only while the
+  app runs. Reads are answered as locked while the keychain waits for
+  its owner. An organization's Cowork and the chat go on
+  ([ADR-0385](./adr/0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)).
+  A damaged file is named in one line. The screens reach pages by ID.
+  The rest of the desktop still reaches them through a projection onto nodes by path (`.trash` and `.memory` are
   two reserved pages), and a bot reaches them through `bottool`; moving
   those onto IDs is unbuilt
   ([ADR-0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md),
@@ -791,9 +811,8 @@ keyring, and calls the connectors' servers itself.
   [ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
   An organization's page and one shared with the person keep them on
   the platform. A personal page keeps them beside it, sealed under its
-  key in a file named by the page alone, in memory where no keychain
-  answers, deleted for good with the page; every write of the body
-  carries their places. Comments made before a page is shared stay on
+  key in a file named by the page alone, deleted for good with the page;
+  every write of the body carries their places. Comments made before a page is shared stay on
   the PC. While it is shared, new conversations begin on the copy and
   the page answers both, this PC's own marked as not shared. A caller
   reading, answering or changing a conversation of a personal page

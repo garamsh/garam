@@ -66,6 +66,9 @@ func inMemory(reach, p string) (string, error) {
 func (s *Store) Memory(_ context.Context, bot, parent, query string) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	reach, err := s.reachOf(bot)
 	if err != nil {
 		return nil, err
@@ -98,6 +101,9 @@ func (s *Store) Memory(_ context.Context, bot, parent, query string) ([]document
 func (s *Store) MemoryNode(_ context.Context, bot, id string) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	return s.memoryNode(bot, id)
 }
 
@@ -120,6 +126,9 @@ func (s *Store) memoryNode(bot, id string) (document.Node, error) {
 func (s *Store) Remember(_ context.Context, bot string, d document.NodeDraft) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	reach, err := s.reachOf(bot)
 	if err != nil {
 		return document.Node{}, err
@@ -134,6 +143,9 @@ func (s *Store) Remember(_ context.Context, bot string, d document.NodeDraft) (d
 func (s *Store) ChangeMemory(_ context.Context, bot, id string, c document.NodeChange) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	if _, err := s.memoryNode(bot, id); err != nil {
 		return document.Node{}, err
 	}
@@ -145,6 +157,9 @@ func (s *Store) ChangeMemory(_ context.Context, bot, id string, c document.NodeC
 func (s *Store) Forget(ctx context.Context, bot, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	cur, err := s.memoryNode(bot, id)
 	if err != nil {
 		return err
@@ -159,6 +174,9 @@ func (s *Store) Forget(ctx context.Context, bot, id string) error {
 func (s *Store) Backlinks(_ context.Context, id string) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	if _, err := s.find(id); err != nil {
 		return nil, err
 	}

@@ -827,8 +827,8 @@ hub decides is how a bot reaches them:
     and on the same version of its page, waits once. Where the first is
     `running` or `unknown` nothing more waits and the bot is told which.
   - Held tasks are kept sealed with the personal Cowork's files (ADR
-    0371), and in memory where the Cowork is. The Inbox does not show
-    them yet.
+    0371), and none is held while the Cowork is locked (ADR 0385). The
+    Inbox does not show them yet.
   - A bot registered with an organization is given no task of the
     personal Cowork, which it could not see.
 - **Tasks in the Inbox are decided and not built**

@@ -895,6 +895,33 @@ func TestDriver_NamesTheBotsModelInItsSessionAndNoneWhereItNamesNone(t *testing.
 	}
 }
 
+// A PC whose daemon has no login folder gets a workspace that names no model.
+func TestDriver_AsksForNoSessionWhereThereIsNeitherAModelNorALogin(t *testing.T) {
+	p := startAdapter(t)
+	p.space.Model = access.Model{}
+	out := &logs{}
+	driver := runDriver(t, p, driverBot(agentfake.Harness), t.TempDir(), &sleeps{}, out)
+
+	require.Eventually(t, func() bool { return driver.Status().Reason == bot.ReasonAdapterUnavailable },
+		5*time.Second, time.Millisecond)
+	// Long enough for many of the driver's polls, which here wait no time.
+	time.Sleep(200 * time.Millisecond)
+	_, opened := p.session()
+	assert.False(t, opened)
+	assert.Equal(t, 1, strings.Count(out.String(), "level=WARN"), out.String())
+
+	// Control: the same workspace gets its session where there is a login.
+	signed := startAdapter(t)
+	signed.space.Model = access.Model{}
+	control, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: signed, Messages: newFakeMailbox(), UserLogin: true,
+		Sleep: (&sleeps{}).sleep,
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, control)
+	require.Eventually(t, func() bool { _, ok := signed.session(); return ok }, 5*time.Second, time.Millisecond)
+}
+
 func TestDriver_AsksForTheUsersOwnLoginOfAnAdapterThatKnowsItAlone(t *testing.T) {
 	for release, opens := range map[string]bool{"0.4.0": true, "1.0.0": true, "0.3.0": false} {
 		t.Run(release, func(t *testing.T) {

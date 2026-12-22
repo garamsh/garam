@@ -13,6 +13,8 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.orgNone": "이 PC에는 아직 {organization}의 봇이 없습니다.",
   "chat.newBot": "새 봇",
   "chat.noneTitle": "아직 대화할 봇이 없습니다",
+  "chat.noClaudeCode":
+    "이 PC에 Claude Code가 없어 {name} 봇이 답할 수 없습니다.",
   "chat.noClaude": "이 PC가 Claude에 로그인해야 {name} 봇이 답할 수 있습니다.",
   "chat.noSandbox":
     "{name} 봇은 작업 공간이 없습니다. 이 PC의 샌드박스가 막혀 있습니다. 고급에서 이유를 확인하세요.",

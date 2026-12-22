@@ -122,6 +122,11 @@ describe("a task's line in a body", () => {
     expect(await line(/Task t1/)).toHaveTextContent("Loa");
   });
 
+  it("names the reader to the word for them, so none shows a blank name", async () => {
+    show("[](node:t1)", taskEnv({ tasks: [makeTask("t1", { assignee: me })] }));
+    expect(await line(/Task t1/)).toHaveTextContent("task.me Me");
+  });
+
   it("tells nothing of a task the port refuses, and leaves a page a page", async () => {
     const tasks = taskEnv();
     tasks.port.getPage.mockRejectedValue(

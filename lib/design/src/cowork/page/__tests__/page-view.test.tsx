@@ -55,6 +55,7 @@ function view(
     here?: string[];
     a?: PageActions;
     sheet?: Parameters<typeof PageView>[0]["sheet"];
+    sharesUnread?: () => void;
   } = {},
 ) {
   const a = over.a ?? actions();
@@ -76,6 +77,7 @@ function view(
       closePreview={() => {}}
       templates={[]}
       titleRef={createRef<HTMLDivElement>()}
+      sharesUnread={over.sharesUnread}
       actions={a}
       body={(blocks) => <p>{blocks.map((b) => b.text).join(" ")}</p>}
       inside={() => <p>inside</p>}
@@ -162,6 +164,13 @@ describe("the page header", () => {
     view();
     expect(screen.getByRole("button", { name: /^share/ })).toHaveTextContent(
       "share.everyone",
+    );
+  });
+
+  it("says share once where the grants could not be read", () => {
+    view({ sharesUnread: () => {} });
+    expect(screen.getByRole("button", { name: /^share/ }).textContent).toBe(
+      "share",
     );
   });
 });

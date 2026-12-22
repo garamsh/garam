@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -7,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { AiAccounts } from "./AiAccounts";
+import { AiAccounts, AiSettings } from "./AiAccounts";
 import {
   type AccountsAnswer,
   AccountsState,
@@ -452,4 +453,51 @@ test("leaves a service that is off to the login above, and shows other failures"
   expect(
     await screen.findAllByText("the order names an account twice"),
   ).toHaveLength(3);
+});
+
+test("calls a Claude account with no login not signed in, and offers to sign it in", async () => {
+  render(<AiAccounts core={claudeCore([account({ state: "missing" })])} />);
+
+  expect(await screen.findByText(/Not signed in/)).toBeDefined();
+  expect(screen.queryByText(/Ready/)).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Sign in to Claude" }),
+  ).toBeDefined();
+});
+
+test("shows no Claude account or sign-in on a PC without Claude Code", async () => {
+  const login = vi.fn(async () => ({
+    state: LoginState.LoginRead,
+    login: { harness: "claude-code", state: "notInstalled" },
+    detail: "",
+  }));
+  render(
+    <AiAccounts
+      core={claudeCore([account({ state: "missing" })], { login })}
+    />,
+  );
+
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Add an account" })).toBeNull(),
+  );
+  await act(async () => {});
+  expect(screen.queryByText("Owner")).toBeNull();
+});
+
+test("lists the accounts once a check finds Claude Code installed", async () => {
+  let state = "notInstalled";
+  const login = async () => ({
+    state: LoginState.LoginRead,
+    login: { harness: "claude-code", state },
+    detail: "",
+  });
+  render(<AiSettings core={claudeCore([account({})], { login })} />);
+  const check = await screen.findByRole("button", { name: "Check again" });
+  await act(async () => {});
+  expect(screen.queryByText("Owner")).toBeNull();
+
+  state = "loggedIn";
+  fireEvent.click(check);
+
+  expect(await screen.findByText("Owner")).toBeDefined();
 });

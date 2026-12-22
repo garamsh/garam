@@ -96,19 +96,6 @@ func TestAPersonalCommentIsSealedAndOutlivesTheApp(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(root, p.ID+".comments.cw"), "the page takes its comments with it")
 }
 
-func TestWithoutAKeychainACommentIsInMemoryAlone(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "cowork")
-	s, err := disk.Open(t.Context(), root, &pagetest.Keyring{Down: true}, time.Now)
-	require.NoError(t, err)
-	p := written(t, s, "the pelican lands at dawn")
-	said(t, s, p.ID, document.CommentDraft{Body: "which quay?", Place: on("pelican")})
-
-	assert.Equal(t, "pelican", wordsAt(t, s, p.ID))
-	entries, err := os.ReadDir(root)
-	require.NoError(t, err)
-	assert.Empty(t, entries, "nothing is written")
-}
-
 func TestACommentsPlaceFollowsTheWords(t *testing.T) {
 	ctx := t.Context()
 	s, _ := open(t)

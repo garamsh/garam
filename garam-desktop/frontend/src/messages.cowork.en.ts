@@ -81,6 +81,8 @@ export const coworkEn = {
   "cowork.ref.hint": "# links a page, @ mentions a person or bot.",
   "cowork.backlinks": "Referenced in",
   "cowork.liveDone": "Done",
+  "cowork.liveUnsaved":
+    "Not saved: the server refuses this change. Your writing is still here.",
   "cowork.edit": "Edit",
   "cowork.room.subtitle": "Chat room · people and bots together",
   "cowork.room.members": "Who is in the room",
@@ -163,7 +165,9 @@ export const coworkEn = {
   "cowork.search": "Search",
   "cowork.copyOf": "{name} (copy)",
   "cowork.movedToTrash": "Moved “{name}” to trash.",
-  "cowork.notice": "Old notes are not shown: {reason}",
+  "cowork.unlock": "Unlock keyring",
+  "cowork.stillLocked":
+    "The keyring did not open. Check that this PC has a keyring, then try again.",
   "cowork.damaged": "Some notes could not be opened: {reason}",
   "cowork.onlyYou": "Only you",
   "cowork.youAnd": "You and {n} more",

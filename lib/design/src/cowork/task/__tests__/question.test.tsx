@@ -41,7 +41,7 @@ describe("a question", () => {
     });
     const said = await screen.findByRole("status");
     expect(said).toHaveTextContent("Later");
-    expect(said).toHaveTextContent("question.answered task.me justNow");
+    expect(said).toHaveTextContent("question.answered task.me Me justNow");
     expect(screen.queryByRole("button")).toBeNull();
     expect(said).toHaveFocus();
   });

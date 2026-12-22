@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"strings"
@@ -43,6 +44,30 @@ const statusTimeout = 30 * time.Second
 
 type claudeSigner struct{ cfg ClaudeConfig }
 
+// Status asks Claude Code's own `claude auth status` whether dir is signed in. It reports a login it
+// holds as signed in without asking the provider.
+func (c *claudeSigner) Status(ctx context.Context, dir string) string {
+	ctx, cancel := context.WithTimeout(ctx, statusTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, c.cfg.Program, "auth", "status")
+	cmd.Env = runEnv(dir)
+	ownGroup(cmd)
+	cmd.Cancel = func() error { killRun(cmd); return nil }
+	cmd.WaitDelay = time.Second
+	err := cmd.Run()
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return v1alpha1.LoginLoggedIn
+	case errors.Is(err, exec.ErrNotFound), errors.Is(err, fs.ErrNotExist):
+		return v1alpha1.LoginNotInstalled
+	case errors.As(err, &exit) && exit.ExitCode() == 1:
+		return v1alpha1.LoginMissing
+	}
+
+	return v1alpha1.LoginUnknown
+}
+
 // ownEnv are the prefixes of the variables that make Claude Code use a login of the daemon's own
 // environment instead of the folder's, whatever they are called: a sign-in run inherits none of them.
 var ownEnv = []string{"CLAUDE_", "ANTHROPIC_"}
@@ -71,6 +96,9 @@ func (c *claudeSigner) SignInFolder(ctx context.Context, dir string) (daemon.Log
 	// A child Claude Code left behind must not hold the run open once the run is killed.
 	cmd.WaitDelay = time.Second
 	if err := cmd.Start(); err != nil {
+		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist) {
+			return nil, errors.New("no Claude Code is installed on this PC")
+		}
 		return nil, fmt.Errorf("start Claude Code's sign-in: %w", err)
 	}
 	r.cmd = cmd

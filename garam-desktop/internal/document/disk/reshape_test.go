@@ -68,7 +68,7 @@ func openLegacy(t *testing.T, root string) (*disk.Store, *pagetest.Keyring) {
 	ring := &pagetest.Keyring{}
 	s, err := disk.Open(t.Context(), root, ring, func() time.Time { return time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC) })
 	require.NoError(t, err)
-	require.NoError(t, s.Kept())
+	require.NoError(t, s.Locked())
 	return s, ring
 }
 
@@ -378,25 +378,34 @@ func TestReshape_ASecondNodeWithTheSameIDIsGivenAnIDOfItsOwnAndNotDropped(t *tes
 	assert.ElementsMatch(t, []string{"Same", "Same copy"}, names, "a second node with the same ID is given an ID of its own and not dropped")
 }
 
-func TestOpen_WithNoKeychainTheCoworkIsHeldInMemoryAndTheOldTreeIsLeftAlone(t *testing.T) {
+func TestOpen_WithNoKeychainTheOldTreeIsLeftAloneUntilTheCoworkIsUnlocked(t *testing.T) {
 	root := newRoot(t)
-	legacy(t, root, "Plan", "18181818-1818-4181-8181-181818181818", "page", "kept on disk", kv{"properties", map[string]any{}})
-	s, err := disk.Open(t.Context(), root, &pagetest.Keyring{Down: true}, time.Now)
+	const id = "18181818-1818-4181-8181-181818181818"
+	legacy(t, root, "Plan", id, "page", "kept on disk", kv{"properties", map[string]any{}})
+	ring := &pagetest.Keyring{Down: true}
+	s, err := disk.Open(t.Context(), root, ring, time.Now)
 	require.NoError(t, err)
-	assert.Error(t, s.Kept())
+	assert.ErrorIs(t, s.Locked(), page.ErrLocked)
 
-	_, err = s.Node(t.Context(), "18181818-1818-4181-8181-181818181818")
-	assert.ErrorIs(t, err, document.ErrUnknownNode)
-	_, err = s.CreateNode(t.Context(), "owner", document.NodeDraft{Name: "Today", Body: ptr("only in memory")})
-	require.NoError(t, err)
+	_, err = s.Node(t.Context(), id)
+	assert.ErrorIs(t, err, page.ErrLocked, "it is not answered as a node that is not there")
+	_, err = s.CreateNode(t.Context(), "owner", document.NodeDraft{Name: "Today", Body: ptr("refused")})
+	assert.ErrorIs(t, err, page.ErrLocked)
+	assert.ErrorIs(t, s.Unlock(t.Context()), page.ErrLocked)
 
 	assert.FileExists(t, filepath.Join(root, "Plan.md"), "nothing was sealed or removed")
-	assert.Empty(t, plaintextLeft(t, root, "only in memory"), "and nothing was written")
 	entries, err := os.ReadDir(root)
 	require.NoError(t, err)
 	for _, e := range entries {
 		assert.NotContains(t, e.Name(), ".cw")
 	}
+
+	ring.Down = false
+	require.NoError(t, s.Unlock(t.Context()))
+	n, err := s.Node(t.Context(), id)
+	require.NoError(t, err)
+	assert.Equal(t, "kept on disk", n.Body)
+	assert.NoFileExists(t, filepath.Join(root, "Plan.md"), "the old tree is reshaped once the key is had")
 }
 
 func TestOpen_WhereTheKeychainHoldsNoKeyOfFilesThatExistNoNewKeyIsMadeOverThem(t *testing.T) {
@@ -408,7 +417,7 @@ func TestOpen_WhereTheKeychainHoldsNoKeyOfFilesThatExistNoNewKeyIsMadeOverThem(t
 
 	lost, err := disk.Open(t.Context(), root, &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
-	assert.ErrorIs(t, lost.Kept(), page.ErrKeyLost)
+	assert.ErrorIs(t, lost.Locked(), page.ErrKeyLost)
 	files, err := filepath.Glob(filepath.Join(root, "*.cw"))
 	require.NoError(t, err)
 	assert.NotEmpty(t, files, "the sealed files are left where they are")

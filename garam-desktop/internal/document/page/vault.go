@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
@@ -20,30 +21,44 @@ import (
 // KeyRef is the keychain reference the space key is kept under.
 const KeyRef = "cowork-space-key/1"
 
+// CodeLocked is the code of ErrLocked.
+const CodeLocked = "cowork.locked"
+
+// ErrLocked refuses the Cowork of a PC whose keychain gives no key:
+// nothing is read from it or written to it until the keychain answers
+// (ADR-0385). A bot is answered these words.
+var ErrLocked = errorx.NewWithCode(errorx.KindUnavailable, CodeLocked,
+	"the keyring of this PC gives no key, so the personal Cowork takes no writing until its owner unlocks the keyring",
+	nil)
+
 // ErrKeyLost is the reason a Cowork that holds sealed files and finds no
 // key in the keychain is not opened: a new key would orphan them.
 var ErrKeyLost = errorx.NewWithCode(errorx.KindFailedPrecondition, "cowork.key_lost",
 	"the keychain no longer holds this Cowork's key, so its files stay sealed", nil)
 
+// IsLocked says whether err refuses a Cowork for want of its key.
+func IsLocked(err error) bool { return errors.Is(err, ErrLocked) || errors.Is(err, ErrKeyLost) }
+
 // Vault keeps sealed pages, versions, files and logs by page ID.
 type Vault struct {
-	sealer sealer
-	files  backend
-	// kept is nil where the files are on the disk; otherwise it is why
-	// the session holds them in memory alone.
-	kept error
+	ring  secret.Keyring
+	files dirBackend
+	// key is nil while the Vault is locked, and why then says for which
+	// refusal. Once set it is never taken away.
+	key atomic.Pointer[sealer]
+	why atomic.Pointer[error]
 	// Fault, where set, is asked before each write and removal of a file
 	// and refuses it with its error: a test's way to stop a run partway.
 	Fault func(op, name string) error
-	mu    sync.Mutex
+	// mu serializes Unlock.
+	mu sync.Mutex
 }
 
 // Open opens the sealed files in root under the space key the keychain
 // keeps, making the key where there is neither a key nor a file. Where
 // the keychain does not answer, or answers without the key of files
-// that exist, the Cowork is held in memory for the session, a key made
-// for it: nothing is written to the disk and no file is opened. The
-// person's files are left as they are (ADR-0371 decision 5).
+// that exist, the Vault is locked: every read and write is refused with
+// Locked, and the files are left as they are (ADR-0385).
 func Open(ctx context.Context, root string, ring secret.Keyring) (*Vault, error) {
 	if err := os.MkdirAll(root, dirMode); err != nil {
 		return nil, errorx.Wrap(err, "create the Cowork folder")
@@ -51,27 +66,96 @@ func Open(ctx context.Context, root string, ring secret.Keyring) (*Vault, error)
 	if err := os.Chmod(root, dirMode); err != nil {
 		return nil, errorx.Wrap(err, "make the Cowork folder private")
 	}
-	disk := dirBackend{root: root}
-	key, reason := spaceKey(ctx, ring, disk)
-	if reason == nil {
-		return &Vault{sealer: sealer{version: KeyVersion, key: key}, files: disk}, nil
-	}
-	slog.WarnContext(ctx, "the personal Cowork is held in memory for this session", "reason", reason)
-	key, err := newKey()
+	v := &Vault{ring: ring, files: dirBackend{root: root}}
+	key, err := spaceKey(ctx, ring, v.files)
 	if err != nil {
-		return nil, err
+		v.refuse(ctx, err)
+		return v, nil
 	}
-	return &Vault{sealer: sealer{version: KeyVersion, key: key}, files: &memoryBackend{}, kept: reason}, nil
+	v.key.Store(&sealer{version: KeyVersion, key: key})
+	return v, nil
 }
 
-// Kept is nil where the Cowork is on the disk, and otherwise the reason
-// it is held in memory alone.
-func (v *Vault) Kept() error { return v.kept }
+// refuse locks the Vault for reason.
+func (v *Vault) refuse(ctx context.Context, reason error) {
+	slog.WarnContext(ctx, "the personal Cowork is locked", "reason", reason)
+	why := error(ErrLocked)
+	if errors.Is(reason, ErrKeyLost) {
+		why = ErrKeyLost
+	}
+	v.why.Store(&why)
+}
+
+// Locked is nil where the Vault is open, and otherwise ErrLocked or
+// ErrKeyLost.
+func (v *Vault) Locked() error {
+	if v.key.Load() != nil {
+		return nil
+	}
+	return *v.why.Load()
+}
+
+// Unlock asks the keychain for the key again. Where it answers, prepare
+// is given the files opened under it, and the Vault is open once that
+// succeeds. An open Vault is left as it is.
+func (v *Vault) Unlock(ctx context.Context, prepare func(opened *Vault) error) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.key.Load() != nil {
+		return nil
+	}
+	key, err := spaceKey(ctx, v.ring, v.files)
+	if err != nil {
+		v.refuse(ctx, err)
+		return v.Locked()
+	}
+	s := &sealer{version: KeyVersion, key: key}
+	opened := &Vault{ring: v.ring, files: v.files, Fault: v.Fault}
+	opened.key.Store(s)
+	if err := prepare(opened); err != nil {
+		return err
+	}
+	v.key.Store(s)
+	return nil
+}
+
+// sealing is the key the files are sealed and opened under.
+func (v *Vault) sealing() (sealer, error) {
+	s := v.key.Load()
+	if s == nil {
+		return sealer{}, v.Locked()
+	}
+	return *s, nil
+}
+
+// names lists the files held, sorted.
+func (v *Vault) names() ([]string, error) {
+	if err := v.Locked(); err != nil {
+		return nil, err
+	}
+	return v.files.names()
+}
+
+// read answers a file's sealed bytes.
+func (v *Vault) read(name string) ([]byte, error) {
+	if err := v.Locked(); err != nil {
+		return nil, err
+	}
+	return v.files.read(name)
+}
+
+// write keeps sealed bytes under name.
+func (v *Vault) write(name string, data []byte) error {
+	if err := v.Locked(); err != nil {
+		return err
+	}
+	return v.files.write(name, data)
+}
 
 // spaceKey reads the space key from the keychain, or makes and keeps
 // it where nothing is sealed yet. A non-nil error is why no key may be
 // used for the disk.
-func spaceKey(ctx context.Context, ring secret.Keyring, disk backend) ([]byte, error) {
+func spaceKey(ctx context.Context, ring secret.Keyring, disk dirBackend) ([]byte, error) {
 	if err := ring.Available(ctx); err != nil {
 		return nil, err
 	}
@@ -111,7 +195,11 @@ func logName(id string) string            { return id + ".log" + ext }
 func commentsName(id string) string       { return id + ".comments" + ext }
 
 func (v *Vault) put(name, id, column string, number int, plain []byte) error {
-	sealed, err := v.sealer.seal(id, column, number, plain)
+	key, err := v.sealing()
+	if err != nil {
+		return err
+	}
+	sealed, err := key.seal(id, column, number, plain)
 	if err != nil {
 		return err
 	}
@@ -120,10 +208,13 @@ func (v *Vault) put(name, id, column string, number int, plain []byte) error {
 			return err
 		}
 	}
-	return v.files.write(name, sealed)
+	return v.write(name, sealed)
 }
 
 func (v *Vault) removeFile(name string) error {
+	if err := v.Locked(); err != nil {
+		return err
+	}
 	if v.Fault != nil {
 		if err := v.Fault("remove", name); err != nil {
 			return err
@@ -134,11 +225,15 @@ func (v *Vault) removeFile(name string) error {
 
 // get opens a file: fs.ErrNotExist where there is none.
 func (v *Vault) get(name, id, column string, number int) ([]byte, error) {
-	data, err := v.files.read(name)
+	key, err := v.sealing()
 	if err != nil {
 		return nil, err
 	}
-	return v.sealer.open(id, column, number, data)
+	data, err := v.read(name)
+	if err != nil {
+		return nil, err
+	}
+	return key.open(id, column, number, data)
 }
 
 // Put seals the page into its file.
@@ -167,7 +262,7 @@ func (v *Vault) Get(id string) (Page, error) {
 // logged, and all of them come back as the one error beside the pages
 // that did open, so one corrupt file does not stop the Cowork.
 func (v *Vault) All() ([]Page, error) {
-	names, err := v.files.names()
+	names, err := v.names()
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +308,7 @@ func (v *Vault) Version(id string, n int) (Version, error) {
 
 // Versions are the numbers of the versions kept of the page id, rising.
 func (v *Vault) Versions(id string) ([]int, error) {
-	names, err := v.files.names()
+	names, err := v.names()
 	if err != nil {
 		return nil, err
 	}
@@ -264,11 +359,11 @@ const asideExt = ".damaged"
 // nothing opens, removed only with the page.
 func (v *Vault) SetCommentsAside(id, stamp string) error {
 	name := commentsName(id)
-	data, err := v.files.read(name)
+	data, err := v.read(name)
 	if err != nil {
 		return err
 	}
-	if err := v.files.write(name+"."+stamp+asideExt, data); err != nil {
+	if err := v.write(name+"."+stamp+asideExt, data); err != nil {
 		return err
 	}
 	return v.removeFile(name)
@@ -277,7 +372,7 @@ func (v *Vault) SetCommentsAside(id, stamp string) error {
 // Remove deletes every file of the page id: its page, versions, file,
 // log and comments, and no file of another ID.
 func (v *Vault) Remove(id string) error {
-	names, err := v.files.names()
+	names, err := v.names()
 	if err != nil {
 		return err
 	}
@@ -317,7 +412,7 @@ func ownedBy(id, name string) bool {
 
 // Exists says whether the page id has a file.
 func (v *Vault) Exists(id string) (bool, error) {
-	_, err := v.files.read(pageName(id))
+	_, err := v.read(pageName(id))
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}

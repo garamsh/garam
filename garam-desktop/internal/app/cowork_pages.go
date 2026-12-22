@@ -3,10 +3,12 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/cowork"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // PageStore is the personal Cowork's pages, addressed by ID.
@@ -26,9 +28,11 @@ type PageStore interface {
 	RevertPage(ctx context.Context, editor, id string, version int, under bool) (document.CoworkPage, error)
 	TakeBackPage(ctx context.Context, editor, id, who string, since int) (document.CoworkPage, error)
 	QueryPageView(ctx context.Context, id string, layout cowork.Layout) ([]document.CoworkPage, error)
-	// Notice is why the old notes cannot be opened, empty where they
-	// can, and Damaged names the files that did not open.
-	Notice() string
+	// Locked is why the Cowork takes no writing, nil where it is open,
+	// Unlock asks the keychain for its key again, and Damaged names the
+	// files that did not open.
+	Locked() error
+	Unlock(ctx context.Context) error
 	Damaged() error
 }
 
@@ -58,6 +62,8 @@ type CoworkPageService struct {
 	orgs OrgPages
 	// changes tells the page of a write to the person's own space.
 	changes *CoworkService
+	// unlocked runs what a locked Cowork put off, nil where nothing was.
+	unlocked func(context.Context) error
 }
 
 // NewCoworkPageService returns the service over both spaces' pages.
@@ -65,20 +71,44 @@ func NewCoworkPageService(own PageStore, orgs OrgPages, changes *CoworkService) 
 	return &CoworkPageService{own: own, orgs: orgs, changes: changes}
 }
 
-// CoworkNotices are what the person is told of their own Cowork: why
-// old notes cannot be opened, and which files are damaged.
+// WithUnlocked has s run then once the person's Cowork is unlocked. It
+// is a function rather than a method so the page's bindings do not
+// carry it.
+func WithUnlocked(s *CoworkPageService, then func(context.Context) error) *CoworkPageService {
+	s.unlocked = then
+	return s
+}
+
+// CoworkNotices are what the person is told of their own Cowork: the
+// code of why it takes no writing, and which files are damaged.
 type CoworkNotices struct {
-	Notice  string `json:"notice"`
+	Locked  string `json:"locked"`
 	Damaged string `json:"damaged"`
 }
 
 // Notices answers what is wrong with the personal Cowork.
 func (s *CoworkPageService) Notices() CoworkNotices {
-	out := CoworkNotices{Notice: s.own.Notice()}
+	code, _, _ := errorx.CodeOf(s.own.Locked())
+	out := CoworkNotices{Locked: code}
 	if err := s.own.Damaged(); err != nil {
 		out.Damaged = err.Error()
 	}
 	return out
+}
+
+// Unlock asks the keychain for the key of the person's locked Cowork
+// again, and where it answers opens what is on the disk.
+func (s *CoworkPageService) Unlock(ctx context.Context) error {
+	if err := s.own.Unlock(ctx); err != nil {
+		return err
+	}
+	if s.unlocked != nil {
+		if err := s.unlocked(ctx); err != nil {
+			slog.ErrorContext(ctx, "what waited for the Cowork to be unlocked failed", "error", err)
+		}
+	}
+	s.changes.changed("", nil)
+	return nil
 }
 
 // written writes a page of the person's own space and tells the page. No

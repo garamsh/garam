@@ -54,6 +54,8 @@ func noClaudeSignInPlace(t *testing.T) *service {
 type claudeSignerStub struct {
 	dir string
 	run *accountRun
+	// notInstalled is a PC without Claude Code.
+	notInstalled bool
 }
 
 func (c *claudeSignerStub) SignInFolder(_ context.Context, dir string) (LoginSignIn, error) {
@@ -61,6 +63,19 @@ func (c *claudeSignerStub) SignInFolder(_ context.Context, dir string) (LoginSig
 	c.run = &accountRun{authorised: make(chan struct{}), ended: make(chan struct{})}
 
 	return c.run, nil
+}
+
+// Status reports a folder signed in where the test put a credential file in it, and no Claude Code
+// where the test says so.
+func (c *claudeSignerStub) Status(_ context.Context, dir string) string {
+	if c.notInstalled {
+		return v1alpha1.LoginNotInstalled
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".credentials.json")); err != nil {
+		return v1alpha1.LoginMissing
+	}
+
+	return v1alpha1.LoginLoggedIn
 }
 
 func claudeSignInPlace(t *testing.T) (*service, *claudeSignerStub, *accounts.Store) {
@@ -85,6 +100,8 @@ func claudeSignInPlace(t *testing.T) (*service, *claudeSignerStub, *accounts.Sto
 }
 
 type failingSigner struct{ dir string }
+
+func (f *failingSigner) Status(context.Context, string) string { return v1alpha1.LoginUnknown }
 
 func (f *failingSigner) SignInFolder(_ context.Context, dir string) (LoginSignIn, error) {
 	f.dir = dir
@@ -181,7 +198,7 @@ func TestClaudeLogin_IsNotAStoreTheDaemonReadsAndBlocksNoBot(t *testing.T) {
 	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
 	l, err := s.Login("claude-code")
 	require.NoError(t, err)
-	assert.Equal(t, v1alpha1.LoginUnknown, l.State, "the daemon reads no Claude login, so it never finds one")
+	assert.Equal(t, v1alpha1.LoginMissing, l.State, "Claude Code reports no login in any folder")
 	assert.Nil(t, l.CheckedAt, "no check or verification runs for it")
 	assert.Equal(t, claudeLoginMessage, l.Message)
 	s.mu.Lock()

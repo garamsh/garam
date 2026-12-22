@@ -58,6 +58,7 @@ export const ko: Record<Word, string> = {
   "aiAccounts.resting": "쉬는 중, {time}에 다시 사용",
   "aiAccounts.expired": "만료됨",
   "aiAccounts.ready": "사용 가능",
+  "aiAccounts.missing": "로그인 안 됨",
   "aiAccounts.order":
     "위에서부터 차례로 쓰고, 하나를 다 쓰면 다음 계정으로 넘어갑니다.",
   "aiAccounts.subscription": "구독",

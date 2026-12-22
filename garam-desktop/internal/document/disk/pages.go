@@ -19,6 +19,9 @@ import (
 func (s *Store) Readable(_ context.Context, id string) (page.Page, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return page.Page{}, false, err
+	}
 	p, ok := s.pages[id]
 	if !ok || !nodeNamed(p) {
 		return page.Page{}, false, document.ErrUnknownNode
@@ -45,6 +48,9 @@ type Meeting struct {
 func (s *Store) Meetings(_ context.Context) ([]Meeting, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.vault.Locked() != nil {
+		return nil, nil
+	}
 	var out []Meeting
 	err := s.walk("", func(n document.Node) error {
 		if n.Reserved != "" || document.InTrash(n.Path) || document.InMemory(n.Path) {
@@ -67,6 +73,9 @@ func (s *Store) Meetings(_ context.Context) ([]Meeting, error) {
 func (s *Store) KeepUnder(parentID string, n document.Node, history []document.NodeVersion) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	if parentID != "" {
 		if p, ok := s.pages[parentID]; !ok || !nodeNamed(p) {
 			return document.Node{}, document.ErrUnknownNode

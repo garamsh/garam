@@ -207,12 +207,15 @@ func loginsAnswerEach(t *testing.T, _ string) {
 	assert.Equal(t, v1alpha1.ErrNotFound, noSession.code, "LOGIN-1")
 }
 
-// loginsReadNone holds LOGIN-2 since 0.23.0: the daemon reads no login, so each is `unknown` with no
-// account and no checkedAt, and a session that succeeds or fails changes none of that, though its
-// session's changes are changes of type login in the watch.
+// statusStates are the states a daemon that reads no login may answer (LOGIN-2).
+var statusStates = []string{v1alpha1.LoginLoggedIn, v1alpha1.LoginExpired, v1alpha1.LoginMissing, v1alpha1.LoginNotInstalled, v1alpha1.LoginUnknown}
+
+// loginsReadNone holds LOGIN-2: the daemon reads no login, so none carries an account or a
+// checkedAt, its state is one the engine's own status command can tell, and a session's changes are
+// changes of type login in the watch.
 func loginsReadNone(t *testing.T, harness string) {
 	for _, l := range loginList(t) {
-		assert.Equal(t, v1alpha1.LoginUnknown, l.State, "%s: the daemon reads no login (LOGIN-2)", l.Harness)
+		assert.Contains(t, statusStates, l.State, "%s: LOGIN-2", l.Harness)
 		assert.Empty(t, l.Account, "%s: LOGIN-2", l.Harness)
 		assert.Nil(t, l.CheckedAt, "%s: LOGIN-2", l.Harness)
 	}
@@ -225,7 +228,7 @@ func loginsReadNone(t *testing.T, harness string) {
 		}
 		assert.Equal(t, want, ended.State, "LOGIN-4")
 		l := loginOf(t, harness)
-		assert.Equal(t, v1alpha1.LoginUnknown, l.State, "a session that ended %s reads no login (LOGIN-2, LOGIN-4)", ended.State)
+		assert.Contains(t, statusStates, l.State, "after a session that ended %s (LOGIN-2)", ended.State)
 		assert.Empty(t, l.Account, "LOGIN-2")
 		assert.Nil(t, l.CheckedAt, "LOGIN-2")
 		c, got := changes(t, cursor, 0)

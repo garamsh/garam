@@ -20,7 +20,8 @@ import (
 
 // liveAPI is the platform's live routes of page "p" of acme: its state
 // at revision 4, an update kept at revision 5 (one the platform cannot
-// read is refused 400), what a state vector lacks, and a stream of two
+// read, "bad", and one that leaves a body too long, "big", are refused
+// 400), what a state vector lacks, and a stream of two
 // updates, a comment line between them.
 type liveAPI struct {
 	signIn shopAPI
@@ -41,7 +42,12 @@ func (l *liveAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		l.pushed = append(l.pushed, string(body))
 		if strings.Contains(string(body), "YmFk") {
 			w.WriteHeader(http.StatusBadRequest)
-			_ = json.NewEncoder(w).Encode(map[string]any{"kind": "invalid_argument", "detail": "the update is not Yjs"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"kind": "invalid_argument", "detail": "the update does not apply to this node's content: join again from its state"})
+			return
+		}
+		if strings.Contains(string(body), "Ymln") {
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]any{"kind": "invalid_argument", "detail": "a document's content is too long"})
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"revision": 5, "node": node("p", "Notes", "", "Notes", "page")})
@@ -89,6 +95,11 @@ func TestPushOrgCoworkLive_AnswersTheRevisionAndCodesARefusedUpdate(t *testing.T
 	code, _, ok := errorx.CodeOf(err)
 	assert.True(t, ok)
 	assert.Equal(t, account.CodeLiveUpdate, code)
+
+	_, err = c.PushOrgCoworkLive(t.Context(), "acme", "p", []byte("big"))
+	require.Error(t, err)
+	_, _, ok = errorx.CodeOf(err)
+	assert.False(t, ok, "joining again answers no body the node may not keep")
 }
 
 func TestCatchUpOrgCoworkLive_AnswersWhatTheVectorLacks(t *testing.T) {

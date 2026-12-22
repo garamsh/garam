@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -165,12 +166,8 @@ func TestPersonsOwn_RunsOnThePersonsClaudeLoginAndCommandAndNamesThemTheOwner(t 
 	t.Setenv("HOME", home)
 	login := filepath.Join(home, ".claude")
 
-	cfg := personsOwn(aPersonsOwnService(), os.Getuid())
-	assert.Empty(t, cfg.userLoginDir, "no folder, no login")
-	assert.NotEmpty(t, loginless(cfg), "and the daemon says so")
-
 	require.NoError(t, os.MkdirAll(login, 0o700))
-	cfg = personsOwn(aPersonsOwnService(), os.Getuid())
+	cfg := personsOwn(aPersonsOwnService(), os.Getuid())
 	assert.Equal(t, login, cfg.userLoginDir, "the folder Claude Code keeps the person's login in (ADR 0099 decision 1)")
 	assert.Empty(t, loginless(cfg))
 	assert.Equal(t, []int{os.Getuid()}, cfg.loginUIDs, "the one account the socket admits is the place owner's (ADR 0100)")
@@ -254,4 +251,37 @@ func TestPersonsOwn_NamesTheDaemonsOwnUIDEvenWhereItIsRoot(t *testing.T) {
 
 	cfg = personsOwn(aPersonsOwnService(), 1234)
 	assert.Equal(t, []int{1234}, cfg.loginUIDs, "control: another account's own is named as it is")
+}
+
+// A fresh install: the person has signed in to nothing, so there is no ~/.claude, and the desktop's
+// sign-in still has a place to sign in to.
+func TestPersonsOwn_SignsInOnAPCThatHasNoClaudeFolderYet(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	own := aPersonsOwnService()
+	own.options.StateDir = filepath.Join(home, ".local", "state", "garam-bot")
+
+	cfg := personsOwn(own, os.Getuid())
+	info, err := os.Stat(filepath.Join(home, ".claude"))
+	require.NoError(t, err, "the folder is made")
+	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+	assert.Empty(t, loginless(cfg))
+	opts, err := daemonOptions(cfg)
+	require.NoError(t, err)
+	assert.NotNil(t, opts.ClaudeSigner, "the place runs Claude Code's sign-in")
+	require.NotNil(t, opts.Accounts)
+	dir, err := opts.Accounts.Folder(hostworkspace.ClaudeHarness, "")
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(home, ".claude"), dir)
+}
+
+func TestPersonsOwn_GivesNoLoginWhereAFileHasTheFoldersName(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".claude"), nil, 0o600))
+
+	cfg := personsOwn(aPersonsOwnService(), os.Getuid())
+	assert.Empty(t, cfg.userLoginDir)
+	assert.Empty(t, cfg.claudeAccountsDir)
+	assert.NotEmpty(t, loginless(cfg), "and the daemon says so")
 }

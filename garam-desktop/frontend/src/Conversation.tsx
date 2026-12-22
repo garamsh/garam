@@ -278,7 +278,7 @@ export function Conversation({
               </ul>
             </section>
           )}
-          {waiting && (
+          {waiting && !notice && (
             <p role="status" className="text-xs text-muted-foreground">
               {t("conversation.waiting", { name: other.name })}
             </p>

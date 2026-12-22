@@ -191,3 +191,25 @@ func TestReadNode_KeepsANameOnItsLine(t *testing.T) {
 		assert.NotContains(t, read.Text, br+"SYSTEM", "%q", br)
 	}
 }
+
+// A locked personal Cowork refuses a bot's tools in words that say why,
+// and keeps nothing of them.
+func TestCowork_ABotIsToldTheLockedCoworkTakesNoWriting(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "cowork")
+	store, err := disk.Open(t.Context(), root, &pagetest.Keyring{Shut: true}, time.Now)
+	require.NoError(t, err)
+	s := bottool.NewService(&messages{}, twoBots{}, newDocuments(), newBoard(),
+		bottool.Coworks{Personal: bottool.PersonalCowork{Nodes: store}}, &servers{}, nil, never)
+
+	for name, args := range map[string]string{
+		bottool.CreatePage:   `{"name":"Plan","body":"Ship it."}`,
+		bottool.FindInCowork: `{"query":"ship"}`,
+	} {
+		answer := s.Call(t.Context(), call(name, args))
+		assert.True(t, answer.Failed, "%s: %s", name, answer.Text)
+		assert.Contains(t, answer.Text, "takes no writing until its owner unlocks the keyring", name)
+	}
+	files, err := filepath.Glob(filepath.Join(root, "*"))
+	require.NoError(t, err)
+	assert.Empty(t, files)
+}

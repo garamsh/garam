@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 
+import { ClaudeInstall } from "./ClaudeInstall";
 import type { CoworkCore } from "./cowork";
 import { useFormat, useT } from "./i18n";
 import { ChatList } from "./ChatList";
@@ -229,19 +230,26 @@ export function Chat({
   // Whether this PC holds no Claude login its bots can answer with,
   // read again as a chat opens and as the service comes and goes.
   const place = useContext(PlaceStateContext);
-  const [noClaude, setNoClaude] = useState(false);
-  useEffect(() => {
+  const [noClaude, setNoClaude] = useState<"login" | "install">();
+  const readClaude = useCallback(() => {
     core.login().then(
-      (answer) =>
+      (answer) => {
+        const state =
+          answer.state === LoginState.LoginRead ? answer.login?.state : "";
         setNoClaude(
-          answer.state === LoginState.LoginRead
-            ? answer.login?.state === "missing" ||
-                answer.login?.state === "expired"
-            : answer.state === LoginState.LoginNone,
-        ),
-      () => setNoClaude(false),
+          state === "notInstalled"
+            ? "install"
+            : state === "missing" ||
+                state === "expired" ||
+                answer.state === LoginState.LoginNone
+              ? "login"
+              : undefined,
+        );
+      },
+      () => setNoClaude(undefined),
     );
-  }, [core, place, open?.id]);
+  }, [core]);
+  useEffect(() => readClaude(), [readClaude, place, open?.id]);
   // Whether the service says the host sandbox, which gives a bot its
   // workspace, is not ready (ADR-0361); read as the Claude login is.
   const [noSandbox, setNoSandbox] = useState(false);
@@ -366,7 +374,16 @@ export function Chat({
             ) : (
               open.kind === "bot" &&
               noClaude &&
-              signsHere.has(open.harness || "claude-code") && (
+              signsHere.has(open.harness || "claude-code") &&
+              (noClaude === "install" ? (
+                <div className="rounded-lg border bg-muted/50 py-2 pr-2 pl-3">
+                  <ClaudeInstall
+                    openLink={openLink}
+                    about={t("chat.noClaudeCode", { name: open.name })}
+                    onCheck={readClaude}
+                  />
+                </div>
+              ) : (
                 <p
                   role="status"
                   className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-muted/50 py-2 pr-2 pl-3 text-sm"
@@ -376,7 +393,7 @@ export function Chat({
                     {t("claude.signIn")}
                   </Button>
                 </p>
-              )
+              ))
             )
           }
         />

@@ -231,7 +231,7 @@ export const settingsEn = {
   "claude.daemonOlder":
     "The garam bot service on this PC is too old to sign bots in to Claude. Update it, then come back.",
   "claude.none":
-    "The garam bot service on this PC keeps no Claude login: it was started without a login folder.",
+    "The garam bot service on this PC can’t sign in from here. Run `claude auth login` in a terminal, then restart the service.",
   "claude.forbidden":
     "Only the PC account that runs the garam bot service can sign its bots in to Claude.",
   "claude.busy": "Another sign-in is running. Finish or cancel it first.",
@@ -267,6 +267,12 @@ export const settingsEn = {
   "claude.missing": "Not signed in.",
   "claude.expired": "The sign-in expired.",
   "claude.uncheckedPlain": "Couldn’t check the sign-in.",
+  "claude.notInstalled": "Claude Code isn’t installed on this PC.",
+  "claude.installRun":
+    "Run this in a terminal to install it, then check again.",
+  "claude.installCurl": "If curl is missing, install curl first.",
+  "claude.installGuide": "Installation guide",
+  "claude.checkAgain": "Check again",
   "botSignIn.title": "Sign in to Claude for {bot}",
   "botSignIn.about":
     "{bot} works in its own workspace, so it signs in to Claude there. The sign-in stays inside the workspace; garam never holds it.",

@@ -1,0 +1,50 @@
+import { Button } from "@garam/design/ui/button";
+
+import { useT } from "./i18n";
+
+// Claude Code's own installer and its guide. It puts the command in
+// ~/.local/bin, where the PC's service looks for it.
+export const CLAUDE_INSTALL = "curl -fsSL https://claude.ai/install.sh | bash";
+export const CLAUDE_GUIDE = "https://code.claude.com/docs/en/setup";
+
+// What a PC without Claude Code shows where a sign-in would be: how to
+// install it, and no button that would run it.
+export function ClaudeInstall({
+  openLink,
+  about,
+  onCheck,
+}: {
+  // Opens the guide, where the screen can open an address.
+  openLink?: (url: string) => void;
+  // What this screen says of the missing install.
+  about: string;
+  // Reads the PC's login again.
+  onCheck: () => void;
+}) {
+  const t = useT();
+  return (
+    <div role="status" className="flex flex-col gap-2 text-sm">
+      <p>{about}</p>
+      <p>{t("claude.installRun")}</p>
+      <code className="select-all break-all rounded bg-muted px-2 py-1 font-mono text-xs">
+        {CLAUDE_INSTALL}
+      </code>
+      <p className="text-xs text-muted-foreground">{t("claude.installCurl")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" onClick={onCheck}>
+          {t("claude.checkAgain")}
+        </Button>
+        {openLink && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => openLink(CLAUDE_GUIDE)}
+          >
+            {t("claude.installGuide")}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

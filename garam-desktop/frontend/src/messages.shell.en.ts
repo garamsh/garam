@@ -142,6 +142,9 @@ export const shellEn = {
   "error.document.too_large": "A document’s content is at most {kib} KiB.",
   "error.document.encoding":
     "A document is text in UTF-8, with no control character but a tab or a line break.",
+  "error.cowork.locked": "Unlock this PC's keyring to use your Cowork.",
+  "error.cowork.key_lost":
+    "The keyring no longer holds the key, so your Cowork stays sealed.",
   "error.cowork.name":
     "A name is 1 to {max} characters on one line, holds no slash and does not start with a dot.",
   "error.cowork.type":

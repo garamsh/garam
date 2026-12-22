@@ -128,7 +128,7 @@ A record or a title below that says `sherlock` names the in-house agent and its 
 | `adr/0078-publish-each-image-to-one-repository-and-tell-release-from-development-by-tag.md` | Publish each image to one repository, and tell release from development by tag | accepted; the release version form superseded by ADR-0081; the repository names amended by garam-bot ADR 0041 |
 | `adr/0079-run-only-on-our-own-system-and-keep-the-seams-that-allow-a-bring-your-own-operator.md` | Run only on our own system, and keep the seams that allow a bring-your-own operator | superseded by ADR-0114; earlier, decisions 1 and 2 superseded in part, for the connector chart, by ADR-0087; decisions 2 to 5, the seams for a bring-your-own operator, superseded by ADR-0102 |
 | `adr/0080-name-garams-resources-and-operations-as-garam-v0-7-0-does.md` | Name garam's resources and operations as garam `v0.7.0` does | superseded by ADR-0102 |
-| `adr/0081-release-as-0-1-0-dev-n-and-0-1-0-rc-n-until-launch-and-0-1-0-at-launch.md` | Release as `0.1.0-dev.N` and `0.1.0-rc.N` until launch, and `0.1.0` at launch | accepted; the tag form amended by ADR-0095 |
+| `adr/0081-release-as-0-1-0-dev-n-and-0-1-0-rc-n-until-launch-and-0-1-0-at-launch.md` | Release as `0.1.0-dev.N` and `0.1.0-rc.N` until launch, and `0.1.0` at launch | accepted; the tag form amended by ADR-0095; the version form superseded in part by ADR-0130 |
 | `adr/0082-import-garams-gaon-operator-and-keep-it-in-this-repository.md` | Import garam's gaon operator and keep it in this repository | superseded by ADR-0096; the gaon operator discontinued and not released by ADR-0086; the module path amended by ADR-0095 |
 | `adr/0083-remove-the-kubernetes-manager.md` | Remove the Kubernetes manager and everything only it uses | superseded by ADR-0086 |
 | `adr/0084-publish-the-gaon-operator-and-the-guest-image-from-the-release-workflow.md` | Publish the gaon operator and the guest image from the release workflow | superseded by ADR-0086; the repository names amended by garam-bot ADR 0041 |
@@ -176,6 +176,7 @@ A record or a title below that says `sherlock` names the in-house agent and its 
 | `adr/0127-give-an-agent-sandbox-places-workspace-a-no-proxy-of-the-loopback-names-so-its-harness-reaches-the-adapters-own-listener.md` | Give an agent-sandbox place's workspace a NO_PROXY of the loopback names, so its harness reaches the adapter's own listener | accepted; supersedes in part ADR 0123 |
 | `adr/0128-serve-a-clusters-task-tools-at-the-connector-and-relay-them-through-the-charts-tool-proxy.md` | Serve a cluster's task tools at the connector, and relay them through the chart's tool proxy | accepted |
 | `adr/0129-keep-the-agent-sandbox-places-namespace-on-uninstall-and-where-the-value-changes-so-no-helm-write-deletes-a-bots-files.md` | Keep the agent-sandbox place's namespace on uninstall and where the value changes, so no Helm write deletes a bot's files | accepted |
+| `adr/0130-release-v0-1-n-and-its-dev-and-rc-after-launch.md` | Release `0.1.N` and its `-dev.M` and `-rc.M` after launch | accepted |
 
 ### A note on ADR-0083
 

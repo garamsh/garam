@@ -1,0 +1,183 @@
+package contacts_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/garamsh/garam/lib/contacts"
+)
+
+func ids(found []contacts.Found) []string {
+	out := []string{}
+	for _, f := range found {
+		out = append(out, f.ID)
+	}
+	return out
+}
+
+func TestMatch(t *testing.T) {
+	t.Parallel()
+	refunds := contacts.Entry{ID: "x", Name: "Mina", About: "환불 요청을 심사하고 처리합니다."}
+	for name, tt := range map[string]struct {
+		entry contacts.Entry
+		query string
+		want  contacts.Match
+	}{
+		"the work it does":            {refunds, "환불 심사", contacts.Close},
+		"a particle more":             {refunds, "환불을 심사", contacts.Close},
+		"no space":                    {refunds, "환불심사", contacts.Close},
+		"some of the work":            {refunds, "환불 정책 번역", contacts.Loose},
+		"nothing of it":               {refunds, "주차 등록", ""},
+		"a common word alone":         {refunds, "담당자", ""},
+		"nothing asked":               {refunds, "  ", ""},
+		"signs alone":                 {refunds, "?!", ""},
+		"its name":                    {refunds, "mina", contacts.Name},
+		"its name in wide letters":    {refunds, "ＭＩＮＡ", contacts.Name},
+		"the start of its name":       {refunds, "min", contacts.Name},
+		"a letter left out":           {refunds, "mna", contacts.Name},
+		"a letter put in":             {refunds, "minna", contacts.Name},
+		"a letter changed":            {refunds, "mima", contacts.Name},
+		"two neighbours swapped":      {refunds, "mnia", contacts.Name},
+		"two letters changed":         {refunds, "nima", ""},
+		"a name that says the work":   {contacts.Entry{ID: "x", Name: "환불 심사"}, "환불 심사", contacts.Name},
+		"a team that says the work":   {contacts.Entry{ID: "x", Name: "Mina", Teams: []string{"환불 심사"}}, "환불 심사", contacts.Close},
+		"an English ending":           {contacts.Entry{ID: "x", About: "Reviews refunds"}, "refund review", contacts.Close},
+		"no name and nothing it does": {contacts.Entry{ID: "x"}, "mina", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			found := contacts.NewIndex([]contacts.Entry{tt.entry}).Find(contacts.Query{Wordings: []string{tt.query}})
+			if tt.want == "" {
+				assert.Empty(t, found)
+				return
+			}
+			if assert.Len(t, found, 1) {
+				assert.Equal(t, tt.want, found[0].Match)
+			}
+		})
+	}
+}
+
+func TestOrder(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	const work = "환불 심사"
+	for name, tt := range map[string]struct {
+		entries []contacts.Entry
+		query   contacts.Query
+		want    []string
+	}{
+		"the organization's words, then a member's, then the rest": {
+			entries: []contacts.Entry{
+				{ID: "member named so", Name: work},
+				{ID: "organization named so", Name: work, ByOrganization: true},
+				{ID: "member does it", About: work},
+				{ID: "organization does it", About: work, ByOrganization: true},
+			},
+			want: []string{"organization does it", "member does it", "organization named so", "member named so"},
+		},
+		"a member's name adds nothing to what they do": {
+			entries: []contacts.Entry{{ID: "b", Name: work, About: work}, {ID: "a", About: work, Name: "ㄱ"}},
+			query:   contacts.Query{Recent: map[string]time.Time{"a": now}},
+			want:    []string{"a", "b"},
+		},
+		"own, then the latest spoken to, then a team, then by name": {
+			entries: []contacts.Entry{
+				{ID: "1", Name: "나", About: work},
+				{ID: "2", Name: "가", About: work},
+				{ID: "3", Name: "team", About: work, Team: true},
+				{ID: "4", Name: "before", About: work},
+				{ID: "5", Name: "lately", About: work},
+				{ID: "6", Name: "own", About: work},
+			},
+			query: contacts.Query{
+				Own:    map[string]bool{"6": true},
+				Recent: map[string]time.Time{"4": now.Add(-time.Hour), "5": now},
+			},
+			want: []string{"6", "5", "4", "3", "2", "1"},
+		},
+		"a better fit before one's own": {
+			entries: []contacts.Entry{{ID: "own", About: "환불"}, {ID: "fits", About: work}},
+			query:   contacts.Query{Own: map[string]bool{"own": true}},
+			want:    []string{"fits", "own"},
+		},
+		"the best of several wordings": {
+			entries: []contacts.Entry{{ID: "en", About: "refund review"}, {ID: "ko", About: "환불"}},
+			query:   contacts.Query{Wordings: []string{work, "refund review"}},
+			want:    []string{"en", "ko"},
+		},
+		"only those among which it looks": {
+			entries: []contacts.Entry{{ID: "a", About: work}, {ID: "b", About: work}},
+			query:   contacts.Query{Among: func(id string) bool { return id == "b" }},
+			want:    []string{"b"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if tt.query.Wordings == nil {
+				tt.query.Wordings = []string{work}
+			}
+			assert.Equal(t, tt.want, ids(contacts.NewIndex(tt.entries).Find(tt.query)))
+		})
+	}
+}
+
+func TestPageKeepsTheBestNamed(t *testing.T) {
+	t.Parallel()
+	entries := []contacts.Entry{{ID: "called so", Name: "refund"}, {ID: "called nearly so", Name: "refund desk"}}
+	for _, id := range []string{"a", "b", "c", "d"} {
+		entries = append(entries, contacts.Entry{ID: id, About: "refund", ByOrganization: true})
+	}
+	found := contacts.NewIndex(entries).Find(contacts.Query{Wordings: []string{"refund"}})
+	for name, tt := range map[string]struct {
+		n    int
+		want []string
+	}{
+		"none":              {0, []string{}},
+		"one":               {1, []string{"called so"}},
+		"it would fall out": {3, []string{"a", "b", "called so"}},
+		"it is on the page": {5, []string{"a", "b", "c", "d", "called so"}},
+		"more than all":     {9, []string{"a", "b", "c", "d", "called so", "called nearly so"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, ids(contacts.Page(found, tt.n)))
+			assert.Len(t, found, len(entries))
+		})
+	}
+}
+
+func TestLookAlikes(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct {
+		a, b  string
+		alike bool
+	}{
+		"the same":              {"Release Bot", "Release Bot", true},
+		"case, space and signs": {"Release Bot", "release-bot", true},
+		"width":                 {"Release", "Ｒｅｌｅａｓｅ", true},
+		"a letter of no width":  {"Release", "Rel\u200bease", true},
+		"a mark laid over":      {"Release", "Rele\u0332ase", true},
+		"a Cyrillic letter":     {"Release", "Rel\u0435ase", true},
+		"a Greek capital":       {"Bot", "\u0392ot", true},
+		"o and zero":            {"Bot", "B0t", true},
+		"l, i and one":          {"Bill", "B1Il", true},
+		"another name":          {"Release", "Relapse", false},
+		"another syllable":      {"결제", "결재", false},
+		"neither a letter":      {"!!", "??", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ix := contacts.NewIndex([]contacts.Entry{{ID: "a", Name: tt.a}, {ID: "b", Name: tt.b}})
+			if tt.alike {
+				assert.Equal(t, []string{"b"}, ix.LookAlikes("a"))
+				assert.Equal(t, []string{"a"}, ix.LookAlikes("b"))
+				return
+			}
+			assert.Empty(t, ix.LookAlikes("a"))
+			assert.Empty(t, ix.LookAlikes("nobody"))
+		})
+	}
+}

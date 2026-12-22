@@ -122,6 +122,7 @@ updates:
   # libraries.
   - package-ecosystem: "gomod"
     directories:
+      - "/lib/contacts"
       - "/lib/cowork"
       - "/lib/errorx"
       - "/lib/grn"

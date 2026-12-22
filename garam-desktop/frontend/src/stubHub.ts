@@ -23,6 +23,7 @@ export const stubHub: HubCore = {
   sendMail: async () => {},
   exchanged: async () => [],
   markRead: async () => {},
+  markChatRead: async () => {},
   heldMessages: async () => [],
   heldTasks: async () => [],
   approveTask: async () => {},

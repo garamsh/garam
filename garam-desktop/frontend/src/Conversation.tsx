@@ -31,6 +31,7 @@ import { message } from "./message";
 import { StarButton } from "./StarButton";
 import { Transcript } from "./Transcript";
 import { usePolled } from "./usePolled";
+import { CHAT_READ } from "./waiting";
 
 // What a file attached to a message holds, as the core takes it: the
 // bytes in base64.
@@ -62,7 +63,7 @@ export function Conversation({
   draft,
   setDraft,
   where,
-  engine,
+  status,
   profile,
   profiled = false,
   sent,
@@ -80,8 +81,9 @@ export function Conversation({
   setDraft: Dispatch<SetStateAction<string>>;
   // Where the other runs, once the core says.
   where?: string;
-  // The engine the other runs on, by name, where the catalog has it.
-  engine?: string;
+  // How the other stands where this PC does not run it, said in place
+  // of whether it works.
+  status?: ReactNode;
   profile?: () => void;
   // The other's profile is open beside the chat.
   profiled?: boolean;
@@ -127,6 +129,18 @@ export function Conversation({
     }
     end.current?.scrollIntoView?.({ block: "end" });
   }, [count, found, shown]);
+  // What is on the screen is read. One the core could not mark stays
+  // marked unread in the list, and the next message tries again.
+  useEffect(() => {
+    if (!count) return;
+    core.markChatRead(other.id).then(
+      () => {
+        dispatchEvent(new Event(CHAT_READ));
+        sent();
+      },
+      () => {},
+    );
+  }, [core, other.id, count]);
 
   const waiting = entries?.some(
     (entry) => entry.task === "pending" || entry.task === "given",
@@ -177,55 +191,54 @@ export function Conversation({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-7 py-3.5">
+      <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b pr-5 pl-6">
         <div className="flex min-w-0 items-center gap-3">
           <HubAvatar id={other.id} size={36} />
           <div className="flex min-w-0 flex-col">
-            <h1 className="truncate text-base font-semibold">
+            <h1 className="truncate text-name">
               {profile ? (
                 <button
                   type="button"
                   onClick={profile}
                   aria-expanded={profiled}
                   title={t("conversation.profile")}
-                  className="-mx-1.5 flex items-center gap-0.5 rounded-md px-1.5 hover:bg-muted"
+                  className="-ml-1.5 flex max-w-full items-center gap-1 rounded-md px-1.5 font-name hover:bg-muted"
                 >
-                  {other.name}
+                  <span className="truncate">{other.name}</span>
                   <ChevronRightIcon
                     aria-hidden
-                    className="size-4 text-muted-foreground"
+                    className="size-3.75 shrink-0 text-muted-foreground"
                   />
                 </button>
               ) : (
-                other.name
+                <span className="font-name">{other.name}</span>
               )}
             </h1>
-            <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+            <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              {status}
               {working !== undefined && (
                 <span
                   aria-hidden
                   className={`size-2 shrink-0 rounded-full ${working ? "bg-ok" : "bg-muted-foreground/40"}`}
                 />
               )}
-              {[
-                working === undefined
-                  ? ""
-                  : working
-                    ? t("chat.working")
-                    : t("conversation.idle"),
-                where,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              {working !== undefined && (
+                <span className="shrink-0">
+                  {working ? t("chat.working") : t("conversation.idle")}
+                </span>
+              )}
+              {where && (
+                <span className="truncate">
+                  {working === undefined && !status ? where : `· ${where}`}
+                </span>
+              )}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <StarButton kind="chat" id={other.id} name={other.name} />
-        </div>
+        <StarButton kind="chat" id={other.id} name={other.name} />
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-7 py-7">
-        <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-2">
+        <div className="mx-auto flex max-w-190 flex-col gap-4.5">
           {readFailure && (
             <p role="alert" className="text-xs text-danger">
               {t("conversation.readFailed", { reason: readFailure })}
@@ -286,111 +299,109 @@ export function Conversation({
           <div ref={end} />
         </div>
       </div>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-7 pb-6">
-        {notice}
-        {sendFailure && (
-          <p role="alert" className="text-xs text-danger">
-            {sendFailure}
-          </p>
-        )}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            send();
-          }}
-          className="flex flex-col gap-2 rounded-2xl border bg-card p-2.5 shadow-sm"
-        >
-          {files.length > 0 && (
-            <ul
-              aria-label={t("conversation.files")}
-              className="flex flex-wrap gap-1.5 px-1"
-            >
-              {files.map((file, index) => (
-                <li
-                  key={`${file.name}/${index}`}
-                  className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs"
-                >
-                  <span className="max-w-40 truncate">{file.name}</span>
-                  <button
-                    type="button"
-                    aria-label={t("conversation.detach", { name: file.name })}
-                    onClick={() =>
-                      setFiles((now) => now.filter((_, at) => at !== index))
-                    }
-                    className="flex size-5 items-center justify-center rounded-sm hover:bg-background"
-                  >
-                    <XIcon aria-hidden className="size-3" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+      <div className="px-6 pt-2 pb-5">
+        <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
+          {notice}
+          {sendFailure && (
+            <p role="alert" className="text-xs text-danger">
+              {sendFailure}
+            </p>
           )}
-          <Textarea
-            autoFocus
-            aria-label={t("conversation.messageTo", { name: other.name })}
-            placeholder={t("conversation.messageTo", { name: other.name })}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            // Enter sends and Shift+Enter breaks the line. An Enter that
-            // ends an input method's composition, as in Korean, is
-            // neither.
-            onKeyDown={(event) => {
-              if (
-                event.key !== "Enter" ||
-                event.shiftKey ||
-                event.nativeEvent.isComposing ||
-                event.keyCode === 229
-              )
-                return;
+          <form
+            onSubmit={(event) => {
               event.preventDefault();
               send();
             }}
-            className="max-h-40 min-h-10 border-0 shadow-none focus-visible:ring-0"
-          />
-          <div className="flex items-center gap-2">
-            {attaches && (
-              <>
-                <input
-                  ref={picker}
-                  type="file"
-                  multiple
-                  hidden
-                  aria-label={t("conversation.attach")}
-                  onChange={(event) => {
-                    const chosen = [...(event.target.files ?? [])];
-                    event.target.value = "";
-                    setFiles((now) => [...now, ...chosen]);
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  aria-label={t("conversation.attach")}
-                  title={t("conversation.attach")}
-                  onClick={() => picker.current?.click()}
-                >
-                  <PaperclipIcon aria-hidden />
-                </Button>
-              </>
+            className="flex flex-col rounded-composer border bg-card py-2.5 pr-2.5 pl-3.5 shadow-xs focus-within:border-ring"
+          >
+            {files.length > 0 && (
+              <ul
+                aria-label={t("conversation.files")}
+                className="flex flex-wrap gap-1.5 px-1"
+              >
+                {files.map((file, index) => (
+                  <li
+                    key={`${file.name}/${index}`}
+                    className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs"
+                  >
+                    <span className="max-w-40 truncate">{file.name}</span>
+                    <button
+                      type="button"
+                      aria-label={t("conversation.detach", { name: file.name })}
+                      onClick={() =>
+                        setFiles((now) => now.filter((_, at) => at !== index))
+                      }
+                      className="flex size-5 items-center justify-center rounded-sm hover:bg-background"
+                    >
+                      <XIcon aria-hidden className="size-3" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
-            {engine && (
-              <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
-                {engine}
-              </span>
-            )}
-            <Button
-              type="submit"
-              size="icon"
-              className={engine ? "" : "ml-auto"}
-              aria-label={t("conversation.send")}
-              title={t("conversation.send")}
-              disabled={sending || !sendable}
-            >
-              <ArrowUpIcon aria-hidden />
-            </Button>
-          </div>
-        </form>
+            <Textarea
+              autoFocus
+              aria-label={t("conversation.messageTo", { name: other.name })}
+              placeholder={t("conversation.messageTo", { name: other.name })}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              // Enter sends and Shift+Enter breaks the line. An Enter that
+              // ends an input method's composition, as in Korean, is
+              // neither.
+              onKeyDown={(event) => {
+                if (
+                  event.key !== "Enter" ||
+                  event.shiftKey ||
+                  event.nativeEvent.isComposing ||
+                  event.keyCode === 229
+                )
+                  return;
+                event.preventDefault();
+                send();
+              }}
+              variant="bare"
+              className="max-h-40 min-h-10"
+            />
+            <div className="flex items-center gap-2">
+              {attaches && (
+                <>
+                  <input
+                    ref={picker}
+                    type="file"
+                    multiple
+                    hidden
+                    aria-label={t("conversation.attach")}
+                    onChange={(event) => {
+                      const chosen = [...(event.target.files ?? [])];
+                      event.target.value = "";
+                      setFiles((now) => [...now, ...chosen]);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t("conversation.attach")}
+                    title={t("conversation.attach")}
+                    onClick={() => picker.current?.click()}
+                  >
+                    <PaperclipIcon aria-hidden />
+                  </Button>
+                </>
+              )}
+              <Button
+                type="submit"
+                size="icon"
+                className="ml-auto"
+                aria-label={t("conversation.send")}
+                title={t("conversation.send")}
+                disabled={sending || !sendable}
+              >
+                <ArrowUpIcon aria-hidden />
+              </Button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );

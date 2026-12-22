@@ -1,13 +1,6 @@
-import { BOT_STATUS } from "@garam/design/lib/bot-status";
 import { Button } from "@garam/design/ui/button";
 import { CpuIcon, MessageSquareIcon, ServerIcon, XIcon } from "lucide-react";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { BotScreen } from "./BotScreen";
 import { BotSettings } from "./BotSettings";
@@ -21,12 +14,11 @@ import { useFormat, useT } from "./i18n";
 import { message } from "./message";
 import { administers } from "./organization";
 import { PauseDialog } from "./PauseDialog";
+import { PlacedStatus } from "./PlacedStatus";
 import { type Bot, type Core, StopMode } from "./place";
 import { RestartDialog } from "./RestartDialog";
 import { clock, stateOf } from "./state";
-import { availabilityState, type PlacedState, TONE_DOT } from "./clusterState";
 import type { Undoable } from "./Toast";
-import { useRead } from "./useRead";
 
 // The reasons a stopped workspace is started again on the word of one
 // who administers the bot's organization (bot ADR 0093): its place's
@@ -411,35 +403,13 @@ export function ClusterProfile({
   close: () => void;
   chat?: () => void;
 }) {
-  const t = useT();
-  const read = useCallback(
-    () =>
-      core.chatBotAvailability(bot).then(
-        availabilityState,
-        // A state garam did not answer is one not checked, as the
-        // console says it.
-        (): PlacedState => "notChecked",
-      ),
-    [core, bot],
-  );
-  const { data: state } = useRead(read);
   return (
     <Panel name={bot.name} close={close}>
       <Top
         avatar={bot.grn}
         name={bot.name}
         where={bot.instanceName}
-        state={
-          state && (
-            <span className="flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className={`size-2 rounded-full ${state === "notChecked" ? TONE_DOT.neutral : TONE_DOT[BOT_STATUS[state].tone]}`}
-              />
-              {t(`orgBots.state.${state}`)}
-            </span>
-          )
-        }
+        state={<PlacedStatus core={core} bot={bot} />}
       >
         {chat && <ChatButton chat={chat} />}
         <CheckTasks core={core} to={bot.grn} />

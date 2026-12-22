@@ -270,10 +270,12 @@ type ToolUse struct {
 }
 
 // Conversation is the chat a participant has with another: who that
-// is, and the last message either sent.
+// is, the last message either sent, and how many of the other's the
+// participant has not read.
 type Conversation struct {
-	With string  `json:"with"`
-	Last Message `json:"last"`
+	With   string  `json:"with"`
+	Last   Message `json:"last"`
+	Unread int     `json:"unread"`
 }
 
 // Result is how the daemon says a task stands.

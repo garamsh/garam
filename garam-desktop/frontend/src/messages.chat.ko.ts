@@ -5,12 +5,18 @@ import type { chatEn } from "./messages.chat.en";
 export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.list": "채팅 목록",
   "chat.new": "새 채팅",
-  "chat.find": "봇 찾기",
   "chat.noMatch": "일치하는 봇이 없습니다",
   "chat.bots": "봇",
   "chat.chats": "채팅",
   "chat.working": "작업 중",
   "chat.orgNone": "이 PC에는 아직 {organization}의 봇이 없습니다.",
+  "chat.unread": "읽지 않은 메시지 {count}개",
+  "chat.to": "받는 이",
+  "chat.nameBot": "봇 이름",
+  "chat.unpick": "{name} 빼기",
+  "chat.cancel": "취소",
+  "chat.start": "채팅 시작",
+  "chat.newAbout": "채팅할 봇을 고릅니다.",
   "chat.newBot": "새 봇",
   "chat.noneTitle": "아직 대화할 봇이 없습니다",
   "chat.noClaudeCode":
@@ -27,6 +33,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.chatsFailed": "채팅을 읽지 못했습니다: {reason}",
   "chat.hereFailed": "이곳에 누가 있는지 읽지 못했습니다: {reason}",
 
+  "transcript.today": "오늘",
   "transcript.title": "대화",
   "transcript.files": "파일",
   "transcript.said": "{name}의 말",

@@ -156,6 +156,13 @@ export function HeldTasks(): $CancellablePromise<bottool$0.HeldTask[] | null> {
 }
 
 /**
+ * MarkChatRead marks read what with chatted to the owner.
+ */
+export function MarkChatRead($with: string): $CancellablePromise<void> {
+    return $Call.ByID(3366424741, $with);
+}
+
+/**
  * MarkRead marks one of the owner's mails read.
  */
 export function MarkRead(id: string): $CancellablePromise<void> {

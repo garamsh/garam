@@ -2,12 +2,14 @@ import type { Ref } from "react";
 
 import type { MessageTasks } from "./ChatTasks";
 import type { Entry } from "./hub";
-import { useT } from "./i18n";
+import { HubAvatar } from "./HubAvatar";
+import { useFormat, useT } from "./i18n";
 import { Markdown } from "./Markdown";
 import type { Names } from "./names";
 
-// The messages of a chat in order: left's on the left, the other one's
-// on the right. The message marked, where there is one, stands out and
+// The messages of a chat in order: left's on the left under its face
+// and name, the other one's in a bubble on the right. Each day opens
+// with its date. The message marked, where there is one, stands out and
 // takes markedRef.
 export function Transcript({
   entries,
@@ -26,49 +28,95 @@ export function Transcript({
   tasks?: (entry: Entry) => MessageTasks;
 }) {
   const t = useT();
+  const format = useFormat();
+  const today = new Date().toDateString();
+  const dayOf = (entry: Entry) => new Date(entry.sentAt).toDateString();
   return (
-    <ol aria-label={t("transcript.title")} className="flex flex-col gap-5">
-      {entries.map((entry) => {
+    <ol aria-label={t("transcript.title")} className="flex flex-col gap-4.5">
+      {entries.map((entry, at) => {
         const theirs = entry.sender === left;
         const isMarked = entry.id === marked;
         const task = tasks?.(entry);
+        const time = (
+          <time dateTime={entry.sentAt}>
+            {format.time(entry.sentAt, { hour: "numeric", minute: "2-digit" })}
+          </time>
+        );
         return (
           <li
             key={entry.id}
             ref={isMarked ? markedRef : undefined}
             aria-current={isMarked || undefined}
-            className={`flex flex-col gap-1 ${theirs ? "items-start" : "items-end"}`}
+            className="flex flex-col gap-4.5"
           >
-            <span className="sr-only">
-              {t("transcript.said", { name: names(entry.sender) })}
-            </span>
+            {(at === 0 || dayOf(entries[at - 1]) !== dayOf(entry)) && (
+              <p className="text-center text-caption text-muted-foreground">
+                {dayOf(entry) === today
+                  ? t("transcript.today")
+                  : format.date(entry.sentAt, {
+                      month: "short",
+                      day: "numeric",
+                    })}
+              </p>
+            )}
             <div
-              className={`text-[15px] leading-relaxed ${theirs ? "w-full" : "max-w-[80%] rounded-2xl bg-muted px-4 py-3"} ${isMarked ? "ring-2 ring-ring" : ""}`}
+              className={theirs ? "flex gap-2.5" : "flex justify-end gap-2.5"}
             >
-              <Markdown text={entry.body} />
-            </div>
-            {entry.files && entry.files.length > 0 && (
-              <ul
-                aria-label={t("transcript.files")}
-                className="flex flex-wrap gap-1.5"
+              {theirs && (
+                <span aria-hidden className="shrink-0">
+                  <HubAvatar id={left} size={32} />
+                </span>
+              )}
+              <div
+                className={`flex min-w-0 flex-col gap-1 ${theirs ? "flex-1 items-start" : "max-w-130 items-end"}`}
               >
-                {entry.files.map((file, index) => (
-                  <li
-                    key={`${file.name}/${index}`}
-                    className="max-w-48 truncate rounded-md bg-muted px-2 py-0.5 text-xs"
+                <span className="sr-only">
+                  {t("transcript.said", { name: names(entry.sender) })}
+                </span>
+                {theirs && (
+                  <p className="-mb-0.5 flex items-baseline gap-2">
+                    <span aria-hidden className="font-name">
+                      {names(entry.sender)}
+                    </span>
+                    <span className="text-caption text-muted-foreground">
+                      {time}
+                    </span>
+                  </p>
+                )}
+                <div
+                  className={`text-sm ${theirs ? "w-full" : "rounded-composer rounded-br-sm bg-muted px-3 py-2"} ${isMarked ? "ring-2 ring-ring" : ""}`}
+                >
+                  <Markdown text={entry.body} />
+                </div>
+                {entry.files && entry.files.length > 0 && (
+                  <ul
+                    aria-label={t("transcript.files")}
+                    className="flex flex-wrap gap-1.5"
                   >
-                    {file.name}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {entry.task === "failed" && (
-              <span className="text-xs text-danger">
-                {t("transcript.failed", { name: names(entry.recipient) })}
-              </span>
-            )}
-            {task?.cards}
-            {task?.menu}
+                    {entry.files.map((file, index) => (
+                      <li
+                        key={`${file.name}/${index}`}
+                        className="max-w-48 truncate rounded-md bg-muted px-2 py-0.5 text-xs"
+                      >
+                        {file.name}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {entry.task === "failed" && (
+                  <span className="text-xs text-danger">
+                    {t("transcript.failed", { name: names(entry.recipient) })}
+                  </span>
+                )}
+                {task?.cards}
+                {task?.menu}
+                {!theirs && (
+                  <span className="-mt-0.25 text-caption text-muted-foreground">
+                    {time}
+                  </span>
+                )}
+              </div>
+            </div>
           </li>
         );
       })}

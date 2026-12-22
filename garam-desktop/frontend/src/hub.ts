@@ -117,6 +117,10 @@ export const hubCore = {
   // Every chat the participant takes part in, the latest first.
   conversations: async (participant: string) =>
     (await MessageService.Conversations(participant)) ?? [],
+  // Marks read what the bot chatted to the owner.
+  markChatRead: async (bot: string) => {
+    await MessageService.MarkChatRead(bot);
+  },
   // bot is a bot of this PC, or the grn of a bot placed on a cluster of
   // an organization, which the platform keeps the chat with.
   send: async (bot: string, body: string) => {

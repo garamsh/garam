@@ -279,6 +279,21 @@ test("shows the bot's engine", async () => {
   ).toBe("claude-code");
 });
 
+test("asks the bot to check its tasks from its profile", async () => {
+  const core = fake(busy);
+  const send = vi.spyOn(core, "send");
+  await openBot(core);
+
+  await userEvent.click(
+    screen.getByRole("button", { name: "Check tasks now" }),
+  );
+
+  expect(send).toHaveBeenCalledWith(
+    "reviewer",
+    expect.stringContaining("Look at your tasks"),
+  );
+});
+
 test("offers restart and delete in Settings, and pause in the header", async () => {
   await openBot(fake(busy));
 

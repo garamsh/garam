@@ -220,6 +220,10 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botProfile.label": "{name} 프로필",
   "botProfile.close": "닫기",
   "botProfile.chat": "대화하기",
+  "checkTasks.button": "지금 확인시키기",
+  "checkTasks.sent": "요청했습니다. 답은 채팅으로 옵니다.",
+  "checkTasks.instruction":
+    "지금 Cowork에서 당신의 태스크를 확인하세요. 당신이 담당자이고 끝나지 않은 페이지입니다. 각 태스크가 당신에게 기다리는 일을 하고, 확인한 내용을 알려 주세요.",
   "botProfile.register": "{organization}에 등록",
   "place.cluster": "조직 클러스터",
   "bots.picked": "{count}개 선택됨",

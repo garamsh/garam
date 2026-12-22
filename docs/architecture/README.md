@@ -2853,3 +2853,11 @@ ADRs:
   gives no key, says so with a button that asks again, and holds nothing
   in memory as if kept; supersedes 0371 decision 4, and what 0377 and
   0379 say of holding it in memory, in part; accepted
+- [0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
+  — an organization keeps a seat with a name, a role and instructions
+  that it asks a member to fill or a member applies for; both agree to
+  one version; the bot stays its owner's and leaves with them, the seat
+  and its tasks stay; members write to it and do not chat; its owner's
+  word to handle the inbox is the instruction; every bot shows its AI
+  and where it runs; supersedes 0335 and 0251 in part; accepted, not
+  built

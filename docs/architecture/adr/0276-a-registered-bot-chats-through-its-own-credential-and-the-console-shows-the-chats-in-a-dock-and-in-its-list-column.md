@@ -2,7 +2,9 @@
 
 > Status: accepted; superseded in part by
 > [ADR-0374](./0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
-> (the desktop's calls as the bot carry a delegated token, and it keeps no credential)
+> (the desktop's calls as the bot carry a delegated token, and it keeps no credential);
+> the bot's chat routes superseded by
+> [ADR-0394](./0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
 > Date: 2026-12-13
 
 Drafted for #2846 and #2847, under #2809 and the owner's mockup 8

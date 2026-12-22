@@ -1,6 +1,8 @@
 # ADR 0258: A registered bot is a second local bot seeded with the SOUL alone, and a local rule table writes every cross-bot open
 
-> Status: accepted
+> Status: accepted;
+> removing the bot of an ended registration superseded by
+> [ADR-0394](./0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
 > Date: 2026-12-13
 
 Built for #2776 and #2781. Carries out, on the desktop, decisions 1 to 4

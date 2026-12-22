@@ -900,6 +900,14 @@ hub decides is how a bot reaches them:
 - Joining reads the account's organizations at that moment and refuses
   one it does not list; it makes the joined one current. Joining one
   already joined takes its new name and keeps its settings.
+- **Decided, not built: a bot joins an organization by a seat**
+  ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)).
+  A request to fill one is in the Inbox with its instructions whole; the
+  owner accepts with an AI account, a model and a new bot or one of
+  their own, which works there in a workspace apart. Changed
+  instructions wait for the owner. A bot that leaves is stopped and
+  stays on the PC with its memory. The PC tells garam which AI runs each
+  such bot. What is below on registering is how it is until then.
 - A joined organization is shown a registered bot and no other: a
   registered bot is a second local bot made from a SOUL, and the
   owner's own bots are never shown
@@ -1080,6 +1088,9 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
+  — not built: a bot joins an organization by a seat both sides agree
+  to, and stays on the PC when it leaves
 - [ADR-0374](./adr/0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
   — the desktop calls garam as a registered bot with a delegated DPoP
   token for the one action each path needs and keeps no credential

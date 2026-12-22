@@ -155,3 +155,12 @@ export function moveChangesAccess(
     (w) => roleOf(pages, page, w, rules) !== roleOf(moved, moved[id], w, rules),
   );
 }
+
+// How many pages go to the trash with `id`: everything under it that is
+// not there already.
+export function countUnder(pages: Pages, id: string): number {
+  return childrenOf(pages, id).reduce(
+    (n, child) => n + 1 + countUnder(pages, child.id),
+    0,
+  );
+}

@@ -5,16 +5,14 @@ import { Button } from "../../ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu";
 import { cn } from "../../lib/utils";
 import { Face, useDesign, useName, useT } from "../env/env";
 import type { Page } from "../port/model";
 import type { Refusal } from "../port/port";
-import { keyLabel, type MoreItem } from "./more";
+import { MenuEntries } from "./menu-entries";
+import { keyLabel, type MoreItem, trashEntry } from "./more";
 
 export type SaveState = "saved" | "saving" | "conflict" | Refusal;
 
@@ -59,7 +57,8 @@ export function PageHeader({
   chatButton?: Ref<HTMLButtonElement>;
   // Who the page's grants reach, in a word; empty where unread.
   shareLabel: string;
-  openShare: () => void;
+  // Absent on a page that is not shared: no Share is drawn.
+  openShare?: () => void;
   shareButton: Ref<HTMLButtonElement>;
   more: MoreItem[];
   canTrash: boolean;
@@ -152,20 +151,22 @@ export function PageHeader({
         <span className="tabular-nums">{chats || ""}</span>
         <span className="sr-only">{chatLabel ?? t("chat.aboutPage")}</span>
       </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        ref={shareButton}
-        onClick={openShare}
-        className="gap-1.5 touch:h-11"
-      >
-        {t("share")}
-        {shareLabel && (
-          <span className="text-xs font-normal text-muted-foreground max-sm:hidden">
-            {shareLabel}
-          </span>
-        )}
-      </Button>
+      {openShare && (
+        <Button
+          variant="ghost"
+          size="sm"
+          ref={shareButton}
+          onClick={openShare}
+          className="gap-1.5 touch:h-11"
+        >
+          {t("share")}
+          {shareLabel && (
+            <span className="text-xs font-normal text-muted-foreground max-sm:hidden">
+              {shareLabel}
+            </span>
+          )}
+        </Button>
+      )}
       {design.menu === "inline" ? (
         <span className="flex items-center gap-1">
           {more.map((m) => (
@@ -206,26 +207,12 @@ export function PageHeader({
             className="w-auto min-w-48"
             onCloseAutoFocus={onCloseMenu}
           >
-            {more.map((m) => (
-              <DropdownMenuItem
-                key={m.id}
-                onSelect={m.run}
-                aria-keyshortcuts={`Control+Alt+${m.key.toUpperCase()}`}
-              >
-                {m.label}
-                <DropdownMenuShortcut className="pl-6">
-                  {keyLabel(m.key)}
-                </DropdownMenuShortcut>
-              </DropdownMenuItem>
-            ))}
-            {canTrash && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={trash}>
-                  {t("toTrash")}
-                </DropdownMenuItem>
-              </>
-            )}
+            <MenuEntries
+              entries={[
+                ...more.map((m) => ({ ...m, shortcut: keyLabel(m.key) })),
+                ...(canTrash ? [trashEntry(t, trash)] : []),
+              ]}
+            />
           </DropdownMenuContent>
         </DropdownMenu>
       )}

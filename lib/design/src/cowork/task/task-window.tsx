@@ -89,10 +89,10 @@ function Reply({ page }: { page: string }) {
 
 // The way back to the conversation a task was made from (ADR-0379
 // decision 10), for someone who may read its page.
-function FromComment({ origin }: { origin: string }) {
+function FromComment({ origin, close }: { origin: string; close: () => void }) {
   const { comments } = useEnv();
   const { port } = useTaskEnv();
-  const [, page, thread] = /^comment\/([^/]+)\/([^/]+)$/.exec(origin) ?? [];
+  const [, page, comment] = /^comment\/([^/]+)\/([^/]+)$/.exec(origin) ?? [];
   const [readable, setReadable] = useState<string>();
   useEffect(() => {
     if (!page) return;
@@ -106,12 +106,16 @@ function FromComment({ origin }: { origin: string }) {
       current = false;
     };
   }, [port, page]);
-  if (!comments || !page || !thread || readable !== page) return null;
+  if (!comments || !page || !comment || readable !== page) return null;
   return (
     <Button
       variant="ghost"
       size="sm"
-      onClick={() => comments.port.openComment(page, thread)}
+      onClick={() => {
+        // The conversation may open on this very page.
+        close();
+        comments.port.openComment(page, comment);
+      }}
       className="-ml-2 self-start text-muted-foreground touch:h-11"
     >
       {comments.t("comment.openOrigin")}
@@ -205,7 +209,7 @@ export function TaskWindow({
               {read.beginning}
             </p>
           )}
-          {task.origin && <FromComment origin={task.origin} />}
+          {task.origin && <FromComment origin={task.origin} close={close} />}
           {drawn.map((q) => (
             <QuestionCard
               key={q.id}

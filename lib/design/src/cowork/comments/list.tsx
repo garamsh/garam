@@ -6,7 +6,7 @@ import { inlineIn } from "../editor/inline";
 import { ago, useT } from "../env/env";
 import type { Comment, Thread } from "../port/model";
 import { CommentBox } from "./box";
-import { Unreached } from "./conversation";
+import { LeftReply, Unreached, useWrittenIn } from "./conversation";
 import { useCalled, useCommentEnv, whyNot } from "./env";
 import { SaidBy } from "./said";
 import { wholeList } from "./use-comments";
@@ -96,7 +96,9 @@ export function CommentsList({
 }) {
   const { t, port } = useCommentEnv();
   const { t: say } = useT();
-  const [resolved, setResolved] = useState<Thread[]>([]);
+  const [read, setResolved] = useState<Thread[]>();
+  const resolved = read ?? [];
+  const { ids: writtenIn } = useWrittenIn(page);
   const [sent, setSent] = useState<Comment>();
   const [unread, setUnread] = useState(false);
 
@@ -132,6 +134,15 @@ export function CommentsList({
     (x) => x.place && x.place.start === undefined,
   );
 
+  // Those a reply was left in that are there no more, once it is known
+  // which are.
+  const left =
+    threads && read && !failed && !unread
+      ? writtenIn.filter(
+          (id) => ![...threads, ...read].some((x) => x.id === id),
+        )
+      : [];
+
   return (
     <>
       <h2 className="text-muted-foreground">{t("comment.all")}</h2>
@@ -160,6 +171,9 @@ export function CommentsList({
       <Group label={t("comment.onPage")} threads={onPage} open={open} />
       <Group label={t("comment.gone")} threads={gone} open={open} />
       <Group label={t("comment.resolvedOnes")} threads={resolved} open={open} />
+      {left.map((id) => (
+        <LeftReply key={id} id={id} page={page} />
+      ))}
       {sent && <Unreached comment={sent} />}
       {mayComment && (
         <CommentBox

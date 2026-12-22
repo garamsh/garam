@@ -370,6 +370,7 @@ describe("a task's window", () => {
       await screen.findByRole("button", { name: "comment.openOrigin" }),
     );
     expect(comments.port.openComment).toHaveBeenCalledWith("plan", "c-1");
+    expect(shown()).toBeNull();
     cleanup();
     const shut = taskEnv({ tasks: [made] });
     const read = shut.port.getPage.getMockImplementation()!;

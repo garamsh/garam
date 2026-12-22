@@ -723,6 +723,55 @@ describe("a conversation", () => {
     ).toBeNull();
   });
 
+  it("leaves it in the list too, where it was deleted while its window was closed", async () => {
+    const user = userEvent.setup();
+    const { comments, id } = await show({ held: two() });
+    await open();
+    write(box("comment.reply"), "My answer");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(bubble());
+    await within(shown()!).findByRole("button", { name: /First words/ });
+    await act(async () => {});
+    // It is there to be answered still.
+    expect(
+      screen.queryByRole("textbox", { name: "comment.unsent" }),
+    ).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await comments.deleteComment("", "t");
+    fireEvent.focus(window);
+    await waitFor(() => expect(marks()).toEqual([]));
+    await userEvent.click(bubble());
+    expect(
+      await screen.findByRole("textbox", { name: "comment.unsent" }),
+    ).toHaveValue("My answer");
+    await user.click(button("comment.copy"));
+    expect(await navigator.clipboard.readText()).toBe("My answer");
+    await user.click(button("comment.discard"));
+    expect(
+      screen.queryByRole("textbox", { name: "comment.unsent" }),
+    ).toBeNull();
+    expect(comments.dropReply).toHaveBeenCalledWith("me team reply/t");
+    expect(comments.dropReply).toHaveBeenCalledWith(`me team replies/${id}`);
+  });
+
+  it("leaves in the list what the app kept of a conversation deleted since", async () => {
+    const { id } = await show({
+      held: {
+        kept: (about) =>
+          about.includes("replies/")
+            ? "gone"
+            : about.endsWith("reply/gone")
+              ? "From before"
+              : "",
+      },
+    });
+    expect(id).toBeTruthy();
+    await userEvent.click(bubble());
+    expect(
+      await screen.findByRole("textbox", { name: "comment.unsent" }),
+    ).toHaveValue("From before");
+  });
+
   it("says it is on this device alone, in the list and in itself", async () => {
     await show({
       held: {

@@ -39,17 +39,39 @@ export function Unreached({ comment }: { comment: Comment }) {
   );
 }
 
+// The conversations of a page a reply is being written in, kept as what
+// is written is: the list finds by them what was left in one that is
+// deleted. One to a line, so that two kept apart are both there when they
+// are brought together.
+export function useWrittenIn(page: string) {
+  const { port } = useCommentEnv();
+  const { text, setText } = useUnsent(`replies/${page}`, port);
+  const ids = [...new Set(text.split("\n").filter(Boolean))];
+  return {
+    ids,
+    mark: (id: string, written: boolean) => {
+      if (ids.includes(id) === written) return;
+      const next = written ? [...ids, id] : ids.filter((x) => x !== id);
+      setText(next.join("\n"));
+    },
+  };
+}
+
 // The reply that was being written in a conversation that takes none.
-function LeftReply({ id }: { id: string }) {
+export function LeftReply({ id, page }: { id: string; page: string }) {
   const { t, port } = useCommentEnv();
   const { text, setText } = useUnsent(`reply/${id}`, port);
+  const { mark } = useWrittenIn(page);
   return (
     <LeftWords
       text={plain(text.replace(/<br>/g, "\n"))}
       label={t("comment.unsent")}
       copy={t("comment.copy")}
       discard={t("comment.discard")}
-      drop={() => setText("")}
+      drop={() => {
+        setText("");
+        mark(id, false);
+      }}
     />
   );
 }
@@ -92,6 +114,7 @@ export function Conversation({
   const [sent, setSent] = useState(told);
   const [busy, setBusy] = useState(false);
   const turn = useRef(0);
+  const { mark } = useWrittenIn(page);
 
   const load = useCallback(async () => {
     const mine = ++turn.current;
@@ -135,7 +158,7 @@ export function Conversation({
     return (
       <>
         <p className="text-muted-foreground">{t("comment.notFound")}</p>
-        <LeftReply id={id} />
+        <LeftReply id={id} page={page} />
       </>
     );
   const first = thread?.first;
@@ -206,7 +229,7 @@ export function Conversation({
               when: ago(say, resolved.at),
             })}
           </p>
-          <LeftReply id={id} />
+          <LeftReply id={id} page={page} />
         </>
       ) : (
         mayComment &&
@@ -217,6 +240,7 @@ export function Conversation({
             label={t("comment.reply")}
             sendLabel={t("comment.send")}
             autoFocus
+            holds={(words) => mark(id, words)}
             send={(body) =>
               keep(() => port.addComment(page, { body, thread: id }))
             }

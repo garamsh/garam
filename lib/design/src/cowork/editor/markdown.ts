@@ -194,11 +194,13 @@ function runsOf(b: Block, markdown: string): Run[] | undefined {
       next = at + 1;
     }
     // Found from the end they are the same ones, or one of them may as
-    // well be a letter of a mark.
+    // well be a letter of a mark. Of the spaces before a break, which are
+    // more than are drawn, any one will do.
     let last = words.length;
     for (const { text, at } of runs.toReversed()) {
       last = words.lastIndexOf(text, last - 1);
-      if (last !== at) return undefined;
+      const between = words.slice(at, last + 1);
+      if (last !== at && between.trim() !== "") return undefined;
     }
   }
   const place = (at: number) => read[from + at];

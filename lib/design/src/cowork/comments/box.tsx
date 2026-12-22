@@ -1,4 +1,10 @@
-import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "../../ui/button";
 import { placeCaret } from "../editor/caret";
@@ -27,6 +33,7 @@ export function CommentBox({
   autoFocus,
   send,
   cancel,
+  holds,
 }: {
   // What it is written about, by which it is found again.
   about: string;
@@ -40,6 +47,8 @@ export function CommentBox({
   // it was not. The words then stay.
   send: (body: string) => Promise<CommentWord | undefined>;
   cancel?: () => void;
+  // Told as the box begins to hold words, and as it holds none again.
+  holds?: (words: boolean) => void;
 }) {
   const { t } = useCommentEnv();
   const {
@@ -69,6 +78,13 @@ export function CommentBox({
   });
 
   const body = inlineOut(html).trim();
+  const has = body !== "";
+  const had = useRef(false);
+  useEffect(() => {
+    if (had.current === has) return;
+    had.current = has;
+    holds?.(has);
+  }, [has, holds]);
   const long = bytesOf(body) > MAX_BYTES;
   const go = async () => {
     if (!body || long || !takeToSend(about)) return;

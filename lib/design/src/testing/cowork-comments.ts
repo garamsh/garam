@@ -44,7 +44,7 @@ export function commentEnv(
     threads?: Thread[];
     replies?: Comment[];
     version?: () => number;
-    kept?: Record<string, string>;
+    kept?: (about: string) => string;
     // The person's role on the page of a task.
     role?: Role;
   } = {},
@@ -137,7 +137,7 @@ export function commentEnv(
     ),
     openComment: vi.fn(),
     roleOn: vi.fn(async (): Promise<Role | null> => held.role ?? "edit"),
-    readReply: vi.fn(async (about: string) => held.kept?.[about] ?? ""),
+    readReply: vi.fn(async (about: string) => held.kept?.(about) ?? ""),
     keepReply: vi.fn(async () => {}),
     dropReply: vi.fn(async () => {}),
   } satisfies CommentEnv["port"];

@@ -134,6 +134,32 @@ describe("words chosen in a page, as its Markdown holds them", () => {
     expect(quote([one, 5], [next, 4])).toBe("two **three** \nnext");
   });
 
+  it.each([
+    ["say more <br>next one", "say more  \nnext one"],
+    ["say more&nbsp;<br>next one", "say more  \nnext one"],
+  ])(
+    "finds the words of a line with a space before its break: %s",
+    (html, md) => {
+      const b = block("p", "me", html);
+      const { lines, markdown } = layOut([b], title);
+      expect(markdown).toBe(md);
+      const quote = (from: number, to: number) => {
+        const at = stretchOf(
+          lines,
+          { block: b.id, at: from },
+          { block: b.id, at: to },
+        );
+        return at && markdown.slice(at.start, at.end);
+      };
+      expect(quote(4, 8)).toBe("more");
+      expect(quote(4, 9)).toBe("more ");
+      expect(quote(4, 13)).toBe(md.slice(4, -4));
+      expect(quote(9, 13)).toBe("next");
+      // The space alone is one of those before the break.
+      expect(quote(8, 13)?.trim()).toBe("next");
+    },
+  );
+
   it("answers nothing for words of which some are not found, and never the rest", () => {
     // The star that is drawn could be one of the marks'.
     const blocks = [

@@ -296,6 +296,9 @@ func (s *service) accountRestedLocked(decl *declaration.Bot, name, task, message
 			return false, false, tried
 		}
 		s.log.Error("an engine account was refused by its provider and needs a new sign-in", "bot", name, "harness", harness, "account", id)
+		if signIn {
+			s.refreshFolderLoginLocked(harness)
+		}
 	default:
 		return false, false, tried
 	}

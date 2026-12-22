@@ -119,6 +119,12 @@ func (s *service) neverSignedIn(harness, account string) bool {
 // refreshFolderLogin writes the state of the place's login of the harness from its accounts (LOGIN-2):
 // signed in where any is, expired where one was, and missing where none has been.
 func (s *service) refreshFolderLogin(harness string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refreshFolderLoginLocked(harness)
+}
+
+func (s *service) refreshFolderLoginLocked(harness string) {
 	list, err := s.opts.Accounts.List(harness)
 	if err != nil {
 		s.log.Warn("the accounts of an engine could not be listed", "harness", harness, "error", err)
@@ -126,7 +132,7 @@ func (s *service) refreshFolderLogin(harness string) {
 	}
 	state := v1alpha1.LoginMissing
 	for _, a := range list {
-		if s.neverSignedIn(harness, a.ID) {
+		if s.guard != nil && !s.guard.SignedInOnce(harness, a.ID) {
 			continue
 		}
 		if a.State != accounts.StateExpired {
@@ -135,8 +141,6 @@ func (s *service) refreshFolderLogin(harness string) {
 		}
 		state = v1alpha1.LoginExpired
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if l, ok := s.logins[harness]; ok && l.State != state {
 		l.State = state
 		s.changed(v1alpha1.ChangeLogin, harness)

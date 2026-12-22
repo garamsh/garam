@@ -25,11 +25,13 @@ remove | 0)
 	# so the removal leaves the mark that makes that install a first one.
 	mkdir -p /etc/garam-bot
 	: >/etc/garam-bot/.removed
-	# The profile stays on disk until a purge, as a configuration file
-	# does, and is no longer loaded; the copy it is attached to goes
-	# (ADR-0361). No other profile was touched.
-	if [ -e /etc/apparmor.d/garam-bwrap ] && command -v apparmor_parser >/dev/null 2>&1; then
-		apparmor_parser -R /etc/apparmor.d/garam-bwrap 2>/dev/null || true
+	# The profiles stay on disk until a purge, as configuration files
+	# do, and are no longer loaded; the copy of bubblewrap goes
+	# (ADR-0361, ADR-0384). No other profile was touched.
+	if command -v apparmor_parser >/dev/null 2>&1; then
+		for profile in /etc/apparmor.d/garam-bwrap /etc/apparmor.d/garam-desktop; do
+			[ ! -e "$profile" ] || apparmor_parser -R "$profile" 2>/dev/null || true
+		done
 	fi
 	rm -f /usr/lib/garam/bwrap /usr/lib/garam/bwrap.new
 	if [ -d /run/systemd/system ]; then

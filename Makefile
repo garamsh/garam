@@ -115,7 +115,9 @@ package-files: bundle-deps
 
 # The Arch package alone, for a PC that has bsdtar and neither dpkg-deb
 # nor rpm. `package` builds on it, so CI builds and reads back all three.
-# Each artifact is read back: its metadata, and the files it holds.
+# Each artifact is read back: its metadata, and the files it holds. The
+# .deb without one of its AppArmor profiles fails here, so a release
+# publishes none (ADR-0361, ADR-0384).
 package-arch: package-files
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager archlinux --target '$(BUNDLE_DIST)/garam-$(VERSION)-x86_64.pkg.tar.zst'
 	bsdtar -xOf '$(BUNDLE_DIST)/garam-$(VERSION)-x86_64.pkg.tar.zst' .PKGINFO
@@ -127,6 +129,12 @@ package: package-arch
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager rpm --target '$(BUNDLE_DIST)/garam-$(VERSION).x86_64.rpm'
 	dpkg-deb --info '$(BUNDLE_DIST)/garam_$(VERSION)_amd64.deb'
 	dpkg-deb --contents '$(BUNDLE_DIST)/garam_$(VERSION)_amd64.deb'
+	@for profile in garam-bwrap:/usr/lib/garam/bwrap garam-desktop:/usr/bin/garam-desktop; do \
+		dpkg-deb --fsys-tarfile '$(BUNDLE_DIST)/garam_$(VERSION)_amd64.deb' \
+			| tar -xO "./etc/apparmor.d/$${profile%%:*}" \
+			| grep -q "^profile $${profile%%:*} $${profile#*:} " \
+			|| { echo "package: the .deb holds no AppArmor profile of $${profile#*:}" >&2; exit 1; }; \
+	done; echo 'package: the .deb holds its 2 AppArmor profiles'
 	rpm -qp --info --requires --list '$(BUNDLE_DIST)/garam-$(VERSION).x86_64.rpm'
 	@echo 'package: $(VERSION)' && ls -l $(BUNDLE_DIST)
 

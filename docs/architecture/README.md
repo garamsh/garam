@@ -2842,3 +2842,8 @@ ADRs:
   its own key, the workspace holding a ten-minute tool token relayed by
   the tool proxy; supersedes 0377 decision 11 in part; accepted, the
   server's rule not built
+- [0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
+  — the `.deb` attaches an AppArmor profile to `/usr/bin/garam-desktop`
+  that allows user namespaces and confines nothing, so the app's
+  WebKitGTK sandbox starts on Ubuntu 24.04; extends 0361; accepted
+  (garam#3312)

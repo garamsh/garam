@@ -785,8 +785,14 @@ keyring, and calls the connectors' servers itself.
   share, or moves a damaged comments file aside without deleting it,
   only when the person confirms. A copy no one reads takes no more of
   the body.
-- **The screens of those conversations are decided and not built**: the
-  page still shows the flat list.
+- **The shared comment screens draw them** over the app's own
+  `CommentPort`, which says of a conversation's side only what a list
+  answered. A page says what could not be read and, after its first
+  share, that earlier comments are not shared. An organization's page
+  is read again every 15 seconds, its live document telling of no
+  comment. A mention or a reply on a page of this PC is kept beside the
+  conversations and listed in the Inbox with the tasks' notices, and
+  pressing it, as one the platform sends, opens the conversation.
 - A page has Ask a bot in its header: the person picks a bot of this PC
   and writes a question, and the page goes to the bot as a Markdown file
   of their chat with it, which the rule table records as every send of

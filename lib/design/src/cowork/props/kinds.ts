@@ -1,9 +1,12 @@
 import type { Kind, Span, Value } from "../port/model";
 
+// The kinds a property may be made of. A relation is the server's own
+// (a meeting's room), and no sheet defines one.
 export const KINDS: Kind[] = [
   "text",
   "status",
   "person",
+  "people",
   "date",
   "select",
   "number",
@@ -12,6 +15,9 @@ export const KINDS: Kind[] = [
 
 export const isSpan = (v: Value | undefined): v is Span =>
   typeof v === "object" && v !== null && "start" in v;
+
+export const peopleOf = (v: Value | undefined): string[] =>
+  Array.isArray(v) ? v : typeof v === "string" && v ? [v] : [];
 
 // The kind a property's name suggests, so adding one asks for a name
 // alone; the kind can be changed before it is made.

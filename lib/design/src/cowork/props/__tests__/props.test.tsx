@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { expectTouchSized, makePage, mount } from "../../../testing/cowork";
+import type { CoworkEnv } from "../../env/env";
 import type { PropDef } from "../../port/model";
 import { AddProp } from "../add-prop";
 import { kindFromName } from "../kinds";
@@ -17,7 +18,12 @@ const def = (over: Partial<PropDef>): PropDef => ({
   ...over,
 });
 
-function value(d: PropDef, v: unknown, by = "me") {
+function value(
+  d: PropDef,
+  v: unknown,
+  by = "me",
+  over: Partial<CoworkEnv> = {},
+) {
   const page = makePage("pg", {
     values: { p: v as never },
     valueBy: { p: by },
@@ -34,6 +40,7 @@ function value(d: PropDef, v: unknown, by = "me") {
       handTo={handTo}
       empty="empty"
     />,
+    over,
   );
   return { set, addOption, handTo };
 }
@@ -270,5 +277,61 @@ describe("a property added by its name", () => {
     expect(kindFromName("Price")).toBe("number");
     expect(kindFromName("Category")).toBe("select");
     expect(kindFromName("Notes")).toBe("text");
+  });
+});
+
+describe("several people in one value", () => {
+  const people = def({ kind: "people" });
+
+  it("shows each, and ticks one in or out of the list", async () => {
+    const { set } = value(people, ["minji", "left"]);
+    const cell = screen.getByRole("button", { name: /Minji/ });
+    expect(cell).toHaveTextContent("left");
+    await userEvent.click(cell);
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: /Loa/ }),
+    );
+    expect(set).toHaveBeenLastCalledWith(["minji", "left", "loa"]);
+    // The menu stays open, and someone no longer listed can still go.
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: /left/ }),
+    );
+    expect(set).toHaveBeenLastCalledWith(["minji"]);
+  });
+
+  it("is no value once the last is out", async () => {
+    const { set } = value(people, ["minji"]);
+    await userEvent.click(screen.getByRole("button", { name: /Minji/ }));
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: /Minji/ }),
+    );
+    expect(set).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe("a page as a value", () => {
+  it("shows the page's title, and takes another the app finds", async () => {
+    const findPages = vi.fn(async (query: string) =>
+      query === "ro" ? [{ id: "p-2", name: "Room 2", where: "Rooms" }] : [],
+    );
+    const { set } = value(def({ kind: "relation" }), "p-1", "me", {
+      find: { findPages },
+      titleOf: (id) => (id === "p-1" ? "Room 1" : undefined),
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Room 1" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Field" }), "ro");
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Room 2/ }),
+    );
+    expect(set).toHaveBeenCalledWith("p-2");
+  });
+});
+
+describe("a value of a kind this build does not know", () => {
+  it("is shown, and nothing changes or clears it", () => {
+    const { set } = value(def({ kind: "unknown" }), "raw words");
+    expect(screen.getByText("raw words")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(set).not.toHaveBeenCalled();
   });
 });

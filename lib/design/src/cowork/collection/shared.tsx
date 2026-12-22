@@ -6,6 +6,7 @@ import { Editable } from "../editor/editable";
 import { useT } from "../env/env";
 import type { Page } from "../port/model";
 import type { CollectionActions } from "./actions";
+import { useTitle } from "./use-title";
 
 // A child's title, written where it is shown when it was just made.
 export function Title({
@@ -22,25 +23,34 @@ export function Title({
   className?: string;
 }) {
   const { t } = useT();
+  const draft = useTitle(item, actions.setTitle);
   if (editing)
     return (
       <Editable
         plain
-        html={item.title}
+        html={draft.title}
         label={t("untitled")}
         placeholder={t("untitled")}
-        onChange={(v) => actions.setTitle(item.id, v)}
+        onChange={draft.write}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === "Enter" || e.key === "Escape") {
             e.preventDefault();
+            draft.leave();
             done();
           }
         }}
         ref={(el) => {
           if (el && document.activeElement !== el) {
             el.focus();
-            el.addEventListener("blur", done, { once: true });
+            el.addEventListener(
+              "blur",
+              () => {
+                draft.leave();
+                done();
+              },
+              { once: true },
+            );
           }
         }}
         className={cn(
@@ -55,20 +65,23 @@ export function Title({
       onClick={() => actions.go(item.id)}
       className={cn(
         "min-w-0 truncate text-left touch:min-h-11",
-        !item.title && "text-muted-foreground",
+        !draft.title && "text-muted-foreground",
         className,
       )}
     >
-      {item.title || t("untitled")}
+      {draft.title || t("untitled")}
     </button>
   );
 }
 
 export function NewRow({
   onClick,
+  label,
   className,
 }: {
   onClick: () => void;
+  // What it makes, where that is not a page.
+  label?: string;
   className?: string;
 }) {
   const { t } = useT();
@@ -82,7 +95,7 @@ export function NewRow({
       )}
     >
       <PlusIcon className="size-4" />
-      {t("newPage")}
+      {label ?? t("newPage")}
     </button>
   );
 }

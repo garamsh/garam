@@ -96,8 +96,8 @@ export function ShareDialog({
   // The pages the screen holds, which the page's grants are read from.
   pages: Pages;
   // The role a new member of the organization has where no page says
-  // otherwise.
-  orgDefault: Role;
+  // otherwise. Absent, there is no organization and no line for it.
+  orgDefault?: Role;
   // The organization's owner, who manages every page.
   owner: string;
   open: boolean;
@@ -109,7 +109,8 @@ export function ShareDialog({
   // Writes the page's own grants, narrowing them to those named where
   // `restricted`; undefined drops them ("same as above").
   setShare: (grants: Grant[] | undefined, restricted?: boolean) => void;
-  // Each absent leaves its line out.
+  // Absent, the organization's role is only read, and the public link
+  // is left out.
   setOrgRole?: (role: Role) => void;
   setPublicLink?: (on: boolean) => void;
   // False where the app cannot narrow who a page reaches, nor go back
@@ -204,7 +205,7 @@ export function ShareDialog({
         )}
 
         <ul className="flex flex-col gap-0.5">
-          {setOrgRole && (
+          {orgDefault && (
             <li className="flex items-center gap-2 py-1 text-sm">
               <UsersIcon className="size-[18px] text-muted-foreground" />
               <span className="flex-1">
@@ -222,7 +223,7 @@ export function ShareDialog({
                 </span>
               </span>
               {!restricted &&
-                (manages ? (
+                (manages && setOrgRole ? (
                   <RolePick
                     role={from?.orgRole ?? orgDefault}
                     set={setOrgRole}

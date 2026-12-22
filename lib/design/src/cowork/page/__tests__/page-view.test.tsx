@@ -10,6 +10,7 @@ import {
   mount,
 } from "../../../testing/cowork";
 import type { Role } from "../../port/model";
+import type { SaveState } from "../header";
 import { PageView, type PageActions } from "../page-view";
 import { MORE_LIMIT } from "../more";
 
@@ -17,7 +18,7 @@ const actions = (): PageActions => ({
   go: vi.fn(),
   setTitle: vi.fn(),
   setBlocks: vi.fn(),
-  setView: vi.fn(),
+  showView: vi.fn(),
   setValue: vi.fn(),
   handTo: vi.fn(),
   addOption: vi.fn(),
@@ -49,7 +50,7 @@ const page = makePage("page", {
 function view(
   over: {
     role?: Role | null;
-    save?: "saved" | "saving" | "failed" | "conflict";
+    save?: SaveState;
     history?: boolean;
     here?: string[];
     a?: PageActions;
@@ -127,6 +128,7 @@ describe("the page header", () => {
 
   it("offers the two ways out of a conflict, and each says which it keeps", async () => {
     const { a } = view({ save: "conflict" });
+    expect(screen.getByRole("status")).toHaveTextContent("save.conflict");
     expect(screen.queryByRole("button", { name: "save.retry" })).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "save.keepMine" }),
@@ -137,6 +139,16 @@ describe("the page header", () => {
     expect(a.resolveSave).toHaveBeenNthCalledWith(1, "mine");
     expect(a.resolveSave).toHaveBeenNthCalledWith(2, "theirs");
   });
+
+  it.each(["denied", "stale", "offline"] as const)(
+    "says a save was %s in its own words, with the retry",
+    async (save) => {
+      const { a } = view({ save });
+      expect(screen.getByRole("status")).toHaveTextContent(`save.${save}`);
+      await userEvent.click(screen.getByRole("button", { name: "save.retry" }));
+      expect(a.retrySave).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("opens the page's conversation from the header", async () => {
     const { a } = view();
@@ -218,16 +230,16 @@ describe("the ⋯ menu", () => {
         ctrlKey: true,
         altKey: true,
       });
-      expect(a.setView).toHaveBeenLastCalledWith(shown);
+      expect(a.showView).toHaveBeenLastCalledWith(shown);
     }
   });
 
-  it("answers no key to a reader, who changes nothing", () => {
+  it("answers a reader no key that changes the page, and still shows it another way", () => {
     const { a } = view({ role: "view" });
     fireEvent.keyDown(window, { code: "KeyD", ctrlKey: true, altKey: true });
     fireEvent.keyDown(window, { code: "Digit2", ctrlKey: true, altKey: true });
     expect(a.duplicate).not.toHaveBeenCalled();
-    expect(a.setView).not.toHaveBeenCalled();
+    expect(a.showView).toHaveBeenCalledWith("table");
   });
 
   it("keeps no history entry where the app keeps no history", async () => {
@@ -314,7 +326,6 @@ describe("what an app leaves out or adds", () => {
         pages={byId(top, page)}
         sheet={[]}
         role="manage"
-        orgDefault="edit"
         owner=""
         save="saved"
         here={[]}

@@ -20,6 +20,7 @@ import {
   textLength,
 } from "../editor/caret";
 import { block, plain } from "../editor/blocks";
+import { useReferences } from "../editor/reference-menu";
 import { SlashMenu, type SlashChoice } from "../editor/slash-menu";
 import { typing, useTyping } from "../editor/typing";
 import { useEnv } from "../env/env";
@@ -89,6 +90,8 @@ export function Blocks({
   } | null>(null);
 
   const blocks = page.blocks;
+  // The lines a reader sees: a hidden one keeps its place among them.
+  const seen = blocks.filter((b) => b.type !== "hidden");
   const set = (next: Block[]) => actions.setBlocks(next);
   // The page's lines as they stand when a page that is asked for comes
   // back, which is later than the line it was asked from.
@@ -124,6 +127,14 @@ export function Blocks({
 
   const replace = (id: string, patch: Partial<Block>) =>
     set(blocks.map((b) => (b.id === id ? { ...b, ...patch, by: viewer } : b)));
+
+  const references = useReferences({
+    lineOf: (id) => refs.current.get(id) ?? null,
+    put: (id, text, caret) => {
+      replace(id, { text });
+      focus(id, caret);
+    },
+  });
 
   const onInput = (b: Block, html: string) => {
     if (b.type === "p") {
@@ -169,6 +180,7 @@ export function Blocks({
         });
       return;
     }
+    references.follow(b.id, el);
     if (
       line[caret - 1] === "/" &&
       (caret === 1 || /\s/.test(line[caret - 2]))
@@ -277,6 +289,7 @@ export function Blocks({
   const onKey = (b: Block, index: number, e: KeyboardEvent<HTMLDivElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     const el = e.currentTarget;
+    if (references.onKey(e)) return;
     if (slash && slash.blockId === b.id) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -343,9 +356,9 @@ export function Blocks({
         focus(b.id, "start");
         return;
       }
-      if (index === 0) return;
+      const prev = seen[seen.indexOf(b) - 1];
+      if (!prev) return;
       e.preventDefault();
-      const prev = blocks[index - 1];
       if (!TEXTUAL.includes(prev.type)) {
         set(blocks.filter((x) => x.id !== prev.id));
         focus(b.id, "start");
@@ -369,7 +382,7 @@ export function Blocks({
       if (prev) {
         e.preventDefault();
         placeCaret(refs.current.get(prev.id)!, "end");
-      } else if (index === 0) {
+      } else if (seen[0] === b) {
         e.preventDefault();
         actions.focusTitle();
       }
@@ -400,11 +413,11 @@ export function Blocks({
   // Moves a line one place up or down: the keyboard's way to do what a
   // drag does (Alt+↑, Alt+↓, or the handle's menu).
   const move = (id: string, by: -1 | 1) => {
-    const at = blocks.findIndex((x) => x.id === id);
-    const to = at + by;
-    if (at < 0 || to < 0 || to >= blocks.length) return;
-    const next = [...blocks];
-    [next[at], next[to]] = [next[to], next[at]];
+    const line = seen.find((x) => x.id === id);
+    const near = line && seen[seen.indexOf(line) + by];
+    if (!near) return;
+    const next = blocks.filter((x) => x !== line);
+    next.splice(next.indexOf(near) + (by > 0 ? 1 : 0), 0, line);
     set(next);
   };
 
@@ -440,8 +453,9 @@ export function Blocks({
 
   // Files dropped or pasted become file lines after the line they land
   // on, or at the end.
+  const takesFiles = !readOnly && !omit?.includes("file");
   const addFiles = async (files: File[], after?: string) => {
-    if (readOnly || !files.length || omit?.includes("file")) return;
+    if (!takesFiles || !files.length) return;
     const made = await Promise.all(files.map((f) => fileBlock(f, viewer)));
     const next = [...latest.current];
     const at = after ? next.findIndex((x) => x.id === after) + 1 : next.length;
@@ -449,12 +463,14 @@ export function Blocks({
     set(next);
   };
   const filesOver = (e: DragEvent) => {
-    if (readOnly || !e.dataTransfer.types.includes("Files")) return;
+    if (!e.dataTransfer.types.includes("Files")) return;
+    // A file let go over a page that does not take it would otherwise
+    // be opened by the browser in the page's place.
     e.preventDefault();
-    e.dataTransfer.dropEffect = "copy";
+    e.dataTransfer.dropEffect = takesFiles ? "copy" : "none";
   };
   const dropFiles = (e: DragEvent) => {
-    if (readOnly || !e.dataTransfer.files.length) return;
+    if (!e.dataTransfer.files.length) return;
     e.preventDefault();
     const row = (e.target as HTMLElement).closest<HTMLElement>("[data-block]");
     void addFiles([...e.dataTransfer.files], row?.dataset.block);
@@ -467,7 +483,7 @@ export function Blocks({
     const before = all.at(-1) ?? { number: 0, line: 0 };
     all.push({
       number: b.type === "number" ? before.number + 1 : 0,
-      line: before.line + (b.type === "bot" ? 0 : 1),
+      line: before.line + (b.type === "bot" || b.type === "hidden" ? 0 : 1),
     });
     return all;
   }, []);
@@ -477,8 +493,10 @@ export function Blocks({
       onDragEnd={() => setDrag(null)}
       onDragOver={filesOver}
       onDrop={dropFiles}
+      onBlur={references.close}
     >
       {blocks.map((b, index) => {
+        if (b.type === "hidden") return null;
         const { number, line: lineNo } = counts[index];
         const cell = ty.cells[b.id];
         const line = (
@@ -523,15 +541,13 @@ export function Blocks({
             }}
             onKey={(e) => onKey(b, index, e)}
             onPasteLines={(lines) => pasteLines(index, lines)}
-            onPasteFiles={(files) => void addFiles(files, b.id)}
+            onPasteFiles={
+              takesFiles ? (files) => void addFiles(files, b.id) : undefined
+            }
             patch={(change) => replace(b.id, change)}
             toggle={() => replace(b.id, { checked: !b.checked })}
-            placeholder={
-              blocks.length === 1 && index === 0
-                ? t("emptyLine")
-                : t("typeSlash")
-            }
-            alwaysHint={blocks.length === 1 && b.text === "" && b.type === "p"}
+            placeholder={seen.length === 1 ? t("emptyLine") : t("typeSlash")}
+            alwaysHint={seen.length === 1 && b.text === "" && b.type === "p"}
           />
         );
         return (
@@ -559,8 +575,8 @@ export function Blocks({
                   const el = refs.current.get(b.id);
                   if (el && document.contains(el)) placeCaret(el, "end");
                 }}
-                first={index === 0}
-                last={index === blocks.length - 1}
+                first={seen[0] === b}
+                last={seen.at(-1) === b}
                 move={(by) => move(b.id, by)}
                 turn={(type, tick) => {
                   replace(b.id, tick ? { checked: !b.checked } : { type });
@@ -570,14 +586,14 @@ export function Blocks({
                   // The caret goes to the end of the line above, or of
                   // the one below where this was the first.
                   const keep =
-                    blocks.length > 1 ? blocks : [block("p", viewer)];
+                    seen.length > 1 ? blocks : [...blocks, block("p", viewer)];
                   const left = keep.filter((x) => x.id !== b.id);
                   const near = [
                     ...blocks.slice(0, index).reverse(),
                     ...blocks.slice(index + 1),
                   ].find((x) => TEXTUAL.includes(x.type));
                   set(left);
-                  if (blocks.length === 1) focus(left[0].id, "end");
+                  if (seen.length === 1) focus(left.at(-1)!.id, "end");
                   else if (near) focus(near.id, "end");
                 }}
                 onDragStart={(e) => {
@@ -625,6 +641,7 @@ export function Blocks({
           </div>
         );
       })}
+      {references.menu}
       {slash && (
         <SlashMenu
           omit={omit}

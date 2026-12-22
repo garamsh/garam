@@ -5,6 +5,7 @@ import type { BotLook } from "../../lib/bot-look";
 import { cn } from "../../lib/utils";
 import { DEFAULT_DESIGN, type Design } from "./design";
 import type { BlockType, Role } from "../port/model";
+import type { CoworkPort } from "../port/port";
 import type { Word } from "./words";
 
 export type Lang = "ko" | "en";
@@ -36,8 +37,15 @@ export interface CoworkEnv {
   people: Person[];
   teams: Team[];
   design?: Design;
-  // The kinds of line the app cannot keep: the menu does not offer
-  // them, and with "file" a dropped or pasted file is not taken.
+  // The app's port, for what @ and # offer; without it they are letters.
+  find?: Pick<CoworkPort, "findPages" | "findPeople">;
+  // The title of a page a property names.
+  titleOf?: (id: string) => string | undefined;
+  // The kinds of line the app cannot keep. Every kind is offered unless
+  // it is named here, so an app must name each one it cannot save: a
+  // line it leaves out is written, shown as saved and lost. The menu
+  // does not offer them, and with "file" a dropped or pasted file is
+  // not taken.
   omit?: BlockType[];
   // The roles a grant may hold, where the app keeps fewer than four.
   shareRoles?: readonly Role[];

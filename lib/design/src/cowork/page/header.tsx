@@ -13,9 +13,10 @@ import {
 import { cn } from "../../lib/utils";
 import { Face, useDesign, useName, useT } from "../env/env";
 import type { Page } from "../port/model";
+import type { Refusal } from "../port/port";
 import { keyLabel, type MoreItem } from "./more";
 
-export type SaveState = "saved" | "saving" | "failed" | "conflict";
+export type SaveState = "saved" | "saving" | "conflict" | Refusal;
 
 // The top of a page keeps the few things that have no place in the
 // text, always in sight: where the page is, who else is here, whether it
@@ -66,6 +67,7 @@ export function PageHeader({
   const { t } = useT();
   const name = useName();
   const design = useDesign();
+  const unkept = save !== "saved" && save !== "saving";
   return (
     <header className="sticky top-0 z-20 flex h-12 items-center gap-2 bg-background/90 px-4 backdrop-blur max-md:pl-14 touch:h-14">
       <nav
@@ -107,13 +109,11 @@ export function PageHeader({
         role="status"
         className={cn(
           "text-right text-xs",
-          save === "failed" || save === "conflict"
-            ? "text-destructive"
-            : "text-muted-foreground max-sm:sr-only",
+          unkept ? "text-destructive" : "text-muted-foreground max-sm:sr-only",
         )}
       >
         {t(`save.${save}`)}
-        {save === "failed" && (
+        {unkept && save !== "conflict" && (
           <button
             type="button"
             onClick={retrySave}

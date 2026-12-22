@@ -1,5 +1,7 @@
 import {
   cleanup,
+  fireEvent,
+  render,
   act,
   renderHook,
   screen,
@@ -15,9 +17,11 @@ import {
   makePage,
   mount,
 } from "../../../testing/cowork";
+import type { Block } from "../../port/model";
 import type { CoworkPort } from "../../port/port";
 import { CoworkProvider } from "../../env/env";
 import { Boundary } from "../boundary";
+import { LeaveDialog } from "../leave-dialog";
 import { MarkdownView } from "../markdown-view";
 import { keyLabel, MORE_LIMIT, moreItems } from "../more";
 import { ScrollRow } from "../scroll-row";
@@ -181,7 +185,7 @@ describe("the ✕ of a window", () => {
 });
 
 describe("the page as Markdown", () => {
-  const blocks = [
+  const blocks: Block[] = [
     { id: "1", type: "h1" as const, text: "Title", by: "me" },
     { id: "2", type: "p" as const, text: "Some <b>bold</b>", by: "me" },
   ];
@@ -223,12 +227,68 @@ describe("the page as Markdown", () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it("writes nothing where it is applied unchanged", async () => {
+    const { apply, close } = view(false);
+    await userEvent.click(
+      screen.getByRole("button", { name: "applyMarkdown" }),
+    );
+    expect(apply).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalled();
+  });
+
+  it("changes the one line, and leaves those others wrote behind the window", async () => {
+    const apply = vi.fn();
+    const draw = (lines: Block[]) => (
+      <CoworkProvider env={env}>
+        <MarkdownView
+          blocks={lines}
+          titleOf={(id) => id}
+          open
+          close={() => {}}
+          readOnly={false}
+          apply={apply}
+        />
+      </CoworkProvider>
+    );
+    const { rerender } = render(draw(blocks));
+    const later: Block = { id: "3", type: "p", text: "theirs", by: "minji" };
+    rerender(draw([...blocks, later]));
+    fireEvent.change(screen.getByRole("textbox", { name: "asMarkdown" }), {
+      target: { value: "# Titles\nSome **bold**" },
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "applyMarkdown" }),
+    );
+    expect(apply).toHaveBeenCalledWith([
+      expect.objectContaining({ id: "1", type: "h1", text: "Titles" }),
+      blocks[1],
+      later,
+    ]);
+  });
+
   it("is read and not applied by a reader", () => {
     view(true);
     expect(screen.getByRole("textbox", { name: "asMarkdown" })).toHaveAttribute(
       "readonly",
     );
     expect(screen.queryByRole("button", { name: "applyMarkdown" })).toBeNull();
+  });
+});
+
+describe("leaving with an edit that is not kept", () => {
+  it("asks, and stays or goes as the person says", async () => {
+    const leaving = { stay: vi.fn(), go: vi.fn() };
+    mount(<LeaveDialog leaving={leaving} />);
+    await userEvent.click(screen.getByRole("button", { name: "leave.stay" }));
+    expect(leaving.stay).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "leave.go" }));
+    expect(leaving.go).toHaveBeenCalledTimes(1);
+    expectTouchSized(document.body);
+  });
+
+  it("asks nothing where there is nothing to lose", () => {
+    mount(<LeaveDialog leaving={null} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

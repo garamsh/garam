@@ -6,6 +6,7 @@ import { BotBlock, type BotBlockActions } from "../bot/bot-block";
 import { plain } from "../editor/blocks";
 import { safeHref } from "../editor/caret";
 import { Editable } from "../editor/editable";
+import { pageOf } from "../editor/inline";
 import { useEnv, useName, useT } from "../env/env";
 import { Canvas, FileLine } from "../media/media";
 import type { Block } from "../port/model";
@@ -53,7 +54,8 @@ export function BlockLine({
   onInput: (html: string) => void;
   onKey: (e: KeyboardEvent<HTMLDivElement>) => void;
   onPasteLines: (lines: string[]) => void;
-  onPasteFiles: (files: File[]) => void;
+  // Absent where a file cannot be kept: what else was pasted is.
+  onPasteFiles?: (files: File[]) => void;
   patch: (change: Partial<Block>) => void;
   toggle: () => void;
   placeholder: string;
@@ -127,7 +129,7 @@ export function BlockLine({
     const href = a?.getAttribute("href");
     if (!href || !safeHref(href)) return;
     e.preventDefault();
-    const page = href.match(/^#\/p\/(.+)$/)?.[1];
+    const page = pageOf(href);
     if (e.ctrlKey || e.metaKey || !page) open(href, "_blank", "noopener");
     else actions.go(page);
   };

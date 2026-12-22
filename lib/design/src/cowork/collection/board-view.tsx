@@ -20,6 +20,7 @@ function columnsOf(def: PropDef, people: string[]): string[] {
 
 export function BoardView({
   page,
+  isDefault,
   children,
   actions,
   readOnly,
@@ -38,8 +39,9 @@ export function BoardView({
     page.sheet.find(groupable);
 
   // A board needs something to group by; the first board of a page
-  // makes a status for it rather than asking.
-  useEffect(() => {
+  // makes a status for it rather than asking, and one only looked at
+  // offers to.
+  const make = () => {
     if (group || readOnly || making.current) return;
     making.current = true;
     void Promise.resolve(actions.addProp(t("kind.status"), "status"))
@@ -47,7 +49,14 @@ export function BoardView({
       .finally(() => {
         making.current = false;
       });
-  }, [group, readOnly, actions, t]);
+  };
+  const makeNow = useRef(make);
+  useEffect(() => {
+    makeNow.current = make;
+  });
+  useEffect(() => {
+    if (isDefault) makeNow.current();
+  }, [isDefault, group, readOnly]);
 
   const keys = useMemo(() => {
     if (!group) return [];
@@ -63,7 +72,13 @@ export function BoardView({
     before: string | null;
   } | null>(null);
   const [colOver, setColOver] = useState<string | null>(null);
-  if (!group) return null;
+  if (!group)
+    return readOnly || isDefault ? null : (
+      <NewRow
+        label={`${t("addProperty")}: ${t("kind.status")}`}
+        onClick={make}
+      />
+    );
 
   const valueOf = (c: Page) => {
     const v = c.values[group.id];

@@ -1,3 +1,4 @@
+import type { Days } from "../port/port";
 import type { Kind, Page, PropDef, Value, ViewType } from "../port/model";
 
 // What a collection does to the pages around it: each call is one
@@ -6,14 +7,25 @@ export interface CollectionActions {
   go: (id: string) => void;
   // Makes a page inside with these values and answers its ID.
   create: (values: Record<string, Value>) => string | Promise<string>;
+  // Shows the pages another way to this person alone, who may be a
+  // reader (`useShownView`).
+  showView: (view: ViewType) => void;
+  // Makes a view the one the page opens with, for everyone.
   setView: (view: ViewType) => void;
-  setTitle: (id: string, title: string) => void;
+  // The days a calendar shows, told as it opens and as it turns to
+  // another month: the app reads the pages of those days.
+  showDays?: (days: Days) => void;
+  // Keeps a page's title. Answered with a promise, a title the port
+  // refuses goes from the screen.
+  setTitle: (id: string, title: string) => void | Promise<void>;
   // Keeps a page's value, or clears it with null.
   setValue: (id: string, prop: string, value: Value | null) => void;
   // Puts a page before another inside the collection (the last place
   // where `before` is null).
   movePage: (id: string, before: string | null) => void;
-  moveProp: (prop: string, index: number) => void;
+  // Puts a property before another (the last place where `before` is
+  // null).
+  moveProp: (prop: string, before: string | null) => void;
   addProp: (name: string, kind: Kind) => PropDef | Promise<PropDef>;
   renameProp: (prop: string, name: string) => void;
   removeProp: (prop: string) => void;
@@ -33,6 +45,9 @@ export interface Drag {
 
 export interface ViewProps {
   page: Page;
+  // Whether this is the view the page opens with. Any other is only
+  // looked at, and changes nothing by being shown.
+  isDefault: boolean;
   children: Page[];
   counts: Record<string, number>;
   actions: CollectionActions;

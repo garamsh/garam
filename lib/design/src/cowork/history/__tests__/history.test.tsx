@@ -52,7 +52,11 @@ const actions = (): HistoryActions => ({
 
 function open(
   versions: Version[],
-  over: { hasChildren?: boolean; a?: HistoryActions } = {},
+  over: {
+    hasChildren?: boolean;
+    readOnly?: boolean;
+    a?: HistoryActions;
+  } = {},
 ) {
   const a = over.a ?? actions();
   const preview = vi.fn();
@@ -65,6 +69,7 @@ function open(
       preview={preview}
       versions={versions}
       hasChildren={over.hasChildren ?? false}
+      readOnly={over.readOnly}
       actions={a}
     />,
   );
@@ -378,5 +383,31 @@ describe("a page's versions through the port", () => {
     act(() => result.current.p.setTitle("Typed"));
     await waitFor(() => expect(changePage).toHaveBeenCalled());
     expect(changePage).toHaveBeenCalledWith("p", { title: "Typed" }, 9);
+  });
+});
+
+describe("the history to a reader", () => {
+  const controls = () => ({
+    name: screen.queryByRole("textbox", { name: "history.name" }),
+    restore: screen.queryByRole("button", { name: "restoreVersion" }),
+    more: screen.queryByRole("button", { name: "more" }),
+  });
+  const pickOlder = () =>
+    userEvent.click(screen.getAllByRole("button", { name: /Minji/ }).at(-1)!);
+
+  it("shows the versions with nothing that changes them", async () => {
+    open([v1, v2], { hasChildren: true, readOnly: true });
+    expect(controls()).toEqual({ name: null, restore: null, more: null });
+    await pickOlder();
+    expect(screen.getByText("to go")).toBeVisible();
+    expect(controls()).toEqual({ name: null, restore: null, more: null });
+  });
+
+  it("offers them to a writer", async () => {
+    open([v1, v2], { hasChildren: true });
+    expect(controls().name).not.toBeNull();
+    await pickOlder();
+    expect(controls().restore).not.toBeNull();
+    expect(controls().more).not.toBeNull();
   });
 });

@@ -70,6 +70,31 @@ const more = async () => {
   });
 };
 
+test("offers no copy of a file's page, whose copy would hold no file", async () => {
+  show(
+    fakeCowork([
+      coworkNode("Plan", NodeType.NodePage),
+      coworkNode("Scan.pdf", NodeType.NodeFile),
+    ]),
+  );
+  const duplicate = () => screen.queryByRole("menuitem", { name: /Duplicate/ });
+  fireEvent.click(await row("Scan.pdf"));
+  await screen.findByRole("textbox", { name: /title/i });
+  await more();
+  await screen.findByRole("menu");
+  expect(duplicate()).toBeNull();
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  fireEvent.click(await row("Plan"));
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: /title/i }).textContent).toBe(
+      "Plan",
+    ),
+  );
+  await more();
+  await screen.findByRole("menu");
+  expect(duplicate()).not.toBeNull();
+});
+
 test("opens on the space's agenda and its pages, with where they are kept", async () => {
   show(sample());
 

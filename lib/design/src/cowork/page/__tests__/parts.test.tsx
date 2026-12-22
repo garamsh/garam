@@ -59,6 +59,12 @@ describe("the entries of the ⋯", () => {
     ).toEqual(["markdown", "template", "duplicate"]);
   });
 
+  it("offers no copy where the app has none to make", () => {
+    expect(
+      moreItems(t, false, { ...run, duplicate: undefined }).map((m) => m.id),
+    ).toEqual(["history", "markdown", "template"]);
+  });
+
   it("writes a key as Ctrl Alt and its letter", () => {
     expect(keyLabel("h")).toBe("Ctrl Alt H");
   });

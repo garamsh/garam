@@ -2244,7 +2244,8 @@ ADRs:
   — an organization keeps its Cowork as a tree of typed nodes in
   drawers three deep, each drawer a schema for what it holds, with a
   trash, the bots' memory, a version per change, scoped search and a
-  size limit; extends 0277; accepted (#2881); server-side
+  size limit; extends 0277; accepted (#2881); server-side; superseded in
+  part by 0387
 - [0288](./adr/0288-an-organization-pins-cowork-nodes-reads-its-whole-tree-at-once-and-the-web-console-draws-its-cowork.md)
   — an organization pins Cowork nodes, reads its whole tree at once, and
   the web console draws its Cowork as mockup 14 does: the tree, pins,
@@ -2853,6 +2854,14 @@ ADRs:
   gives no key, says so with a button that asks again, and holds nothing
   in memory as if kept; supersedes 0371 decision 4, and what 0377 and
   0379 say of holding it in memory, in part; accepted
+- [0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)
+  — a Cowork page of kind `file` keeps a file of any kind, sent in parts
+  of 4 MiB and read by range, and a body only links it; one registry in
+  `lib/design` holds the renderers, each loaded when needed; HTML and
+  SVG are framed from another origin that reaches nothing; a bot moves
+  files between Cowork and its workspace; the desktop serves both spaces
+  on a loopback address; pairs with garam-server's 0385; supersedes 0287
+  in part; accepted, not built
 - [0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
   — a bot makes, changes, starts and stops, gives to, permits and
   deletes other bots by switches on its profile, off at first and done

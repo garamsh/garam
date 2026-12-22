@@ -70,7 +70,8 @@ export interface PageActions {
   removeProp: (prop: string) => void;
   // Takes the page to the trash and says so, with the way back.
   trash: () => void;
-  duplicate: () => void;
+  // Absent where this page has no copy, as a file's page.
+  duplicate?: () => void;
   // Absent where the app keeps no templates.
   saveTemplate?: () => void;
   applyTemplate: (id: string) => void;

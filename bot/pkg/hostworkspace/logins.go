@@ -212,7 +212,7 @@ func (p *Provider) ownMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error
 		s.binds = append(s.binds, profile.Account.settings(l.settings, target)...)
 	}
 	if login != "" {
-		s.binds = append(s.binds, "--bind", login, loginMount)
+		s.login = login
 		s.env = append(s.env, profile.Account.environment())
 	}
 

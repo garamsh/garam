@@ -46,6 +46,7 @@ type provider struct {
 	access  map[string]bool // the access tokens it answers a model's call to
 	renewed int
 	refused int
+	onRenew func() // run once a renewal token was taken, before it is answered
 }
 
 // fakeToken is a JWT of nothing, in the shape Codex reads its account and its token's end from.
@@ -137,6 +138,9 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p.renewed++
+		if p.onRenew != nil {
+			p.onRenew()
+		}
 		p.renewal = fmt.Sprintf("renewal-%d", p.renewed)
 		access := fakeToken(p.renewed, time.Now().Add(8*time.Hour))
 		p.access[access] = true

@@ -3,7 +3,8 @@
 //
 // "net" runs first, as root of a user namespace of its own that owns a network namespace with no
 // interface but loopback. It brings loopback up, lets an unprivileged process bind a port below
-// 1024 in that namespace, as a container's does, and replaces itself with the bubblewrap that builds
+// 1024 in that namespace, as a container's does, has the kernel follow no link in the login folder the
+// workspace shares with others, and replaces itself with the bubblewrap that builds
 // the workspace's mounts and maps the daemon's account back as its only user.
 //
 // "serve" runs inside that bubblewrap. It confines itself with Landlock, so that it and everything it
@@ -43,7 +44,7 @@ const ListenFD = 3
 // Main runs the stage args name and returns the process's exit code.
 func Main(args []string, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: sandbox-guest net -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...] | run [flags] -- <command>... | prepare | set-aside | records | copy-records")
+		fmt.Fprintln(stderr, "usage: sandbox-guest net [flags] -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...] | run [flags] -- <command>... | prepare | set-aside | records | copy-records")
 		return 2
 	}
 	var err error

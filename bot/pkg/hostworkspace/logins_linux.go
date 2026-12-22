@@ -413,7 +413,12 @@ func (p *Provider) engineSandbox(c EngineCommand, dir, scratch string, signIn bo
 	for _, path := range p.cfg.ReadOnly {
 		s.binds = append(s.binds, "--ro-bind", path, path)
 	}
-	s.binds = append(s.binds, "--bind", dir, loginMount)
+	if signIn {
+		// No Bot has seen this folder, and an engine may follow links of its own in it.
+		s.binds = append(s.binds, "--bind", dir, loginMount)
+	} else {
+		s.login = dir
+	}
 	switch {
 	case account.Variable != "":
 		s.binds = append(s.binds, account.settings(settings, target)...)

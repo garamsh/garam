@@ -203,6 +203,53 @@ describe("live editing", () => {
   });
 });
 
+// A platform that refuses every push, and the pauses the editor asked
+// for, each over at once.
+const refusing = async (cause: object) => {
+  const platform = new Platform("base");
+  const calls = platform.calls();
+  const keep = calls.push;
+  const said = { refuse: true, pushes: 0 };
+  calls.push = async (o, i, update) => {
+    said.pushes++;
+    if (said.refuse) throw new Error("refused", { cause });
+    return keep(o, i, update);
+  };
+  const pauses: number[] = [];
+  const editor = await openLive(calls, "acme", "p", (ms) => {
+    pauses.push(ms);
+    return Promise.resolve();
+  });
+  const states: string[] = [];
+  editor.onState((state) => states.push(state));
+  return { platform, said, pauses, states, editor };
+};
+
+describe("a push the platform goes on refusing", () => {
+  it.each([
+    ["as an update it cannot apply", { code: LIVE_UPDATE }],
+    ["for what it would leave", {}],
+  ])("%s is given up after a few longer pauses", async (_, cause) => {
+    const { platform, said, pauses, states, editor } = await refusing(cause);
+
+    editor.replace("base and mine");
+    await settle();
+
+    expect(said.pushes).toBe(5);
+    expect(pauses.every((ms, i) => i === 0 || ms > pauses[i - 1])).toBe(true);
+    expect(states.at(-1)).toBe("unsaved");
+    expect(editor.text()).toBe("base and mine");
+
+    said.refuse = false;
+    editor.replace("base and mine!");
+    await settle();
+
+    expect(platform.text()).toBe("base and mine!");
+    expect(states.at(-1)).toBe("live");
+    await editor.close();
+  });
+});
+
 describe("difference", () => {
   it("names the part that changed, never splitting a pair", () => {
     expect(difference("abc", "abXc")).toEqual({

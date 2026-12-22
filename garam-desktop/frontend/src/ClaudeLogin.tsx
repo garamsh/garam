@@ -56,6 +56,7 @@ export function ClaudeLogin({
   waiting,
   choose,
   always,
+  checked,
 }: {
   core: Core;
   // A bot reports it waits for its model (WaitingForGateway).
@@ -66,6 +67,9 @@ export function ClaudeLogin({
   // Shown as an account of the person's AI accounts, whatever state it
   // is in.
   always?: boolean;
+  // Told once the person had the PC's login read again after an
+  // install, so what else depends on it is read again too.
+  checked?: () => void;
 }) {
   const t = useT();
   const place = useContext(PlaceStateContext);
@@ -205,7 +209,7 @@ export function ClaudeLogin({
         <ClaudeInstall
           openLink={core.openLink}
           about={t("claude.notInstalled")}
-          onCheck={() => void read()}
+          onCheck={() => void read().then(checked)}
         />
       </Frame>
     );

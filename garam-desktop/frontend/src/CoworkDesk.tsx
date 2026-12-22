@@ -6,7 +6,7 @@ import {
   AlertDialogTitle,
 } from "@garam/design/ui/alert-dialog";
 import { Button } from "@garam/design/ui/button";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CanvasEditor } from "./CanvasEditor";
 import { CanvasRead } from "./CanvasUnreadable";
@@ -220,6 +220,14 @@ export function CanvasBody({
   const [live, setLive] = useState<LiveEditor>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const [unsaved, setUnsaved] = useState(false);
+  useEffect(() => {
+    const stop = live?.onState((state) => setUnsaved(state === "unsaved"));
+    return () => {
+      stop?.();
+      setUnsaved(false);
+    };
+  }, [live]);
   const pages = useMemo(
     () => canvasOf(editing ?? "") ?? emptyCanvas(),
     [editing],
@@ -260,6 +268,11 @@ export function CanvasBody({
   };
   return (
     <div className="flex flex-col gap-3">
+      {unsaved && (
+        <p role="alert" className="text-xs text-danger">
+          {t("cowork.liveUnsaved")}
+        </p>
+      )}
       {(node.failure || failure) && (
         <p role="alert" className="text-xs text-danger">
           {failure ?? t("cowork.readFailed", { reason: node.failure ?? "" })}

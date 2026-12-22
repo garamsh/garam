@@ -238,8 +238,10 @@ An organization's canvas is edited live (garam-server ADR 0338): opening it for 
 joins the platform's Yjs state into the editor's `content` text, every edit is
 pushed as an update, and the node's stream brings the other people's and the bots'
 edits in; a cut stream, a revision that skips one, or a refused update is made up
-for by the catch-up or by joining again. This editor no longer writes the body
-whole, while bots, the CLI and import still do.
+for by the catch-up or by joining again. A push refused over and over is tried
+again with growing pauses and, after five refusals, is shown as not saved, the
+writing kept in the editor until the next edit tries it once more. This editor no
+longer writes the body whole, while bots, the CLI and import still do.
 
 Settings holds the person's sections (profile, AI accounts, notifications,
 look), this PC's (connectors, secrets, automations, workspaces, bot-to-bot
@@ -628,7 +630,9 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   sign-in, and an account with no login is shown "Not signed in" with
   its own button. On `notInstalled` they say Claude Code is not
   installed, show its official installer's command and guide with a
-  "Check again" button, and offer no sign-in; the app installs nothing.
+  "Check again" button, and offer no sign-in; the app installs nothing. The
+  screen of a PC's first bot shows the same, and in Settings "Check again" reads
+  the engines' accounts too.
 - The dashboard shows the step "Sign in to Claude for your bots" where
   the login is anything but `loggedIn`, or where a Bot reports
   `WaitingForGateway`, and a Bot's profile shows it where that Bot

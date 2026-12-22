@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { AiAccounts } from "./AiAccounts";
+import { AiAccounts, AiSettings } from "./AiAccounts";
 import {
   type AccountsAnswer,
   AccountsState,
@@ -482,4 +482,22 @@ test("shows no Claude account or sign-in on a PC without Claude Code", async () 
   );
   await act(async () => {});
   expect(screen.queryByText("Owner")).toBeNull();
+});
+
+test("lists the accounts once a check finds Claude Code installed", async () => {
+  let state = "notInstalled";
+  const login = async () => ({
+    state: LoginState.LoginRead,
+    login: { harness: "claude-code", state },
+    detail: "",
+  });
+  render(<AiSettings core={claudeCore([account({})], { login })} />);
+  const check = await screen.findByRole("button", { name: "Check again" });
+  await act(async () => {});
+  expect(screen.queryByText("Owner")).toBeNull();
+
+  state = "loggedIn";
+  fireEvent.click(check);
+
+  expect(await screen.findByText("Owner")).toBeDefined();
 });

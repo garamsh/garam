@@ -2,6 +2,7 @@ package loginrun
 
 import (
 	"bytes"
+	"strings"
 	"sync"
 	"time"
 )
@@ -19,7 +20,8 @@ func orDefault(d, fallback time.Duration) time.Duration {
 }
 
 // lineSink reads the output of a sign-in run line by line, keeping the first https address of it,
-// and signals once it has one (LOGIN-5, LOGIN-7): nothing else the run prints is kept.
+// and signals once it has one (LOGIN-5, LOGIN-7): nothing else the run prints is kept, and of the
+// awaited words only that they were seen.
 type lineSink struct {
 	mu      sync.Mutex
 	pending []byte
@@ -27,6 +29,9 @@ type lineSink struct {
 	closed  bool
 	// onAddress is called once, when the address is seen.
 	onAddress func()
+	// awaited is text whose appearance is remembered; empty awaits none.
+	awaited string
+	saw     bool
 }
 
 func (l *lineSink) Write(p []byte) (int, error) {
@@ -58,10 +63,13 @@ func (l *lineSink) close() {
 }
 
 func (l *lineSink) line(raw string) {
+	links, text := terminalText(raw)
+	if l.awaited != "" && strings.Contains(text, l.awaited) {
+		l.saw = true
+	}
 	if l.url != "" {
 		return
 	}
-	links, text := terminalText(raw)
 	if address, ok := httpsAddress(links, text); ok {
 		l.url = address
 		if l.onAddress != nil {
@@ -69,6 +77,12 @@ func (l *lineSink) line(raw string) {
 			l.onAddress = nil
 		}
 	}
+}
+
+func (l *lineSink) sawAwaited() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.saw
 }
 
 func (l *lineSink) address() string {

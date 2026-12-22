@@ -83,6 +83,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.ref.hint": "#로 페이지를 잇고, @로 사람이나 봇을 부릅니다.",
   "cowork.backlinks": "쓰인 곳",
   "cowork.liveDone": "완료",
+  "cowork.liveUnsaved":
+    "저장되지 않았습니다. 서버가 이 변경을 거절합니다. 쓴 내용은 그대로 있습니다.",
   "cowork.edit": "고치기",
   "cowork.room.subtitle": "채팅방 · 사람과 봇이 함께",
   "cowork.room.members": "방에 있는 사람",

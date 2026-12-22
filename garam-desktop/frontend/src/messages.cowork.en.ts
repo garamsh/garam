@@ -81,6 +81,8 @@ export const coworkEn = {
   "cowork.ref.hint": "# links a page, @ mentions a person or bot.",
   "cowork.backlinks": "Referenced in",
   "cowork.liveDone": "Done",
+  "cowork.liveUnsaved":
+    "Not saved: the server refuses this change. Your writing is still here.",
   "cowork.edit": "Edit",
   "cowork.room.subtitle": "Chat room · people and bots together",
   "cowork.room.members": "Who is in the room",

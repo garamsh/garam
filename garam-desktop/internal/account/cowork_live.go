@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -24,12 +25,19 @@ const liveIdle = 90 * time.Second
 // platform refused: the editor takes the node's state again.
 const CodeLiveUpdate = "cowork.live_update"
 
-// liveRefusal is refusal, where a 400 of the push, the catch-up and the
-// stream is the platform's cowork.live_update: a node that is no page or
-// canvas was refused already by the join, which answers it plainly.
+// rejoinDetail ends the detail of the one refusal that taking the node's
+// state again answers. The platform names it by no reason, so the detail
+// is all that tells it from a body the node may not keep, which would be
+// refused again however often the node were joined.
+const rejoinDetail = "join again from its state"
+
+// liveRefusal is refusal, coded as CodeLiveUpdate where the push, the
+// catch-up or the stream was refused for an update or a state vector
+// that joining the node again answers.
 func liveRefusal(resp *http.Response, body []byte) error {
 	err := refusal(resp, body)
-	if resp.StatusCode == http.StatusBadRequest {
+	var said refused
+	if resp.StatusCode == http.StatusBadRequest && errors.As(err, &said) && strings.Contains(said.detail, rejoinDetail) {
 		return errorx.WrapWithCode(err, CodeLiveUpdate, err.Error(), nil)
 	}
 	return err

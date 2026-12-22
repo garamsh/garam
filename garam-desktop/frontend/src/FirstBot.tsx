@@ -118,7 +118,11 @@ export function FirstBot({
     }
     const answer = await core.login().catch(() => undefined);
     const state = answer?.state === "read" ? answer.login?.state : undefined;
-    if (state === "missing" || state === "expired") {
+    if (
+      state === "missing" ||
+      state === "expired" ||
+      state === "notInstalled"
+    ) {
       setMade(bot);
       setStep("claude");
     } else created(bot);

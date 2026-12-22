@@ -3,8 +3,7 @@ import { cn } from "@garam/design/lib/utils";
 import { Advanced } from "./Advanced";
 import type { Person } from "./account";
 import { Automations } from "./Automations";
-import { AiAccounts } from "./AiAccounts";
-import { ClaudeLogin } from "./ClaudeLogin";
+import { AiSettings } from "./AiAccounts";
 import { Connectors } from "./Connectors";
 import { JoinOrg } from "./JoinOrg";
 import { useT } from "./i18n";
@@ -122,8 +121,7 @@ function Page({
           className="flex flex-col gap-4 pt-2"
         >
           <h1 className="screen-title">{t("settings.ai")}</h1>
-          <ClaudeLogin core={core} waiting={false} always />
-          <AiAccounts core={core} />
+          <AiSettings core={core} />
         </section>
       );
     case "notifications":

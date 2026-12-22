@@ -70,6 +70,31 @@ const more = async () => {
   });
 };
 
+test("offers no copy of a file's page, whose copy would hold no file", async () => {
+  show(
+    fakeCowork([
+      coworkNode("Plan", NodeType.NodePage),
+      coworkNode("Scan.pdf", NodeType.NodeFile),
+    ]),
+  );
+  const duplicate = () => screen.queryByRole("menuitem", { name: /Duplicate/ });
+  fireEvent.click(await row("Scan.pdf"));
+  await screen.findByRole("textbox", { name: /title/i });
+  await more();
+  await screen.findByRole("menu");
+  expect(duplicate()).toBeNull();
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  fireEvent.click(await row("Plan"));
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: /title/i }).textContent).toBe(
+      "Plan",
+    ),
+  );
+  await more();
+  await screen.findByRole("menu");
+  expect(duplicate()).not.toBeNull();
+});
+
 test("opens on the space's agenda and its pages, with where they are kept", async () => {
   show(sample());
 
@@ -922,4 +947,129 @@ test("a link in a page opens in the browser, and only a web or mail one", async 
     ["https://garam.sh/a"],
     ["mailto:a@garam.sh"],
   ]);
+});
+
+// The table's scrolling row measures itself, which jsdom cannot.
+const measured = () =>
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+const newPage = async () => {
+  measured();
+  const space = sample();
+  show(space);
+  await row("Tasks");
+  button("New page");
+  await waitFor(() => expect(space.nodes).toHaveLength(5));
+  const id = space.nodes.at(-1)!.id;
+  return { space, id, made: () => space.pages.get(id) };
+};
+const columns = () =>
+  screen.queryAllByRole("columnheader").map((c) => c.textContent);
+const start = async (name: string) =>
+  fireEvent.click(await screen.findByRole("button", { name }));
+const takeBack = () =>
+  fireEvent.keyDown(document.body, { code: "KeyZ", ctrlKey: true });
+
+test("a template whose view cannot be written stays offered and says why", async () => {
+  const { space, made } = await newPage();
+  const setSheet = vi
+    .spyOn(space.pages, "setSheet")
+    .mockRejectedValueOnce(new Error("The disk is full."));
+
+  await start("Project");
+  expect(
+    await screen.findByText(/The template was not applied: .*disk is full/),
+  ).toBeTruthy();
+  expect((await made()).body).toBe("");
+
+  await start("Project");
+  await waitFor(async () => expect((await made()).body).toContain("## Goals"));
+  expect(setSheet).toHaveBeenCalledTimes(2);
+});
+
+test("Ctrl+Z leaves views another writer changed, and a built-in column is not moved", async () => {
+  const { space, id, made } = await newPage();
+  await start("To-do");
+  await waitFor(() => expect(columns().join(" ")).toMatch(/Status/));
+
+  const setSheet = vi.spyOn(space.pages, "setSheet");
+  const [, status, , due] = screen.getAllByRole("columnheader");
+  expect(due.getAttribute("draggable")).toBe("false");
+  fireEvent.dragStart(due);
+  fireEvent.dragOver(status);
+  expect(status.className).not.toContain("shadow-");
+  fireEvent.drop(status);
+  expect(setSheet).not.toHaveBeenCalled();
+
+  // Another writer adds a view, of which this screen has not heard.
+  const before = await made();
+  const views = [
+    ...(before.sheet.views ?? []),
+    { id: "theirs", name: "Theirs", layout: "board" },
+  ] as NonNullable<typeof before.sheet.views>;
+  await space.pages.setSheet(id, { ...before.sheet, views }, before.version);
+  setSheet.mockClear();
+
+  takeBack();
+  await act(() => new Promise((done) => setTimeout(done, 50)));
+  expect(setSheet).not.toHaveBeenCalled();
+  expect((await made()).sheet.views?.map((v) => v.id)).toContain("theirs");
+});
+
+test("a new page starts from a built-in template, which Ctrl+Z takes back", async () => {
+  const { made } = await newPage();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Project" }));
+  await waitFor(async () => {
+    const page = await made();
+    expect(page.title).toBe("Project");
+    expect(page.body).toContain("## Goals");
+    expect(page.sheet.views?.[0]).toMatchObject({
+      id: "shown",
+      layout: "table",
+    });
+  });
+  // The pages inside are listed by the built-in properties.
+  await waitFor(() =>
+    expect(columns().join(" ")).toMatch(/Status.*Assignee.*Due/),
+  );
+
+  fireEvent.keyDown(document.body, { code: "KeyZ", ctrlKey: true });
+  await waitFor(async () => {
+    const page = await made();
+    expect(page.title).toBe("");
+    expect(page.body).toBe("");
+    expect(page.sheet.views?.[0]?.id).toBe("table");
+  });
+  expect(columns()).toEqual([]);
+  expect(screen.getByRole("button", { name: "Project" })).toBeTruthy();
+});
+
+test("the built-in templates are named in the person's language", async () => {
+  localStorage.setItem("garam-desktop:language", "ko");
+  render(
+    <LanguageProvider
+      core={{ language: async () => "ko", setLanguage: async () => "ko" }}
+    >
+      <Cowork
+        openLink={openLink}
+        account="grn:user:sam"
+        core={{ coworkSpace: () => sample() }}
+        space=""
+        title="You"
+      />
+    </LanguageProvider>,
+  );
+  await row("Readme");
+  button("새 페이지");
+  expect(await screen.findByText("템플릿에서 시작")).toBeTruthy();
+  for (const name of ["회의록", "할 일", "프로젝트", "주간 보고"])
+    expect(screen.getByRole("button", { name })).toBeTruthy();
+  localStorage.removeItem("garam-desktop:language");
 });

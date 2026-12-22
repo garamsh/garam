@@ -180,4 +180,8 @@ export const coworkEn = {
   "cowork.setAsideComments": "Move it aside and start over",
   "cowork.setAsideCommentsNote":
     "The comments file that does not open is renamed, not deleted, and a new one is started. The comments in it are no longer shown. The page, its sharing and the comments on the shared copy stay as they are.",
+  "cowork.prop.status": "Status",
+  "cowork.prop.assignee": "Assignee",
+  "cowork.prop.due": "Due",
+  "cowork.builtin": "This property is on every page and cannot be changed.",
 } as const;

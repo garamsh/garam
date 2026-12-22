@@ -3969,6 +3969,9 @@ type CoworkFieldKind string
 type CoworkFile struct {
 	Bytes     int    `json:"bytes"`
 	MediaType string `json:"mediaType"`
+
+	// Name The file's name, as its upload gave it; absent for a file kept without one, which the page's title names.
+	Name *string `json:"name,omitempty"`
 }
 
 // CoworkFileView defines model for CoworkFileView.
@@ -5330,9 +5333,9 @@ type CoworkUpload struct {
 	Size  int64 `json:"size"`
 }
 
-// CoworkUploadDraft A file about to be sent. Without `page` it becomes a new page, under `parent` or at the top, titled `name`. With `page` it replaces that page's file, written over `version`; `page` and `version` come together, and not with `parent` (400).
+// CoworkUploadDraft A file about to be sent. Without `page` it becomes a new page, under `parent` or at the top, titled `name`. With `page` it replaces that page's file, written over `version`; `page` and `version` come together, and not with `parent` (400). A replaced page takes `name` as its title only where its title is the old file's name; any other title stays.
 type CoworkUploadDraft struct {
-	// Name The file's name.
+	// Name The file's name, kept sealed with the file: the name it is saved under, and among text formats what picks its type.
 	Name string `json:"name"`
 
 	// Page The ID of the page of kind `file` whose file is replaced.
@@ -10568,7 +10571,7 @@ type ClientInterface interface {
 
 	// GetCoworkFile Download a file node's file. Requires `iam:document.read`.
 	//
-	// The file is sent as an attachment and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
+	// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
 	GetCoworkFile(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkFileParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10964,7 +10967,7 @@ type ClientInterface interface {
 
 	// ViewCoworkFile Get an address that shows a page's file in isolation. Requires `iam:document.read`.
 	//
-	// For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only.
+	// For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only. Where garam has no host to show it from, it is 409 `cowork.view_unconfigured`, and a screen draws the file's source.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/file/view (the `ViewCoworkFile` operationId).
 	ViewCoworkFile(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -16365,7 +16368,7 @@ func (c *Client) ExportCoworkNode(ctx context.Context, org Org, coworkNodeID Cow
 
 // GetCoworkFile Download a file node's file. Requires `iam:document.read`.
 //
-// The file is sent as an attachment and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
+// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
 func (c *Client) GetCoworkFile(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkFileParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17209,7 +17212,7 @@ func (c *Client) PutCoworkPageFileWithBody(ctx context.Context, org Org, coworkP
 
 // ViewCoworkFile Get an address that shows a page's file in isolation. Requires `iam:document.read`.
 //
-// For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only.
+// For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only. Where garam has no host to show it from, it is 409 `cowork.view_unconfigured`, and a screen draws the file's source.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/file/view (the `ViewCoworkFile` operationId).
 func (c *Client) ViewCoworkFile(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -42485,7 +42488,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
 	//
-	// The file is sent as an attachment and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
+	// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -42925,7 +42928,7 @@ type ClientWithResponsesInterface interface {
 
 	// ViewCoworkFileWithResponse Get an address that shows a page's file in isolation. Requires `iam:document.read`.
 	//
-	// For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only.
+	// For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only. Where garam has no host to show it from, it is 409 `cowork.view_unconfigured`, and a screen draws the file's source.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -56767,6 +56770,8 @@ type ViewCoworkFileResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -56794,6 +56799,11 @@ func (r ViewCoworkFileResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r ViewCoworkFileResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ViewCoworkFileResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -74164,7 +74174,7 @@ func (c *ClientWithResponses) ExportCoworkNodeWithResponse(ctx context.Context, 
 
 // GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
 //
-// The file is sent as an attachment and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
+// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -74876,7 +74886,7 @@ func (c *ClientWithResponses) PutCoworkPageFileWithBodyWithResponse(ctx context.
 
 // ViewCoworkFileWithResponse Get an address that shows a page's file in isolation. Requires `iam:document.read`.
 //
-// For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only.
+// For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only. Where garam has no host to show it from, it is 409 `cowork.view_unconfigured`, and a screen draws the file's source.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88217,6 +88227,13 @@ func ParseViewCoworkFileResponse(rsp *http.Response) (*ViewCoworkFileResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

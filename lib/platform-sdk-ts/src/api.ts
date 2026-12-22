@@ -3235,7 +3235,7 @@ export interface paths {
         };
         /**
          * Download a file node's file. Requires `iam:document.read`.
-         * @description The file is sent as an attachment and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
+         * @description The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
          */
         get: operations["getCoworkFile"];
         /**
@@ -4235,7 +4235,7 @@ export interface paths {
         put?: never;
         /**
          * Get an address that shows a page's file in isolation. Requires `iam:document.read`.
-         * @description For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only.
+         * @description For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only. Where garam has no host to show it from, it is 409 `cowork.view_unconfigured`, and a screen draws the file's source.
          */
         post: operations["viewCoworkFile"];
         delete?: never;
@@ -8128,9 +8128,9 @@ export interface components {
         CoworkProperties: {
             [key: string]: unknown;
         };
-        /** @description A file about to be sent. Without `page` it becomes a new page, under `parent` or at the top, titled `name`. With `page` it replaces that page's file, written over `version`; `page` and `version` come together, and not with `parent` (400). */
+        /** @description A file about to be sent. Without `page` it becomes a new page, under `parent` or at the top, titled `name`. With `page` it replaces that page's file, written over `version`; `page` and `version` come together, and not with `parent` (400). A replaced page takes `name` as its title only where its title is the old file's name; any other title stays. */
         CoworkUploadDraft: {
-            /** @description The file's name. */
+            /** @description The file's name, kept sealed with the file: the name it is saved under, and among text formats what picks its type. */
             name: string;
             /**
              * Format: int64
@@ -8165,6 +8165,8 @@ export interface components {
             expiresAt: string;
         };
         CoworkFile: {
+            /** @description The file's name, as its upload gave it; absent for a file kept without one, which the page's title names. */
+            name?: string;
             mediaType: string;
             bytes: number;
         };
@@ -18135,6 +18137,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

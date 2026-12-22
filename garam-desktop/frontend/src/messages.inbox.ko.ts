@@ -89,6 +89,12 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "held.readFailed": "대화를 읽지 못했습니다: {reason}",
   "held.noChat": "{sender} · {recipient} 사이에는 아직 대화가 없습니다.",
   "store.waitingCount": "처리를 기다리는 항목 {count}개",
+  "heldTask.said": "“{title}”: {words}",
+  "heldTask.unnamed": "(이름을 읽지 못함)",
+  "heldTask.left": "(조직에 없는 사람)",
+  "heldTask.leftNote": "이 사람은 이제 조직에 없습니다.",
+  "heldTask.unnamedNote":
+    "받는 사람의 이름을 읽지 못해 아직 승인할 수 없습니다. 다시 읽는 중입니다.",
   "heldTask.assign": "{bot}이(가) {to}에게 태스크를 주려고 합니다",
   "heldTask.ask": "{bot}이(가) {to}에게 태스크에 대해 물으려고 합니다",
   "heldTask.noRule": "아직 이 봇이 보내도록 허용한 규칙이 없습니다.",

@@ -35,6 +35,19 @@ var accountID = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,62}[a-z0-9])?$`)
 // LoginFile is the state of an account's login file, told apart without opening it.
 type LoginFile = guest.LoginFile
 
+// Record is a record an engine kept of a workspace's runs in one working folder.
+type Record = guest.Record
+
+// RecordWorkdir is how a Record of the engine names the working folder dir. Two folders may have one
+// name.
+func RecordWorkdir(harness, dir string) string {
+	if Profiles[harness].Records == guest.RecordsByFolder {
+		return guest.FolderName(dir)
+	}
+
+	return dir
+}
+
 // EngineCommand is one run of an engine's own command on the login of an account: its sign-in (SignIn)
 // or its question of who is signed in (RunEngine).
 type EngineCommand struct {

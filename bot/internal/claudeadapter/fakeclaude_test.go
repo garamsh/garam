@@ -33,6 +33,8 @@ const (
 	askToolCalls = "ask: tool calls"
 	askFail      = "ask: fail"
 	askCrash     = "ask: crash"
+	askUnread    = "ask: unread line"
+	askUnreadEnd = "ask: unread end"
 )
 
 // harnessSeen is what the fake harness reports of its run for askEnv.
@@ -97,6 +99,12 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 	case prompt == askCrash:
 		fmt.Fprint(errOut, "the harness fell over")
 		return 3
+	case prompt == askUnread:
+		fmt.Fprintln(out, "not JSON")
+		say("the answer")
+	case prompt == askUnreadEnd:
+		fmt.Fprintln(out, `{"type":"result","subtype":"succ`)
+		return 0
 	default:
 		say("echo: " + prompt)
 	}

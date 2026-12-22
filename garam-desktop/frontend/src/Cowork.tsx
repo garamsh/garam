@@ -26,7 +26,7 @@ import {
 } from "./cowork";
 import { AgendaCards } from "./CoworkAgenda";
 import { Trash } from "./CoworkDesk";
-import { follows, PageScreen } from "./CoworkPageScreen";
+import { follows, type OfferViews, PageScreen } from "./CoworkPageScreen";
 import { kindIcon, TypePicker } from "./CoworkPicker";
 import { coworkPort, type Port, withoutTasks } from "./coworkPort";
 import { useLanguage, useT } from "./i18n";
@@ -294,7 +294,9 @@ function SpaceCowork({
   canvasImages,
   opening,
   openLink,
+  offerViews,
 }: {
+  offerViews?: OfferViews;
   // The account an organization's Cowork is, empty for the person's.
   owner?: string;
   core: CoworkCore;
@@ -607,6 +609,7 @@ function SpaceCowork({
               })
             }
             pickPage={openPalette}
+            offerViews={offerViews}
             focusTitle={made === place.id}
             titleFocused={() => setMade(undefined)}
             extras={MADE.map(([type, word, also]) => ({

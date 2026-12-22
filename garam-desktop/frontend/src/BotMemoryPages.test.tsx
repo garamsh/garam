@@ -39,3 +39,11 @@ test("says a bot that has not reached its memory has no page", async () => {
 
   expect(await screen.findByText("This bot has no memory page")).toBeTruthy();
 });
+
+test("draws no list while the memory is being read", () => {
+  const cowork = fakeCowork([]);
+  cowork.tree = () => new Promise(() => {});
+  render(<BotMemoryPages bot="loa" cowork={cowork} />);
+
+  expect(screen.queryByRole("list")).toBeNull();
+});

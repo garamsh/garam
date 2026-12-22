@@ -7784,6 +7784,8 @@ export interface components {
                 /** @description The lowest release of interface 1's v1alpha1 the definitions of the declared kinds carry. garam writes a Bot's `spec.plugins` and `spec.workspaceRestart` to the instance only where it is 0.15.0 or later. */
                 release: string;
             };
+            /** @description True where the connector gives every bot the garam tools, named in its declaration or not (cluster-connection REP-17). Absent from an earlier connector, whose bots have them only where their declaration names the tool `hub`. */
+            hub?: boolean;
             /**
              * @description The right the connector's installer gave it on its cluster's TrustPolicy (cluster-connection REP-13). A report without it, an older connector's among them, is answered as `none`. Only where it is `write` does the connector make its cluster's policy hold the organization's trusted signers (`putTrustPolicy`).
              * @enum {string}

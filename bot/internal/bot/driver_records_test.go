@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -121,7 +122,10 @@ func TestDriver_RunsAFailedTaskAgainWhenTheDaemonSaysSoAndKeepsOneResult(t *test
 	require.NoError(t, err)
 	assert.Equal(t, agent.OutcomeCompleted, record.Outcome, "the second run's end is the message's one result")
 	assert.Empty(t, record.Retry)
-	assert.Equal(t, []string{"started", "failed", "started", "done"}, starts.seen())
+	// The record is written before the driver tells the Tasks the end.
+	told := []string{"started", "failed", "started", "done"}
+	require.Eventually(t, func() bool { return slices.Equal(told, starts.seen()) },
+		5*time.Second, time.Millisecond, "the Tasks were not told %v", told)
 }
 
 func TestDriver_EndsAFailedTaskTheDaemonWillNotRunAgain(t *testing.T) {

@@ -34,7 +34,7 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "orgBots.end": "등록 끊기",
   "orgBots.endAsk": "{name}의 등록을 끊을까요?",
   "orgBots.endBody":
-    "{name}은(는) 더 이상 {organization}의 봇이 아니며 이 PC에서 지워집니다. 제안에 쓴 내 봇은 그대로입니다.",
+    "{name}은(는) 더 이상 {organization}의 봇이 아니며 기억과 파일, 내 대화와 함께 이 PC에 남습니다. 제안에 쓴 내 봇은 그대로입니다.",
   "orgBots.endConfirm": "등록 끊기",
   "orgBots.endFailed": "등록을 끊지 못했습니다: {reason}",
   "orgBots.cancel": "취소",

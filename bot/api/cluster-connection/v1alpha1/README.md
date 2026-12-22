@@ -128,6 +128,7 @@ A record's workload identity is what the client's workload proves itself by, bes
   - A client whose `trustPolicyAccess` is `write` (REP-13), and that does not report only (DECL-15), MUST make its cluster's `TrustPolicy` named `default` hold the latest one it received, creating it where the cluster holds none. Any other client MUST NOT write a `TrustPolicy`. An answer without the member changes nothing on the cluster: a client leaves the cluster's policy as it stands, so the organization's clearing its setting hands the policy back to the cluster's administrator.
 
 - **DECL-19.** A change that applies carries `grn`, the GRN of the declared resource, `grn:<org>/iam/<kind, lower case>/<identifier>` with `<org>` its own record's organization (release 0.18.0). A Bot's `grn` is the Bot's GRN, and its identifier is the server's to give: where the organization names no Bot, the server draws it, and where the organization gave a declaration identifier, the identifier of `id` stays that declaration's alias and the `grn` is the one the Bot is known by. A client that reads `grn` MUST use it, in place of the GRN DECL-11 builds from `id`, as `bot.garam.sh/source` and as the Bot's GRN wherever it names the Bot to the server or to a gateway (CTOK-3). A client that reads a change without it, an earlier server's, builds the GRN from `id`, as DECL-11 says. It MUST refuse, reporting `invalid`, a `grn` of another kind or organization, or one that does not read as a GRN.
+- **DECL-20.** An answer MAY carry `place`, what the server calls the record's organization (`organization`) and the record (`cluster`), each at most 256 characters, so that a client can tell its Bots where they are. A server leaves out a name it has none of, and a member never holds a secret, an address or an email (DECL-8). A client MUST treat each as display data a person wrote, and MUST NOT act on it. The latest answer carries the whole of it (release 0.19.0).
 ## Namespace claims
 
 - **CLAIM-1.** A namespace's claim is a `coordination.k8s.io` Lease named `garam-connector-claim` in it. Its `holderIdentity` names one release of the client, as `<release-namespace>/<release-name>`, the identity the client is configured with. The claim is created and deleted by whatever installs the client: the connector chart renders it, so `helm uninstall` removes it. It has no duration and never expires.
@@ -155,7 +156,7 @@ The client is its cluster's token broker: the egress gateway (garamsh/sluice) as
 
 - **REP-1.** A report is the client's whole view, never a delta, but for its `usage` (REP-14). It carries:
   - `observedAt`, when the client observed the view;
-  - `connector`, with its `version`, its `mode` (`apply` or `reportOnly`), the `namespaces` whose claim names its release, the watched namespaces it found `claimedElsewhere`, where it read them its cluster's `definitions` (REP-12), and its `trustPolicyAccess` with, where it read one, its cluster's `trustPolicy` (REP-13);
+  - `connector`, with its `version`, its `mode` (`apply` or `reportOnly`), the `namespaces` whose claim names its release, the watched namespaces it found `claimedElsewhere`, where it read them its cluster's `definitions` (REP-12), and its `trustPolicyAccess` with, where it read one, its cluster's `trustPolicy` (REP-13), and `hub` where it serves that tool to every Bot it applied (REP-17);
   - `declarations`, the outcome of each identifier the client last received: `applied`, `conflict`, `invalid`, `namespaceNotWatched` or `refused`, with the generation and a message;
   - `objects`, every own object (see Terms) of a declared kind in the namespaces whose claim names its release;
   - where the client takes its cluster's egress gateway's events, `usage`, the events no accepted report carried yet (REP-14);
@@ -170,7 +171,12 @@ The client is its cluster's token broker: the egress gateway (garamsh/sluice) as
 - **REP-8.** The server MUST ignore an outcome or an object that names a declaration identifier not placed on the reporting record. It records nothing of either.
 - **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 and REP-15 are the exceptions.
 
-REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, CTOK-1 to CTOK-6 of release 0.15.0, REP-16 of release 0.16.0, and REG-9 and WID-1 to WID-5 of release 0.17.0, and CTOK-7, CTOK-8 and DECL-19 of release 0.18.0.
+REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, CTOK-1 to CTOK-6 of release 0.15.0, REP-16 of release 0.16.0, and REG-9 and WID-1 to WID-5 of release 0.17.0, CTOK-7, CTOK-8 and DECL-19 of release 0.18.0, and DECL-20 and REP-17 of release 0.19.0.
+
+Release 0.19.0 (garam ADR-0386):
+
+- **DECL-20, an added member.** An answer may carry `place`. A client of 0.18.0 or earlier ignores it (T-4), and a client of 0.19.0 reads an answer without it, an earlier server's, as naming neither.
+- **REP-17, an added member.** A report may carry `connector.hub`. A server of 0.18.0 or earlier ignores it (T-4), and a server of 0.19.0 reads a report without it, an earlier client's, as one whose Bots are served `hub` only where they declare it.
 
 Release 0.18.0 (garamsh/garam bot ADR 0107, garam ADR-0367):
 
@@ -280,6 +286,7 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
 ## Compatibility
 
 - **REP-16.** A client SHOULD send `capabilities`: what its cluster's sandbox implementation announces, where it can read it, and MUST leave the member out where it could not, so that a server tells a cluster that announces nothing from one whose announcement it does not know. The announcement is the annotation `sandbox.garam.sh/capabilities` of the RuntimeClass the client places workspaces on, a comma-separated list of `<name>/v<N>` entries (the capabilities specification of [specs/sandbox-capabilities](https://github.com/garamsh/garam/tree/specs/sandbox-capabilities/v1.0.0-rc.2/specs/sandbox-capabilities), ANN-4).
+- **REP-17.** A client that serves the tool `hub` to every Bot it applied from a declaration, whether or not the declaration names it, MUST send `connector.hub` true, and any other MUST NOT. A server MUST keep it, and reads it only to decide whether it names `hub` in the Bot declarations it writes for the record (release 0.19.0).
   - A name is lower-case kebab-case and a version a whole number from 1. The client sends each valid entry once as announced, one for each name and version, and drops an entry that is not valid, a name it does not know among those it keeps. An announcement of several versions of one name is sent as all of them. At most 100 entries.
   - A server MUST refuse, with 400 `invalid_request`, a report whose `capabilities` holds more than 100 entries, an entry that is not `<name>/v<N>` in that form, or an entry twice.
   - A server MUST ignore a name it does not know and a version of a known name it does not know. For a name it knows, it enables the highest version announced that it also knows, and for a capability that is not announced it offers no function that needs it: without `grow-disk` a workspace's disk is not grown, and without `suspend-memory` a workspace is suspended rather than paused. The names of version 1 are `node-api`, `suspend-memory`, `snapshot`, `template-restore`, `node-wake`, `plugins`, `display`, `grow-disk`, `egress`, `trust-policy` and `multi-container`.

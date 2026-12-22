@@ -331,6 +331,9 @@ func placesOf(
 	// of its audience is not sent to a proxy the chart does not run (ADR 0125).
 	if tools != nil && o.sandboxToolProxyURL == o.podToolProxyURL {
 		sandboxPlace.Tools, sandboxPlace.Controllers = tools, env.controllers
+	} else if tools != nil && env.log != nil {
+		env.log.Warn("the agent-sandbox place's tool proxy is not the chart's, so its Bots are given neither " +
+			"the tools they declare nor garam's")
 	}
 	if o.sandboxEgressProxyURL != "" {
 		host, err := gatewayHostOf(o.sandboxToolProxyURL)

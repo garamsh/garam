@@ -282,7 +282,8 @@ func cleanLoginEntry(root folder, login LoginFolder, path string, kept *int, ans
 			return err
 		}
 		if now := time.Now(); info.ModTime().After(now) {
-			return root.Chtimes(path, now, now)
+			longAgo := now.Add(-abandoned)
+			return root.Chtimes(path, longAgo, longAgo)
 		}
 		return nil
 	}
@@ -290,6 +291,10 @@ func cleanLoginEntry(root folder, login LoginFolder, path string, kept *int, ans
 
 	return nil
 }
+
+// abandoned is an age at which an engine takes over a lock: Claude Code 2.1.354 waits for one dated
+// now and takes over one of an hour.
+const abandoned = time.Hour
 
 // maxKept and maxKeptSize bound the files of LoginFolder.Keep. A login is some kilobytes, and each
 // workspace that renews it writes one or two at once.

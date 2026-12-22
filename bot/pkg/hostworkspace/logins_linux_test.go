@@ -268,6 +268,32 @@ func TestLogins_FollowsNoLinkAWorkspaceLeft(t *testing.T) {
 	}
 }
 
+// TestLogins_NoLinkInTheSharedFolderIsFollowedWhileWorkspacesRun has one workspace put links in the
+// login folder that lead to another's own files, by the paths they have there.
+func TestLogins_NoLinkInTheSharedFolderIsFollowedWhileWorkspacesRun(t *testing.T) {
+	requireSandbox(t)
+	for _, harness := range []string{ClaudeHarness, "codex"} {
+		t.Run(harness, func(t *testing.T) {
+			p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+			running(t, p, "one", engineSpec(harness, DefaultAccount))
+			running(t, p, "other", engineSpec(harness, DefaultAccount))
+			code, out := run(t, p, "other", "sh", "-c", "echo mine > /workspace/note")
+			require.Zero(t, code, out)
+			login := filepath.Join(loginMount, Profiles[harness].Account.Folder, Profiles[harness].Account.File)
+			code, out = run(t, p, "one", "sh", "-c", "ln -sf /workspace/note "+login+" && ln -s /workspace "+loginMount+"/folder")
+			require.Zero(t, code, out)
+			for _, path := range []string{engines[harness].login, loginMount + "/folder/note"} {
+				code, out = run(t, p, "other", "sh", "-c", "cat "+path)
+				assert.NotZero(t, code, out)
+				code, out = run(t, p, "other", "sh", "-c", "echo another > "+path)
+				assert.NotZero(t, code, out)
+			}
+			_, out = run(t, p, "other", "cat", "/workspace/note")
+			assert.Equal(t, "mine\n", out)
+		})
+	}
+}
+
 func TestLogins_AHomeOfBeforeIsMovedOutOfTheDataWhole(t *testing.T) {
 	requireSandbox(t)
 	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
@@ -565,7 +591,7 @@ func TestLogins_KeepsAHeldLockAndNothingInIt(t *testing.T) {
 	}
 	info, err := os.Stat(filepath.Join(claude, "login.lock"))
 	require.NoError(t, err)
-	assert.WithinDuration(t, time.Now(), info.ModTime(), time.Minute, "a lock dated ahead would never be taken for one left behind")
+	assert.WithinDuration(t, time.Now().Add(-time.Hour), info.ModTime(), time.Minute, "a lock dated ahead would never be taken for one left behind")
 	lock, err := os.ReadFile(filepath.Join(codex, "auth.lock"))
 	require.NoError(t, err)
 	assert.Empty(t, lock)

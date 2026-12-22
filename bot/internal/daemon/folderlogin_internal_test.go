@@ -565,7 +565,8 @@ func TestFolderLogin_NoBotRunsOnAnEngineThatTakesNoLoginFolder_LOGIN2(t *testing
 			l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "")
 			require.NoError(t, err)
 			loginState(t, s, state)
-			assert.Equal(t, why.Error(), checked(t, g, "ada"))
+			// The look at the place's start may be under way still, with an answer of the engine before.
+			require.Eventually(t, func() bool { return checked(t, g, "ada") == why.Error() }, 5*time.Second, 5*time.Millisecond)
 			now := g.opts.Now()
 			g.opts.Now = func() time.Time { return now.Add(guardDoubts + time.Hour) }
 			assert.Equal(t, why.Error(), checked(t, g, "ada"))

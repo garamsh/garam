@@ -310,13 +310,13 @@ func TestAPlaceFollowsARecipientsMergedEdit(t *testing.T) {
 	d := newDesk(t, "The pelican lands at dawn.")
 	d.add(t, document.CommentDraft{Body: "mine", Place: &document.CommentPlaceDraft{Quote: "pelican"}})
 	d.share(t)
-	d.platform.write(d.page.ID, "Early: The pelican lands at dawn.")
+	d.platform.write(d.page.ID, "Early, before anyone: The pelican lands at dawn.")
 
 	require.NoError(t, d.shares.SyncCoworkShares(t.Context()))
 
 	list, err := d.home.Conversations(t.Context(), d.page.ID, document.CommentQuery{})
 	require.NoError(t, err)
-	assert.Equal(t, 11, *list.Threads[0].Place.Start)
+	assert.Equal(t, 26, *list.Threads[0].Place.Start)
 }
 
 func TestTheCopysPlacesAreAnsweredInThePCsBody(t *testing.T) {

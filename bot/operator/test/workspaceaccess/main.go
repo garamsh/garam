@@ -239,6 +239,7 @@ type bot struct {
 
 type pod struct {
 	namespace, name, uid, serviceAccount, botUID, container string
+	restarts                                                int32
 }
 
 func newPlace(key *ecdsa.PublicKey) *place {
@@ -267,6 +268,7 @@ func (p *place) Pod(_ context.Context, namespace, name string) (workspaceaccess.
 		if held.namespace == namespace && held.name == name {
 			return workspaceaccess.Pod{
 				UID: held.uid, ServiceAccount: held.serviceAccount, BotUID: held.botUID, Container: held.container,
+				Restarts: held.restarts,
 			}, true, nil
 		}
 	}
@@ -421,6 +423,7 @@ func (p *place) run(ctx context.Context, name string, args []string) (any, error
 			delete(p.pods, id)
 		} else {
 			held.container = "containerd://" + newID()
+			held.restarts++
 		}
 		return instanceAnswer{Instance: args[0]}, nil
 	case "workspace":

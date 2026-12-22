@@ -216,6 +216,7 @@ export const coworkWordsEn: Record<Word, string> = {
   "history.changed": "Changed",
   "history.gone": "Removed",
   "history.restored": "Restored",
+  "errand.wrote": "{bot} wrote this for {owner}",
   "history.for": "For {cause}",
   "history.fold": "Fold",
   "history.unfold": "Unfold",

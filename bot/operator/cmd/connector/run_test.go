@@ -88,8 +88,18 @@ func startAPIServer(t *testing.T) kubernetes.Interface {
 		Name: "default",
 	}, metav1.CreateOptions{})
 	require.NoError(t, err)
+	for _, name := range []string{pinsSecretOne, pinsSecretTwo} {
+		_, err := kube.CoreV1().Secrets(offRelease).Create(ctx, &corev1.Secret{Name: name}, metav1.CreateOptions{})
+		require.NoError(t, err)
+	}
 	return kube
 }
+
+// The Secrets the connector under test keeps its key pins in.
+const (
+	pinsSecretOne = "garam-connector-key-pins-0"
+	pinsSecretTwo = "garam-connector-key-pins-1"
+)
 
 // freeAddress is a loopback address no listener holds now.
 func freeAddress(t *testing.T) string {
@@ -144,7 +154,7 @@ func TestRun_ServesTheWorkspacesAndNoBotTokenWithGaramOff(t *testing.T) {
 		releaseNamespace: offRelease, releaseName: offReleaseName, watchNamespaces: offWatched,
 		rotationPeriod: time.Hour, identitySecret: "garam-connector-identity",
 		botTokenAddress: address, botTokenService: offService, botTokenAudience: bottoken.DefaultAudience,
-		trustConfigMap: "garam-connector-trust",
+		trustConfigMap: "garam-connector-trust", keyPinsSecrets: pinsSecretOne + "," + pinsSecretTwo,
 		workspaces: workspaceOptions{
 			namespace: offWorkspaces, audience: "garam-workspace",
 			helperImage:       "registry.invalid/helper:1@sha256:" + sixtyFourZeros,
@@ -172,6 +182,12 @@ func TestRun_ServesTheWorkspacesAndNoBotTokenWithGaramOff(t *testing.T) {
 	// answered 404 as a path nothing serves.
 	status, _ = answered(t, client, http.MethodGet, base+access.WorkspacesPath+"main", "")
 	assert.Equal(t, http.StatusUnauthorized, status, "interface 7 is served")
+	for _, name := range []string{pinsSecretOne, pinsSecretTwo} {
+		require.Eventually(t, func() bool {
+			pins, err := kube.CoreV1().Secrets(offRelease).Get(context.Background(), name, metav1.GetOptions{})
+			return err == nil && len(pins.Data[tokenPinsKey]) > 0 && len(pins.Data[workspacePinsKey]) > 0
+		}, 10*time.Second, 20*time.Millisecond, "both interfaces begin their pins in %s at start", name)
+	}
 	account, err := kube.CoreV1().ServiceAccounts(offWorkspaces).Get(context.Background(), "default", metav1.GetOptions{})
 	require.NoError(t, err)
 	assert.Equal(t, ptr.To(false), account.AutomountServiceAccountToken, "the workspace namespace's default is unmounted")

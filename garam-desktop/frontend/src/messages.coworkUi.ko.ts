@@ -216,6 +216,7 @@ export const coworkWordsKo: Record<Word, string> = {
   "history.changed": "바뀜",
   "history.gone": "삭제됨",
   "history.restored": "복원됨",
+  "errand.wrote": "{bot}{ga} {owner}{eul} 대신해 씀",
   "history.for": "{cause} 작업",
   "history.fold": "접기",
   "history.unfold": "펼치기",

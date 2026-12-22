@@ -79,6 +79,9 @@ type Config struct {
 	// not bound. New refuses it with ErrFollowsLinks on a host that cannot keep the logins safe from
 	// a workspace's links. Empty, a workspace's engine folder is the person's own.
 	Logins string
+	// LoginStops, where set, is told of each Bot whose running workspace is about to be stopped because
+	// its account was signed in to anew, lost its login or gave way to another.
+	LoginStops func(bot string)
 	// Engines are the other harnesses' adapters, by the harness a spec's HarnessLabel names, each
 	// with the person's login folder for that engine where there is one (bot ADR 0099). A spec with no label is
 	// claude-code's, which Entrypoint and LoginDir serve.
@@ -106,6 +109,8 @@ type Provider struct {
 	// processes while it holds mu, and waits for a process with mu released.
 	mu   sync.Mutex
 	live map[v1alpha1.Name]*process
+	// admitLogin is AdmitLogins's, guarded by mu.
+	admitLogin func(harness, account, bot string) error
 	// closed is set once Close ended the workspaces: a start that was making folders ready then ends.
 	closed bool
 	// starts is held by the one call that makes, starts or deletes a workspace, by its name, and

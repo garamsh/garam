@@ -53,6 +53,7 @@ const commentModel = (c: document.Comment, thread = c.id): Comment => ({
   id: c.id,
   thread: c.thread || thread,
   by: { id: c.author, name: c.name, bot: c.bot },
+  ...(c.for && { for: c.for }),
   body: c.body,
   at: ms(c.at),
   ...(c.editedAt && { editedAt: ms(c.editedAt) }),

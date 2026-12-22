@@ -41,6 +41,11 @@ func (s *service) Serve(ctx context.Context, listener net.Listener) error {
 	if err := s.publish(ctx, certificate.Bundle(current)); err != nil {
 		return nil
 	}
+	// The pins begin with the server and not with a Bot's first call, or a credential issued between the two
+	// would be refused. One that cannot be read begins with the first call that can.
+	if err := s.credentials.openAll(ctx); err != nil {
+		s.cfg.Log.Warn("the key pins are not read", "error", err)
+	}
 	served := &serving{cert: current}
 	server := &http.Server{
 		Handler:           s.handler(),

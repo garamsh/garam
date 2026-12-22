@@ -26,6 +26,7 @@ export type {
     CommentThread,
     CommentedPage,
     CommentsState,
+    CoworkErrandAuthor,
     CoworkFile,
     CoworkFileRoom,
     CoworkPage,

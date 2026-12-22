@@ -3,10 +3,13 @@ package hostworkspace
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -74,7 +77,7 @@ func loginsConfig(t *testing.T, o owners) Config {
 }
 
 func engineSpec(harness, account string) v1alpha1.Spec {
-	labels := map[string]string{labelBotName: "a"}
+	labels := map[string]string{LabelBotName: "a"}
 	if harness != ClaudeHarness {
 		labels[HarnessLabel] = harness
 	}
@@ -613,6 +616,9 @@ func TestSignIn_StopsTheAccountsWorkspacesOfEveryProviderOfThePlace(t *testing.T
 	p, account, _ := aPlaceOfAnEngine(t, ClaudeHarness, anOwner(t))
 	cfg := testConfig(t)
 	cfg.Logins = p.cfg.Logins
+	var told []string
+	tell := func(bot string) { told = append(told, bot) }
+	p.cfg.LoginStops, cfg.LoginStops = tell, tell
 	other := newTestProvider(t, cfg)
 	running(t, p, "w", engineSpec(ClaudeHarness, DefaultAccount))
 	running(t, other, "beside", engineSpec(ClaudeHarness, DefaultAccount))
@@ -623,6 +629,7 @@ func TestSignIn_StopsTheAccountsWorkspacesOfEveryProviderOfThePlace(t *testing.T
 	}
 	require.NoError(t, signIn("", "1"))
 	waitPhase(t, other, "beside", v1alpha1.PhaseRunning)
+	assert.Empty(t, told)
 	before, err := os.ReadFile(filepath.Join(account, "login/.credentials.json"))
 	require.NoError(t, err)
 
@@ -630,6 +637,7 @@ func TestSignIn_StopsTheAccountsWorkspacesOfEveryProviderOfThePlace(t *testing.T
 	waitPhase(t, p, "w", v1alpha1.PhaseStopped)
 	waitPhase(t, other, "beside", v1alpha1.PhaseStopped)
 	waitPhase(t, other, "second", v1alpha1.PhaseRunning)
+	assert.Equal(t, []string{"a", "a"}, told, "each workspace the sign-in stops, and no other")
 	after, err := os.ReadFile(filepath.Join(account, "login/.credentials.json"))
 	require.NoError(t, err)
 	assert.NotEqual(t, string(before), string(after))
@@ -670,6 +678,48 @@ func TestSignIn_ChangesNoLoginWhileAWorkspaceOfTheAccountGoesOn(t *testing.T) {
 	names, err := foldersOf(filepath.Dir(account))
 	require.NoError(t, err)
 	assert.Len(t, names, 2, "the new login is not left beside it")
+}
+
+// TestSignIn_OneThatWasEndedWhileItWaitedForTheAccountChangesNothing holds it at the account's lock, as an
+// engine that is asked whose the login is does.
+func TestSignIn_OneThatWasEndedWhileItWaitedForTheAccountChangesNothing(t *testing.T) {
+	requireSandbox(t)
+	p, account, _ := aPlaceOfAnEngine(t, ClaudeHarness, anOwner(t))
+	running(t, p, "w", engineSpec(ClaudeHarness, DefaultAccount))
+	signIn := func(ctx context.Context, placed func(func() error) error) error {
+		_, err := p.SignIn(ctx, EngineCommand{Harness: ClaudeHarness, Account: DefaultAccount, Env: map[string]string{"EXIT": "0", "LEAVES": "login/.credentials.json"}, Place: placed})
+		return err
+	}
+	login := func() string {
+		raw, err := os.ReadFile(filepath.Join(account, "login/.credentials.json"))
+		require.NoError(t, err)
+		return string(raw)
+	}
+	lock := p.accounts.of(ClaudeHarness + "/" + DefaultAccount)
+	lock.RLock()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	ended := make(chan error, 1)
+	go func() { ended <- signIn(ctx, nil) }()
+	require.Eventually(t, func() bool {
+		if lock.TryRLock() {
+			lock.RUnlock()
+			return false
+		}
+		return true
+	}, 20*time.Second, 5*time.Millisecond, "the engine ended well and the sign-in waits for the account")
+	cancel()
+	lock.RUnlock()
+	require.ErrorIs(t, <-ended, context.Canceled)
+	assert.Equal(t, "claude-default", login())
+	waitPhase(t, p, "w", v1alpha1.PhaseRunning)
+
+	ctx, cancel = context.WithCancel(t.Context())
+	defer cancel()
+	require.ErrorIs(t, signIn(ctx, func(put func() error) error { cancel(); return put() }), context.Canceled, "nor at the last moment")
+	assert.Equal(t, "claude-default", login())
+	require.NoError(t, signIn(t.Context(), nil))
+	assert.NotEqual(t, "claude-default", login())
 }
 
 // TestLogins_AStartThatTakesLongHoldsUpNoOtherWorkspace holds a start at the readying of its folders,
@@ -871,4 +921,67 @@ func TestLogins_AHostThatFollowsLinksInALoginFolderIsRefused(t *testing.T) {
 	assert.NotZero(t, code)
 	assert.Empty(t, said.String())
 	assert.Contains(t, wrong.String(), "the kernel would follow a link")
+}
+
+func TestAdmitLogins_ARefusedStartRunsNothingAndIsAskedOnlyOfALogin(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	var asked atomic.Value
+	p.AdmitLogins(func(harness, account, bot string) error {
+		asked.Store([]string{harness, account, bot})
+		return errors.New("the login is not known yet")
+	})
+	spec := engineSpec("codex", "second")
+	spec.Resources = resources
+	_, _, err := p.Create(t.Context(), "w", spec)
+	require.NoError(t, err)
+	_, err = p.Start(t.Context(), "w")
+	require.NoError(t, err)
+	waitPhase(t, p, "w", v1alpha1.PhaseFailed)
+	assert.Equal(t, []string{"codex", "second", "a"}, asked.Load())
+	running(t, p, "key", engineSpec("codex", ""))
+	p.AdmitLogins(func(string, string, string) error { return nil })
+	_, err = p.Start(t.Context(), "w")
+	require.NoError(t, err)
+	waitPhase(t, p, "w", v1alpha1.PhaseRunning)
+	file, alone, err := lockLogin(t.Context(), filepath.Join(p.cfg.Logins, "codex", "second"), false)
+	require.NoError(t, err)
+	assert.False(t, alone, "it is on the login")
+	require.NoError(t, file.Close())
+}
+
+func TestDropSignIns_RemovesThoseOfNoAccountAlone(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	dir := filepath.Join(p.cfg.Logins, ClaudeHarness)
+	require.NoError(t, p.DropSignIns(t.Context(), "none-such", nil), "a folder that is not there holds none")
+	writeFiles(t, dir, map[string]string{
+		"default.signin-1/login/.credentials.json": "old", "gone.signin-2/login/.credentials.json": "new",
+		"gone/login/.credentials.json": "kept", "gone.kept/login/.credentials.json": "kept", "gone.signin-file": "",
+	})
+	shut(t, filepath.Join(dir, "gone.signin-2", "login"))
+	require.NoError(t, p.DropSignIns(t.Context(), ClaudeHarness, func(account string) bool { return account != "gone" }))
+	assert.NoDirExists(t, filepath.Join(dir, "gone.signin-2"))
+	for _, stays := range []string{"default", "second", "default.signin-1", "gone", "gone.kept"} {
+		assert.DirExists(t, filepath.Join(dir, stays))
+	}
+}
+
+func TestBounded_KeepsTheFirstBytesAndTakesAll(t *testing.T) {
+	b := &Bounded{Left: 4}
+	for range 3 {
+		n, err := b.Write([]byte("abc"))
+		require.NoError(t, err)
+		assert.Equal(t, 3, n)
+	}
+	assert.Equal(t, "abca", b.String())
+
+	// As a command's output reaches it, and a string.
+	copied, written := &Bounded{Left: 4}, &Bounded{Left: 4}
+	_, err := io.Copy(copied, io.MultiReader(strings.NewReader("abc"), strings.NewReader("abc")))
+	require.NoError(t, err)
+	assert.Equal(t, "abca", copied.String())
+	_, err = io.WriteString(written, "abcabc")
+	require.NoError(t, err)
+	assert.Equal(t, "abca", string(written.Bytes()))
 }

@@ -62,6 +62,8 @@ type HostRunnerOptions struct {
 	InboxDir string
 	// MessagesDir holds each Bot's message records, one directory per Bot.
 	MessagesDir string
+	// LoginFolders is set where the place's Bots run on login folders (bot ADR 0109).
+	LoginFolders bool
 	// Output takes what the child writes to its stdout and stderr.
 	Output io.Writer
 	// Logger receives the child's starts and ends; slog.Default() where nil.
@@ -218,6 +220,9 @@ func (r *hostRunner) runChild(ctx context.Context) error {
 		"--inbox-dir", r.opts.InboxDir,
 		"--messages-dir", r.opts.MessagesDir,
 		"--termination-log", r.file("termination-log")}
+	if r.opts.LoginFolders {
+		args = append(args, "--login-folders")
+	}
 	if r.access != nil {
 		args = append(args,
 			"--connector-url", r.origin,

@@ -9,6 +9,15 @@ import (
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
+// instance is a workload instance: a Pod by its namespace, name and UID, with its runtime container's
+// ID, so a restarted container is a new instance.
+type instance struct {
+	namespace, name, pod, container string
+}
+
+// key is the Pod the instance is bound to.
+func (i instance) key() podKey { return podKey{namespace: i.namespace, name: i.name} }
+
 // dial is one open dial, or one reserved while its connections are made (DIAL-3).
 type dial struct {
 	instance  instance

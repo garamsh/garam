@@ -134,6 +134,13 @@ func (s *service) TakeMessage(name, id string) error {
 	return nil
 }
 
+// LoginStops keeps that the Bot's workspace is about to be stopped over its engine's login, so that a
+// task it cuts short after a tool call is not run again (bot ADR 0109). It is called with any lock held,
+// and the workspace is stopped whatever comes of it.
+func LoginStops(stateDir, name string) error {
+	return bot.NewMessageRecords(filepath.Join(MessagesDir(stateDir), name)).LoginStops()
+}
+
 // recordsLocked is the message records of the Bot name. s.mu is held.
 func (s *service) recordsLocked(name string) (*bot.MessageRecords, error) {
 	if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; !ok {

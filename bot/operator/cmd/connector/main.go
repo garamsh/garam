@@ -44,6 +44,7 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	kubeobjects "github.com/garamsh/garam/bot/operator/internal/declaration/kube"
 	credentialkube "github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
+	pinskube "github.com/garamsh/garam/bot/operator/internal/keypins/kube"
 	"github.com/garamsh/garam/bot/operator/internal/livechannel"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
@@ -81,6 +82,8 @@ type options struct {
 	garamAudience     string
 	trustConfigMap    string
 	certificateSecret string
+	// keyPinsSecrets are the Secrets the key pins are kept in, separated by commas.
+	keyPinsSecrets string
 	// toolRelayAddress is where the task tools are served to the tool proxy, empty where they are not.
 	toolRelayAddress string
 	usageSenders     string
@@ -123,6 +126,13 @@ func (o *options) registerDelegation(fs *flag.FlagSet) {
 			"with the garam token URL as its audience, or the JWT-SVID a SPIFFE helper writes.")
 }
 
+// tokenPinsKey and workspacePinsKey are the keys of the key pins' Secrets that interface 6's and interface
+// 7's are kept under.
+const (
+	tokenPinsKey     = "bot-token"
+	workspacePinsKey = "workspace-access"
+)
+
 // trustKey is the key of the trust ConfigMap the serving certificates are published under.
 const trustKey = "ca.crt"
 
@@ -162,6 +172,10 @@ func main() {
 	flag.StringVar(&o.toolRelayAddress, "tool-relay-address", "",
 		"The address the declared bots' task tools are served on to the tool proxy, which relays them (interface 8's "+
 			"CTRL-4), under the serving certificate of --bot-token-address. Empty, or with garam off, they are not served.")
+	flag.StringVar(&o.keyPinsSecrets, "key-pins-secrets", "",
+		"Comma-separated Secrets in the release namespace the keys that credentials and workload instances are "+
+			"pinned to are kept in, divided by Bot, so a restart takes the credentials issued before it. Each must "+
+			"exist, and the connector never creates one. Required.")
 	flag.StringVar(&o.certificateSecret, "bot-token-certificate-secret", "",
 		"The Secret in the release namespace the serving certificate and its key are kept in, so a restart serves "+
 			"the certificate it had (ADR 0124). Empty, a restart makes a new certificate.")
@@ -209,25 +223,17 @@ func main() {
 }
 
 func run(ctx context.Context, o options, log *slog.Logger) error {
-	namespaces := watchedNamespaces(o.watchNamespaces)
-	if o.releaseNamespace == "" || o.releaseName == "" || len(namespaces) == 0 {
-		return errors.New("--release-namespace, --release-name and --watch-namespaces are all required")
-	}
-	if slices.Contains(namespaces, o.releaseNamespace) {
-		return fmt.Errorf("--watch-namespaces holds the release namespace %s: the manager's rights there would "+
-			"let it run a Pod as the connector and take its credential (operator ADR 0114)", o.releaseNamespace)
+	namespaces, err := watchedNamespaces(o)
+	if err != nil {
+		return err
 	}
 	garamOn, err := garamGiven(o)
 	if err != nil {
 		return err
 	}
 	dnsNames := serviceNames(o.botTokenService, o.releaseNamespace)
-	switch o.trustPolicy {
-	case "":
-		o.trustPolicy = connection.TrustPolicyAccessNone
-	case connection.TrustPolicyAccessNone, connection.TrustPolicyAccessRead, connection.TrustPolicyAccessWrite:
-	default:
-		return fmt.Errorf("--trust-policy-access is %q, and must be none, read or write", o.trustPolicy)
+	if o.trustPolicy, err = trustPolicyAccess(o.trustPolicy); err != nil {
+		return err
 	}
 	if _, err := serviceAccounts("usage-senders", o.usageSenders); err != nil {
 		return err
@@ -241,6 +247,10 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	}
 	if o.rotationPeriod <= 0 {
 		return fmt.Errorf("--rotation-period is %v, and must be more than 0", o.rotationPeriod)
+	}
+	pinSecrets := commaList(o.keyPinsSecrets)
+	if len(pinSecrets) == 0 {
+		return errors.New("--key-pins-secrets is required")
 	}
 	var garam *garamLink
 	if garamOn {
@@ -266,6 +276,10 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	tokenKube, err := tokenClient(restConfig)
+	if err != nil {
+		return err
+	}
 	liveBots, err := workspacekube.NewLiveBots(workspaceReads)
 	if err != nil {
 		return err
@@ -284,6 +298,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		bots: workspacekube.Bots{
 			Reader: objects.Reader(), Claims: objects, Release: o.releaseNamespace + "/" + o.releaseName,
 		},
+		pins:     pinskube.NewStores(workspaceKube, o.releaseNamespace, pinSecrets, workspacePinsKey),
 		liveBots: liveBots, pluginStatus: pluginStatus, routes: objects,
 		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
 		principal: principals.of, announced: gate.On, log: log,
@@ -309,7 +324,8 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		Namespaces:   namespaces,
 		Audience:     o.botTokenAudience,
 		Keys:         botkube.Keys{Kube: kube},
-		Pods:         botkube.Pods{Kube: kube},
+		Pods:         botkube.Pods{Kube: tokenKube},
+		Pins:         pinskube.NewStores(tokenKube, o.releaseNamespace, pinSecrets, tokenPinsKey),
 		Trust:        trust,
 		DNSNames:     dnsNames,
 		Certificates: certificates,
@@ -352,6 +368,49 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		})
 	}
 	return group.Wait()
+}
+
+// watchedNamespaces are --watch-namespaces, given with the release and never holding its namespace.
+func watchedNamespaces(o options) ([]string, error) {
+	namespaces := commaList(o.watchNamespaces)
+	if o.releaseNamespace == "" || o.releaseName == "" || len(namespaces) == 0 {
+		return nil, errors.New("--release-namespace, --release-name and --watch-namespaces are all required")
+	}
+	if slices.Contains(namespaces, o.releaseNamespace) {
+		return nil, fmt.Errorf("--watch-namespaces holds the release namespace %s: the manager's rights there would "+
+			"let it run a Pod as the connector and take its credential (operator ADR 0114)", o.releaseNamespace)
+	}
+	return namespaces, nil
+}
+
+// trustPolicyAccess reads --trust-policy-access, none where it is empty.
+func trustPolicyAccess(value string) (string, error) {
+	switch value {
+	case "":
+		return connection.TrustPolicyAccessNone, nil
+	case connection.TrustPolicyAccessNone, connection.TrustPolicyAccessRead, connection.TrustPolicyAccessWrite:
+		return value, nil
+	default:
+		return "", fmt.Errorf("--trust-policy-access is %q, and must be none, read or write", value)
+	}
+}
+
+// The budget of interface 6's client. Each call reads the Bot's Pod, its StatefulSet and its pins, and after
+// a restart the bots call at once, which client-go's default of 5 a second would queue for minutes.
+const (
+	tokenQPS   = 100
+	tokenBurst = 200
+)
+
+// tokenClient is interface 6's client for the Pods and the key pins, whose every request ends at readTimeout.
+func tokenClient(base *rest.Config) (kubernetes.Interface, error) {
+	budgeted := rest.CopyConfig(base)
+	budgeted.QPS, budgeted.Burst, budgeted.Timeout = tokenQPS, tokenBurst, readTimeout
+	client, err := kubernetes.NewForConfig(budgeted)
+	if err != nil {
+		return nil, fmt.Errorf("build interface 6's Kubernetes client: %w", err)
+	}
+	return client, nil
 }
 
 // garamGiven answers whether garam is on: --garam-url, --garam-root-file and --registration-token-file
@@ -605,8 +664,8 @@ func serviceNames(service, namespace string) []string {
 	return []string{service + "." + namespace + ".svc", service + "." + namespace + ".svc.cluster.local"}
 }
 
-// watchedNamespaces reads --watch-namespaces: each name once, without blanks.
-func watchedNamespaces(flagValue string) []string {
+// commaList reads a comma-separated flag: each name once, without blanks.
+func commaList(flagValue string) []string {
 	var out []string
 	for name := range strings.SplitSeq(flagValue, ",") {
 		if name = strings.TrimSpace(name); name != "" && !slices.Contains(out, name) {

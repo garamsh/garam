@@ -350,6 +350,11 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	}
 	defer func() { _ = closeProvider() }()
 	svc.SetAccountSwitchers(switchersOf(workspaces))
+	for _, p := range workspaces {
+		if p.Guard != nil {
+			svc.SetLoginGuard(p.Guard)
+		}
+	}
 	// A Bot of a container provider signs Claude Code in inside its workspace (LOGIN-11); the
 	// host sandbox's Bots use the place's own login and have no such sign-in.
 	if inBot := slices.DeleteFunc(slices.Clone(workspaces), func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }); len(inBot) > 0 {
@@ -374,10 +379,11 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		Executable:  executable,
 		Dir:         cfg.hostDir,
 		// Messages waiting for a Bot outlive a restart, so they are not among the runtime files.
-		InboxDir:    daemon.InboxDir(cfg.options.StateDir),
-		MessagesDir: daemon.MessagesDir(cfg.options.StateDir),
-		Output:      os.Stderr,
-		Logger:      cfg.options.Logger,
+		InboxDir:     daemon.InboxDir(cfg.options.StateDir),
+		MessagesDir:  daemon.MessagesDir(cfg.options.StateDir),
+		LoginFolders: cfg.loginsDir != "",
+		Output:       os.Stderr,
+		Logger:       cfg.options.Logger,
 	})
 	if err != nil {
 		return errors.Join(err, listener.Close())

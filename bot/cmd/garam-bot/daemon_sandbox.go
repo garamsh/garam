@@ -10,6 +10,7 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -199,6 +200,14 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 	if sb.developerMode {
 		cfg.options.Logger.Warn("developer mode is on: the host sandbox's workspaces run on the host with no sandbox, every file and address the daemon's account reaches open to them")
 	}
+	var loginStops func(bot string)
+	if cfg.loginsDir != "" {
+		loginStops = func(bot string) {
+			if err := daemon.LoginStops(cfg.options.StateDir, bot); err != nil {
+				cfg.options.Logger.Error("a task cut short by its login may be run again", "bot", bot, "error", err)
+			}
+		}
+	}
 	link := func(place string, network bool) (*hostworkspace.Provider, error) {
 		return hostworkspace.New(hostworkspace.Config{
 			Place:          place,
@@ -214,6 +223,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			LoginDir:       cfg.userLoginDir,
 			ClaudeAccounts: cfg.claudeAccountsDir,
 			Logins:         cfg.loginsDir,
+			LoginStops:     loginStops,
 			ClaudeCommand:  sb.claudeCommand,
 			Unsandboxed:    sb.developerMode,
 			Logger:         cfg.options.Logger,
@@ -230,26 +240,26 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			return daemon.WorkspaceProvider{}, nil, errors.Join(fmt.Errorf("link the host sandbox with no network: %w", err), provider.Close())
 		}
 		linked.Isolated = isolated
-		if linked.Logins, err = loginMoves(cfg, provider, isolated); err != nil {
+		if linked.Logins, linked.Guard, err = loginMoves(cfg, provider, isolated); err != nil {
 			return daemon.WorkspaceProvider{}, nil, errors.Join(err, isolated.Close(), provider.Close())
 		}
 		// Closing ends every workspace's process; each recorded as running starts again with the
 		// daemon's next start.
 		return linked, func() error {
-			return errors.Join(closeMoves(linked.Logins), isolated.Close(), provider.Close())
+			return errors.Join(closeMoves(linked), isolated.Close(), provider.Close())
 		}, nil
 	}
-	if linked.Logins, err = loginMoves(cfg, provider, nil); err != nil {
+	if linked.Logins, linked.Guard, err = loginMoves(cfg, provider, nil); err != nil {
 		return daemon.WorkspaceProvider{}, nil, errors.Join(err, provider.Close())
 	}
-	return linked, func() error { return errors.Join(closeMoves(linked.Logins), provider.Close()) }, nil
+	return linked, func() error { return errors.Join(closeMoves(linked), provider.Close()) }, nil
 }
 
-// loginMoves brings the place to its login folders, and is nil where it has none. isolated is nil
+// loginMoves brings the place to its login folders and guards them, and is nil where it has none. isolated is nil
 // where the place's network is off.
-func loginMoves(cfg daemonConfig, provider, isolated *hostworkspace.Provider) (*daemon.LoginMoves, error) {
+func loginMoves(cfg daemonConfig, provider, isolated *hostworkspace.Provider) (*daemon.LoginMoves, *daemon.LoginGuard, error) {
 	if cfg.loginsDir == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	own := map[string]string{hostworkspace.ClaudeHarness: cfg.userLoginDir}
 	for harness, engine := range hostEngines(cfg) {
@@ -271,18 +281,29 @@ func loginMoves(cfg daemonConfig, provider, isolated *hostworkspace.Provider) (*
 	}
 	moves, err := daemon.NewLoginMoves(opts)
 	if err != nil {
-		return nil, fmt.Errorf("bring the place to its login folders: %w", err)
+		return nil, nil, fmt.Errorf("bring the place to its login folders: %w", err)
+	}
+	guard, err := daemon.NewLoginGuard(daemon.LoginGuardOptions{
+		StateDir: cfg.options.StateDir, Engine: loginrun.Engines{Provider: provider, Isolated: isolated},
+		Held: moves.Held, Logger: cfg.options.Logger,
+	})
+	if err != nil {
+		return nil, nil, errors.Join(err, moves.Close())
+	}
+	provider.AdmitLogins(guard.Admit)
+	if isolated != nil {
+		isolated.AdmitLogins(guard.Admit)
 	}
 
-	return moves, nil
+	return moves, guard, nil
 }
 
-func closeMoves(moves *daemon.LoginMoves) error {
-	if moves == nil {
+func closeMoves(linked daemon.WorkspaceProvider) error {
+	if linked.Logins == nil {
 		return nil
 	}
 
-	return moves.Close()
+	return errors.Join(linked.Guard.Close(), linked.Logins.Close())
 }
 
 // egressGatewayOf is the folder of the PC's egress gateway the host sandbox forwards a Bot's

@@ -6,6 +6,8 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/garamsh/garam/bot/operator/internal/keypins"
 )
 
 const (
@@ -31,6 +33,9 @@ type Config struct {
 	Bots     Bots
 	Pods     Pods
 	Trust    TrustStore
+	// Pins keeps the key each credential that obtained a token is pinned to, across a restart (ADR 0131).
+	// None keeps them in memory, and refuses every credential issued before the Service was made.
+	Pins keypins.Stores
 	// Certificates keeps the serving certificate across a restart. Nil keeps none: a restart makes a new
 	// certificate and publishes it alone.
 	Certificates Certificates
@@ -88,6 +93,9 @@ func NewService(cfg Config) Service {
 	if cfg.Propagation <= 0 {
 		cfg.Propagation = defaultPropagation
 	}
+	if len(cfg.Pins) == 0 {
+		cfg.Pins = keypins.Stores{keypins.NewMemory(cfg.Now())}
+	}
 	namespaces := make(map[string]bool, len(cfg.Namespaces))
 	for _, namespace := range cfg.Namespaces {
 		namespaces[namespace] = true
@@ -95,7 +103,7 @@ func NewService(cfg Config) Service {
 	return &service{
 		cfg:         cfg,
 		namespaces:  namespaces,
-		credentials: newCredentials(cfg.Keys, cfg.Audience, cfg.Now),
+		credentials: newCredentials(cfg.Keys, cfg.Audience, cfg.Now, cfg.Pins),
 		proofs:      newProofs(cfg.Now),
 		limits:      newLimits(cfg.Now),
 	}

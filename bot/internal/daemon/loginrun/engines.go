@@ -1,0 +1,434 @@
+package loginrun
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
+)
+
+const (
+	// ownerTimeout bounds one question of whose a login is.
+	ownerTimeout = 40 * time.Second
+	// codeTimeout is how long an engine may take to take a pasted code and the place to put the login
+	// in its place. Claude Code asks again for a code it does not take, and does not end.
+	codeTimeout = 90 * time.Second
+	// stopGrace is how long a workspace on a login that is not the account's gets to end.
+	stopGrace = 5 * time.Second
+)
+
+// Engines runs the engines' own commands on the place's login folders, each in a sandbox of Provider's
+// (bot ADR 0109). It is a daemon.LoginEngine.
+type Engines struct {
+	// Provider keeps the place's workspaces, and Isolated those with no network where there is one.
+	Provider, Isolated *hostworkspace.Provider
+}
+
+func (e Engines) providers() []*hostworkspace.Provider {
+	if e.Isolated == nil {
+		return []*hostworkspace.Provider{e.Provider}
+	}
+
+	return []*hostworkspace.Provider{e.Provider, e.Isolated}
+}
+
+// File is hostworkspace.Provider.LoginFile.
+func (e Engines) File(ctx context.Context, harness, account string) (hostworkspace.LoginFile, error) {
+	return e.Provider.LoginFile(ctx, harness, account)
+}
+
+// Running names the Bots whose workspaces run on the account.
+func (e Engines) Running(ctx context.Context, harness, account string) ([]string, error) {
+	var bots []string
+	for _, p := range e.providers() {
+		all, err := p.List(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, ws := range all {
+			of := ws.Spec.Labels[hostworkspace.HarnessLabel]
+			if of == "" {
+				of = hostworkspace.ClaudeHarness
+			}
+			if of == harness && ws.Spec.Labels[hostworkspace.LabelAccount] == account && ws.Status.Phase == workspace.PhaseRunning {
+				bots = append(bots, ws.Spec.Labels[hostworkspace.LabelBotName])
+			}
+		}
+	}
+	slices.Sort(bots)
+
+	return slices.Compact(bots), nil
+}
+
+// Stop ends every workspace that runs on the account.
+func (e Engines) Stop(ctx context.Context, harness, account string) error {
+	var errs []error
+	for _, p := range e.providers() {
+		errs = append(errs, p.StopAccount(ctx, harness, account, stopGrace))
+	}
+
+	return errors.Join(errs...)
+}
+
+// DropSignIns is hostworkspace.Provider.DropSignIns.
+func (e Engines) DropSignIns(ctx context.Context, harness string, held func(account string) bool) error {
+	return e.Provider.DropSignIns(ctx, harness, held)
+}
+
+// Owner asks the engine whose login the account's is.
+func (e Engines) Owner(ctx context.Context, harness, account string, renew bool) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, ownerTimeout)
+	defer cancel()
+	if harness == hostworkspace.ClaudeHarness {
+		return e.claudeOwner(ctx, account)
+	}
+
+	return e.codexOwner(ctx, harness, account, renew)
+}
+
+// claudeRefused is what Claude Code (2.1.354) writes to its debug log where its provider refused the
+// access token or the renewal token. No other failure is written so.
+var claudeRefused = regexp.MustCompile(`Failed to fetch oauth profile from OAuth token: .*status code 401|OAuth refresh failed \(expected\): .*status code 40[01]`)
+
+// claudeAsks is how often Claude Code is asked at most until it names the login's owner. On a busy PC
+// one answer in four named none without having asked the provider (2.1.354).
+const claudeAsks = 4
+
+// errUnnamed is an answer of Claude Code that names no owner and no refusal.
+var errUnnamed = errors.New("the provider did not tell Claude Code whose login it is")
+
+func (e Engines) claudeOwner(ctx context.Context, account string) (string, error) {
+	for range claudeAsks - 1 {
+		if owner, err := e.askClaude(ctx, account); !errors.Is(err, errUnnamed) {
+			return owner, err
+		}
+	}
+
+	return e.askClaude(ctx, account)
+}
+
+func (e Engines) askClaude(ctx context.Context, account string) (string, error) {
+	return claudeAnswer(func(stdout, stderr io.Writer) error {
+		_, err := e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{
+			Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: stdout, Stderr: stderr,
+			Args: []string{"--debug-file", "/dev/stderr", "auth", "status", "--json"},
+		})
+		return err
+	})
+}
+
+// claudeAnswer reads `claude auth status`, which run runs. It says the same of a login its provider refused as where it
+// could not reach the provider, signed in with no email or organization, so its debug log is asked
+// which it was. A log that says neither is no answer.
+func claudeAnswer(run func(stdout, stderr io.Writer) error) (string, error) {
+	out, log := &hostworkspace.Bounded{Left: maxAnswer}, &hostworkspace.Bounded{Left: maxAnswer}
+	if err := run(out, log); err != nil {
+		return "", err
+	}
+	var status struct {
+		LoggedIn     *bool  `json:"loggedIn"`
+		AuthMethod   string `json:"authMethod"`
+		Email, OrgID string
+	}
+	if err := json.Unmarshal(out.Bytes(), &status); err != nil || status.LoggedIn == nil {
+		return "", errors.New("the answer of Claude Code is not one of auth status")
+	}
+	switch {
+	case !*status.LoggedIn || status.AuthMethod != "claude.ai":
+		return "", daemon.ErrSignedOut
+	case (status.Email == "" || status.OrgID == "") && claudeRefused.Match(log.Bytes()):
+		return "", daemon.ErrSignedOut
+	case status.Email == "" || status.OrgID == "":
+		return "", errUnnamed
+	}
+
+	return status.Email + "\x00" + status.OrgID, nil
+}
+
+// codexOwner reads account/read of `codex app-server`. The user is of the identity token and the
+// workspace of the access token the runs send, so both make the owner; renewed first, the login is
+// that of its renewal token too.
+func (e Engines) codexOwner(ctx context.Context, harness, account string, renew bool) (string, error) {
+	in, ask, err := os.Pipe()
+	if err != nil {
+		return "", err
+	}
+	defer in.Close()
+	defer ask.Close()
+	if _, err := fmt.Fprintf(ask, `{"id":1,"method":"initialize","params":{"clientInfo":{"name":"garam","version":"1"}}}
+{"method":"initialized"}
+{"id":2,"method":"account/read","params":{"refreshToken":%t}}
+`, renew); err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	answer := &rpcAnswer{id: 2, got: cancel}
+	_, err = e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{Harness: harness, Account: account, Args: []string{"app-server"}, Stdin: in, Stdout: answer})
+	raw := answer.result()
+	if raw == nil {
+		return "", errors.Join(errors.New("codex did not say whose login it runs on"), err)
+	}
+	var said struct {
+		Result *struct {
+			Account          json.RawMessage
+			UserID           string
+			WorkspaceRouting struct{ ChatgptAccountID string }
+		}
+		Error struct{ Message string }
+	}
+	err = json.Unmarshal(raw, &said)
+	if strings.Contains(said.Error.Message, "missing from routing discovery") {
+		// The login names a workspace that its tokens do not reach, so a run on it is refused too.
+		return "", daemon.ErrSignedOut
+	}
+	if err != nil || said.Result == nil {
+		return "", errors.New("codex answered that it could not tell whose login it runs on")
+	}
+	r := said.Result
+	switch {
+	case len(r.Account) == 0 || string(r.Account) == "null":
+		return "", daemon.ErrSignedOut
+	case r.UserID == "" || r.WorkspaceRouting.ChatgptAccountID == "":
+		return "", errors.New("codex named no user or no workspace of its login")
+	}
+
+	return r.UserID + "\x00" + r.WorkspaceRouting.ChatgptAccountID, nil
+}
+
+// maxAnswer bounds what is kept of an engine's answer.
+const maxAnswer = 1 << 20
+
+// rpcAnswer keeps the line of an app server's output that answers the call id, and calls got.
+type rpcAnswer struct {
+	id  int
+	got func()
+
+	mu            sync.Mutex
+	pending, line []byte
+}
+
+func (a *rpcAnswer) Write(p []byte) (int, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.pending = append(a.pending, p...)
+	for a.line == nil {
+		line, rest, ok := bytes.Cut(a.pending, []byte("\n"))
+		if !ok {
+			break
+		}
+		a.pending = rest
+		var head struct{ ID *int }
+		if json.Unmarshal(line, &head) == nil && head.ID != nil && *head.ID == a.id {
+			a.line = slices.Clone(line)
+			a.got()
+		}
+	}
+	if a.line != nil || len(a.pending) > maxAnswer {
+		a.pending = nil
+	}
+
+	return len(p), nil
+}
+
+func (a *rpcAnswer) result() []byte {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return a.line
+}
+
+// SignIn starts the engine's own sign-in: Claude Code's, which takes the code its page shows, since no
+// browser reaches the sandbox, or Codex's device sign-in, which ends by itself.
+func (e Engines) SignIn(ctx context.Context, harness, account string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
+	in, codes, err := os.Pipe()
+	if err != nil {
+		return nil, errors.Join(err, hooks.Ended(false))
+	}
+	run := &engineSignIn{codes: codes, seen: make(chan struct{}), done: make(chan struct{})}
+	c := hostworkspace.EngineCommand{Harness: harness, Account: account, Stdin: in, Stdout: run, Stderr: run, Place: hooks.Place}
+	device := harness != hostworkspace.ClaudeHarness
+	if device {
+		c.Args, c.Env = []string{"login", "--device-auth"}, map[string]string{}
+		run.code = deviceCode
+	} else {
+		c.Args = []string{"auth", "login"}
+		c.Env = map[string]string{"CLAUDE_CODE_FULL_SIGN_IN_LINK": "1"}
+		run.again = codeAgain
+	}
+	// No browser of the person's opens from the sandbox.
+	c.Env["BROWSER"] = "/bin/true"
+	var others []*hostworkspace.Provider
+	if e.Isolated != nil {
+		others = append(others, e.Isolated)
+	}
+	runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), v1alpha1.CodeWait+codeTimeout)
+	run.cancel = cancel
+	go func() {
+		defer close(run.done)
+		defer cancel()
+		code, err := e.Provider.SignIn(runCtx, c, others...)
+		_, _ = in.Close(), codes.Close()
+		if err == nil && code != 0 {
+			err = fmt.Errorf("the sign-in ended with %d", code)
+		}
+		run.err, run.endErr = err, hooks.Ended(err == nil)
+	}()
+	timeout := time.NewTimer(signInTimeout)
+	defer timeout.Stop()
+	select {
+	case <-run.seen:
+	case <-run.done:
+		return nil, errors.New("the engine's sign-in ended before it showed an address")
+	case <-timeout.C:
+		run.End()
+		return nil, errors.New("the engine's sign-in showed no address in time")
+	case <-ctx.Done():
+		run.End()
+		return nil, ctx.Err()
+	}
+	if device {
+		return &engineDeviceSignIn{run}, nil
+	}
+
+	return run, nil
+}
+
+// deviceCode is the code of a device sign-in, on a line of its own.
+var deviceCode = regexp.MustCompile(`^[A-Z0-9]{4}-[A-Z0-9]{4,6}$`)
+
+// codeAgain is what Claude Code says of a code it does not take, after which it waits for another.
+var codeAgain = regexp.MustCompile(`(?i)(doesn.t look like|invalid) [a-z ]*code`)
+
+// engineSignIn is one running sign-in of an engine. It keeps the address and the code of its output
+// alone.
+type engineSignIn struct {
+	cancel context.CancelFunc
+	codes  io.WriteCloser
+	// code is what the user's code looks like, nil where the engine shows none.
+	code *regexp.Regexp
+	// again is what the engine says of a pasted code it does not take, nil where it takes none.
+	again      *regexp.Regexp
+	seen, done chan struct{}
+	// err is why no new login has the account's place, and endErr what went wrong after one had. They
+	// are set once done is closed.
+	err, endErr error
+
+	mu            sync.Mutex
+	pending       []byte
+	url, userCode string
+	shown, given  bool
+	refused       bool
+}
+
+func (r *engineSignIn) Write(p []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.pending = append(r.pending, p...)
+	for !r.shown {
+		i := bytes.IndexAny(r.pending, "\r\n")
+		if i < 0 {
+			break
+		}
+		links, text := terminalText(string(r.pending[:i]))
+		r.pending = r.pending[i+1:]
+		if address, ok := httpsAddress(links, text); ok && r.url == "" {
+			r.url = address
+		} else if word := strings.TrimSpace(text); r.code != nil && r.code.MatchString(word) {
+			r.userCode = word
+		}
+		if r.url != "" && (r.code == nil || r.userCode != "") {
+			r.shown = true
+			close(r.seen)
+		}
+	}
+	if r.given && r.again != nil && r.again.Match(r.pending) {
+		// The run is ended: the person starts another with a new address.
+		r.refused = true
+		r.cancel()
+	}
+	if r.shown && !r.given || len(r.pending) > maxAnswer {
+		r.pending = nil
+	}
+
+	return len(p), nil
+}
+
+// URL is the address the engine printed.
+func (r *engineSignIn) URL() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return r.url
+}
+
+// Code hands the engine the pasted code, and answers once the new login has the account's place.
+func (r *engineSignIn) Code(code string) error {
+	r.mu.Lock()
+	r.given = true
+	r.mu.Unlock()
+	if _, err := io.WriteString(r.codes, code+"\n"); err != nil {
+		return errors.New("the engine's sign-in has ended")
+	}
+
+	return r.wait(codeTimeout)
+}
+
+func (r *engineSignIn) wait(limit time.Duration) error {
+	timeout := time.NewTimer(limit)
+	defer timeout.Stop()
+	late := false
+	select {
+	case <-r.done:
+	case <-timeout.C:
+		// The new login may have taken the account's place meanwhile.
+		r.End()
+		late = true
+	}
+	r.mu.Lock()
+	refused := r.refused
+	r.pending = nil
+	r.mu.Unlock()
+	switch {
+	case r.err == nil:
+		return r.endErr
+	case refused:
+		return errors.New("the engine did not take the code")
+	case late:
+		return errors.New("the engine's sign-in was not finished in time, or did not take the code")
+	default:
+		return errors.New("the engine's sign-in did not complete")
+	}
+}
+
+// End ends the run and waits for it, so that no login takes the account's place afterwards.
+func (r *engineSignIn) End() {
+	r.cancel()
+	<-r.done
+}
+
+type engineDeviceSignIn struct{ *engineSignIn }
+
+// UserCode is the code the person types at the address.
+func (r *engineDeviceSignIn) UserCode() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return r.userCode
+}
+
+// Wait waits for the person to finish the sign-in.
+func (r *engineDeviceSignIn) Wait(func()) error { return r.wait(v1alpha1.CodeWait) }

@@ -553,6 +553,7 @@ export function coworkPort(
           at: when,
           by: v.editor,
           authors: v.authors ?? [v.editor],
+          ...(v.errands && { errands: v.errands }),
           ...(v.name && { tag: v.name }),
           title: v.title,
           blocks,

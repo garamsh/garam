@@ -124,7 +124,7 @@ func tokenBrokerCA(o options, garamOn bool) (botkube.GatewayTrust, error) {
 		return botkube.GatewayTrust{}, err
 	}
 	trust := botkube.GatewayTrust{
-		Namespaces: watchedNamespaces(o.tokenBrokerCANamespaces), Name: o.tokenBrokerCAConfigMap,
+		Namespaces: commaList(o.tokenBrokerCANamespaces), Name: o.tokenBrokerCAConfigMap,
 	}
 	if err := trust.Check(o.releaseNamespace, senders); err != nil {
 		return botkube.GatewayTrust{}, err

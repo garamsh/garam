@@ -1,6 +1,7 @@
 package hostworkspace
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -46,6 +47,9 @@ type Record = guest.Record
 // or a security module does not keep the mount's flag.
 var ErrFollowsLinks = errors.New("this PC cannot keep a workspace from following links in a login folder, which takes Linux 5.10 or later")
 
+// ErrNoLogin is an account with no login folder: the person has not signed in to it here.
+var ErrNoLogin = errors.New("the account has no login folder in the place")
+
 // ErrRuns is a workspace whose process has not ended, to which no records are copied.
 var ErrRuns = errors.New("the workspace runs, and its engine's records are not copied then")
 
@@ -72,6 +76,37 @@ type EngineCommand struct {
 	// *os.File, which the command holds itself.
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
+	// Place is called by SignIn alone, once the new login may have the account's place: it calls put,
+	// which gives it the place, or answers why it may not have it. Nil calls put.
+	Place func(put func() error) error
+}
+
+// AdmitLogins has admit asked before each start of a workspace on an account's login, once no sign-in
+// can change the login until the workspace runs: its error is why the workspace does not start.
+func (p *Provider) AdmitLogins(admit func(harness, account, bot string) error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.admitLogin = admit
+}
+
+// Bounded keeps the first Left bytes written to it and drops the rest. It holds its buffer in a field, since
+// io.Copy and io.WriteString write past Write to what has a bytes.Buffer's own methods.
+type Bounded struct {
+	kept bytes.Buffer
+	Left int
+}
+
+// Bytes is what was kept.
+func (b *Bounded) Bytes() []byte { return b.kept.Bytes() }
+
+func (b *Bounded) String() string { return b.kept.String() }
+
+func (b *Bounded) Write(p []byte) (int, error) {
+	n := min(b.Left, len(p))
+	b.Left -= n
+	b.kept.Write(p[:n])
+
+	return len(p), nil
 }
 
 // harnessOf is the harness the spec names, claude-code where it names none.
@@ -94,7 +129,7 @@ func (p *Provider) accountFolder(harness, account string) (string, error) {
 	}
 	dir := filepath.Join(p.cfg.Logins, harness, account)
 	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-		return "", fmt.Errorf("the %s account %q has no login folder in the place", harness, account)
+		return "", fmt.Errorf("%w: %s of %s", ErrNoLogin, account, harness)
 	}
 
 	return dir, nil

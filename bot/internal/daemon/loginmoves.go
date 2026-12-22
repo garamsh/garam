@@ -251,8 +251,8 @@ func (m *LoginMoves) OwnLogin(harness string) bool {
 func (m *LoginMoves) Ready(name workspace.Name, botName, harness, account string) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if why, ok := m.held[account]; ok && harness == hostworkspace.ClaudeHarness {
-		return "the account " + account + " waits: " + why
+	if why := m.heldLocked(harness, account); why != "" {
+		return why
 	}
 	if hostworkspace.Profiles[harness].Records == "" {
 		return ""
@@ -294,6 +294,23 @@ func (m *LoginMoves) Ready(name workspace.Name, botName, harness, account string
 	}
 
 	return move.why
+}
+
+// Held answers why the account has no login folder yet, though it may hold a login: its earlier folder
+// is not set aside. It answers nothing for any other account.
+func (m *LoginMoves) Held(harness, account string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.heldLocked(harness, account)
+}
+
+func (m *LoginMoves) heldLocked(harness, account string) string {
+	if why, ok := m.held[account]; ok && harness == hostworkspace.ClaudeHarness {
+		return "the account " + account + " waits: " + why
+	}
+
+	return ""
 }
 
 // recordFolder is a folder that holds records of before.

@@ -529,6 +529,20 @@ describe("a conversation", () => {
     await within(shown()!).findByText("Mine");
   };
 
+  it("says whom an errand's bot wrote a comment for", async () => {
+    const held = two();
+    held.replies[0] = {
+      ...held.replies[0],
+      by: { id: "haru", name: "Haru", bot: true },
+      for: { id: "sam", name: "Sam", bot: false },
+    };
+    await show({ held });
+    await open();
+    expect(
+      within(shown()!).getByText(/^errand\.wrote bot=Haru .*owner=Sam /),
+    ).toBeVisible();
+  });
+
   it("is answered, and offers changing one's own words alone", async () => {
     const { comments, id } = await show({ held: two() });
     await open();

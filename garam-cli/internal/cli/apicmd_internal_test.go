@@ -36,7 +36,7 @@ func TestAPIOperations_PlaceEveryOperationOfTheSpecification(t *testing.T) {
 	}{
 		// The counts docs/architecture/cli.md §Coverage states; an
 		// operation added or removed changes both.
-		{"../../../api/openapi.yaml", "commands.yaml", apiOperations, 372},
+		{"../../../api/openapi.yaml", "commands.yaml", apiOperations, 381},
 	} {
 		t.Run(tc.config, func(t *testing.T) {
 			raw, err := os.ReadFile(tc.spec)

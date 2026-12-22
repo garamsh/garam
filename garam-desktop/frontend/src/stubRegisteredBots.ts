@@ -14,7 +14,7 @@ export const registrationOf = (over: Partial<Registration>): Registration => ({
   endedAt: "0001-01-01T00:00:00Z",
   isolation: "on_this_pc",
   workspaceKind: "",
-  removed: false,
+  disconnected: false,
   ...over,
 });
 

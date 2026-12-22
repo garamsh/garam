@@ -2,6 +2,9 @@
 // its state, in English. Merged into `en` in messages.en.ts.
 export const botsEn = {
   "botList.none": "No bots on this PC yet",
+  "botList.left": "Disconnected from the organization",
+  "botList.leftLine":
+    "This bot’s connection to the organization has ended. Its memory, files and your chats stay on this PC. You can go on using it or delete it.",
   "bot.back": "Back",
 
   "state.working": "Working",

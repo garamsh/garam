@@ -4,11 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
+	"net/http"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 
@@ -22,6 +26,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -376,7 +381,7 @@ func TestRegisteredBot_ARunningBotTellsItsOrganizationItIsHereAsTheBot(t *testin
 	assert.Len(t, org.present, 1, "an ended registration says nothing more")
 }
 
-func TestRegisteredBot_EndingRemovesTheBotFromThisPCAndItOpensNothing(t *testing.T) {
+func TestRegisteredBot_EndingStopsTheBotAndLeavesItWithItsOwnerAndItOpensNothing(t *testing.T) {
 	s, org, _, _, ended := beginRegisteredEnded(t)
 	ctx := t.Context()
 	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
@@ -391,8 +396,9 @@ func TestRegisteredBot_EndingRemovesTheBotFromThisPCAndItOpensNothing(t *testing
 	showing, err := s.hub.Organizations.Showing(ctx, bot)
 	require.NoError(t, err)
 	assert.Empty(t, showing, "untagged")
-	_, err = place.New(nil).Describe(ctx, bot)
-	assert.Error(t, err, "the bot is gone from this PC; it never became a personal bot")
+	described, err := place.New(nil).Describe(ctx, bot)
+	require.NoError(t, err, "the bot stays on this PC")
+	assert.True(t, described.Stopped, "and does not run on")
 	assert.Equal(t, []app.EndedNotice{{Organization: "acme", Name: "Scout"}}, *ended, "the owner is told")
 
 	_, state, ok, err := s.hub.Registered.Standing(ctx, bot)
@@ -421,7 +427,7 @@ func TestRegisteredBot_AnEndSyncedAgainIsFinishedOnceAndTheOwnerIsToldOnce(t *te
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	require.NoError(t, s.hub.Registered.Sync(ctx), "finished once")
 	_, err = place.New(nil).Describe(ctx, bot)
-	assert.Error(t, err, "the bot is removed")
+	require.NoError(t, err, "the bot stays")
 	assert.Equal(t, []app.EndedNotice{{Organization: "acme", Name: "Scout"}}, *ended, "the owner is told, once")
 }
 
@@ -476,8 +482,9 @@ func TestRegisteredBot_TheOrganizationEndingItIsReadOnTheNextSync(t *testing.T) 
 	assert.Equal(t, registeredbot.StateEnded, list[0].State)
 	showing, _ := s.hub.Organizations.Showing(ctx, bot)
 	assert.Empty(t, showing)
-	_, err = place.New(nil).Describe(ctx, bot)
-	assert.Error(t, err, "removed from this PC")
+	described, err := place.New(nil).Describe(ctx, bot)
+	require.NoError(t, err, "the bot stays on this PC")
+	assert.True(t, described.Stopped)
 	assert.Len(t, *ended, 1)
 }
 
@@ -645,6 +652,13 @@ type breakable struct {
 	broken bool
 }
 
+func (b *breakable) Unnarrow(ctx context.Context, name string) error {
+	if b.broken {
+		return errors.New("the daemon is busy")
+	}
+	return b.EgressPlace.Unnarrow(ctx, name)
+}
+
 func (b *breakable) NarrowEgress(ctx context.Context, name string, denied []string) error {
 	if b.broken {
 		return errors.New("the daemon is busy")
@@ -695,4 +709,123 @@ func TestRegisteredBot_IsContainedBeforeItIsActive(t *testing.T) {
 	all, err := s.hub.Participants.List(ctx)
 	require.NoError(t, err)
 	assert.Len(t, bots(all), 1)
+}
+
+// placed answers the Bot name as the daemon holds it.
+func placed(t *testing.T, name string) declared.Bot {
+	t.Helper()
+	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", v1alpha1.SocketPath())
+	}}}
+	response, err := client.Get("http://daemon" + v1alpha1.Prefix + "/objects/Bot/" + name)
+	require.NoError(t, err)
+	defer func() { _ = response.Body.Close() }()
+	var entry v1alpha1.Entry
+	require.NoError(t, json.NewDecoder(response.Body).Decode(&entry))
+	var bot declared.Bot
+	require.NoError(t, json.Unmarshal(entry.Object, &bot))
+	return bot
+}
+
+// deciding answers every check as denied, after asked ran.
+type deciding struct {
+	orgpolicy.Service
+	asked func()
+}
+
+func (d deciding) View(_ context.Context, _ string, checks []orgpolicy.Check) (orgpolicy.View, error) {
+	d.asked()
+	o := orgpolicy.Organization{ID: "acme"}
+	for _, c := range checks {
+		o.Decisions = append(o.Decisions, orgpolicy.Verdict{Check: c, Known: true})
+	}
+	return orgpolicy.View{Organizations: []orgpolicy.Organization{o}}, nil
+}
+
+// narrowings is what a Bot holds of an organization's narrowing.
+func narrowings(bot declared.Bot) []string {
+	held := []string{}
+	for _, name := range []string{v1alpha1.ForbidAnnotation, place.AnnotationDeclaredEgress, place.AnnotationDeclaredScreenEgress} {
+		if _, ok := bot.Annotations[name]; ok {
+			held = append(held, name)
+		}
+	}
+	return held
+}
+
+// registeredScout is a story with one active registered bot, the bot
+// and its registration.
+func registeredScout(t *testing.T, sets ...func(*app.HubParts)) (*story, *orgServer, registeredbot.Registration) {
+	t.Helper()
+	s, org, _, _ := beginRegistered(t, sets...)
+	_, err := s.hub.Registered.Request(t.Context(), "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(t.Context()))
+	list, err := s.hub.Registered.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	return s, org, list[0]
+}
+
+func TestRegisteredBot_EndingLiftsWhatTheOrganizationNarrowedAndForbade(t *testing.T) {
+	s, _, reg := registeredScout(t)
+	ctx := t.Context()
+	require.NoError(t, app.NewEgressNarrower(s.hub.Registered, deciding{asked: func() {}}, place.New(nil)).Narrow(ctx))
+	before := placed(t, reg.Bot)
+	require.Contains(t, narrowings(before), v1alpha1.ForbidAnnotation)
+	require.Contains(t, narrowings(before), place.AnnotationDeclaredEgress)
+	require.Empty(t, before.Spec.Permissions.Egress)
+
+	require.NoError(t, s.hub.Registered.End(ctx, reg.ID))
+
+	after := placed(t, reg.Bot)
+	assert.Empty(t, narrowings(after))
+	assert.NotEmpty(t, after.Spec.Permissions.Egress, "the hosts it was made with are declared again")
+	assert.Equal(t, before.Spec.Persona, after.Spec.Persona, "it stays the bot it was")
+}
+
+func TestRegisteredBot_ANarrowingThatFinishesAfterTheEndIsLiftedByTheNextRound(t *testing.T) {
+	s, _, reg := registeredScout(t)
+	ctx := t.Context()
+	var once sync.Once
+	narrower := app.NewEgressNarrower(s.hub.Registered, deciding{asked: func() {
+		once.Do(func() { require.NoError(t, s.hub.Registered.End(ctx, reg.ID)) })
+	}}, place.New(nil))
+
+	require.NoError(t, narrower.Narrow(ctx))
+	require.NotEmpty(t, narrowings(placed(t, reg.Bot)), "the narrowing was written after the end")
+	require.NoError(t, narrower.Narrow(ctx))
+
+	after := placed(t, reg.Bot)
+	assert.Empty(t, narrowings(after))
+	assert.NotEmpty(t, after.Spec.Permissions.Egress)
+	described, err := place.New(nil).Describe(ctx, reg.Bot)
+	require.NoError(t, err)
+	assert.True(t, described.Stopped)
+}
+
+func TestRegisteredBot_ABotItsOwnerStartedAgainRunsOnWhileTheEndIsRepeated(t *testing.T) {
+	egress := &breakable{EgressPlace: place.New(nil)}
+	s, _, reg := registeredScout(t, func(p *app.HubParts) { p.Egress = egress })
+	ctx := t.Context()
+	egress.broken = true
+	require.Error(t, s.hub.Registered.End(ctx, reg.ID))
+	described, err := place.New(nil).Describe(ctx, reg.Bot)
+	require.NoError(t, err)
+	require.True(t, described.Stopped)
+	_, err = place.New(nil).Start(ctx, reg.Bot)
+	require.NoError(t, err)
+
+	require.Error(t, s.hub.Registered.Sync(ctx))
+	described, err = place.New(nil).Describe(ctx, reg.Bot)
+	require.NoError(t, err)
+	assert.False(t, described.Stopped, "the bot is not stopped again")
+
+	egress.broken = false
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	described, err = place.New(nil).Describe(ctx, reg.Bot)
+	require.NoError(t, err)
+	assert.False(t, described.Stopped)
+	assert.Empty(t, narrowings(placed(t, reg.Bot)))
 }

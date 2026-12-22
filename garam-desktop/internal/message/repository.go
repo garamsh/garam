@@ -42,6 +42,8 @@ type Repository interface {
 	// Read marks the mail id read. It reports false for none of
 	// recipient's.
 	Read(ctx context.Context, recipient, id string) (bool, error)
+	// ReadChat marks read what sender chatted to recipient.
+	ReadChat(ctx context.Context, recipient, sender string) error
 	// Held answers the held messages, in order.
 	Held(ctx context.Context) ([]Message, error)
 	// Release sends the held message id, which wakes nobody. It reports

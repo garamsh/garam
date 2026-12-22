@@ -34,7 +34,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/store/` opens `$XDG_DATA_HOME/garam/desktop/hub.db`
   (`~/.local/share` where that is unset or relative), the file 0600 in
   a 0700 directory, and applies the migrations beyond its
-  `user_version`, refusing a database a newer app wrote.
+  `user_version`, refusing a database a newer app wrote. That version
+  counts the migrations applied, so a new one takes the number after
+  dev's last, which the package's test holds.
 - `internal/participant/` holds the participant and creating a bot,
   with its SQLite code in `sqlite/` and its daemon code in `daemon/`.
   The app keeps the owner at start, and `internal/app/` binds creating
@@ -84,7 +86,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   supersedes ADR 0230's topic conversations; migration 0039 folded the
   topics kept into it), and a bot's `send_chat` answers it.
   `internal/app/` binds sending, conversations, the inbox, held
-  messages, grant requests and the settings to the page.
+  messages, grant requests and the settings to the page. A chat a bot
+  sent the owner is unread until the page shows the chat
+  (`MessageService.MarkChatRead`), and `Conversations` answers each
+  one's unread count
+  ([ADR 0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
 - The owner's chat carries up to 10 files, each up to 10 MiB and all up
   to 25 MiB (`MessageService.SendMessageWithFiles`). The hub keeps each
   file's name, type and bytes in `message_files` with the message; an
@@ -999,9 +1005,25 @@ hub decides is how a bot reaches them:
   `RegisteredBots` speaks to garam, with the owner's session for the
   handshake (and for telling the organization how the bot is isolated
   when that changes) and the bot's delegated token for mail and the trace.
-  Ending a registration, by either side, removes the bot from this PC
-  and tells the owner on screen (`registeredbot:ended`); it never
-  becomes a personal bot, and what it built belongs to the organization.
+  Ending a registration, by either side or by leaving the
+  organization, deletes nothing (part of ADR-0394 decision 14,
+  [#3331](https://github.com/garamsh/garam/pull/3331)). The bot is
+  stopped, its app connections, tool forbid and egress narrowing are
+  lifted, and it stays on this PC with its memory, files and chats until
+  its owner deletes it; its owner alone talks with it, and it never
+  becomes a personal bot. It is stopped once (`halted`): while a later
+  step of the end fails and is repeated, a bot its owner started again
+  runs on. A sync, an end and a leave run one at a time, and each round
+  of the egress narrowing lifts what an ended bot still carries, so one
+  that finished after the end does not stay. The screen tells the owner
+  (`registeredbot:ended`) and the bot list marks it as disconnected from
+  the organization; neither says who ended it, which no answer tells.
+  Only an answer that says the registration ended does this: a read
+  that answers `ended`, or a 410 whose body says
+  `registration_state: "ended"`. Any other answer, a 404 included,
+  changes nothing. An ended registration is not read again, so the part
+  of the decision that connects a bot again on a later answer is not
+  built.
   A registered bot is served the messaging, board and Cowork tools alone
   (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
 - A registered bot uses its organization's app connections through

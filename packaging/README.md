@@ -108,6 +108,14 @@ Ubuntu's (ADR-0361). The profile adds no confinement; a person's additions go
 in `/etc/apparmor.d/local/garam-bwrap`. A removal unloads it and deletes the
 copy, and a purge deletes the profile's file.
 
+The `.deb` installs a second profile, `/etc/apparmor.d/garam-desktop`,
+attached to `/usr/bin/garam-desktop`: the app's WebKitGTK starts
+`/usr/bin/bwrap`, and on Ubuntu 24.04 the app stops as it opens without it
+(ADR-0384). It allows a user namespace and confines nothing; it is loaded,
+unloaded and purged with the other, and a person's additions go in
+`/etc/apparmor.d/local/garam-desktop`. `make package` fails where the
+`.deb` holds either profile's file no longer.
+
 It carries the daemon's files as `garam-bot-daemon` does: the
 `claude-code` adapter, which every Bot of the class `standard` starts
 in the host sandbox (ADR-0220), and both WorkspaceClasses, `standard`

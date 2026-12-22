@@ -70,6 +70,11 @@ grep -q '^  userns,$' /etc/apparmor.d/garam-bwrap || fail "the AppArmor profile 
 # It is attached to garam's own copy, never to /usr/bin/bwrap (ADR-0361).
 grep -q '^profile garam-bwrap /usr/lib/garam/bwrap ' /etc/apparmor.d/garam-bwrap || fail "the AppArmor profile is not attached to garam's copy of bubblewrap"
 grep -q -- '--sandbox-bwrap=/usr/lib/garam/bwrap' /usr/lib/systemd/user/garam-bot-daemon.service.d/bwrap.conf || fail "the daemon is not told to run garam's copy of bubblewrap"
+# The app's own, which lets its WebKitGTK sandbox start (ADR-0384).
+mode /etc/apparmor.d/garam-desktop "644 root:root"
+grep -q '^  userns,$' /etc/apparmor.d/garam-desktop || fail "the app's AppArmor profile does not allow userns"
+grep -q '^profile garam-desktop /usr/bin/garam-desktop flags=(unconfined) {$' /etc/apparmor.d/garam-desktop ||
+	fail "the app's AppArmor profile is not attached to the app, or confines it"
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
 mode /usr/lib/garam-bot/acp-adapter "755 root:root"
 mode /usr/lib/garam/sluice "755 root:root"
@@ -86,5 +91,11 @@ dpkg -r garam
 apt-get install -y -q --no-install-recommends "$bundle"
 dpkg -s garam >/dev/null 2>&1 || fail "the fresh install did not take"
 [ -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the fresh install did not enable the daemon"
+
+# A purge takes the profiles away.
+apt-get purge -y -q garam
+for file in /etc/apparmor.d/garam-bwrap /etc/apparmor.d/garam-desktop; do
+	[ ! -e "$file" ] || fail "the purge left $file"
+done
 
 echo "install test: $bundle passed"

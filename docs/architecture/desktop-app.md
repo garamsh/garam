@@ -909,6 +909,13 @@ update
   included
   ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md),
   ADR-0331).
+- The `garam` `.deb` attaches an AppArmor profile to
+  `/usr/bin/garam-desktop` that allows user namespaces and confines
+  nothing, so the app's WebKitGTK sandbox starts where AppArmor
+  restricts them
+  ([ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)).
+  `packaging/apparmor/garam-desktop` is authoritative for what it holds.
+  The separate `garam-desktop` `.deb` carries none.
 - The app looks for a newer version itself: `UpdateService.CheckUpdate`
   reads the release storage's `index.json` (ADR-0231), at
   `GARAM_RELEASES_URL` (default `https://dl.garam.sh/garam`), and
@@ -993,6 +1000,8 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
+  — the `.deb`'s AppArmor profile of the app
 - [ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)
   — a bot talked to in Chat alone, Bots as one table of every bot of
   the space with where each runs, the chosen bots started or paused

@@ -1138,4 +1138,11 @@ test("names a correspondent by its organization only when the server found it th
   const unknown = await shown(Standing.StandingUnknown);
   expect(unknown.textContent).not.toContain("Acme");
   expect(unknown.textContent).toContain("Unverified");
+
+  fireEvent.click(unknown);
+
+  const head = screen
+    .getByRole("region", { name: "Opened" })
+    .querySelector("header") as HTMLElement;
+  expect(head.textContent).not.toContain("Acme");
 });

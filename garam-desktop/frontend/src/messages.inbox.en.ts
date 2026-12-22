@@ -84,4 +84,23 @@ export const inboxEn = {
   "held.readFailed": "Couldn’t read the conversation: {reason}",
   "held.noChat": "{sender} and {recipient} haven’t chatted yet.",
   "store.waitingCount": "{count} waiting for you",
+  "heldTask.assign": "{bot} wants to give {to} a task",
+  "heldTask.ask": "{bot} wants to ask {to} about a task",
+  "heldTask.noRule": "No rule lets this bot send this yet.",
+  "heldTask.running": "Being done now.",
+  "heldTask.unknown":
+    "It isn’t known whether this was made. Look in Cowork, then delete it.",
+  "heldTask.due": "Due {due}",
+  "heldTask.question": "Question: {text}",
+  "heldTask.approve": "Approve",
+  "heldTask.alwaysRecipient": "Always allow to {to}",
+  "heldTask.alwaysOrganization": "Always allow to anyone in this organization",
+  "heldTask.alwaysCovers":
+    "Always allowing covers this bot’s mail as well as its tasks.",
+  "heldTask.refuse": "Refuse",
+  "heldTask.delete": "Delete",
+  "heldTask.noAnswer":
+    "No answer came. It may have been done, so look before you try again.",
+  "heldTask.approveFailed": "Couldn’t approve the task: {reason}",
+  "heldTask.refuseFailed": "Couldn’t drop the task: {reason}",
 } as const;

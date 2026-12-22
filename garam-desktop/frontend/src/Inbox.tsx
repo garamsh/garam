@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sentWhen } from "./ChatList";
 import type { CoworkCore } from "./cowork";
 import { GrantAsk, grantAsk } from "./GrantAsk";
-import { HeldMessage } from "./HeldMessage";
+import { HeldMessage, HeldTaskRequest } from "./HeldMessage";
 import type { OrgMail, OrgMailPage } from "./orgMail";
 import {
   type Conversation,
@@ -53,6 +53,8 @@ import {
 } from "./organizationTags";
 import { type Registration, RegistrationState } from "./registeredBots";
 import { answeredInTime, type InboxNotices } from "./tasks";
+import type { HeldTask } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/bottool";
+import { Move } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import { usePolled } from "./usePolled";
 
@@ -76,8 +78,8 @@ type Tab = "tasks" | "notifications";
 // The messages exchanged with one counterpart, oldest first.
 type Thread = { with: string; mails: Mail[]; unread: number };
 
-// A notification: a choice a bot asks, a request for a grant and a
-// message no rule allows, which need the owner, a bot's answer in
+// A notification: a choice a bot asks, a request for a grant, a message
+// and a task no rule allows, which need the owner, a bot's answer in
 // Chat, which points there, what a change to a page tells them, or the
 // mail an organization's administrator sent to every member, which only
 // informs.
@@ -85,6 +87,7 @@ type Notice =
   | { ask: Ask }
   | { grant: GrantRequest }
   | { held: Sent }
+  | { heldTask: HeldTask }
   | { answer: Conversation }
   | { cowork: document.TaskNotice }
   | { orgMail: OrgMail };
@@ -96,11 +99,13 @@ const noticeKey = (notice: Notice) =>
       ? `grant:${notice.grant.id}`
       : "held" in notice
         ? `held:${notice.held.id}`
-        : "orgMail" in notice
-          ? `orgMail:${notice.orgMail.id}`
-          : "cowork" in notice
-            ? `cowork:${notice.cowork.org ?? ""}/${notice.cowork.id}`
-            : `answer:${notice.answer.with}`;
+        : "heldTask" in notice
+          ? `heldTask:${notice.heldTask.id}`
+          : "orgMail" in notice
+            ? `orgMail:${notice.orgMail.id}`
+            : "cowork" in notice
+              ? `cowork:${notice.cowork.org ?? ""}/${notice.cowork.id}`
+              : `answer:${notice.answer.with}`;
 
 const needsYou = (notice: Notice) =>
   !("answer" in notice) && !("orgMail" in notice) && !("cowork" in notice);
@@ -131,7 +136,7 @@ const reasonOf = (notice: Notice): Reason =>
     ? "ask"
     : "grant" in notice
       ? "grant"
-      : "held" in notice
+      : "held" in notice || "heldTask" in notice
         ? "held"
         : "orgMail" in notice
           ? "orgMail"
@@ -158,6 +163,52 @@ export function threadsOf(mails: readonly Mail[], reader: string): Thread[] {
     byWith.set(other, thread);
   }
   return [...byWith.values()].reverse();
+}
+
+// The names of the members of the organizations whose bots have a task
+// held, by their ID; one not read yet goes by its ID.
+function useMembers(
+  cowork: CoworkCore | undefined,
+  registered: Registration[] | undefined,
+  held: HeldTask[] | undefined,
+) {
+  const [members, setMembers] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  );
+  const orgs = [
+    ...new Set(
+      (held ?? [])
+        .filter((one) => one.organization)
+        .flatMap(
+          (one) =>
+            registered?.find((of) => of.bot === one.bot)?.organization ?? [],
+        ),
+    ),
+  ]
+    .sort()
+    .join("\n");
+  useEffect(() => {
+    if (!cowork || !orgs) return;
+    let current = true;
+    for (const org of orgs.split("\n"))
+      cowork
+        .coworkSpace(org)
+        .people()
+        .then(
+          (all) =>
+            current &&
+            setMembers(
+              (was) =>
+                new Map([...was, ...all.map((p) => [p.id, p.name] as const)]),
+            ),
+          // The ID stands where the organization does not answer.
+          () => undefined,
+        );
+    return () => {
+      current = false;
+    };
+  }, [cowork, orgs]);
+  return members;
 }
 
 // Without tasks there are no notices of a page.
@@ -220,6 +271,9 @@ export function Inbox({
   const read = useCallback(() => core.exchanged(box), [core, box]);
   const { data: mails, failure, refresh } = usePolled(read);
   const held = usePolled(core.heldMessages);
+  const heldTasks = usePolled(core.heldTasks);
+  // What came of the last decision of a held task.
+  const [taskSaid, setTaskSaid] = useState<string>();
   const grants = usePolled(core.grantRequests);
   const asks = usePolled(core.ownerAsks);
   const chats = usePolled(useCallback(() => core.conversations(OWNER), [core]));
@@ -270,6 +324,7 @@ export function Inbox({
         ...(asks.data ?? []).map((one) => ({ ask: one })),
         ...(grants.data ?? []).map((one) => ({ grant: one })),
         ...(held.data ?? []).map((one) => ({ held: one })),
+        ...(heldTasks.data ?? []).map((one) => ({ heldTask: one })),
         // A bot's answer in Chat: the chat's last word is the bot's.
         ...(chats.data ?? [])
           .filter((one) => isBot(one.with) && one.last.sender === one.with)
@@ -334,6 +389,16 @@ export function Inbox({
         : t("inbox.outside"),
   });
 
+  const members = useMembers(cowork, registered, heldTasks.data);
+  // Whom a held task is for: a member of the bot's organization, or a
+  // participant on this PC.
+  const toName = (one: HeldTask) =>
+    one.organization
+      ? (members.get(one.to) ?? one.to)
+      : one.to === OWNER
+        ? t("inbox.you")
+        : names(one.to);
+
   const noticeSender = (one: Notice) =>
     "ask" in one
       ? one.ask.bot
@@ -341,11 +406,13 @@ export function Inbox({
         ? one.grant.principal
         : "held" in one
           ? one.held.sender
-          : "orgMail" in one
-            ? one.orgMail.organization
-            : "cowork" in one
-              ? one.cowork.by.id
-              : one.answer.with;
+          : "heldTask" in one
+            ? one.heldTask.bot
+            : "orgMail" in one
+              ? one.orgMail.organization
+              : "cowork" in one
+                ? one.cowork.by.id
+                : one.answer.with;
   const noticeFrom = (one: Notice) => {
     const id = noticeSender(one);
     if ("cowork" in one) {
@@ -403,6 +470,7 @@ export function Inbox({
     setComposing(false);
     setSelected(key);
     setMarkFailure(undefined);
+    setTaskSaid(undefined);
   };
   const openThread = (thread: Thread, pointer: boolean) => {
     open(`thread:${thread.with}`, pointer);
@@ -456,6 +524,7 @@ export function Inbox({
         pageNotices.failure ??
         asks.failure ??
         held.failure ??
+        heldTasks.failure ??
         grants.failure ??
         chats.failure ??
         orgMails.failure)
@@ -465,6 +534,7 @@ export function Inbox({
     asks.data &&
     grants.data &&
     held.data &&
+    heldTasks.data &&
     chats.data &&
     orgMails.data &&
     (!calls || pageNotices.data)
@@ -535,6 +605,11 @@ export function Inbox({
                 ))}
               </div>
             )}
+            {taskSaid && (
+              <p role="alert" className="text-xs text-danger">
+                {taskSaid}
+              </p>
+            )}
             {readFailure && (
               <p role="alert" className="text-xs text-danger">
                 {t("inbox.readFailed", { reason: readFailure })}
@@ -577,11 +652,13 @@ export function Inbox({
                           ? one.grant.askedAt
                           : "held" in one
                             ? one.held.sentAt
-                            : "orgMail" in one
-                              ? one.orgMail.sentAt
-                              : "cowork" in one
-                                ? one.cowork.at
-                                : one.answer.last.sentAt;
+                            : "heldTask" in one
+                              ? one.heldTask.heldAt
+                              : "orgMail" in one
+                                ? one.orgMail.sentAt
+                                : "cowork" in one
+                                  ? one.cowork.at
+                                  : one.answer.last.sentAt;
                     return (
                       <li key={noticeKey(one)}>
                         {head && (
@@ -606,16 +683,27 @@ export function Inbox({
                                 : firstLine(one.ask.question)
                               : "grant" in one
                                 ? grantAsk(one.grant, names, connectorName, t)
-                                : "held" in one
-                                  ? t("held.wants", {
-                                      sender: names(one.held.sender),
-                                      recipient: names(one.held.recipient),
-                                    })
-                                  : "orgMail" in one
-                                    ? one.orgMail.subject
-                                    : "cowork" in one
-                                      ? one.cowork.title || t("inbox.untitled")
-                                      : firstLine(one.answer.last.body)
+                                : "heldTask" in one
+                                  ? t(
+                                      one.heldTask.move === Move.MoveAsk
+                                        ? "heldTask.ask"
+                                        : "heldTask.assign",
+                                      {
+                                        bot: names(one.heldTask.bot),
+                                        to: toName(one.heldTask),
+                                      },
+                                    )
+                                  : "held" in one
+                                    ? t("held.wants", {
+                                        sender: names(one.held.sender),
+                                        recipient: names(one.held.recipient),
+                                      })
+                                    : "orgMail" in one
+                                      ? one.orgMail.subject
+                                      : "cowork" in one
+                                        ? one.cowork.title ||
+                                          t("inbox.untitled")
+                                        : firstLine(one.answer.last.body)
                           }
                           sender={shownAs.sender}
                           organization={shownAs.organization}
@@ -859,6 +947,18 @@ export function Inbox({
                   held={notice.held}
                   names={names}
                   done={held.refresh}
+                  leave={() => setSelected(undefined)}
+                />
+              )}
+              {"heldTask" in notice && (
+                <HeldTaskRequest
+                  key={notice.heldTask.id}
+                  core={core}
+                  held={notice.heldTask}
+                  bot={names(notice.heldTask.bot)}
+                  to={toName(notice.heldTask)}
+                  said={setTaskSaid}
+                  done={heldTasks.refresh}
                   leave={() => setSelected(undefined)}
                 />
               )}

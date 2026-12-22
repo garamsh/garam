@@ -257,15 +257,18 @@ func (v *Vault) Comments(id string) ([]byte, error) {
 	return v.get(commentsName(id), id, "comments", 0)
 }
 
+// asideExt ends the name of a file of comments set aside.
+const asideExt = ".damaged"
+
 // SetCommentsAside renames the page's comments, as they are, to a name
-// nothing opens or removes.
+// nothing opens, removed only with the page.
 func (v *Vault) SetCommentsAside(id, stamp string) error {
 	name := commentsName(id)
 	data, err := v.files.read(name)
 	if err != nil {
 		return err
 	}
-	if err := v.files.write(name+"."+stamp+".damaged", data); err != nil {
+	if err := v.files.write(name+"."+stamp+asideExt, data); err != nil {
 		return err
 	}
 	return v.removeFile(name)
@@ -290,10 +293,14 @@ func (v *Vault) Remove(id string) error {
 }
 
 // ownedBy says whether the file name is one of the page id's: the page,
-// a version "<id>.v<n>.cw", its file, its log or its comments.
+// a version "<id>.v<n>.cw", its file, its log, its comments or comments
+// of it set aside.
 func ownedBy(id, name string) bool {
 	switch name {
 	case pageName(id), fileName(id), logName(id), commentsName(id):
+		return true
+	}
+	if strings.HasPrefix(name, commentsName(id)+".") && strings.HasSuffix(name, asideExt) {
 		return true
 	}
 	rest, ok := strings.CutPrefix(name, id+".v")

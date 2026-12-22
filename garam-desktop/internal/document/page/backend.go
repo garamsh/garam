@@ -100,7 +100,8 @@ func (d dirBackend) names() ([]string, error) {
 	}
 	var out []string
 	for _, e := range entries {
-		if e.Type().IsRegular() && strings.HasSuffix(e.Name(), ext) {
+		if e.Type().IsRegular() &&
+			(strings.HasSuffix(e.Name(), ext) || strings.HasSuffix(e.Name(), asideExt)) {
 			out = append(out, e.Name())
 		}
 	}

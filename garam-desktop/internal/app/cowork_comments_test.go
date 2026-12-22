@@ -612,6 +612,77 @@ func TestAShareKeptWithoutAnAccountTakesTheOneThatReadsTheCopy(t *testing.T) {
 	assert.Equal(t, owner.ID, account())
 }
 
+func TestAnAccountChangedBetweenTwoReadsKeepsTheShare(t *testing.T) {
+	d := talk(t)
+	// A share kept before accounts were.
+	state := d.state(t)
+	state.Account, state.AccountName = "", ""
+	require.NoError(t, d.home.Shares().Keep(t.Context(), d.page.ID, state))
+	reads := 0
+	d.platform.before = func(call string) error {
+		if call != "read" {
+			return nil
+		}
+		if reads++; reads == 1 {
+			return nil
+		}
+		d.platform.who = account.Person{ID: "grn:user:other", Name: "other"}
+		return errNoCopy
+	}
+
+	_, err := d.shares.CoworkSharing(t.Context(), d.page.ID)
+
+	assert.True(t, document.Coded(err, "cowork.other_account"), "%v", err)
+	d.shared(t, 1)
+}
+
+// A share that did not finish leaves a copy with no recipient, which
+// takes no sync, and the person then deletes words of the page.
+func TestSharingAgainPutsTheBodyBeforeAnyoneIsGivenIt(t *testing.T) {
+	stops := map[string]func(t *testing.T, d *desk){
+		"a first share": func(t *testing.T, d *desk) {
+			d.platform.before = failsOn("share", errors.New("stopped here"))
+			_, err := d.shares.SetCoworkShares(t.Context(), d.page.ID, []document.ShareDraft{{Recipient: bob}})
+			require.Error(t, err)
+		},
+		"ending a share": func(t *testing.T, d *desk) {
+			d.share(t)
+			d.platform.before = failsOn("delete", errors.New("stopped here"))
+			require.Error(t, d.unshare(t))
+		},
+	}
+	for name, stop := range stops {
+		t.Run(name, func(t *testing.T) {
+			d := newDesk(t, "Keep this. SECRET.")
+			stop(t, d)
+			body := "Keep this."
+			p, err := d.home.Page(t.Context(), d.page.ID)
+			require.NoError(t, err)
+			_, err = d.home.ChangePage(t.Context(), participant.OwnerID, d.page.ID,
+				document.CoworkPageEdit{Body: &body, Version: p.Version})
+			require.NoError(t, err)
+			require.NoError(t, d.shares.SyncCoworkShares(t.Context()))
+
+			// A body that does not go up is given to no one.
+			d.platform.before = failsOn("put", errors.New("stopped here"))
+			_, err = d.shares.SetCoworkShares(t.Context(), d.page.ID, []document.ShareDraft{{Recipient: bob}})
+			require.Error(t, err)
+			assert.Empty(t, d.platform.shares[d.page.ID])
+
+			var calls []string
+			d.platform.before = func(call string) error {
+				if call == "put" || call == "share" {
+					calls = append(calls, call+" "+d.platform.copies[d.page.ID].Body)
+				}
+				return nil
+			}
+			d.share(t)
+
+			assert.Equal(t, []string{"put Keep this. SECRET.", "share Keep this."}, calls)
+		})
+	}
+}
+
 func TestAPlaceFollowsARecipientsMergedEdit(t *testing.T) {
 	d := newDesk(t, "The pelican lands at dawn.")
 	d.add(t, document.CommentDraft{Body: "mine", Place: &document.CommentPlaceDraft{Quote: "pelican"}})
@@ -779,6 +850,14 @@ func TestDamagedCommentsLeaveTheCopysListAndAreSetAsideWhenAsked(t *testing.T) {
 	d.start(t)
 	require.NoError(t, d.unshare(t))
 	assert.Equal(t, everything, d.kept(t))
+
+	// Deleting the page for good takes what was set aside with it.
+	require.NoError(t, d.home.TrashPage(t.Context(), participant.OwnerID, d.page.ID))
+	require.NoError(t, d.home.PurgePage(t.Context(), d.page.ID))
+	require.NoError(t, filepath.WalkDir(d.root, func(path string, _ fs.DirEntry, err error) error {
+		assert.NotContains(t, path, d.page.ID)
+		return err
+	}))
 }
 
 func TestCommentsThatOpenAreNotSetAside(t *testing.T) {

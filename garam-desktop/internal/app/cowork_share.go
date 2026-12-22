@@ -173,7 +173,7 @@ func (s *CoworkShareService) read(ctx context.Context, id string) (document.Shar
 	if err != nil || !shared {
 		return document.SharedCopy{}, false, err
 	}
-	if _, err := s.sharer(ctx, id, state); err != nil {
+	if state, err = s.sharer(ctx, id, state); err != nil {
 		return document.SharedCopy{}, false, err
 	}
 	c, err := s.copies.SharedCopy(ctx, id)
@@ -309,6 +309,8 @@ func (s *CoworkShareService) change(ctx context.Context, n document.Node, shares
 		if err := s.makeCopy(ctx, n); err != nil {
 			return false, err
 		}
+	} else if err := s.refresh(ctx, n.ID, state); err != nil {
+		return false, err
 	}
 	if _, err := s.copies.SetSharedCopyShares(ctx, n.ID, shares); err != nil {
 		return earlier, err
@@ -318,6 +320,41 @@ func (s *CoworkShareService) change(ctx context.Context, n document.Node, shares
 		slog.Warn("a shared page's earlier reading was not dropped", "page", n.ID, "error", err)
 	}
 	return earlier, nil
+}
+
+// refresh puts the page as it stands on its copy, taking in first what
+// was written there, so that who is then given the copy reads nothing
+// since deleted here. The page is held.
+func (s *CoworkShareService) refresh(ctx context.Context, id string, state document.ShareState) error {
+	n, err := s.pages.PageNode(ctx, id)
+	if err != nil {
+		return err
+	}
+	c, err := s.copies.SharedCopy(ctx, id)
+	if err != nil {
+		return err
+	}
+	if n, state, err = s.takeIn(ctx, n, state, c); err != nil {
+		return err
+	}
+	state, err = s.push(ctx, id, n, state)
+	// What was taken in stays taken in where the copy takes nothing.
+	return errors.Join(err, s.states.Keep(ctx, id, state))
+}
+
+// push writes the page n over its copy where they differ, and answers
+// what the copy then holds.
+func (s *CoworkShareService) push(ctx context.Context, id string, n document.Node, state document.ShareState) (document.ShareState, error) {
+	name := document.CopyName(n.Name)
+	if name == state.Name && n.Body == state.Body {
+		return state, nil
+	}
+	put, err := s.copies.PutSharedCopy(ctx, id, name, n.Body, state.Version)
+	if err != nil {
+		return state, err
+	}
+	state.Version, state.Name, state.Body = put.Version, put.Name, put.Body
+	return state, nil
 }
 
 // commented says whether this PC holds a comment on the page.
@@ -479,18 +516,14 @@ func (s *CoworkShareService) sync(ctx context.Context, id string, state document
 	if len(c.Shares) == 0 {
 		return s.states.Keep(ctx, id, state)
 	}
-	name := document.CopyName(n.Name)
-	if name != state.Name || n.Body != state.Body {
-		put, err := s.copies.PutSharedCopy(ctx, id, name, n.Body, state.Version)
-		if errors.Is(err, document.ErrCopyVersion) {
-			// A recipient wrote since the read: the next sync takes it in.
-			s.touch()
-			return s.states.Keep(ctx, id, state)
-		}
-		if err != nil {
-			return err
-		}
-		state.Version, state.Name, state.Body = put.Version, put.Name, put.Body
+	state, err = s.push(ctx, id, n, state)
+	if errors.Is(err, document.ErrCopyVersion) {
+		// A recipient wrote since the read: the next sync takes it in.
+		s.touch()
+		err = nil
+	}
+	if err != nil {
+		return err
 	}
 	return s.states.Keep(ctx, id, state)
 }

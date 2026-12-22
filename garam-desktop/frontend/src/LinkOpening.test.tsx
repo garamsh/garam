@@ -104,7 +104,7 @@ test("a link a bot sends in a chat opens outside the app", async () => {
       core={stubCore({
         ...hub,
         conversations: async () => [
-          { with: "ada", last: { ...sent, task: TaskState.$zero } },
+          { with: "ada", unread: 0, last: { ...sent, task: TaskState.$zero } },
         ],
         conversation: async () => [{ ...sent, task: TaskState.$zero }],
       })}

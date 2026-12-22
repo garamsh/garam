@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ChatList } from "./ChatList";
+import { NewChat } from "./NewChat";
 import { LanguageProvider } from "./i18n";
 import { PauseDialog } from "./PauseDialog";
 import { RestartDialog } from "./RestartDialog";
@@ -34,21 +35,27 @@ test("the chat list is in Korean", () => {
     <ChatList
       chats={[{ id: "b", name: "Ada" } as never]}
       everyone={[]}
-      last={new Map()}
-      working={new Set(["b"])}
-      where={new Map()}
-      finding={true}
-      query=""
-      setQuery={vi.fn()}
-      stopFinding={vi.fn()}
+      unread={new Map([["b", 3]])}
       choose={vi.fn()}
       reading={false}
     />,
   );
 
   expect(screen.getByRole("navigation", { name: "채팅 목록" })).toBeTruthy();
-  expect(screen.getByRole("img", { name: "작업 중" })).toBeTruthy();
-  expect(screen.getByRole("textbox", { name: "봇 찾기" })).toBeTruthy();
+  expect(screen.getByText("읽지 않은 메시지 3개")).toBeTruthy();
+  cleanup();
+
+  korean(
+    <NewChat
+      everyone={[]}
+      where={new Map()}
+      close={vi.fn()}
+      choose={vi.fn()}
+    />,
+  );
+
+  expect(screen.getByRole("dialog", { name: "새 채팅" })).toBeTruthy();
+  expect(screen.getByPlaceholderText("봇 이름")).toBeTruthy();
 });
 
 test("the pause and restart dialogs are in Korean", () => {

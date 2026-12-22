@@ -893,7 +893,9 @@ The browser listener's contract is versioned by its paths
   share names one page without those under it.
   garam-server answers 404 on them until it pins the revision that
   carries them and serves them. A task's rules are
-  `lib/cowork/task.go`'s and a question's `lib/cowork/question.go`'s.
+  `lib/cowork/task.go`'s and a question's `lib/cowork/question.go`'s;
+  a task whose assignee changes takes back every open question
+  ([ADR-0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)).
 - **Conversations on a Cowork page are specified and not built**
   ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
   The comment lists answer `threads` with where each one's words stand

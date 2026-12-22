@@ -12,6 +12,7 @@ import {
 } from "@garam/design/cowork/page/use-page";
 import type { Page } from "@garam/design/cowork/port/model";
 import { PageTree } from "@garam/design/cowork/tree/page-tree";
+import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import { Button } from "@garam/design/ui/button";
 import {
   BrainIcon,
@@ -167,6 +168,9 @@ export const strandedCowork = (
 // Forgets what the organizations' Cowork holds: nobody is signed in to
 // write it.
 export const dropCowork = (core: CoworkCore) => {
+  // The shared screens hold what was typed and not sent; this app keeps
+  // none of it anywhere else.
+  forgetUnsent();
   for (const [key, one] of keptOn(core))
     if (one.account !== "") {
       dropAll(one.port);
@@ -367,6 +371,8 @@ function SpaceCowork({
     },
     lang: spoken,
     viewer,
+    // What is typed and not sent is kept by these two.
+    signedIn: { person: owner || OWNER, org: space },
     people: [...named.values()],
     teams: [],
     find: port,

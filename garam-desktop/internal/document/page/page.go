@@ -32,6 +32,9 @@ type Page struct {
 	File      *FileInfo  `json:"file,omitempty"`
 	// Runs are the runs of bots on the page, the oldest first.
 	Runs []Run `json:"runs,omitempty"`
+	// Tasks is what the personal tasks keep beside the page, as
+	// document.TaskRecord encodes. A version holds none.
+	Tasks json.RawMessage `json:"tasks,omitempty"`
 	// Extra keeps what the first-start reshape found and no field of a
 	// page holds, verbatim: a value a drawer defined no field for, a key
 	// of an old file's head, the shown view of a drawer. Nothing the

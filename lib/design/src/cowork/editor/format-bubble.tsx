@@ -8,7 +8,13 @@ import {
   LinkIcon,
   StrikethroughIcon,
 } from "lucide-react";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { safeHref } from "./caret";
@@ -30,11 +36,21 @@ export interface LinkTarget {
   title: string;
 }
 
-interface Words {
+// What the marks are said and a link is made with.
+export interface Marks {
   t: (word: FormatWord) => string;
   // The live pages whose title holds `query`, newest first, at most
   // five.
   findPages: (query: string) => LinkTarget[];
+}
+
+// What the bubble makes of the words chosen, beside marking them.
+interface Making {
+  // Makes a task of the words, which are in `line`.
+  task?: {
+    label: string;
+    make: (words: string, line: HTMLElement) => void;
+  };
 }
 
 // What a link is being made of: the words chosen, kept while the
@@ -47,8 +63,10 @@ interface Linking {
 // Marks for the words chosen: shown only while text in a line that can
 // carry marks is selected, above the selection, and gone the moment
 // the selection is. Ctrl+B and Ctrl+I do the same without it. A link
-// names a page by its title or the web by an address.
-export function FormatBubble({ t, findPages }: Words) {
+// names a page by its title or the web by an address. An app that has no
+// words for the marks leaves them out.
+export function FormatBubble({ t, findPages, task }: Partial<Marks> & Making) {
+  const words: Marks | undefined = t && findPages && { t, findPages };
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const [linking, setLinking] = useState<Linking | null>(null);
   const holding = useRef(false);
@@ -71,6 +89,53 @@ export function FormatBubble({ t, findPages }: Words) {
     document.addEventListener("selectionchange", follow);
     return () => document.removeEventListener("selectionchange", follow);
   }, []);
+
+  // The words, while the focus is on the buttons.
+  const kept = useRef<{ range: Range; line: HTMLElement } | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const back = () => {
+    const was = kept.current;
+    if (!was) return;
+    kept.current = null;
+    holding.current = false;
+    was.line.focus();
+    const sel = getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(was.range);
+  };
+  const buttons = () => [...(bar.current?.querySelectorAll("button") ?? [])];
+  // Alt+F10 goes from the words to the buttons, as it does in other
+  // editors' toolbars.
+  const reach = useEffectEvent((e: globalThis.KeyboardEvent) => {
+    if (e.key !== "F10" || !e.altKey || !at || linking) return;
+    const sel = getSelection();
+    const node = sel?.anchorNode;
+    const el = node instanceof Element ? node : node?.parentElement;
+    const line = el?.closest<HTMLElement>("[data-marks]");
+    if (!sel?.rangeCount || !line) return;
+    e.preventDefault();
+    kept.current = { range: sel.getRangeAt(0).cloneRange(), line };
+    holding.current = true;
+    buttons()[0]?.focus();
+  });
+  useEffect(() => {
+    const keys = (e: globalThis.KeyboardEvent) => reach(e);
+    addEventListener("keydown", keys);
+    return () => removeEventListener("keydown", keys);
+  }, []);
+  const steer = (e: KeyboardEvent) => {
+    if (!kept.current) return;
+    const all = buttons();
+    const from = all.indexOf(e.target as HTMLButtonElement);
+    if (from < 0) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      const step = e.key === "ArrowRight" ? 1 : all.length - 1;
+      all[(from + step) % all.length].focus();
+    } else if (e.key === "Escape") back();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
 
   if (!at) return null;
 
@@ -110,16 +175,38 @@ export function FormatBubble({ t, findPages }: Words) {
     sel?.addRange(was.range);
     if (href) document.execCommand("createLink", false, href);
   };
-  const marks = [
-    ["bold", BoldIcon, t("bold")],
-    ["italic", ItalicIcon, t("italic")],
-    ["strikeThrough", StrikethroughIcon, t("strike")],
-    ["code", CodeIcon, t("code")],
-  ] as const;
+  const marks = words
+    ? ([
+        ["bold", BoldIcon, words.t("bold")],
+        ["italic", ItalicIcon, words.t("italic")],
+        ["strikeThrough", StrikethroughIcon, words.t("strike")],
+        ["code", CodeIcon, words.t("code")],
+      ] as const)
+    : [];
+  const makeTask = () => {
+    const sel = getSelection();
+    const node = sel?.anchorNode;
+    const el = node instanceof Element ? node : node?.parentElement;
+    const line = el?.closest<HTMLElement>("[data-marks]");
+    if (!sel || !line) return;
+    setAt(null);
+    task?.make(sel.toString(), line);
+  };
 
   return createPortal(
     <div
+      ref={bar}
       role="toolbar"
+      aria-keyshortcuts="Alt+F10"
+      onKeyDown={steer}
+      // A button pressed from the keyboard works on the words as one
+      // pressed with a pointer does, with the focus in their line.
+      onClickCapture={back}
+      onBlur={(e) => {
+        if (!kept.current || bar.current?.contains(e.relatedTarget)) return;
+        kept.current = null;
+        holding.current = false;
+      }}
       style={{ left: at.x, top: at.y - 8 }}
       className="fixed z-50 flex -translate-x-1/2 -translate-y-full animate-in gap-0.5 rounded-lg border bg-popover p-0.5 shadow-md duration-100 fade-in-0"
       // Pressing a mark must not take the selection away; the link's
@@ -128,10 +215,19 @@ export function FormatBubble({ t, findPages }: Words) {
         if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
       }}
     >
-      {linking ? (
-        <LinkField done={endLink} t={t} findPages={findPages} />
+      {linking && words ? (
+        <LinkField done={endLink} {...words} />
       ) : (
         <>
+          {task && (
+            <button
+              type="button"
+              onClick={makeTask}
+              className="flex h-8 items-center rounded-md px-2 text-sm hover:bg-muted touch:h-11"
+            >
+              {task.label}
+            </button>
+          )}
           {marks.map(([command, Icon, label]) => (
             <button
               key={command}
@@ -146,15 +242,17 @@ export function FormatBubble({ t, findPages }: Words) {
               <Icon className="size-4" />
             </button>
           ))}
-          <button
-            type="button"
-            aria-label={t("link.make")}
-            title={t("link.make")}
-            onClick={startLink}
-            className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground touch:size-11"
-          >
-            <LinkIcon className="size-4" />
-          </button>
+          {words && (
+            <button
+              type="button"
+              aria-label={words.t("link.make")}
+              title={words.t("link.make")}
+              onClick={startLink}
+              className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground touch:size-11"
+            >
+              <LinkIcon className="size-4" />
+            </button>
+          )}
         </>
       )}
     </div>,
@@ -168,7 +266,7 @@ function LinkField({
   done,
   t,
   findPages,
-}: Words & { done: (href?: string) => void }) {
+}: Marks & { done: (href?: string) => void }) {
   const [q, setQ] = useState("");
   const [chosen, setChosen] = useState(0);
   const query = q.trim();

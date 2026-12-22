@@ -917,6 +917,41 @@ paths:
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
+  /v1/me/password:
+    put:
+      operationId: changeMyPassword
+      tags: [auth]
+      summary: Change the signed-in user's password.
+      description: >-
+        Replaces the password of the account the session names, given the
+        current one, and ends every other sign-in of that account:
+        browser, desktop and CLI sessions with their refresh tokens. The
+        sign-in the request is made on stays. A wrong current password is
+        refused as a wrong sign-in is (ADR-0041) and counts against the
+        same bound, so this answers 429 under load; the new password is
+        bounded as at registration. An account that has no password
+        answers 409. Only a browser session may call it: a CLI's or a
+        desktop's session answers 403, and a bot's, a delegated or a
+        connection token names no session and answers 401.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+      responses:
+        '204':
+          description: Changed.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
   /v1/me/preferences:
     get:
       operationId: getMyPreferences
@@ -8808,7 +8843,8 @@ paths:
         its kind holds (400 `cowork.property`). An editor's writes within a
         minute make one version (ADR-0356, ADR-0363). Setting `assignee`
         gives the page as a task and follows `createCoworkTask` on who may
-        be given it. `next` is set by a party to the task or by whoever
+        be given it, and changing or removing the assignee withdraws
+        every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever
         manages the page (403 `cowork.task_party`), and only in `review`
         (ADR-0377).
       parameters:
@@ -9943,7 +9979,9 @@ paths:
         has one, sends its question in the one request, kept and put
         in the body as `createCoworkTask` does;
         `answerCoworkQuestion` answers it. Any move out of `review`
-        withdraws what the assignee asked and nobody answered. An
+        withdraws what the assignee asked and nobody answered, and an
+        `assign` to someone else withdraws every open question
+        (ADR-0380). An
         `ask` that names nobody and a `return` go to `requested_by`;
         an ask of someone who may not read the page gives them view
         on that page alone where the caller holds
@@ -13290,6 +13328,11 @@ components:
           example: grn:garam/iam/user/117421510527410544321
         nickname:
           type: string
+        hasPassword:
+          type: boolean
+          description: >-
+            Whether the account signs in with a password garam verifies.
+            Answered by `GET /v1/me` alone.
     UserPatch:
       type: object
       required: [nickname]
@@ -13466,6 +13509,23 @@ components:
             Sent on this request only. It is never returned by any
             endpoint, never logged, and never placed in an error
             message (ADR-0041).
+    PasswordChange:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          format: password
+          description: >-
+            Sent on this request only. It is never returned by any
+            endpoint, never logged, and never placed in an error
+            message (ADR-0041).
+        newPassword:
+          type: string
+          format: password
+          description: >-
+            At least 15 characters and at most 128 bytes, as at
+            registration.
     PasswordRegistration:
       type: object
       required: [username, password]

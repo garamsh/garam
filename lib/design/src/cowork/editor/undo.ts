@@ -99,7 +99,22 @@ export function pageBack(now: Page, want: Page, had: Page): Page {
           );
       }
   }
-  out.blocks = linesBack(now.blocks, want.blocks, had.blocks);
+  // A line known to be a task's by now stays one, so that an older one
+  // brings no title of it back into the body.
+  const tasks = new Set(
+    [...now.blocks, ...had.blocks, ...want.blocks].flatMap((b) =>
+      b.task && b.ref ? [b.ref] : [],
+    ),
+  );
+  const stood = new Set(now.blocks.map((b) => b.id));
+  out.blocks = linesBack(now.blocks, want.blocks, had.blocks).map((b) => {
+    if (b.type !== "page" || b.task) return b;
+    if (tasks.has(b.ref ?? "")) return { ...b, task: true };
+    // One brought back is not written as it was read: nobody may have
+    // asked yet whether it is a task. It takes the title the app has for
+    // it, whose tree holds no task.
+    return stood.has(b.id) ? b : { ...b, source: undefined };
+  });
   return out;
 }
 

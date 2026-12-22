@@ -27,6 +27,9 @@ const BODY = [
   "| --- | --- |",
   "[Old title](node:p-1)",
   "[a](node:p-1) and [b](node:p-2)",
+  "[](node:t-1)",
+  "[](question:q-1)",
+  "[why](question:q-2) and [](question:q-3)",
   "see [@Minji](person:grn:garam:iam::user/abc) in [Plan](node:p-1).",
   "[x](https://a.b/_c_d_(e)?q=1&r=2)",
   "<!-- something else -->",
@@ -85,6 +88,26 @@ describe("a body read and written back", () => {
       const md = bodyOf(seed);
       expect(there(md), JSON.stringify(md)).toBe(md);
     }
+  });
+
+  it("reads a line that names a question as its place in the page", () => {
+    const [q, words] = fromMarkdown(
+      "[](question:q-1)\n[why](question:q-2)",
+      "me",
+    );
+    expect(q).toMatchObject({ type: "question", ref: "q-1" });
+    expect(words.type).toBe("p");
+    // Written anew where it moved, it is still the same.
+    expect(toMarkdown([{ ...q, source: undefined }], title)).toBe(
+      "[](question:q-1)",
+    );
+  });
+
+  it("writes the line of a task without its title, and of a page with it", () => {
+    const blocks = fromMarkdown("[Old](node:t-1)\n[Old](node:p-1)", "me");
+    expect(toMarkdown([{ ...blocks[0], task: true }, blocks[1]], title)).toBe(
+      "[](node:t-1)\n[Old](node:p-1)",
+    );
   });
 
   it("changes only the line that was changed", () => {

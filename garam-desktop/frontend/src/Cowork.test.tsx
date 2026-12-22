@@ -7,10 +7,11 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { CloseGuard } from "./CloseGuard";
-import { Cowork, keepCowork } from "./Cowork";
+import { Cowork, dropCowork, keepCowork } from "./Cowork";
 import {
   type CoworkSpace,
   DrawerView,
@@ -34,6 +35,11 @@ const sample = () =>
     coworkNode("Standup", NodeType.NodeSchedule),
     coworkNode("Readme", NodeType.NodePage, { body: "# Hello\n\nThere." }),
   ]);
+
+vi.mock("@garam/design/cowork/window/unsent", async (original) => ({
+  ...(await original<object>()),
+  forgetUnsent: vi.fn(),
+}));
 
 const openLink = vi.fn();
 const show = (space: CoworkSpace, title = "You", id = "") =>
@@ -397,6 +403,62 @@ test("a to-do given to a bot keeps the bot accountable, shows its runs and is ma
   const runs = within(await screen.findByRole("list", { name: "Bot runs" }));
   expect(runs.getByText("The build broke")).toBeTruthy();
   expect(runs.getByText("Failed")).toBeTruthy();
+});
+
+test("a to-do changed under its screen is read again and saved over that", async () => {
+  const space = agendaSample();
+  const change = space.change;
+  let moved = false;
+  // The first save finds the to-do moved by a bot.
+  space.change = async (id, next) => {
+    if (moved) {
+      expect(next.version).toBe((await space.node(id)).version);
+      return change(id, next);
+    }
+    moved = true;
+    space.nodes = space.nodes.map((n) =>
+      n.id === id && n.todo
+        ? {
+            ...n,
+            version: n.version + 1,
+            todo: { ...n.todo, status: TodoStatus.TodoWaiting },
+          }
+        : n,
+    );
+    throw new Error("conflict", { cause: { code: "document.conflict" } });
+  };
+  show(space);
+
+  await unfold("Work");
+  fireEvent.click(await row("Ship"));
+  fireEvent.change(await screen.findByLabelText("Assignee"), {
+    target: { value: "loa" },
+  });
+  button("Save");
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "make your change again",
+  );
+  await waitFor(() =>
+    expect((screen.getByLabelText("Status") as HTMLSelectElement).value).toBe(
+      TodoStatus.TodoWaiting,
+    ),
+  );
+  fireEvent.change(screen.getByLabelText("Assignee"), {
+    target: { value: "loa" },
+  });
+  button("Save");
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.name === "Ship")?.todo?.assignee).toBe(
+      "loa",
+    ),
+  );
+});
+
+test("leaving the account drops what was typed there and not sent", () => {
+  dropCowork({ coworkSpace: () => fakeCowork([]) });
+
+  expect(forgetUnsent).toHaveBeenCalled();
 });
 
 test("a schedule's attendees and room are changed on its screen", async () => {

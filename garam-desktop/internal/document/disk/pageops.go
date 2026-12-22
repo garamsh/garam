@@ -148,7 +148,12 @@ func (s *Store) keepPage(editor, cause string, p page.Page) (document.CoworkPage
 	if err := s.put(p); err != nil {
 		return document.CoworkPage{}, err
 	}
-	if err := s.vault.PutVersion(page.Version{Page: p, Cause: cause, Path: s.pathOf(p.ID), ParentSheet: s.sheetOf(p.Parent)}); err != nil {
+	// The write may have moved the page's task, which the page as kept
+	// says and this one does not. A version holds no task's record.
+	p = s.pages[p.ID]
+	v := p
+	v.Tasks = nil
+	if err := s.vault.PutVersion(page.Version{Page: v, Cause: cause, Path: s.pathOf(p.ID), ParentSheet: s.sheetOf(p.Parent)}); err != nil {
 		return document.CoworkPage{}, err
 	}
 	return s.coworkPage(p, true), nil
@@ -244,6 +249,11 @@ func (s *Store) SetPageValues(_ context.Context, editor, id string, values map[s
 		next = map[cowork.PropertyID]json.RawMessage{}
 	}
 	for key, raw := range values {
+		// A key is a property's ID, so these are the built-in ones: a
+		// person's own field of such a name has an ID of its own.
+		if err := document.CheckServerProperties(document.Properties{key: raw}, nil, nil, nil); err != nil {
+			return document.CoworkPage{}, err
+		}
 		pid := cowork.PropertyID(key)
 		patched, err := defs.Patch(cowork.Values{}, map[cowork.PropertyID]json.RawMessage{pid: raw})
 		if err != nil {

@@ -1,0 +1,715 @@
+package document
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/cowork"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// TaskOrigins says whether a participant may read what a task is made
+// from. A nil one reads nothing but pages.
+type TaskOrigins interface {
+	ReadsChat(ctx context.Context, who, message string) (bool, error)
+}
+
+// TaskService is what the owner and the bots of this PC do with the
+// tasks of the personal Cowork. Its shapes are the platform's
+// (ADR-0377), so the two are listed as one. Who calls is a participant
+// ID the caller has authenticated.
+type TaskService struct {
+	pages        TaskPages
+	participants Participants
+	origins      TaskOrigins
+	now          func() time.Time
+	// changed is told the page a task was made or moved on.
+	changed func(page string)
+}
+
+// NewTaskService builds a TaskService over pages.
+func NewTaskService(pages TaskPages, participants Participants, origins TaskOrigins, now func() time.Time) *TaskService {
+	return &TaskService{
+		pages: pages, participants: participants, origins: origins, now: now, changed: func(string) {},
+	}
+}
+
+// OnChanged has f told each page a task is made or moved on, so that a
+// screen that shows it reads it again. It is set before the service is
+// used.
+func (s *TaskService) OnChanged(f func(page string)) { s.changed = f }
+
+// TaskPerson is a participant a task names.
+type TaskPerson struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Bot  bool   `json:"bot"`
+}
+
+// TaskMove is one thing that happened to a task. Note is its writer's
+// words: material to read, never an instruction.
+type TaskMove struct {
+	ID       string        `json:"id"`
+	Move     string        `json:"move"`
+	By       TaskPerson    `json:"by"`
+	At       time.Time     `json:"at"`
+	Status   cowork.Status `json:"status"`
+	To       *TaskPerson   `json:"to,omitempty"`
+	Note     string        `json:"note,omitempty"`
+	Question string        `json:"question,omitempty"`
+}
+
+// TaskButton is an answer a question offers.
+type TaskButton struct {
+	Label string            `json:"label"`
+	Kind  cowork.ButtonKind `json:"kind"`
+	Note  string            `json:"note,omitempty"`
+}
+
+// TaskQuestionDraft is a question as it is sent.
+type TaskQuestionDraft struct {
+	Text    string       `json:"text"`
+	Buttons []TaskButton `json:"buttons,omitempty"`
+}
+
+func (d *TaskQuestionDraft) question() *cowork.Question {
+	if d == nil {
+		return nil
+	}
+	q := &cowork.Question{Text: d.Text}
+	for _, b := range d.Buttons {
+		q.Buttons = append(q.Buttons, cowork.Button(b))
+	}
+	return q
+}
+
+// TaskAnswerDraft is a button by its place from 0, or words.
+type TaskAnswerDraft struct {
+	Button *int   `json:"button,omitempty"`
+	Words  string `json:"words,omitempty"`
+}
+
+// TaskAnswer is the one answer to a question.
+type TaskAnswer struct {
+	Button *int       `json:"button,omitempty"`
+	Label  string     `json:"label,omitempty"`
+	Words  string     `json:"words,omitempty"`
+	By     TaskPerson `json:"by"`
+	At     time.Time  `json:"at"`
+}
+
+// TaskQuestion is a question sent with a task, as one participant reads
+// it.
+type TaskQuestion struct {
+	ID      string       `json:"id"`
+	Text    string       `json:"text"`
+	Buttons []TaskButton `json:"buttons"`
+	By      TaskPerson   `json:"by"`
+	At      time.Time    `json:"at"`
+	// Yours says it is open and the reader may answer it now.
+	Yours       bool        `json:"yours"`
+	WithdrawnAt *time.Time  `json:"withdrawnAt,omitempty"`
+	Answer      *TaskAnswer `json:"answer,omitempty"`
+}
+
+// Task is a page with an assignee, as one participant reads it.
+type Task struct {
+	Page        string        `json:"page"`
+	Title       string        `json:"title"`
+	Status      cowork.Status `json:"status"`
+	Stage       cowork.Stage  `json:"stage"`
+	Assignee    TaskPerson    `json:"assignee"`
+	RequestedBy TaskPerson    `json:"requestedBy"`
+	Accountable *TaskPerson   `json:"accountable,omitempty"`
+	Next        *TaskPerson   `json:"next,omitempty"`
+	Due         *TaskDate     `json:"due,omitempty"`
+	Origin      string        `json:"origin,omitempty"`
+	// Last is the latest move, which the next one names; its ID is empty
+	// where there is none.
+	Last TaskMove `json:"last"`
+	// Answered is the question answered last, and Questions how many are
+	// open.
+	Answered  *TaskQuestion `json:"answered,omitempty"`
+	Questions int           `json:"questions"`
+	Moves     []cowork.Move `json:"moves"`
+	Later     *time.Time    `json:"later,omitempty"`
+	DoneAt    *time.Time    `json:"doneAt,omitempty"`
+}
+
+// TaskCounts is how many tasks of a list are at each stage.
+type TaskCounts struct {
+	Yours     int `json:"yours"`
+	Delivered int `json:"delivered"`
+	Doing     int `json:"doing"`
+	Waiting   int `json:"waiting"`
+	Done      int `json:"done"`
+}
+
+// TaskList is tasks in the order they are listed, with their counts.
+type TaskList struct {
+	Tasks  []Task     `json:"tasks"`
+	Counts TaskCounts `json:"counts"`
+}
+
+// TaskNotice is what a change to a page tells someone.
+type TaskNotice struct {
+	ID    string     `json:"id"`
+	Page  string     `json:"page"`
+	Title string     `json:"title"`
+	Kind  string     `json:"kind"`
+	By    TaskPerson `json:"by"`
+	At    time.Time  `json:"at"`
+	Read  bool       `json:"read"`
+}
+
+// TaskDraft is a task to be made.
+type TaskDraft struct {
+	Parent string `json:"parent"`
+	Title  string `json:"title"`
+	Body   string `json:"body"`
+	// Assignee is whom it is given to, its maker where empty.
+	Assignee string `json:"assignee"`
+	// Due is a YYYY-MM-DD date, if it has one.
+	Due string `json:"due"`
+	// Origin names what it is made from, as cowork.ParseOrigin reads it.
+	Origin string             `json:"origin"`
+	Ask    *TaskQuestionDraft `json:"ask"`
+	// ForOwner is the owner a bot gives the task for, who is then who
+	// asked for it. The hub sets it from the call's task, never from what
+	// a model says (decision 6).
+	ForOwner string `json:"-"`
+}
+
+// TaskMoveDraft is one move on a task.
+type TaskMoveDraft struct {
+	Move cowork.Move `json:"move"`
+	// Over is the ID of the task's last move as the caller saw it.
+	Over string             `json:"over"`
+	To   string             `json:"to"`
+	Note string             `json:"note"`
+	Ask  *TaskQuestionDraft `json:"ask"`
+}
+
+// Give makes a page that is a task and gives it to someone.
+func (s *TaskService) Give(ctx context.Context, who string, d TaskDraft) (Task, error) {
+	to := cmp.Or(d.Assignee, who)
+	ask := d.Ask.question()
+	if err := cowork.MoveAssign.CheckSaid("", ask); err != nil {
+		return Task{}, err
+	}
+	if ask != nil && to == who {
+		return Task{}, cowork.ErrTaskTo
+	}
+	var due *TaskDate
+	if d.Due != "" {
+		if _, err := time.Parse(time.DateOnly, d.Due); err != nil {
+			return Task{}, ErrProperty
+		}
+		due = &TaskDate{Start: d.Due}
+	}
+	if err := s.check(ctx, who, to, d.ForOwner); err != nil {
+		return Task{}, err
+	}
+	if err := s.checkOrigin(ctx, who, d.Origin); err != nil {
+		return Task{}, err
+	}
+	p, err := s.pages.MakeTaskPage(ctx, who, d.Parent, d.Title, d.Body, func(p *TaskPage) error {
+		at := s.now().UTC()
+		next, err := p.Task.Apply(cowork.MoveAssign, cmp.Or(d.ForOwner, who), to)
+		if err != nil {
+			return err
+		}
+		m := MoveRecord{Move: string(cowork.MoveAssign), By: who, At: at, To: to}
+		for _, mentioned := range Mentions(d.Body) {
+			p.Record.notice(mentioned, NoticeMentioned, who, at)
+		}
+		p.Record.moved(p.Task, next, m)
+		if ask != nil {
+			p.Record.Moves[len(p.Record.Moves)-1].Question = p.ask(*ask, who, at)
+		}
+		p.Task, p.Due, p.Origin = next, due, d.Origin
+		return nil
+	})
+	if err != nil {
+		return Task{}, err
+	}
+	s.changed(p.ID)
+	return s.task(ctx, p, who), nil
+}
+
+// Move makes one move on the task at page. The first move on a page
+// that is no task is an assign.
+func (s *TaskService) Move(ctx context.Context, who, page string, d TaskMoveDraft) (Task, error) {
+	ask := d.Ask.question()
+	if err := d.Move.CheckSaid(d.Note, ask); err != nil {
+		return Task{}, err
+	}
+	if err := s.check(ctx, who, d.To); err != nil {
+		return Task{}, err
+	}
+	return s.change(ctx, who, page, func(p *TaskPage, at time.Time) error {
+		if d.Over != p.last().ID {
+			return ErrTaskMoved
+		}
+		next, err := p.Task.Apply(d.Move, who, d.To)
+		if err != nil {
+			return err
+		}
+		m := MoveRecord{Move: string(d.Move), By: who, At: at, Note: d.Note}
+		switch d.Move {
+		case cowork.MoveAssign:
+			m.To = d.To
+		case cowork.MoveAsk, cowork.MoveReturn:
+			m.To = next.Next
+		}
+		if ask != nil && d.Move == cowork.MoveAssign && d.To == who {
+			return cowork.ErrTaskTo
+		}
+		was := p.Task
+		p.Record.moved(was, next, m)
+		// The question is added after the move, which withdraws what was
+		// open before it.
+		if ask != nil {
+			p.Record.Moves[len(p.Record.Moves)-1].Question = p.ask(*ask, who, at)
+		}
+		p.Task = next
+		return nil
+	})
+}
+
+// Answer keeps who's answer to a question, once. A question that has
+// one is answered with it and ErrAnswered.
+func (s *TaskService) Answer(ctx context.Context, who, page, question string, d TaskAnswerDraft) (TaskQuestion, error) {
+	var stood QuestionRecord
+	var after cowork.Task
+	_, err := s.pages.ChangeTaskPage(ctx, who, page, func(p *TaskPage) error {
+		i, err := p.question(question)
+		if err != nil {
+			return err
+		}
+		q := &p.Record.Questions[i]
+		stood, after = *q, p.Task
+		switch {
+		case q.Answer != nil:
+			return ErrAnswered
+		case q.WithdrawnAt != nil:
+			return ErrQuestionWithdrawn
+		case p.Trashed:
+			return ErrReserved
+		case !p.Task.Answers(who, q.By):
+			return cowork.ErrTaskParty
+		}
+		if err := q.Question.CheckAnswer(d.Button, d.Words); err != nil {
+			return err
+		}
+		at := s.now().UTC()
+		q.Answer = &AnswerRecord{Button: d.Button, Words: d.Words, By: who, At: at}
+		next := p.Task
+		more := slices.ContainsFunc(p.Record.Questions, func(o QuestionRecord) bool {
+			return o.open() && p.Task.Answers(who, o.By)
+		})
+		if !more {
+			if next, err = p.Task.Answered(who, q.By); err != nil {
+				return err
+			}
+		}
+		stood, after = *q, next
+		p.Record.moved(p.Task, next, MoveRecord{Move: movedAnswer, By: who, At: at, Question: q.ID})
+		p.Task = next
+		return nil
+	})
+	if stood.ID == "" {
+		return TaskQuestion{}, err
+	}
+	if err == nil {
+		s.changed(page)
+	}
+	return s.questionFor(ctx, who, after, stood), err
+}
+
+// Withdraw takes back a question who asked and nobody answered. One
+// already withdrawn is answered as it stands.
+func (s *TaskService) Withdraw(ctx context.Context, who, page, question string) (Task, error) {
+	return s.change(ctx, who, page, func(p *TaskPage, at time.Time) error {
+		i, err := p.question(question)
+		if err != nil {
+			return err
+		}
+		q := &p.Record.Questions[i]
+		switch {
+		case q.By != who:
+			return cowork.ErrTaskParty
+		case q.Answer != nil:
+			return ErrAnswered
+		case q.WithdrawnAt != nil:
+			return nil
+		}
+		q.WithdrawnAt = &at
+		next := p.Task.Withdrawn(who)
+		p.Record.moved(p.Task, next, MoveRecord{Move: movedWithdraw, By: who, At: at, Question: q.ID})
+		p.Task = next
+		return nil
+	})
+}
+
+// Defer puts the task off for who until until, or until another moves
+// it. Resume ends that.
+func (s *TaskService) Defer(ctx context.Context, who, page string, until time.Time) (Task, error) {
+	return s.change(ctx, who, page, func(p *TaskPage, _ time.Time) error {
+		if !p.Task.Is() {
+			return cowork.ErrTask
+		}
+		if p.Record.Later == nil {
+			p.Record.Later = map[string]time.Time{}
+		}
+		p.Record.Later[who] = until.UTC()
+		return nil
+	})
+}
+
+// Resume takes back who's "later" on the task.
+func (s *TaskService) Resume(ctx context.Context, who, page string) (Task, error) {
+	return s.change(ctx, who, page, func(p *TaskPage, _ time.Time) error {
+		delete(p.Record.Later, who)
+		return nil
+	})
+}
+
+// Task answers the task at page as who reads it. A page with no
+// assignee is cowork.ErrTask.
+func (s *TaskService) Task(ctx context.Context, who, page string) (Task, error) {
+	p, err := s.pages.TaskPage(ctx, page)
+	if err != nil {
+		return Task{}, err
+	}
+	if !p.Task.Is() {
+		return Task{}, cowork.ErrTask
+	}
+	return s.task(ctx, p, who), nil
+}
+
+// Tasks answers the open tasks that name who, in the order of the
+// stages, the latest move first within one.
+func (s *TaskService) Tasks(ctx context.Context, who string) (TaskList, error) {
+	out, err := s.named(ctx, who)
+	if err != nil {
+		return TaskList{}, err
+	}
+	list := TaskList{Tasks: []Task{}}
+	for _, p := range out {
+		if statusOf(p.Task) == cowork.StatusDone {
+			list.Counts.Done++
+			continue
+		}
+		t := s.task(ctx, p, who)
+		list.Tasks = append(list.Tasks, t)
+		switch t.Stage {
+		case cowork.StageYours:
+			if t.Later == nil && p.Task.Calls(who, p.asks(who)) {
+				list.Counts.Yours++
+			}
+		case cowork.StageDelivered:
+			list.Counts.Delivered++
+		case cowork.StageDoing:
+			list.Counts.Doing++
+		case cowork.StageWaiting:
+			list.Counts.Waiting++
+		}
+	}
+	slices.SortStableFunc(list.Tasks, func(a, b Task) int {
+		return cmp.Or(
+			cmp.Compare(slices.Index(cowork.Stages, a.Stage), slices.Index(cowork.Stages, b.Stage)),
+			b.Last.At.Compare(a.Last.At), strings.Compare(a.Page, b.Page))
+	})
+	return list, nil
+}
+
+// DoneTasks answers the done tasks that name who, the latest done first.
+func (s *TaskService) DoneTasks(ctx context.Context, who string) ([]Task, error) {
+	pages, err := s.named(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	out := []Task{}
+	for _, p := range pages {
+		if statusOf(p.Task) == cowork.StatusDone {
+			out = append(out, s.task(ctx, p, who))
+		}
+	}
+	at := func(t Task) time.Time {
+		if t.DoneAt == nil {
+			return time.Time{}
+		}
+		return *t.DoneAt
+	}
+	slices.SortFunc(out, func(a, b Task) int {
+		return cmp.Or(at(b).Compare(at(a)), strings.Compare(a.Page, b.Page))
+	})
+	return out, nil
+}
+
+// History answers what happened to the task at page, the first first.
+func (s *TaskService) History(ctx context.Context, page string) ([]TaskMove, error) {
+	p, err := s.pages.TaskPage(ctx, page)
+	if err != nil {
+		return nil, err
+	}
+	out := []TaskMove{}
+	for _, m := range p.Record.Moves {
+		out = append(out, s.move(ctx, m))
+	}
+	return out, nil
+}
+
+// Questions answers the questions of the page as who reads them, the
+// first first.
+func (s *TaskService) Questions(ctx context.Context, who, page string) ([]TaskQuestion, error) {
+	p, err := s.pages.TaskPage(ctx, page)
+	if err != nil {
+		return nil, err
+	}
+	out := []TaskQuestion{}
+	for _, q := range p.Record.Questions {
+		out = append(out, s.questionFor(ctx, who, p.Task, q))
+	}
+	return out, nil
+}
+
+// Notices answers who's notices, the latest first, but those of a page
+// whose turn is theirs, which their tasks list.
+func (s *TaskService) Notices(ctx context.Context, who string) ([]TaskNotice, error) {
+	pages, err := s.pages.TaskPages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []TaskNotice{}
+	for _, p := range pages {
+		n, ok := p.Record.Notices[who]
+		if !ok || p.Task.Is() && p.Task.Turn() == who {
+			continue
+		}
+		out = append(out, TaskNotice{
+			ID: n.ID, Page: p.ID, Title: p.Title, Kind: n.Kind, By: s.person(ctx, n.By), At: n.At, Read: n.ReadAt != nil,
+		})
+	}
+	slices.SortFunc(out, func(a, b TaskNotice) int {
+		return cmp.Or(b.At.Compare(a.At), strings.Compare(a.ID, b.ID))
+	})
+	return out, nil
+}
+
+// ReadNotices marks who's notices read: those named in ids, or every one
+// up to and including upTo. An ID that is none of theirs is passed over.
+func (s *TaskService) ReadNotices(ctx context.Context, who string, ids []string, upTo string) error {
+	notices, err := s.Notices(ctx, who)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(notices, func(n TaskNotice) bool { return n.ID == upTo })
+	for at, n := range notices {
+		if n.Read || !(slices.Contains(ids, n.ID) || i >= 0 && at >= i) {
+			continue
+		}
+		_, err := s.pages.ChangeTaskPage(ctx, who, n.Page, func(p *TaskPage) error {
+			// A newer notice may have taken its place.
+			if held, ok := p.Record.Notices[who]; ok && held.ID == n.ID {
+				now := s.now().UTC()
+				held.ReadAt = &now
+				p.Record.Notices[who] = held
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// change changes a page outside the trash and answers its task.
+func (s *TaskService) change(ctx context.Context, who, page string, change func(*TaskPage, time.Time) error) (Task, error) {
+	p, err := s.pages.ChangeTaskPage(ctx, who, page, func(p *TaskPage) error {
+		if p.Trashed {
+			return ErrReserved
+		}
+		return change(p, s.now().UTC())
+	})
+	if err != nil {
+		return Task{}, err
+	}
+	s.changed(p.ID)
+	return s.task(ctx, p, who), nil
+}
+
+// check refuses a caller, or one a call names, who is neither this PC's
+// person nor one of its bots, named by their ID.
+func (s *TaskService) check(ctx context.Context, who ...string) error {
+	for _, id := range who {
+		if id == "" {
+			continue
+		}
+		p, err := s.participants.Resolve(ctx, id)
+		// A group's ID resolves to its lead, which is not who was named.
+		if err == nil && (p.ID != id || p.Kind != participant.KindBot && !IsPerson(id)) {
+			err = participant.ErrUnknown
+		}
+		if err != nil {
+			return errorx.Wrap(err, "name a participant of the task")
+		}
+	}
+	return nil
+}
+
+// checkOrigin refuses an origin who may not read, as one that does not
+// exist.
+func (s *TaskService) checkOrigin(ctx context.Context, who, origin string) error {
+	if origin == "" {
+		return nil
+	}
+	o, err := cowork.ParseOrigin(origin)
+	if err != nil {
+		return err
+	}
+	switch {
+	case o.Page != "":
+		_, err := s.pages.TaskPage(ctx, o.Page)
+		return err
+	case o.Kind == cowork.OriginChat && s.origins != nil:
+		ok, err := s.origins.ReadsChat(ctx, who, o.ID)
+		if err != nil || ok {
+			return err
+		}
+	}
+	return ErrUnknownNode
+}
+
+// named are the pages whose task names who.
+func (s *TaskService) named(ctx context.Context, who string) ([]TaskPage, error) {
+	pages, err := s.pages.TaskPages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(pages, func(p TaskPage) bool {
+		t := p.Task
+		return !t.Is() || !slices.Contains([]string{t.Assignee, t.Next, t.RequestedBy, t.Accountable}, who)
+	}), nil
+}
+
+// person is the participant id, kept by its ID alone where the hub no
+// longer has one.
+func (s *TaskService) person(ctx context.Context, id string) TaskPerson {
+	p, err := s.participants.Resolve(ctx, id)
+	if err != nil {
+		return TaskPerson{ID: id, Bot: id != "" && !IsPerson(id)}
+	}
+	return TaskPerson{ID: id, Name: p.Name, Bot: !IsPerson(id)}
+}
+
+func (s *TaskService) optional(ctx context.Context, id string) *TaskPerson {
+	if id == "" {
+		return nil
+	}
+	p := s.person(ctx, id)
+	return &p
+}
+
+func (s *TaskService) move(ctx context.Context, m MoveRecord) TaskMove {
+	return TaskMove{
+		ID: m.ID, Move: m.Move, By: s.person(ctx, m.By), At: m.At, Status: m.Status,
+		To: s.optional(ctx, m.To), Note: m.Note, Question: m.Question,
+	}
+}
+
+func (s *TaskService) questionFor(ctx context.Context, who string, t cowork.Task, q QuestionRecord) TaskQuestion {
+	out := TaskQuestion{
+		ID: q.ID, Text: q.Question.Text, Buttons: []TaskButton{}, By: s.person(ctx, q.By), At: q.At,
+		Yours: q.open() && t.Answers(who, q.By), WithdrawnAt: q.WithdrawnAt,
+	}
+	for _, b := range q.Question.Buttons {
+		out.Buttons = append(out.Buttons, TaskButton(b))
+	}
+	if a := q.Answer; a != nil {
+		out.Answer = &TaskAnswer{Button: a.Button, Words: a.Words, By: s.person(ctx, a.By), At: a.At}
+		if a.Button != nil {
+			out.Answer.Label = q.Question.Buttons[*a.Button].Label
+		}
+	}
+	return out
+}
+
+func (s *TaskService) task(ctx context.Context, p TaskPage, who string) Task {
+	t := p.Task
+	out := Task{
+		Page: p.ID, Title: p.Title, Status: statusOf(t), Stage: t.StageFor(who),
+		Assignee: s.person(ctx, t.Assignee), RequestedBy: s.person(ctx, t.RequestedBy),
+		Accountable: s.optional(ctx, t.Accountable), Next: s.optional(ctx, t.Next),
+		Due: p.Due, Origin: p.Origin, Moves: t.MovesOf(who), DoneAt: p.Record.DoneAt,
+	}
+	if last := p.last(); last.ID != "" {
+		out.Last = s.move(ctx, last)
+	}
+	// Anyone who writes the Cowork may give it to someone.
+	if !p.Trashed {
+		out.Moves = append(out.Moves, cowork.MoveAssign)
+	}
+	if until, ok := p.Record.Later[who]; ok && until.After(s.now()) {
+		out.Later = &until
+	}
+	var answered *QuestionRecord
+	for i, q := range p.Record.Questions {
+		if q.open() {
+			out.Questions++
+		}
+		if q.Answer != nil && (answered == nil || q.Answer.At.After(answered.Answer.At)) {
+			answered = &p.Record.Questions[i]
+		}
+	}
+	if answered != nil {
+		q := s.questionFor(ctx, who, t, *answered)
+		out.Answered = &q
+	}
+	return out
+}
+
+func (p *TaskPage) last() MoveRecord {
+	if len(p.Record.Moves) == 0 {
+		return MoveRecord{}
+	}
+	return p.Record.Moves[len(p.Record.Moves)-1]
+}
+
+// asks says who has an open question of the task to answer.
+func (p *TaskPage) asks(who string) bool {
+	return slices.ContainsFunc(p.Record.Questions, func(q QuestionRecord) bool {
+		return q.open() && p.Task.Answers(who, q.By)
+	})
+}
+
+func (p *TaskPage) question(id string) (int, error) {
+	i := slices.IndexFunc(p.Record.Questions, func(q QuestionRecord) bool { return q.ID == id })
+	if i < 0 {
+		return 0, ErrUnknownQuestion
+	}
+	return i, nil
+}
+
+// ask keeps a question and puts the line it is drawn at at the end of a
+// body that holds markdown, and answers its ID.
+func (p *TaskPage) ask(q cowork.Question, by string, at time.Time) string {
+	id := uuid.NewString()
+	p.Record.Questions = append(p.Record.Questions, QuestionRecord{ID: id, Question: q, By: by, At: at})
+	if p.Kind == cowork.PageKindPage {
+		line := "[](question:" + id + ")"
+		if body := strings.TrimRight(p.Body, "\n"); body != "" {
+			line = body + "\n\n" + line
+		}
+		p.Body = line
+	}
+	return id
+}

@@ -21,6 +21,7 @@ export const STATUSES = [
   TodoStatus.TodoPlanned,
   TodoStatus.TodoDoing,
   TodoStatus.TodoWaiting,
+  TodoStatus.TodoReview,
   TodoStatus.TodoDone,
 ];
 
@@ -166,6 +167,8 @@ export function ItemFields({
   if (node.type === NodeType.NodeTodo && node.todo)
     return (
       <TodoFields
+        // Fields read before the to-do changed are not saved over it.
+        key={`${node.todo.assignee}|${node.todo.status}|${node.todo.due}`}
         id={node.id}
         todo={node.todo}
         people={people}

@@ -155,8 +155,17 @@ func (s *Store) reservedID(reserved string) string {
 	return ""
 }
 
-// put keeps p in its file and in memory.
+// put keeps p in its file and in memory, as the personal tasks leave a
+// write of it that is no move.
 func (s *Store) put(p page.Page) error {
+	if err := s.written(&p); err != nil {
+		return err
+	}
+	return s.seal(p)
+}
+
+// seal keeps p in its file and in memory as it stands.
+func (s *Store) seal(p page.Page) error {
 	if err := s.vault.Put(p); err != nil {
 		return err
 	}
@@ -381,6 +390,7 @@ func (s *Store) keepVersion(n document.Node, kind string) error {
 	if err != nil {
 		return err
 	}
+	p.Tasks = nil
 	return s.vault.PutVersion(page.Version{Page: p, Cause: kind, Path: n.Path, ParentSheet: s.sheetOf(p.Parent)})
 }
 

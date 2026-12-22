@@ -162,9 +162,14 @@ export const shellEn = {
   "error.cowork.room":
     "A schedule's room is a chat room of this Cowork, outside the trash.",
   "error.cowork.todo":
-    "A to-do is planned, doing, waiting or done, is due on a day, and is assigned to someone of this space.",
+    "A to-do is planned, doing, waiting, in review or done, is due on a day, and is assigned to someone of this space.",
   "error.cowork.accountable":
     "A to-do keeps a participant accountable: a person or a bot.",
+  "error.cowork.server_property":
+    "Who a task waits on, who asked for it and what it came from change by the task's own steps only.",
+  "error.cowork.task_moved": "The task has moved since you read it.",
+  "error.cowork.answered": "This question already has an answer.",
+  "error.cowork.question_withdrawn": "This question was taken back.",
   "error.cowork.not_assignee":
     "Only the bot a to-do is assigned to records a run on it.",
   "error.cowork.run": "A run is done or failed, with a short note.",

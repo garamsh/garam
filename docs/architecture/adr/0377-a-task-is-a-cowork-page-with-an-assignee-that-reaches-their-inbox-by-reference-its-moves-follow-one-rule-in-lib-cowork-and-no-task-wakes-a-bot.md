@@ -3,7 +3,9 @@
 > Status: accepted; superseded in part by
 > [ADR-0379](./0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
 > (decision 17's one notice for each page and person, for a comment's
-> notice alone)
+> notice alone); added to by
+> [ADR-0380](./0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)
+> (a changed assignee takes back every open question)
 > Date: 2026-12-22
 
 Drafted for the task and Inbox bundle of the first release. sauce

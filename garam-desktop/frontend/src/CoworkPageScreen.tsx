@@ -48,7 +48,7 @@ import {
   shareable,
 } from "./CoworkShare";
 import { useT } from "./i18n";
-import { message } from "./message";
+import { codeOf, message } from "./message";
 import { useRead } from "./useRead";
 
 // One page, drawn by the shared screens (ADR-0370) with the desktop's
@@ -134,7 +134,8 @@ export function PageScreen({
     // A later version is read again.
     [cowork, id, version],
   );
-  const node = useRead(readNode).data;
+  const nodeRead = useRead(readNode);
+  const node = nodeRead.data;
   const readSharing = useCallback(() => cowork.sharing(id), [cowork, id]);
   const sharingRead = useRead(readSharing);
   const [written, setWritten] = useState<PageSharing>();
@@ -543,14 +544,22 @@ export function PageScreen({
                 rooms={nodes.filter((n) => n.type === NodeType.NodeChatRoom)}
                 change={(item) =>
                   write(
-                    cowork.change(id, {
-                      body: null,
-                      version: node.version,
-                      properties: null,
-                      drawer: null,
-                      schedule: item.schedule ?? null,
-                      todo: item.todo ?? null,
-                    }),
+                    cowork
+                      .change(id, {
+                        body: null,
+                        version: node.version,
+                        properties: null,
+                        drawer: null,
+                        schedule: item.schedule ?? null,
+                        todo: item.todo ?? null,
+                      })
+                      // The next save is over what the node says now.
+                      .catch((error: unknown) => {
+                        if (codeOf(error)?.code !== "document.conflict")
+                          throw error;
+                        nodeRead.refresh();
+                        throw new Error(t("cowork.saveStale"));
+                      }),
                   )
                 }
               />

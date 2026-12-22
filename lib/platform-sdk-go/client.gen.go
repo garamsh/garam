@@ -6681,6 +6681,15 @@ type OwnershipTransfer struct {
 	To string `json:"to"`
 }
 
+// PasswordChange defines model for PasswordChange.
+type PasswordChange struct {
+	// CurrentPassword Sent on this request only. It is never returned by any endpoint, never logged, and never placed in an error message (ADR-0041).
+	CurrentPassword string `json:"currentPassword"`
+
+	// NewPassword At least 15 characters and at most 128 bytes, as at registration.
+	NewPassword string `json:"newPassword"`
+}
+
 // PasswordLogin defines model for PasswordLogin.
 type PasswordLogin struct {
 	// Password Sent on this request only. It is never returned by any endpoint, never logged, and never placed in an error message (ADR-0041).
@@ -7575,8 +7584,11 @@ type TrustPolicyView struct {
 // User defines model for User.
 type User struct {
 	// Grn Example: grn:garam/iam/user/117421510527410544321
-	Grn      string `json:"grn"`
-	Nickname string `json:"nickname"`
+	Grn string `json:"grn"`
+
+	// HasPassword Whether the account signs in with a password garam verifies. Answered by `GET /v1/me` alone.
+	HasPassword *bool  `json:"hasPassword,omitempty"`
+	Nickname    string `json:"nickname"`
 }
 
 // UserInfo OpenID Connect's UserInfo response (ADR-0340).
@@ -8471,6 +8483,9 @@ type CommentCoworkSharedPageJSONRequestBody = CoworkCommentDraft
 
 // ChangeCoworkSharedPageCommentJSONRequestBody defines body for ChangeCoworkSharedPageComment for application/json ContentType.
 type ChangeCoworkSharedPageCommentJSONRequestBody = CoworkCommentChange
+
+// ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
+type ChangeMyPasswordJSONRequestBody = PasswordChange
 
 // UpdateMyPreferencesJSONRequestBody defines body for UpdateMyPreferences for application/json ContentType.
 type UpdateMyPreferencesJSONRequestBody = PreferencesPatch
@@ -9626,6 +9641,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 	ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeMyPasswordWithBody Change the signed-in user's password.
+	//
+	// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+	ChangeMyPasswordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeMyPassword Change the signed-in user's password.
+	//
+	// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+	ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMyPreferences Read the signed-in user's preferences.
 	//
@@ -10860,7 +10893,7 @@ type ClientInterface interface {
 
 	// SetCoworkPagePropertiesWithBody Set or clear some of a page's values. Requires `iam:document.write`.
 	//
-	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it. `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10869,7 +10902,7 @@ type ClientInterface interface {
 
 	// SetCoworkPageProperties Set or clear some of a page's values. Requires `iam:document.write`.
 	//
-	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it. `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11046,7 +11079,7 @@ type ClientInterface interface {
 
 	// MoveCoworkTaskWithBody Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 	//
-	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question (ADR-0380). An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11055,7 +11088,7 @@ type ClientInterface interface {
 
 	// MoveCoworkTask Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 	//
-	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question (ADR-0380). An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14359,6 +14392,44 @@ func (c *Client) ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams,
 	return c.Client.Do(req)
 }
 
+// ChangeMyPasswordWithBody Change the signed-in user's password.
+//
+// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+func (c *Client) ChangeMyPasswordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeMyPasswordRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeMyPassword Change the signed-in user's password.
+//
+// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+func (c *Client) ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeMyPasswordRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetMyPreferences Read the signed-in user's preferences.
 //
 // The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -17044,7 +17115,7 @@ func (c *Client) MoveCoworkPage(ctx context.Context, org Org, coworkPageID Cowor
 
 // SetCoworkPagePropertiesWithBody Set or clear some of a page's values. Requires `iam:document.write`.
 //
-// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it. `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 //
 // Takes any type of body and a specified content type.
 //
@@ -17063,7 +17134,7 @@ func (c *Client) SetCoworkPagePropertiesWithBody(ctx context.Context, org Org, c
 
 // SetCoworkPageProperties Set or clear some of a page's values. Requires `iam:document.write`.
 //
-// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it. `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -17450,7 +17521,7 @@ func (c *Client) ListCoworkTaskMoves(ctx context.Context, org Org, coworkPageID 
 
 // MoveCoworkTaskWithBody Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 //
-// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question (ADR-0380). An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17469,7 +17540,7 @@ func (c *Client) MoveCoworkTaskWithBody(ctx context.Context, org Org, coworkPage
 
 // MoveCoworkTask Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 //
-// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question (ADR-0380). An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24409,6 +24480,46 @@ func NewListMyOrgMailRequest(server string, params *ListMyOrgMailParams) (*http.
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewChangeMyPasswordRequest calls the generic ChangeMyPassword builder with application/json body
+func NewChangeMyPasswordRequest(server string, body ChangeMyPasswordJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeMyPasswordRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewChangeMyPasswordRequestWithBody constructs an http.Request for the ChangeMyPassword method, with any body, and a specified content type
+func NewChangeMyPasswordRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/password"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -40830,6 +40941,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 	ListMyOrgMailWithResponse(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*ListMyOrgMailResponse, error)
 
+	// ChangeMyPasswordWithBodyWithResponse Change the signed-in user's password.
+	//
+	// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+	ChangeMyPasswordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeMyPasswordResponse, error)
+
+	// ChangeMyPasswordWithResponse Change the signed-in user's password.
+	//
+	// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+	ChangeMyPasswordWithResponse(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeMyPasswordResponse, error)
+
 	// GetMyPreferencesWithResponse Read the signed-in user's preferences.
 	//
 	// The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -42215,7 +42344,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetCoworkPagePropertiesWithBodyWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 	//
-	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it. `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42224,7 +42353,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetCoworkPagePropertiesWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 	//
-	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it. `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42413,7 +42542,7 @@ type ClientWithResponsesInterface interface {
 
 	// MoveCoworkTaskWithBodyWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 	//
-	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question (ADR-0380). An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42422,7 +42551,7 @@ type ClientWithResponsesInterface interface {
 
 	// MoveCoworkTaskWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 	//
-	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question (ADR-0380). An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -47794,6 +47923,75 @@ func (r ListMyOrgMailResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListMyOrgMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeMyPasswordResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeMyPasswordResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeMyPasswordResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeMyPasswordResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ChangeMyPasswordResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ChangeMyPasswordResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeMyPasswordResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeMyPasswordResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeMyPasswordResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeMyPasswordResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -71282,6 +71480,36 @@ func (c *ClientWithResponses) ListMyOrgMailWithResponse(ctx context.Context, par
 	return ParseListMyOrgMailResponse(rsp)
 }
 
+// ChangeMyPasswordWithBodyWithResponse Change the signed-in user's password.
+//
+// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+func (c *ClientWithResponses) ChangeMyPasswordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeMyPasswordResponse, error) {
+	rsp, err := c.ChangeMyPasswordWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeMyPasswordResponse(rsp)
+}
+
+// ChangeMyPasswordWithResponse Change the signed-in user's password.
+//
+// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+func (c *ClientWithResponses) ChangeMyPasswordWithResponse(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeMyPasswordResponse, error) {
+	rsp, err := c.ChangeMyPassword(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeMyPasswordResponse(rsp)
+}
+
 // GetMyPreferencesWithResponse Read the signed-in user's preferences.
 //
 // The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -73547,7 +73775,7 @@ func (c *ClientWithResponses) MoveCoworkPageWithResponse(ctx context.Context, or
 
 // SetCoworkPagePropertiesWithBodyWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 //
-// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it. `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -73562,7 +73790,7 @@ func (c *ClientWithResponses) SetCoworkPagePropertiesWithBodyWithResponse(ctx co
 
 // SetCoworkPagePropertiesWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 //
-// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it. `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -73877,7 +74105,7 @@ func (c *ClientWithResponses) ListCoworkTaskMovesWithResponse(ctx context.Contex
 
 // MoveCoworkTaskWithBodyWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 //
-// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question (ADR-0380). An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -73892,7 +74120,7 @@ func (c *ClientWithResponses) MoveCoworkTaskWithBodyWithResponse(ctx context.Con
 
 // MoveCoworkTaskWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 //
-// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question (ADR-0380). An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -80129,6 +80357,63 @@ func ParseListMyOrgMailResponse(rsp *http.Response) (*ListMyOrgMailResponse, err
 			return nil, err
 		}
 		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeMyPasswordResponse parses an HTTP response from a ChangeMyPasswordWithResponse call
+func ParseChangeMyPasswordResponse(rsp *http.Response) (*ChangeMyPasswordResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeMyPasswordResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	}
 

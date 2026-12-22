@@ -31,7 +31,7 @@ func TestATasksOwnValuesOutlastAChangeAndAMove(t *testing.T) {
 	}
 	p := s.pages[node.ID]
 	p.Properties = maps.Clone(held)
-	require.NoError(t, s.put(p))
+	require.NoError(t, s.seal(p))
 
 	body := "changed"
 	changed, err := s.ChangeNode(t.Context(), "owner", node.ID, document.NodeChange{Version: node.Version, Body: &body})

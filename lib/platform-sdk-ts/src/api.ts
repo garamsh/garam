@@ -367,6 +367,26 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the signed-in user's password.
+         * @description Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+         */
+        put: operations["changeMyPassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/preferences": {
         parameters: {
             query?: never;
@@ -3891,7 +3911,7 @@ export interface paths {
         head?: never;
         /**
          * Set or clear some of a page's values. Requires `iam:document.write`.
-         * @description Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it. `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+         * @description Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
          */
         patch: operations["setCoworkPageProperties"];
         trace?: never;
@@ -4411,7 +4431,7 @@ export interface paths {
         put?: never;
         /**
          * Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
-         * @description Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+         * @description Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question (ADR-0380). An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
          */
         post: operations["moveCoworkTask"];
         delete?: never;
@@ -5876,6 +5896,8 @@ export interface components {
             /** @example grn:garam/iam/user/117421510527410544321 */
             grn: string;
             nickname: string;
+            /** @description Whether the account signs in with a password garam verifies. Answered by `GET /v1/me` alone. */
+            hasPassword?: boolean;
         };
         UserPatch: {
             /** @description The new nickname, 1 to 100 characters once trimmed. */
@@ -5985,6 +6007,18 @@ export interface components {
              * @description Sent on this request only. It is never returned by any endpoint, never logged, and never placed in an error message (ADR-0041).
              */
             password: string;
+        };
+        PasswordChange: {
+            /**
+             * Format: password
+             * @description Sent on this request only. It is never returned by any endpoint, never logged, and never placed in an error message (ADR-0041).
+             */
+            currentPassword: string;
+            /**
+             * Format: password
+             * @description At least 15 characters and at most 128 bytes, as at registration.
+             */
+            newPassword: string;
         };
         PasswordRegistration: {
             /** @description The invitation being accepted, where the person registers from one. It names the organization and the role the new account joins with. Absent, the account joins nothing. */
@@ -10085,6 +10119,33 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+        };
+    };
+    changeMyPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     getMyPreferences: {

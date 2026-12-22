@@ -28,6 +28,9 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.status.planned": "예정",
   "cowork.status.doing": "진행 중",
   "cowork.status.waiting": "대기",
+  "cowork.status.review": "확인 대기",
+  "cowork.saveStale":
+    "고치는 사이에 내용이 바뀌었습니다. 지금 내용을 확인하고 다시 고쳐 주세요.",
   "cowork.status.done": "완료",
   "cowork.you": "나",
   "cowork.nobody": "담당 없음",

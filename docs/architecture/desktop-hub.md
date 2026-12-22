@@ -745,6 +745,22 @@ hub decides is how a bot reaches them:
   by the owner's chat as an automation fires, only those
   `place.Client.RunsUnattended` answers run on an API key then
   (ADR 0377); the platform wakes its own.
+- **The personal Cowork keeps tasks** (`document.TaskService`, ADR
+  0377 decision 18), by `lib/cowork`'s `Task` and `Question` with
+  participant IDs. A page's moves, questions, answers, each
+  participant's "later" and notice are sealed with the page
+  (`page.Page.Tasks`), and one answer stands for a question. Every
+  write of a page passes `TaskRecord.Written`: a status or an assignee
+  set by a to-do's write is recorded as a move, `next`, `requested_by`
+  and `origin` stay as they were, and a write that would change a
+  built-in property of one of those names, or declare a field so named,
+  is refused. A task whose assignee changes by any of these takes back
+  every open question
+  ([ADR 0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)),
+  a page keeps its latest 200 moves, and a to-do's fields read before
+  the node changed are refused as a conflict. `Hub.Tasks` holds the
+  service and sends the page a move changes to the screens; no tool and
+  no screen calls it yet.
 - **Tasks in the Inbox are decided and not built**
   ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
   The wake on a bot's mention or assignment above goes with them: a

@@ -617,6 +617,11 @@ export enum TodoStatus {
     TodoPlanned = "planned",
     TodoDoing = "doing",
     TodoWaiting = "waiting",
+
+    /**
+     * TodoReview is a task waiting on someone (ADR-0377).
+     */
+    TodoReview = "review",
     TodoDone = "done",
 };
 

@@ -112,7 +112,7 @@ Interface 3's errors reach the client so:
     - names a `htu` whose scheme, host and port are not one of the server's configured origins, or whose path is not the request's;
     - carries an `iat` more than 60 seconds from the server's clock;
     - carries a `jti` the server has seen in the last 120 seconds;
-    - was signed before the server started, with a credential issued before it started too: an earlier server may have seen its `jti`.
+    - was signed before the server started, with a credential an earlier server may have served: that server may have seen its `jti`. The server MAY allow for clocks that are ahead of its own, and refuse a proof whose `iat` is up to 5 seconds after its start and a credential whose `iat` is up to 30 seconds after it. A server that keeps no pins across a restart refuses such a credential already (CRED-2).
   - **The challenge.** Every 401 carries `WWW-Authenticate: DPoP error="<code>", algs="ES256"`.
 - **PIN-1.** The server MUST pin the first key whose proof verifies for a workload instance, and MUST answer every later request of that instance under another key with 401 `invalid_key`, the one answer for that case. For a host the pin is each bot's: the first key whose proof verifies for a request naming the bot, so each part of the host signs with its own key (BOT-2).
   - **Why the first key is the right one.** A credential is projected into its instance alone, so the first key presented is the instance's process's. A credential read later, from transit or a log, obtains nothing without that key.
@@ -283,7 +283,7 @@ Interface 3's errors reach the client so:
 - **`services`** is release 0.14.0 (bot ADR 0108), a member of WS-1's answer: a client reads an answer without it as one of a place that reaches no service.
 - **A controller-mode tool by `url`** is release 0.15.0: a place whose tool proxy relays the entry answers it at the proxy (interface 8's CTRL-4). The members are a tool's own, so no client changes.
 - **An entry the place serves every bot** is release 0.16.0. The members are a tool's own, so no client changes.
-- **Pins kept across a restart** are release 0.17.0 (garam operator ADR 0131): a server that keeps them takes the credentials issued before it started, and one that holds them in memory answers as before. A client signs a proof for each request, so none is refused for being signed before the server started but one whose clock is behind, for as long as it is behind.
+- **Pins kept across a restart** are release 0.17.0 (garam operator ADR 0131): a server that keeps them takes the credentials issued before it started, and one that holds them in memory answers as before. A client signs a proof for each request, so one refused for being signed before the server started, or up to 5 seconds after, is followed by one that is taken: within 7 seconds by AUTH-2's back-off, and later by as much as the client's clock is behind.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster connector and the daemon.

@@ -424,6 +424,8 @@ type options struct {
 	principal string
 	// pins keeps the key pins, in memory of the service's own where nil.
 	pins keypins.Stores
+	// startedAgo is how long before the harness is made its service started, by the service's clock.
+	startedAgo time.Duration
 }
 
 // advance moves the service's clock by d. Proofs are signed by the wall clock, so a test that
@@ -468,6 +470,7 @@ func newHarness(t *testing.T, o options) *harness {
 	}))
 	h.server.StartTLS()
 	t.Cleanup(h.server.Close)
+	h.offset.Store(-int64(o.startedAgo))
 	h.service, err = workspaceaccess.NewService(workspaceaccess.Config{
 		Release:    workspaceaccess.Release{Namespace: "garam-system", Name: "garam"},
 		Namespaces: []string{watched}, Origins: []string{h.server.URL},
@@ -479,6 +482,7 @@ func newHarness(t *testing.T, o options) *harness {
 		Log: slog.New(slog.NewJSONHandler(h.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 	require.NoError(t, err)
+	h.offset.Store(0)
 	handler = h.service.Handler()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

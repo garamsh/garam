@@ -51,7 +51,7 @@ func (noBots) Class(context.Context, string, string) (Class, bool, error) {
 func pinsService(t *testing.T, held Pods, store keypins.Store, change ...func(*Config)) *service {
 	t.Helper()
 	cfg := Config{
-		Release: sweepRelease, Origins: []string{testOrigin}, Pins: keypins.Stores{store},
+		Release: sweepRelease, Namespaces: []string{team}, Origins: []string{testOrigin}, Pins: keypins.Stores{store},
 		Keys: noKeys{}, Pods: held, Bots: noBots{}, LiveBots: noBots{},
 	}
 	for _, c := range change {
@@ -115,9 +115,12 @@ type podReads struct {
 	err error
 	// absent is how many reads from now find no Pod, as ones made before the Pod was.
 	absent int
+	// made counts the reads.
+	made int
 }
 
 func (p *podReads) Pod(ctx context.Context, namespace, name string) (Pod, bool, error) {
+	p.made++
 	if p.err != nil {
 		return Pod{}, false, p.err
 	}
@@ -149,6 +152,23 @@ func TestRecheckPins_KeepsThePinWhereThePodIsNotReadOrWasReadBeforeIt(t *testing
 	reads.err = nil
 	s.recheckPins(context.Background())
 	assert.Equal(t, []string{living.subject()}, subjects(t, store), "control: a Pod that is gone")
+}
+
+// The connector may hold no right in a namespace it no longer watches, which may be watched again.
+func TestRecheckPins_NeitherReadsNorDropsAPodOfANamespaceNotWatched(t *testing.T) {
+	store := keypins.NewMemory(time.Now())
+	reads := &podReads{pods: pods{}}
+	s := pinsService(t, reads, store)
+	elsewhere := pinnedPod{bot: Bot{Namespace: "left-team", Name: "mira"}, name: livingPod, uid: livingUID}
+	pinTo(t, s, elsewhere, "key-elsewhere")
+
+	s.recheckPins(context.Background())
+	assert.Zero(t, reads.made)
+	assert.Equal(t, []string{elsewhere.subject()}, subjects(t, store))
+
+	pinTo(t, s, ended, "key-ended")
+	s.recheckPins(context.Background())
+	assert.Equal(t, []string{elsewhere.subject()}, subjects(t, store), "control: a gone Pod of a watched one is dropped")
 }
 
 // failingStore is a Store that fails while err is set.

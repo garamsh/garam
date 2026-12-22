@@ -26,6 +26,11 @@ func (o oneIssuer) Keys(context.Context) (Issuer, error) {
 	return Issuer{URL: "https://issuer.invalid", Keys: o.keys}, nil
 }
 
+// publicKey is key as the API server publishes it, which signCredential's credentials name.
+func publicKey(algorithm jose.SignatureAlgorithm, key any) jose.JSONWebKey {
+	return jose.JSONWebKey{Key: key, KeyID: string(algorithm), Algorithm: string(algorithm), Use: "sig"}
+}
+
 // signCredential is a credential of the Bot team/mira signed with key.
 func signCredential(t *testing.T, algorithm jose.SignatureAlgorithm, key any) string {
 	t.Helper()
@@ -60,8 +65,8 @@ func TestCredentials_APinHoldsHoweverTheCredentialIsEncoded(t *testing.T) {
 	ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 	keys := oneIssuer{jose.JSONWebKeySet{Keys: []jose.JSONWebKey{
-		{Key: &rsaKey.PublicKey, KeyID: string(jose.RS256), Algorithm: string(jose.RS256), Use: "sig"},
-		{Key: &ecKey.PublicKey, KeyID: string(jose.ES256), Algorithm: string(jose.ES256), Use: "sig"},
+		publicKey(jose.RS256, &rsaKey.PublicKey),
+		publicKey(jose.ES256, &ecKey.PublicKey),
 	}}}
 	rs, es := signCredential(t, jose.RS256, rsaKey), signCredential(t, jose.ES256, ecKey)
 
@@ -100,4 +105,59 @@ func TestCredentials_APinHoldsHoweverTheCredentialIsEncoded(t *testing.T) {
 			assert.NoError(t, again.serves("key-1", keypins.Container{}))
 		})
 	}
+}
+
+// oneCredential is credentials that keep their pins in store, their clock at now, and one credential.
+func oneCredential(t *testing.T, store keypins.Store, now func() time.Time) (*credentials, string) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	keys := oneIssuer{jose.JSONWebKeySet{Keys: []jose.JSONWebKey{publicKey(jose.ES256, &key.PublicKey)}}}
+	return newCredentials(keys, DefaultAudience, now, keypins.Stores{store}), signCredential(t, jose.ES256, key)
+}
+
+// A credential is taken for the leeway past its exp, and a connector started again may read a clock behind
+// this one's, so a pin outlives both.
+func TestCredentials_KeepAPinPastItsCredentialsExpiry(t *testing.T) {
+	store := keypins.NewMemory(time.Now())
+	at := time.Now()
+	c, raw := oneCredential(t, store, func() time.Time { return at })
+	held, err := c.take(t.Context(), raw)
+	require.NoError(t, err)
+	require.NoError(t, c.commit(t.Context(), held, "key-1", keypins.Container{}))
+	// Each write removes the pins that no longer matter.
+	keptAt := func(moment time.Time) bool {
+		at = moment
+		another := claim{bot: held.bot, digest: rand.Text(), issued: held.issued, expiry: moment.Add(time.Hour)}
+		require.NoError(t, c.commit(t.Context(), another, "key-2", keypins.Container{}))
+		kept, err := keypins.Open(t.Context(), store, time.Now)
+		require.NoError(t, err)
+		_, ok := kept.Pins[held.digest]
+		return ok
+	}
+
+	assert.True(t, keptAt(held.expiry.Add(leeway)), "the credential is still taken")
+	assert.True(t, keptAt(held.expiry.Add(2*leeway)), "by a clock that is behind, still")
+	assert.False(t, keptAt(held.expiry.Add(2*leeway+time.Second)), "control: no clock takes it")
+}
+
+// Pins that began again while garam was asked for the token may lack one another key made meanwhile.
+func TestCredentials_PinNothingWhereThePinsBeganAgainSinceTheCredentialWasTaken(t *testing.T) {
+	store := keypins.NewMemory(time.Now())
+	c, raw := oneCredential(t, store, time.Now)
+	held, err := c.take(t.Context(), raw)
+	require.NoError(t, err)
+	begin := func(since time.Time) {
+		require.NoError(t, store.Change(t.Context(), func(kept *keypins.Entry) (bool, error) {
+			*kept = keypins.Entry{Since: since, Pins: map[string]keypins.Pin{}}
+			return true, nil
+		}))
+	}
+
+	for name, since := range map[string]time.Time{"later": held.issued.Add(time.Second), "not yet": {}} {
+		begin(since)
+		assert.ErrorIs(t, c.commit(t.Context(), held, "key-1", keypins.Container{}), errCredential, name)
+	}
+	begin(held.issued)
+	assert.NoError(t, c.commit(t.Context(), held, "key-1", keypins.Container{}), "control: they hold every pin of it")
 }

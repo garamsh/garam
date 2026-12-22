@@ -61,6 +61,8 @@ type bound struct {
 	bot    Bot
 	object placebinding.Object
 	issued time.Time
+	// since is when the Bot's pins began to be kept, and zero for a subject, which pins nothing.
+	since time.Time
 }
 
 // verify answers what raw names, or errCredential where it does not verify against the API server's
@@ -82,6 +84,7 @@ func (c *credentials) verify(ctx context.Context, raw string) (bound, error) {
 	if verified.issued.Before(since) {
 		return bound{}, fmt.Errorf("%w: it was issued before its instance's pin was kept", errCredential)
 	}
+	verified.since = since
 	return verified, nil
 }
 

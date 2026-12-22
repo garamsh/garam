@@ -210,7 +210,8 @@ func NewService(cfg Config) (Service, error) {
 	if cfg.SweepEvery <= 0 {
 		cfg.SweepEvery = defaultSweepEvery
 	}
-	proofs, err := newProofs(cfg.Origins, cfg.Now)
+	started := cfg.Now()
+	proofs, err := newProofs(cfg.Origins, cfg.Now, started)
 	if err != nil {
 		return nil, fmt.Errorf("the origins: %w", err)
 	}
@@ -219,7 +220,7 @@ func NewService(cfg Config) (Service, error) {
 		namespaces[namespace] = true
 	}
 	if len(cfg.Pins) == 0 {
-		cfg.Pins = keypins.Stores{keypins.NewMemory(cfg.Now())}
+		cfg.Pins = keypins.Stores{keypins.NewMemory(started)}
 	}
 	pins := newPins(cfg.Pins, cfg.Now)
 	return &service{
@@ -361,12 +362,13 @@ func (s *service) lapsed(ctx context.Context, d *dial, r rechecked) bool {
 // recheckPins drops the pins of the Pods that are gone (PIN-1), those a connector before this one kept
 // among them. A Pod is gone where the API server, asked after its pin was seen, holds none of its UID: a
 // read that fails, or one made earlier, drops nothing. What could not be read or dropped is again in the
-// next pass.
+// next pass. A Pod of a namespace no longer watched is not read, and its pin stays: the connector may hold
+// no right there, and the namespace may be watched again.
 func (s *service) recheckPins(ctx context.Context) {
 	opened := s.pins.openAll(ctx)
 	var gone []pinnedPod
 	for _, pinned := range s.pins.pods() {
-		if s.holds(ctx, pinned, false) || s.holds(ctx, pinned, true) {
+		if !s.namespaces[pinned.bot.Namespace] || s.holds(ctx, pinned, false) || s.holds(ctx, pinned, true) {
 			continue
 		}
 		gone = append(gone, pinned)

@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -92,7 +93,7 @@ func TestStores_KeepAnEntryAcrossAProcessAndBeginItOnce(t *testing.T) {
 	first := kube.NewStores(clientset, namespace, []string{name}, key)[0]
 	begun, err := keypins.Open(t.Context(), first, at(1_800_000_000))
 	require.NoError(t, err)
-	assert.Equal(t, int64(1_800_000_000), begun.Since.Unix())
+	assert.Equal(t, int64(1_800_000_030), begun.Since.Unix(), "past what a clock ahead of this one gives a credential issued before")
 	assert.Empty(t, begun.Pins)
 	kept := keypins.Pin{Key: "thumbprint", Until: time.Unix(1_800_000_600, 0).UTC(),
 		Container: keypins.Container{ID: "containerd://one", Started: time.Unix(1_799_999_999, 0).UTC(), Restarts: 1}}
@@ -103,7 +104,7 @@ func TestStores_KeepAnEntryAcrossAProcessAndBeginItOnce(t *testing.T) {
 
 	again, err := keypins.Open(t.Context(), kube.NewStores(clientset, namespace, []string{name}, key)[0], at(1_800_000_300))
 	require.NoError(t, err)
-	assert.Equal(t, int64(1_800_000_000), again.Since.Unix(), "a restart begins nothing again")
+	assert.Equal(t, int64(1_800_000_030), again.Since.Unix(), "a restart begins nothing again")
 	assert.Equal(t, map[string]keypins.Pin{"subject": kept}, again.Pins)
 
 	other, err := keypins.Open(t.Context(), kube.NewStores(clientset, namespace, []string{name}, "workspace-access")[0], at(1_800_000_300))
@@ -123,11 +124,11 @@ func TestStores_BeginAgainWhereTheyAreDividedAnotherWay(t *testing.T) {
 	halves := kube.NewStores(clientset, namespace, names, key)
 	divided, err := keypins.Open(t.Context(), halves[0], at(1_800_000_300))
 	require.NoError(t, err)
-	assert.Equal(t, int64(1_800_000_300), divided.Since.Unix())
+	assert.Equal(t, int64(1_800_000_330), divided.Since.Unix())
 	assert.Empty(t, divided.Pins)
 	back, err := keypins.Open(t.Context(), one, at(1_800_000_600))
 	require.NoError(t, err)
-	assert.Equal(t, int64(1_800_000_600), back.Since.Unix())
+	assert.Equal(t, int64(1_800_000_630), back.Since.Unix())
 }
 
 // The Bots that call at once after a restart are pinned in a few writes, and each is answered.
@@ -189,7 +190,7 @@ func TestStores_AnswerUnavailableWhereNothingIsReadOrWritten(t *testing.T) {
 	_, err := keypins.Open(t.Context(), kube.NewStores(clientset, namespace, []string{"absent"}, key)[0], time.Now)
 	require.ErrorIs(t, err, keypins.ErrUnavailable, "no Secret")
 
-	for name, held := range map[string]string{"not JSON": "{", "no since": `{"part":"1/1",secretName:{"subject":{"key":"k"}}}`} {
+	for name, held := range map[string]string{"not JSON": "{", "no since": `{"part":"1/1","pins":{"subject":{"key":"k"}}}`} {
 		secret := &corev1.Secret{Name: secretName, Namespace: namespace, Data: map[string][]byte{key: []byte(held)}}
 		_, err := keypins.Open(t.Context(), kube.NewStores(kubefake.NewClientset(secret), namespace, []string{secretName}, key)[0], time.Now)
 		require.ErrorIs(t, err, keypins.ErrUnavailable, name)
@@ -204,4 +205,82 @@ func TestStores_AnswerUnavailableWhereNothingIsReadOrWritten(t *testing.T) {
 	_, err = keypins.Open(t.Context(), kube.NewStores(refusing, namespace, []string{secretName}, key)[0], time.Now)
 	require.ErrorIs(t, err, keypins.ErrUnavailable, "another process writes first each time")
 	assert.Equal(t, 8, tries, "the tries end")
+}
+
+// held is a Store over a fake Secret whose first read, once armed, waits for release, so the changes made
+// meanwhile wait together.
+func held(t *testing.T) (store keypins.Store, fake *kubefake.Clientset, release func()) {
+	t.Helper()
+	fake = kubefake.NewClientset(&corev1.Secret{Name: secretName, Namespace: namespace})
+	store = kube.NewStores(fake, namespace, []string{secretName}, key)[0]
+	_, err := keypins.Open(t.Context(), store, time.Now)
+	require.NoError(t, err)
+	released := make(chan struct{})
+	fake.PrependReactor("get", "secrets", func(clienttesting.Action) (bool, runtime.Object, error) {
+		<-released
+		return false, nil, nil
+	})
+	return store, fake, func() { close(released) }
+}
+
+// pinAll has each subject pinned at once, and answers what each was, once all wait or ended.
+func pinAll(t *testing.T, store keypins.Store, subjects int) (failed []error, wait func()) {
+	t.Helper()
+	failed = make([]error, subjects)
+	var calls sync.WaitGroup
+	for n := range subjects {
+		calls.Go(func() { _, failed[n] = pin(t.Context(), store, fmt.Sprintf("subject-%d", n), "thumbprint") })
+	}
+	synctest.Wait()
+	return failed, calls.Wait
+}
+
+// A write made for many changes that fails keeps none of them, so none is answered as kept.
+func TestStores_AFailedWriteIsUnavailableToEveryChangeInIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store, fake, release := held(t)
+		var writes int
+		fake.PrependReactor("update", "secrets", func(clienttesting.Action) (bool, runtime.Object, error) {
+			writes++
+			return true, nil, apierrors.NewInternalError(errors.New("not written"))
+		})
+
+		failed, wait := pinAll(t, store, 20)
+		release()
+		wait()
+
+		for n, err := range failed {
+			assert.ErrorIs(t, err, keypins.ErrUnavailable, "change %d", n)
+		}
+		assert.LessOrEqual(t, writes, 2, "control: the changes shared their writes")
+	})
+}
+
+// A call that ends takes its own change alone with it, though the others wait on the work it began.
+func TestStores_ACallThatEndsLeavesTheOthersKept(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store, _, release := held(t)
+		ctx, cancel := context.WithCancel(t.Context())
+		first := make(chan error, 1)
+		go func() {
+			_, err := pin(ctx, store, "first", "thumbprint")
+			first <- err
+		}()
+		synctest.Wait()
+		failed, wait := pinAll(t, store, 5)
+
+		cancel()
+		err := <-first
+		require.ErrorIs(t, err, keypins.ErrUnavailable)
+		require.ErrorIs(t, err, context.Canceled)
+		release()
+		wait()
+
+		require.NoError(t, errors.Join(failed...))
+		kept, err := keypins.Open(t.Context(), store, time.Now)
+		require.NoError(t, err)
+		for n := range failed {
+			assert.Contains(t, kept.Pins, fmt.Sprintf("subject-%d", n))
+		}
+	})
 }

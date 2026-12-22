@@ -19,10 +19,13 @@ const invalidCredential = "invalid_credential"
 
 // pinStore is a Store that outlives a connector, and fails its reads or its writes where a test asks.
 type pinStore struct {
-	keypins.Memory
+	*keypins.Memory
 	mu                      sync.Mutex
 	failReads, failsToWrite bool
 }
+
+// newPinStore is a Store whose pins began now, for the credentials issued from now on.
+func newPinStore() *pinStore { return &pinStore{Memory: keypins.NewMemory(time.Now())} }
 
 func (p *pinStore) fail(reads, writes bool) {
 	p.mu.Lock()
@@ -53,7 +56,7 @@ func (p *pinStore) Change(ctx context.Context, change func(*keypins.Entry) (bool
 
 func (p *pinStore) kept(t *testing.T) keypins.Entry {
 	t.Helper()
-	entry, err := keypins.Open(t.Context(), &p.Memory, time.Now)
+	entry, err := keypins.Open(t.Context(), p.Memory, time.Now)
 	require.NoError(t, err)
 	return entry
 }
@@ -69,7 +72,7 @@ func keepingPins(store *pinStore, after time.Duration) options {
 // A connector that keeps its pins takes, after a restart, the credential it took before it, for the same key
 // alone, and one no key has obtained a token for (CRED-3).
 func TestServe_ARestartedConnectorServesThePinnedKeyAndNoOther(t *testing.T) {
-	store := &pinStore{}
+	store := newPinStore()
 	s := start(t, keepingPins(store, 0))
 	used, unused := s.api.credentialFor(t, watched, mira), s.api.credentialFor(t, watched, mira)
 	process, other := newProcess(t), newProcess(t)
@@ -88,7 +91,7 @@ func TestServe_ARestartedConnectorServesThePinnedKeyAndNoOther(t *testing.T) {
 }
 
 func TestServe_AContainerThatRestartedWhileTheConnectorWasDownPinsItsOwnKey(t *testing.T) {
-	store := &pinStore{}
+	store := newPinStore()
 	s := start(t, keepingPins(store, 0))
 	running := func(container string, restarts int32) {
 		s.pods.set(watched, workloadPod(mira), bottoken.Pod{UID: podUID(mira), ServiceAccount: mira,
@@ -115,7 +118,7 @@ func TestServe_RefusesACredentialIssuedBeforeItsPinsBegan(t *testing.T) {
 	process := newProcess(t)
 	require.Equal(t, http.StatusOK, s.obtain(t, credential, process).status)
 
-	upgraded := s.restart(t, keepingPins(&pinStore{}, 5*time.Second))
+	upgraded := s.restart(t, keepingPins(&pinStore{Memory: &keypins.Memory{}}, 5*time.Second))
 
 	refused := upgraded.obtain(t, credential, process)
 	assert.Equal(t, http.StatusUnauthorized, refused.status)
@@ -123,7 +126,7 @@ func TestServe_RefusesACredentialIssuedBeforeItsPinsBegan(t *testing.T) {
 }
 
 func TestServe_AnswersNoTokenWhereThePinIsNotReadOrNotKept(t *testing.T) {
-	store := &pinStore{}
+	store := newPinStore()
 	s := start(t, keepingPins(store, 0))
 	credential := s.api.credentialFor(t, watched, mira)
 	process := newProcess(t)
@@ -148,7 +151,7 @@ func TestServe_AnswersNoTokenWhereThePinIsNotReadOrNotKept(t *testing.T) {
 
 // What is kept names no credential, and a pin leaves once its credential can no longer verify.
 func TestServe_KeepsNoCredentialAndDropsThePinOfAnExpiredOne(t *testing.T) {
-	store := &pinStore{}
+	store := newPinStore()
 	s := start(t, keepingPins(store, 0))
 	first := s.api.credentialFor(t, watched, mira)
 	process := newProcess(t)
@@ -173,7 +176,7 @@ func TestServe_KeepsNoCredentialAndDropsThePinOfAnExpiredOne(t *testing.T) {
 
 // Two connectors that overlap keep one set of pins, so of two keys at once one obtains the token.
 func TestServe_TwoConnectorsServeOneKeyOfACredential(t *testing.T) {
-	store := &pinStore{}
+	store := newPinStore()
 	first := start(t, keepingPins(store, 0))
 	first.mint.set(nil, 50*time.Millisecond)
 	second := first.restart(t, keepingPins(store, 0))

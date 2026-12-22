@@ -22,8 +22,9 @@ func TestPin_Take(t *testing.T) {
 	at := time.Unix(1_800_000_000, 0).UTC()
 	first := keypins.Container{ID: "c-1", Started: at, Restarts: 1}
 	held := keypins.Pin{Key: key1, Container: first}
-	started := keypins.Container{ID: laterID, Started: at.Add(1)}
-	sameSecond := keypins.Container{ID: laterID, Started: at, Restarts: 2}
+	started := keypins.Container{ID: laterID, Started: at.Add(1), Restarts: 1}
+	restarted := keypins.Container{ID: laterID, Started: at, Restarts: 2}
+	setBack := keypins.Container{ID: laterID, Started: at.Add(-time.Hour), Restarts: 2}
 	for name, test := range map[string]struct {
 		pin    keypins.Pin
 		key    string
@@ -36,8 +37,10 @@ func TestPin_Take(t *testing.T) {
 		"another key with no container known":      {held, key2, keypins.Container{}, false, held},
 		"the pinned key with no container known":   {held, key1, keypins.Container{}, true, held},
 		"another key in a container started later": {held, key2, started, true, keypins.Pin{Key: key2, Container: started}},
-		"another key in the same second's restart": {held, key2, sameSecond, true, keypins.Pin{Key: key2, Container: sameSecond}},
-		"another key in an earlier container":      {held, key2, keypins.Container{ID: earlierID, Started: at.Add(-1), Restarts: 9}, false, held},
+		"another key in the same second's restart": {held, key2, restarted, true, keypins.Pin{Key: key2, Container: restarted}},
+		"another key after the clock was set back": {held, key2, setBack, true, keypins.Pin{Key: key2, Container: setBack}},
+		"another key in an earlier container":      {held, key2, keypins.Container{ID: earlierID, Started: at.Add(-1)}, false, held},
+		"another key under a lower restart count":  {held, key2, keypins.Container{ID: earlierID, Started: at.Add(1)}, false, held},
 		"another key under an ID no later":         {held, key2, keypins.Container{ID: earlierID, Started: at, Restarts: 1}, false, held},
 		"the pinned key in an earlier container":   {held, key1, keypins.Container{ID: earlierID, Started: at.Add(-1)}, true, held},
 		"the pinned key's first container":         {keypins.Pin{Key: key1}, key1, first, true, held},

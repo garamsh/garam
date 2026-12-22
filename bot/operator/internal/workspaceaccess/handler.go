@@ -100,7 +100,7 @@ func (s *service) authenticate(r *http.Request) (caller, error) {
 	if !namesOnly(r.Header.Values(headerBot), held.bot) {
 		return c, fmt.Errorf("%w: Garam-Bot names another bot than the credential's", errUnknownBot)
 	}
-	thumbprint, err := s.proofs.verify(r, credential, held.issued)
+	thumbprint, err := s.proofs.verify(r, credential, held)
 	if err != nil {
 		return c, err
 	}

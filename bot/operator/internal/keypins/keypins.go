@@ -12,6 +12,9 @@ import (
 	"time"
 )
 
+// leeway is how far ahead of this process's clock the clock that issues the credentials may be.
+const leeway = 30 * time.Second
+
 // ErrUnavailable is a Store that could not be read or written. A caller refuses what it was asked for.
 var ErrUnavailable = errors.New("the key pins cannot be kept")
 
@@ -23,12 +26,13 @@ type Container struct {
 }
 
 // later is whether c is a run after earlier, both being known. Another ID alone does not say so: it may be
-// an earlier run's, read late.
+// an earlier run's, read late. The restart count says it before the start does, as a node's clock may be
+// set back, and a lower count is never a later run's.
 func (c Container) later(earlier Container) bool {
 	if c.ID == "" || earlier.ID == "" || c.ID == earlier.ID {
 		return false
 	}
-	return c.Started.After(earlier.Started) || (c.Started.Equal(earlier.Started) && c.Restarts > earlier.Restarts)
+	return c.Restarts > earlier.Restarts || (c.Restarts == earlier.Restarts && c.Started.After(earlier.Started))
 }
 
 // Pin is the key one subject is pinned to.
@@ -81,14 +85,15 @@ func (s Stores) Part(bot string) int {
 	return int(binary.BigEndian.Uint64(digest[:8]) % uint64(len(s)))
 }
 
-// Open answers store's entry, which begins now where it had not begun.
+// Open answers store's entry. One that had not begun does so the leeway from now, so a credential issued
+// before now by a clock ahead of this one is before it too.
 func Open(ctx context.Context, store Store, now func() time.Time) (Entry, error) {
 	var entry Entry
 	err := store.Change(ctx, func(kept *Entry) (bool, error) {
 		begins := kept.Since.IsZero()
 		if begins {
 			// A credential's iat is in whole seconds.
-			kept.Since = now().UTC().Truncate(time.Second)
+			kept.Since = now().Add(leeway).UTC().Truncate(time.Second)
 		}
 		entry = Entry{Since: kept.Since, Pins: maps.Clone(kept.Pins)}
 		return begins, nil

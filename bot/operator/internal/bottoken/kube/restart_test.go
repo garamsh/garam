@@ -78,6 +78,11 @@ func TestService_ABotHasATokenWithinAMinuteOfTheConnectorsRestart(t *testing.T) 
 				}
 				return pinskube.NewStores(clientset, namespace, []string{"pins"}, "bot-token")
 			}
+			if test.kept {
+				// The pins began before the process's credential was issued.
+				_, err := keypins.Open(t.Context(), stores()[0], func() time.Time { return time.Now().Add(-time.Minute) })
+				require.NoError(t, err)
+			}
 			dir := t.TempDir()
 			trust := trustFile(filepath.Join(dir, "ca.crt"))
 			address, stop := connectorAt(t, "127.0.0.1:0", namespace, bots, trust, stores())

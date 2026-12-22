@@ -44,6 +44,11 @@ func (h *touched) Untag(context.Context, string, string) error {
 	return nil
 }
 
+func (h *touched) Halt(context.Context, string) error {
+	h.done = append(h.done, "halt")
+	return nil
+}
+
 func (h *touched) Release(context.Context, string) error {
 	h.done = append(h.done, "release")
 	return nil
@@ -158,11 +163,11 @@ func TestSync_AnEndTheServerIsSureOfDisconnectsTheBotAndKeepsIt(t *testing.T) {
 			assert.Equal(t, registeredbot.StateEnded, repository.r.State)
 			assert.Equal(t, "b1", repository.r.Bot, "the bot stays")
 			assert.True(t, repository.r.Disconnected)
-			assert.Equal(t, []string{"untag", "release", "told"}, hub.done)
+			assert.Equal(t, []string{"halt", "untag", "release", "told"}, hub.done)
 
 			require.NoError(t, service.Sync(t.Context()))
 			assert.Equal(t, registeredbot.StateEnded, repository.r.State, "an ended registration is not read again")
-			assert.Len(t, hub.done, 3)
+			assert.Len(t, hub.done, 4)
 		})
 	}
 }

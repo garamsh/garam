@@ -59,8 +59,9 @@ How garam-server stores, wakes and judges these is garam-server's
   The person stays the assignee and picks the bot, which starts at once
   or when its PC is on. It acts within what the person may do, on that
   task alone, until it is done or let go of. The organization sees its
-  name and its owner on what it wrote. What it learns is kept for that
-  organization on the PC. An organization can refuse this by a policy.
+  name and its owner on what it wrote. It keeps its role, instructions
+  and skills and uses no memory. An organization can refuse this in its
+  settings or by a policy.
 - **Decided, not built: a bot is online, working or offline**, by what
   runs it: a PC for its bots, a process for a cluster's. That tells a
   change and a sign of life, and without the sign the bot is offline

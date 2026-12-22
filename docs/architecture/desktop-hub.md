@@ -673,16 +673,21 @@ once the registered bot's record carries the value (#2779;
   assignee of** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
   The owner's pick starts a chat of garam's fixed words and the task's
   ID, as "check now" does; the task's words reach the bot as material
-  alone. It runs in a second local bot kept for that organization, with
-  a memory of its own and none of the person's connectors, secrets,
-  documents or chats, and its tools hold that one task. One press is one
-  run: a failure, a comment, a schedule and another bot start none. It
-  waits for the engine's folder to be divided between bots, and a PC in
-  developer mode runs none.
+  alone. It runs in a workspace of that task and that bot, with the
+  bot's role, instructions, model and skills, and with no memory and
+  none of the person's connectors, secrets, documents or chats. It has
+  no shell, reaches the engine's addresses alone, and runs on the
+  engines and sign-ins ADR-0398 decision 12 lists. A write that holds a
+  long copy of the instructions or a skill waits for the owner. The
+  workspace is deleted 7 days after the task is finished. One press is
+  one run: a failure, a comment, a schedule and another bot start none.
+  It waits for the engine's folder to be divided between bots, and a PC
+  in developer mode runs none.
 - **Decided, not built: the core tells garam what its bots are doing**
   when that changes, in one request for all of them, and every 30
   seconds that it is still there (ADR-0398 decisions 5 and 6). A daemon
-  that has not answered for 15 seconds makes them offline.
+  that has not answered for 15 seconds makes them offline. An
+  organization is told what is done in its own workspace alone.
 - Mail garam carries here keeps the mark the message server put on it
   (`messages.standing`: `in_org`, `out_of_org` or `unknown`), which the
   hub stores and never works out. The Inbox shows it on each message
@@ -1127,7 +1132,7 @@ signs.
 - **Decided, not built:** a declaration names the PC by an ID it drew,
   and a PC binds, replaces and deletes its own records alone. A personal
   bot's token for garam's own routes names the errand it is for
-  (ADR-0398 decisions 12 and 14).
+  (ADR-0398 decisions 13 and 15).
 - Three switches stop a bot: its owner, this PC's session, and the one
   bot, which is apart from the daemon's stop flag.
 

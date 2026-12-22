@@ -2939,8 +2939,9 @@ ADRs:
   `lib/design` shows online, working and offline, which a PC tells when
   it changes and which ends 90 seconds after the PC's last word; every
   organization is read apart and fails alone; a task's assignee picks a
-  personal bot of theirs, which starts, works in a workspace kept for
-  that organization with a memory of its own, reaches that task alone
-  and stops when it is let go; one press is one run; a personal bot
-  belongs to one PC; supersedes 0362, 0365, 0373 and 0377 in part;
-  accepted, not built
+  personal bot of theirs, which starts, works in a workspace of that
+  task and that bot with its role and skills and no memory and no shell,
+  on the engines a table lists, reads what every reader of the task may
+  read and more only by its owner's press, and stops when it is let go;
+  one press is one run; a personal bot belongs to one PC; supersedes
+  0362, 0365, 0373 and 0377 in part; accepted, not built

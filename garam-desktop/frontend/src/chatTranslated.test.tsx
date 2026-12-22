@@ -34,6 +34,7 @@ test("the chat list is in Korean", () => {
   korean(
     <ChatList
       chats={[{ id: "b", name: "Ada" } as never]}
+      everyone={[]}
       unread={new Map([["b", 3]])}
       choose={vi.fn()}
       reading={false}

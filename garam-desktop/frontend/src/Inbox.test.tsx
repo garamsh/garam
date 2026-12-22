@@ -650,7 +650,9 @@ test("shows the conversation a held message belongs to", async () => {
     name: "Conversation",
   });
   expect(conversationBetween).toHaveBeenCalledWith("ada", "bo");
-  expect(said.textContent).toBe("Bo saidWhat do you need?");
+  // The day, then the speaker and the time over the words.
+  expect(said.textContent).toContain("Bo said");
+  expect(said.textContent).toContain("What do you need?");
 });
 
 test("says who asks for what and grants or refuses it", async () => {

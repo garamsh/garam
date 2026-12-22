@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -131,4 +132,35 @@ func TestCoworkShares_ASharedPagesCopyNamesItsFilesAndHoldsNone(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, body+"more\n", got.Body)
 	assert.Equal(t, copied+"more\n", platform.copies[page.ID].Body)
+}
+
+func TestCoworkFiles_ADownloadHasThePermissionsOfAnyFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no permission bits")
+	}
+	dir := t.TempDir()
+	saved := filepath.Join(dir, "saved.txt")
+	s, _ := filesService(t, saved)
+	ctx := t.Context()
+	up, err := s.Start(ctx, "", document.CoworkUploadStart{Name: "a.txt"})
+	require.NoError(t, err)
+	file, err := s.Finish(ctx, "", up.ID)
+	require.NoError(t, err)
+	mode := func(path string) os.FileMode {
+		info, err := os.Stat(path)
+		require.NoError(t, err)
+		return info.Mode().Perm()
+	}
+	// What the umask leaves of an ordinary new file.
+	plain := filepath.Join(dir, "plain")
+	f, err := os.Create(plain)
+	require.NoError(t, err)
+	require.NoError(t, f.Close())
+
+	require.NoError(t, s.Download(ctx, "", file.Page))
+	assert.Equal(t, mode(plain), mode(saved))
+
+	require.NoError(t, os.Chmod(saved, 0o750))
+	require.NoError(t, s.Download(ctx, "", file.Page))
+	assert.Equal(t, os.FileMode(0o750), mode(saved), "a file written over keeps its own")
 }

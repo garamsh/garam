@@ -5,10 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+
+	"github.com/google/uuid"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
@@ -132,22 +135,34 @@ func (s *CoworkFileService) Download(ctx context.Context, space, page string) er
 }
 
 // saveTo writes r beside path and then moves it there, so that a read
-// that fails leaves what was there.
+// that fails leaves what was there. A new file gets the permissions the
+// person's umask gives, and one written over keeps its own.
 func saveTo(path string, r io.Reader) (err error) {
-	part, err := os.CreateTemp(filepath.Dir(path), ".garam-*.part")
+	old, err := os.Stat(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return errorx.Wrap(err, "save the file", errorx.KindUnavailable)
+	}
+	// os.CreateTemp makes a file of its owner alone, whatever the umask.
+	name := filepath.Join(filepath.Dir(path), ".garam-"+uuid.NewString()+".part")
+	part, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
 	if err != nil {
 		return errorx.Wrap(err, "save the file", errorx.KindUnavailable)
 	}
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, os.Remove(part.Name()))
+			err = errors.Join(err, os.Remove(name))
 		}
 	}()
-	_, err = io.Copy(part, r)
+	if old != nil {
+		err = part.Chmod(old.Mode().Perm())
+	}
+	if err == nil {
+		_, err = io.Copy(part, r)
+	}
 	if err = errors.Join(err, part.Close()); err != nil {
 		return errorx.Wrap(err, "save the file", errorx.KindUnavailable)
 	}
-	if err = os.Rename(part.Name(), path); err != nil {
+	if err = os.Rename(name, path); err != nil {
 		return errorx.Wrap(err, "save the file", errorx.KindUnavailable)
 	}
 	return nil

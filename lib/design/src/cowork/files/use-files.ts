@@ -5,10 +5,16 @@ import type { FileAbout, FilePort } from "./port";
 
 // What the port says of the pages a body names: the file a page holds,
 // or null for a page that holds none or that the person may not read.
-// One not answered yet is absent.
-export function useFiles(port: FilePort | undefined, refs: string[]) {
+// One not answered yet is absent. Where `stamp` changes, each is asked
+// again, and shows as it was until answered.
+export function useFiles(
+  port: FilePort | undefined,
+  refs: string[],
+  stamp?: number,
+) {
   const [files, setFiles] = useState(() => new Map<string, FileAbout | null>());
   const asked = useRef(new Set<string>());
+  const stamped = useRef(stamp);
   const wanted = refs.join(" ");
 
   const put = useCallback((ref: string, file: FileAbout | null) => {
@@ -18,6 +24,10 @@ export function useFiles(port: FilePort | undefined, refs: string[]) {
 
   useEffect(() => {
     if (!port || !wanted) return;
+    if (stamped.current !== stamp) {
+      stamped.current = stamp;
+      asked.current.clear();
+    }
     let current = true;
     const ask = async () => {
       // One after another: a body may name many.
@@ -26,8 +36,12 @@ export function useFiles(port: FilePort | undefined, refs: string[]) {
         if (asked.current.has(ref)) continue;
         asked.current.add(ref);
         try {
-          put(ref, await port.about(ref));
+          const file = await port.about(ref);
+          // An answer from before the stamp changed is out of date.
+          if (stamped.current !== stamp) return;
+          put(ref, file);
         } catch (error) {
+          if (stamped.current !== stamp) return;
           const none =
             error instanceof Error && "status" in error && error.status === 404;
           if (none || refusalOf(error) === "denied") put(ref, null);
@@ -44,6 +58,6 @@ export function useFiles(port: FilePort | undefined, refs: string[]) {
       current = false;
       removeEventListener("focus", again);
     };
-  }, [port, wanted, put]);
+  }, [port, wanted, stamp, put]);
   return { files, put };
 }

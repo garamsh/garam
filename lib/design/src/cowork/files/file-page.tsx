@@ -11,13 +11,17 @@ import { useFiles } from "./use-files";
 // a new one put in its place by whoever may write.
 export function FilePage({
   page,
+  version,
   readOnly,
 }: {
   page: string;
+  // The page's version as shown: the file is asked again when it moves,
+  // as a new title or a return from the history does.
+  version: number | undefined;
   readOnly: boolean;
 }) {
   const { t, files: port, signedIn } = useEnv();
-  const { files, put } = useFiles(port, [page]);
+  const { files, put } = useFiles(port, [page], version);
   const sendings = useUploads(port).filter(
     (s) => "page" in s.target && s.target.page === page,
   );

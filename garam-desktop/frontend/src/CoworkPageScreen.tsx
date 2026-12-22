@@ -712,7 +712,12 @@ export function PageScreen({
               changed={changed}
             />
           ) : stored?.kind === "file" ? (
-            <FilePage key={id} page={id} readOnly={readOnly} />
+            <FilePage
+              key={id}
+              page={id}
+              version={version}
+              readOnly={readOnly}
+            />
           ) : (
             <Blocks
               page={{ ...page, blocks }}

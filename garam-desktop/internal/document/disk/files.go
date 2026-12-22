@@ -41,6 +41,8 @@ type upload struct {
 	id, pageID, fileID string
 	key                cowork.FileKey
 	start              document.CoworkUploadStart
+	// was is the file of the page it replaces, as it stood at the start.
+	was fileRef
 
 	// The store's upMu guards the rest.
 	parts   map[int]bool
@@ -167,7 +169,7 @@ func (s *Store) StartUpload(ctx context.Context, start document.CoworkUploadStar
 	if start.Size > document.MaxUploadBytes {
 		return document.CoworkUpload{}, document.ErrUploadSize(document.MaxUploadBytes)
 	}
-	pageID, err := s.target(start)
+	pageID, was, err := s.target(start)
 	if err != nil {
 		return document.CoworkUpload{}, err
 	}
@@ -185,43 +187,104 @@ func (s *Store) StartUpload(ctx context.Context, start document.CoworkUploadStar
 	}
 	u := &upload{
 		id: uuid.NewString(), pageID: pageID, fileID: uuid.NewString(), key: cowork.NewFileKey(),
-		start: start, parts: map[int]bool{}, touched: s.now(),
+		start: start, was: was, parts: map[int]bool{}, touched: s.now(),
 	}
 	s.uploads[u.id] = u
 	return u.answer(), nil
 }
 
-// target is the page an upload is for: the one it replaces the file of,
-// or a new ID.
-func (s *Store) target(start document.CoworkUploadStart) (string, error) {
+// fileRef tells one file of a page from another.
+type fileRef struct {
+	held bool
+	// id is empty for a file an earlier release or the node API keeps
+	// whole, whose bytes are replaced in place.
+	id string
+}
+
+func fileOf(p page.Page) fileRef {
+	if p.File == nil {
+		return fileRef{}
+	}
+	return fileRef{held: true, id: p.File.ID}
+}
+
+// target is the page an upload is for, the one it replaces the file of
+// or a new ID, and the file that one has.
+func (s *Store) target(start document.CoworkUploadStart) (string, fileRef, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if start.Page != "" {
-		p, err := s.replaced(start)
-		return p.ID, err
-	}
-	if start.Parent != "" {
-		if _, err := s.pageByID(start.Parent); err != nil {
-			return "", err
+		p, err := s.replaced(start.Page)
+		if err != nil {
+			return "", fileRef{}, err
 		}
+		if p.Version != start.Version {
+			return "", fileRef{}, document.ErrStalePage
+		}
+		return p.ID, fileOf(p), nil
 	}
-	return uuid.NewString(), nil
+	if err := s.takesUnder(start.Parent); err != nil {
+		return "", fileRef{}, err
+	}
+	return uuid.NewString(), fileRef{}, nil
 }
 
-// replaced is the page whose file start replaces, as it was read. The
-// caller holds the store.
-func (s *Store) replaced(start document.CoworkUploadStart) (page.Page, error) {
-	p, err := s.pageByID(start.Page)
-	if err != nil {
+// replaced is the page id where a file can be put in the place of its
+// own. The caller holds the store.
+func (s *Store) replaced(id string) (page.Page, error) {
+	p, err := s.pageByID(id)
+	switch {
+	case err != nil:
 		return page.Page{}, err
-	}
-	if p.Kind != cowork.PageKindFile {
+	case p.Kind != cowork.PageKindFile:
 		return page.Page{}, document.ErrNotFile
-	}
-	if p.Version != start.Version {
-		return page.Page{}, document.ErrStalePage
+	case s.inTrash(p):
+		return page.Page{}, document.ErrTrashed
 	}
 	return p, nil
+}
+
+// takesUnder refuses a page no new page goes under, the top where id is
+// empty. The caller holds the store.
+func (s *Store) takesUnder(id string) error {
+	if id == "" {
+		return nil
+	}
+	p, err := s.pageByID(id)
+	if err != nil {
+		return err
+	}
+	if s.inTrash(p) {
+		return document.ErrTrashed
+	}
+	return nil
+}
+
+// sameFile refuses an upload where the page's file is no longer the one
+// it had at the start. A version that moved for another reason, as a new
+// title or a move, is no conflict (ADR-0387 decision 2). The caller
+// holds the store.
+func (s *Store) sameFile(p page.Page, u *upload) error {
+	switch {
+	case p.Version == u.start.Version:
+		return nil
+	case fileOf(p) != u.was:
+		return document.ErrStalePage
+	case !u.was.held || u.was.id != "":
+		return nil
+	}
+	// A file kept whole has no ID to tell it by, so its history is asked
+	// whether its bytes may have changed.
+	versions, err := s.history(p.ID)
+	if err != nil {
+		return err
+	}
+	for _, v := range versions {
+		if v.Version > u.start.Version && (v.Cause == document.VersionFile || v.Cause == causeRevert) {
+			return document.ErrStalePage
+		}
+	}
+	return nil
 }
 
 // GetUpload answers an upload and the parts it has.
@@ -328,7 +391,10 @@ func (s *Store) keepFile(editor string, u *upload, media cowork.MediaType) (docu
 	cause := document.VersionFile
 	if u.start.Page != "" {
 		var err error
-		if p, err = s.replaced(u.start); err != nil {
+		if p, err = s.replaced(u.start.Page); err != nil {
+			return document.CoworkFile{}, err
+		}
+		if err := s.sameFile(p, u); err != nil {
 			return document.CoworkFile{}, err
 		}
 		// A page named after its file goes on being; another title stays.
@@ -336,10 +402,8 @@ func (s *Store) keepFile(editor string, u *upload, media cowork.MediaType) (docu
 			p.Title = name
 		}
 	} else {
-		if u.start.Parent != "" {
-			if _, err := s.pageByID(u.start.Parent); err != nil {
-				return document.CoworkFile{}, err
-			}
+		if err := s.takesUnder(u.start.Parent); err != nil {
+			return document.CoworkFile{}, err
 		}
 		p = page.Page{
 			ID: u.pageID, Parent: u.start.Parent, Kind: cowork.PageKindFile, Title: name,

@@ -335,3 +335,71 @@ func TestFiles_TheLargestFileGoesInAndOutWithoutBeingWholeInMemory(t *testing.T)
 	t.Logf("heap held at most %d MiB", peak>>20)
 	assert.Less(t, peak, uint64(128<<20))
 }
+
+// begin starts an upload of data and sends its one part.
+func begin(t *testing.T, s *disk.Store, start document.CoworkUploadStart, data string) string {
+	t.Helper()
+	start.Size = int64(len(data))
+	up, err := s.StartUpload(t.Context(), start)
+	require.NoError(t, err)
+	require.NoError(t, s.PutPart(t.Context(), up.ID, 0, strings.NewReader(data)))
+	return up.ID
+}
+
+func TestFiles_ANewTitleOrPlaceLosesNoUpload(t *testing.T) {
+	s, _ := open(t)
+	ctx := t.Context()
+	folder := send(t, s, "folder.txt", "", 0, []byte("f"))
+	file := send(t, s, "a.txt", "", 0, []byte("old"))
+	up := begin(t, s, document.CoworkUploadStart{Name: "a.txt", Page: file.Page, Version: file.Version}, "new")
+
+	title := "Renamed"
+	renamed, err := s.ChangePage(ctx, "owner", file.Page, document.CoworkPageEdit{Version: file.Version, Title: &title})
+	require.NoError(t, err)
+	_, err = s.MovePage(ctx, "owner", file.Page, folder.Page, "")
+	require.NoError(t, err)
+
+	made, err := s.FinishUpload(ctx, "owner", up)
+	require.NoError(t, err)
+	assert.Greater(t, made.Version, renamed.Version)
+	assert.Equal(t, []byte("new"), read(t, s, file.Page))
+	got, err := s.Page(ctx, file.Page)
+	require.NoError(t, err)
+	assert.Equal(t, "Renamed", got.Title)
+}
+
+func TestFiles_AnUploadOverAChangedFileIsRefused(t *testing.T) {
+	s, _ := open(t)
+	ctx := t.Context()
+	file := send(t, s, "a.txt", "", 0, []byte("one"))
+	up := begin(t, s, document.CoworkUploadStart{Name: "a.txt", Page: file.Page, Version: file.Version}, "two")
+	send(t, s, "a.txt", file.Page, file.Version, []byte("three"))
+
+	_, err := s.FinishUpload(ctx, "owner", up)
+
+	assert.ErrorIs(t, err, document.ErrStalePage)
+	assert.Equal(t, []byte("three"), read(t, s, file.Page))
+}
+
+func TestFiles_NothingGoesIntoOrUnderAPageInTheTrash(t *testing.T) {
+	s, _ := open(t)
+	ctx := t.Context()
+	folder := send(t, s, "folder.txt", "", 0, []byte("f"))
+	inner := begin(t, s, document.CoworkUploadStart{Name: "in.txt", Parent: folder.Page}, "in")
+	kept, err := s.FinishUpload(ctx, "owner", inner)
+	require.NoError(t, err)
+	under := begin(t, s, document.CoworkUploadStart{Name: "new.txt", Parent: folder.Page}, "new")
+	deeper := begin(t, s, document.CoworkUploadStart{Name: "deep.txt", Parent: kept.Page}, "deep")
+	over := begin(t, s, document.CoworkUploadStart{Name: "in.txt", Page: kept.Page, Version: kept.Version}, "over")
+
+	require.NoError(t, s.TrashPage(ctx, "owner", folder.Page))
+
+	for _, up := range []string{under, deeper, over} {
+		_, err := s.FinishUpload(ctx, "owner", up)
+		assert.ErrorIs(t, err, document.ErrTrashed)
+		_, err = s.GetUpload(ctx, up)
+		assert.NoError(t, err, "what was sent is kept")
+	}
+	_, err = s.StartUpload(ctx, document.CoworkUploadStart{Name: "x", Size: 1, Parent: kept.Page})
+	assert.ErrorIs(t, err, document.ErrTrashed)
+}

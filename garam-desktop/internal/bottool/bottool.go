@@ -70,7 +70,8 @@ type Messages interface {
 	Inbox(ctx context.Context, participant string) ([]message.Mail, error)
 	MarkRead(ctx context.Context, participant, id string) error
 	UseTool(ctx context.Context, bot, tool string) error
-	AskOwner(ctx context.Context, bot, question string, choices []message.Choice) (message.Ask, error)
+	OwnersChat(ctx context.Context, bot, task string) (bool, error)
+	Reach(ctx context.Context, bot, to string) error
 	RecordToolUse(ctx context.Context, bot, task, tool string) error
 }
 
@@ -120,6 +121,9 @@ type service struct {
 	// apps answers the app connections bound to a registered bot; nil
 	// answers none.
 	apps AppConnections
+	// channels answers whom a registered bot's mail goes to; nil answers
+	// nobody.
+	channels Channels
 }
 
 // Automations says what the task of an automation's firing may call.

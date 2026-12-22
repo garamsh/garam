@@ -93,6 +93,9 @@ func (d *TaskQuestionDraft) question() *cowork.Question {
 type TaskAnswerDraft struct {
 	Button *int   `json:"button,omitempty"`
 	Words  string `json:"words,omitempty"`
+	// Over is the ID of the task's last move as a bot saw it, which the
+	// hub sets; a screen names none.
+	Over *string `json:"-"`
 }
 
 // TaskAnswer is the one answer to a question.
@@ -296,6 +299,8 @@ func (s *TaskService) Answer(ctx context.Context, who, page, question string, d 
 		q := &p.Record.Questions[i]
 		stood, after = *q, p.Task
 		switch {
+		case d.Over != nil && *d.Over != p.last().ID:
+			return ErrTaskMoved
 		case q.Answer != nil:
 			return ErrAnswered
 		case q.WithdrawnAt != nil:

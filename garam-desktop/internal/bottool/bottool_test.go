@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -34,16 +34,19 @@ type messages struct {
 	used [][3]string
 	// recordFails is what keeping a tool use answers.
 	recordFails error
-	// asked holds each ask kept, as bot, question and choices.
-	asked [][3]string
+	// owners is the task that is the owner's own chat.
+	owners string
+	// reached holds each reach checked, as bot and whom.
+	reached [][2]string
 }
 
-func (m *messages) AskOwner(_ context.Context, bot, question string, choices []message.Choice) (message.Ask, error) {
-	m.asked = append(m.asked, [3]string{bot, question, fmt.Sprint(choices)})
-	if m.refuse != nil {
-		return message.Ask{}, m.refuse
-	}
-	return message.Ask{ID: "a1", Bot: bot, Question: question, Choices: choices}, nil
+func (m *messages) OwnersChat(_ context.Context, _, task string) (bool, error) {
+	return m.owners != "" && m.owners == task, nil
+}
+
+func (m *messages) Reach(_ context.Context, bot, to string) error {
+	m.reached = append(m.reached, [2]string{bot, to})
+	return m.refuse
 }
 
 func (m *messages) RecordToolUse(_ context.Context, bot, task, tool string) error {
@@ -155,8 +158,10 @@ var hubTools = append([]string{
 // own Cowork.
 var coworkTools = []string{
 	bottool.FindInCowork, bottool.ReadNode, bottool.CreatePage, bottool.EditNode, bottool.ScheduleMeeting,
-	bottool.AddTodo, bottool.AssignTodo, bottool.FinishTodo, bottool.WriteMeetingNotes, bottool.PostInRoom,
+	bottool.WriteMeetingNotes, bottool.PostInRoom,
 	bottool.Recall, bottool.ReadMemory, bottool.Remember, bottool.ReviseMemory, bottool.Forget,
+	tasktool.ListTasks, tasktool.ReadTask, tasktool.GiveTask, tasktool.TakeTask, tasktool.UpdateTask,
+	tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask,
 }
 
 // documents holds the one document d1 in the folder f1, which bots
@@ -364,21 +369,6 @@ func TestAskForConnector_AsksTheOwnerForOneNotGiven(t *testing.T) {
 	assert.Contains(t, given.Text, "github__")
 	assert.True(t, unknown.Failed)
 	assert.Equal(t, [][2]string{{"mira", "linear"}, {"mira", "github"}}, checks.checked)
-}
-
-func TestAskOwner_KeepsTheQuestionAndTheChoicesOfTheCallingBot(t *testing.T) {
-	asks := &messages{}
-	s := bottool.NewService(asks, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, never)
-
-	answer := s.Call(t.Context(), call(bottool.AskOwner, `{"question":"It failed.","choices":["retry","leave"]}`))
-	asks.refuse = message.ErrChoice
-	refused := s.Call(t.Context(), call(bottool.AskOwner, `{"question":"Again?","choices":["retry"]}`))
-
-	require.False(t, answer.Failed, answer.Text)
-	assert.JSONEq(t, `{"id":"a1","choices":["retry","leave"],"note":"the owner has been asked"}`, string(answer.Structured))
-	assert.True(t, refused.Failed)
-	assert.Contains(t, refused.Text, "does not offer")
-	assert.Equal(t, [][3]string{{"mira", "It failed.", "[retry leave]"}, {"mira", "Again?", "[retry]"}}, asks.asked)
 }
 
 func TestCall_SendsAsTheCallFromItsTask(t *testing.T) {

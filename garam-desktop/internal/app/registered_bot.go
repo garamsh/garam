@@ -312,6 +312,19 @@ func (l *lateRegistrations) Registration(ctx context.Context, bot string) (strin
 	return r.Organization, r.Slug, true, nil
 }
 
+// channel is the bottool.Channels of the registered bots: the
+// participant for the organization an active one belongs to.
+func (l *lateRegistrations) channel(ctx context.Context, bot string) (string, error) {
+	standing, channel, err := l.Standing(ctx, bot)
+	if err != nil {
+		return "", err
+	}
+	if standing != permission.StandingActive {
+		return "", registeredbot.ErrNotRegistered
+	}
+	return channel, nil
+}
+
 var _ permission.Registrations = (*lateRegistrations)(nil)
 
 // Standing implements permission.Registrations: whether bot is

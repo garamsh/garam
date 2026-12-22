@@ -40,6 +40,10 @@ type Service interface {
 	// sender: the owner from none, a bot from the task it has in hand.
 	// Else it answers ErrNoTask.
 	InHand(ctx context.Context, who, task string) error
+	// OwnersChat says whether the task bot acts from, which it has in
+	// hand, is the owner's own chat to it: one an automation's firing
+	// gave is not. Any other task is ErrNoTask.
+	OwnersChat(ctx context.Context, bot, task string) (bool, error)
 	// Conversation answers the default chat between the two
 	// participants, a task's result to a bot, which is mail, included.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
@@ -86,6 +90,10 @@ type Service interface {
 	// secret's own sites decide for the PC, and an organization the bot
 	// is shown to may refuse a host.
 	ReachSite(ctx context.Context, bot, host string) error
+	// Reach says whether bot may reach the participant to as its mail
+	// would, and asks the owner for the grant as UseTool does where the
+	// mail would be held.
+	Reach(ctx context.Context, bot, to string) error
 	// Requests answers the grant requests waiting for the owner.
 	Requests(ctx context.Context) ([]Request, error)
 	// Grant adds the grant the request id asks for.
@@ -272,6 +280,16 @@ func (s *service) InHand(ctx context.Context, who, task string) error {
 	}
 	_, err := s.inHand(ctx, who, task, "act")
 	return err
+}
+
+// OwnersChat implements Service.
+func (s *service) OwnersChat(ctx context.Context, bot, task string) (bool, error) {
+	running, err := s.inHand(ctx, bot, task, "act")
+	if err != nil {
+		return false, err
+	}
+	m := running.Message
+	return m.Kind == KindChat && m.Sender == participant.OwnerID && m.Automation == "", nil
 }
 
 // inHand answers bot's task in hand where task names it, and else

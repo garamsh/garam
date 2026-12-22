@@ -267,14 +267,22 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		bottool.WithApplications(applicationAsks{
 			messages: messages, organizations: organizations, registered: registeredBots{registered}, souls: soulsOf(parts.Daemon),
 		}),
+		bottool.WithChannels(registrations.channel),
 	}
 	if apps != nil {
 		toolOptions = append(toolOptions, bottool.WithAppConnections(appConnections{binder: apps}))
 	}
 	board := boardOf(platform2, registered)
-	coworks := bottool.Coworks{Organization: coworkOf(platform2, registered)}
+	coworks := bottool.Coworks{
+		Organization: coworkOf(platform2, registered), OrganizationTasks: botTasksOf(platform2, registered),
+	}
+	tasks := tasksOf(parts.Tasks, participants, kept, parts.Now)
 	if parts.Cowork != nil {
-		coworks.Personal = bottool.PersonalCowork{Nodes: parts.Cowork}
+		personal := bottool.PersonalCowork{Nodes: parts.Cowork}
+		coworks.Personal = personal
+		if tasks != nil {
+			coworks.PersonalTasks = bottool.PersonalTasks{Service: tasks, Cowork: personal}
+		}
 	}
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
 		registeredBots{registered}.Registered, toolOptions...)},
@@ -293,7 +301,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Material:         handled,
 		Automations:      automations,
 		Documents:        documents,
-		Tasks:            tasksOf(parts.Tasks, participants, kept, parts.Now),
+		Tasks:            tasks,
 		Connectors:       connected,
 		Secrets:          secrets,
 		LLMUsage:         llmUsageOf(gateway, ledger),

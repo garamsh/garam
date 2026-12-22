@@ -1,0 +1,197 @@
+package account_test
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/garam-desktop/internal/account"
+)
+
+const keeperGRN = "grn:acme/iam/bot/keeper"
+
+// taskJSON is the task p as the platform answers it, moved last by m2.
+func taskJSON() map[string]any {
+	kim := map[string]any{"id": "grn:acme/iam/user/kim", "name": "Kim", "bot": false}
+	bot := map[string]any{"id": keeperGRN, "name": "Keeper", "bot": true}
+	return map[string]any{
+		"page": "p", "org": "acme", "orgName": "Acme", "title": "Ship", "status": "review", "stage": "yours",
+		"assignee": kim, "requestedBy": bot, "next": bot, "questions": 1, "moves": []string{"take"},
+		"due": map[string]any{"start": "2026-12-24"},
+		"last": map[string]any{
+			"id": "m2", "move": "ask", "by": kim, "to": bot, "at": "2026-12-22T09:00:00Z", "status": "review", "question": "q",
+		},
+	}
+}
+
+// taskGaram answers the task routes as the platform does, and keeps the
+// bodies sent it by route.
+func taskGaram(bodies map[string]string) func(http.ResponseWriter, *http.Request, string) {
+	return func(w http.ResponseWriter, r *http.Request, path string) {
+		body, _ := io.ReadAll(r.Body)
+		if r.Method == http.MethodPost {
+			bodies[path] = string(body)
+		}
+		answer := any(taskJSON())
+		kim := taskJSON()["assignee"]
+		switch {
+		case strings.HasSuffix(path, "/pages/p"):
+			answer = map[string]any{"id": "p", "title": "Ship", "body": "[](question:q)", "editor": "grn:acme/iam/user/kim",
+				"kind": "markdown", "properties": map[string]any{}, "version": 3}
+		case r.Method == http.MethodGet && strings.HasSuffix(path, "/moves"):
+			first := map[string]any{"id": "m1", "move": "assign", "by": kim, "at": "2026-12-21T09:00:00Z", "status": "planned", "note": "please"}
+			answer = map[string]any{"moves": []any{taskJSON()["last"], first}}
+		case strings.HasSuffix(path, "/questions"):
+			answer = map[string]any{"questions": []any{map[string]any{
+				"id": "q", "text": "Now?", "by": kim, "at": "2026-12-22T09:00:00Z", "yours": true,
+				"buttons": []any{map[string]any{"label": "Yes", "kind": "primary", "note": "today"}},
+			}}}
+		case r.Method == http.MethodGet && !strings.HasSuffix(path, "/task"):
+			answer = map[string]any{"tasks": []any{taskJSON()}, "counts": map[string]any{}, "nextPageToken": "more"}
+		case strings.HasSuffix(path, "/cowork/tasks"):
+			w.WriteHeader(http.StatusCreated)
+		}
+		_ = json.NewEncoder(w).Encode(answer)
+	}
+}
+
+func TestBotTasks_ReadsATaskWithItsPageItsMovesAndItsQuestions(t *testing.T) {
+	client, garam := botClient(t, taskGaram(map[string]string{}))
+	tasks := account.RegisteredBots{Client: client}.Tasks(keeper{}).As("keeper", "")
+
+	list, err := tasks.List(t.Context(), false)
+	require.NoError(t, err)
+	assert.True(t, list.More)
+	require.Len(t, list.Tasks, 1)
+	page, err := tasks.Read(t.Context(), "p")
+	require.NoError(t, err)
+
+	assert.Equal(t, "2026-12-24", page.Task.Due)
+	assert.Equal(t, "[](question:q)", page.Body)
+	assert.Equal(t, tasktool.Person{ID: "grn:acme/iam/user/kim", Name: "Kim", Standing: tasktool.StandingInOrg}, page.Task.Assignee)
+	require.Len(t, page.Moves, 2)
+	assert.Equal(t, []string{"m1", "m2"}, []string{page.Moves[0].ID, page.Moves[1].ID}, "the first first")
+	assert.Equal(t, "please", page.Moves[0].Note)
+	require.Len(t, page.Questions, 1)
+	assert.True(t, page.Questions[0].Yours)
+	assert.Equal(t, []tasktool.Button{{Label: "Yes", Kind: "primary", Note: "today"}}, page.Questions[0].Buttons)
+	for _, c := range garam.seen() {
+		assert.Equal(t, []string{"iam:document.read"}, c.Scope, c.Route)
+	}
+}
+
+// TestBotTasks_AsksForMessageSendOnlyToGiveATaskToAnother holds the
+// scope of each write: the message one is beside the write one in the
+// same token, and only where a task goes to someone else.
+func TestBotTasks_AsksForMessageSendOnlyToGiveATaskToAnother(t *testing.T) {
+	const kim = "grn:acme/iam/user/kim"
+	write, both := []string{"iam:document.write"}, []string{"iam:document.write", "iam:message.send"}
+	cases := map[string]struct {
+		do   func(tasktool.Tasks) error
+		want []string
+	}{
+		"give to another": {func(b tasktool.Tasks) error {
+			_, err := b.Give(t.Context(), tasktool.Draft{Title: "Ship", Assignee: kim})
+			return err
+		}, both},
+		"give to itself": {func(b tasktool.Tasks) error {
+			_, err := b.Give(t.Context(), tasktool.Draft{Title: "Ship", Assignee: keeperGRN})
+			return err
+		}, write},
+		"assign to another": {func(b tasktool.Tasks) error {
+			_, err := b.Move(t.Context(), "p", tasktool.MoveDraft{Move: tasktool.MoveAssign, Over: "m2", To: kim})
+			return err
+		}, both},
+		"take": {func(b tasktool.Tasks) error {
+			_, err := b.Move(t.Context(), "p", tasktool.MoveDraft{Move: tasktool.MoveTake, Over: "m2"})
+			return err
+		}, write},
+		"ask": {func(b tasktool.Tasks) error {
+			_, err := b.Move(t.Context(), "p", tasktool.MoveDraft{Move: tasktool.MoveAsk, Over: "m2", To: kim, Ask: &tasktool.Ask{Text: "Now?"}})
+			return err
+		}, write},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			client, garam := botClient(t, taskGaram(map[string]string{}))
+			require.NoError(t, c.do(account.RegisteredBots{Client: client}.Tasks(keeper{}).As("keeper", "")))
+			calls := garam.seen()
+			require.Len(t, calls, 1)
+			assert.ElementsMatch(t, c.want, calls[0].Scope)
+		})
+	}
+}
+
+func TestBotTasks_SaysATaskIsForTheOwnerInTheirChatAlone(t *testing.T) {
+	bodies := map[string]string{}
+	client, _ := botClient(t, taskGaram(bodies))
+	tasks := account.RegisteredBots{Client: client}.Tasks(keeper{})
+	draft := tasktool.Draft{Title: "Ship", Assignee: keeperGRN, Due: "2026-12-24"}
+
+	_, err := tasks.As("keeper", "chat-1").Give(t.Context(), draft)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"title":"Ship","assignee":"`+keeperGRN+`","due":"2026-12-24","forOwner":true}`,
+		bodies["/v1/orgs/acme/cowork/tasks"], "a message of the PC is no origin the platform can read")
+
+	_, err = tasks.As("keeper", "").Give(t.Context(), draft)
+	require.NoError(t, err)
+	assert.NotContains(t, bodies["/v1/orgs/acme/cowork/tasks"], "forOwner")
+}
+
+func TestBotTasks_AnswersOnlyOverTheMoveTheBotRead(t *testing.T) {
+	bodies := map[string]string{}
+	client, garam := botClient(t, taskGaram(bodies))
+	tasks := account.RegisteredBots{Client: client}.Tasks(keeper{}).As("keeper", "")
+	first := 0
+
+	_, err := tasks.Answer(t.Context(), "p", "q", tasktool.AnswerDraft{Over: "m1", Button: &first})
+	require.ErrorIs(t, err, tasktool.ErrMoved)
+	assert.Empty(t, bodies, "nothing was sent")
+
+	_, err = tasks.Answer(t.Context(), "p", "q", tasktool.AnswerDraft{Over: "m2", Button: &first})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"button":0}`, bodies["/v1/orgs/acme/cowork/pages/p/questions/q/answer"])
+	for _, c := range garam.seen() {
+		assert.Equal(t, []string{"iam:document.read"}, c.Scope, c.Route)
+	}
+}
+
+// TestBotTasks_ReportsThePlatformsRefusal holds that a stale move is
+// tasktool's, and any other refusal, a garam that has no task routes
+// yet included, is reported as the platform's.
+func TestBotTasks_ReportsThePlatformsRefusal(t *testing.T) {
+	cases := map[string]struct {
+		status int
+		body   string
+		moved  bool
+		want   string
+	}{
+		"moved": {http.StatusConflict,
+			`{"status":409,"kind":"already_exists","detail":"the task moved","reason":"cowork.task_moved"}`, true, "moved"},
+		"not a party": {http.StatusForbidden,
+			`{"status":403,"kind":"permission_denied","detail":"only its assignee","reason":"cowork.task_party"}`, false, "only its assignee"},
+		"no such route": {http.StatusNotFound, "404 page not found", false, "the API answered 404"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			client, _ := botClient(t, func(w http.ResponseWriter, _ *http.Request, _ string) {
+				if !strings.HasPrefix(c.body, "{") {
+					w.Header().Set("Content-Type", "text/plain")
+				}
+				w.WriteHeader(c.status)
+				_, _ = io.WriteString(w, c.body)
+			})
+			_, err := account.RegisteredBots{Client: client}.Tasks(keeper{}).As("keeper", "").
+				Move(t.Context(), "p", tasktool.MoveDraft{Move: tasktool.MoveTake, Over: "m1"})
+			require.ErrorContains(t, err, c.want)
+			assert.Equal(t, c.moved, errors.Is(err, tasktool.ErrMoved))
+		})
+	}
+}

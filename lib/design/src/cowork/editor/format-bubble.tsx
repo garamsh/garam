@@ -8,7 +8,13 @@ import {
   LinkIcon,
   StrikethroughIcon,
 } from "lucide-react";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { safeHref } from "./caret";
@@ -84,6 +90,53 @@ export function FormatBubble({ t, findPages, task }: Partial<Marks> & Making) {
     return () => document.removeEventListener("selectionchange", follow);
   }, []);
 
+  // The words, while the focus is on the buttons.
+  const kept = useRef<{ range: Range; line: HTMLElement } | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const back = () => {
+    const was = kept.current;
+    if (!was) return;
+    kept.current = null;
+    holding.current = false;
+    was.line.focus();
+    const sel = getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(was.range);
+  };
+  const buttons = () => [...(bar.current?.querySelectorAll("button") ?? [])];
+  // Alt+F10 goes from the words to the buttons, as it does in other
+  // editors' toolbars.
+  const reach = useEffectEvent((e: globalThis.KeyboardEvent) => {
+    if (e.key !== "F10" || !e.altKey || !at || linking) return;
+    const sel = getSelection();
+    const node = sel?.anchorNode;
+    const el = node instanceof Element ? node : node?.parentElement;
+    const line = el?.closest<HTMLElement>("[data-marks]");
+    if (!sel?.rangeCount || !line) return;
+    e.preventDefault();
+    kept.current = { range: sel.getRangeAt(0).cloneRange(), line };
+    holding.current = true;
+    buttons()[0]?.focus();
+  });
+  useEffect(() => {
+    const keys = (e: globalThis.KeyboardEvent) => reach(e);
+    addEventListener("keydown", keys);
+    return () => removeEventListener("keydown", keys);
+  }, []);
+  const steer = (e: KeyboardEvent) => {
+    if (!kept.current) return;
+    const all = buttons();
+    const from = all.indexOf(e.target as HTMLButtonElement);
+    if (from < 0) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      const step = e.key === "ArrowRight" ? 1 : all.length - 1;
+      all[(from + step) % all.length].focus();
+    } else if (e.key === "Escape") back();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
   if (!at) return null;
 
   const mark = (command: string) => {
@@ -142,7 +195,18 @@ export function FormatBubble({ t, findPages, task }: Partial<Marks> & Making) {
 
   return createPortal(
     <div
+      ref={bar}
       role="toolbar"
+      aria-keyshortcuts="Alt+F10"
+      onKeyDown={steer}
+      // A button pressed from the keyboard works on the words as one
+      // pressed with a pointer does, with the focus in their line.
+      onClickCapture={back}
+      onBlur={(e) => {
+        if (!kept.current || bar.current?.contains(e.relatedTarget)) return;
+        kept.current = null;
+        holding.current = false;
+      }}
       style={{ left: at.x, top: at.y - 8 }}
       className="fixed z-50 flex -translate-x-1/2 -translate-y-full animate-in gap-0.5 rounded-lg border bg-popover p-0.5 shadow-md duration-100 fade-in-0"
       // Pressing a mark must not take the selection away; the link's

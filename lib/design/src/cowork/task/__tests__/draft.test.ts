@@ -11,7 +11,7 @@ const draft = (over: Partial<TaskDraft> = {}): TaskDraft => ({
   id: "d",
   writer: "me team",
   page: "pg",
-  after: { id: "a", text: "" },
+  after: { id: "a", text: "", at: 0 },
   title: "Deploy",
   assignee: "loa",
   text: "Ship it?",

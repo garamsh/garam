@@ -5,8 +5,12 @@ import type { ReplyStore } from "../port/port";
 
 // What was being written in a window that closed, by who wrote it and
 // what it was about. An empty one was sent or emptied here, so what the
-// store held of it before is not read again.
+// store held of it before is not shown again.
 const unsent = new Map<string, string>();
+// Those whose store was asked for what it holds.
+const asked = new Set<string>();
+// Those the store could not keep as they are now.
+const unkept = new Set<string>();
 // Moves each time everything is forgotten.
 let forgotten = 0;
 
@@ -23,6 +27,41 @@ export function useWriter(): string | undefined {
 export function forgetUnsent() {
   forgotten++;
   unsent.clear();
+  asked.clear();
+  unkept.clear();
+}
+
+// Two texts written about one thing: neither is dropped for the other.
+const both = (one: string, other: string) =>
+  one && other && one !== other ? `${one}\n${other}` : one || other;
+
+async function put(key: string, text: string, store?: ReplyStore) {
+  unsent.set(key, text);
+  const since = forgotten;
+  try {
+    await (text ? store?.keepReply(key, text) : store?.dropReply(key));
+    unkept.delete(key);
+  } catch {
+    if (since === forgotten) unkept.add(key);
+  }
+}
+
+// Brings in what the store holds, once, beside what was written here
+// before it answered.
+async function bring(key: string, store: ReplyStore) {
+  if (asked.has(key)) return;
+  asked.add(key);
+  const since = forgotten;
+  try {
+    const kept = await store.readReply(key);
+    if (since !== forgotten || !kept) return;
+    const now = unsent.get(key);
+    if (now === undefined) unsent.set(key, kept);
+    else if (now) await put(key, both(kept, now), store);
+  } catch {
+    // It is asked again by the next window.
+    if (since === forgotten) asked.delete(key);
+  }
 }
 
 // The text of a box in a small window: closed and opened again, the
@@ -33,7 +72,12 @@ export function forgetUnsent() {
 export function useUnsent(
   about: string,
   store?: ReplyStore,
-): [string, (text: string) => void] {
+): {
+  text: string;
+  setText: (text: string) => void;
+  // Whether the store failed to keep it.
+  unkept: boolean;
+} {
   const [, redraw] = useState(0);
   const [loose, setLoose] = useState("");
   const writer = useWriter();
@@ -41,31 +85,28 @@ export function useUnsent(
   useEffect(() => {
     if (!key) return;
     let current = true;
-    const since = forgotten;
-    const held =
-      store && !unsent.has(key) && !loose
-        ? store.readReply(key)
-        : Promise.resolve(loose);
-    void held.then((text) => {
-      if (!current) return;
-      if (text && !unsent.has(key) && since === forgotten) {
-        unsent.set(key, text);
-        redraw((n) => n + 1);
-      }
-      setLoose("");
-    });
+    void (async () => {
+      const read = store && bring(key, store);
+      // What was written before it was known by whom is theirs.
+      const wrote = loose
+        ? put(key, both(unsent.get(key) ?? "", loose), store)
+        : undefined;
+      if (loose) setLoose("");
+      await read;
+      await wrote;
+      if (current) redraw((n) => n + 1);
+    })();
     return () => {
       current = false;
     };
   }, [key, store, loose]);
-  return [
-    key ? (unsent.get(key) ?? "") : loose,
-    (text) => {
+  return {
+    text: (key && unsent.get(key)) ?? loose,
+    setText: (text) => {
       if (!key) return setLoose(text);
-      unsent.set(key, text);
-      if (text) void store?.keepReply(key, text);
-      else void store?.dropReply(key);
+      void put(key, text, store).then(() => redraw((n) => n + 1));
       redraw((n) => n + 1);
     },
-  ];
+    unkept: !!key && unkept.has(key),
+  };
 }

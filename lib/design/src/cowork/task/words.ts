@@ -27,9 +27,12 @@ export type TaskWord =
   | `task.problem.${Problem}`
   | `task.failed.${Refusal}`
   | "task.unread"
+  | "task.unkept"
   | "question.otherwise"
   | "question.send"
   | "question.tooLong"
   | "question.answered"
   | "question.withdrawn"
+  | "question.unsent"
+  | "question.copy"
   | "question.withdraw";

@@ -2,22 +2,20 @@ import { type KeyboardEvent, useRef, useState } from "react";
 
 import { Button } from "../../ui/button";
 import { Textarea } from "../../ui/textarea";
-import type { ReplyStore } from "../port/port";
-import { useUnsent } from "./unsent";
 
 // A box to write something short in and send it: Enter sends, Shift and
-// Enter starts a line. What it holds stays there until it is sent, also
-// where the window around it closes.
+// Enter starts a line. What it holds stays there until it is sent;
+// whoever mounts it keeps the text (useUnsent).
 export function Composer({
-  about,
-  store,
+  text,
+  setText,
   label,
   sendLabel,
   refuse,
   send,
 }: {
-  about: string;
-  store?: ReplyStore;
+  text: string;
+  setText: (text: string) => void;
   label: string;
   sendLabel: string;
   // Why the text cannot be sent, where it cannot.
@@ -25,7 +23,6 @@ export function Composer({
   // Answers whether it was sent; what was not stays in the box.
   send: (text: string) => Promise<boolean>;
 }) {
-  const [text, setText] = useUnsent(about, store);
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
   const refusal = refuse?.(text);

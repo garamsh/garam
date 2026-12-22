@@ -23,6 +23,7 @@ import {
   textLength,
 } from "../editor/caret";
 import { block, newId, plain } from "../editor/blocks";
+import { composing } from "../editor/composing";
 import { FormatBubble } from "../editor/format-bubble";
 import { useReferences } from "../editor/reference-menu";
 import { SlashMenu, type SlashChoice } from "../editor/slash-menu";
@@ -34,7 +35,9 @@ import { type Refusal, refusalOf } from "../port/port";
 import { cut, MAX_TITLE, taskOf } from "../task/draft";
 import { QuestionCard } from "../task/question";
 import { DraftLine, TaskLine } from "../task/task-line";
+import { doneSending, sentAs, takeToSend } from "../task/sending";
 import { useDrafts } from "../task/use-drafts";
+import { useOpened } from "../task/use-opened";
 import { usePageTasks } from "../task/use-page-tasks";
 import { AuthorMark, BlockLine } from "./block-line";
 import { CONTINUES, SHORTCUTS, TEXTUAL } from "./kinds";
@@ -108,6 +111,24 @@ export function Blocks({
     put,
     reread,
   } = usePageTasks(page.id, blocks);
+  // Of the lines that name a page the app does not hold, which is no
+  // task either, the port says whether the person may read it.
+  const read = useOpened(
+    whole
+      ? [
+          ...new Set(
+            blocks.flatMap((b) =>
+              b.type === "page" &&
+              b.ref &&
+              !tasks.has(b.ref) &&
+              titleOf(b.ref) === undefined
+                ? [b.ref]
+                : [],
+            ),
+          ),
+        ]
+      : [],
+  );
   const drafts = useDrafts(page.id);
   // The task, or the draft of one, whose window is open, by its line.
   const [opened, setOpened] = useState<string | null>(null);
@@ -125,6 +146,25 @@ export function Blocks({
           : b,
       ),
     );
+  // A page just linked may be a task, whose title stays out of the body
+  // (ADR-0377 decision 9): it is written without one until the port says
+  // it is a page and no task.
+  const askTask = async (ref: string) => {
+    if (!taskEnv) return;
+    try {
+      put(await taskEnv.port.getTask(ref));
+    } catch (error) {
+      if (!(error instanceof Error && "status" in error)) return;
+      if (error.status !== 404 || writable.current !== page.id) return;
+      const next = latest.current.map((b) =>
+        b.type === "page" && b.ref === ref && b.task
+          ? { ...b, task: undefined, source: undefined }
+          : b,
+      );
+      latest.current = next;
+      set(next);
+    }
+  };
   // The page's lines as they stand when a page that is asked for comes
   // back, which is later than the line it was asked from.
   const latest = useRef(blocks);
@@ -141,6 +181,7 @@ export function Blocks({
     else if (replace) next.splice(at, 1, { ...made, id: after });
     else next.splice(at + 1, 0, made);
     set(next);
+    return next;
   };
 
   const root = useRef<HTMLDivElement>(null);
@@ -158,19 +199,31 @@ export function Blocks({
 
   // The line a draft stands after: the one it was begun at, or the one
   // that says the same where the body was read again, or the last.
-  const standsAfter = (draft: TaskDraft, lines: Block[]) =>
-    lines.find((b) => b.id === draft.after.id) ??
-    lines.findLast(
-      (b) => draft.after.text !== "" && plain(b.text) === draft.after.text,
-    ) ??
-    lines.at(-1);
+  const standsAfter = (draft: TaskDraft, lines: Block[]) => {
+    const { id, text, at } = draft.after;
+    const held = lines.find((b) => b.id === id);
+    if (held) return held;
+    // Of several lines that say the same, an empty one above all, the
+    // nearest to where it was.
+    const alike = lines
+      .map((line, i) => ({ line, off: Math.abs(i - at) }))
+      .filter(({ line }) => TEXTUAL.includes(line.type))
+      .filter(({ line }) => plain(line.text) === text)
+      .sort((a, b) => a.off - b.off);
+    return alike[0]?.line ?? lines[Math.min(at, lines.length - 1)];
+  };
+  const placeOf = (b: Block): TaskDraft["after"] => ({
+    id: b.id,
+    text: plain(b.text),
+    at: blocks.findIndex((x) => x.id === b.id),
+  });
   const beginTask = (after: Block, title: string) => {
     if (!drafts.writer) return;
     const draft: TaskDraft = {
       id: newId("task"),
       writer: drafts.writer,
       page: page.id,
-      after: { id: after.id, text: plain(after.text) },
+      after: placeOf(after),
       title: cut(title.replace(/\s+/g, " ").trim(), MAX_TITLE),
       assignee: viewer,
       text: "",
@@ -208,13 +261,14 @@ export function Blocks({
     settle.current = settleDraft;
   });
   const sendTask = async (draft: TaskDraft): Promise<Refusal | undefined> => {
-    if (!taskEnv) return undefined;
+    if (!taskEnv || !takeToSend(draft.id)) return undefined;
     try {
       const task = await taskEnv.port.createTask(taskOf(draft));
       // The page was left, or shows an old version, by the time it was
       // sent: its line is put in when the page can next be written.
       if (writable.current !== draft.page) {
         drafts.keep({ ...draft, sent: task.page });
+        sentAs(draft.id, task.page);
         return undefined;
       }
       put(task);
@@ -222,6 +276,7 @@ export function Blocks({
       focusTask.current = settle.current(draft, task.page);
       return undefined;
     } catch (error) {
+      doneSending(draft.id);
       return refusalOf(error);
     }
   };
@@ -323,16 +378,19 @@ export function Blocks({
     const el = refs.current.get(s.blockId);
     const b = blocks.find((x) => x.id === s.blockId);
     if (!el || !b) return undefined;
-    rangeOf(el, s.at, s.at + 1 + s.query.length).deleteContents();
+    // The menu has not heard of the character being composed.
+    const caret = caretOffset(el);
+    const to = composing.finish() ? caret : 0;
+    rangeOf(el, s.at, Math.max(to, s.at + 1 + s.query.length)).deleteContents();
     const html = el.innerHTML === "<br>" ? "" : el.innerHTML;
     return { ...b, text: html };
   };
 
   const runSlash = (choice: SlashChoice) => {
     const s = slash;
+    const b = s && dropSlashText(s);
+    // Last: a character ended just now has the menu follow it.
     setSlash(null);
-    if (!s) return;
-    const b = dropSlashText(s);
     if (!b) return;
     const index = blocks.findIndex((x) => x.id === b.id);
     const emptyLine = plain(b.text).trim() === "";
@@ -387,9 +445,21 @@ export function Blocks({
             typeof picked === "string"
               ? picked
               : actions.createPage(picked.title),
-          ).then((ref) =>
-            insertAt(b.id, block("page", viewer, "", { ref }), emptyLine),
-          );
+          ).then((ref) => {
+            const known = typeof picked !== "string" || !taskEnv;
+            const next = insertAt(
+              b.id,
+              block("page", viewer, "", {
+                ref,
+                ...(!known && { task: true }),
+              }),
+              emptyLine,
+            );
+            if (known) return;
+            // The answer may come before the page is drawn again.
+            latest.current = next;
+            void askTask(ref);
+          });
         });
         return;
       }
@@ -642,7 +712,7 @@ export function Blocks({
               keep={(next) =>
                 drafts.keep({
                   ...next,
-                  after: { id: b.id, text: plain(b.text) },
+                  after: placeOf(b),
                 })
               }
               discard={() => {
@@ -651,6 +721,8 @@ export function Blocks({
                 if (refs.current.get(b.id)) focus(b.id, "end");
               }}
               send={sendTask}
+              sending={drafts.sending.has(d.id)}
+              unkept={drafts.unkept.has(d.id)}
             />
           ));
         if (!drawn(b)) return <Fragment key={b.id}>{written}</Fragment>;
@@ -676,9 +748,9 @@ export function Blocks({
           </div>
         ) : (
           <BlockLine
-            shut={whole && titleOf(b.ref ?? "") === undefined}
+            shut={read.get(b.ref ?? "") === null}
             close={() => closeAsk(b)}
-            titleOf={titleOf}
+            titleOf={(ref) => titleOf(ref) ?? read.get(ref) ?? undefined}
             actions={actions}
             botActions={botActions}
             b={
@@ -821,7 +893,7 @@ export function Blocks({
           </Fragment>
         );
       })}
-      {tasksUnread && taskEnv && (
+      {(tasksUnread || drafts.unread) && taskEnv && (
         <p role="status" className="text-xs text-muted-foreground">
           {taskEnv.t("task.unread")}
         </p>

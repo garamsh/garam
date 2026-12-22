@@ -33,6 +33,20 @@ export const composing = {
   get on() {
     return on;
   },
+  // Ends the character being composed, as a press on a menu beside the
+  // line does: the line has it whole, and an input method that goes on
+  // composing in a line rewritten under it would write it once more.
+  // True where there was one. The caret may be lost by it.
+  finish(): boolean {
+    if (!on) return false;
+    const held = document.activeElement;
+    if (held instanceof HTMLElement) {
+      held.blur();
+      held.focus();
+    }
+    end();
+    return true;
+  },
   // Runs now, or once composing ends. A later call with the same key
   // takes the earlier one's place, so one line reports itself once.
   after(key: unknown, fn: () => void) {

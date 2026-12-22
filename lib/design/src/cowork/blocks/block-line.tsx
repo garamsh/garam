@@ -46,8 +46,8 @@ export function BlockLine({
   botActions,
 }: {
   titleOf: (id: string) => string | undefined;
-  // Whether a page line names a page the person may not open: neither a
-  // page of theirs nor a task they may read.
+  // Whether a page line names a page the port says the person may not
+  // read.
   shut: boolean;
   actions: BlocksActions;
   botActions: BotBlockActions;
@@ -81,7 +81,9 @@ export function BlockLine({
       <button
         type="button"
         onClick={(e) => {
-          if (target === undefined || !b.ref) return;
+          // A page the app holds nothing of may be one of theirs still:
+          // its tree leaves out those under a task.
+          if (!b.ref || (target === undefined && !tasks)) return;
           // Ctrl or Cmd keeps this page and opens the link in a tab.
           if (e.ctrlKey || e.metaKey) open(`#/p/${b.ref}`, "_blank");
           else actions.go(b.ref);

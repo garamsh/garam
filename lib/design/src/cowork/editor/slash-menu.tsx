@@ -242,7 +242,7 @@ export function SlashMenu({
             group: "slash.blocks",
             label: task,
             icon: CircleArrowRightIcon,
-            also: "task 태스크 할 일",
+            also: "task 태스크",
             choice: { kind: "task" },
           },
         ]

@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   screen,
   waitFor,
@@ -24,6 +25,8 @@ import type { Block, TaskDraft } from "../../port/model";
 const titles: Record<string, string> = { plain: "A plain page" };
 const setBlocks = vi.fn<(blocks: Block[]) => void>();
 const createPage = vi.fn(async () => "page");
+const go = vi.fn();
+const pickPage = vi.fn<(done: (picked: string) => void) => void>();
 // What the last write handed to the port would be in the body.
 const body = () =>
   toMarkdown(setBlocks.mock.lastCall![0], (id) => titles[id] ?? "old title");
@@ -44,14 +47,14 @@ function Body({
       readOnly={readOnly}
       titleOf={(ref) => titles[ref]}
       actions={{
-        go: vi.fn(),
+        go,
         setBlocks: (next) => {
           setBlocks(next);
           set(next);
         },
         setView: vi.fn(),
         createPage,
-        pickPage: vi.fn(),
+        pickPage: pickPage as never,
         focusTitle: vi.fn(),
       }}
       botActions={{
@@ -87,8 +90,8 @@ const select = (el: HTMLElement, from: number, to: number) => {
     document.dispatchEvent(new Event("selectionchange"));
   });
 };
-// Types a command in a line and picks what the menu then has first.
-const command = (el: HTMLElement, text: string) => {
+// Types a command in a line, which opens the menu.
+const type = (el: HTMLElement, text: string) => {
   for (const typed of ["/", text]) {
     el.textContent = typed;
     const range = document.createRange();
@@ -97,6 +100,9 @@ const command = (el: HTMLElement, text: string) => {
     getSelection()!.addRange(range);
     fireEvent.input(el);
   }
+};
+const command = (el: HTMLElement, text: string) => {
+  type(el, text);
   fireEvent.click(screen.getByRole("option", { name: /task\.new/ }));
 };
 
@@ -115,12 +121,36 @@ describe("a task's line in a body", () => {
     expect(await line(/Task t1/)).toHaveTextContent("Loa");
   });
 
-  it("tells nothing of a task the port leaves out, and leaves a page a page", async () => {
-    show("[Secret](node:t2)\n[](node:plain)", taskEnv());
+  it("tells nothing of a task the port refuses, and leaves a page a page", async () => {
+    const tasks = taskEnv();
+    tasks.port.getPage.mockRejectedValue(
+      Object.assign(new Error("no"), { status: 403 }),
+    );
+    show("[Secret](node:t2)\n[](node:plain)", tasks);
     expect(await screen.findByText("task.shut")).toBeVisible();
     expect(screen.queryByText(/Secret/)).toBeNull();
     expect(screen.queryByText(/stage\./)).toBeNull();
     expect(button("A plain page")).toBeVisible();
+  });
+
+  it("is a page like any other where the app only does not know it, and opens", async () => {
+    const tasks = taskEnv();
+    let answer = () => {};
+    tasks.port.getPage.mockImplementation(async (id: string) => {
+      if (id === "down") throw new TypeError("offline");
+      await new Promise<void>((done) => (answer = done));
+      return makePage(id, { title: "Under a task" });
+    });
+    show("[](node:down)\n[](node:under)", tasks);
+    await waitFor(() => expect(tasks.port.getPage).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("task.shut")).toBeNull();
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "untitled" })[0],
+    );
+    expect(go).toHaveBeenLastCalledWith("down");
+    await act(async () => answer());
+    await userEvent.click(button("Under a task"));
+    expect(go).toHaveBeenLastCalledWith("under");
   });
 
   it("claims nothing of a line while the tasks could not be read", async () => {
@@ -153,6 +183,58 @@ describe("a task's line in a body", () => {
     words.textContent = "words more";
     fireEvent.input(words);
     expect(body()).toBe("words more\n[](node:t1)\n[A page](node:plain)");
+  });
+});
+
+describe("a command pressed while its last character is composed", () => {
+  it("leaves none of it in the line, and its menu shut", async () => {
+    show("first\n", taskEnv());
+    const el = screen.getAllByRole("textbox", { name: "block.p" })[1];
+    el.focus();
+    type(el, "/태스");
+    fireEvent.compositionStart(el);
+    type(el, "/태스크");
+    fireEvent.click(screen.getByRole("option", { name: /task\.new/ }));
+    expect(await screen.findByRole("dialog")).toBeVisible();
+    expect(el).toHaveTextContent("");
+    expect(body()).toBe("first\n");
+    expect(screen.queryByRole("option")).toBeNull();
+  });
+});
+
+describe("a page picked for a line", () => {
+  // Opens the menu in the empty line and links the page picked.
+  const link = async (tasks: ReturnType<typeof taskEnv>, ref: string) => {
+    pickPage.mockImplementation((done) => done(ref));
+    show("first\n", tasks);
+    const el = screen.getAllByRole("textbox", { name: "block.p" })[1];
+    type(el, "/mention");
+    fireEvent.click(screen.getByRole("option", { name: /block\.link/ }));
+    await act(async () => {});
+  };
+
+  it("is written with no title where it is a task", async () => {
+    const tasks = taskEnv({ tasks: [makeTask("t1")] });
+    await link(tasks, "t1");
+    for (const [blocks] of setBlocks.mock.calls)
+      expect(toMarkdown(blocks, () => "Task t1")).not.toContain("Task t1");
+    expect(body()).toBe("first\n[](node:t1)");
+    expect(await line(/Task t1/)).toBeVisible();
+  });
+
+  it("is written with its title once it is known to be no task", async () => {
+    await link(taskEnv(), "plain");
+    expect(body()).toBe("first\n[A plain page](node:plain)");
+  });
+
+  it.each([
+    new TypeError("offline"),
+    Object.assign(new Error("no"), { status: 403 }),
+  ])("is written with no title where nobody can say (%s)", async (error) => {
+    const tasks = taskEnv();
+    tasks.port.getTask.mockRejectedValue(error);
+    await link(tasks, "plain");
+    expect(body()).toBe("first\n[](node:plain)");
   });
 });
 
@@ -337,6 +419,87 @@ describe("a new task", () => {
     await waitFor(() => expect(tasks.port.dropTaskDraft).toHaveBeenCalled());
   });
 
+  it("is sent once, also from a window opened again while it is on its way", async () => {
+    let answer = () => {};
+    const tasks = taskEnv();
+    const make = tasks.port.createTask.getMockImplementation()!;
+    tasks.port.createTask.mockImplementation(async (draft) => {
+      await new Promise<void>((done) => (answer = done));
+      return make(draft);
+    });
+    await drafted(tasks);
+    await userEvent.type(field("task.title"), "Deploy");
+    await userEvent.click(button("task.send"));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(button(/Deploy/));
+    expect(button("task.send")).toBeDisabled();
+    expect(button("task.discard")).toBeDisabled();
+    await act(async () => answer());
+    await waitFor(() => expect(body()).toBe("first\n[](node:made)\nlast"));
+    expect(tasks.port.createTask).toHaveBeenCalledTimes(1);
+  });
+
+  it("is sent once where its page was left and opened again meanwhile", async () => {
+    let answer = () => {};
+    const tasks = taskEnv();
+    const make = tasks.port.createTask.getMockImplementation()!;
+    tasks.port.createTask.mockImplementation(async (draft) => {
+      await new Promise<void>((done) => (answer = done));
+      return make(draft);
+    });
+    await drafted(tasks);
+    await userEvent.type(field("task.title"), "Deploy");
+    const kept = tasks.port.keepTaskDraft.mock.lastCall as unknown as [
+      TaskDraft,
+    ];
+    await userEvent.click(button("task.send"));
+    cleanup();
+    tasks.port.readTaskDrafts.mockResolvedValue([kept[0]]);
+    show("first\n\nlast", tasks);
+    await userEvent.click(await line(/Deploy/));
+    expect(button("task.send")).toBeDisabled();
+    await act(async () => answer());
+    await waitFor(() => expect(body()).toBe("first\n[](node:made)\nlast"));
+    expect(screen.queryByText("task.writing")).toBeNull();
+    expect(tasks.port.createTask).toHaveBeenCalledTimes(1);
+  });
+
+  it("says it could not be kept or read on this device", async () => {
+    const tasks = taskEnv();
+    tasks.port.readTaskDrafts.mockRejectedValueOnce(new Error("busy"));
+    tasks.port.keepTaskDraft.mockRejectedValue(new Error("full"));
+    await drafted(tasks);
+    expect(screen.getByText("task.unread")).toBeVisible();
+    expect(await screen.findByText("task.unkept")).toBeVisible();
+    tasks.port.keepTaskDraft.mockResolvedValue(undefined);
+    await userEvent.type(field("task.title"), "D");
+    await waitFor(() => expect(screen.queryByText("task.unkept")).toBeNull());
+    fireEvent.focus(window);
+    await waitFor(() => expect(screen.queryByText("task.unread")).toBeNull());
+  });
+
+  it("stays by its empty line where a body read again gives that another ID", async () => {
+    const draft: TaskDraft = {
+      id: "between",
+      writer: "me team",
+      page: "pg",
+      after: { id: "an ID of before", text: "", at: 1 },
+      title: "Between",
+      assignee: "me",
+      text: "",
+      buttons: [],
+    };
+    const comesBefore = (one: HTMLElement, other: HTMLElement) =>
+      !!(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+    show(
+      "\nfirst\n\nlast",
+      taskEnv({ drafts: [{ ...draft, after: { ...draft.after, at: 2 } }] }),
+    );
+    const at = await line(/Between/);
+    expect(comesBefore(screen.getByText("first"), at)).toBe(true);
+    expect(comesBefore(at, screen.getByText("last"))).toBe(true);
+  });
+
   it("stays a draft where it was refused, and says so", async () => {
     const tasks = taskEnv();
     tasks.port.createTask.mockRejectedValue(
@@ -392,7 +555,7 @@ describe("a new task", () => {
       id: "kept",
       writer: "me team",
       page: "pg",
-      after: { id: "an ID of before", text: "first" },
+      after: { id: "an ID of before", text: "first", at: 0 },
       title: "Kept",
       assignee: "me",
       text: "",
@@ -442,7 +605,7 @@ describe("a new task", () => {
       id: "theirs",
       writer: "me team",
       page: "pg",
-      after: { id: "a", text: "first" },
+      after: { id: "a", text: "first", at: 0 },
       title: "Secret",
       assignee: "me",
       text: "",

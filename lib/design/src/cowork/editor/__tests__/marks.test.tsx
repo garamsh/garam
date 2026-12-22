@@ -69,6 +69,29 @@ describe("marks", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
+  it("is reached and left from the keyboard, with the words still chosen", () => {
+    render(<Marked />);
+    const line = screen.getByRole("textbox", { name: "line" });
+    line.focus();
+    select(line);
+    fireEvent.keyDown(line, { key: "F10", altKey: true });
+    const at = (name: string) => screen.getByRole("button", { name });
+    expect(at("bold")).toHaveFocus();
+    fireEvent.keyDown(at("bold"), { key: "ArrowRight" });
+    expect(at("italic")).toHaveFocus();
+    exec.mockImplementation(() => {
+      expect(line).toHaveFocus();
+      expect(getSelection()!.toString()).toBe("some words");
+      return true;
+    });
+    fireEvent.click(at("italic"));
+    expect(exec).toHaveBeenCalledWith("italic");
+    fireEvent.keyDown(line, { key: "F10", altKey: true });
+    fireEvent.keyDown(at("bold"), { key: "Escape" });
+    expect(line).toHaveFocus();
+    expect(getSelection()!.toString()).toBe("some words");
+  });
+
   it("makes each mark with the browser's own command", () => {
     render(<Marked />);
     select(screen.getByRole("textbox", { name: "line" }));

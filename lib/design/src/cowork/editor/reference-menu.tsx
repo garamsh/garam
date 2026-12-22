@@ -13,6 +13,7 @@ import { cn } from "../../lib/utils";
 import { Face, useEnv } from "../env/env";
 import type { Named } from "../port/port";
 import { caretOffset, caretRect, clean, rangeOf } from "./caret";
+import { composing } from "./composing";
 import { pageChip, personChip } from "./inline";
 import { drawLine } from "./safe-html";
 
@@ -112,10 +113,18 @@ export function useReferences({
   };
   const choose = (name: Named) => {
     const el = typed && lineOf(typed.line);
+    // The menu has not heard of the character being composed, and
+    // follows it as it ends.
+    const caret = el ? caretOffset(el) : 0;
+    const to = composing.finish() ? caret : 0;
     close();
     if (!el) return;
     const { start } = typed;
-    const range = rangeOf(el, start, start + 1 + typed.query.length);
+    const range = rangeOf(
+      el,
+      start,
+      Math.max(to, start + 1 + typed.query.length),
+    );
     range.deleteContents();
     const holder = document.createElement("span");
     drawLine(holder, chipOf(typed.kind, name, t("untitled")));

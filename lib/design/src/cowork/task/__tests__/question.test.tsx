@@ -92,6 +92,34 @@ describe("a question", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
+  it.each(["answered", "withdrawn"])(
+    "keeps what was being written where it was %s meanwhile, to copy or throw away",
+    async (how) => {
+      const user = userEvent.setup();
+      const q = makeQuestion(`q-lost-${how}`);
+      const { port } = card(q);
+      port.answerQuestion.mockRejectedValue(
+        new QuestionSettled({
+          ...q,
+          yours: false,
+          ...(how === "answered"
+            ? { answer: { by: loa, at: Date.now(), words: "No" } }
+            : { withdrawnAt: Date.now() }),
+        }),
+      );
+      await user.type(screen.getByRole("textbox"), "My own reasons{Enter}");
+      const mine = await screen.findByRole("textbox", {
+        name: "question.unsent",
+      });
+      expect(mine).toHaveValue("My own reasons");
+      expect(mine).toHaveAttribute("readonly");
+      await user.click(screen.getByRole("button", { name: "question.copy" }));
+      expect(await navigator.clipboard.readText()).toBe("My own reasons");
+      await user.click(screen.getByRole("button", { name: "task.discard" }));
+      expect(screen.queryByRole("textbox")).toBeNull();
+    },
+  );
+
   it("puts two short buttons side by side and others one under another", () => {
     const { unmount } = card(makeQuestion("q-1"));
     expect(grid()).toHaveClass("grid-cols-2");

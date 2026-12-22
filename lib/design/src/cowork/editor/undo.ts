@@ -99,7 +99,18 @@ export function pageBack(now: Page, want: Page, had: Page): Page {
           );
       }
   }
-  out.blocks = linesBack(now.blocks, want.blocks, had.blocks);
+  // A line known to be a task's by now stays one, so that an older one
+  // brings no title of it back into the body.
+  const tasks = new Set(
+    [...now.blocks, ...had.blocks, ...want.blocks].flatMap((b) =>
+      b.task && b.ref ? [b.ref] : [],
+    ),
+  );
+  out.blocks = linesBack(now.blocks, want.blocks, had.blocks).map((b) =>
+    b.type === "page" && !b.task && tasks.has(b.ref ?? "")
+      ? { ...b, task: true }
+      : b,
+  );
   return out;
 }
 

@@ -1,5 +1,5 @@
 import { ChevronDownIcon, XIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "../../ui/button";
 import {
@@ -38,6 +38,8 @@ export function DraftWindow({
   keep,
   discard,
   send,
+  sending,
+  unkept,
   close,
 }: {
   draft: TaskDraft;
@@ -46,12 +48,14 @@ export function DraftWindow({
   discard: () => void;
   // Answers why it was not sent, where it was not.
   send: (draft: TaskDraft) => Promise<Refusal | undefined>;
+  // Whether it is on its way, from this window or one before it.
+  sending: boolean;
+  // Whether this device could not keep it.
+  unkept: boolean;
   close: () => void;
 }) {
   const { t } = useTaskEnv();
   const { people, viewer } = useEnv();
-  const [sending, setSending] = useState(false);
-  const busy = useRef(false);
   const [failed, setFailed] = useState<Refusal>();
   // What is missing is said once the person asks to send it, and what
   // is too much at once.
@@ -71,13 +75,9 @@ export function DraftWindow({
     });
   const go = async () => {
     setAsked(true);
-    if (problem || busy.current) return;
-    busy.current = true;
-    setSending(true);
+    if (problem || sending) return;
     setFailed(undefined);
     setFailed(await send(draft));
-    busy.current = false;
-    setSending(false);
   };
 
   return (
@@ -209,6 +209,11 @@ export function DraftWindow({
       {failed && !told && (
         <p role="alert" className="text-xs text-destructive">
           {t(`task.failed.${failed}`)}
+        </p>
+      )}
+      {unkept && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("task.unkept")}
         </p>
       )}
       <Button

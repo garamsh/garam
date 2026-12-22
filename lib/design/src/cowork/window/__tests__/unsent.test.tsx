@@ -6,7 +6,7 @@ import { env, mount } from "../../../testing/cowork";
 import { CoworkProvider, type CoworkEnv } from "../../env/env";
 import type { ReplyStore } from "../../port/port";
 import { Composer } from "../composer";
-import { forgetUnsent } from "../unsent";
+import { forgetUnsent, useUnsent } from "../unsent";
 
 const store = () =>
   ({
@@ -16,15 +16,22 @@ const store = () =>
   }) satisfies ReplyStore;
 const send = vi.fn(async () => true);
 
-const box = (kept?: ReplyStore) => (
-  <Composer
-    about="reply/t"
-    store={kept}
-    label="write"
-    sendLabel="send"
-    send={send}
-  />
-);
+function Box({ kept }: { kept?: ReplyStore }) {
+  const { text, setText, unkept } = useUnsent("reply/t", kept);
+  return (
+    <>
+      <Composer
+        text={text}
+        setText={setText}
+        label="write"
+        sendLabel="send"
+        send={send}
+      />
+      {unkept && <p role="alert">not kept</p>}
+    </>
+  );
+}
+const box = (kept?: ReplyStore) => <Box kept={kept} />;
 const open = (signedIn: CoworkEnv["signedIn"], kept?: ReplyStore) =>
   mount(box(kept), { signedIn });
 const field = () => screen.getByRole("textbox", { name: "write" });
@@ -97,10 +104,49 @@ describe("what is written and not sent", () => {
         {box(kept)}
       </CoworkProvider>,
     );
-    await waitFor(() => expect(field()).toHaveValue("early"));
+    // What the store held before is not dropped for it, nor it for that.
+    await waitFor(() => expect(field()).toHaveValue("someone's\nearly"));
+    expect(kept.keepReply).toHaveBeenLastCalledWith(
+      "anna team reply/t",
+      "someone's\nearly",
+    );
     cleanup();
     open(undefined, kept);
     expect(field()).toHaveValue("");
+  });
+
+  it("adds what was written before it was known by whom to what they had", async () => {
+    open(anna);
+    await userEvent.type(field(), "before");
+    cleanup();
+    const { rerender } = open(undefined);
+    await userEvent.type(field(), "after");
+    rerender(
+      <CoworkProvider env={{ ...env, signedIn: anna }}>{box()}</CoworkProvider>,
+    );
+    await waitFor(() => expect(field()).toHaveValue("before\nafter"));
+  });
+
+  it("says it was not kept, and tries again with the next letter", async () => {
+    const kept = store();
+    kept.keepReply.mockRejectedValueOnce(new Error("full"));
+    open(anna, kept);
+    await userEvent.type(field(), "a");
+    expect(await screen.findByRole("alert")).toBeVisible();
+    await userEvent.type(field(), "b");
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(field()).toHaveValue("ab");
+  });
+
+  it("is asked for again after a read that failed", async () => {
+    const kept = store();
+    kept.readReply.mockRejectedValueOnce(new Error("busy"));
+    open(anna, kept);
+    await act(async () => {});
+    cleanup();
+    kept.readReply.mockResolvedValueOnce("from before");
+    open(anna, kept);
+    await waitFor(() => expect(field()).toHaveValue("from before"));
   });
 
   it("is gone once the person has signed out", async () => {
@@ -114,7 +160,7 @@ describe("what is written and not sent", () => {
 
   it("is not brought back by a read that began before signing out", async () => {
     const kept = store();
-    let answer = (_: string) => {};
+    let answer: (text: string) => void = () => {};
     kept.readReply.mockImplementation(
       () => new Promise<string>((done) => (answer = done)),
     );

@@ -314,10 +314,10 @@ export interface TaskDraft {
   // who signs in on this device.
   writer: string;
   // The page it is written on, and the line it stands after there. A
-  // body read again may give that line another ID, and its text then
-  // tells it.
+  // body read again may give that line another ID: its text then tells
+  // it, and its place among the lines where the text does not.
   page: string;
-  after: { id: string; text: string };
+  after: { id: string; text: string; at: number };
   title: string;
   assignee: string;
   text: string;

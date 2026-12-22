@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "../../ui/button";
+import { Textarea } from "../../ui/textarea";
 import { cn } from "../../lib/utils";
 import { ago, useEnv, useT } from "../env/env";
 import type {
@@ -11,6 +12,7 @@ import type {
 } from "../port/model";
 import { QuestionSettled, type Refusal, refusalOf } from "../port/port";
 import { Composer } from "../window/composer";
+import { useUnsent } from "../window/unsent";
 import { lengthOf, MAX_ANSWER } from "./draft";
 import { useTaskEnv } from "./env";
 import { usePartyName } from "./party";
@@ -52,6 +54,11 @@ export function QuestionCard({
   const [settled, setSettled] = useState<Question>();
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<Refusal>();
+  const {
+    text: written,
+    setText: setWritten,
+    unkept,
+  } = useUnsent(`answer/${given.id}`, port);
   const end = useRef<HTMLParagraphElement>(null);
 
   // What was read since says more than what this part was told.
@@ -91,30 +98,65 @@ export function QuestionCard({
     <div className="flex flex-col gap-3">
       <p className="break-words whitespace-pre-wrap">{question.text}</p>
       {over(question) ? (
-        <p
-          ref={end}
-          tabIndex={-1}
-          role="status"
-          className="flex flex-col gap-0.5 rounded-lg bg-muted px-3 py-2 outline-none"
-        >
-          {answer ? (
-            <>
-              <span className="font-medium break-words whitespace-pre-wrap">
-                {"label" in answer ? answer.label : answer.words}
+        <>
+          <p
+            ref={end}
+            tabIndex={-1}
+            role="status"
+            className="flex flex-col gap-0.5 rounded-lg bg-muted px-3 py-2 outline-none"
+          >
+            {answer ? (
+              <>
+                <span className="font-medium break-words whitespace-pre-wrap">
+                  {"label" in answer ? answer.label : answer.words}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {t("question.answered", {
+                    who: name(answer.by),
+                    when: ago(say, answer.at),
+                  })}
+                </span>
+              </>
+            ) : (
+              <span className="text-muted-foreground">
+                {t("question.withdrawn")}
               </span>
-              <span className="text-xs text-muted-foreground">
-                {t("question.answered", {
-                  who: name(answer.by),
-                  when: ago(say, answer.at),
-                })}
-              </span>
-            </>
-          ) : (
-            <span className="text-muted-foreground">
-              {t("question.withdrawn")}
-            </span>
+            )}
+          </p>
+          {/* What the person was writing when it ended is still theirs. */}
+          {written.trim() && (
+            <div className="flex flex-col gap-2">
+              <Textarea
+                readOnly
+                rows={1}
+                value={written}
+                aria-label={t("question.unsent")}
+                className="min-h-9 resize-none"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <span className="flex-1 text-xs text-muted-foreground">
+                  {t("question.unsent")}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setWritten("")}
+                  className="touch:h-11"
+                >
+                  {t("task.discard")}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void navigator.clipboard.writeText(written)}
+                  className="touch:h-11"
+                >
+                  {t("question.copy")}
+                </Button>
+              </div>
+            </div>
           )}
-        </p>
+        </>
       ) : (
         <>
           {buttons.length > 0 && (
@@ -148,8 +190,8 @@ export function QuestionCard({
           )}
           {question.yours && (
             <Composer
-              about={`answer/${question.id}`}
-              store={port}
+              text={written}
+              setText={setWritten}
               label={t("question.otherwise")}
               sendLabel={t("question.send")}
               refuse={(text) =>
@@ -176,6 +218,11 @@ export function QuestionCard({
             </Button>
           )}
         </>
+      )}
+      {unkept && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("task.unkept")}
+        </p>
       )}
       {failed && (
         <p role="alert" className="text-xs text-destructive">

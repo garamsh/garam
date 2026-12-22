@@ -38,16 +38,11 @@ export interface TaskEnv {
 
 // What a screen asks of the app that mounts it (ADR-0370 decision 3):
 // its words, its language, who the person is and whom a page may name.
-export interface CoworkEnv {
+interface ScreenEnv {
   t: T;
   lang: Lang;
   // The person's own ID.
   viewer: string;
-  // The account that is signed in and the organization shown, which is
-  // empty for a person's own Cowork: what is written and not sent is
-  // kept by the two. `viewer` may be the same for two accounts. Absent
-  // while the app does not know them yet: nothing is kept or shown then.
-  signedIn?: { person: string; org: string };
   people: Person[];
   teams: Team[];
   design?: Design;
@@ -56,8 +51,6 @@ export interface CoworkEnv {
   // The marks and the link offered over chosen words. An app that has no
   // words for them leaves it out, and they are not offered there.
   marks?: Marks;
-  // Absent where the app has no tasks: none is drawn or offered then.
-  tasks?: TaskEnv;
   // The title of a page a property names.
   titleOf?: (id: string) => string | undefined;
   // The kinds of line the app cannot keep. Every kind is offered unless
@@ -69,6 +62,23 @@ export interface CoworkEnv {
   // The roles a grant may hold, where the app keeps fewer than four.
   shareRoles?: readonly Role[];
 }
+
+// The account that is signed in and the organization shown, which is
+// empty for a person's own Cowork: what is written and not sent is kept
+// by the two. `viewer` may be the same for two accounts.
+export interface SignedIn {
+  person: string;
+  org: string;
+}
+
+// An app with tasks says who is signed in, and says undefined while it
+// does not know: nothing unsent is kept or shown then. One without them
+// draws and offers no task.
+export type CoworkEnv = ScreenEnv &
+  (
+    | { tasks?: undefined; signedIn?: SignedIn }
+    | { tasks: TaskEnv | undefined; signedIn: SignedIn | undefined }
+  );
 
 const EnvContext = createContext<CoworkEnv | null>(null);
 

@@ -29,7 +29,11 @@ export const env: CoworkEnv = {
 };
 
 export const mount = (ui: ReactElement, over: Partial<CoworkEnv> = {}) =>
-  render(<CoworkProvider env={{ ...env, ...over }}>{ui}</CoworkProvider>);
+  render(
+    <CoworkProvider env={{ ...env, ...over } as CoworkEnv}>
+      {ui}
+    </CoworkProvider>,
+  );
 
 let order = 0;
 export const makePage = (id: string, over: Partial<Page> = {}): Page => ({

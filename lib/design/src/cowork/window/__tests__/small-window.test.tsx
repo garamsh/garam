@@ -8,7 +8,7 @@ import { type Opener, SmallWindow } from "../small-window";
 import { useUnsent } from "../unsent";
 
 function Reply({ about }: { about: string }) {
-  const [text, setText] = useUnsent(about);
+  const { text, setText } = useUnsent(about);
   return (
     <textarea
       aria-label="reply"

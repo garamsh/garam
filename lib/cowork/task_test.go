@@ -158,17 +158,6 @@ func TestTaskMovesOf_OffersNoReturnToOneself(t *testing.T) {
 	assert.NotContains(t, own.MovesOf(hana), cowork.MoveReturn)
 }
 
-func TestTaskMaySetNext_IsAPartys(t *testing.T) {
-	task := given(cowork.StatusReview, mina)
-	task.Accountable = "user/lead"
-	for _, who := range []string{hana, jin, mina, "user/lead"} {
-		assert.True(t, task.MaySetNext(who), who)
-	}
-	for _, who := range []string{"user/nobody", ""} {
-		assert.False(t, task.MaySetNext(who), who)
-	}
-}
-
 func TestTaskAnswered_HandsTheTurnBack(t *testing.T) {
 	own := cowork.Task{Status: cowork.StatusPlanned, Assignee: hana, RequestedBy: hana}
 	asked := own

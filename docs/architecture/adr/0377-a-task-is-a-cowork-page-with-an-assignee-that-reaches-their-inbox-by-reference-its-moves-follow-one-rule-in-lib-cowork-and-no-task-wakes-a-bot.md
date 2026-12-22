@@ -90,8 +90,8 @@ desktop, the web console and the bots build against: the operations in
    - A move names the last move its maker saw. One made since refuses it
      (`cowork.task_moved`), and an edit of the body does not, so a bot
      can finish a page a person is writing in.
-   - A status, an assignee or a `next` set in the page's properties, or
-     by a revert, is recorded as a move too.
+   - A status or an assignee set in the page's properties, or by a
+     revert, is recorded as a move too.
 4. **A question is a record beside the page, and is not changed once
    sent.** Whoever sends a task decides its buttons: how many, what each
    says, and which of three kinds it is (`primary`, `default`,
@@ -139,17 +139,20 @@ desktop, the web console and the bots build against: the operations in
      to the public draws none.
 6. **garam writes `requested_by` and `origin`.** `requested_by` is
    whoever first gave the task, stays when it is given on, and is
-   cleared with the assignee. A write that names either is refused
-   (`cowork.server_property`). A bot is the one who asked for what it
+   cleared with the assignee. A bot is the one who asked for what it
    gives of its own accord. Where its owner asked it to in their chat it
    sends `forOwner`, and `requested_by` is the owner the token's `sub`
    names, so either value is one garam authenticated. The hub sets
    `forOwner` from the task the call came from; the model has no such
    argument. The question is still the bot's.
-7. **`next` is set by a party to the task** (its assignee,
-   `requested_by`, `accountable` or the present `next`) or by whoever
-   manages the page, and only in `review`. Leaving `review` clears it. A
-   `review` set with no `next` waits on `requested_by`.
+7. **`next`, `requested_by` and `origin` change by a task's moves
+   alone.** They are built-in properties anyone reads. A page made with
+   one, its values or its blocks changed to name one, and a sheet that
+   declares one are each refused (`cowork.server_property`), for whoever
+   manages the page too, and a revert leaves the three as they stand. So
+   nobody can say in another's name who asked for a task, or put a task
+   in someone's turn without a move. Leaving `review` clears `next`. A
+   `review` set in the page's properties waits on `requested_by`.
 8. **A task is made in Cowork, in a chat, or from what is in the
    Inbox.** Setting an assignee makes one of a page; `createCoworkTask`
    makes a page that is one. `origin` names what it was made from as

@@ -605,6 +605,27 @@ func (e CoworkBotReadCheckAnswerDecision) Valid() bool {
 	}
 }
 
+// Defines values for CoworkButtonKind.
+const (
+	CoworkButtonDanger  CoworkButtonKind = "danger"
+	CoworkButtonDefault CoworkButtonKind = "default"
+	CoworkButtonPrimary CoworkButtonKind = "primary"
+)
+
+// Valid indicates whether the value is a known member of the CoworkButtonKind enum.
+func (e CoworkButtonKind) Valid() bool {
+	switch e {
+	case CoworkButtonDanger:
+		return true
+	case CoworkButtonDefault:
+		return true
+	case CoworkButtonPrimary:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CoworkDefaultRole.
 const (
 	CoworkDefaultComment CoworkDefaultRole = "comment"
@@ -1197,6 +1218,7 @@ const (
 	CoworkTaskMovedTake     CoworkTaskMoveMove = "take"
 	CoworkTaskMovedUnassign CoworkTaskMoveMove = "unassign"
 	CoworkTaskMovedWait     CoworkTaskMoveMove = "wait"
+	CoworkTaskMovedWithdraw CoworkTaskMoveMove = "withdraw"
 )
 
 // Valid indicates whether the value is a known member of the CoworkTaskMoveMove enum.
@@ -1223,6 +1245,8 @@ func (e CoworkTaskMoveMove) Valid() bool {
 	case CoworkTaskMovedUnassign:
 		return true
 	case CoworkTaskMovedWait:
+		return true
+	case CoworkTaskMovedWithdraw:
 		return true
 	default:
 		return false
@@ -3699,68 +3723,24 @@ type CoworkAgendaEntry struct {
 // CoworkAgendaRole defines model for CoworkAgendaRole.
 type CoworkAgendaRole string
 
-// CoworkAnswer The one answer to a question. Either `choice` or `words` is set. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
+// CoworkAnswer The one answer to a question: `button` and `label`, or `words`. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 type CoworkAnswer struct {
-	// Asked What a question block of a page's body asks: the fenced block `question <id>` that `lib/cowork`'s `Questions` reads, with the question on its first line and each choice as a list item. It may always be answered in other words than its choices (ADR-0377).
-	Asked CoworkQuestion   `json:"asked"`
-	At    time.Time        `json:"at"`
-	By    CoworkTaskPerson `json:"by"`
+	At time.Time `json:"at"`
 
-	// Changed Whether the page no longer asks `asked` under that ID: its words or choices are others now, or the block is gone.
-	Changed bool `json:"changed"`
+	// Button The place of the button pressed, from 0.
+	Button *int             `json:"button,omitempty"`
+	By     CoworkTaskPerson `json:"by"`
 
-	// Choice The label of the choice taken.
-	Choice *string `json:"choice,omitempty"`
-
-	// Question The question's ID.
-	Question string  `json:"question"`
-	Words    *string `json:"words,omitempty"`
+	// Label What that button says.
+	Label *string `json:"label,omitempty"`
+	Words *string `json:"words,omitempty"`
 }
 
-// CoworkAnswerConflict The refusal, and for `cowork.answered` the answer that stands.
-type CoworkAnswerConflict struct {
-	// Answer The one answer to a question. Either `choice` or `words` is set. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
-	Answer *CoworkAnswer `json:"answer,omitempty"`
-
-	// Detail What went wrong, in English, for a person to read. A client shows it and never branches on it: it may be reworded at any release. A 5xx reads `internal error`.
-	Detail *string `json:"detail,omitempty"`
-
-	// Instance The path of the request this answers.
-	Instance *string `json:"instance,omitempty"`
-
-	// Kind errorx kind, e.g. `not_found`, `permission_denied`.
-	Kind string `json:"kind"`
-
-	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
-	Path *string `json:"path,omitempty"`
-
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
-	Reason *string `json:"reason,omitempty"`
-
-	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
-	Resource *string `json:"resource,omitempty"`
-
-	// Status The HTTP status code of this answer.
-	Status int `json:"status"`
-
-	// Title The status's reason phrase, e.g. `Not Found`.
-	Title string `json:"title"`
-
-	// Type `about:blank`: the problem is the status itself, and `kind` and `reason` say which refusal it was.
-	Type string `json:"type"`
-}
-
-// CoworkAnswerDraft Exactly one of `choice` and `words`.
+// CoworkAnswerDraft Exactly one of the two.
 type CoworkAnswerDraft struct {
-	// Asked What a question block of a page's body asks: the fenced block `question <id>` that `lib/cowork`'s `Questions` reads, with the question on its first line and each choice as a list item. It may always be answered in other words than its choices (ADR-0377).
-	Asked  CoworkQuestion `json:"asked"`
-	Choice *string        `json:"choice,omitempty"`
-	Words  *string        `json:"words,omitempty"`
-}
-
-// CoworkAnswerList defines model for CoworkAnswerList.
-type CoworkAnswerList struct {
-	Answers []CoworkAnswer `json:"answers"`
+	// Button The place of the button pressed, from 0.
+	Button *int    `json:"button,omitempty"`
+	Words  *string `json:"words,omitempty"`
 }
 
 // CoworkBlock One line of a page's markdown body. Its ID is the Yjs item ID of the line break that opens it, `first` for the first line, and holds while that line break stands (ADR-0363 decision 10).
@@ -3799,11 +3779,18 @@ type CoworkBotReadCheckRequest struct {
 	Bot *string `json:"bot,omitempty"`
 }
 
-// CoworkChoice An answer a question offers, and one line on it.
-type CoworkChoice struct {
+// CoworkButton An answer a question offers. It picks that answer and does nothing else: it holds no command and no link.
+type CoworkButton struct {
+	// Kind How much a button stands out. Its colour is the screen's.
+	Kind CoworkButtonKind `json:"kind"`
+
+	// Label On one line, and no other button's of the question.
 	Label string  `json:"label"`
 	Note  *string `json:"note,omitempty"`
 }
+
+// CoworkButtonKind How much a button stands out. Its colour is the screen's.
+type CoworkButtonKind string
 
 // CoworkComment defines model for CoworkComment.
 type CoworkComment struct {
@@ -4285,7 +4272,7 @@ type CoworkPage struct {
 	// Position Orders it among its siblings, compared as text.
 	Position string `json:"position"`
 
-	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `requested_by` and `origin` are garam's to write: a page made or changed with either named is refused 400 `cowork.server_property` (ADR-0377).
+	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377).
 	Properties CoworkPropertyValues `json:"properties"`
 
 	// Reserved Set on the top page garam keeps for the bots' memory.
@@ -4327,7 +4314,7 @@ type CoworkPageActionItem struct {
 	// Parent The ID of the page it goes under, the meeting page where absent.
 	Parent *string `json:"parent,omitempty"`
 
-	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `requested_by` and `origin` are garam's to write: a page made or changed with either named is refused 400 `cowork.server_property` (ADR-0377).
+	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377).
 	Properties *CoworkPropertyValues `json:"properties,omitempty"`
 	Title      *string               `json:"title,omitempty"`
 }
@@ -4388,7 +4375,7 @@ type CoworkPageDraft struct {
 	// Parent The ID of the page it goes under, the top where absent.
 	Parent *string `json:"parent,omitempty"`
 
-	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `requested_by` and `origin` are garam's to write: a page made or changed with either named is refused 400 `cowork.server_property` (ADR-0377).
+	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377).
 	Properties *CoworkPropertyValues `json:"properties,omitempty"`
 	Title      *string               `json:"title,omitempty"`
 }
@@ -4459,7 +4446,7 @@ type CoworkPageMeetingDraft struct {
 	// Parent The ID of the page the meeting page goes under, the room page where absent.
 	Parent *string `json:"parent,omitempty"`
 
-	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `requested_by` and `origin` are garam's to write: a page made or changed with either named is refused 400 `cowork.server_property` (ADR-0377).
+	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377).
 	Properties *CoworkPropertyValues `json:"properties,omitempty"`
 
 	// Title The meeting page's title.
@@ -4553,7 +4540,7 @@ type CoworkPageVersion struct {
 	// Parent The ID of the page it stood under; absent at the top.
 	Parent *string `json:"parent,omitempty"`
 
-	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `requested_by` and `origin` are garam's to write: a page made or changed with either named is refused 400 `cowork.server_property` (ADR-0377).
+	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377).
 	Properties CoworkPropertyValues `json:"properties"`
 
 	// Sheet What a page says of its children (ADR-0356 decision 2).
@@ -4619,7 +4606,7 @@ type CoworkPropertyPatch struct {
 	Version int `json:"version"`
 }
 
-// CoworkPropertyValues A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `requested_by` and `origin` are garam's to write: a page made or changed with either named is refused 400 `cowork.server_property` (ADR-0377).
+// CoworkPropertyValues A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377).
 type CoworkPropertyValues map[string]any
 
 // CoworkPublication defines model for CoworkPublication.
@@ -4641,12 +4628,66 @@ type CoworkPublishedPage struct {
 	OrgName string `json:"orgName"`
 }
 
-// CoworkQuestion What a question block of a page's body asks: the fenced block `question <id>` that `lib/cowork`'s `Questions` reads, with the question on its first line and each choice as a list item. It may always be answered in other words than its choices (ADR-0377).
+// CoworkQuestion A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 type CoworkQuestion struct {
-	Choices *[]CoworkChoice `json:"choices,omitempty"`
+	// Answer The one answer to a question: `button` and `label`, or `words`. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
+	Answer  *CoworkAnswer    `json:"answer,omitempty"`
+	At      time.Time        `json:"at"`
+	Buttons []CoworkButton   `json:"buttons"`
+	By      CoworkTaskPerson `json:"by"`
+	Id      string           `json:"id"`
+	Text    string           `json:"text"`
 
-	// Text On one line.
-	Text string `json:"text"`
+	// WithdrawnAt When it was taken back; absent on one that was not.
+	WithdrawnAt *time.Time `json:"withdrawnAt,omitempty"`
+
+	// Yours Whether it is open and the caller may answer it now.
+	Yours bool `json:"yours"`
+}
+
+// CoworkQuestionConflict The refusal, and the question as it stands, with its answer where it has one.
+type CoworkQuestionConflict struct {
+	// Detail What went wrong, in English, for a person to read. A client shows it and never branches on it: it may be reworded at any release. A 5xx reads `internal error`.
+	Detail *string `json:"detail,omitempty"`
+
+	// Instance The path of the request this answers.
+	Instance *string `json:"instance,omitempty"`
+
+	// Kind errorx kind, e.g. `not_found`, `permission_denied`.
+	Kind string `json:"kind"`
+
+	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
+	Path *string `json:"path,omitempty"`
+
+	// Question A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
+	Question *CoworkQuestion `json:"question,omitempty"`
+
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	Reason *string `json:"reason,omitempty"`
+
+	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
+	Resource *string `json:"resource,omitempty"`
+
+	// Status The HTTP status code of this answer.
+	Status int `json:"status"`
+
+	// Title The status's reason phrase, e.g. `Not Found`.
+	Title string `json:"title"`
+
+	// Type `about:blank`: the problem is the status itself, and `kind` and `reason` say which refusal it was.
+	Type string `json:"type"`
+}
+
+// CoworkQuestionDraft A question as it is sent; it does not change after. It may always be answered in other words than its buttons (ADR-0377).
+type CoworkQuestionDraft struct {
+	// Buttons In the order they are drawn, at most one of them `primary`.
+	Buttons *[]CoworkButton `json:"buttons,omitempty"`
+	Text    string          `json:"text"`
+}
+
+// CoworkQuestionList defines model for CoworkQuestionList.
+type CoworkQuestionList struct {
+	Questions []CoworkQuestion `json:"questions"`
 }
 
 // CoworkRecipient defines model for CoworkRecipient.
@@ -4879,8 +4920,8 @@ type CoworkStatus string
 type CoworkTask struct {
 	Accountable *CoworkTaskPerson `json:"accountable,omitempty"`
 
-	// Answer The one answer to a question. Either `choice` or `words` is set. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
-	Answer   *CoworkAnswer    `json:"answer,omitempty"`
+	// Answered A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
+	Answered *CoworkQuestion  `json:"answered,omitempty"`
 	Assignee CoworkTaskPerson `json:"assignee"`
 
 	// DoneAt When it was done; absent on one that is not.
@@ -4909,7 +4950,7 @@ type CoworkTask struct {
 	// Page The page's ID.
 	Page string `json:"page"`
 
-	// Questions How many questions of its body are open.
+	// Questions How many of its questions are open. `answered` is the one answered last, with its answer.
 	Questions   int              `json:"questions"`
 	RequestedBy CoworkTaskPerson `json:"requestedBy"`
 
@@ -4921,7 +4962,7 @@ type CoworkTask struct {
 	Title  string       `json:"title"`
 }
 
-// CoworkTaskCounts How many tasks of the list are at each stage, `yours` without those put off and those the caller gave themselves and has not begun.
+// CoworkTaskCounts How many tasks of the list are at each stage, `yours` without those put off and those the caller gave themselves, has not begun and is asked nothing in.
 type CoworkTaskCounts struct {
 	Delivered int `json:"delivered"`
 	Doing     int `json:"doing"`
@@ -4934,8 +4975,8 @@ type CoworkTaskCounts struct {
 
 // CoworkTaskDraft defines model for CoworkTaskDraft.
 type CoworkTaskDraft struct {
-	// Ask What a question block of a page's body asks: the fenced block `question <id>` that `lib/cowork`'s `Questions` reads, with the question on its first line and each choice as a list item. It may always be answered in other words than its choices (ADR-0377).
-	Ask *CoworkQuestion `json:"ask,omitempty"`
+	// Ask A question as it is sent; it does not change after. It may always be answered in other words than its buttons (ADR-0377).
+	Ask *CoworkQuestionDraft `json:"ask,omitempty"`
 
 	// Assignee The GRN of the member or the registered bot it is given to; the caller where absent.
 	Assignee *string `json:"assignee,omitempty"`
@@ -4964,7 +5005,7 @@ type CoworkTaskLater struct {
 
 // CoworkTaskList defines model for CoworkTaskList.
 type CoworkTaskList struct {
-	// Counts How many tasks of the list are at each stage, `yours` without those put off and those the caller gave themselves and has not begun.
+	// Counts How many tasks of the list are at each stage, `yours` without those put off and those the caller gave themselves, has not begun and is asked nothing in.
 	Counts CoworkTaskCounts `json:"counts"`
 
 	// NextPageToken Reads the next page; absent at the end.
@@ -4978,11 +5019,11 @@ type CoworkTaskMove struct {
 	By CoworkTaskPerson `json:"by"`
 	Id string           `json:"id"`
 
-	// Move A `CoworkTaskMoveKind`; `answer` for `answerCoworkQuestion`; or, for values set in the page's properties or by a revert, `unassign` where the assignee was taken off and `change` for any other.
+	// Move A `CoworkTaskMoveKind`; `answer` for `answerCoworkQuestion`; `withdraw` for `withdrawCoworkQuestion`; or, for values set in the page's properties or by a revert, `unassign` where the assignee was taken off and `change` for any other.
 	Move CoworkTaskMoveMove `json:"move"`
 	Note *string            `json:"note,omitempty"`
 
-	// Question The ID of the question an `ask` or an `answer` is about, whose words are read from the page and its answers.
+	// Question The ID of the question the move sent, answered or took back, as `listCoworkQuestions` has it.
 	Question *string `json:"question,omitempty"`
 
 	// Status The value of a status property, in the order it sorts and groups. `waiting` waits on something outside, `review` on a person, and an item a bot sets to `review` tells the bot's owner once, in the Inbox (ADR-0363 decision 10).
@@ -4990,13 +5031,13 @@ type CoworkTaskMove struct {
 	To     *CoworkTaskPerson `json:"to,omitempty"`
 }
 
-// CoworkTaskMoveMove A `CoworkTaskMoveKind`; `answer` for `answerCoworkQuestion`; or, for values set in the page's properties or by a revert, `unassign` where the assignee was taken off and `change` for any other.
+// CoworkTaskMoveMove A `CoworkTaskMoveKind`; `answer` for `answerCoworkQuestion`; `withdraw` for `withdrawCoworkQuestion`; or, for values set in the page's properties or by a revert, `unassign` where the assignee was taken off and `change` for any other.
 type CoworkTaskMoveMove string
 
 // CoworkTaskMoveDraft defines model for CoworkTaskMoveDraft.
 type CoworkTaskMoveDraft struct {
-	// Ask What a question block of a page's body asks: the fenced block `question <id>` that `lib/cowork`'s `Questions` reads, with the question on its first line and each choice as a list item. It may always be answered in other words than its choices (ADR-0377).
-	Ask *CoworkQuestion `json:"ask,omitempty"`
+	// Ask A question as it is sent; it does not change after. It may always be answered in other words than its buttons (ADR-0377).
+	Ask *CoworkQuestionDraft `json:"ask,omitempty"`
 
 	// Move A step on a task and the status it leaves: `assign` (`planned`, or `done` as it was), `take` (`doing`), `progress` (`doing`), `wait` (`waiting`), `ask` (`review`), `return` (`review`), `finish` (`done`) and `reopen` (`planned`) (ADR-0377).
 	Move CoworkTaskMoveKind `json:"move"`
@@ -7571,6 +7612,9 @@ type ProjectSlug = string
 // Provider defines model for provider.
 type Provider = string
 
+// QuestionId defines model for questionId.
+type QuestionId = string
+
 // RegisteredBotMailId defines model for registeredBotMailId.
 type RegisteredBotMailId = string
 
@@ -9252,7 +9296,7 @@ type ClientInterface interface {
 
 	// ListMyCoworkTasks List the caller's open tasks in every organization.
 	//
-	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves and has not begun are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
 	//
 	// Corresponds with GET /v1/me/cowork/tasks (the `ListMyCoworkTasks` operationId).
 	ListMyCoworkTasks(ctx context.Context, params *ListMyCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10401,13 +10445,6 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page} (the `ChangeCoworkPage` operationId).
 	ChangeCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListCoworkAnswers Read the answers to a page's questions. Requires `iam:document.read`.
-	//
-	// Every answer given on the page, the first first, those whose question is no longer in the body included. A screen draws each under its question block. Where `changed` is set the block asks something else now, and the question as it was asked, in `asked`, is shown with the answer (ADR-0377).
-	//
-	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/answers (the `ListCoworkAnswers` operationId).
-	ListCoworkAnswers(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// ListCoworkPageBacklinks The pages that link a page of the organization's Cowork. Requires `iam:document.read`.
 	//
 	// The pages outside the trash and the bots' memory, that the caller may read, whose body links the page as `[title](node:<id>)` or one of its views as `[title](view:<id>/<view>)`, without their bodies, at most 200 (ADR-0298, ADR-0356, ADR-0363).
@@ -10503,23 +10540,37 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page}/properties (the `SetCoworkPageProperties` operationId).
 	SetCoworkPageProperties(ctx context.Context, org Org, coworkPageID CoworkPageID, body SetCoworkPagePropertiesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AnswerCoworkQuestionWithBody Answer a question of a task's page. Requires `iam:document.read`.
+	// ListCoworkQuestions Read a page's questions and their answers. Requires `iam:document.read`.
 	//
-	// Keeps the caller's answer to one question block of the page, once: who, when, what, and the question as it stood. It is kept beside the body and never in it, so whoever may write the page cannot write another's answer. The task's `next` answers while it is in `review`, and its assignee otherwise; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with that answer in `answer`, and one whose words or choices are not the ones the caller was shown is 409 `cowork.question_changed`. When no question of the page is open any more the task moves: to its assignee, `planned`, where someone else answered, and to `requested_by`, in `review`, where the assignee did. No answer wakes a bot (ADR-0377).
+	// Every question asked with the page's task, the first first, the answered and the withdrawn included, whether or not the body still has its line. The body holds only where one is drawn, as `[](question:<id>)` on a line of its own: taking the line out, moving it or copying it changes no question, and a line naming a question of another page draws nothing. A question is made by `createCoworkTask` and `moveCoworkTask` alone, and no operation changes one (ADR-0377).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/questions (the `ListCoworkQuestions` operationId).
+	ListCoworkQuestions(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerCoworkQuestionWithBody Answer a question of a task. Requires `iam:document.read`.
+	//
+	// Keeps the caller's answer to one question, once: who, when, and the button or the words. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with the question and that answer, and one taken back is 409 `cowork.question_withdrawn`. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requested_by`, in `review`, or to whoever asked where the caller is `requested_by`. An answer runs nothing and wakes no bot (ADR-0377).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/answer (the `AnswerCoworkQuestion` operationId).
-	AnswerCoworkQuestionWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, question string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	AnswerCoworkQuestionWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, question QuestionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AnswerCoworkQuestion Answer a question of a task's page. Requires `iam:document.read`.
+	// AnswerCoworkQuestion Answer a question of a task. Requires `iam:document.read`.
 	//
-	// Keeps the caller's answer to one question block of the page, once: who, when, what, and the question as it stood. It is kept beside the body and never in it, so whoever may write the page cannot write another's answer. The task's `next` answers while it is in `review`, and its assignee otherwise; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with that answer in `answer`, and one whose words or choices are not the ones the caller was shown is 409 `cowork.question_changed`. When no question of the page is open any more the task moves: to its assignee, `planned`, where someone else answered, and to `requested_by`, in `review`, where the assignee did. No answer wakes a bot (ADR-0377).
+	// Keeps the caller's answer to one question, once: who, when, and the button or the words. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with the question and that answer, and one taken back is 409 `cowork.question_withdrawn`. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requested_by`, in `review`, or to whoever asked where the caller is `requested_by`. An answer runs nothing and wakes no bot (ADR-0377).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/answer (the `AnswerCoworkQuestion` operationId).
-	AnswerCoworkQuestion(ctx context.Context, org Org, coworkPageID CoworkPageID, question string, body AnswerCoworkQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	AnswerCoworkQuestion(ctx context.Context, org Org, coworkPageID CoworkPageID, question QuestionId, body AnswerCoworkQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WithdrawCoworkQuestion Take back a question nobody answered. Requires `iam:document.write`.
+	//
+	// Takes back a question the caller asked, which is how one sent by mistake is put right: withdraw it and ask again. It stays among the page's questions as withdrawn. Anyone but whoever asked it is 403 `cowork.task_party`, and one that has its answer is 409 `cowork.answered`. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands (ADR-0377).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/withdraw (the `WithdrawCoworkQuestion` operationId).
+	WithdrawCoworkQuestion(ctx context.Context, org Org, coworkPageID CoworkPageID, question QuestionId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RestoreCoworkPage Bring a page back from the trash. Requires `iam:document.write`.
 	//
@@ -10652,14 +10703,14 @@ type ClientInterface interface {
 
 	// ListCoworkTaskMoves List what happened to a task. Requires `iam:document.read`.
 	//
-	// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A status, an assignee or a next set in the page's properties is a move too, `assign`, `unassign` or `change`. What was written in the page's body is in its versions (ADR-0377).
+	// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A status or an assignee set in the page's properties is a move too, `assign`, `unassign` or `change`. What was written in the page's body is in its versions (ADR-0377).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/task/moves (the `ListCoworkTaskMoves` operationId).
 	ListCoworkTaskMoves(ctx context.Context, org Org, coworkPageID CoworkPageID, params *ListCoworkTaskMovesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MoveCoworkTaskWithBody Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 	//
-	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask` writes its question as a block at the end of the page's body and says who it waits on in the one request; `answerCoworkQuestion` answers it. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10668,7 +10719,7 @@ type ClientInterface interface {
 
 	// MoveCoworkTask Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 	//
-	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask` writes its question as a block at the end of the page's body and says who it waits on in the one request; `answerCoworkQuestion` answers it. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10759,7 +10810,7 @@ type ClientInterface interface {
 
 	// CreateCoworkTaskWithBody Make a task and give it to someone. Requires `iam:document.write`.
 	//
-	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` puts a question at the end of the body, which the assignee answers. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10768,7 +10819,7 @@ type ClientInterface interface {
 
 	// CreateCoworkTask Make a task and give it to someone. Requires `iam:document.write`.
 	//
-	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` puts a question at the end of the body, which the assignee answers. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -13709,7 +13760,7 @@ func (c *Client) ExportCoworkSharedPage(ctx context.Context, coworkShareID Cowor
 
 // ListMyCoworkTasks List the caller's open tasks in every organization.
 //
-// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves and has not begun are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
 //
 // Corresponds with GET /v1/me/cowork/tasks (the `ListMyCoworkTasks` operationId).
 func (c *Client) ListMyCoworkTasks(ctx context.Context, params *ListMyCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16220,23 +16271,6 @@ func (c *Client) ChangeCoworkPage(ctx context.Context, org Org, coworkPageID Cow
 	return c.Client.Do(req)
 }
 
-// ListCoworkAnswers Read the answers to a page's questions. Requires `iam:document.read`.
-//
-// Every answer given on the page, the first first, those whose question is no longer in the body included. A screen draws each under its question block. Where `changed` is set the block asks something else now, and the question as it was asked, in `asked`, is shown with the answer (ADR-0377).
-//
-// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/answers (the `ListCoworkAnswers` operationId).
-func (c *Client) ListCoworkAnswers(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListCoworkAnswersRequest(c.Server, org, coworkPageID)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // ListCoworkPageBacklinks The pages that link a page of the organization's Cowork. Requires `iam:document.read`.
 //
 // The pages outside the trash and the bots' memory, that the caller may read, whose body links the page as `[title](node:<id>)` or one of its views as `[title](view:<id>/<view>)`, without their bodies, at most 200 (ADR-0298, ADR-0356, ADR-0363).
@@ -16442,14 +16476,31 @@ func (c *Client) SetCoworkPageProperties(ctx context.Context, org Org, coworkPag
 	return c.Client.Do(req)
 }
 
-// AnswerCoworkQuestionWithBody Answer a question of a task's page. Requires `iam:document.read`.
+// ListCoworkQuestions Read a page's questions and their answers. Requires `iam:document.read`.
 //
-// Keeps the caller's answer to one question block of the page, once: who, when, what, and the question as it stood. It is kept beside the body and never in it, so whoever may write the page cannot write another's answer. The task's `next` answers while it is in `review`, and its assignee otherwise; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with that answer in `answer`, and one whose words or choices are not the ones the caller was shown is 409 `cowork.question_changed`. When no question of the page is open any more the task moves: to its assignee, `planned`, where someone else answered, and to `requested_by`, in `review`, where the assignee did. No answer wakes a bot (ADR-0377).
+// Every question asked with the page's task, the first first, the answered and the withdrawn included, whether or not the body still has its line. The body holds only where one is drawn, as `[](question:<id>)` on a line of its own: taking the line out, moving it or copying it changes no question, and a line naming a question of another page draws nothing. A question is made by `createCoworkTask` and `moveCoworkTask` alone, and no operation changes one (ADR-0377).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/questions (the `ListCoworkQuestions` operationId).
+func (c *Client) ListCoworkQuestions(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkQuestionsRequest(c.Server, org, coworkPageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerCoworkQuestionWithBody Answer a question of a task. Requires `iam:document.read`.
+//
+// Keeps the caller's answer to one question, once: who, when, and the button or the words. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with the question and that answer, and one taken back is 409 `cowork.question_withdrawn`. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requested_by`, in `review`, or to whoever asked where the caller is `requested_by`. An answer runs nothing and wakes no bot (ADR-0377).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/answer (the `AnswerCoworkQuestion` operationId).
-func (c *Client) AnswerCoworkQuestionWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, question string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) AnswerCoworkQuestionWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, question QuestionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAnswerCoworkQuestionRequestWithBody(c.Server, org, coworkPageID, question, contentType, body)
 	if err != nil {
 		return nil, err
@@ -16461,15 +16512,32 @@ func (c *Client) AnswerCoworkQuestionWithBody(ctx context.Context, org Org, cowo
 	return c.Client.Do(req)
 }
 
-// AnswerCoworkQuestion Answer a question of a task's page. Requires `iam:document.read`.
+// AnswerCoworkQuestion Answer a question of a task. Requires `iam:document.read`.
 //
-// Keeps the caller's answer to one question block of the page, once: who, when, what, and the question as it stood. It is kept beside the body and never in it, so whoever may write the page cannot write another's answer. The task's `next` answers while it is in `review`, and its assignee otherwise; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with that answer in `answer`, and one whose words or choices are not the ones the caller was shown is 409 `cowork.question_changed`. When no question of the page is open any more the task moves: to its assignee, `planned`, where someone else answered, and to `requested_by`, in `review`, where the assignee did. No answer wakes a bot (ADR-0377).
+// Keeps the caller's answer to one question, once: who, when, and the button or the words. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with the question and that answer, and one taken back is 409 `cowork.question_withdrawn`. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requested_by`, in `review`, or to whoever asked where the caller is `requested_by`. An answer runs nothing and wakes no bot (ADR-0377).
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/answer (the `AnswerCoworkQuestion` operationId).
-func (c *Client) AnswerCoworkQuestion(ctx context.Context, org Org, coworkPageID CoworkPageID, question string, body AnswerCoworkQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) AnswerCoworkQuestion(ctx context.Context, org Org, coworkPageID CoworkPageID, question QuestionId, body AnswerCoworkQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAnswerCoworkQuestionRequest(c.Server, org, coworkPageID, question, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WithdrawCoworkQuestion Take back a question nobody answered. Requires `iam:document.write`.
+//
+// Takes back a question the caller asked, which is how one sent by mistake is put right: withdraw it and ask again. It stays among the page's questions as withdrawn. Anyone but whoever asked it is 403 `cowork.task_party`, and one that has its answer is 409 `cowork.answered`. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands (ADR-0377).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/withdraw (the `WithdrawCoworkQuestion` operationId).
+func (c *Client) WithdrawCoworkQuestion(ctx context.Context, org Org, coworkPageID CoworkPageID, question QuestionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWithdrawCoworkQuestionRequest(c.Server, org, coworkPageID, question)
 	if err != nil {
 		return nil, err
 	}
@@ -16761,7 +16829,7 @@ func (c *Client) DeferCoworkTask(ctx context.Context, org Org, coworkPageID Cowo
 
 // ListCoworkTaskMoves List what happened to a task. Requires `iam:document.read`.
 //
-// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A status, an assignee or a next set in the page's properties is a move too, `assign`, `unassign` or `change`. What was written in the page's body is in its versions (ADR-0377).
+// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A status or an assignee set in the page's properties is a move too, `assign`, `unassign` or `change`. What was written in the page's body is in its versions (ADR-0377).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/task/moves (the `ListCoworkTaskMoves` operationId).
 func (c *Client) ListCoworkTaskMoves(ctx context.Context, org Org, coworkPageID CoworkPageID, params *ListCoworkTaskMovesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16778,7 +16846,7 @@ func (c *Client) ListCoworkTaskMoves(ctx context.Context, org Org, coworkPageID 
 
 // MoveCoworkTaskWithBody Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 //
-// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask` writes its question as a block at the end of the page's body and says who it waits on in the one request; `answerCoworkQuestion` answers it. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16797,7 +16865,7 @@ func (c *Client) MoveCoworkTaskWithBody(ctx context.Context, org Org, coworkPage
 
 // MoveCoworkTask Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 //
-// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask` writes its question as a block at the end of the page's body and says who it waits on in the one request; `answerCoworkQuestion` answers it. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16996,7 +17064,7 @@ func (c *Client) SearchCowork(ctx context.Context, org Org, params *SearchCowork
 
 // CreateCoworkTaskWithBody Make a task and give it to someone. Requires `iam:document.write`.
 //
-// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` puts a question at the end of the body, which the assignee answers. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17015,7 +17083,7 @@ func (c *Client) CreateCoworkTaskWithBody(ctx context.Context, org Org, contentT
 
 // CreateCoworkTask Make a task and give it to someone. Requires `iam:document.write`.
 //
-// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` puts a question at the end of the body, which the assignee answers. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -28514,47 +28582,6 @@ func NewChangeCoworkPageRequestWithBody(server string, org Org, coworkPageID Cow
 	return req, nil
 }
 
-// NewListCoworkAnswersRequest constructs an http.Request for the ListCoworkAnswers method
-func NewListCoworkAnswersRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/answers"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
 // NewListCoworkPageBacklinksRequest constructs an http.Request for the ListCoworkPageBacklinks method
 func NewListCoworkPageBacklinksRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
 	var err error
@@ -28919,8 +28946,49 @@ func NewSetCoworkPagePropertiesRequestWithBody(server string, org Org, coworkPag
 	return req, nil
 }
 
+// NewListCoworkQuestionsRequest constructs an http.Request for the ListCoworkQuestions method
+func NewListCoworkQuestionsRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/questions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewAnswerCoworkQuestionRequest calls the generic AnswerCoworkQuestion builder with application/json body
-func NewAnswerCoworkQuestionRequest(server string, org Org, coworkPageID CoworkPageID, question string, body AnswerCoworkQuestionJSONRequestBody) (*http.Request, error) {
+func NewAnswerCoworkQuestionRequest(server string, org Org, coworkPageID CoworkPageID, question QuestionId, body AnswerCoworkQuestionJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
@@ -28931,7 +28999,7 @@ func NewAnswerCoworkQuestionRequest(server string, org Org, coworkPageID CoworkP
 }
 
 // NewAnswerCoworkQuestionRequestWithBody constructs an http.Request for the AnswerCoworkQuestion method, with any body, and a specified content type
-func NewAnswerCoworkQuestionRequestWithBody(server string, org Org, coworkPageID CoworkPageID, question string, contentType string, body io.Reader) (*http.Request, error) {
+func NewAnswerCoworkQuestionRequestWithBody(server string, org Org, coworkPageID CoworkPageID, question QuestionId, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -28976,6 +29044,54 @@ func NewAnswerCoworkQuestionRequestWithBody(server string, org Org, coworkPageID
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWithdrawCoworkQuestionRequest constructs an http.Request for the WithdrawCoworkQuestion method
+func NewWithdrawCoworkQuestionRequest(server string, org Org, coworkPageID CoworkPageID, question QuestionId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "question", question, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/questions/" + pathParam2 + "/withdraw"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -38910,7 +39026,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyCoworkTasksWithResponse List the caller's open tasks in every organization.
 	//
-	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves and has not begun are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -40211,15 +40327,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page} (the `ChangeCoworkPage` operationId).
 	ChangeCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body ChangeCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkPageResponse, error)
 
-	// ListCoworkAnswersWithResponse Read the answers to a page's questions. Requires `iam:document.read`.
-	//
-	// Every answer given on the page, the first first, those whose question is no longer in the body included. A screen draws each under its question block. Where `changed` is set the block asks something else now, and the question as it was asked, in `asked`, is shown with the answer (ADR-0377).
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/answers (the `ListCoworkAnswers` operationId).
-	ListCoworkAnswersWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkAnswersResponse, error)
-
 	// ListCoworkPageBacklinksWithResponse The pages that link a page of the organization's Cowork. Requires `iam:document.read`.
 	//
 	// The pages outside the trash and the bots' memory, that the caller may read, whose body links the page as `[title](node:<id>)` or one of its views as `[title](view:<id>/<view>)`, without their bodies, at most 200 (ADR-0298, ADR-0356, ADR-0363).
@@ -40319,23 +40426,41 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/cowork/pages/{page}/properties (the `SetCoworkPageProperties` operationId).
 	SetCoworkPagePropertiesWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body SetCoworkPagePropertiesJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoworkPagePropertiesResponse, error)
 
-	// AnswerCoworkQuestionWithBodyWithResponse Answer a question of a task's page. Requires `iam:document.read`.
+	// ListCoworkQuestionsWithResponse Read a page's questions and their answers. Requires `iam:document.read`.
 	//
-	// Keeps the caller's answer to one question block of the page, once: who, when, what, and the question as it stood. It is kept beside the body and never in it, so whoever may write the page cannot write another's answer. The task's `next` answers while it is in `review`, and its assignee otherwise; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with that answer in `answer`, and one whose words or choices are not the ones the caller was shown is 409 `cowork.question_changed`. When no question of the page is open any more the task moves: to its assignee, `planned`, where someone else answered, and to `requested_by`, in `review`, where the assignee did. No answer wakes a bot (ADR-0377).
+	// Every question asked with the page's task, the first first, the answered and the withdrawn included, whether or not the body still has its line. The body holds only where one is drawn, as `[](question:<id>)` on a line of its own: taking the line out, moving it or copying it changes no question, and a line naming a question of another page draws nothing. A question is made by `createCoworkTask` and `moveCoworkTask` alone, and no operation changes one (ADR-0377).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/questions (the `ListCoworkQuestions` operationId).
+	ListCoworkQuestionsWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkQuestionsResponse, error)
+
+	// AnswerCoworkQuestionWithBodyWithResponse Answer a question of a task. Requires `iam:document.read`.
+	//
+	// Keeps the caller's answer to one question, once: who, when, and the button or the words. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with the question and that answer, and one taken back is 409 `cowork.question_withdrawn`. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requested_by`, in `review`, or to whoever asked where the caller is `requested_by`. An answer runs nothing and wakes no bot (ADR-0377).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/answer (the `AnswerCoworkQuestion` operationId).
-	AnswerCoworkQuestionWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, question string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerCoworkQuestionResponse, error)
+	AnswerCoworkQuestionWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, question QuestionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerCoworkQuestionResponse, error)
 
-	// AnswerCoworkQuestionWithResponse Answer a question of a task's page. Requires `iam:document.read`.
+	// AnswerCoworkQuestionWithResponse Answer a question of a task. Requires `iam:document.read`.
 	//
-	// Keeps the caller's answer to one question block of the page, once: who, when, what, and the question as it stood. It is kept beside the body and never in it, so whoever may write the page cannot write another's answer. The task's `next` answers while it is in `review`, and its assignee otherwise; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with that answer in `answer`, and one whose words or choices are not the ones the caller was shown is 409 `cowork.question_changed`. When no question of the page is open any more the task moves: to its assignee, `planned`, where someone else answered, and to `requested_by`, in `review`, where the assignee did. No answer wakes a bot (ADR-0377).
+	// Keeps the caller's answer to one question, once: who, when, and the button or the words. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with the question and that answer, and one taken back is 409 `cowork.question_withdrawn`. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requested_by`, in `review`, or to whoever asked where the caller is `requested_by`. An answer runs nothing and wakes no bot (ADR-0377).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/answer (the `AnswerCoworkQuestion` operationId).
-	AnswerCoworkQuestionWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, question string, body AnswerCoworkQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerCoworkQuestionResponse, error)
+	AnswerCoworkQuestionWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, question QuestionId, body AnswerCoworkQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerCoworkQuestionResponse, error)
+
+	// WithdrawCoworkQuestionWithResponse Take back a question nobody answered. Requires `iam:document.write`.
+	//
+	// Takes back a question the caller asked, which is how one sent by mistake is put right: withdraw it and ask again. It stays among the page's questions as withdrawn. Anyone but whoever asked it is 403 `cowork.task_party`, and one that has its answer is 409 `cowork.answered`. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands (ADR-0377).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/withdraw (the `WithdrawCoworkQuestion` operationId).
+	WithdrawCoworkQuestionWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, question QuestionId, reqEditors ...RequestEditorFn) (*WithdrawCoworkQuestionResponse, error)
 
 	// RestoreCoworkPageWithResponse Bring a page back from the trash. Requires `iam:document.write`.
 	//
@@ -40474,7 +40599,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCoworkTaskMovesWithResponse List what happened to a task. Requires `iam:document.read`.
 	//
-	// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A status, an assignee or a next set in the page's properties is a move too, `assign`, `unassign` or `change`. What was written in the page's body is in its versions (ADR-0377).
+	// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A status or an assignee set in the page's properties is a move too, `assign`, `unassign` or `change`. What was written in the page's body is in its versions (ADR-0377).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -40483,7 +40608,7 @@ type ClientWithResponsesInterface interface {
 
 	// MoveCoworkTaskWithBodyWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 	//
-	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask` writes its question as a block at the end of the page's body and says who it waits on in the one request; `answerCoworkQuestion` answers it. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -40492,7 +40617,7 @@ type ClientWithResponsesInterface interface {
 
 	// MoveCoworkTaskWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 	//
-	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask` writes its question as a block at the end of the page's body and says who it waits on in the one request; `answerCoworkQuestion` answers it. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+	// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -40595,7 +40720,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateCoworkTaskWithBodyWithResponse Make a task and give it to someone. Requires `iam:document.write`.
 	//
-	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` puts a question at the end of the body, which the assignee answers. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -40604,7 +40729,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateCoworkTaskWithResponse Make a task and give it to someone. Requires `iam:document.write`.
 	//
-	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` puts a question at the end of the body, which the assignee answers. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -52907,75 +53032,6 @@ func (r ChangeCoworkPageResponse) ContentType() string {
 	return ""
 }
 
-type ListCoworkAnswersResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *CoworkAnswerList
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListCoworkAnswersResponse) GetJSON200() *CoworkAnswerList {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListCoworkAnswersResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r ListCoworkAnswersResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ListCoworkAnswersResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r ListCoworkAnswersResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r ListCoworkAnswersResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListCoworkAnswersResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListCoworkAnswersResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListCoworkAnswersResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type ListCoworkPageBacklinksResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -53557,6 +53613,75 @@ func (r SetCoworkPagePropertiesResponse) ContentType() string {
 	return ""
 }
 
+type ListCoworkQuestionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkQuestionList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkQuestionsResponse) GetJSON200() *CoworkQuestionList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListCoworkQuestionsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListCoworkQuestionsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListCoworkQuestionsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListCoworkQuestionsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkQuestionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkQuestionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkQuestionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkQuestionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type AnswerCoworkQuestionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -53571,7 +53696,7 @@ type AnswerCoworkQuestionResponse struct {
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *CoworkAnswerConflict
+	ApplicationproblemJSON409 *CoworkQuestionConflict
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
@@ -53604,7 +53729,7 @@ func (r AnswerCoworkQuestionResponse) GetApplicationproblemJSON404() *Error {
 }
 
 // GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r AnswerCoworkQuestionResponse) GetApplicationproblemJSON409() *CoworkAnswerConflict {
+func (r AnswerCoworkQuestionResponse) GetApplicationproblemJSON409() *CoworkQuestionConflict {
 	return r.ApplicationproblemJSON409
 }
 
@@ -53641,6 +53766,96 @@ func (r AnswerCoworkQuestionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AnswerCoworkQuestionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WithdrawCoworkQuestionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkTask
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *CoworkQuestionConflict
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WithdrawCoworkQuestionResponse) GetJSON200() *CoworkTask {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r WithdrawCoworkQuestionResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r WithdrawCoworkQuestionResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r WithdrawCoworkQuestionResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r WithdrawCoworkQuestionResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r WithdrawCoworkQuestionResponse) GetApplicationproblemJSON409() *CoworkQuestionConflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r WithdrawCoworkQuestionResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r WithdrawCoworkQuestionResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r WithdrawCoworkQuestionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WithdrawCoworkQuestionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WithdrawCoworkQuestionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WithdrawCoworkQuestionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -68035,7 +68250,7 @@ func (c *ClientWithResponses) ExportCoworkSharedPageWithResponse(ctx context.Con
 
 // ListMyCoworkTasksWithResponse List the caller's open tasks in every organization.
 //
-// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves and has not begun are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -70162,21 +70377,6 @@ func (c *ClientWithResponses) ChangeCoworkPageWithResponse(ctx context.Context, 
 	return ParseChangeCoworkPageResponse(rsp)
 }
 
-// ListCoworkAnswersWithResponse Read the answers to a page's questions. Requires `iam:document.read`.
-//
-// Every answer given on the page, the first first, those whose question is no longer in the body included. A screen draws each under its question block. Where `changed` is set the block asks something else now, and the question as it was asked, in `asked`, is shown with the answer (ADR-0377).
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/answers (the `ListCoworkAnswers` operationId).
-func (c *ClientWithResponses) ListCoworkAnswersWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkAnswersResponse, error) {
-	rsp, err := c.ListCoworkAnswers(ctx, org, coworkPageID, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListCoworkAnswersResponse(rsp)
-}
-
 // ListCoworkPageBacklinksWithResponse The pages that link a page of the organization's Cowork. Requires `iam:document.read`.
 //
 // The pages outside the trash and the bots' memory, that the caller may read, whose body links the page as `[title](node:<id>)` or one of its views as `[title](view:<id>/<view>)`, without their bodies, at most 200 (ADR-0298, ADR-0356, ADR-0363).
@@ -70342,14 +70542,29 @@ func (c *ClientWithResponses) SetCoworkPagePropertiesWithResponse(ctx context.Co
 	return ParseSetCoworkPagePropertiesResponse(rsp)
 }
 
-// AnswerCoworkQuestionWithBodyWithResponse Answer a question of a task's page. Requires `iam:document.read`.
+// ListCoworkQuestionsWithResponse Read a page's questions and their answers. Requires `iam:document.read`.
 //
-// Keeps the caller's answer to one question block of the page, once: who, when, what, and the question as it stood. It is kept beside the body and never in it, so whoever may write the page cannot write another's answer. The task's `next` answers while it is in `review`, and its assignee otherwise; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with that answer in `answer`, and one whose words or choices are not the ones the caller was shown is 409 `cowork.question_changed`. When no question of the page is open any more the task moves: to its assignee, `planned`, where someone else answered, and to `requested_by`, in `review`, where the assignee did. No answer wakes a bot (ADR-0377).
+// Every question asked with the page's task, the first first, the answered and the withdrawn included, whether or not the body still has its line. The body holds only where one is drawn, as `[](question:<id>)` on a line of its own: taking the line out, moving it or copying it changes no question, and a line naming a question of another page draws nothing. A question is made by `createCoworkTask` and `moveCoworkTask` alone, and no operation changes one (ADR-0377).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/questions (the `ListCoworkQuestions` operationId).
+func (c *ClientWithResponses) ListCoworkQuestionsWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkQuestionsResponse, error) {
+	rsp, err := c.ListCoworkQuestions(ctx, org, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkQuestionsResponse(rsp)
+}
+
+// AnswerCoworkQuestionWithBodyWithResponse Answer a question of a task. Requires `iam:document.read`.
+//
+// Keeps the caller's answer to one question, once: who, when, and the button or the words. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with the question and that answer, and one taken back is 409 `cowork.question_withdrawn`. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requested_by`, in `review`, or to whoever asked where the caller is `requested_by`. An answer runs nothing and wakes no bot (ADR-0377).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/answer (the `AnswerCoworkQuestion` operationId).
-func (c *ClientWithResponses) AnswerCoworkQuestionWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, question string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerCoworkQuestionResponse, error) {
+func (c *ClientWithResponses) AnswerCoworkQuestionWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, question QuestionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerCoworkQuestionResponse, error) {
 	rsp, err := c.AnswerCoworkQuestionWithBody(ctx, org, coworkPageID, question, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -70357,19 +70572,34 @@ func (c *ClientWithResponses) AnswerCoworkQuestionWithBodyWithResponse(ctx conte
 	return ParseAnswerCoworkQuestionResponse(rsp)
 }
 
-// AnswerCoworkQuestionWithResponse Answer a question of a task's page. Requires `iam:document.read`.
+// AnswerCoworkQuestionWithResponse Answer a question of a task. Requires `iam:document.read`.
 //
-// Keeps the caller's answer to one question block of the page, once: who, when, what, and the question as it stood. It is kept beside the body and never in it, so whoever may write the page cannot write another's answer. The task's `next` answers while it is in `review`, and its assignee otherwise; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with that answer in `answer`, and one whose words or choices are not the ones the caller was shown is 409 `cowork.question_changed`. When no question of the page is open any more the task moves: to its assignee, `planned`, where someone else answered, and to `requested_by`, in `review`, where the assignee did. No answer wakes a bot (ADR-0377).
+// Keeps the caller's answer to one question, once: who, when, and the button or the words. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with the question and that answer, and one taken back is 409 `cowork.question_withdrawn`. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requested_by`, in `review`, or to whoever asked where the caller is `requested_by`. An answer runs nothing and wakes no bot (ADR-0377).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/answer (the `AnswerCoworkQuestion` operationId).
-func (c *ClientWithResponses) AnswerCoworkQuestionWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, question string, body AnswerCoworkQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerCoworkQuestionResponse, error) {
+func (c *ClientWithResponses) AnswerCoworkQuestionWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, question QuestionId, body AnswerCoworkQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerCoworkQuestionResponse, error) {
 	rsp, err := c.AnswerCoworkQuestion(ctx, org, coworkPageID, question, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseAnswerCoworkQuestionResponse(rsp)
+}
+
+// WithdrawCoworkQuestionWithResponse Take back a question nobody answered. Requires `iam:document.write`.
+//
+// Takes back a question the caller asked, which is how one sent by mistake is put right: withdraw it and ask again. It stays among the page's questions as withdrawn. Anyone but whoever asked it is 403 `cowork.task_party`, and one that has its answer is 409 `cowork.answered`. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands (ADR-0377).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/withdraw (the `WithdrawCoworkQuestion` operationId).
+func (c *ClientWithResponses) WithdrawCoworkQuestionWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, question QuestionId, reqEditors ...RequestEditorFn) (*WithdrawCoworkQuestionResponse, error) {
+	rsp, err := c.WithdrawCoworkQuestion(ctx, org, coworkPageID, question, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWithdrawCoworkQuestionResponse(rsp)
 }
 
 // RestoreCoworkPageWithResponse Bring a page back from the trash. Requires `iam:document.write`.
@@ -70599,7 +70829,7 @@ func (c *ClientWithResponses) DeferCoworkTaskWithResponse(ctx context.Context, o
 
 // ListCoworkTaskMovesWithResponse List what happened to a task. Requires `iam:document.read`.
 //
-// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A status, an assignee or a next set in the page's properties is a move too, `assign`, `unassign` or `change`. What was written in the page's body is in its versions (ADR-0377).
+// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A status or an assignee set in the page's properties is a move too, `assign`, `unassign` or `change`. What was written in the page's body is in its versions (ADR-0377).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -70614,7 +70844,7 @@ func (c *ClientWithResponses) ListCoworkTaskMovesWithResponse(ctx context.Contex
 
 // MoveCoworkTaskWithBodyWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 //
-// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask` writes its question as a block at the end of the page's body and says who it waits on in the one request; `answerCoworkQuestion` answers it. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70629,7 +70859,7 @@ func (c *ClientWithResponses) MoveCoworkTaskWithBodyWithResponse(ctx context.Con
 
 // MoveCoworkTaskWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
 //
-// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask` writes its question as a block at the end of the page's body and says who it waits on in the one request; `answerCoworkQuestion` answers it. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+// Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70798,7 +71028,7 @@ func (c *ClientWithResponses) SearchCoworkWithResponse(ctx context.Context, org 
 
 // CreateCoworkTaskWithBodyWithResponse Make a task and give it to someone. Requires `iam:document.write`.
 //
-// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` puts a question at the end of the body, which the assignee answers. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70813,7 +71043,7 @@ func (c *ClientWithResponses) CreateCoworkTaskWithBodyWithResponse(ctx context.C
 
 // CreateCoworkTaskWithResponse Make a task and give it to someone. Requires `iam:document.write`.
 //
-// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` puts a question at the end of the body, which the assignee answers. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -82418,60 +82648,6 @@ func ParseChangeCoworkPageResponse(rsp *http.Response) (*ChangeCoworkPageRespons
 	return response, nil
 }
 
-// ParseListCoworkAnswersResponse parses an HTTP response from a ListCoworkAnswersWithResponse call
-func ParseListCoworkAnswersResponse(rsp *http.Response) (*ListCoworkAnswersResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListCoworkAnswersResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest CoworkAnswerList
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseListCoworkPageBacklinksResponse parses an HTTP response from a ListCoworkPageBacklinksWithResponse call
 func ParseListCoworkPageBacklinksResponse(rsp *http.Response) (*ListCoworkPageBacklinksResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -82948,6 +83124,60 @@ func ParseSetCoworkPagePropertiesResponse(rsp *http.Response) (*SetCoworkPagePro
 	return response, nil
 }
 
+// ParseListCoworkQuestionsResponse parses an HTTP response from a ListCoworkQuestionsWithResponse call
+func ParseListCoworkQuestionsResponse(rsp *http.Response) (*ListCoworkQuestionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkQuestionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkQuestionList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseAnswerCoworkQuestionResponse parses an HTTP response from a AnswerCoworkQuestionWithResponse call
 func ParseAnswerCoworkQuestionResponse(rsp *http.Response) (*AnswerCoworkQuestionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -82998,7 +83228,82 @@ func ParseAnswerCoworkQuestionResponse(rsp *http.Response) (*AnswerCoworkQuestio
 		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest CoworkAnswerConflict
+		var dest CoworkQuestionConflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWithdrawCoworkQuestionResponse parses an HTTP response from a WithdrawCoworkQuestionWithResponse call
+func ParseWithdrawCoworkQuestionResponse(rsp *http.Response) (*WithdrawCoworkQuestionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WithdrawCoworkQuestionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkTask
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest CoworkQuestionConflict
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

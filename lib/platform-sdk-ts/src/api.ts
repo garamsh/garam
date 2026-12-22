@@ -4381,7 +4381,7 @@ export interface paths {
         };
         /**
          * List what happened to a task. Requires `iam:document.read`.
-         * @description Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A status, an assignee or a next set in the page's properties is a move too, `assign`, `unassign` or `change`. What was written in the page's body is in its versions (ADR-0377).
+         * @description Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A status or an assignee set in the page's properties is a move too, `assign`, `unassign` or `change`. What was written in the page's body is in its versions (ADR-0377).
          */
         get: operations["listCoworkTaskMoves"];
         put?: never;
@@ -8321,7 +8321,7 @@ export interface components {
             /** @description Makes a date a day or a range of days, never a time; only a date has it. */
             day?: boolean;
         };
-        /** @description A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `requested_by` and `origin` are garam's to write: a page made or changed with either named is refused 400 `cowork.server_property` (ADR-0377). */
+        /** @description A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377). */
         CoworkPropertyValues: {
             [key: string]: unknown;
         };
@@ -9144,7 +9144,7 @@ export interface components {
         /** @description A Cowork node's identifier. */
         coworkNode: string;
         /** @description The question's ID. */
-        coworkQuestion: string;
+        questionId: string;
         /** @description Leaves out each task and every page under one, as a tree drawn beside the pages does. garam decides which they are, and the bound of the list counts what is left (ADR-0377). */
         withoutTasks: boolean;
         /** @description A Cowork page's identifier. */
@@ -17710,7 +17710,7 @@ export interface operations {
                 /** @description A Cowork page's identifier. */
                 page: components["parameters"]["coworkPage"];
                 /** @description The question's ID. */
-                question: components["parameters"]["coworkQuestion"];
+                question: components["parameters"]["questionId"];
             };
             cookie?: never;
         };
@@ -17756,7 +17756,7 @@ export interface operations {
                 /** @description A Cowork page's identifier. */
                 page: components["parameters"]["coworkPage"];
                 /** @description The question's ID. */
-                question: components["parameters"]["coworkQuestion"];
+                question: components["parameters"]["questionId"];
             };
             cookie?: never;
         };

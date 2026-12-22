@@ -195,12 +195,6 @@ func (t Task) parties(who string) party {
 	return p
 }
 
-// MaySetNext reports whether who may name whoever the task waits on: a
-// party to it. Whoever manages the page may too, which its keeper asks.
-func (t Task) MaySetNext(who string) bool {
-	return t.parties(who) != 0 || who != "" && who == t.Next
-}
-
 // MovesOf are the moves who may make now, in the order of [Moves].
 // Assign is not among them: any writer of the page may assign it. Nor
 // is a return where who asked for the task themselves.

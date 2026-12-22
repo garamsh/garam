@@ -28,7 +28,9 @@ was asked, and answer it, which decision 5 says a bot cannot.
    whoever asked it: by an `assign`, a write of the page's properties,
    taking a change back, or taking the assignee off. To ask the new
    assignee, that `assign` carries a question of its own. An `assign`
-   to the same assignee leaves the questions as they are.
+   to the same assignee leaves the questions as they are outside
+   `review`; in `review` it makes the task `planned`, which takes back
+   what the assignee asked.
 2. **The rule is one function**, `Task.Withdraws` in `lib/cowork`,
    which the server and the desktop call.
 3. **The move that takes them back says who made it**, in the task's

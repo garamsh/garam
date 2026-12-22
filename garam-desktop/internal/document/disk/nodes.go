@@ -168,6 +168,11 @@ func (s *Store) changeNode(editor string, cur document.Node, c document.NodeChan
 	if err := s.write(next); err != nil {
 		return document.Node{}, err
 	}
+	// Keeping a write of a task can change what it wrote, so the version
+	// and the answer are of the node as it is held.
+	if next, err = s.find(next.ID); err != nil {
+		return document.Node{}, err
+	}
 	if err := s.keepVersion(next, document.VersionEdit); err != nil {
 		return document.Node{}, err
 	}

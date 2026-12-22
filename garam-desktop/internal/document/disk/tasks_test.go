@@ -390,7 +390,16 @@ func TestAToDoGivenToAnotherInReviewIsPlanned(t *testing.T) {
 	_, err = s.Move(t.Context(), "bot", node.ID, document.TaskMoveDraft{Move: cowork.MoveReturn, Over: task.Last.ID, Note: "no"})
 	require.NoError(t, err)
 
-	s.writeTodo(t, node.ID, func(todo *document.Todo) { todo.Assignee = "other" })
+	n, err := s.store.Node(t.Context(), node.ID)
+	require.NoError(t, err)
+	todo := *n.Todo
+	todo.Assignee = "other"
+	answered, err := s.store.ChangeNode(t.Context(), "bot", node.ID, document.NodeChange{Version: n.Version, Todo: &todo})
+	require.NoError(t, err)
+	assert.Equal(t, document.TodoPlanned, answered.Todo.Status, "the answer")
+	version, err := s.store.Version(t.Context(), node.ID, answered.Version)
+	require.NoError(t, err)
+	assert.Equal(t, document.TodoPlanned, version.Todo.Status, "the version")
 
 	after, err := s.Task(t.Context(), "owner", node.ID)
 	require.NoError(t, err)

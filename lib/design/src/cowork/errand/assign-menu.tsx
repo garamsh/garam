@@ -165,7 +165,11 @@ export function AssignMenu({
                 .map((bot) => `${bot.name}: ${reason(bot)}`)
                 .join(", ")}
             </span>
-            <CommandList label={t("assign.list")} className="p-1">
+            {/* Six bots show whole where the screen is tall enough. */}
+            <CommandList
+              label={t("assign.list")}
+              className="max-h-[min(--spacing(80),calc(var(--radix-popover-content-available-height,100dvh)_-_--spacing(28)))] p-1"
+            >
               <CommandEmpty>{t("assign.noMatch")}</CommandEmpty>
               {[
                 ...bots.filter((bot) => !bot.unavailable),

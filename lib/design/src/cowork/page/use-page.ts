@@ -47,8 +47,11 @@ interface Session {
   // Where the person asked to go, until what they wrote is kept, they
   // write on or they say to stay.
   leaving: { go: () => void } | null;
-  // A later opening has taken over what this one could not keep.
+  // Nothing more of this opening is written or shown: a later one took
+  // over what it could not keep, the page was lost or the port dropped.
   taken: boolean;
+  // The port refused it because the page is not the person's to reach.
+  gone: boolean;
   // Writes what this opening holds, or tries again to.
   keep?: () => Promise<void>;
 }
@@ -66,7 +69,13 @@ const opened = (id: string): Session => ({
   trying: null,
   leaving: null,
   taken: false,
+  gone: false,
 });
+
+// Whether a refusal says the page is not there for the person, so that
+// no later try will keep what was written on it.
+const unreachable = (error: unknown) =>
+  [403, 404].includes((error as { status?: number } | null)?.status ?? 0);
 
 const applied = (page: Page, change: Change): Page => ({
   ...page,
@@ -132,6 +141,67 @@ const screensOf = (port: CoworkPort) => {
   return sessions;
 };
 
+// Writing that can no longer be kept, of a page the person may no longer
+// reach or that is gone, for the app to show so it can be copied.
+export interface Stranded {
+  id: string;
+  title: string;
+  blocks: Block[];
+}
+
+// What was unwritten on a page as it was taken from the screen.
+const lost = new WeakMap<CoworkPort, Map<string, Stranded>>();
+const lostOn = (port: CoworkPort) => {
+  let pages = lost.get(port);
+  if (!pages) lost.set(port, (pages = new Map()));
+  return pages;
+};
+const strand = (s: Session): Stranded | null => {
+  const was = unkept(s);
+  if (!was) return null;
+  const { title, blocks } = applied(was.base, was.change);
+  return { id: s.id, title, blocks };
+};
+const sessionsOf = (port: CoworkPort) => [
+  ...screensOf(port),
+  ...leftOn(port).values(),
+];
+
+export function stranded(port: CoworkPort): Stranded[] {
+  const out = new Map(lostOn(port));
+  for (const s of sessionsOf(port)) {
+    const found = s.gone && strand(s);
+    if (found) out.set(found.id, found);
+  }
+  return [...out.values()];
+}
+
+// Ends an opening: nothing of it is written or counted as unwritten.
+const forsake = (s: Session) => {
+  s.taken = true;
+  s.base = s.latest = null;
+  s.pending = s.out = s.found = null;
+};
+
+// The person gives up what is stranded of the page `id`.
+export function discard(port: CoworkPort, id: string) {
+  lostOn(port).delete(id);
+  for (const s of sessionsOf(port)) if (s.id === id) forsake(s);
+  leftOn(port).delete(id);
+}
+
+// The port is no longer the person's: a signed-out account's. Nothing
+// it holds is written or shown again.
+export function dropAll(port: CoworkPort) {
+  for (const s of sessionsOf(port)) forsake(s);
+  leftOn(port).clear();
+  lostOn(port).clear();
+}
+
+// Whether anything written through the port is not kept.
+export const holdsAny = (port: CoworkPort): boolean =>
+  lostOn(port).size > 0 || sessionsOf(port).some((s) => !!unkept(s));
+
 // Whether the port still holds something of a page that is not kept: a
 // host opens that page again where it would otherwise forget the place.
 export const holdsUnkept = (port: CoworkPort, id: string): boolean =>
@@ -143,15 +213,14 @@ export const holdsUnkept = (port: CoworkPort, id: string): boolean =>
 // or one left behind, and says whether all of them are now: an app asks
 // before it closes. It waits no longer than leaving a page does.
 export async function keepAll(port: CoworkPort): Promise<boolean> {
-  const held = () =>
-    [...screensOf(port), ...leftOn(port).values()].filter((s) => unkept(s));
+  const held = () => sessionsOf(port).filter((s) => unkept(s));
   let wait: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
     Promise.all(held().map((s) => s.keep?.())),
     new Promise((done) => (wait = setTimeout(done, LEAVE_WAIT))),
   ]);
   clearTimeout(wait);
-  return held().length === 0;
+  return !holdsAny(port);
 }
 
 // How long leaving a page, or closing the app, waits for its last write.
@@ -204,6 +273,8 @@ export function usePage(port: CoworkPort, id: string) {
   // putting that change onto it.
   const settle = useCallback(
     (s: Session, was: Unkept | null, fresh: Page) => {
+      // An answer that comes after the page was lost brings nothing back.
+      if (s.taken) return;
       s.base = fresh;
       s.pending = null;
       s.found = null;
@@ -238,6 +309,7 @@ export function usePage(port: CoworkPort, id: string) {
             s.arrived && s.arrived.version > next.version ? s.arrived : next;
           s.out = null;
           s.arrived = null;
+          s.gone = false;
           // What was typed while the write was out stays, over what the
           // answer holds of others' writing.
           settle(s, s.pending && { base: sent, change: s.pending }, to);
@@ -245,6 +317,7 @@ export function usePage(port: CoworkPort, id: string) {
           const was = unkept(s);
           const fresh = s.arrived;
           s.failed = refusalOf(e);
+          s.gone = unreachable(e);
           s.pending = was?.change ?? null;
           s.out = null;
           s.arrived = null;
@@ -295,8 +368,10 @@ export function usePage(port: CoworkPort, id: string) {
           if (s.base && fresh.version > s.base.version)
             settle(s, unkept(s), fresh);
           s.failed = null;
+          s.gone = false;
         } catch (e) {
           s.failed = refusalOf(e);
+          s.gone = unreachable(e);
           say(s, s.failed);
           return;
         }
@@ -358,8 +433,9 @@ export function usePage(port: CoworkPort, id: string) {
           // screen or waiting to be written.
           (error) => {
             if (ses.current !== s) return;
-            s.base = s.latest = null;
-            s.pending = s.out = s.found = null;
+            const was = strand(s);
+            if (was) lostOn(port).set(id, was);
+            forsake(s);
             leftOn(port).delete(id);
             setPage(null);
             setPack(null);

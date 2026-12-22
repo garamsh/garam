@@ -4,7 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import { makePage } from "../../../testing/cowork";
 import type { Page } from "../../port/model";
 import type { CoworkPort } from "../../port/port";
-import { keepAll, usePage } from "../use-page";
+import {
+  discard,
+  dropAll,
+  holdsAny,
+  keepAll,
+  stranded,
+  usePage,
+} from "../use-page";
 
 const first = makePage("p", { title: "First", version: 3 });
 
@@ -416,9 +423,53 @@ describe("a page the person may no longer read", () => {
 
     expect(result.current.page).toBeNull();
     expect(result.current.fault?.message).toBe("denied");
-    await act(async () => {
-      expect(await keepAll(port)).toBe(true);
+    // What was written stays to be copied until the person gives it up.
+    expect(stranded(port).map((s) => [s.id, s.title])).toEqual([
+      [expect.any(String), "Unsent"],
+    ]);
+    await act(async () => expect(await keepAll(port)).toBe(false));
+    discard(port, stranded(port)[0].id);
+    await act(async () => expect(await keepAll(port)).toBe(true));
+  });
+
+  it("stays off the screen when a write that was out is kept after all", async () => {
+    const { port, changePage } = portFor();
+    let lose = (_: Error) => {};
+    vi.mocked(port.openLive).mockImplementation((_id, _on, onLost) => {
+      lose = onLost!;
+      return { close: vi.fn() };
     });
+    const { result } = await open(port);
+    let answer = (_: Page) => {};
+    changePage.mockImplementation(
+      () => new Promise<Page>((done) => (answer = done)),
+    );
+    const was = result.current.page!;
+    act(() => result.current.setTitle("Out"));
+
+    act(() => lose(new Error("denied")));
+    await act(async () =>
+      answer({ ...was, title: "Out", version: was.version + 1 }),
+    );
+
+    expect(result.current.page).toBeNull();
+  });
+
+  it("keeps a refused write of a page now out of reach to be copied", async () => {
+    const { port, changePage } = portFor();
+    const { result } = await open(port);
+    changePage.mockRejectedValue(
+      Object.assign(new Error("gone"), { status: 404 }),
+    );
+
+    act(() => result.current.setTitle("Too late"));
+
+    await waitFor(() =>
+      expect(stranded(port).map((s) => s.title)).toEqual(["Too late"]),
+    );
+    act(() => dropAll(port));
+    expect(stranded(port)).toEqual([]);
+    expect(holdsAny(port)).toBe(false);
   });
 });
 

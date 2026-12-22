@@ -64,6 +64,7 @@ const mail: Automation = {
     nextAt: "2026-12-14T09:00:00",
     error: "",
     held: false,
+    unchecked: false,
   },
 };
 

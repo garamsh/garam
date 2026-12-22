@@ -151,14 +151,14 @@ func sameSchedule(a, b *Schedule) bool {
 
 // shown answers r with when it fires next as of now, and whether it is
 // held because its bot does not run on an API key. A sign-in that
-// cannot be read holds it too.
+// cannot be read holds it too, and a held one has no next firing.
 func (s *service) shown(ctx context.Context, r Resource) Resource {
-	r.Status.NextAt, r.Status.Held = nil, false
+	r.Status.NextAt, r.Status.Held, r.Status.Unchecked = nil, false, false
 	if r.Spec.On && r.Spec.Bot != "" {
 		runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot)
-		r.Status.Held = err != nil || !runs
+		r.Status.Held, r.Status.Unchecked = err != nil || !runs, err != nil
 	}
-	if r.Spec.On && r.Spec.Schedule != nil {
+	if r.Spec.On && !r.Status.Held && r.Spec.Schedule != nil {
 		next := r.Spec.Schedule.upcoming(r.Since, s.now())
 		r.Status.NextAt = &next
 	}

@@ -51,6 +51,7 @@ const daily: Automation = {
     nextAt: "2026-12-12T09:00:00",
     error: "",
     held: false,
+    unchecked: false,
   },
 };
 
@@ -67,6 +68,7 @@ function hubWith(first: Automation[], over: Partial<HubCore> = {}) {
       nextAt: draft.spec.on ? "2026-12-14T08:30:00" : null,
       error: "",
       held: false,
+      unchecked: false,
     },
   });
   const core: HubCore = {
@@ -187,6 +189,18 @@ test("says in one line why a held automation does not run", async () => {
   render(<Automations core={hubWith([held])} />);
 
   expect(await screen.findByText(why)).toBeTruthy();
+  expect(screen.queryByText("Next")).toBeNull();
+  cleanup();
+
+  const unread = { ...held, status: { ...held.status, unchecked: true } };
+  render(<Automations core={hubWith([unread])} />);
+
+  expect(
+    await screen.findByText(
+      "Not run by itself: could not check how this bot signs in.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(why)).toBeNull();
 });
 
 test("keeps the form and says why when the hub refuses the text", async () => {

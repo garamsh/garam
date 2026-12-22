@@ -640,8 +640,12 @@ func TestFireHoldsABotThatDoesNotRunOnAnAPIKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Spec.On || !got.Status.Held || got.Status.LastFiredAt != nil {
-		t.Fatalf("on %v, held %v, last fired %v", got.Spec.On, got.Status.Held, got.Status.LastFiredAt)
+	if !got.Spec.On || !got.Status.Held || got.Status.Unchecked || got.Status.LastFiredAt != nil {
+		t.Fatalf("on %v, held %v, unchecked %v, last fired %v",
+			got.Spec.On, got.Status.Held, got.Status.Unchecked, got.Status.LastFiredAt)
+	}
+	if got.Status.NextAt != nil {
+		t.Fatalf("a held automation says it fires next at %v", got.Status.NextAt)
 	}
 
 	h.engines.apiKey["mira"] = true
@@ -697,7 +701,7 @@ func TestFireHoldsASignInThatCannotBeRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(h.sender.sent) != 0 || !got.Status.Held || got.Status.Error == "" {
+	if len(h.sender.sent) != 0 || !got.Status.Held || !got.Status.Unchecked || got.Status.Error == "" {
 		t.Fatalf("sent %d, held %v, error %q", len(h.sender.sent), got.Status.Held, got.Status.Error)
 	}
 }

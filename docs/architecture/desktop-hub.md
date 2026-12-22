@@ -221,7 +221,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   turned on is due only from then. A firing, by schedule or message,
   sends only where `place.Client.RunsUnattended` answers that the bot
   runs on an API key at that moment (ADR 0377); a held automation
-  stays on, its due time passes, and its row says why it does not run. Signals are CloudEvents envelopes,
+  stays on, its due time passes, and its row says why it does not run,
+  a sign-in that could not be read apart from one that is no API key,
+  and shows no next firing. Signals are CloudEvents envelopes,
   and the condition that says which messages wake one is in the file;
   no message is offered to the automations until #2949 marks them.
 - `internal/document/` holds the documents, with its SQLite code in

@@ -145,26 +145,15 @@ func TestCoworkTaskService_InboxShowsThePersonalPartWhenTheOrganizationsCannotBe
 
 func TestCoworkTaskService_ANoticeIsReadWhereItIsKept(t *testing.T) {
 	own := ownTasks(t)
-	orgs := &orgTasks{notices: []document.TaskNotice{{ID: "n1", Org: "acme", At: time.Now()}}}
+	orgs := &orgTasks{notices: []document.TaskNotice{{ID: "n1", At: time.Now()}}}
 	s := app.NewCoworkTaskService(own, orgs)
 
 	got, err := s.Notices(t.Context())
 	require.NoError(t, err)
-	require.NoError(t, s.ReadNotice(t.Context(), "acme", "n1"))
-
 	require.Len(t, got.Notices, 1)
+	require.NoError(t, s.ReadNotice(t.Context(), got.Notices[0].FromServer, "n1"))
+
 	assert.Equal(t, []string{"n1"}, orgs.read)
-}
-
-// A platform notice of a page of no organization, the copy of the
-// person's own page, is read on the platform and not here.
-func TestCoworkTaskService_ANoticeOfNoOrganizationThatThisPCDoesNotHoldIsReadOnThePlatform(t *testing.T) {
-	orgs := &orgTasks{notices: []document.TaskNotice{{ID: "n2", Page: "p", Kind: document.NoticeReplied}}}
-	s := app.NewCoworkTaskService(ownTasks(t), orgs)
-
-	require.NoError(t, s.ReadNotice(t.Context(), "", "n2"))
-
-	assert.Equal(t, []string{"n2"}, orgs.read)
 }
 
 func TestCoworkTaskService_APCThatKeepsNoCoworkRefusesAPersonalTask(t *testing.T) {

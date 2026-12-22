@@ -143,15 +143,20 @@ the draft is kept on this PC until it is sent, and the task is drawn
 under the message as a card that opens the shared small window. A
 personal task names the message as its `origin` and is found by it
 again; an organization's gets none, since only this PC keeps the message,
-so its card lasts while the app runs and the account stays.
+so this PC keeps the message and the page's ID, never a title, with what
+is unsent, and the card reads the task as it is drawn: one the person may
+no longer open shows no title.
 Inbox is the list beside what is opened from it, under two tabs, Tasks
 and Notifications. Tasks holds the personal space's and the
 organizations' tasks of the person in one list by stage, done ones folded
 at the end, and a task unfolds beside the list with the shared question
 part; where the organizations cannot be read the personal tasks are
-listed and the screen says so. Notifications holds what needs the person
+listed, the screen says so, and a task already open stays open. The
+Inbox's row of the menu counts the tasks that are the person's turn.
+Notifications holds what needs the person
 (the choices a bot asks, ADR-0281, grant requests, held mails), then the
-notices, then the messages; a held mail is allowed once, allowed for good
+notices, each naming its kind and marked read where it is kept, then the
+messages; a held mail is allowed once, allowed for good
 between its two, denied, or left. A bot's mailbox, chosen at the head,
 is read only: opening it marks nothing read and offers no reply.
 Cowork, in every space
@@ -170,12 +175,15 @@ assigned or answer for,
 A space's tasks reach the shared screens through one port of the core's,
 of one shape for both spaces: the personal tasks from this PC's pages, an
 organization's through the public API, each call ended within a bound
-time and answered with status 0 past it, and a refusal with the status
-and code the server gave. A page search leaves tasks out. A task and a
-reply not yet sent are kept on this PC by account and organization,
-sealed as the personal Cowork's pages are and held in memory alone where
-there is no keychain; leaving an account forgets its own, and the
-personal space's stay.
+time and answered with status 0 past it, when the call is cancelled, and
+a refusal with the status and code the server gave. A task asked for that
+got no answer may have been made, and its draft says so. A page search
+leaves tasks out, and a listing without tasks leaves out the pages under
+them too. A task and a reply not yet sent, and the cards of a chat, are
+kept on this PC by organization, sealed as the personal Cowork's pages
+are and held in memory alone where there is no keychain. Leaving an
+account forgets what was kept of its organizations, as does another
+account signing in after a session lapsed; the personal space's stay.
 The parts the shared screens do not have stay the desktop's: rooms and
 meetings, a schedule's or a to-do's fields and runs, comments, pins,
 backlinks, the bots' memory, canvases, export and publishing. The view

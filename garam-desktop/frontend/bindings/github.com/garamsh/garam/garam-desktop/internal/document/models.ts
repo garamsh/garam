@@ -902,6 +902,12 @@ export interface TaskNotice {
      */
     "org"?: string;
     "orgName"?: string;
+
+    /**
+     * FromServer says the platform keeps the notice. Org does not: one
+     * of a personal page shared with the person names none.
+     */
+    "fromServer"?: boolean;
     "page"?: string;
 
     /**

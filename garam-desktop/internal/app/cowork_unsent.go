@@ -17,10 +17,12 @@ type UnsentStore interface {
 	KeepReply(space, key, text string) error
 	DropReply(space, key string) error
 	ForgetOrganizations() error
+	Cards(space string) (map[string][]string, error)
+	KeepCard(space, message, page string) error
 }
 
 // CoworkUnsentService is what the page's task port calls to keep a task
-// being written and a reply not sent on this PC.
+// being written, a reply not sent and a chat's cards on this PC.
 type CoworkUnsentService struct {
 	store UnsentStore
 }
@@ -65,6 +67,20 @@ func (s *CoworkUnsentService) KeepReply(space, key, text string) error {
 // DropReply forgets the unsent reply under key.
 func (s *CoworkUnsentService) DropReply(space, key string) error {
 	return s.store.DropReply(space, key)
+}
+
+// Cards answers the pages made from each message of an organization's
+// chats, by the message's ID.
+func (s *CoworkUnsentService) Cards(space string) (map[string][]string, error) {
+	return s.store.Cards(space)
+}
+
+// KeepCard keeps that the page was made from the message.
+func (s *CoworkUnsentService) KeepCard(space, message, page string) error {
+	if message == "" || page == "" {
+		return errorx.New(errorx.KindInvalidArgument, "a card names its message and its page")
+	}
+	return s.store.KeepCard(space, message, page)
 }
 
 // Forget forgets what the account being left wrote for its

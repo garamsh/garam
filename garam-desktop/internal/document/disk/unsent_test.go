@@ -84,3 +84,50 @@ func TestUnsent_DropForgetsOne(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, reply)
 }
+
+func TestUnsent_CardsAreKeptForEachSpaceAndForgottenWithItsOrganization(t *testing.T) {
+	s, root := open(t)
+	require.NoError(t, s.Unsent().KeepCard("acme", "m1", "p1"))
+	require.NoError(t, s.Unsent().KeepCard("acme", "m1", "p1"))
+	require.NoError(t, s.Unsent().KeepCard("acme", "m1", "p2"))
+
+	again := reopen(t, root).Unsent()
+	cards, err := again.Cards("acme")
+	require.NoError(t, err)
+	assert.Equal(t, map[string][]string{"m1": {"p1", "p2"}}, cards)
+	other, err := again.Cards("zeta")
+	require.NoError(t, err)
+	assert.Empty(t, other)
+
+	require.NoError(t, again.ForgetOrganizations())
+	cards, err = again.Cards("acme")
+	require.NoError(t, err)
+	assert.Empty(t, cards)
+}
+
+func TestUnsent_AnotherAccountFindsNothingOfTheOrganizations(t *testing.T) {
+	s, root := open(t)
+	u := s.Unsent()
+	require.NoError(t, u.KeepFor("sam"))
+	require.NoError(t, u.KeepDraft("", "d1", "p", json.RawMessage(`{}`)))
+	require.NoError(t, u.KeepDraft("acme", "d2", "p", json.RawMessage(`{}`)))
+	require.NoError(t, u.KeepCard("acme", "m1", "p1"))
+
+	// Sam again, as after a sign-in over a lapsed session.
+	require.NoError(t, reopen(t, root).Unsent().KeepFor("sam"))
+	kept, err := u.Cards("acme")
+	require.NoError(t, err)
+	assert.Len(t, kept, 1)
+
+	require.NoError(t, reopen(t, root).Unsent().KeepFor("ada"))
+
+	cards, err := u.Cards("acme")
+	require.NoError(t, err)
+	assert.Empty(t, cards)
+	theirs, err := u.Drafts("acme", "p")
+	require.NoError(t, err)
+	assert.Empty(t, theirs)
+	own, err := u.Drafts("", "p")
+	require.NoError(t, err)
+	assert.Len(t, own, 1)
+}

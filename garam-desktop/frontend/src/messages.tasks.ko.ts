@@ -41,7 +41,9 @@ export const taskWordsKo: Record<TaskWord, string> = {
   "task.failed.stale": "태스크가 바뀌었습니다. 다시 읽어 주세요.",
   "task.failed.offline": "연결할 수 없습니다.",
   "task.failed.failed": "하지 못했습니다.",
-  "task.unread": "쓰던 태스크를 읽지 못했습니다.",
+  "task.unsure":
+    "답이 없어 태스크가 이미 만들어졌을 수 있습니다. 확인한 뒤 다시 보내세요.",
+  "task.unread": "태스크를 읽지 못했습니다.",
   "task.unkept": "이 PC에 보관하지 못했습니다.",
   "question.otherwise": "다르게 답하기",
   "question.send": "보내기",

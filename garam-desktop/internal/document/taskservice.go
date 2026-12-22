@@ -176,7 +176,10 @@ type TaskNotice struct {
 	// Org and OrgName are empty for a notice of the personal Cowork.
 	Org     string `json:"org,omitempty"`
 	OrgName string `json:"orgName,omitempty"`
-	Page    string `json:"page,omitempty"`
+	// FromServer says the platform keeps the notice. Org does not: one
+	// of a personal page shared with the person names none.
+	FromServer bool   `json:"fromServer,omitempty"`
+	Page       string `json:"page,omitempty"`
 	// Share is set in Page's place on one of a page shared with the
 	// person.
 	Share string `json:"share,omitempty"`

@@ -13,9 +13,12 @@ import { type CoworkCore, NodeType } from "./cowork";
 import { Inbox } from "./Inbox";
 import { stubCore } from "./stubCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
-import { type TaskCalls, taskCalls } from "./tasks";
+import { TASK_WAIT, type TaskCalls, taskCalls } from "./tasks";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const bot = { id: "ada", name: "Ada", bot: true };
 const me = { id: "owner", name: "Sam", bot: false };
@@ -202,6 +205,7 @@ test("a notice of a page is marked read as it opens", async () => {
             id: "n1",
             org: "acme",
             orgName: "Acme",
+            fromServer: true,
             page: "p",
             title: "Launch plan",
             kind: "mentioned",
@@ -221,8 +225,83 @@ test("a notice of a page is marked read as it opens", async () => {
   fireEvent.click(await rowOf(/Launch plan/));
   fireEvent.click(screen.getByRole("button", { name: "Open in Cowork" }));
 
-  expect(readNotice).toHaveBeenCalledWith("acme", "n1");
+  expect(readNotice).toHaveBeenCalledWith(true, "n1");
   expect(openCowork).toHaveBeenCalledWith("acme", "p");
+});
+
+const notice = (over: object) =>
+  ({
+    id: "n1",
+    title: "Launch plan",
+    kind: "review",
+    by: bot,
+    at: "2026-12-22T09:00:00Z",
+    read: false,
+    ...over,
+  }) as unknown as document.TaskNotice;
+
+test("marks a shared page's notice read on the server, naming its kind", async () => {
+  const readNotice = vi.fn(async () => {});
+  show({
+    notices: async () => ({
+      notices: [notice({ fromServer: true })],
+      orgsUnread: false,
+    }),
+    readNotice,
+  });
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+
+  fireEvent.click(await rowOf(/Launch plan.*Review/));
+
+  expect(readNotice).toHaveBeenCalledWith(true, "n1");
+});
+
+test("says a notice could not be marked where no answer comes", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  show({
+    notices: async () => ({ notices: [notice({})], orgsUnread: false }),
+    readNotice: () => new Promise(() => {}),
+  });
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+  fireEvent.click(await rowOf(/Launch plan/));
+
+  await vi.advanceTimersByTimeAsync(TASK_WAIT);
+
+  expect(await screen.findByText(/no answer in time/)).toBeDefined();
+});
+
+test("says the questions could not be read where no answer comes", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  show({ questions: () => new Promise(() => {}) });
+  fireEvent.click(await rowOf(/Pick a day/));
+
+  await vi.advanceTimersByTimeAsync(TASK_WAIT);
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "It could not be reached.",
+  );
+});
+
+test("keeps a task open over a read the organizations did not answer", async () => {
+  const theirs = task({ org: "acme", orgName: "Acme" });
+  let unread = false;
+  show({
+    inbox: async () => ({
+      tasks: unread ? [] : [theirs],
+      counts,
+      orgsUnread: unread,
+    }),
+  });
+  fireEvent.click(await rowOf(/Pick a day/));
+
+  unread = true;
+  await screen.findByText(
+    "Your organizations’ tasks could not be read.",
+    {},
+    { timeout: 4000 },
+  );
+
+  expect(screen.getByRole("heading", { name: "Pick a day" })).toBeDefined();
 });
 
 const commentNotice = (over: object) => ({
@@ -257,8 +336,8 @@ const pressNotice = async (
 };
 
 test.each([
-  ["mentioned", "Mentioned"],
-  ["replied", "Replied"],
+  ["mentioned", "Mention"],
+  ["replied", "Reply"],
 ])("a comment notice says %s in its own word", async (kind, word) => {
   await pressNotice(commentNotice({ org: "acme", kind }), () => {});
 

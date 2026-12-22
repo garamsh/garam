@@ -52,7 +52,7 @@ import {
   type OrganizationNames,
 } from "./organizationTags";
 import { type Registration, RegistrationState } from "./registeredBots";
-import type { InboxNotices } from "./tasks";
+import { answeredInTime, type InboxNotices } from "./tasks";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import { usePolled } from "./usePolled";
 
@@ -106,15 +106,16 @@ const needsYou = (notice: Notice) =>
   !("answer" in notice) && !("orgMail" in notice) && !("cowork" in notice);
 
 // Why a notification came, from what it is.
-type Reason =
-  | "ask"
-  | "grant"
-  | "held"
-  | "answer"
-  | "orgMail"
-  | "cowork"
-  | "mentioned"
-  | "replied";
+type Reason = "ask" | "grant" | "held" | "answer" | "orgMail" | "cowork";
+
+// Why a page's notice came, from the kind the Cowork names.
+const COWORK_REASONS: Record<string, Word> = {
+  mentioned: "inbox.reasonMentioned",
+  replied: "inbox.reasonReplied",
+  assigned: "inbox.reasonAssigned",
+  review: "inbox.reasonReview",
+  done: "inbox.reasonDone",
+};
 
 const REASONS: Record<Reason, Word> = {
   ask: "inbox.reasonAsk",
@@ -123,8 +124,6 @@ const REASONS: Record<Reason, Word> = {
   answer: "inbox.reasonAnswer",
   orgMail: "inbox.orgMail",
   cowork: "inbox.reasonCowork",
-  mentioned: "inbox.reasonMentioned",
-  replied: "inbox.reasonReplied",
 };
 
 const reasonOf = (notice: Notice): Reason =>
@@ -137,11 +136,12 @@ const reasonOf = (notice: Notice): Reason =>
         : "orgMail" in notice
           ? "orgMail"
           : "cowork" in notice
-            ? notice.cowork.kind === "mentioned" ||
-              notice.cowork.kind === "replied"
-              ? notice.cowork.kind
-              : "cowork"
+            ? "cowork"
             : "answer";
+
+const reasonWord = (notice: Notice): Word =>
+  ("cowork" in notice && COWORK_REASONS[notice.cowork.kind]) ||
+  REASONS[reasonOf(notice)];
 
 // The threads of an Inbox, one for each counterpart, the latest first.
 // The core answers the mail in order, so a later mail ends a later
@@ -448,11 +448,11 @@ export function Inbox({
     open(noticeKey(one), pointer);
     openConversation(one);
     if (!("cowork" in one) || one.cowork.read || !calls) return;
-    calls
-      .readNotice(one.cowork.org ?? "", one.cowork.id)
-      .then(pageNotices.refresh, (error) =>
-        setMarkFailure(t("inbox.markFailed", { reason: message(error) })),
-      );
+    answeredInTime(
+      calls.readNotice(!!one.cowork.fromServer, one.cowork.id),
+    ).then(pageNotices.refresh, (error) =>
+      setMarkFailure(t("inbox.markFailed", { reason: message(error) })),
+    );
   };
   const chooseBox = (id: string) => {
     setBox(id);
@@ -466,9 +466,16 @@ export function Inbox({
   const thread = threads.find((one) => selected === `thread:${one.with}`);
   const notice = notices.find((one) => selected === noticeKey(one));
   const openTasks = tasks.open.data?.tasks ?? [];
-  const task = [...openTasks, ...(tasks.done.data?.tasks ?? [])].find(
+  const found = [...openTasks, ...(tasks.done.data?.tasks ?? [])].find(
     (one) => selected === taskKey(one),
   );
+  // The task last found, which stays open over a read the organizations
+  // did not answer, with what is being written in it.
+  const [seen, setSeen] = useState(found);
+  if (found && found !== seen) setSeen(found);
+  const unread = tasks.open.data?.orgsUnread || tasks.done.data?.orgsUnread;
+  const task =
+    found ?? (unread && seen && selected === taskKey(seen) ? seen : undefined);
   const readFailure =
     failure ??
     (mine
@@ -641,7 +648,7 @@ export function Inbox({
                           sender={shownAs.sender}
                           organization={shownAs.organization}
                           note={shownAs.note}
-                          reason={t(REASONS[reasonOf(one)])}
+                          reason={t(reasonWord(one))}
                           sentAt={at}
                           when={sentWhen(at, new Date(), format)}
                           dot={

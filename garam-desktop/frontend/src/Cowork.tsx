@@ -24,7 +24,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { CanvasImages } from "./canvasImages";
-import { cardsMade } from "./cardsMade";
 import {
   type CoworkCore,
   type CoworkNode,
@@ -182,7 +181,6 @@ export const dropCowork = (core: CoworkCore) => {
   // nobody else: it is kept by the account that wrote it.
   forgetUnsent();
   void core.tasks?.forgetUnsent().catch(() => undefined);
-  if (core.tasks) cardsMade.forgetOrganizations(core.tasks);
   for (const [key, one] of keptOn(core))
     if (one.account !== "") {
       dropAll(one.port);

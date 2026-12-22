@@ -626,7 +626,7 @@ describe("a new task", () => {
     await userEvent.keyboard("{Escape}");
     await act(async () => refuse());
     await userEvent.click(button(/Deploy/));
-    expect(screen.getByRole("alert")).toHaveTextContent("task.failed.offline");
+    expect(screen.getByRole("alert")).toHaveTextContent("task.unsure");
     expect(screen.queryByText("task.sending")).toBeNull();
     await userEvent.click(button("task.send"));
     await waitFor(() => expect(body()).toBe("first\n[](node:made)\nlast"));

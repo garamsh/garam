@@ -208,7 +208,8 @@ export function DraftWindow({
       )}
       {failed && !told && (
         <p role="alert" className="text-xs text-destructive">
-          {t(`task.failed.${failed}`)}
+          {/* The task may have been made all the same. */}
+          {t(failed === "offline" ? "task.unsure" : `task.failed.${failed}`)}
         </p>
       )}
       {sending && (

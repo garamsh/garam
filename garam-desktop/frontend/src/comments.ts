@@ -33,17 +33,15 @@ export interface UnreadComments {
   own?: document.Unread;
 }
 
+// Each call is the binding's own promise, which a call that waited too
+// long is cancelled by.
 export const commentCalls: CommentCalls = {
-  list: async (on, query) =>
-    await CoworkCommentService.CoworkComments(on, query),
-  add: async (on, draft) =>
-    await CoworkCommentService.AddCoworkComment(on, draft),
-  change: async (on, id, change) =>
-    await CoworkCommentService.ChangeCoworkComment(on, id, change),
-  remove: async (on, id) =>
-    await CoworkCommentService.DeleteCoworkComment(on, id),
-  setAside: async (page) =>
-    await CoworkCommentService.SetAsideCoworkComments(page),
+  list: (on, query) => CoworkCommentService.CoworkComments(on, query),
+  add: (on, draft) => CoworkCommentService.AddCoworkComment(on, draft),
+  change: (on, id, change) =>
+    CoworkCommentService.ChangeCoworkComment(on, id, change),
+  remove: (on, id) => CoworkCommentService.DeleteCoworkComment(on, id),
+  setAside: (page) => CoworkCommentService.SetAsideCoworkComments(page),
 };
 
 // What is typed and not sent is kept where the task screens keep it.

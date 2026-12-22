@@ -41,7 +41,9 @@ export const taskWordsEn: Record<TaskWord, string> = {
   "task.failed.stale": "The task changed. Read it again.",
   "task.failed.offline": "It could not be reached.",
   "task.failed.failed": "It did not work.",
-  "task.unread": "The tasks being written could not be read.",
+  "task.unsure":
+    "No answer came, so the task may have been made. Look for it before sending again.",
+  "task.unread": "The task could not be read.",
   "task.unkept": "Not kept on this PC.",
   "question.otherwise": "Answer in your own words",
   "question.send": "Send",

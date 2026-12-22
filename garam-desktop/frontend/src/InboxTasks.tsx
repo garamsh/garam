@@ -240,18 +240,17 @@ export function TaskPane({
   const { shown, failed } = useQuestions(core.tasks, task);
   const [moving, setMoving] = useState(false);
   const [refused, setRefused] = useState<Refusal>();
-  const reopen = async () => {
+  const move = async (to: "finish" | "reopen") => {
     if (!tasks) return;
     setMoving(true);
     setRefused(undefined);
     try {
-      await tasks.port.moveTask(task.page, {
-        move: "reopen",
-        over: task.last.id,
-      });
+      await tasks.port.moveTask(task.page, { move: to, over: task.last.id });
       changed();
     } catch (error) {
+      // Refused where the task has moved since: it is read again.
       setRefused(refusalOf(error));
+      changed();
     } finally {
       setMoving(false);
     }
@@ -293,12 +292,22 @@ export function TaskPane({
               {t("inbox.openInCowork")}
             </Button>
           )}
+          {task.moves?.includes("finish" as never) && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={moving}
+              onClick={() => void move("finish")}
+            >
+              {t("inbox.finish")}
+            </Button>
+          )}
           {task.moves?.includes("reopen" as never) && (
             <Button
               variant="outline"
               size="sm"
               disabled={moving}
-              onClick={() => void reopen()}
+              onClick={() => void move("reopen")}
             >
               {t("inbox.reopen")}
             </Button>

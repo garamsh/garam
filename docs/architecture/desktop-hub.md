@@ -666,6 +666,13 @@ once the registered bot's record carries the value (#2779;
   secrets are listed under the switches on the bot that holds them, from
   the rows there are, the PC-wide limits move to Settings, and a bot
   messages the PC's other bots of its owner with no allow.
+- **Decided, not built: every bot has contacts**
+  ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)).
+  `list_contacts` and `find_contacts` take the place of
+  `list_participants`. The PC's hub answers a personal bot from its own
+  rows, with its owner and the owner's other bots, and garam answers a
+  bot in an organization, which is shown none of them. What an entry
+  says of itself is material.
 - Mail garam carries here keeps the mark the message server put on it
   (`messages.standing`: `in_org`, `out_of_org` or `unknown`), which the
   hub stores and never works out. The Inbox shows it on each message

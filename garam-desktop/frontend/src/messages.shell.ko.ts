@@ -341,6 +341,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.product.unknown_item": "그런 항목이 없습니다.",
   "error.document.canvas_line":
     "이 캔버스의 {line}번째 줄은 보관할 수 있는 페이지나 요소가 아닙니다.",
+  "error.session.proof_refused":
+    "garam.sh가 이 PC의 로그인을 거절했습니다. PC 시계가 맞는지, 앱이 최신 버전인지 확인한 뒤 다시 로그인하세요.",
   "error.document.image_id":
     "이미지 id는 영문자, 숫자, -, _로 1~64자여야 합니다.",
   "error.document.image_mime": "이미지는 png, jpeg, gif 또는 webp여야 합니다.",

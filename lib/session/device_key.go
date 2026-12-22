@@ -130,11 +130,14 @@ func (n *nonces) set(nonce string) {
 	n.last = nonce
 }
 
-// post sends form to target proved by key, and sends it once more with
-// the nonce the issuer names where it answers use_dpop_nonce. The
-// answer to the second send is the answer.
+// post sends form to target proved by key. It sends it once more, with
+// a proof made anew, where the issuer answers use_dpop_nonce and names
+// a nonce, and once more where it answers invalid_dpop_proof: a proof
+// that left late, as across the PC's sleep, is outside the issuer's
+// window, and the issuer spends nothing for a proof it refuses.
 func (s *Session) post(ctx context.Context, target string, form url.Values, key *ecdsa.PrivateKey) (*http.Response, error) {
-	for retried := false; ; retried = true {
+	nonced, reproved := false, false
+	for {
 		signed, err := proof(key, target, s.nonces.get(), s.Now())
 		if err != nil {
 			return nil, err
@@ -151,7 +154,12 @@ func (s *Session) post(ctx context.Context, target string, form url.Values, key 
 		}
 		given := resp.Header.Get(nonceHeader)
 		s.nonces.set(given)
-		if retried || given == "" || !useDPoPNonce(resp) {
+		switch refused := refusalOf(resp); {
+		case refused == useNonce && given != "" && !nonced:
+			nonced = true
+		case refused == invalidProof && !reproved:
+			reproved = true
+		default:
 			return resp, nil
 		}
 		_ = resp.Body.Close()
@@ -183,20 +191,29 @@ func (s *Session) deviceKeyOf(e *Entry) (*ecdsa.PrivateKey, error) {
 	return parseDeviceKey(e.DeviceKey)
 }
 
-// useDPoPNonce reports whether resp is the issuer's use_dpop_nonce
-// refusal, leaving its body to be read again.
-func useDPoPNonce(resp *http.Response) bool {
+// The issuer's refusals of a proof (RFC 9449 §5 and §8).
+const (
+	useNonce     = "use_dpop_nonce"
+	invalidProof = "invalid_dpop_proof"
+)
+
+// refusalOf is the OAuth error resp refuses with, empty for any other
+// answer, leaving its body to be read again.
+func refusalOf(resp *http.Response) string {
 	if resp.StatusCode != http.StatusBadRequest {
-		return false
+		return ""
 	}
 	raw, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	resp.Body = io.NopCloser(bytes.NewReader(raw))
 	if err != nil {
-		return false
+		return ""
 	}
 	var refusal struct {
 		Error string `json:"error"`
 	}
-	return json.Unmarshal(raw, &refusal) == nil && refusal.Error == "use_dpop_nonce"
+	if json.Unmarshal(raw, &refusal) != nil {
+		return ""
+	}
+	return refusal.Error
 }

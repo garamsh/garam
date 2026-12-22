@@ -36,9 +36,9 @@ info:
     garam's signature on a message with (ADR-0101), which anyone may
     read. `exchangeClientAssertion` is authenticated by the client
     assertion in its body (ADR-0102).
-    `pollBotMailbox` and `ackBotMailbox` are authenticated by a
-    bot's token bound to its process's key, under `botDPoP`
-    (ADR-0191). Every other operation
+    `pollBotMailbox`, `ackBotMailbox` and, of a bot garam declared,
+    `reportBotPresence` are authenticated by a bot's token bound to its
+    process's key, under `botDPoP` (ADR-0191). Every other operation
     requires a token. Every caller verifies garam against the
     garam server root, which it holds before it calls: the listener
     presents that root's leaf to everyone (ADR-0040), and a caller that
@@ -624,6 +624,7 @@ paths:
       operationId: reportBotPresence
       tags: [bot]
       security:
+        - botDPoP: []
         - machineToken: []
         - machineBearer: []
           executionHeader: []
@@ -659,6 +660,16 @@ paths:
         `failed_precondition`, a missing execution token 401, one that is
         not current 403, and a bot access token outside the bot's lineage,
         epoch or dates 409.
+
+        A bot garam declared and placed holds neither of those, and
+        reports with its bot token under `botDPoP`, delegated or not, as
+        it sends a message (garam-server ADR-0374): the token names the
+        bot, the report carries no epoch, and none is read. It asks no
+        permission of its own, so a bot that is live says it is here
+        whatever it may send. Another bot's presence is 404, as a bot
+        that is not there is, a deleted one among them; a token that is
+        expired or comes without its proof is 401. garam does not serve
+        this yet, and a garam of before answers such a report 401.
       parameters:
         - $ref: '#/components/parameters/bot'
       requestBody:
@@ -2397,12 +2408,16 @@ components:
       description: >-
         One bot's account of whether it is here, at the epoch its
         assignment is on.
-      required: [epoch, status]
+      required: [status]
       properties:
         epoch:
           type: integer
           minimum: 1
-          description: The epoch the reporter believes the assignment is on, as in `RuntimeStateReport`.
+          description: >-
+            The epoch the reporter believes the assignment is on, as in
+            `RuntimeStateReport`. Required of a report under
+            `machineToken` or `machineBearer`, and not read under
+            `botDPoP`.
         status:
           type: string
           enum: [online, away, offline, working]
@@ -3667,8 +3682,9 @@ components:
         A bot's token, which the bot token exchange answered, as
         `Authorization: DPoP <token>`, with a `DPoP` header carrying a
         proof signed by the key the token is bound to (RFC 9449,
-        ADR-0191). `pollBotMailbox` and `ackBotMailbox` alone accept
-        it, and refuse it sent as `Bearer`. garam stores only its hash.
+        ADR-0191). `pollBotMailbox`, `ackBotMailbox` and
+        `reportBotPresence` alone accept it, and refuse it sent as
+        `Bearer`. garam stores only its hash.
     operationHeader:
       type: apiKey
       in: header

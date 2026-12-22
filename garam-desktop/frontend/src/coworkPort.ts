@@ -1,3 +1,9 @@
+import { block } from "@garam/design/cowork/editor/blocks";
+import {
+  fromMarkdown,
+  rereadMarkdown,
+  toMarkdown,
+} from "@garam/design/cowork/editor/markdown";
 import type {
   Block,
   Kind,
@@ -9,7 +15,7 @@ import type {
   Version,
   ViewType,
 } from "@garam/design/cowork/port/model";
-import type { CoworkPort } from "@garam/design/cowork/port/port";
+import type { CoworkPort, Named } from "@garam/design/cowork/port/port";
 
 import {
   type CoworkSpace,
@@ -17,7 +23,6 @@ import {
   type Sheet,
   type StoredPage,
 } from "./cowork";
-import { type Body, blocksOf, readBody, writeBody } from "./coworkBody";
 
 // The shared screens' one door to a space's pages (ADR-0370), over the
 // core's bindings.
@@ -28,14 +33,17 @@ const KINDS: readonly string[] = [
   "checkbox",
   "date",
   "person",
+  "people",
   "status",
   "select",
+  "relation",
 ];
 
 // The person's choices of how a page shows the pages inside, kept on
-// this PC.
+// this PC. A sheet has no list layout, so a list the person makes the
+// page open with is kept here.
 export interface ViewChoice {
-  view?: ViewType;
+  view?: "list";
   group?: string;
   dateProp?: string;
   columns?: string[];
@@ -61,16 +69,35 @@ const span = (v: Span, time: (at: string) => string): Span => ({
 });
 
 export const propDefs = (sheet: Sheet | undefined): PropDef[] =>
-  (sheet?.properties ?? [])
-    .filter((d) => KINDS.includes(d.kind))
-    .map((d) => ({
-      id: d.id,
-      name: d.name,
-      kind: d.kind as Kind,
-      ...(d.options && {
-        options: d.options.map((o) => ({ id: o.id, name: o.name })),
-      }),
-    }));
+  (sheet?.properties ?? []).map((d) => ({
+    id: d.id,
+    name: d.name,
+    kind: KINDS.includes(d.kind) ? (d.kind as Kind) : "unknown",
+    ...(d.options && {
+      options: d.options.map((o) => ({ id: o.id, name: o.name })),
+    }),
+  }));
+
+// The view a sheet says the page opens with. Every page is answered with
+// a sheet, a table first where nobody wrote one, so that one says
+// nothing.
+const opensWith = (sheet: Sheet | undefined) => {
+  const first = sheet?.views?.[0];
+  if (!first || (first.id === "table" && !sheet?.properties?.length))
+    return undefined;
+  return first.layout as string as ViewType;
+};
+
+// Gives an error the HTTP status the screens tell a refusal by, which
+// the core puts in its cause.
+const refused = (error: unknown): never => {
+  if (error instanceof Error) {
+    const status = (error.cause as { status?: unknown } | undefined)?.status;
+    if (typeof status === "number") Object.assign(error, { status });
+  }
+  throw error;
+};
+const call = <T>(work: Promise<T>) => work.catch(refused);
 
 const valuesOf = (stored: StoredPage): Record<string, Value> =>
   Object.fromEntries(
@@ -89,6 +116,8 @@ export interface Port extends CoworkPort {
   choose: (id: string, choice: ViewChoice) => void;
   // A page as the screen draws it, of one the core answered.
   page: (stored: StoredPage) => Page;
+  findPages: (query: string) => Promise<Named[]>;
+  findPeople: (query: string) => Promise<Named[]>;
 }
 
 export function coworkPort(
@@ -98,7 +127,8 @@ export function coworkPort(
   titleOf: (id: string) => string,
 ): Port {
   const held = new Map<string, StoredPage>();
-  const bodies = new Map<string, Body>();
+  // The lines of each body read or written, with the text they are of.
+  const bodies = new Map<string, { text: string; blocks: Block[] }>();
   const moments = new Map<string, Map<number, number>>();
   const key = (id: string) => `garam-desktop:cowork-view:${space}:${id}`;
 
@@ -110,36 +140,44 @@ export function coworkPort(
     }
   };
 
+  // The lines a body makes, each keeping the ID it had in `held`, or in
+  // the body read before.
+  const lines = (text: string, by: string, held: Block[] | undefined) => {
+    if (held) return rereadMarkdown(text, held, titleOf, by);
+    const read = fromMarkdown(text, by);
+    return read.length ? read : [block("p", by)];
+  };
+
+  const read = (id: string, text: string, by: string, written?: Block[]) => {
+    const was = bodies.get(id);
+    if (!written && was?.text === text) return was.blocks;
+    const blocks = lines(text, by, written ?? was?.blocks);
+    bodies.set(id, { text, blocks });
+    return blocks;
+  };
+
   const model = (stored: StoredPage): Page => {
-    let body = bodies.get(stored.id);
     // A listed page comes without its body.
-    if (stored.kind === "page" && stored.body !== undefined) {
-      body = readBody(stored.body, stored.editor, body);
-      bodies.set(stored.id, body);
-    }
+    const blocks =
+      stored.kind === "page" && stored.body !== undefined
+        ? read(stored.id, stored.body, stored.editor)
+        : bodies.get(stored.id)?.blocks;
     const choice = chosen(stored.id);
     const sheet = stored.sheet;
-    // Every page is answered with a sheet, a table first where nobody
-    // wrote one: only one that says something shows the pages inside as
-    // anything but a list before the person chooses.
-    const first = sheet?.views?.[0]?.layout;
-    const layout = first === "table" ? undefined : first;
-    const collection = !!sheet?.properties?.length || !!layout;
+    const opens = opensWith(sheet);
+    const collection = !!sheet?.properties?.length || !!opens;
     return {
       id: stored.id,
       version: stored.version,
       parent: stored.parent || null,
       title: stored.title,
-      blocks: body
-        ? blocksOf(body)
-        : [{ id: `${stored.id}-blank`, type: "p", text: "", by: viewer }],
+      blocks: blocks ?? [
+        { id: `${stored.id}-blank`, type: "p", text: "", by: viewer },
+      ],
       values: valuesOf(stored),
       valueBy: {},
       sheet: propDefs(sheet),
-      view:
-        choice.view ??
-        (layout as ViewType | undefined) ??
-        (collection ? "table" : "list"),
+      view: opens ?? (collection ? "table" : "list"),
       collection,
       ...choice,
       order: stored.order,
@@ -161,7 +199,7 @@ export function coworkPort(
   };
 
   const getPage = async (id: string) => {
-    const stored = await cowork.pages.get(id);
+    const stored = await call(cowork.pages.get(id));
     // A page read whole with no body has an empty one.
     return keep({ ...stored, body: stored.body ?? "" });
   };
@@ -184,8 +222,34 @@ export function coworkPort(
     return version;
   };
 
+  const has = (name: string, query: string) =>
+    name.toLowerCase().includes(query.toLowerCase());
+  const startsFirst = (query: string) => (a: Named, b: Named) =>
+    Number(b.name.toLowerCase().startsWith(query.toLowerCase())) -
+    Number(a.name.toLowerCase().startsWith(query.toLowerCase()));
+
   return {
     all,
+    findPages: async (query) => {
+      const open = [...held.values()].filter((p) => !p.trashedAt && p.title);
+      return open
+        .filter((p) => has(p.title, query))
+        .map((p) => {
+          // Two of one name are told apart by the pages they are in.
+          const twin = open.some((o) => o !== p && o.title === p.title);
+          return {
+            id: p.id,
+            name: p.title,
+            ...(twin && p.parent && { where: titleOf(p.parent) }),
+          };
+        })
+        .sort(startsFirst(query));
+    },
+    findPeople: async (query) =>
+      (await call(cowork.people()))
+        .filter((one) => has(one.name, query))
+        .map((one) => ({ id: one.id, name: one.name }))
+        .sort(startsFirst(query)),
     stored: (id) => held.get(id),
     page: keep,
     choose: (id, choice) => {
@@ -206,36 +270,42 @@ export function coworkPort(
     },
     getPage,
     createPage: async (parent, after) =>
-      keep(await cowork.pages.create(parent ?? "", after ?? "")),
+      keep(await call(cowork.pages.create(parent ?? "", after ?? ""))),
     changePage: async (id, change, version) => {
-      let body: Body | undefined;
       // A canvas's body is drawn, not written in lines.
-      if (change.blocks && (held.get(id)?.kind ?? "page") === "page")
-        body = writeBody(change.blocks, bodies.get(id), titleOf);
-      const stored = await cowork.pages.change(id, {
-        title: change.title ?? null,
-        body: body?.text ?? null,
-        version,
-      });
-      if (body) bodies.set(id, body);
-      return keep({ ...stored, body: stored.body ?? body?.text });
+      const written =
+        (held.get(id)?.kind ?? "page") === "page" ? change.blocks : undefined;
+      const body = written && toMarkdown(written, titleOf);
+      const answered = await call(
+        cowork.pages.change(id, {
+          title: change.title ?? null,
+          body: body ?? null,
+          version,
+        }),
+      );
+      const stored = { ...answered, body: answered.body ?? body };
+      if (written && stored.body !== undefined)
+        read(id, stored.body, stored.editor, written);
+      return keep(stored);
     },
     setPageValues: async (id, values) =>
       keep(
-        await cowork.pages.setValues(
-          id,
-          Object.fromEntries(
-            Object.entries(values).map(([k, v]) => [
-              k,
-              isSpan(v) ? span(v, toWire) : v,
-            ]),
+        await call(
+          cowork.pages.setValues(
+            id,
+            Object.fromEntries(
+              Object.entries(values).map(([k, v]) => [
+                k,
+                isSpan(v) ? span(v, toWire) : v,
+              ]),
+            ),
           ),
         ),
       ),
-    trashPage: (id) => cowork.pages.trash(id),
-    restorePage: (id) => cowork.pages.restore(id),
+    trashPage: (id) => call(cowork.pages.trash(id)),
+    restorePage: (id) => call(cowork.pages.restore(id)),
     movePage: async (id, parent, after) => {
-      keep(await cowork.pages.move(id, parent ?? "", after ?? ""));
+      keep(await call(cowork.pages.move(id, parent ?? "", after ?? "")));
     },
     openLive: (id, onChange) => ({
       close: cowork.pages.watch(id, () => {
@@ -243,9 +313,11 @@ export function coworkPort(
       }),
     }),
     queryView: async (id, view) =>
+      // The core answers a calendar every page inside, so the days it
+      // shows are not asked for.
       view === "list"
-        ? (await all()).filter((p) => p.parent === id)
-        : (await cowork.pages.queryView(id, view)).map(keep),
+        ? (await call(all())).filter((p) => p.parent === id)
+        : (await call(cowork.pages.queryView(id, view))).map(keep),
     roleOn: async (id) =>
       ((held.get(id) ?? (await cowork.pages.get(id))).role as Role) || null,
     listShares: async (id) => {
@@ -258,30 +330,32 @@ export function coworkPort(
       }));
     },
     setShares: async (id, shares) => {
-      await cowork.setShares(
-        id,
-        shares.map((g) => ({
-          recipient: g.who,
-          role:
-            g.role === "edit" || g.role === "manage"
-              ? ShareRole.RoleEdit
-              : ShareRole.RoleComment,
-        })),
+      await call(
+        cowork.setShares(
+          id,
+          shares.map((g) => ({
+            recipient: g.who,
+            role:
+              g.role === "edit" || g.role === "manage"
+                ? ShareRole.RoleEdit
+                : ShareRole.RoleComment,
+          })),
+        ),
       );
     },
     listVersions: async (id) => {
-      const kept = await cowork.pages.versions(id);
+      const kept = await call(cowork.pages.versions(id));
       const at = new Map<number, number>();
       const out: Version[] = [];
       // From the newest back, so each version's lines keep the IDs of the
       // lines they became.
-      let newer = bodies.get(id);
+      let newer = bodies.get(id)?.blocks;
       for (const v of [...kept].reverse()) {
         let when = Date.parse(v.at);
         while (at.has(when)) when -= 1;
         at.set(when, v.version);
-        newer = readBody(v.body ?? "", v.editor, newer);
-        const blocks: Block[] = blocksOf(newer);
+        const blocks = lines(v.body ?? "", v.editor, newer);
+        newer = blocks;
         out.unshift({
           at: when,
           by: v.editor,
@@ -296,10 +370,12 @@ export function coworkPort(
       return out;
     },
     nameVersion: (id, at, name) =>
-      cowork.pages.nameVersion(id, versionAt(id, at), name),
+      call(cowork.pages.nameVersion(id, versionAt(id, at), name)),
     revertPage: async (id, at, options) =>
-      keep(await cowork.pages.revert(id, versionAt(id, at), !!options?.tree)),
+      keep(
+        await call(cowork.pages.revert(id, versionAt(id, at), !!options?.tree)),
+      ),
     takeBackChanges: async (id, who, since) =>
-      keep(await cowork.pages.takeBack(id, who, versionAt(id, since))),
+      keep(await call(cowork.pages.takeBack(id, who, versionAt(id, since)))),
   };
 }

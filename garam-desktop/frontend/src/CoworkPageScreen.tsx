@@ -1,9 +1,11 @@
 import { Blocks, type BlocksActions } from "@garam/design/cowork/blocks/blocks";
 import { Collection } from "@garam/design/cowork/collection/collection";
 import type { CollectionActions } from "@garam/design/cowork/collection/actions";
+import { useShownView } from "@garam/design/cowork/collection/use-shown-view";
 import { useName } from "@garam/design/cowork/env/env";
 import { History } from "@garam/design/cowork/history/history";
 import { useVersions } from "@garam/design/cowork/history/use-versions";
+import { LeaveDialog } from "@garam/design/cowork/page/leave-dialog";
 import type { MoreItem } from "@garam/design/cowork/page/more";
 import {
   PageView,
@@ -66,6 +68,9 @@ export interface PageScreenProps {
   pinned: boolean;
   pin: (on: boolean) => void;
   go: (id: string | null) => void;
+  // Takes the way the open page is left, which holds an edit that is not
+  // kept yet; going elsewhere goes through it.
+  guard: (leave: ((go: () => void) => unknown) | undefined) => void;
   // Reads the tree and the nodes again after a write.
   changed: () => void;
   // Says that the page went to the trash, with the way back.
@@ -101,6 +106,7 @@ export function PageScreen({
   pinned,
   pin,
   go,
+  guard,
   changed,
   trashed,
   pickPage,
@@ -142,7 +148,8 @@ export function PageScreen({
     ...(p.shares.length > 0 && { share: p.shares }),
   };
   const all = page ? { ...pages, [id]: page } : pages;
-  const view = page?.view ?? "list";
+  const shown = useShownView(page);
+  const view = shown.view ?? "list";
   const inside = childrenOf(all, id);
 
   // A table or a board is filtered and ordered by the server.
@@ -159,6 +166,11 @@ export function PageScreen({
   }, [port, id, view, pages]);
 
   const history = useVersions(port, id, historyOpen, setFailure, p.adopt);
+  useEffect(() => {
+    guard(p.leave);
+    return () => guard(undefined);
+  }, [p.leave]);
+  const open = (to: string | null) => void p.leave(() => go(to));
 
   const write = <T,>(work: Promise<T>) => {
     setFailure(undefined);
@@ -274,11 +286,40 @@ export function PageScreen({
     const now = port.stored(id);
     if (now) p.adopt(port.page(now));
   };
+  // Makes a view the one the page opens with: the sheet's first, for
+  // everyone, and a list, which a sheet cannot say, for this PC.
+  const opensWith = (next: ViewType) => {
+    shown.showView(next);
+    if (next === "list") return choose({ view: next });
+    port.choose(id, { view: undefined });
+    quietly(
+      changeSheet(id, (sheet) => {
+        const views = sheet.views ?? [];
+        const held = views.find((v) => String(v.layout) === next);
+        const first = {
+          ...(held ?? {
+            id: next,
+            name: next,
+            layout: next,
+            ...(next === "board" && { groupBy: page.group ?? "status" }),
+            ...(next === "calendar" && { dateBy: page.dateProp ?? "when" }),
+          }),
+        };
+        // An untouched table first says nothing, so one chosen takes
+        // another ID.
+        if (first.id === "table") first.id = "shown";
+        return {
+          ...sheet,
+          views: [first, ...views.filter((v) => v !== held)] as Sheet["views"],
+        };
+      }),
+    );
+  };
   const actions: PageActions = {
-    go: (to) => go(to),
+    go: open,
     setTitle: p.setTitle,
     setBlocks: p.setBlocks,
-    setView: (next: ViewType) => choose({ view: next }),
+    showView: shown.showView,
     setValue: (prop, value) => setValue(id, prop, value),
     handTo: () => setDialog("ask"),
     addOption: (prop, title) => addOption(parent ?? id, prop, title),
@@ -312,7 +353,7 @@ export function PageScreen({
             },
             made.version,
           );
-          go(made.id);
+          open(made.id);
         }),
       ),
     applyTemplate: () => {},
@@ -331,9 +372,9 @@ export function PageScreen({
   };
 
   const blockActions: BlocksActions = {
-    go: (to) => go(to),
+    go: open,
     setBlocks: p.setBlocks,
-    setView: actions.setView,
+    setView: opensWith,
     createPage: (title) =>
       inTurn(async () => {
         const made = await port.createPage(id, inside.at(-1)?.id);
@@ -345,7 +386,7 @@ export function PageScreen({
   };
 
   const collection: CollectionActions = {
-    go: (to) => go(to),
+    go: open,
     create: (values) =>
       inTurn(async () => {
         const made = await port.createPage(id, inside.at(-1)?.id);
@@ -353,24 +394,24 @@ export function PageScreen({
           await port.setPageValues(made.id, values);
         return made.id;
       }),
-    setView: actions.setView,
+    showView: shown.showView,
+    setView: opensWith,
     setTitle: (child, title) =>
-      quietly(
-        inTurn(async () => {
-          const now = await cowork.pages.get(child);
-          await port.changePage(child, { title }, now.version);
-        }),
-      ),
+      inTurn(async () => {
+        const now = await cowork.pages.get(child);
+        await port.changePage(child, { title }, now.version);
+      }),
     setValue: (child, prop, value) => setValue(child, prop, value),
     movePage: (child, before) =>
       quietly(
         inTurn(() => port.movePage(child, id, follows(all, id, child, before))),
       ),
-    moveProp: (prop, index) =>
+    moveProp: (prop, before) =>
       properties(id, (defs) => {
         const next = defs.filter((d) => d.id !== prop);
         const moved = defs.find((d) => d.id === prop);
-        if (moved) next.splice(index, 0, moved);
+        const at = next.findIndex((d) => d.id === before);
+        if (moved) next.splice(at < 0 ? next.length : at, 0, moved);
         return next;
       }),
     addProp: (title, kind) => addProp(id, title, kind),
@@ -384,7 +425,7 @@ export function PageScreen({
     setGroup: (group) => choose({ group }),
     setDateProp: (dateProp) => choose({ dateProp }),
     setColumns: (columns) => choose({ columns }),
-    handTo: (child) => go(child),
+    handTo: open,
   };
 
   const extra: MoreItem[] = [];
@@ -423,7 +464,8 @@ export function PageScreen({
         pages={all}
         sheet={(parent && all[parent]?.sheet) || []}
         role={p.role}
-        orgDefault="edit"
+        // A page of one's own has no organization.
+        orgDefault={owner ? undefined : "edit"}
         owner={owner}
         save={p.save}
         here={[]}
@@ -470,6 +512,7 @@ export function PageScreen({
         inside={(readOnly) => (
           <Collection
             page={page}
+            view={view}
             items={view === "list" ? inside : items}
             counts={Object.fromEntries(
               inside.map((c) => [c.id, childrenOf(all, c.id).length]),
@@ -510,7 +553,7 @@ export function PageScreen({
               />
             )}
             {node && (
-              <Backlinks cowork={cowork} id={id} open={(n) => go(n.id)} />
+              <Backlinks cowork={cowork} id={id} open={(n) => open(n.id)} />
             )}
             {node && askable(node) && cowork.askBot && (
               <Button
@@ -546,7 +589,9 @@ export function PageScreen({
           </div>
         }
       />
+      <LeaveDialog leaving={p.leaving} />
       <History
+        readOnly={p.role === "view" || p.role === "comment"}
         open={historyOpen}
         close={() => {
           setHistoryOpen(false);

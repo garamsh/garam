@@ -182,7 +182,7 @@ function fakePages(space: {
       const n = find(id);
       if (edit.version !== n.version)
         throw new Error("the page changed", {
-          cause: { code: "cowork.stale" },
+          cause: { code: "cowork.stale", status: 409 },
         });
       return write(id, {
         ...(edit.title !== null && {

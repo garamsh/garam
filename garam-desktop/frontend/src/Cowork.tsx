@@ -122,8 +122,17 @@ export function Cowork({
     [cowork, load],
   );
 
-  const go = (id: string | null) =>
+  // How the open page is left: it holds an edit that is not kept yet.
+  const leaving = useRef<(go: () => void) => unknown>(undefined);
+  const move = (to: Place) => {
+    const set = () => setPlace(to);
+    if (leaving.current) void leaving.current(set);
+    else set();
+  };
+  const show = (id: string | null) =>
     setPlace(id ? { at: "page", id } : { at: "home" });
+  const go = (id: string | null) =>
+    move(id ? { at: "page", id } : { at: "home" });
   useEffect(() => {
     if (opening) go(opening.id);
   }, [opening]);
@@ -148,6 +157,8 @@ export function Cowork({
   const nodes = tree.data ?? [];
   const current = place.at === "page" ? place.id : null;
   const currentNode = nodes.find((n) => n.id === current);
+  const role = current ? port.stored(current)?.role : undefined;
+  const readOnly = role === "view" || role === "comment";
   const pinned = (pins.data ?? []).flatMap((id) =>
     pages[id] ? [pages[id]] : [],
   );
@@ -182,6 +193,8 @@ export function Cowork({
     viewer,
     people: [...named.values()],
     teams: [],
+    find: port,
+    titleOf: (id) => pages[id]?.title,
     omit: ["canvas", "file"],
     shareRoles: ["comment", "edit"],
   };
@@ -277,7 +290,7 @@ export function Cowork({
               variant="ghost"
               size="sm"
               className="justify-start"
-              onClick={() => setPlace({ at: "memory" })}
+              onClick={() => move({ at: "memory" })}
             >
               <BrainIcon aria-hidden />
               {t("cowork.memory")}
@@ -286,7 +299,7 @@ export function Cowork({
               variant="ghost"
               size="sm"
               className="justify-start"
-              onClick={() => setPlace({ at: "trash" })}
+              onClick={() => move({ at: "trash" })}
             >
               <Trash2Icon aria-hidden />
               {t("cowork.trash")}
@@ -339,7 +352,8 @@ export function Cowork({
             pin={(on) =>
               void write(on ? cowork.pin(place.id) : cowork.unpin(place.id))
             }
-            go={go}
+            go={show}
+            guard={(leave) => (leaving.current = leave)}
             changed={changed}
             trashed={(id, name) =>
               setGone({
@@ -405,7 +419,9 @@ export function Cowork({
             }),
           )
         }
-        restore={(id) => void write(port.restorePage(id))}
+        restore={
+          readOnly ? undefined : (id) => void write(port.restorePage(id))
+        }
         commands={[
           {
             id: "new",
@@ -425,12 +441,12 @@ export function Cowork({
           {
             id: "trash",
             label: t("cowork.trash"),
-            run: () => setPlace({ at: "trash" }),
+            run: () => move({ at: "trash" }),
           },
           {
             id: "memory",
             label: t("cowork.memory"),
-            run: () => setPlace({ at: "memory" }),
+            run: () => move({ at: "memory" }),
           },
         ]}
       />

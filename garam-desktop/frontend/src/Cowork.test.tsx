@@ -557,3 +557,52 @@ test("an organization's refusal to hand its page to a bot is said and nothing is
   );
   expect(space.asked).toEqual([]);
 });
+
+test("a page of one's own has no organization line in its sharing", async () => {
+  show(sample());
+  fireEvent.click(await row("Readme"));
+  fireEvent.click(await screen.findByRole("button", { name: /^Share/ }));
+
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.queryByText(/organization.s settings/)).toBeNull();
+});
+
+test("an organization's page says the role its members have", async () => {
+  show(
+    fakeCowork([coworkNode("Readme", NodeType.NodePage)], "server"),
+    "Acme",
+    "o1",
+  );
+  fireEvent.click(await row("Readme"));
+  fireEvent.click(await screen.findByRole("button", { name: /^Share/ }));
+
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(/organization.s settings/)).toBeTruthy();
+});
+
+test("a view looked at is the person's own until it is made the page's", async () => {
+  const space = sample();
+  const sheet = async () => (await space.pages.get("n-Tasks")).sheet;
+  show(space);
+  fireEvent.click(await row("Tasks"));
+
+  fireEvent.click(await screen.findByRole("tab", { name: "Board" }));
+  expect(space.nodes.find((n) => n.id === "n-Tasks")?.version).toBe(1);
+
+  fireEvent.keyDown(
+    within(screen.getByRole("region", { name: "Board" })).getAllByRole(
+      "button",
+      { name: "More" },
+    )[0],
+    { key: "Enter" },
+  );
+  fireEvent.click(
+    await screen.findByRole("menuitem", {
+      name: "Open the page with this view",
+    }),
+  );
+
+  await waitFor(async () =>
+    expect((await sheet()).views?.[0]?.layout).toBe("board"),
+  );
+});

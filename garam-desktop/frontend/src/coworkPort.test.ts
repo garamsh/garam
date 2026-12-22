@@ -1,0 +1,81 @@
+import { toMarkdown } from "@garam/design/cowork/editor/markdown";
+import { refusalOf } from "@garam/design/cowork/port/port";
+import { expect, test } from "vitest";
+
+import { NodeType } from "./cowork";
+import { coworkPort } from "./coworkPort";
+import { coworkNode, fakeCowork } from "./stubCowork";
+
+const port = (space: ReturnType<typeof fakeCowork>) =>
+  coworkPort(space, "", "owner", (id) => id);
+
+test("a line keeps its ID and what it was read from when the body changes elsewhere", async () => {
+  const space = fakeCowork([
+    coworkNode("Readme", NodeType.NodePage, {
+      body: "<!-- bot loa: look -->\n* one\n* two",
+    }),
+  ]);
+  const p = port(space);
+  const first = await p.getPage("n-Readme");
+
+  space.nodes[0] = {
+    ...space.nodes[0],
+    body: "new\n<!-- bot loa: look -->\n* one\n* two",
+  };
+  const next = await p.getPage("n-Readme");
+
+  expect(next.blocks.slice(1).map((b) => b.id)).toEqual(
+    first.blocks.map((b) => b.id),
+  );
+  expect(next.blocks[1].type).toBe("hidden");
+  expect(toMarkdown(next.blocks, () => "")).toBe(space.nodes[0].body);
+});
+
+test("a write refused as made over an old version is told apart as stale", async () => {
+  const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
+  const p = port(space);
+
+  const refusal = await p
+    .changePage("n-Readme", { title: "Late" }, 0)
+    .then(() => undefined, refusalOf);
+
+  expect(refusal).toBe("stale");
+});
+
+test("# offers pages by title, telling two of one name apart, and @ offers people", async () => {
+  const space = fakeCowork([
+    coworkNode("Work", NodeType.NodeDrawer),
+    coworkNode("Work/Plan", NodeType.NodePage),
+    coworkNode("A plan", NodeType.NodePage),
+    coworkNode("Plan", NodeType.NodePage),
+  ]);
+  const p = port(space);
+  await p.all();
+
+  expect(await p.findPages("plan")).toEqual([
+    { id: "n-Work/Plan", name: "Plan", where: "n-Work" },
+    { id: "n-Plan", name: "Plan" },
+    { id: "n-A_plan", name: "A plan" },
+  ]);
+  const [someone] = await space.people();
+  expect(await p.findPeople(someone.name.slice(0, 2))).toContainEqual({
+    id: someone.id,
+    name: someone.name,
+  });
+});
+
+test("a property of a kind this build has no screen for is kept as unknown", async () => {
+  const space = fakeCowork([coworkNode("Work", NodeType.NodeDrawer)]);
+  await space.pages.setSheet(
+    "n-Work",
+    {
+      properties: [{ id: "x", name: "Later", kind: "rating" } as never],
+      views: [],
+    },
+    1,
+  );
+
+  const page = await port(space).getPage("n-Work");
+
+  expect(page.sheet).toEqual([{ id: "x", name: "Later", kind: "unknown" }]);
+});

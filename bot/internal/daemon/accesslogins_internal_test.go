@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -108,6 +109,26 @@ func TestAccessServer_NamesAWorkspaceOfBeforeOnceItsRecordsAreCopied(t *testing.
 	p.setShown(nil)
 	account, _ := accountOf(t, s, place, key)
 	assert.Equal(t, "default", account)
+}
+
+func TestAccessServer_ABotOnAKeyThePlaceDoesNotHoldIsGivenNoLogin(t *testing.T) {
+	for _, harness := range []string{"claude-code", "codex", "opencode"} {
+		t.Run(harness, func(t *testing.T) {
+			s, place, svc := loginsAccess(t, newMovePlace(t), nil)
+			putAdaRuns(t, svc, harness, "anthropic/x")
+			key := newKey(t)
+			account, _ := accountOf(t, s, place, key)
+			require.Equal(t, "default", account, "it runs on the login where it declares nothing")
+			svc.mu.Lock()
+			ada, ok := svc.botLocked("ada")
+			require.True(t, ok)
+			ada.Spec.Agent.Auth = declaration.AuthAPIKey
+			svc.mu.Unlock()
+			answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+			assert.Equal(t, http.StatusServiceUnavailable, answer.Code)
+			assert.Contains(t, answer.Body.String(), "no model key")
+		})
+	}
 }
 
 func TestEngineAccount_ALoginFoldersRefusedAccountWaitsForASignIn(t *testing.T) {

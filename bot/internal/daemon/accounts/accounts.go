@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -87,6 +88,9 @@ type meta struct {
 	// (Adopt), and Unmoved while that folder is not known to be set aside.
 	Adopted bool `json:"adopted,omitempty"`
 	Unmoved bool `json:"unmoved,omitempty"`
+	// Folder is the name an adopted account's earlier folder had, where that is no name of a login
+	// folder and the account was given an id of its own.
+	Folder string `json:"folder,omitempty"`
 	// Removed is set on an adopted account the person removed, whose earlier folder may still be there
 	// and is not adopted again.
 	Removed bool `json:"removed,omitempty"`
@@ -349,6 +353,16 @@ func (s *Store) Complete(harness, id string) error {
 	return s.writeMeta(harness, id, m)
 }
 
+// newID is a random id of an account.
+func newID() (string, error) {
+	raw := make([]byte, 6)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+
+	return hex.EncodeToString(raw), nil
+}
+
 func (s *Store) create(label string, pending bool) (Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -358,11 +372,10 @@ func (s *Store) create(label string, pending bool) (Account, error) {
 	if len(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
 		return Account{}, fmt.Errorf("%w: a label of at most %d characters on one line", ErrInvalid, maxLabel)
 	}
-	raw := make([]byte, 6)
-	if _, err := rand.Read(raw); err != nil {
+	id, err := newID()
+	if err != nil {
 		return Account{}, err
 	}
-	id := hex.EncodeToString(raw)
 	if !s.LoginFolders() {
 		if err := os.MkdirAll(s.claudeDir, 0o700); err != nil {
 			return Account{}, err
@@ -471,15 +484,7 @@ func (s *Store) Remove(harness, id string) error {
 	if !slices.Contains(ids, id) || m.Removed {
 		return ErrNotFound
 	}
-	dir := filepath.Join(s.Dir(harness), id)
-	if s.LoginFolders() {
-		dir = filepath.Join(s.logins, harness, id)
-	}
-	if harness == hostworkspace.ClaudeHarness && !m.Made {
-		if err := os.Rename(dir, dir+".kept"); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-	} else if err := os.RemoveAll(dir); err != nil {
+	if err := s.dropFolder(harness, id, m); err != nil {
 		return err
 	}
 	if m.Adopted {
@@ -493,6 +498,26 @@ func (s *Store) Remove(harness, id string) error {
 	if order := s.readOrder(harness); slices.Contains(order, id) {
 		raw, _ := json.Marshal(slices.DeleteFunc(order, func(o string) bool { return o == id }))
 		return os.WriteFile(s.orderPath(harness), raw, 0o600)
+	}
+
+	return nil
+}
+
+// dropFolder deletes the account's folder where the daemon made it, and else renames it out of use.
+func (s *Store) dropFolder(harness, id string, m meta) error {
+	dir := filepath.Join(s.Dir(harness), id)
+	if s.LoginFolders() {
+		dir = filepath.Join(s.logins, harness, id)
+	}
+	if harness != hostworkspace.ClaudeHarness || m.Made {
+		return os.RemoveAll(dir)
+	}
+	kept := dir + ".kept"
+	if _, err := os.Lstat(kept); err == nil {
+		kept += "-" + strconv.FormatInt(s.now().UnixNano(), 10)
+	}
+	if err := os.Rename(dir, kept); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 
 	return nil
@@ -594,7 +619,12 @@ func (s *Store) Choose(harness string, wanted []string, paidKeys bool) (Choice, 
 	if len(wanted) > 0 {
 		ordered = nil
 		for _, id := range wanted {
-			if a, ok := byID[id]; ok {
+			a, ok := byID[id]
+			if !ok {
+				// A Bot's list may name an account as it was named before Adopt.
+				a, ok = byID[s.adoptedAs(harness, id)]
+			}
+			if ok {
 				ordered = append(ordered, a)
 			}
 		}

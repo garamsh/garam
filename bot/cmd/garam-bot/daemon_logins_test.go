@@ -59,7 +59,8 @@ func TestLinkHostSandbox_BringsAPlaceOfBeforeToLoginFolders(t *testing.T) {
 	root := t.TempDir()
 	home, state := filepath.Join(root, "home"), filepath.Join(root, "state")
 	t.Setenv("HOME", home)
-	own, further := filepath.Join(home, ".claude"), filepath.Join(state, claudeAccounts, "0a1b")
+	// The person keeps their folder elsewhere, behind a link.
+	own, link, further := filepath.Join(root, "dotfiles", "claude"), filepath.Join(home, ".claude"), filepath.Join(state, claudeAccounts, "0a1b")
 	writeTree(t, own, map[string]string{".credentials.json": "own", "projects/-home-sam/s.jsonl": `{"cwd":"/home/sam"}`})
 	writeTree(t, own, claudeRun("a1"))
 	writeTree(t, own, claudeRun("k1"))
@@ -70,10 +71,12 @@ func TestLinkHostSandbox_BringsAPlaceOfBeforeToLoginFolders(t *testing.T) {
 			require.NoError(t, bot.NewMessageRecords(filepath.Join(daemon.MessagesDir(state), name)).Create(id, time.Now()))
 		}
 	}
+	require.NoError(t, os.MkdirAll(home, 0o700))
+	require.NoError(t, os.Symlink(own, link))
 	before := tree(t, own)
 
 	cfg := sandboxed(v1alpha1.PlacePC, adapter)
-	cfg.options.StateDir, cfg.userLoginDir, cfg.claudeAccountsDir = state, own, filepath.Dir(further)
+	cfg.options.StateDir, cfg.userLoginDir, cfg.claudeAccountsDir = state, link, filepath.Dir(further)
 	runtime, err := os.MkdirTemp("", "gb")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(runtime) })

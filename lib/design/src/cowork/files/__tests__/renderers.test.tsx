@@ -91,6 +91,18 @@ describe("markdown", () => {
   });
 });
 
+describe("a markdown to-do", () => {
+  it("is drawn with the editor's box, which cannot be ticked", async () => {
+    vi.stubGlobal("fetch", answer("- [x] done\n- [ ] left"));
+    shown("a.md", "text/markdown", 22);
+    const done = await screen.findByRole("checkbox", { name: "done" });
+    expect(done).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "left" })).not.toBeChecked();
+    fireEvent.click(done);
+    expect(done).toBeChecked();
+  });
+});
+
 describe("csv", () => {
   it("reads quoted fields, with their commas, quotes and breaks", () => {
     expect(parseCsv('a,b\r\n"c,d","e ""f""\ng"\nh,\n')).toEqual([

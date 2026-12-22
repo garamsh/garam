@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type MouseEvent } from "react";
 
 import { cn } from "../../../lib/utils";
 import { STYLE } from "../../blocks/kinds";
+import { plain } from "../../editor/blocks";
 import { safeHref } from "../../editor/caret";
 import { fromMarkdown } from "../../editor/markdown";
 import { drawLine } from "../../editor/safe-html";
@@ -28,20 +29,26 @@ function Words({ html }: { html: string }) {
   return <span ref={el} className="min-w-0 break-words" />;
 }
 
-const MARK: Partial<Record<Block["type"], string>> = {
-  bullet: "•",
-  number: "1.",
-  todo: "☐",
-};
+// The editor's own box, which here only shows what the file says.
+function Box({ b }: { b: Block }) {
+  return (
+    <span className="flex h-[1.7rem] w-6 shrink-0 items-center justify-center self-start">
+      <input
+        type="checkbox"
+        checked={!!b.checked}
+        readOnly
+        tabIndex={-1}
+        aria-label={plain(b.text)}
+        className="pointer-events-none size-4 accent-primary"
+      />
+    </span>
+  );
+}
 
 function Line({ b, number }: { b: Block; number: number }) {
   if (b.type === "divider") return <hr className="my-3 border-border" />;
   const mark =
-    b.type === "number"
-      ? `${number}.`
-      : b.type === "todo" && b.checked
-        ? "☑"
-        : MARK[b.type];
+    b.type === "number" ? `${number}.` : b.type === "bullet" ? "•" : "";
   return (
     <div
       className={cn(
@@ -51,6 +58,7 @@ function Line({ b, number }: { b: Block; number: number }) {
       )}
     >
       {mark && <span className="w-5 shrink-0 text-center">{mark}</span>}
+      {b.type === "todo" && <Box b={b} />}
       <Words html={b.text} />
     </div>
   );

@@ -40,9 +40,15 @@ import {
   grantsOf,
   type Pages,
 } from "../tree/tree";
+import {
+  BUILTIN_TEMPLATES,
+  type BuiltinTemplate,
+  templateLines,
+} from "./builtin-templates";
 import { type SaveState, PageHeader } from "./header";
 import { MarkdownView } from "./markdown-view";
 import { type MoreItem, moreItems } from "./more";
+import { sameLines } from "./rebase";
 import { Templates } from "./templates";
 
 // What a page's screen does to the data around it: each call is one
@@ -67,6 +73,16 @@ export interface PageActions {
   // Absent where the app keeps no templates.
   saveTemplate?: () => void;
   applyTemplate: (id: string) => void;
+  // What starting from a built-in template writes. Absent where the
+  // page takes no lines: none is offered there.
+  starts?: {
+    // The title and the lines, as one change.
+    write: (change: { title?: string; blocks?: Block[] }) => void;
+    // Makes the page show the pages inside it, opening as a table, once
+    // what was written is kept. Answers what puts its views back, and
+    // nothing where they could not be changed.
+    gather: () => Promise<(() => void) | undefined>;
+  };
   setShare: (grants: Grant[] | undefined, restricted?: boolean) => void;
   // Absent where the app has no role for the organization at large, or
   // no link anyone may open: Share then leaves the line out.
@@ -75,6 +91,14 @@ export interface PageActions {
   retrySave: () => void;
   resolveSave: (keep: "mine" | "theirs") => void;
   toggleChat: () => void;
+}
+
+// A built-in template as it was applied, for Ctrl+Z to take back.
+interface Started {
+  page: string;
+  before: { title: string; blocks: Block[] };
+  after: { title: string; blocks: Block[] };
+  gathered?: Promise<(() => void) | undefined>;
 }
 
 // One page, written where it is read. Its header keeps the few things
@@ -237,15 +261,69 @@ export function PageView({
     },
     moreExtra,
   );
+  // Held while the page still says what the template wrote: a line
+  // written since is the browser's to undo first.
+  const [started, setStarted] = useState<Started>();
+  const unstarted =
+    started &&
+    started.page === page.id &&
+    !readOnly &&
+    children.length === 0 &&
+    page.title === started.after.title &&
+    sameLines(page.blocks, started.after.blocks)
+      ? started
+      : undefined;
+  const start = (template: BuiltinTemplate) => {
+    const starts = actions.starts;
+    if (!starts) return;
+    const change = {
+      ...(!page.title.trim() && { title: t(template.name) }),
+      ...(template.lines.length > 0 && {
+        blocks: templateLines(template, t, viewer),
+      }),
+    };
+    const before = { title: page.title, blocks: page.blocks };
+    if (Object.keys(change).length > 0) starts.write(change);
+    setStarted({
+      page: page.id,
+      before,
+      after: { ...before, ...change },
+      gathered: template.gathers ? starts.gather() : undefined,
+    });
+  };
+  const takeBack =
+    unstarted &&
+    (() => {
+      setStarted(undefined);
+      actions.starts?.write(unstarted.before);
+      void unstarted.gathered?.then((putBack) => putBack?.());
+    });
+  const offered = [
+    ...(actions.starts
+      ? BUILTIN_TEMPLATES.map((b) => ({ id: b.id, name: t(b.name) }))
+      : []),
+    ...(templates ?? []),
+  ];
+
   const latestMore = useRef(more);
+  const latestTakeBack = useRef(takeBack);
   useLayoutEffect(() => {
     latestMore.current = more;
+    latestTakeBack.current = takeBack;
   });
   const { showView } = actions;
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || !e.altKey || e.shiftKey) return;
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey) return;
       if (e.isComposing) return;
+      if (!e.altKey) {
+        const at = e.target as Element;
+        const here = at === document.body || at.closest?.("[data-page-area]");
+        if (e.code !== "KeyZ" || !here || !latestTakeBack.current) return;
+        e.preventDefault();
+        latestTakeBack.current();
+        return;
+      }
       // Ctrl+Alt+1 to 4 shows the pages inside as a list, a table, a
       // board or a calendar.
       const digit = /^Digit([1-4])$/.exec(e.code)?.[1];
@@ -453,8 +531,16 @@ export function PageView({
         <div className="mt-6">{comments ? comments.over(lines) : lines}</div>
         {footer}
 
-        {blank && !readOnly && (
-          <Templates templates={templates} apply={actions.applyTemplate} />
+        {blank && !readOnly && !unstarted && (
+          <Templates
+            key={page.id}
+            templates={offered}
+            apply={(id) => {
+              const builtin = BUILTIN_TEMPLATES.find((b) => b.id === id);
+              if (builtin) start(builtin);
+              else actions.applyTemplate(id);
+            }}
+          />
         )}
       </article>
 

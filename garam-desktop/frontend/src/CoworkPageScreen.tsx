@@ -38,7 +38,7 @@ import {
 import { AskDialog } from "./CoworkAsk";
 import { CanvasBody } from "./CoworkDesk";
 import { ItemFields } from "./CoworkItem";
-import { type Port, propDefs } from "./coworkPort";
+import { BUILTINS, isBuiltin, type Port, propDefs } from "./coworkPort";
 import { Backlinks } from "./CoworkReferences";
 import { CoworkRoom } from "./CoworkRoom";
 import {
@@ -325,6 +325,19 @@ export function PageScreen({
     ) : null;
 
   const parent = page.parent;
+  const builtins: PropDef[] = BUILTINS.map((b) => ({
+    ...b,
+    name: t(b.name),
+  }));
+  // A collection lists its pages by the built-in properties too, and
+  // each of its pages has them.
+  const listed = page.collection
+    ? { ...page, sheet: [...builtins, ...page.sheet] }
+    : page;
+  const above = parent ? all[parent] : undefined;
+  const sheetAbove = above
+    ? [...(above.collection ? builtins : []), ...above.sheet]
+    : [];
   const choose = (choice: Parameters<Port["choose"]>[1]) => {
     port.choose(id, choice);
     const now = port.stored(id);
@@ -359,6 +372,39 @@ export function PageScreen({
       }),
     );
   };
+  // A built-in property is renamed and removed nowhere.
+  const own = (prop: string) => {
+    if (!isBuiltin(prop)) return true;
+    setFailure(t("cowork.builtin"));
+    return false;
+  };
+  // The page opens showing the pages inside it as a table. Answers what
+  // puts its views back.
+  const gather = async () => {
+    if (!(await p.saved())) return undefined;
+    let before: Sheet["views"] = null;
+    try {
+      await changeSheet(id, (sheet) => {
+        before = sheet.views;
+        const views = sheet.views ?? [];
+        const table = views.find((v) => String(v.layout) === "table");
+        return {
+          ...sheet,
+          views: [
+            // An untouched table first says nothing, so it takes
+            // another ID.
+            { ...(table ?? { name: "table", layout: "table" }), id: "shown" },
+            ...views.filter((v) => v !== table),
+          ] as Sheet["views"],
+        };
+      });
+    } catch {
+      // The screen has said why.
+      return undefined;
+    }
+    return () =>
+      quietly(changeSheet(id, (sheet) => ({ ...sheet, views: before })));
+  };
   const actions: PageActions = {
     go: open,
     setTitle: p.setTitle,
@@ -371,12 +417,16 @@ export function PageScreen({
       addProp: (title: string, kind: Kind) =>
         quietly(addProp(parent, title, kind)),
     }),
-    renameProp: (prop, title) =>
-      properties(parent ?? id, (defs) =>
-        defs.map((d) => (d.id === prop ? { ...d, name: title } : d)),
-      ),
-    removeProp: (prop) =>
-      properties(parent ?? id, (defs) => defs.filter((d) => d.id !== prop)),
+    renameProp: (prop, title) => {
+      if (own(prop))
+        properties(parent ?? id, (defs) =>
+          defs.map((d) => (d.id === prop ? { ...d, name: title } : d)),
+        );
+    },
+    removeProp: (prop) => {
+      if (own(prop))
+        properties(parent ?? id, (defs) => defs.filter((d) => d.id !== prop));
+    },
     trash: () =>
       quietly(
         write(port.trashPage(id)).then(() => {
@@ -401,6 +451,10 @@ export function PageScreen({
         }),
       ),
     applyTemplate: () => {},
+    // A canvas has no lines.
+    ...((stored?.kind ?? "page") === "page" && {
+      starts: { write: p.write, gather },
+    }),
     setShare: (grants) =>
       quietly(
         write(p.share(grants ?? [])).then(() => {
@@ -460,12 +514,16 @@ export function PageScreen({
         return next;
       }),
     addProp: (title, kind) => addProp(id, title, kind),
-    renameProp: (prop, title) =>
-      properties(id, (defs) =>
-        defs.map((d) => (d.id === prop ? { ...d, name: title } : d)),
-      ),
-    removeProp: (prop) =>
-      properties(id, (defs) => defs.filter((d) => d.id !== prop)),
+    renameProp: (prop, title) => {
+      if (own(prop))
+        properties(id, (defs) =>
+          defs.map((d) => (d.id === prop ? { ...d, name: title } : d)),
+        );
+    },
+    removeProp: (prop) => {
+      if (own(prop))
+        properties(id, (defs) => defs.filter((d) => d.id !== prop));
+    },
     addOption: (prop, title) => addOption(id, prop, title),
     setGroup: (group) => choose({ group }),
     setDateProp: (dateProp) => choose({ dateProp }),
@@ -523,7 +581,7 @@ export function PageScreen({
         key={recovered}
         page={page}
         pages={all}
-        sheet={(parent && all[parent]?.sheet) || []}
+        sheet={sheetAbove}
         role={p.role}
         // A page of one's own has no organization.
         orgDefault={owner ? undefined : "edit"}
@@ -583,7 +641,7 @@ export function PageScreen({
         }
         inside={(readOnly) => (
           <Collection
-            page={page}
+            page={listed}
             view={view}
             items={view === "list" ? inside : items}
             counts={Object.fromEntries(

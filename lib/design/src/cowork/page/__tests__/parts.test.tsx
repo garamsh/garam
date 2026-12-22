@@ -298,22 +298,22 @@ describe("an empty page's starting points", () => {
     name: `Template ${id}`,
   }));
 
-  it("lists at most four, and applies the one chosen", async () => {
+  it("lists at most four, and the rest behind one line", async () => {
     const apply = vi.fn();
     mount(<Templates templates={templates} apply={apply} />);
-    expect(screen.getAllByRole("listitem")).toHaveLength(4);
-    await userEvent.click(screen.getByRole("button", { name: "Template b" }));
-    expect(apply).toHaveBeenCalledWith("b");
+    expect(screen.queryByRole("button", { name: "Template e" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "more" }));
+    await userEvent.click(screen.getByRole("button", { name: "Template e" }));
+    expect(apply).toHaveBeenCalledWith("e");
+    expect(screen.queryByRole("button", { name: "more" })).toBeNull();
   });
 
   it("names templates only where there are any", () => {
     mount(<Templates templates={templates} apply={() => {}} />);
     expect(screen.getByText("fromTemplate")).toBeDefined();
-    for (const none of [[], undefined]) {
-      cleanup();
-      mount(<Templates templates={none} apply={() => {}} />);
-      expect(screen.queryByText("fromTemplate")).toBeNull();
-    }
+    cleanup();
+    mount(<Templates templates={[]} apply={() => {}} />);
+    expect(screen.queryByText("fromTemplate")).toBeNull();
   });
 
   it("gives every press 44px with a finger", () => {

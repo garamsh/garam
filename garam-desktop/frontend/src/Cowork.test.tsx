@@ -923,3 +923,72 @@ test("a link in a page opens in the browser, and only a web or mail one", async 
     ["mailto:a@garam.sh"],
   ]);
 });
+
+test("a new page starts from a built-in template, which Ctrl+Z takes back", async () => {
+  // The table's scrolling row measures itself, which jsdom cannot.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const space = sample();
+  show(space);
+  await row("Tasks");
+  button("New page");
+  await waitFor(() => expect(space.nodes).toHaveLength(5));
+  const id = space.nodes.at(-1)!.id;
+  const made = () => space.pages.get(id);
+  const columns = () =>
+    screen.queryAllByRole("columnheader").map((c) => c.textContent);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Project" }));
+  await waitFor(async () => {
+    const page = await made();
+    expect(page.title).toBe("Project");
+    expect(page.body).toContain("## Goals");
+    expect(page.sheet.views?.[0]).toMatchObject({
+      id: "shown",
+      layout: "table",
+    });
+  });
+  // The pages inside are listed by the built-in properties.
+  await waitFor(() =>
+    expect(columns().join(" ")).toMatch(/Status.*Assignee.*Due/),
+  );
+
+  fireEvent.keyDown(document.body, { code: "KeyZ", ctrlKey: true });
+  await waitFor(async () => {
+    const page = await made();
+    expect(page.title).toBe("");
+    expect(page.body).toBe("");
+    expect(page.sheet.views?.[0]?.id).toBe("table");
+  });
+  expect(columns()).toEqual([]);
+  expect(screen.getByRole("button", { name: "Project" })).toBeTruthy();
+});
+
+test("the built-in templates are named in the person's language", async () => {
+  localStorage.setItem("garam-desktop:language", "ko");
+  render(
+    <LanguageProvider
+      core={{ language: async () => "ko", setLanguage: async () => "ko" }}
+    >
+      <Cowork
+        openLink={openLink}
+        account="grn:user:sam"
+        core={{ coworkSpace: () => sample() }}
+        space=""
+        title="You"
+      />
+    </LanguageProvider>,
+  );
+  await row("Readme");
+  button("새 페이지");
+  expect(await screen.findByText("템플릿에서 시작")).toBeTruthy();
+  for (const name of ["회의록", "할 일", "프로젝트", "주간 보고"])
+    expect(screen.getByRole("button", { name })).toBeTruthy();
+  localStorage.removeItem("garam-desktop:language");
+});

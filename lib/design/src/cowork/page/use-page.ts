@@ -691,5 +691,6 @@ export function usePage(port: CoworkPort, id: string) {
     reread,
     setTitle: (title: string) => write({ title }),
     setBlocks: (blocks: Block[]) => write({ blocks }),
+    write,
   };
 }

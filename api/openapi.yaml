@@ -1683,6 +1683,11 @@ paths:
       operationId: createGroup
       tags: [org]
       summary: Create a group in an organization. Requires the `admin` role.
+      description: >-
+        Authorized on `iam:group.create` on the organization, and with
+        `parent` on `iam:group.update` on the group it names too. `parent`
+        is refused as `updateGroup` refuses it. A group made without one
+        stands at the top.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -1720,7 +1725,9 @@ paths:
         Leaves out each group whose own `iam:group.read` the caller is denied. The
         page is filtered as read: `pageSize` counts stored entries, so a
         page can hold fewer than `pageSize` with more after it, and only
-        a page without `nextPageToken` is the last.
+        a page without `nextPageToken` is the last. Each group's `parent`
+        is what a client draws the tree of groups from, and may be on
+        another page.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/pageSize'
@@ -1772,7 +1779,23 @@ paths:
     patch:
       operationId: updateGroup
       tags: [org]
-      summary: Rename a group. Requires the `admin` role.
+      summary: Rename a group or move it under another. Requires the `admin` role.
+      description: >-
+        Authorized on `iam:group.update` on the group. With `parent`, the
+        same is asked on the group it names, whether there is one or not,
+        so a caller who may not change it is refused 403 and learns no
+        more; moving to the top asks it of the group alone. A bot's token
+        moves none.
+
+        A move takes every group beneath along and changes no identifier,
+        member, role, grant or share: a group gives nothing to the groups
+        beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is
+        refused with 400 and changes nothing where it is the group itself
+        or one beneath it, `group.parent_beneath`; where a group would
+        come to stand deeper than the fifth level, the lowest beneath the
+        moved one counted, `group.too_deep`; and where the organization
+        has no such group, another organization's included,
+        `group.parent_not_found`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/group'
@@ -1801,6 +1824,10 @@ paths:
       operationId: deleteGroup
       tags: [org]
       summary: Delete a group. Requires the `admin` role.
+      description: >-
+        The groups directly beneath it go to where it stood, under its
+        `parent` or to the top, with everything beneath them, and none is
+        deleted with it.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/group'
@@ -13941,7 +13968,7 @@ components:
         owners and admins (ADR-0363 decision 9).
     Group:
       type: object
-      required: [grn, name, orgGrn, roles, grants]
+      required: [grn, name, orgGrn, parent, path, roles, grants]
       properties:
         grn:
           type: string
@@ -13950,6 +13977,24 @@ components:
           type: string
         orgGrn:
           type: string
+        parent:
+          type: [string, 'null']
+          description: >-
+            The GRN of the group this one stands directly under; null at
+            the top, and where the caller may not read that group, which
+            nothing tells apart.
+          example: grn:acme/iam/group/commerce
+        path:
+          type: array
+          maxItems: 4
+          description: >-
+            The names of the groups this one stands under, the top one
+            first; empty at the top. One the caller may not read is left
+            out with no sign. It is to read: it is no address, no
+            operation takes it, and it changes when a group above is
+            moved or renamed.
+          items:
+            type: string
         roles:
           $ref: '#/components/schemas/ScopedRoles'
         grants:
@@ -14054,6 +14099,9 @@ components:
         name:
           type: string
           minLength: 1
+        parent:
+          type: [string, 'null']
+          description: The GRN of the group to make it under; absent or null for the top.
         roles:
           $ref: '#/components/schemas/ScopedRoles'
     GroupPatch:
@@ -14062,6 +14110,14 @@ components:
         name:
           type: string
           minLength: 1
+        parent:
+          type: [string, 'null']
+          x-go-type: json.RawMessage
+          x-go-type-skip-optional-pointer: true
+          x-omitempty: true
+          description: >-
+            The GRN of the group to move this one under, or null to move
+            it to the top. Absent, it stays where it is.
         roles:
           $ref: '#/components/schemas/ScopedRoles'
     Project:

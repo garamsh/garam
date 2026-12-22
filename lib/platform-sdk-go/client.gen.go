@@ -5763,6 +5763,14 @@ type Group struct {
 	Name   string `json:"name"`
 	OrgGrn string `json:"orgGrn"`
 
+	// Parent The GRN of the group this one stands directly under; null at the top, and where the caller may not read that group, which nothing tells apart.
+	//
+	// Example: grn:acme/iam/group/commerce
+	Parent *string `json:"parent"`
+
+	// Path The names of the groups this one stands under, the top one first; empty at the top. One the caller may not read is left out with no sign. It is to read: it is no address, no operation takes it, and it changes when a group above is moved or renamed.
+	Path []string `json:"path"`
+
 	// Roles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.
 	Roles ScopedRoles `json:"roles"`
 }
@@ -5770,6 +5778,9 @@ type Group struct {
 // GroupCreate defines model for GroupCreate.
 type GroupCreate struct {
 	Name string `json:"name"`
+
+	// Parent The GRN of the group to make it under; absent or null for the top.
+	Parent *string `json:"parent"`
 
 	// Roles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.
 	Roles *ScopedRoles `json:"roles,omitempty"`
@@ -5811,6 +5822,9 @@ type GroupPage struct {
 // GroupPatch defines model for GroupPatch.
 type GroupPatch struct {
 	Name *string `json:"name,omitempty"`
+
+	// Parent The GRN of the group to move this one under, or null to move it to the top. Absent, it stays where it is.
+	Parent json.RawMessage `json:"parent,omitempty"`
 
 	// Roles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.
 	Roles *ScopedRoles `json:"roles,omitempty"`
@@ -11478,12 +11492,14 @@ type ClientInterface interface {
 
 	// ListGroups List an organization's groups. Requires the `member` role.
 	//
-	// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
+	// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last. Each group's `parent` is what a client draws the tree of groups from, and may be on another page.
 	//
 	// Corresponds with GET /v1/orgs/{org}/groups (the `ListGroups` operationId).
 	ListGroups(ctx context.Context, org Org, params *ListGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateGroupWithBody Create a group in an organization. Requires the `admin` role.
+	//
+	// Authorized on `iam:group.create` on the organization, and with `parent` on `iam:group.update` on the group it names too. `parent` is refused as `updateGroup` refuses it. A group made without one stands at the top.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11492,12 +11508,16 @@ type ClientInterface interface {
 
 	// CreateGroup Create a group in an organization. Requires the `admin` role.
 	//
+	// Authorized on `iam:group.create` on the organization, and with `parent` on `iam:group.update` on the group it names too. `parent` is refused as `updateGroup` refuses it. A group made without one stands at the top.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/groups (the `CreateGroup` operationId).
 	CreateGroup(ctx context.Context, org Org, body CreateGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteGroup Delete a group. Requires the `admin` role.
+	//
+	// The groups directly beneath it go to where it stood, under its `parent` or to the top, with everything beneath them, and none is deleted with it.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/groups/{group} (the `DeleteGroup` operationId).
 	DeleteGroup(ctx context.Context, org Org, groupSlug GroupSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11507,14 +11527,20 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/groups/{group} (the `GetGroup` operationId).
 	GetGroup(ctx context.Context, org Org, groupSlug GroupSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateGroupWithBody Rename a group. Requires the `admin` role.
+	// UpdateGroupWithBody Rename a group or move it under another. Requires the `admin` role.
+	//
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/groups/{group} (the `UpdateGroup` operationId).
 	UpdateGroupWithBody(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateGroup Rename a group. Requires the `admin` role.
+	// UpdateGroup Rename a group or move it under another. Requires the `admin` role.
+	//
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -18240,7 +18266,7 @@ func (c *Client) ListOrgEvents(ctx context.Context, org Org, params *ListOrgEven
 
 // ListGroups List an organization's groups. Requires the `member` role.
 //
-// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
+// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last. Each group's `parent` is what a client draws the tree of groups from, and may be on another page.
 //
 // Corresponds with GET /v1/orgs/{org}/groups (the `ListGroups` operationId).
 func (c *Client) ListGroups(ctx context.Context, org Org, params *ListGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18256,6 +18282,8 @@ func (c *Client) ListGroups(ctx context.Context, org Org, params *ListGroupsPara
 }
 
 // CreateGroupWithBody Create a group in an organization. Requires the `admin` role.
+//
+// Authorized on `iam:group.create` on the organization, and with `parent` on `iam:group.update` on the group it names too. `parent` is refused as `updateGroup` refuses it. A group made without one stands at the top.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18274,6 +18302,8 @@ func (c *Client) CreateGroupWithBody(ctx context.Context, org Org, contentType s
 
 // CreateGroup Create a group in an organization. Requires the `admin` role.
 //
+// Authorized on `iam:group.create` on the organization, and with `parent` on `iam:group.update` on the group it names too. `parent` is refused as `updateGroup` refuses it. A group made without one stands at the top.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/groups (the `CreateGroup` operationId).
@@ -18290,6 +18320,8 @@ func (c *Client) CreateGroup(ctx context.Context, org Org, body CreateGroupJSONR
 }
 
 // DeleteGroup Delete a group. Requires the `admin` role.
+//
+// The groups directly beneath it go to where it stood, under its `parent` or to the top, with everything beneath them, and none is deleted with it.
 //
 // Corresponds with DELETE /v1/orgs/{org}/groups/{group} (the `DeleteGroup` operationId).
 func (c *Client) DeleteGroup(ctx context.Context, org Org, groupSlug GroupSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18319,7 +18351,10 @@ func (c *Client) GetGroup(ctx context.Context, org Org, groupSlug GroupSlug, req
 	return c.Client.Do(req)
 }
 
-// UpdateGroupWithBody Rename a group. Requires the `admin` role.
+// UpdateGroupWithBody Rename a group or move it under another. Requires the `admin` role.
+//
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18336,7 +18371,10 @@ func (c *Client) UpdateGroupWithBody(ctx context.Context, org Org, groupSlug Gro
 	return c.Client.Do(req)
 }
 
-// UpdateGroup Rename a group. Requires the `admin` role.
+// UpdateGroup Rename a group or move it under another. Requires the `admin` role.
+//
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -43481,7 +43519,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListGroupsWithResponse List an organization's groups. Requires the `member` role.
 	//
-	// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
+	// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last. Each group's `parent` is what a client draws the tree of groups from, and may be on another page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -43490,6 +43528,8 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGroupWithBodyWithResponse Create a group in an organization. Requires the `admin` role.
 	//
+	// Authorized on `iam:group.create` on the organization, and with `parent` on `iam:group.update` on the group it names too. `parent` is refused as `updateGroup` refuses it. A group made without one stands at the top.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/groups (the `CreateGroup` operationId).
@@ -43497,12 +43537,16 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGroupWithResponse Create a group in an organization. Requires the `admin` role.
 	//
+	// Authorized on `iam:group.create` on the organization, and with `parent` on `iam:group.update` on the group it names too. `parent` is refused as `updateGroup` refuses it. A group made without one stands at the top.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/groups (the `CreateGroup` operationId).
 	CreateGroupWithResponse(ctx context.Context, org Org, body CreateGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateGroupResponse, error)
 
 	// DeleteGroupWithResponse Delete a group. Requires the `admin` role.
+	//
+	// The groups directly beneath it go to where it stood, under its `parent` or to the top, with everything beneath them, and none is deleted with it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -43516,14 +43560,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/groups/{group} (the `GetGroup` operationId).
 	GetGroupWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, reqEditors ...RequestEditorFn) (*GetGroupResponse, error)
 
-	// UpdateGroupWithBodyWithResponse Rename a group. Requires the `admin` role.
+	// UpdateGroupWithBodyWithResponse Rename a group or move it under another. Requires the `admin` role.
+	//
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/groups/{group} (the `UpdateGroup` operationId).
 	UpdateGroupWithBodyWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateGroupResponse, error)
 
-	// UpdateGroupWithResponse Rename a group. Requires the `admin` role.
+	// UpdateGroupWithResponse Rename a group or move it under another. Requires the `admin` role.
+	//
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -75779,7 +75829,7 @@ func (c *ClientWithResponses) ListOrgEventsWithResponse(ctx context.Context, org
 
 // ListGroupsWithResponse List an organization's groups. Requires the `member` role.
 //
-// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
+// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last. Each group's `parent` is what a client draws the tree of groups from, and may be on another page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -75794,6 +75844,8 @@ func (c *ClientWithResponses) ListGroupsWithResponse(ctx context.Context, org Or
 
 // CreateGroupWithBodyWithResponse Create a group in an organization. Requires the `admin` role.
 //
+// Authorized on `iam:group.create` on the organization, and with `parent` on `iam:group.update` on the group it names too. `parent` is refused as `updateGroup` refuses it. A group made without one stands at the top.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/groups (the `CreateGroup` operationId).
@@ -75807,6 +75859,8 @@ func (c *ClientWithResponses) CreateGroupWithBodyWithResponse(ctx context.Contex
 
 // CreateGroupWithResponse Create a group in an organization. Requires the `admin` role.
 //
+// Authorized on `iam:group.create` on the organization, and with `parent` on `iam:group.update` on the group it names too. `parent` is refused as `updateGroup` refuses it. A group made without one stands at the top.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/groups (the `CreateGroup` operationId).
@@ -75819,6 +75873,8 @@ func (c *ClientWithResponses) CreateGroupWithResponse(ctx context.Context, org O
 }
 
 // DeleteGroupWithResponse Delete a group. Requires the `admin` role.
+//
+// The groups directly beneath it go to where it stood, under its `parent` or to the top, with everything beneath them, and none is deleted with it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -75844,7 +75900,10 @@ func (c *ClientWithResponses) GetGroupWithResponse(ctx context.Context, org Org,
 	return ParseGetGroupResponse(rsp)
 }
 
-// UpdateGroupWithBodyWithResponse Rename a group. Requires the `admin` role.
+// UpdateGroupWithBodyWithResponse Rename a group or move it under another. Requires the `admin` role.
+//
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -75857,7 +75916,10 @@ func (c *ClientWithResponses) UpdateGroupWithBodyWithResponse(ctx context.Contex
 	return ParseUpdateGroupResponse(rsp)
 }
 
-// UpdateGroupWithResponse Rename a group. Requires the `admin` role.
+// UpdateGroupWithResponse Rename a group or move it under another. Requires the `admin` role.
+//
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

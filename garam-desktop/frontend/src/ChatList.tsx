@@ -34,6 +34,7 @@ export function ChatList({
   unread,
   rows,
   open,
+  asks,
   choose,
   reading,
 }: {
@@ -47,6 +48,9 @@ export function ChatList({
   // What each row says, by id.
   rows: ReadonlyMap<string, ChatRow>;
   open?: string;
+  // How many times a chat was asked for by name, from outside the list
+  // too.
+  asks: number;
   choose: (one: Participant) => void;
   // Whether the chats are still being read.
   reading: boolean;
@@ -55,6 +59,14 @@ export function ChatList({
   const format = useFormat();
   const [favorites] = useFavorites("chat", everyone);
   const [chosen, setChosen] = useState<string>();
+  // A chat that opens, or is asked for, outside the chosen organization
+  // brings every organization back, so its row is listed.
+  const [seen, setSeen] = useState({ open, asks });
+  if (seen.open !== open || seen.asks !== asks) {
+    setSeen({ open, asks });
+    if (chosen && open && rows.get(open)?.org?.id !== chosen)
+      setChosen(undefined);
+  }
   // With nothing to list, the fold under the menu stays closed.
   if (!reading && chats.length === 0 && favorites.length === 0) return null;
   const listed = [
@@ -85,6 +97,11 @@ export function ChatList({
   const only = filtered && chosen && orgs.has(chosen) ? chosen : undefined;
   const ofChosen = (one: Participant) =>
     !only || rows.get(one.id)?.org?.id === only;
+  const hidden = listed.reduce(
+    (sum, one) =>
+      sum + (ofChosen(one) || one.id === open ? 0 : (unread.get(one.id) ?? 0)),
+    0,
+  );
   const starred = favorites.filter(ofChosen);
   const others = listed.slice(favorites.length).filter(ofChosen);
   const list = (label: string, shown: Participant[], star = false) => (
@@ -144,6 +161,9 @@ export function ChatList({
               total={total}
               only={only}
               choose={setChosen}
+              unseen={
+                hidden > 0 ? t("chat.unread", { count: hidden }) : undefined
+              }
             />
           </div>
         )}

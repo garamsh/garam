@@ -1,12 +1,14 @@
+import { UnreadDot } from "@garam/design/components/unread-dot";
 import { orgColor } from "@garam/design/lib/org-color";
 import { Button } from "@garam/design/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
-import { CheckIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
+import { ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 
 import { useLanguage, useT } from "./i18n";
 import { objectParticle } from "./josa";
@@ -38,12 +40,15 @@ export function OrgFilter({
   only,
   choose,
   menu = false,
+  unseen,
 }: {
   orgs: FilteredOrg[];
   total: number;
   only: string | undefined;
   choose: (org: string | undefined) => void;
   menu?: boolean;
+  // Says what is unread in the organizations the choice leaves out.
+  unseen?: string;
 }) {
   const t = useT();
   if (orgs.length === 0) return null;
@@ -83,24 +88,26 @@ export function OrgFilter({
           {chosen && <Mark org={chosen} />}
           <span className="truncate">{chosen?.name ?? t("inbox.orgAll")}</span>
           <ChevronDownIcon aria-hidden />
+          {unseen && <UnreadDot label={unseen} />}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-80">
-        {[undefined, ...orgs].map((org) => (
-          <DropdownMenuItem key={org?.id ?? ""} onClick={() => choose(org?.id)}>
-            {org && <Mark org={org} />}
-            <span className="min-w-0 flex-1 truncate">
-              {org?.name ?? t("inbox.orgAll")}
-            </span>
-            <span className="text-muted-foreground">
-              {(org ? org.yours : total) || ""}
-            </span>
-            <CheckIcon
-              aria-hidden
-              className={only === org?.id ? undefined : "invisible"}
-            />
-          </DropdownMenuItem>
-        ))}
+        <DropdownMenuRadioGroup
+          value={only ?? ""}
+          onValueChange={(org) => choose(org || undefined)}
+        >
+          {[undefined, ...orgs].map((org) => (
+            <DropdownMenuRadioItem key={org?.id ?? ""} value={org?.id ?? ""}>
+              {org && <Mark org={org} />}
+              <span className="min-w-0 flex-1 truncate">
+                {org?.name ?? t("inbox.orgAll")}
+              </span>
+              <span className="text-muted-foreground">
+                {(org ? org.yours : total) || ""}
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

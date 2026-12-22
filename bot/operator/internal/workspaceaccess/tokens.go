@@ -1,8 +1,11 @@
 package workspaceaccess
 
 import (
+	"context"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"time"
 
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
@@ -10,6 +13,11 @@ import (
 
 // maxTokenLife bounds a session token's life (TOK-1).
 const maxTokenLife = time.Hour
+
+// unreadLife is the life answered of every token of a call made while a controller-mode tool could not be
+// said served or not: a client writes them again within two thirds of it (TOK-2), and so asks for the
+// tools anew. The tokens are valid as long as their issuers made them.
+const unreadLife = 90
 
 // tokens answers the session's model key and tool tokens from the issuers, keeping none past the answer,
 // and no subject the call carries (TOK-1).
@@ -23,6 +31,9 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 	if err != nil {
 		return err
 	}
+	// Asked before the tools are read, so a read that lands between the two is not missed.
+	unread := t.place.Controllers != nil && len(c.declared.ControllerTools) > 0 &&
+		t.place.Controllers.Unread(ctx, c.bot, c.declared.UID, c.declared.ControllerTools)
 	tools, err := s.toolsOf(ctx, c, t)
 	if err != nil {
 		return err
@@ -57,10 +68,16 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 	if answer.Model, err = model.ModelKey(ctx, c.bot, c.declared.UID, route); err != nil {
 		return fmt.Errorf("obtain the session's model key: %w", err)
 	}
-	if len(tools) > 0 {
-		if answer.Tools, err = issuer.ToolTokens(ctx, c.bot, c.declared.UID, tools, request.Subjects); err != nil {
+	proxied := slices.DeleteFunc(slices.Clone(tools), func(t PlaceTool) bool { return t.Controller })
+	if len(proxied) > 0 {
+		issued, err := issuer.ToolTokens(ctx, c.bot, c.declared.UID, proxied, request.Subjects)
+		if err != nil {
 			return fmt.Errorf("obtain the session's tool tokens: %w", err)
 		}
+		maps.Copy(answer.Tools, issued)
+	}
+	if err := controllerTokens(ctx, c, t.place.Controllers, tools, answer.Tools); err != nil {
+		return err
 	}
 	life := int64(maxTokenLife / time.Second)
 	if answer.Model.Token == "" || answer.Model.ExpiresIn > life || len(answer.Tools) != len(tools) {
@@ -71,6 +88,35 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 			return fmt.Errorf("the issuer answered no token for a tool, or one past an hour")
 		}
 	}
+	if unread {
+		shorten(&answer)
+	}
 	writeJSON(w, http.StatusOK, answer)
 	return nil
+}
+
+// controllerTokens adds to into the token of each controller-mode tool of tools.
+func controllerTokens(
+	ctx context.Context, c caller, issuer ControllerIssuer, tools []PlaceTool, into map[string]access.Token,
+) error {
+	for _, tool := range tools {
+		if !tool.Controller {
+			continue
+		}
+		token, err := issuer.ControllerToken(ctx, c.bot, c.declared.UID, tool.Name)
+		if err != nil {
+			return fmt.Errorf("issue the controller-mode tool's token: %w", err)
+		}
+		into[tool.Name] = token
+	}
+	return nil
+}
+
+// shorten answers no token of answer a life above unreadLife.
+func shorten(answer *access.SessionTokens) {
+	answer.Model.ExpiresIn = min(answer.Model.ExpiresIn, unreadLife)
+	for name, token := range answer.Tools {
+		token.ExpiresIn = min(token.ExpiresIn, unreadLife)
+		answer.Tools[name] = token
+	}
 }

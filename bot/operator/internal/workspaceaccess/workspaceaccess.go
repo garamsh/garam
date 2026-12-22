@@ -32,6 +32,9 @@ type Declared struct {
 	Attachments map[string]Attachment
 	// Tools are the names of the tools it may call.
 	Tools []string
+	// ControllerTools are the names of those of Tools that are controller-mode entries (interface 1's
+	// TOOL-1).
+	ControllerTools []string
 	// Services are the names of the services its workspace reaches with their own clients
 	// (interface 1 SVC-1).
 	Services []string

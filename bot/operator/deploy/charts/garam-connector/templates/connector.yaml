@@ -140,6 +140,15 @@ spec:
             - --pod-tool-proxy-trust-configmap={{ $.Values.toolProxy.namespace }}/{{ include "garam-connector.toolProxyTrustConfigMap" $ }}
             - --pod-tool-catalog-namespace={{ $.Values.toolProxy.credentialsNamespace }}
             - --tool-proxy-credential-file=/var/run/secrets/garam-tool-proxy/token
+            {{- if $garam }}
+            {{- /* A release tags its images alike, and an image of another release does not know the relay's flags. */}}
+            {{- $connectorTag := $.Values.images.connector | splitList "@" | first | splitList ":" | last }}
+            {{- $proxyTag := $.Values.images.toolProxy | splitList "@" | first | splitList ":" | last }}
+            {{- if and $proxyTag (ne $connectorTag $proxyTag) }}
+            {{- fail (printf "images.connector is tagged %q and images.toolProxy %q: the connector and the tool proxy are upgraded together, to the images of one release" $connectorTag $proxyTag) }}
+            {{- end }}
+            - --tool-relay-address=:{{ include "garam-connector.toolRelayPort" $ }}
+            {{- end }}
             {{- range $.Values.toolProxy.apiAudiences }}
             - --api-audience={{ . }}
             {{- end }}
@@ -177,6 +186,10 @@ spec:
           ports:
             - name: bot-token
               containerPort: {{ include "garam-connector.botTokenPort" . }}
+            {{- if and $garam $tools }}
+            - name: tool-relay
+              containerPort: {{ include "garam-connector.toolRelayPort" . }}
+            {{- end }}
           resources:
             {{- toYaml $c.resources | nindent 12 }}
           securityContext:
@@ -286,6 +299,11 @@ spec:
     - name: bot-token
       port: {{ include "garam-connector.botTokenPort" . }}
       targetPort: bot-token
+    {{- if and $garam $tools }}
+    - name: tool-relay
+      port: {{ include "garam-connector.toolRelayPort" . }}
+      targetPort: tool-relay
+    {{- end }}
 {{- with $c.tokenBroker.senders }}
 ---
 # Where an egress gateway asks for app connection tokens: the gateway's token broker address takes token-broker
@@ -378,6 +396,19 @@ spec:
         - protocol: TCP
           port: {{ include "garam-connector.botTokenPort" $ }}
     {{- end }}
+    {{- if and $garam $tools }}
+    # The tool proxy, which relays the declared bots' task tools on a port of their own.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.toolProxy.namespace }}
+          podSelector:
+            matchLabels:
+              {{- include "garam-connector.selector" (dict "root" . "program" "tool-proxy") | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ include "garam-connector.toolRelayPort" . }}
+    {{- end }}
   egress:
     {{- if not $garam }}
     {{- else if .Values.proxy.url }}
@@ -394,6 +425,18 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+    {{- end }}
+    {{- if and $garam $tools (not .Values.proxy.url) }}
+    {{- /* The task routes are at garam's issuer identifier, which may be another address than garamURL's. */}}
+    {{- $apiPort := regexFind ":[0-9]+$" (urlParse $c.garamAudience).host | trimPrefix ":" | default "443" }}
+    {{- if or $c.garamAPIEgressCIDR (ne $apiPort "443") }}
+    - to:
+        - ipBlock:
+            cidr: {{ $c.garamAPIEgressCIDR | default $c.garamEgressCIDR }}
+      ports:
+        - protocol: TCP
+          port: {{ $apiPort }}
+    {{- end }}
     {{- end }}
     {{- if $tools }}
     - to:

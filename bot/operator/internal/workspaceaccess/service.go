@@ -43,6 +43,9 @@ type Place struct {
 	// without Tools answers a Bot that declares tools so (TOK-1).
 	Model ModelIssuer
 	Tools ToolIssuer
+	// Controllers serves the controller-mode tools the place's tool proxy relays to it. Nil serves
+	// none, and so does a place without Tools.
+	Controllers ControllerIssuer
 	// Services binds the routes its workspaces reach their services by, and is nil at a place with no
 	// gateway to bind them: a Bot's service is then held unavailable, and its workspace gets none
 	// (bot ADR 0108).

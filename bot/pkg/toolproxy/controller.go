@@ -50,6 +50,10 @@ type ControllerConfig struct {
 	Now func() time.Time
 	// TokenLife is a tool token's life, at least a second. Zero, or above an hour, is an hour.
 	TokenLife time.Duration
+	// Warming is how long after NewController a token that does not verify is answered to try again later,
+	// rather than as invalid: a place that signs with a new key at each start needs that long to issue
+	// its bots new tokens. Zero answers it as invalid from the start.
+	Warming time.Duration
 	// BotBurst and BotEvery are each bot's limit on the surface. Zero is 120 calls, one back every half
 	// second, as Proxy's.
 	BotBurst int
@@ -67,6 +71,8 @@ type Controller struct {
 	cfg    ControllerConfig
 	tokens *tokens
 	bots   *limits
+	// started is when the Controller was made, which Warming counts from.
+	started time.Time
 }
 
 // NewController returns the Controller under cfg.
@@ -93,9 +99,12 @@ func NewController(cfg ControllerConfig) (*Controller, error) {
 	}
 	return &Controller{
 		cfg: cfg, tokens: &tokens{signing: cfg.SigningKey},
-		bots: &limits{burst: cfg.BotBurst, every: cfg.BotEvery},
+		bots: &limits{burst: cfg.BotBurst, every: cfg.BotEvery}, started: cfg.Now(),
 	}, nil
 }
+
+// warmingRetry is the longest wait, in seconds, a warming Controller asks of a caller.
+const warmingRetry = 30
 
 // Issue signs a tool token of bot's controller-mode entry tool, and answers it with its life. It answers
 // ErrUnknown where the sink holds no such bot or entry.
@@ -151,8 +160,15 @@ func (g *Controller) recovering(serve http.HandlerFunc) http.Handler {
 // serve answers one MCP request of the tool name, as the bot its token names (CALL-2).
 func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) {
 	now := g.cfg.Now()
-	bot, named, err := g.tokens.verify(toolproxy.BearerToken(r.Header.Get(toolproxy.HeaderAuthorization)), now)
+	bearer := toolproxy.BearerToken(r.Header.Get(toolproxy.HeaderAuthorization))
+	bot, named, err := g.tokens.verify(bearer, now)
 	if err != nil {
+		if left := g.cfg.Warming - now.Sub(g.started); bearer != "" && left > 0 {
+			w.Header().Set(toolproxy.HeaderRetryAfter, strconv.Itoa(min(warmingRetry, int(left/time.Second)+1)))
+			writeError(w, http.StatusServiceUnavailable, toolproxy.CodeTemporarilyUnavailable,
+				"the tool is starting again and this token is from before: try again shortly")
+			return
+		}
 		w.Header().Set(toolproxy.HeaderAuthenticate, `Bearer error="invalid_token"`)
 		writeError(w, http.StatusUnauthorized, toolproxy.CodeInvalidToken, "the tool token is missing, invalid or expired")
 		return

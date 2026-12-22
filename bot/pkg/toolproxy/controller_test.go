@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -249,4 +250,39 @@ func TestController_AnswersAListedToolTheClientNoLongerHoldsAsAnUnknownTool(t *t
 	require.True(t, errors.As(err, &rpc), "a JSON-RPC error, got %v", err)
 	assert.Equal(t, int64(toolproxy.UnknownToolCode), rpc.Code)
 	assert.Empty(t, g.sink.taken())
+}
+
+// A place that signs with a new key at each start says to try again while it issues its bots new
+// tokens, and takes a new token at once.
+func TestController_AsksATokenFromBeforeAStartToTryAgainWhileWarming(t *testing.T) {
+	sink := &memorySink{bot: toolproxy.Bot{Name: "ada", UID: "uid-ada"}}
+	now := time.Now()
+	clock := func() time.Time { return now }
+	start := func() *controllerRig {
+		mode, err := toolproxy.NewController(toolproxy.ControllerConfig{
+			Sink: sink, SigningKey: newKey(t), Now: clock, Warming: 10 * time.Minute,
+		})
+		require.NoError(t, err)
+		server := httptest.NewServer(mode.Surface())
+		t.Cleanup(server.Close)
+		return &controllerRig{sink: sink, mode: mode, server: server}
+	}
+	old, _, err := start().mode.Issue(t.Context(), sink.bot, "hub")
+	require.NoError(t, err)
+	restarted := start()
+
+	status, code := restarted.post(t, "hub", old)
+	assert.Equal(t, http.StatusServiceUnavailable, status)
+	assert.Equal(t, toolproxyapi.CodeTemporarilyUnavailable, code)
+	status, _ = restarted.post(t, "hub", "")
+	assert.Equal(t, http.StatusUnauthorized, status, "a request with no token is not one from before the start")
+	token, _, err := restarted.mode.Issue(t.Context(), sink.bot, "hub")
+	require.NoError(t, err)
+	_, err = restarted.connect(t, "hub", token)
+	require.NoError(t, err)
+
+	now = now.Add(10 * time.Minute)
+	status, code = restarted.post(t, "hub", old)
+	assert.Equal(t, http.StatusUnauthorized, status)
+	assert.Equal(t, toolproxyapi.CodeInvalidToken, code)
 }

@@ -39,6 +39,8 @@ const (
 	proxyTrust           = "garam-tool-proxy-trust"
 	proxyPort            = 8443
 	proxyIssuePort       = 8444
+	// toolRelayPort is the connector's port the proxy relays the task tools to.
+	toolRelayPort = 8445
 	// proxyCredentialPath is where the connector's credential of the proxy's audience is mounted, from
 	// the volume proxyCredential.
 	proxyCredentialPath = "/var/run/secrets/garam-tool-proxy"
@@ -138,6 +140,8 @@ func TestChart_RunsTheToolProxyOnlyWhereItIsOn(t *testing.T) {
 		"--trust-configmap=" + proxyTrust,
 		"--signing-key-secret=" + proxySigningSecret,
 		"--issuer=" + releaseNamespace + "/" + releaseName + "-connector",
+		fmt.Sprintf("--relay-url=https://garam-connector.%s.svc:%d", releaseNamespace, toolRelayPort),
+		"--relay-trust-configmap=" + releaseNamespace + "/garam-connector-trust",
 		"--own-ranges=10.96.0.0/12,10.244.0.0/16",
 	}
 	if strings.Join(container.Args, " ") != strings.Join(wantArgs, " ") {
@@ -208,7 +212,7 @@ func TestChart_GrantsTheProxyItsRightsAlone(t *testing.T) {
 			"configmaps update [" + proxyTrust + "]",
 		},
 		credentialsNamespace + "/" + proxyName + "-credentials": {unnamedSecretGet},
-		releaseNamespace + "/" + proxyName + "-pods":            {"pods get []"},
+		releaseNamespace + "/" + proxyName + "-pods":            {"pods get []", "configmaps get [garam-connector-trust]"},
 	}
 	for key, rights := range want {
 		role, ok := all[key]
@@ -466,7 +470,7 @@ func TestChart_AdmitsTheConnectorAndThePodWorkspacesToTheProxyAlone(t *testing.T
 		fmt.Sprint(workspacePeer.PodSelector.MatchExpressions) != everyWorkspacePod {
 		t.Errorf("the proxy's tool surface admits %+v, want the workspace namespace's workspace Pods", workspacePeer)
 	}
-	wantEgress := []string{anyAddressOn443, anyIPv6AddressOn443, dnsEgress, apiEgress}
+	wantEgress := []string{relayPeer, anyAddressOn443, anyIPv6AddressOn443, dnsEgress, apiEgress}
 	if got := egress(proxy.Spec.Egress); strings.Join(got, "; ") != strings.Join(wantEgress, "; ") {
 		t.Errorf("the proxy's egress = %v, want %v", got, wantEgress)
 	}
@@ -519,6 +523,11 @@ func TestChart_RefusesAnIncompleteToolProxy(t *testing.T) {
 		"with an image not pinned by digest": {
 			[]string{"--set=images.toolProxy=example.com/garam/bot/operator-tool-proxy:0123456789ab"},
 			"must be <repository>:<tag>@sha256:<digest>",
+		},
+		"beside a connector of another release": {
+			[]string{"--set=images.toolProxy=example.com/garam/bot/operator-tool-proxy:abcdefabcdef@sha256:" +
+				strings.Repeat("7", 64)},
+			"the connector and the tool proxy are upgraded together",
 		},
 		"without its namespace": {
 			[]string{"--set=toolProxy.namespace="},
@@ -735,5 +744,94 @@ func TestChart_RefusesTheAgentSandboxPlaceTheChartsToolProxyWithoutItsWay(t *tes
 				t.Fatalf("helm template = %v, want %q", err, c.want)
 			}
 		})
+	}
+}
+
+// relayPeer is the proxy's egress to the connector, on the task tools' port alone.
+var relayPeer = fmt.Sprintf("map[kubernetes.io/metadata.name:%s]/map[app.kubernetes.io/instance:%s "+
+	"app.kubernetes.io/name:connector] TCP/%d", releaseNamespace, releaseName, toolRelayPort)
+
+// TestChart_OpensTheTaskToolsRelayFromTheProxyToTheConnectorAlone checks the one way the task tools add:
+// the proxy reaches the connector on their port, and no workspace does.
+func TestChart_OpensTheTaskToolsRelayFromTheProxyToTheConnectorAlone(t *testing.T) {
+	on := render(t, proxyValues...)
+	connector := named[appsv1.Deployment](t, on, "Deployment", releaseNamespace, releaseName+"-connector")
+	relayAddress := fmt.Sprintf("--tool-relay-address=:%d", toolRelayPort)
+	if args := connector.Spec.Template.Spec.Containers[0].Args; !slices.Contains(args, relayAddress) {
+		t.Errorf("the connector's arguments = %v, want its relay address", args)
+	}
+	var admitted []string
+	for _, rule := range policy(t, on, "connector").Spec.Ingress {
+		for _, port := range rule.Ports {
+			if port.Port.IntValue() != toolRelayPort {
+				continue
+			}
+			for _, peer := range rule.From {
+				admitted = append(admitted, peer.NamespaceSelector.MatchLabels["kubernetes.io/metadata.name"]+"/"+
+					peer.PodSelector.MatchLabels["app.kubernetes.io/name"])
+			}
+			if len(rule.Ports) != 1 {
+				t.Errorf("the relay's rule admits %+v, want its port alone", rule.Ports)
+			}
+		}
+	}
+	if fmt.Sprint(admitted) != "["+proxyNamespace+"/tool-proxy]" {
+		t.Errorf("the connector admits %v on the relay port, want the tool proxy's Pods alone", admitted)
+	}
+	service := named[corev1.Service](t, on, "Service", releaseNamespace, "garam-connector")
+	if !slices.ContainsFunc(service.Spec.Ports, func(p corev1.ServicePort) bool { return p.Port == toolRelayPort }) {
+		t.Errorf("the connector's Service = %+v, want the relay port", service.Spec.Ports)
+	}
+
+	for name, values := range map[string][]string{
+		"with toolProxy off": workspaceValues,
+		"with garam off":     append(slices.Clone(garamOffValues), proxyValues...),
+	} {
+		off := render(t, values...)
+		for _, deployment := range typed[appsv1.Deployment](t, off, "Deployment") {
+			for _, arg := range deployment.Spec.Template.Spec.Containers[0].Args {
+				if strings.Contains(arg, "relay") {
+					t.Errorf("%s, %s is given %s", name, deployment.Name, arg)
+				}
+			}
+		}
+		for _, p := range typed[networkingv1.NetworkPolicy](t, off, "NetworkPolicy") {
+			if rules := fmt.Sprint(p.Spec.Ingress, p.Spec.Egress); strings.Contains(rules, fmt.Sprint(toolRelayPort)) {
+				t.Errorf("%s, NetworkPolicy %s opens the relay port", name, p.Name)
+			}
+		}
+	}
+}
+
+// The task routes are at garam's issuer identifier, which may be another address than garamURL's.
+func TestChart_OpensTheIssuersAddressWhereItIsNotTheOneGaramURLIsReachedAt(t *testing.T) {
+	egress := func(t *testing.T, values ...string) []string {
+		t.Helper()
+		var opened []string
+		on := render(t, append(slices.Clone(proxyValues), values...)...)
+		for _, rule := range policy(t, on, "connector").Spec.Egress {
+			for _, peer := range rule.To {
+				if peer.IPBlock == nil {
+					continue
+				}
+				for _, port := range rule.Ports {
+					opened = append(opened, fmt.Sprintf("%s:%d", peer.IPBlock.CIDR, port.Port.IntValue()))
+				}
+			}
+		}
+		return opened
+	}
+	narrowed := "--set=connector.garamEgressCIDR=192.0.2.1/32"
+
+	if got := egress(t, narrowed); slices.Contains(got, "192.0.2.2/32:443") {
+		t.Fatalf("control: the connector's egress = %v", got)
+	}
+	got := egress(t, narrowed, "--set=connector.garamAPIEgressCIDR=192.0.2.2/32")
+	if !slices.Contains(got, "192.0.2.2/32:443") || !slices.Contains(got, "192.0.2.1/32:443") {
+		t.Errorf("the connector's egress = %v, want garamURL's range and the issuer's", got)
+	}
+	got = egress(t, narrowed, "--set=connector.garamAudience=https://garam.example:8443/api")
+	if !slices.Contains(got, "192.0.2.1/32:8443") {
+		t.Errorf("the connector's egress = %v, want the issuer's port", got)
 	}
 }

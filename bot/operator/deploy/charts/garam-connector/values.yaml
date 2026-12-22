@@ -59,6 +59,10 @@ connector:
     key: ca.crt
   # garamEgressCIDR is the address range garam is reached at on 443 where no proxy is set.
   garamEgressCIDR: 0.0.0.0/0
+  # garamAPIEgressCIDR is the address range garamAudience's host is reached at where no proxy is set, which
+  # the task tools of a bot the cluster declares are called at, at its port or 443. Empty is garamEgressCIDR:
+  # set it where that range is narrowed to garamURL's address and the issuer's is another.
+  garamAPIEgressCIDR: ""
   # garamMachine is garam's machine listener, where a Bot of garam's controller binding, named garam,
   # long-polls its mailbox for its tasks (garam's pollBotMailbox): url as a Bot's Pod dials it, and origin
   # garam's machine origin, which every proof and message signature names. Set, the chart renders garam's

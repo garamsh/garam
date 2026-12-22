@@ -62,6 +62,24 @@ func (s *service) Serve(ctx context.Context, listener net.Listener) error {
 		defer cancel()
 		return server.Shutdown(shutdown)
 	})
+	if s.cfg.RelayListener != nil {
+		relayed := &http.Server{
+			Handler: s.cfg.Relayed, TLSConfig: server.TLSConfig.Clone(), ReadHeaderTimeout: readTimeout,
+			ErrorLog: server.ErrorLog,
+		}
+		group.Go(func() error {
+			if err := relayed.ServeTLS(s.cfg.RelayListener, "", ""); !errors.Is(err, http.ErrServerClosed) {
+				return err
+			}
+			return nil
+		})
+		group.Go(func() error {
+			<-ctx.Done()
+			shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), readTimeout)
+			defer cancel()
+			return relayed.Shutdown(shutdown)
+		})
+	}
 	group.Go(func() error { return s.renew(ctx, served, current) })
 	return group.Wait()
 }

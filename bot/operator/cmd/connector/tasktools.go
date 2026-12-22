@@ -1,0 +1,218 @@
+package main
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"slices"
+	"sync/atomic"
+	"time"
+
+	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/toolproxy"
+
+	"github.com/garamsh/garam/bot/operator/internal/bottasks"
+	"github.com/garamsh/garam/bot/operator/internal/bottoken"
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
+)
+
+const (
+	// toolTokenLife is the life of a token of the task tools: short, as the workspace that holds it runs
+	// code the place does not trust.
+	toolTokenLife = 10 * time.Minute
+	// toolWarming is how long after a start a token of the start before is answered to try again: a
+	// workspace obtains a new one once its Bot's credential is issued again, which may take that long.
+	toolWarming = 10 * time.Minute
+	// unreadSettle is how long after a Bot was answered no task tools for want of the declarations its
+	// calls are still taken for unread: the workspace read and the tokens call of one renewal are two.
+	unreadSettle = 30 * time.Second
+)
+
+// errBotsNotRead is a Bot asked for before the declarations were read since this start.
+var errBotsNotRead = errors.New("the cluster's declarations are not read yet")
+
+// hubBots answers the task tools the declared Bots that declare them.
+type hubBots struct {
+	record       string
+	declarations declaration.Service
+	bots         workspaceaccess.Bots
+}
+
+var _ bottasks.Bots = hubBots{}
+
+// Bot implements bottasks.Bots: the Bot of bot's namespace, name and uid, where it declares the
+// controller-mode entry and this record applied it from a declaration it holds now.
+func (h hubBots) Bot(ctx context.Context, bot toolproxy.Bot) (bottasks.Bot, bool, error) {
+	if _, read := h.declarations.Status(); !read {
+		return bottasks.Bot{}, false, errBotsNotRead
+	}
+	applied, ok := h.declarations.Bot(bot.Namespace, bot.Name)
+	if !ok || applied.UID != bot.UID {
+		return bottasks.Bot{}, false, nil
+	}
+	declared, ok, err := h.bots.Bot(ctx, workspaceaccess.Bot{Namespace: bot.Namespace, Name: bot.Name})
+	if err != nil || !ok || declared.UID != bot.UID || !slices.Contains(declared.ControllerTools, bottasks.Tool) {
+		return bottasks.Bot{}, false, err
+	}
+	grn := applied.GRN
+	if grn == "" {
+		made, err := bottoken.BotGRN(h.record, applied.DeclarationID)
+		if err != nil {
+			return bottasks.Bot{}, false, err
+		}
+		grn = string(made)
+	}
+	return bottasks.Bot{GRN: grn}, true, nil
+}
+
+// taskTools is the connector's controller-mode tools: what interface 7 answers of them, and the surface
+// the tool proxy relays to. Its fields are bound by connectGaram before anything is served, and while
+// they are not, as with garam off, it serves no Bot.
+type taskTools struct {
+	bots       bottasks.Bots
+	controller *toolproxy.Controller
+	// unread is when a Bot was last answered no task tools for want of the declarations, in Unix
+	// nanoseconds.
+	unread atomic.Int64
+}
+
+var _ workspaceaccess.ControllerIssuer = (*taskTools)(nil)
+
+// bind makes the task tools over cfg, their surface signing with a key made now.
+func (t *taskTools) bind(cfg bottasks.Config, log *slog.Logger) error {
+	service, err := bottasks.NewService(cfg)
+	if err != nil {
+		return err
+	}
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return fmt.Errorf("make the tool tokens' key: %w", err)
+	}
+	controller, err := toolproxy.NewController(toolproxy.ControllerConfig{
+		Sink: service, SigningKey: key, TokenLife: toolTokenLife, Warming: toolWarming, Now: cfg.Now, Log: log,
+	})
+	if err != nil {
+		return err
+	}
+	t.bots, t.controller = cfg.Bots, controller
+	return nil
+}
+
+// Served implements workspaceaccess.ControllerIssuer. A Bot the cluster's declarations are not yet read
+// for is served none, so its other tools are answered meanwhile.
+func (t *taskTools) Served(
+	ctx context.Context, bot workspaceaccess.Bot, uid string, declared []string,
+) ([]string, error) {
+	if t.controller == nil || !slices.Contains(declared, bottasks.Tool) {
+		return nil, nil
+	}
+	_, ok, err := t.bots.Bot(ctx, toolproxy.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: uid})
+	switch {
+	case errors.Is(err, errBotsNotRead):
+		t.unread.Store(time.Now().UnixNano())
+		return nil, nil
+	case err != nil || !ok:
+		return nil, err
+	}
+	return []string{bottasks.Tool}, nil
+}
+
+// Unread implements workspaceaccess.ControllerIssuer.
+func (t *taskTools) Unread(ctx context.Context, bot workspaceaccess.Bot, uid string, declared []string) bool {
+	if t.controller == nil || !slices.Contains(declared, bottasks.Tool) {
+		return false
+	}
+	if last := t.unread.Load(); last != 0 && time.Since(time.Unix(0, last)) < unreadSettle {
+		return true
+	}
+	_, _, err := t.bots.Bot(ctx, toolproxy.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: uid})
+	return errors.Is(err, errBotsNotRead)
+}
+
+// ControllerToken implements workspaceaccess.ControllerIssuer.
+func (t *taskTools) ControllerToken(
+	ctx context.Context, bot workspaceaccess.Bot, uid, tool string,
+) (access.Token, error) {
+	if t.controller == nil {
+		return access.Token{}, errors.New("the place serves no controller-mode tool")
+	}
+	token, life, err := t.controller.Issue(ctx, toolproxy.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: uid}, tool)
+	if err != nil {
+		return access.Token{}, err
+	}
+	return access.Token{Token: token, ExpiresIn: int64(life / time.Second)}, nil
+}
+
+// newTaskTools returns the task tools, unbound, and has env's places answer them where address serves them.
+func newTaskTools(address string, env *workspaceEnv) *taskTools {
+	tasks := &taskTools{}
+	if address != "" {
+		env.controllers = tasks
+	}
+	return tasks
+}
+
+// relayOn gives tokens the relay's listener at address and what it serves, where the task tools are bound.
+func (t *taskTools) relayOn(address string, tokens *bottoken.Config) error {
+	if t.controller == nil {
+		return nil
+	}
+	relay, err := net.Listen("tcp", address)
+	if err != nil {
+		return fmt.Errorf("listen for the tool proxy: %w", err)
+	}
+	tokens.RelayListener, tokens.Relayed = relay, t.relayed()
+	return nil
+}
+
+// relayed serves the task tools at the path the tool proxy relays them by (interface 8's CTRL-4), and
+// nothing else.
+func (t *taskTools) relayed() http.Handler {
+	socket := t.controller.Socket(bottasks.Tool)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.EscapedPath() != interface8.ControllerPath+bottasks.Tool {
+			http.NotFound(w, r)
+			return
+		}
+		at := r.Clone(r.Context())
+		at.URL.Path, at.URL.RawPath = "/", ""
+		socket.ServeHTTP(w, at)
+	})
+}
+
+// taskClient reaches garam's task routes at its issuer identifier, which a public certificate or the
+// configured root may serve, and follows no redirect, which would carry a bot's token where it pointed.
+func taskClient(rootFile string) (*http.Client, error) {
+	root, err := os.ReadFile(rootFile)
+	if err != nil {
+		return nil, fmt.Errorf("read the garam root file: %w", err)
+	}
+	roots, err := x509.SystemCertPool()
+	if err != nil {
+		return nil, fmt.Errorf("read the system's roots: %w", err)
+	}
+	if !roots.AppendCertsFromPEM(root) {
+		return nil, fmt.Errorf("%s holds no PEM certificate", rootFile)
+	}
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return nil, errors.New("the default HTTP transport is not an *http.Transport")
+	}
+	transport := base.Clone()
+	transport.TLSClientConfig = &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}
+	return &http.Client{
+		Timeout: requestTimeout, Transport: transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}, nil
+}

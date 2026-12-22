@@ -94,7 +94,8 @@ func TestBotTasks_ReadsATaskWithItsPageItsMovesAndItsQuestions(t *testing.T) {
 
 // TestBotTasks_AsksForMessageSendOnlyToGiveATaskToAnother holds the
 // scope of each write: the message one is beside the write one in the
-// same token, and only where a task goes to someone else.
+// same token, and only where a task or a question goes to someone new.
+// A question is first read for whether who it is put to is new.
 func TestBotTasks_AsksForMessageSendOnlyToGiveATaskToAnother(t *testing.T) {
 	const kim = "grn:acme/iam/user/kim"
 	write, both := []string{"iam:document.write"}, []string{"iam:document.write", "iam:message.send"}
@@ -118,18 +119,25 @@ func TestBotTasks_AsksForMessageSendOnlyToGiveATaskToAnother(t *testing.T) {
 			_, err := b.Move(t.Context(), "p", tasktool.MoveDraft{Move: tasktool.MoveTake, Over: "m2"})
 			return err
 		}, write},
-		"ask": {func(b tasktool.Tasks) error {
+		"ask someone on the task": {func(b tasktool.Tasks) error {
 			_, err := b.Move(t.Context(), "p", tasktool.MoveDraft{Move: tasktool.MoveAsk, Over: "m2", To: kim, Ask: &tasktool.Ask{Text: "Now?"}})
 			return err
 		}, write},
+		"ask someone new": {func(b tasktool.Tasks) error {
+			_, err := b.Move(t.Context(), "p", tasktool.MoveDraft{Move: tasktool.MoveAsk, Over: "m2", To: "grn:acme/iam/user/lee", Ask: &tasktool.Ask{Text: "Now?"}})
+			return err
+		}, both},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			client, garam := botClient(t, taskGaram(map[string]string{}))
 			require.NoError(t, c.do(account.RegisteredBots{Client: client}.Tasks(keeper{}).As("keeper", "")))
 			calls := garam.seen()
-			require.Len(t, calls, 1)
-			assert.ElementsMatch(t, c.want, calls[0].Scope)
+			require.NotEmpty(t, calls)
+			for _, read := range calls[:len(calls)-1] {
+				assert.Equal(t, []string{"iam:document.read"}, read.Scope, read.Route)
+			}
+			assert.ElementsMatch(t, c.want, calls[len(calls)-1].Scope)
 		})
 	}
 }

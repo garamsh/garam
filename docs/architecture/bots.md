@@ -170,6 +170,13 @@ How garam-server stores, wakes and judges these is garam-server's
   is noted once for each change into it (#2902, #2747), and
   `getBotUsage` answers the month's notices. No default cluster
   exists to stop one ([ADR-0350](./adr/0350-garam-ships-no-default-bot-cluster-and-no-connector-module.md)).
+- **A bot declared on a cluster works tasks** by the nine task tools
+  below, declared as its controller-mode tool `hub`. Its connector
+  serves them with a delegated token bound to the connector's key, and
+  the workspace holds a ten-minute tool token the place's tool proxy
+  relays; it is bound by IAM and thirty sends an hour, with no hold
+  ([ADR-0383](./adr/0383-a-bot-declared-on-a-cluster-works-tasks-through-its-places-connector-which-holds-its-garam-token-and-gives-the-workspace-a-tool-token.md)).
+  garam's rule that admits such a bot is not built (garam-server#166).
 - **A bot works in Cowork through twenty-one hub tools**, a bot of the
   owner's in the personal Cowork on its PC as a participant, a bot
   registered with an organization in that organization's Cowork as

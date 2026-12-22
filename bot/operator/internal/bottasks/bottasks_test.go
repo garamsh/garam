@@ -1,0 +1,298 @@
+package bottasks_test
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/go-jose/go-jose/v4"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/bot/api/tasktool/tasktooltest"
+	"github.com/garamsh/garam/bot/operator/internal/bottasks"
+	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
+	"github.com/garamsh/garam/bot/pkg/toolproxy"
+)
+
+const (
+	kim           = "grn:acme/iam/user/kim"
+	botsNamespace = "bots"
+)
+
+var (
+	keeper = toolproxy.Bot{Namespace: botsNamespace, Name: "keeper", UID: "u-1"}
+	other  = toolproxy.Bot{Namespace: botsNamespace, Name: "other", UID: "u-2"}
+)
+
+type exchange struct {
+	bot, audience, jkt string
+	scope              []string
+}
+
+// delegation signs a token named for its exchange, or refuses with err.
+type delegation struct {
+	mu   sync.Mutex
+	took []exchange
+	err  error
+}
+
+func (d *delegation) Exchange(_ context.Context, bot string, _ any, jkt, audience string, scope []string) (machinetoken.Delegated, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.err != nil {
+		return machinetoken.Delegated{}, d.err
+	}
+	d.took = append(d.took, exchange{bot: bot, audience: audience, jkt: jkt, scope: scope})
+	return machinetoken.Delegated{AccessToken: "token." + base64.RawURLEncoding.EncodeToString([]byte(bot))}, nil
+}
+
+func (d *delegation) exchanges() []exchange {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]exchange(nil), d.took...)
+}
+
+// bots holds the Bots this cluster has.
+type bots map[toolproxy.Bot]bottasks.Bot
+
+func (b bots) Bot(_ context.Context, bot toolproxy.Bot) (bottasks.Bot, bool, error) {
+	held, ok := b[bot]
+	return held, ok, nil
+}
+
+type clock struct{ now time.Time }
+
+func (c *clock) read() time.Time { return c.now }
+
+func serve(t *testing.T, handler http.Handler, held bots, d *delegation, at *clock) *bottasks.Service {
+	t.Helper()
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	service, err := bottasks.NewService(bottasks.Config{
+		Bots: held, Delegation: d, Garam: server.URL, HTTP: server.Client(), Now: at.read,
+	})
+	require.NoError(t, err)
+	return service
+}
+
+func both() bots {
+	return bots{keeper: {GRN: tasktooltest.Bot}, other: {GRN: "grn:acme/iam/bot/other"}}
+}
+
+// said is what a call of the MCP tool name by bot is answered.
+func said(t *testing.T, s *bottasks.Service, bot toolproxy.Bot, name, arguments string) (string, bool) {
+	t.Helper()
+	answer, err := s.CallControllerTool(t.Context(), bot, bottasks.Tool, name, json.RawMessage(arguments))
+	require.NoError(t, err)
+	require.Len(t, answer.Content, 1)
+	var block struct{ Type, Text string }
+	require.NoError(t, json.Unmarshal(answer.Content[0], &block))
+	require.Equal(t, "text", block.Type)
+	return block.Text, answer.IsError
+}
+
+func TestService_ActsAsTheDesktopDoes(t *testing.T) {
+	tasktooltest.Run(t, func(t *testing.T, garam http.Handler) tasktooltest.Subject {
+		d := &delegation{}
+		s := serve(t, garam, both(), d, &clock{now: time.Now()})
+		tasks, err := s.TasksOf(tasktooltest.Bot)
+		require.NoError(t, err)
+		return tasktooltest.Subject{Tasks: tasks, Scopes: func() [][]string {
+			exchanges := d.exchanges()
+			out := make([][]string, 0, len(exchanges))
+			for _, e := range exchanges {
+				out = append(out, e.scope)
+			}
+			return out
+		}}
+	})
+}
+
+func TestService_CountsToTheHoursLimitWhatTheDesktopChecks(t *testing.T) {
+	tasktooltest.RunLimit(t, func(t *testing.T, garam http.Handler) func(tool, arguments string) error {
+		s := serve(t, garam, both(), &delegation{}, &clock{now: time.Now()})
+		tasks, err := s.TasksOf(tasktooltest.Bot)
+		require.NoError(t, err)
+		return func(tool, arguments string) error {
+			_, err := tasktool.Call(t.Context(), tasks, tool, json.RawMessage(arguments))
+			return err
+		}
+	})
+}
+
+func TestService_OffersTheTaskToolsToADeclaredBotAlone(t *testing.T) {
+	s := serve(t, http.NotFoundHandler(), both(), &delegation{}, &clock{now: time.Now()})
+
+	offered, err := s.ControllerTools(t.Context(), keeper, bottasks.Tool)
+
+	require.NoError(t, err)
+	names := make([]string, 0, len(offered))
+	for _, tool := range offered {
+		names = append(names, tool.Name)
+		assert.True(t, tasktool.Is(tool.Name))
+	}
+	assert.Len(t, names, len(tasktool.Tools()))
+	// A Bot that is gone, one of the name made again, and another entry hold nothing.
+	for _, gone := range []toolproxy.Bot{{Namespace: botsNamespace, Name: "gone", UID: "u-1"}, {Namespace: botsNamespace, Name: "keeper", UID: "u-3"}} {
+		_, err = s.ControllerTools(t.Context(), gone, bottasks.Tool)
+		assert.ErrorIs(t, err, toolproxy.ErrUnknown)
+		_, err = s.CallControllerTool(t.Context(), gone, bottasks.Tool, tasktool.ListTasks, json.RawMessage(`{}`))
+		assert.ErrorIs(t, err, toolproxy.ErrUnknown)
+	}
+	_, err = s.ControllerTools(t.Context(), keeper, "other")
+	assert.ErrorIs(t, err, toolproxy.ErrUnknown)
+	_, err = s.CallControllerTool(t.Context(), keeper, bottasks.Tool, "send_mail", json.RawMessage(`{}`))
+	assert.ErrorIs(t, err, toolproxy.ErrUnknownTool)
+}
+
+// TestService_ActsAsTheCallersBotAlone holds that the token alone names who acts: no argument does.
+func TestService_ActsAsTheCallersBotAlone(t *testing.T) {
+	d := &delegation{}
+	var proofs, authorizations []string
+	s := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proofs = append(proofs, r.Header.Get("DPoP"))
+		authorizations = append(authorizations, r.Header.Get("Authorization"))
+		_, _ = io.WriteString(w, `{"tasks":[]}`)
+	}), both(), d, &clock{now: time.Now()})
+
+	_, failed := said(t, s, keeper, tasktool.ListTasks, `{}`)
+	require.False(t, failed)
+	_, failed = said(t, s, other, tasktool.ListTasks, `{}`)
+	require.False(t, failed)
+	text, failed := said(t, s, keeper, tasktool.ListTasks, `{"bot":"other"}`)
+
+	assert.True(t, failed, "an argument naming a bot is none of the tool's: %s", text)
+	took := d.exchanges()
+	require.Len(t, took, 2)
+	assert.Equal(t, []string{tasktooltest.Bot, "grn:acme/iam/bot/other"}, []string{took[0].bot, took[1].bot})
+	require.Len(t, proofs, 2)
+	// The proof is by the key the token was asked to be bound to, for this request and token.
+	signed, err := jose.ParseSignedCompact(proofs[0], []jose.SignatureAlgorithm{jose.ES256})
+	require.NoError(t, err)
+	key := signed.Signatures[0].Header.JSONWebKey
+	require.NotNil(t, key)
+	payload, err := signed.Verify(key)
+	require.NoError(t, err)
+	var claims struct{ HTM, HTU, ATH, JTI string }
+	require.NoError(t, json.Unmarshal(payload, &claims))
+	assert.Equal(t, "GET", claims.HTM)
+	assert.Equal(t, took[0].audience+"/v1/orgs/acme/registered-bots/keeper/cowork/tasks", claims.HTU)
+	assert.NotEmpty(t, claims.ATH)
+	assert.NotEmpty(t, claims.JTI)
+	assert.True(t, strings.HasPrefix(authorizations[0], "DPoP "))
+}
+
+func TestService_HoldsABotToItsHourOfGivingToOthers(t *testing.T) {
+	var writes int
+	at := &clock{now: time.Now()}
+	s := serve(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writes++
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"page":"p"}`)
+	}), both(), &delegation{}, at)
+	give := func(bot toolproxy.Bot, to string) (string, bool) {
+		return said(t, s, bot, tasktool.GiveTask, `{"to":"`+to+`","title":"Ship"}`)
+	}
+
+	for range 30 {
+		_, failed := give(keeper, kim)
+		require.False(t, failed)
+	}
+	text, failed := give(keeper, kim)
+
+	assert.True(t, failed)
+	assert.Contains(t, text, "so nothing was done")
+	assert.Equal(t, 30, writes)
+	// Its own tasks and another bot's are not held, and the hour passes.
+	_, failed = give(keeper, "me")
+	assert.False(t, failed)
+	_, failed = give(other, kim)
+	assert.False(t, failed)
+	at.now = at.now.Add(time.Hour)
+	_, failed = give(keeper, kim)
+	assert.False(t, failed)
+}
+
+// TestService_CountsAQuestionToSomeoneNewAlone holds that asking whom a task names already reaches nobody
+// new, and asking anyone else counts and asks for the message scope's limit.
+func TestService_CountsAQuestionToSomeoneNewAlone(t *testing.T) {
+	s := serve(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"page":"p","assignee":{"id":"`+kim+`"},"last":{"id":"m2"}}`)
+	}), both(), &delegation{}, &clock{now: time.Now()})
+	ask := func(to string) bool {
+		_, failed := said(t, s, keeper, tasktool.AskAboutTask, `{"id":"p","over":"m2","question":"Now?","to":"`+to+`"}`)
+		return failed
+	}
+
+	for range 40 {
+		require.False(t, ask(kim), "a party of the task is asked without limit")
+	}
+	for range 30 {
+		require.False(t, ask("grn:acme/iam/user/lee"))
+	}
+	assert.True(t, ask("grn:acme/iam/user/lee"))
+}
+
+func TestService_SaysWhatCameOfAWriteAndATokenRefusal(t *testing.T) {
+	cases := map[string]struct {
+		delegation *delegation
+		status     int
+		want       string
+	}{
+		"failed":    {&delegation{}, http.StatusBadGateway, "it is not known whether it was done"},
+		"no answer": {&delegation{}, 0, "it is not known whether it was done"},
+		"refused":   {&delegation{}, http.StatusForbidden, "refused it: 403 Forbidden"},
+		"no token": {&delegation{err: &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_scope"}},
+			http.StatusOK, "refused this bot a token for that, so nothing was done"},
+		"garam away": {&delegation{err: &machinetoken.DelegationError{Status: http.StatusServiceUnavailable}},
+			http.StatusOK, "could not be reached, so nothing was done"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			var sent atomic.Int32
+			s := serve(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				sent.Add(1)
+				if c.status == 0 {
+					panic(http.ErrAbortHandler)
+				}
+				w.WriteHeader(c.status)
+			}), both(), c.delegation, &clock{now: time.Now()})
+
+			text, failed := said(t, s, keeper, tasktool.TakeTask, `{"id":"p","over":"m2"}`)
+
+			assert.True(t, failed)
+			assert.Contains(t, text, c.want)
+			assert.LessOrEqual(t, sent.Load(), int32(1), "a write is never sent again")
+			if name != "failed" && name != "no answer" {
+				assert.NotContains(t, text, "not known")
+			}
+		})
+	}
+}
+
+func TestService_RefusesAnIdentifierThatNamesAnotherRoute(t *testing.T) {
+	var took []string
+	s := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		took = append(took, r.URL.EscapedPath())
+		w.WriteHeader(http.StatusNotFound)
+	}), both(), &delegation{}, &clock{now: time.Now()})
+
+	for _, id := range []string{"..", "."} {
+		text, failed := said(t, s, keeper, tasktool.ReadTask, `{"id":"`+id+`"}`)
+		assert.True(t, failed)
+		assert.Contains(t, text, "no identifier")
+	}
+	assert.Empty(t, took)
+	said(t, s, keeper, tasktool.ReadTask, `{"id":"a/../../x?y=1"}`)
+	assert.Equal(t, []string{"/v1/orgs/acme/cowork/pages/a%2F..%2F..%2Fx%3Fy=1/task"}, took)
+}

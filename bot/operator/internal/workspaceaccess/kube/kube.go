@@ -113,6 +113,9 @@ func (b Bots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess
 	}
 	for _, tool := range read.Spec.Permissions.Tools {
 		declared.Tools = append(declared.Tools, tool.Name)
+		if tool.SecretRef == "" && tool.Federated == nil {
+			declared.ControllerTools = append(declared.ControllerTools, tool.Name)
+		}
 	}
 	for _, service := range read.Spec.Permissions.Services {
 		declared.Services = append(declared.Services, service.Name)

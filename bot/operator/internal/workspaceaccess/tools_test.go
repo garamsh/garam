@@ -1,11 +1,13 @@
 package workspaceaccess_test
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -282,5 +284,87 @@ func subjectOf(sub string) claimChange {
 func times(issued time.Time, expiry *jwt.NumericDate) claimChange {
 	return func(claims *jwt.Claims, _ map[string]any) {
 		claims.IssuedAt, claims.NotBefore, claims.Expiry = jwt.NewNumericDate(issued), jwt.NewNumericDate(issued), expiry
+	}
+}
+
+// taskEntry is the controller-mode entry the place of these tests serves.
+const taskEntry = "hub"
+
+// controllers serves the entries it names for every Bot, and counts the tokens it issues.
+type controllers struct {
+	served []string
+	issued []string
+	unread bool
+}
+
+func (c *controllers) Unread(context.Context, workspaceaccess.Bot, string, []string) bool {
+	return c.unread
+}
+
+func (c *controllers) Served(_ context.Context, _ workspaceaccess.Bot, _ string, declared []string) ([]string, error) {
+	return slices.DeleteFunc(slices.Clone(declared), func(name string) bool { return !slices.Contains(c.served, name) }), nil
+}
+
+func (c *controllers) ControllerToken(_ context.Context, bot workspaceaccess.Bot, uid, tool string) (access.Token, error) {
+	c.issued = append(c.issued, bot.Name+"/"+uid+"/"+tool)
+	return access.Token{Token: "controller-token-of-" + tool, ExpiresIn: 600}, nil
+}
+
+func TestTokens_StandAShortWhileWhereAControllerModeToolCannotYetBeSaidServed(t *testing.T) {
+	entries := &controllers{unread: true}
+	h := newHarness(t, options{controllers: entries})
+	declared := h.bot()
+	declared.Tools, declared.ControllerTools = []string{githubTool, taskEntry}, []string{taskEntry}
+	h.namespaces.mu.Lock()
+	h.namespaces.bots[workspaceaccess.Bot{Namespace: watched, Name: mira}] = declared
+	h.namespaces.mu.Unlock()
+	p := h.instance(declared)
+	p.running()
+	tokensOf := func() access.SessionTokens {
+		answer := p.tokensWith(nil)
+		require.Equal(t, http.StatusOK, answer.status, answer.raw)
+		var tokens access.SessionTokens
+		require.NoError(t, json.Unmarshal([]byte(answer.raw), &tokens))
+		return tokens
+	}
+
+	unread := tokensOf()
+	entries.unread, entries.served = false, []string{taskEntry}
+	read := tokensOf()
+
+	require.Contains(t, unread.Tools, githubTool, "the Bot's other tools are answered meanwhile")
+	assert.LessOrEqual(t, unread.Model.ExpiresIn, int64(90))
+	assert.LessOrEqual(t, unread.Tools[githubTool].ExpiresIn, int64(90))
+	assert.Greater(t, read.Model.ExpiresIn, int64(90))
+	assert.Greater(t, read.Tools[githubTool].ExpiresIn, int64(90))
+}
+
+func TestWorkspaceAndTokens_AnswerAControllerModeToolThePlaceServesAtTheRelayWithItsOwnToken(t *testing.T) {
+	entries := &controllers{served: []string{taskEntry}}
+	h := newHarness(t, options{controllers: entries})
+	declared := h.bot()
+	declared.Tools = []string{githubTool, taskEntry, "mail"}
+	declared.ControllerTools = []string{taskEntry, "mail"}
+	h.namespaces.mu.Lock()
+	h.namespaces.bots[workspaceaccess.Bot{Namespace: watched, Name: mira}] = declared
+	h.namespaces.mu.Unlock()
+	p := h.instance(declared)
+	p.running()
+
+	tools := workspaceOf(t, p.call(http.MethodGet, mainPath, nil)).Tools
+	assert.Equal(t, []access.Tool{
+		{Name: githubTool, URL: toolsBaseURL + githubTool},
+		{Name: taskEntry, URL: "https://tools.invalid/tool-proxy/v1alpha1/controller/hub"},
+	}, tools, "the entry the place serves, and no other")
+
+	answer := p.tokensWith(nil)
+	require.Equal(t, http.StatusOK, answer.status, answer.raw)
+	var tokens access.SessionTokens
+	require.NoError(t, json.Unmarshal([]byte(answer.raw), &tokens))
+	assert.Equal(t, "controller-token-of-hub", tokens.Tools[taskEntry].Token)
+	assert.NotEmpty(t, tokens.Tools[githubTool].Token)
+	assert.Equal(t, []string{mira + "/" + declared.UID + "/hub"}, entries.issued)
+	for _, asked := range h.issuer.askedTools() {
+		assert.NotEqual(t, taskEntry, asked, "the tool proxy is asked for no token of the entry")
 	}
 }

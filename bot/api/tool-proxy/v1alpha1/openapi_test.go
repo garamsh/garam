@@ -23,6 +23,9 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 		"POST "+tool,
 		"GET "+tool,
 		"DELETE "+tool,
+		"POST "+v1alpha1.ControllerPath+"{entry}",
+		"GET "+v1alpha1.ControllerPath+"{entry}",
+		"DELETE "+v1alpha1.ControllerPath+"{entry}",
 	)
 	c.Done()
 }

@@ -45,7 +45,11 @@ type Config struct {
 	// Beside answers every request that is not interface 6's, on the same listener and certificate:
 	// interface 7's calls (ADR 0099 decision 1). Nil, such a request is answered 404.
 	Beside http.Handler
-	Log    *slog.Logger
+	// Relayed is served on RelayListener, under the same certificate: what the tool proxy relays, apart,
+	// so the network admits the proxy to it alone. Both nil, neither is served.
+	Relayed       http.Handler
+	RelayListener net.Listener
+	Log           *slog.Logger
 	// Now, Validity and Propagation default to the clock, 90 days and 10 minutes.
 	Now         func() time.Time
 	Validity    time.Duration

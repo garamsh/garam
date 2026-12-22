@@ -15,6 +15,9 @@ ConfigMap names are its flags' defaults, which the manager's flags name too.
 {{- define "garam-connector.toolProxyServingSecret" -}}garam-tool-proxy-serving{{- end -}}
 {{- define "garam-connector.toolProxyTrustConfigMap" -}}garam-tool-proxy-trust{{- end -}}
 {{- define "garam-connector.toolProxyAudience" -}}garam-tool-proxy{{- end -}}
+{{/* The connector's port the tool proxy relays the declared bots' task tools to (interface 8's CTRL-4),
+which the chart serves where garam and the tool proxy are both on. */}}
+{{- define "garam-connector.toolRelayPort" -}}8445{{- end -}}
 {{- define "garam-connector.toolProxyPort" -}}8443{{- end -}}
 {{- define "garam-connector.toolProxyIssuePort" -}}8444{{- end -}}
 {{/* The label the Pod provider gives every workspace Pod (pkg/podworkspace). */}}

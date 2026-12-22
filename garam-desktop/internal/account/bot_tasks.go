@@ -337,8 +337,9 @@ func readTask(ctx context.Context, api *platformsdk.ClientWithResponses, org, id
 	return orgTask(*resp.JSON200), nil
 }
 
-// giving answers the scope of a write that gives a task to to: giving
-// it to another reaches them as a message does.
+// giving answers the scope of a write that reaches to: a task given to
+// another, or a question to someone the task does not name, reaches them
+// as a message does.
 func (b botTasks) giving(ctx context.Context, to string) ([]string, error) {
 	self, err := b.Self(ctx)
 	if err != nil {
@@ -455,15 +456,38 @@ func (b botTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, er
 	return orgTask(*resp.JSON201), nil
 }
 
+// asking answers the scope of a question to d.To, whom the task is read
+// for: one it names already is asked with the write alone.
+func (b botTasks) asking(ctx context.Context, id string, d tasktool.MoveDraft) ([]string, error) {
+	api, a, err := b.as(ctx, b.bot, actionDocumentRead)
+	if err != nil {
+		return nil, err
+	}
+	t, err := readTask(ctx, api, a.Organization, id)
+	if err != nil {
+		return nil, err
+	}
+	if t.Last.ID != d.Over {
+		return nil, errorx.Wrap(tasktool.ErrMoved, "ask about the task", errorx.KindFailedPrecondition)
+	}
+	if slices.Contains(bottool.Parties(t), d.To) {
+		return []string{actionDocumentWrite}, nil
+	}
+	return b.giving(ctx, d.To)
+}
+
 // Move implements tasktool.Tasks.
 func (b botTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (tasktool.Task, error) {
 	scope := []string{actionDocumentWrite}
-	if d.Move == tasktool.MoveAssign {
-		giving, err := b.giving(ctx, d.To)
-		if err != nil {
-			return tasktool.Task{}, err
-		}
-		scope = giving
+	var err error
+	switch {
+	case d.Move == tasktool.MoveAssign:
+		scope, err = b.giving(ctx, d.To)
+	case d.Move == tasktool.MoveAsk && d.To != "":
+		scope, err = b.asking(ctx, id, d)
+	}
+	if err != nil {
+		return tasktool.Task{}, err
 	}
 	api, a, err := b.as(ctx, b.bot, scope...)
 	if err != nil {

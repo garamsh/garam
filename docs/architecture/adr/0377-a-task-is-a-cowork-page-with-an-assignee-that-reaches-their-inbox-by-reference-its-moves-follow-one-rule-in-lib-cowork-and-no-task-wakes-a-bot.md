@@ -5,7 +5,9 @@
 > (decision 17's one notice for each page and person, for a comment's
 > notice alone); added to by
 > [ADR-0380](./0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)
-> (a changed assignee takes back every open question)
+> (a changed assignee takes back every open question);
+> [ADR-0383](./0383-a-bot-declared-on-a-cluster-works-tasks-through-its-places-connector-which-holds-its-garam-token-and-gives-the-workspace-a-tool-token.md)
+> (decision 11's "a bot placed on a cluster is not an assignee")
 > Date: 2026-12-22
 
 Drafted for the task and Inbox bundle of the first release. sauce

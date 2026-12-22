@@ -232,7 +232,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 			{Name: "member", In: "query", Kind: "string", Required: false, Help: "`me` keeps only the groups the signed-in caller belongs to."},
 		},
-		Columns: []string{"grn", "name", "orgGrn"},
+		Columns: []string{"grn", "name", "orgGrn", "parent"},
 		Rows:    "groups",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListGroupsRequest(server, path[0], nil)
@@ -244,10 +244,11 @@ var apiOperations = []apiOperation{
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The GRN of the group to make it under; absent or null for the top."},
 			{Name: "roles", In: "body", Kind: "strings", Required: false, Help: "Roles a group or project grants its own members, scoped to that group or project alone."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "orgGrn"},
+		Columns:  []string{"grn", "name", "orgGrn", "parent"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateGroupRequestWithBody(server, path[0], contentType, body)
 		},
@@ -256,21 +257,22 @@ var apiOperations = []apiOperation{
 		ID: "getGroup", Method: "GET", Path: "/v1/orgs/{org}/groups/{group}",
 		Words: []string{"groups"}, Verb: "get", Short: "Get a group. Requires the `member` role.",
 		Args: []string{"group"}, FromOrg: true,
-		Columns: []string{"grn", "name", "orgGrn"},
+		Columns: []string{"grn", "name", "orgGrn", "parent"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetGroupRequest(server, path[0], path[1])
 		},
 	},
 	{
 		ID: "updateGroup", Method: "PATCH", Path: "/v1/orgs/{org}/groups/{group}",
-		Words: []string{"groups"}, Verb: "update", Short: "Rename a group. Requires the `admin` role.",
+		Words: []string{"groups"}, Verb: "update", Short: "Rename a group or move it under another. Requires the `admin` role.",
 		Args: []string{"group"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "name", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The GRN of the group to move this one under, or null to move it to the top."},
 			{Name: "roles", In: "body", Kind: "strings", Required: false, Help: "Roles a group or project grants its own members, scoped to that group or project alone."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "orgGrn"},
+		Columns:  []string{"grn", "name", "orgGrn", "parent"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUpdateGroupRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -321,7 +323,7 @@ var apiOperations = []apiOperation{
 			{Name: "role", In: "body", Kind: "string", Required: true, Help: "A role a team can be given; `owner` is a person's alone."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "orgGrn"},
+		Columns:  []string{"grn", "name", "orgGrn", "parent"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPutGroupGrantRequestWithBody(server, path[0], path[1], contentType, body)
 		},

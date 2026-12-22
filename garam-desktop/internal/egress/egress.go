@@ -175,6 +175,21 @@ func (g *Gateway) SetApps(ctx context.Context, apps []App) error {
 	return nil
 }
 
+// HoldNoModelKeys implements secret.Gateway: it removes every bot's
+// list of model keys and marks the lists as written, in a folder it
+// makes where the gateway never ran.
+func (g *Gateway) HoldNoModelKeys(context.Context) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if err := os.MkdirAll(egresssocket.Sockets(g.dir), 0o700); err != nil {
+		return err
+	}
+	if err := g.removeFiles(func(name string) bool { return strings.HasSuffix(name, modelsSuffix) }); err != nil {
+		return err
+	}
+	return egresssocket.MarkModelsListed(g.dir)
+}
+
 // setTable sets the table of copies and apps and writes the bots'
 // files.
 func (g *Gateway) setTable(ctx context.Context, copies []secret.Copy, apps []App) error {
@@ -327,12 +342,25 @@ func sealedSecret(key egressapi.Key, c secret.Copy) (egressapi.Secret, error) {
 
 // botFileSuffixes end the names of the files egresssocket names for a
 // bot beside its sockets.
-var botFileSuffixes = []string{".hosts", ".models", ".ca"}
+var botFileSuffixes = []string{".hosts", modelsSuffix, ".ca"}
+
+// modelsSuffix ends the name of a bot's list of model keys.
+const modelsSuffix = ".models"
 
 // writeFiles writes each bot's files of files, with the CA the gateway
 // answers for it, and removes every other bot's files in the gateway's
-// folder.
+// folder. It marks the lists of model keys as written once all are, and
+// takes the mark back where one was not, so the daemon runs no bot on
+// the owner's login in place of a key it was not told of.
 func (g *Gateway) writeFiles(ctx context.Context, files map[string]*botFiles) error {
+	if err := g.writeEach(ctx, files); err != nil {
+		return errors.Join(err, egresssocket.UnmarkModelsListed(g.dir))
+	}
+	return egresssocket.MarkModelsListed(g.dir)
+}
+
+// writeEach is writeFiles without the mark.
+func (g *Gateway) writeEach(ctx context.Context, files map[string]*botFiles) error {
 	keep := map[string]bool{}
 	var failed []error
 	for bot, f := range files {
@@ -342,12 +370,22 @@ func (g *Gateway) writeFiles(ctx context.Context, files map[string]*botFiles) er
 		failed = append(failed, egresssocket.WriteHosts(g.dir, bot, f.hosts), egresssocket.WriteModels(g.dir, bot, f.models),
 			g.writeCA(ctx, bot))
 	}
+	failed = append(failed, g.removeFiles(func(name string) bool {
+		return !keep[name] && slices.ContainsFunc(botFileSuffixes, func(s string) bool { return strings.HasSuffix(name, s) })
+	}))
+	return errors.Join(failed...)
+}
+
+// removeFiles removes each file of the gateway's sockets' folder whose
+// name gone picks.
+func (g *Gateway) removeFiles(gone func(name string) bool) error {
 	entries, err := os.ReadDir(egresssocket.Sockets(g.dir))
 	if err != nil {
-		return errors.Join(append(failed, err)...)
+		return err
 	}
+	var failed []error
 	for _, e := range entries {
-		if keep[e.Name()] || !slices.ContainsFunc(botFileSuffixes, func(s string) bool { return strings.HasSuffix(e.Name(), s) }) {
+		if !gone(e.Name()) {
 			continue
 		}
 		if err := os.Remove(filepath.Join(egresssocket.Sockets(g.dir), e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {

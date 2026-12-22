@@ -70,6 +70,9 @@ func TestAccounts_NamesTheBotsThatWaitForASignIn_ACCT6(t *testing.T) {
 		require.NoError(t, err)
 	}
 
+	assert.Equal(t, []string{"declares-a-login"}, accountNow(t, s, accounts.DefaultID).WaitingBots,
+		"the others may have a key the desktop has not listed")
+	require.NoError(t, egresssocket.MarkModelsListed(keys))
 	a := accountNow(t, s, accounts.DefaultID)
 	assert.Equal(t, v1alpha1.SignInNeeded, a.SignIn)
 	assert.Equal(t, []string{"ada", "declares-a-login", "zoe"}, a.WaitingBots)

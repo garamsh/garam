@@ -24,6 +24,7 @@ func loginsAccess(t *testing.T, p *movePlace, models []egresssocket.Model) (*acc
 	t.Helper()
 	s, place, svc := gatewayAccess(t, "", models)
 	provider := s.providers["container"]
+	require.NoError(t, egresssocket.MarkModelsListed(provider.EgressGateway))
 	provider.Images = map[string]string{}
 	for _, harness := range []string{"claude-code", "codex", "opencode", "antigravity"} {
 		provider.Images[harness] = "registry.example/" + harness + "@sha256:" + strings.Repeat("0", 64)
@@ -162,6 +163,23 @@ func TestAccessServer_ABotWhoseKeysCannotBeReadWaits(t *testing.T) {
 			})
 		}
 	}
+}
+
+// A Bot whose key the desktop has not listed yet looks as one that has none: it is not run on the
+// owner's login meanwhile.
+func TestAccessServer_ABotWaitsUntilTheModelKeysAreListed(t *testing.T) {
+	s, place, svc := loginsAccess(t, newMovePlace(t), nil)
+	putAdaRuns(t, svc, "claude-code", "")
+	dir := s.providers["container"].EgressGateway
+	require.NoError(t, egresssocket.UnmarkModelsListed(dir))
+	key := newKey(t)
+	answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+	assert.Equal(t, http.StatusServiceUnavailable, answer.Code)
+	assert.Contains(t, answer.Body.String(), "cannot be read")
+
+	require.NoError(t, egresssocket.MarkModelsListed(dir))
+	account, _ := accountOf(t, s, place, key)
+	assert.Equal(t, "default", account)
 }
 
 func TestEngineAccount_ALoginFoldersRefusedAccountWaitsForASignIn(t *testing.T) {

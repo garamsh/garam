@@ -39,6 +39,13 @@ type gateway struct {
 	refuse  bool
 	off     bool
 	deletes []string
+	// noKeys counts the times it was told no bot has a model key.
+	noKeys int
+}
+
+func (g *gateway) HoldNoModelKeys(context.Context) error {
+	g.noKeys++
+	return nil
 }
 
 func (g *gateway) Ready(context.Context) (bool, error) { return !g.off, nil }
@@ -325,4 +332,25 @@ func TestTakeBack_WithALockedKeyringLeavesTheCopyUntilTheGatewayIsBroughtInStep(
 
 	assert.Equal(t, []string{secret.GatewayName(added.ID, "bob")}, slices.Sorted(maps.Keys(g.held)))
 	assert.False(t, secrets.GatewayWaits())
+}
+
+// The daemon waits to be told of every bot's model key, so a PC whose
+// gateway does not run says that none was given, and one whose owner
+// gave a key says nothing until the gateway holds it.
+func TestSyncGateway_TellsThatNoBotHasAModelKeyWhereTheGatewayDoesNotRun(t *testing.T) {
+	g := &gateway{held: map[string]kept{}, off: true}
+	secrets, k := withGateway(t, g)
+	github(t, secrets, "ann")
+	model := claude(t, secrets)
+	g.noKeys, k.locked, k.reads = 0, true, 0
+
+	require.NoError(t, secrets.SyncGateway(t.Context()))
+	assert.Equal(t, 1, g.noKeys, "a key given to no bot is none")
+	assert.Zero(t, k.reads, "no value is read for it")
+
+	require.NoError(t, secrets.Give(t.Context(), model.ID, "ann"))
+	g.noKeys = 0
+	require.NoError(t, secrets.SyncGateway(t.Context()))
+	assert.Zero(t, g.noKeys, "ann's key is not known to the daemon")
+	assert.Empty(t, g.held)
 }

@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -8,6 +9,9 @@ import (
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
+
+// errModelKeysUnlisted is a gateway's folder the desktop has not listed the Bots' model keys in.
+var errModelKeysUnlisted = errors.New("the desktop has not listed them yet")
 
 // modelKeyLife is how long a Bot's client keeps the placeholder of its model key before it asks
 // again (TOK-1): the owner may take the key back or give another meanwhile.
@@ -45,7 +49,30 @@ func gatewayModel(c caller, t target) (egresssocket.Model, bool, error) {
 		return egresssocket.Model{}, false, nil
 	}
 
-	return modelKeyOf(t.provider.EgressGateway, c.name, c.bot.Harness, c.bot.Model)
+	m, ok, err := modelKeyOf(t.provider.EgressGateway, c.name, c.bot.Harness, c.bot.Model)
+	if err != nil || ok || t.provider.Logins == nil {
+		return m, ok, err
+	}
+
+	return egresssocket.Model{}, false, modelKeysListed(t.provider.EgressGateway, c.bot.Harness, c.bot.Model)
+}
+
+// modelKeysListed fails where the harness takes a model key and the desktop has not yet listed every
+// Bot's in the gateway's folder dir: that a Bot has none is not known then, and it does not run on the
+// owner's login in place of a key they gave it.
+func modelKeysListed(dir, harness, model string) error {
+	if _, ok := gatewayProvider(harness, model); !ok {
+		return nil
+	}
+	listed, err := egresssocket.ModelsListed(dir)
+	if err == nil && !listed {
+		err = errModelKeysUnlisted
+	}
+	if err != nil {
+		return fmt.Errorf("the egress gateway's model keys: %w", err)
+	}
+
+	return nil
 }
 
 // modelKeyOf answers the first model key of the harness's model API that the gateway of dir puts in for

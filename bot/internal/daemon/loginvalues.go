@@ -18,7 +18,7 @@ func (s *service) usesLoginLocked(bot *declaration.Bot) bool {
 	}
 	_, key, err := modelKeyOf(s.modelKeys, bot.Name, agent.Harness, agent.Model)
 
-	return err == nil && !key
+	return err == nil && !key && modelKeysListed(s.modelKeys, agent.Harness, agent.Model) == nil
 }
 
 // signInWaitLocked is the account whose sign-in the Bot waits for, needed or maybe so (ACCT-6), and empty

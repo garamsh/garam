@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -299,4 +300,44 @@ func TestSetApps_LeavesOutAnAppTheGatewayWouldRefuseAndKeepsTheRest(t *testing.T
 	require.Len(t, c.table.Workspaces, 1)
 	assert.Equal(t, []egressapi.Binding{{Placeholder: "{{connection:mail}}",
 		Secret: egressapi.SecretRef{Caller: egress.Caller, Name: egress.AppSecretName("acme", "mail")}}}, c.table.Workspaces[0].Bindings)
+}
+
+func TestSet_MarksTheModelKeysListedOnceEveryListIsWritten(t *testing.T) {
+	dir := gatewayDir(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	serve(t, dir, key)
+	g := egress.New(dir)
+	listed := func() bool {
+		ok, err := egresssocket.ModelsListed(dir)
+		require.NoError(t, err)
+		return ok
+	}
+	require.False(t, listed())
+
+	require.NoError(t, g.Set(t.Context(), nil))
+	assert.True(t, listed())
+
+	// A folder in the place of ann's list fails its write.
+	require.NoError(t, os.MkdirAll(filepath.Join(egresssocket.ModelsFile(dir, "ann"), "in-the-way"), 0o700))
+	require.Error(t, g.Set(t.Context(), []secret.Copy{{Bot: "ann", Value: "v",
+		Binding: secret.Binding{Secret: "s", Gateway: "g", Placeholder: "p", Sites: []string{"api.github.com"}}}}))
+	assert.False(t, listed(), "a list that was not written")
+}
+
+func TestHoldNoModelKeys_MarksThemListedWhereTheGatewayNeverRan(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "egress")
+	require.NoError(t, egress.New(dir).HoldNoModelKeys(t.Context()))
+	listed, err := egresssocket.ModelsListed(dir)
+	require.NoError(t, err)
+	assert.True(t, listed)
+	info, err := os.Stat(egresssocket.Sockets(dir))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+
+	require.NoError(t, egresssocket.WriteModels(dir, "ann", []egresssocket.Model{{Provider: "anthropic", Secret: "g", Placeholder: "p"}}))
+	require.NoError(t, egress.New(dir).HoldNoModelKeys(t.Context()))
+	models, err := egresssocket.ReadModels(dir, "ann")
+	require.NoError(t, err)
+	assert.Empty(t, models, "a key taken back while the gateway did not run")
 }

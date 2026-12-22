@@ -76,6 +76,10 @@ func CAFile(dir, bot string) string { return filepath.Join(dir, sockDir, ID(bot)
 // ModelsFile is the path of the list of bot's model keys the gateway's LLM listener puts in, in dir.
 func ModelsFile(dir, bot string) string { return filepath.Join(dir, sockDir, ID(bot)+".models") }
 
+// ModelsListedFile is the path of the mark that every bot's list of model keys in dir is written: where
+// it is absent, a bot with no list may have a key the desktop has not listed yet.
+func ModelsListedFile(dir string) string { return filepath.Join(dir, sockDir, "models-listed") }
+
 // LLMHost is the host name a bot's model client names in an absolute http URL, through its proxy,
 // to reach its LLM socket: http://egress/llm/<secret>/ (sluice docs/egress-gateway.md).
 const LLMHost = "egress"
@@ -137,6 +141,23 @@ func WriteModels(dir, bot string, models []Model) error {
 	return replace(ModelsFile(dir, bot), data)
 }
 
+// MarkModelsListed records in dir that every bot's list of model keys is written, so a bot with none
+// has no model key.
+func MarkModelsListed(dir string) error { return replace(ModelsListedFile(dir), nil) }
+
+// UnmarkModelsListed takes the mark of MarkModelsListed back; one that is not there is no error.
+func UnmarkModelsListed(dir string) error { return remove(ModelsListedFile(dir)) }
+
+// ModelsListed reports whether every bot's list of model keys in dir is written.
+func ModelsListed(dir string) (bool, error) {
+	_, err := os.Stat(ModelsListedFile(dir))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+
+	return err == nil, err
+}
+
 // replace writes data as the file path, mode 0600, by a rename, so that a reader sees the whole of
 // the old file or of the new one.
 func replace(path string, data []byte) error {
@@ -159,8 +180,11 @@ func replace(path string, data []byte) error {
 }
 
 // RemoveHosts removes bot's destination list in dir; one that is not there is no error.
-func RemoveHosts(dir, bot string) error {
-	if err := os.Remove(HostsFile(dir, bot)); err != nil && !errors.Is(err, os.ErrNotExist) {
+func RemoveHosts(dir, bot string) error { return remove(HostsFile(dir, bot)) }
+
+// remove removes the file path; one that is not there is no error.
+func remove(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 

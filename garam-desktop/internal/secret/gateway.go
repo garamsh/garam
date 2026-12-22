@@ -28,6 +28,10 @@ type Gateway interface {
 	// before: the gateway's table is set whole, so a copy left out is
 	// forgotten.
 	Set(ctx context.Context, copies []Copy) error
+	// HoldNoModelKeys records, for a gateway that is not ready, that no
+	// bot was given a model key, so the PC's daemon, which waits to be
+	// told of every bot's, runs them on the owner's login.
+	HoldNoModelKeys(ctx context.Context) error
 }
 
 // Copy is one secret's value as the gateway keeps it for one bot.
@@ -75,8 +79,9 @@ func WithGateway(gateway Gateway) Option {
 // noGateway is the Gateway of a PC without one.
 type noGateway struct{}
 
-func (noGateway) Ready(context.Context) (bool, error) { return false, nil }
-func (noGateway) Set(context.Context, []Copy) error   { return nil }
+func (noGateway) Ready(context.Context) (bool, error)   { return false, nil }
+func (noGateway) Set(context.Context, []Copy) error     { return nil }
+func (noGateway) HoldNoModelKeys(context.Context) error { return nil }
 
 // gatewayFailed reads a gateway's failure as ErrGateway, with what the
 // gateway said.
@@ -196,11 +201,21 @@ func copyFor(k Secret, bot string, value Value) Copy {
 // holds now: a secret whose value the keyring no longer holds, and one
 // taken back from a bot, is forgotten there. A table the gateway
 // refuses is ErrGateway, and it keeps the copies it had; each model key
-// given to a bot that names no model is ErrNoModels.
+// given to a bot that names no model is ErrNoModels. A gateway that is
+// not ready is told only that no bot was given a model key, where none
+// was: one given its key waits for the gateway to hold it.
 func (s *service) SyncGateway(ctx context.Context) (err error) {
 	defer func() { s.waits.Store(errors.Is(err, ErrKeyringLocked)) }()
-	if ready, err := s.gateway.Ready(ctx); err != nil || !ready {
+	ready, err := s.gateway.Ready(ctx)
+	if err != nil {
 		return gatewayFailed(err)
+	}
+	if !ready {
+		given, err := s.modelKeyGiven(ctx)
+		if err != nil || given {
+			return err
+		}
+		return gatewayFailed(s.gateway.HoldNoModelKeys(ctx))
 	}
 	copies, unfit, err := s.copies(ctx)
 	if err != nil {
@@ -211,6 +226,25 @@ func (s *service) SyncGateway(ctx context.Context) (err error) {
 		return errors.Join(failed, errorx.Wrap(ErrNoModels, strings.Join(unfit, ", ")))
 	}
 	return failed
+}
+
+// modelKeyGiven reports whether a bot was given a model key. It reads
+// no value, so it asks nothing of the keyring.
+func (s *service) modelKeyGiven(ctx context.Context) (bool, error) {
+	kept, err := s.repository.List(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, k := range kept {
+		if k.Kind != KindModel {
+			continue
+		}
+		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
+		if err != nil || len(bots) > 0 {
+			return err == nil, err
+		}
+	}
+	return false, nil
 }
 
 // GatewayWaits reports whether a locked keyring held the last

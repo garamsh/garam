@@ -35,7 +35,7 @@ import { AgendaCards } from "./CoworkAgenda";
 import { Memory, Trash } from "./CoworkDesk";
 import { follows, PageScreen } from "./CoworkPageScreen";
 import { TypePicker } from "./CoworkPicker";
-import { coworkPort, isTask, type Port } from "./coworkPort";
+import { coworkPort, type Port, withoutTasks } from "./coworkPort";
 import { useLanguage, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { RowsLoading } from "./Loading";
@@ -353,9 +353,10 @@ function SpaceCowork({
   const pinned = (pins.data ?? []).flatMap((id) =>
     pages[id] ? [pages[id]] : [],
   );
-  // The tree and the choice of a page to link leave tasks out.
+  // The tree and the choice of a page to link leave out tasks and what
+  // is under them.
   const plain = Object.fromEntries(
-    Object.entries(pages).filter(([, p]) => !isTask(p)),
+    withoutTasks(Object.values(pages)).map((p) => [p.id, p]),
   );
   // The node TypePicker makes a room, a schedule or a to-do in.
   const into = currentNode?.path ?? "";

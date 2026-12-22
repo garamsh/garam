@@ -178,6 +178,13 @@ export const hubCore = {
   refuseMessage: async (id: string) => {
     await MessageService.RefuseMessage(id);
   },
+  // What bots give or ask others in tasks that waits for the owner.
+  heldTasks: async () => (await MessageService.HeldTasks()) ?? [],
+  // Both are the binding's own promise, so that one unanswered can be
+  // cancelled.
+  approveTask: (id: string, forGood: boolean): Promise<void> =>
+    MessageService.ApproveTask(id, forGood),
+  refuseTask: (id: string): Promise<void> => MessageService.RefuseTask(id),
   grantRequests: async () => (await MessageService.GrantRequests()) ?? [],
   approveGrantRequest: async (id: string) => {
     await MessageService.ApproveGrantRequest(id);

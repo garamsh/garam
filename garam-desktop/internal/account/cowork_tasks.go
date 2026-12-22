@@ -17,9 +17,9 @@ import (
 // as the signed-in person. Their shapes are the desktop's own task
 // types, whose JSON is the API's.
 
-// orgTaskRefusal reads a refused task call into an error that keeps the
+// refusedTask reads a refused task call into an error that keeps the
 // status and the code the API answered.
-func orgTaskRefusal(resp *http.Response, body []byte) error {
+func refusedTask(resp *http.Response, body []byte) error {
 	err := refusal(resp, body)
 	var e platformsdk.Error
 	if json.Unmarshal(body, &e) == nil && e.Reason != nil {
@@ -36,7 +36,7 @@ func taskAnswer[T any](err error, resp *http.Response, body []byte, got any, ok 
 	case err != nil:
 		return out, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 	case !ok:
-		return out, orgTaskRefusal(resp, body)
+		return out, refusedTask(resp, body)
 	}
 	return out, convert(got, &out)
 }
@@ -273,7 +273,7 @@ func (c *Client) ReadOrgNotice(ctx context.Context, id string) error {
 		return errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 	}
 	if resp.StatusCode() != http.StatusNoContent {
-		return orgTaskRefusal(resp.HTTPResponse, resp.Body)
+		return refusedTask(resp.HTTPResponse, resp.Body)
 	}
 	return nil
 }

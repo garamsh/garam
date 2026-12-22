@@ -12,7 +12,7 @@ import {
 
 import { ClaudeInstall } from "./ClaudeInstall";
 import type { CoworkCore } from "./cowork";
-import { useFormat, useT } from "./i18n";
+import { useT } from "./i18n";
 import { ChatList } from "./ChatList";
 import { declaredAI, useAIWords } from "./botAI";
 import { Conversation } from "./Conversation";
@@ -27,6 +27,8 @@ import {
 } from "./hub";
 import { MessagesLoading } from "./Loading";
 import { message } from "./message";
+import { NewChat } from "./NewChat";
+import { PlacedStatus } from "./PlacedStatus";
 import {
   type Core,
   ListingState,
@@ -35,7 +37,7 @@ import {
   SignInKind,
 } from "./place";
 import { PlaceStateContext } from "./PlaceState";
-import { clock, stateOf } from "./state";
+import { atWork } from "./state";
 import { usePolled } from "./usePolled";
 
 // What the chat screen asks of the core besides the hub: which bots
@@ -49,8 +51,8 @@ export type ChatCore = HubCore &
 // Inbox. opened is a chat to open at its message, as a clicked
 // notification asks, a new object each click. profile draws the
 // profile of the bot a chat is with beside it (ADR-0365): this PC's by
-// its name, a cluster's by itself. finding shows the list of everyone
-// to start a chat with.
+// its name, a cluster's by itself. finding shows the dialog a chat is
+// started from.
 // scope narrows the chats to an organization's bots, one chat with each
 // (ADR-0270), and adds the bots it placed on its clusters that the
 // person may chat with (ADR-0303), each named by the place it runs on
@@ -94,12 +96,10 @@ export function Chat({
   setFinding: (finding: boolean) => void;
 }) {
   const t = useT();
-  const format = useFormat();
   // Absent until the core answers.
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
   const [open, setOpen] = useState<Participant>();
-  const [query, setQuery] = useState("");
   // The message of the open chat a click asked to show.
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.
@@ -174,7 +174,7 @@ export function Chat({
     [all, scope, cluster],
   );
   // What the core could not say about where the bots run or which
-  // engines there are.
+  // engines there are, on which signing in to Claude hangs.
   const [whereFailure, setWhereFailure] = useState<string>();
   const [enginesFailure, setEnginesFailure] = useState<string>();
   useEffect(() => {
@@ -285,6 +285,13 @@ export function Chat({
       ),
     [chatsRead.data],
   );
+  const unread = useMemo(
+    () =>
+      new Map(
+        (chatsRead.data ?? []).map((one) => [one.with, one.unread] as const),
+      ),
+    [chatsRead.data],
+  );
   const chats = useMemo(() => {
     const had = [...last.keys()]
       .map((id) => bots?.find((one) => one.id === id))
@@ -294,18 +301,12 @@ export function Chat({
       : had;
   }, [last, bots, open]);
   const working = useMemo(
-    () =>
-      new Set(
-        listing.data?.bots
-          ?.filter(
-            (bot) =>
-              stateOf(bot, t, (at) => clock(at, format.time)).kind ===
-              "working",
-          )
-          .map((bot) => bot.name),
-      ),
-    [listing.data, t, format],
+    () => new Set(listing.data?.bots?.filter(atWork).map((bot) => bot.name)),
+    [listing.data],
   );
+  // Whether the last read of the place says which bots work.
+  const placeRead =
+    !listing.failure && listing.data?.state === ListingState.ListingRead;
   // With nothing named, the latest chat shows, or the first bot where
   // there is none yet.
   useEffect(() => {
@@ -327,7 +328,6 @@ export function Chat({
     setMissing(undefined);
     setOpen(one);
     setFinding(false);
-    setQuery("");
   };
 
   // What a bot runs on, in words: as garam answers it for one on a
@@ -353,9 +353,9 @@ export function Chat({
           core={core}
           other={open}
           shown={shown}
-          // Unknown until the place has answered once.
+          // Unknown where the place did not answer.
           working={
-            open.kind !== "bot" || !listing.data || placed
+            open.kind !== "bot" || !placeRead || placed
               ? undefined
               : working.has(open.id)
           }
@@ -371,6 +371,9 @@ export function Chat({
           }
           where={where.get(open.id)}
           ai={aiOf(open)}
+          status={
+            placed && <PlacedStatus core={core} bot={onCluster.get(open.id)!} />
+          }
           profile={
             open.kind === "bot" ? () => setProfiled(!profiled) : undefined
           }
@@ -455,20 +458,19 @@ export function Chat({
       <ChatList
         chats={chats}
         everyone={bots ?? []}
-        last={last}
+        unread={unread}
         open={open?.id}
-        working={working}
-        where={where}
-        finding={finding}
-        query={query}
-        setQuery={setQuery}
-        stopFinding={() => {
-          setFinding(false);
-          setQuery("");
-        }}
         choose={choose}
         reading={!failure && (!bots || !chatsRead.data)}
       />
+      {finding && (
+        <NewChat
+          everyone={bots ?? []}
+          where={where}
+          close={() => setFinding(false)}
+          choose={choose}
+        />
+      )}
       <div className="flex min-h-0 min-w-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {missing && (

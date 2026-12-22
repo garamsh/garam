@@ -17,7 +17,7 @@ import { beginningOf, TaskReply } from "@garam/design/cowork/task/task-window";
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useState } from "react";
 
-import { sentWhen } from "./ChatList";
+import { sentWhen } from "./sentWhen";
 import type { CoworkCore } from "./cowork";
 import { useFormat, useT } from "./i18n";
 import { Avatar, Row } from "./InboxRow";

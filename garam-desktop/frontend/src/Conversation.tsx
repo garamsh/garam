@@ -16,22 +16,21 @@ import {
   useState,
 } from "react";
 
+import { activity } from "./activity";
 import { ChatTasks, type ChatTasksProps, type MessageTasks } from "./ChatTasks";
-import {
-  type Entry,
-  EventKind,
-  type HubCore,
-  type Participant,
-  type Upload,
-} from "./hub";
+import { type Entry, type HubCore, type Participant, type Upload } from "./hub";
 import { HubAvatar } from "./HubAvatar";
-import { useFormat, useT } from "./i18n";
+import { useT } from "./i18n";
 import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
+import { DoneActivity, LiveActivity } from "./TaskActivity";
 import { Transcript } from "./Transcript";
 import { unanswered } from "./unanswered";
+import { useResent } from "./resending";
 import { usePolled } from "./usePolled";
+import { useWindowInUse } from "./useWindowInUse";
+import { CHAT_READ } from "./waiting";
 
 // What a file attached to a message holds, as the core takes it: the
 // bytes in base64.
@@ -64,6 +63,7 @@ export function Conversation({
   setDraft,
   where,
   ai,
+  status,
   profile,
   profiled = false,
   sent,
@@ -75,7 +75,7 @@ export function Conversation({
   core: HubCore;
   other: Participant;
   shown?: { message: string };
-  // The other has a task in hand; absent where that is not known.
+  // The other has a task in hand now; absent where that is not known.
   working?: boolean;
   // What was typed and not sent, kept by the screen between chats.
   draft: string;
@@ -84,6 +84,9 @@ export function Conversation({
   where?: string;
   // The company and model the other runs on, in words.
   ai?: string;
+  // How the other stands where this PC does not run it, said in place
+  // of whether it works.
+  status?: ReactNode;
   profile?: () => void;
   // The other's profile is open beside the chat.
   profiled?: boolean;
@@ -101,8 +104,6 @@ export function Conversation({
   tasks?: ChatTasksProps;
 }) {
   const t = useT();
-  const format = useFormat();
-  const names = (id: string) => (id === other.id ? other.name : id);
   const read = useCallback(() => core.conversation(other.id), [core, other.id]);
   const readEvents = useCallback(
     () => core.conversationEvents(other.id),
@@ -115,8 +116,7 @@ export function Conversation({
   // The messages sent again. Each stays here until its send fails: what
   // takes its mark off is the chat read anew. The ref holds off a second
   // press before the first is drawn.
-  const [resent, setResent] = useState<ReadonlySet<string>>(new Set());
-  const resending = useRef(new Set<string>());
+  const resent = useResent(core, other.id);
   // The files chosen to go with the next message.
   const [files, setFiles] = useState<File[]>([]);
   const picker = useRef<HTMLInputElement>(null);
@@ -136,13 +136,23 @@ export function Conversation({
     }
     end.current?.scrollIntoView?.({ block: "end" });
   }, [count, found, shown]);
+  // What is on the screen of a window in use is read. One the core could
+  // not mark stays marked unread in the list, and the next message tries
+  // again.
+  const inUse = useWindowInUse();
+  useEffect(() => {
+    if (!count || !inUse) return;
+    core.markChatRead(other.id).then(
+      () => {
+        dispatchEvent(new Event(CHAT_READ));
+        sent();
+      },
+      () => {},
+    );
+  }, [core, other.id, count, inUse]);
 
   const [now, setNow] = useState(Date.now);
-  const {
-    marks,
-    waiting: awaited,
-    next,
-  } = unanswered(entries ?? [], cluster, now);
+  const { marks, waiting, next } = unanswered(entries ?? [], cluster, now);
   useEffect(() => {
     if (next === undefined) return;
     const timer = window.setTimeout(
@@ -151,11 +161,6 @@ export function Conversation({
     );
     return () => window.clearTimeout(timer);
   }, [next]);
-  const waiting = cluster
-    ? awaited
-    : entries?.some(
-        (entry) => entry.task === "pending" || entry.task === "given",
-      );
   // A chat takes words, files or both.
   const sendable = Boolean(draft.trim() || files.length);
   const send = () => {
@@ -187,9 +192,7 @@ export function Conversation({
   };
 
   const sendAgain = (entry: Entry) => {
-    if (resending.current.has(entry.id)) return;
-    resending.current.add(entry.id);
-    setResent(new Set(resending.current));
+    if (!resent.take(entry.id)) return;
     setSendFailure(undefined);
     core.sendAgain(other.id, entry.id).then(
       () => {
@@ -197,8 +200,7 @@ export function Conversation({
         sent();
       },
       (error) => {
-        resending.current.delete(entry.id);
-        setResent(new Set(resending.current));
+        resent.release(entry.id);
         setSendFailure(
           t("conversation.sendFailed", { reason: message(error) }),
         );
@@ -206,6 +208,9 @@ export function Conversation({
     );
   };
 
+  // Another bot's answer is said under its id, which is its name.
+  const nameOf = (id: string) => (id === other.id ? other.name : id);
+  const work = activity(entries ?? [], events ?? [], other.id, working);
   const transcript = (
     shownEntries: Entry[],
     of?: (entry: Entry) => MessageTasks,
@@ -219,61 +224,74 @@ export function Conversation({
       tasks={of}
       marks={marks}
       again={sendAgain}
-      resent={resent}
+      resent={resent.ids}
+      above={(entry) => {
+        const done = work.above.get(entry.id);
+        return done && <DoneActivity work={done} names={nameOf} />;
+      }}
+      below={(entry) => {
+        const at = work.below.get(entry.id);
+        if (!at) return null;
+        if (!("state" in at)) {
+          return <DoneActivity work={at} names={nameOf} />;
+        }
+        // What stops the bot is said above the message box instead.
+        if (at.state !== "working" && notice) return null;
+        return <LiveActivity work={at} name={other.name} names={nameOf} />;
+      }}
     />
   );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-7 py-3.5">
+      <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b pr-5 pl-6">
         <div className="flex min-w-0 items-center gap-3">
           <HubAvatar id={other.id} size={36} />
           <div className="flex min-w-0 flex-col">
-            <h1 className="truncate text-base font-semibold">
+            <h1 className="truncate text-name">
               {profile ? (
                 <button
                   type="button"
                   onClick={profile}
                   aria-expanded={profiled}
                   title={t("conversation.profile")}
-                  className="-mx-1.5 flex items-center gap-0.5 rounded-md px-1.5 hover:bg-muted"
+                  className="-ml-1.5 flex max-w-full items-center gap-1 rounded-md px-1.5 font-name hover:bg-muted"
                 >
-                  {other.name}
+                  <span className="truncate">{other.name}</span>
                   <ChevronRightIcon
                     aria-hidden
-                    className="size-4 text-muted-foreground"
+                    className="size-3.75 shrink-0 text-muted-foreground"
                   />
                 </button>
               ) : (
-                other.name
+                <span className="font-name">{other.name}</span>
               )}
             </h1>
-            <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+            <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              {status}
               {working !== undefined && (
                 <span
                   aria-hidden
                   className={`size-2 shrink-0 rounded-full ${working ? "bg-ok" : "bg-muted-foreground/40"}`}
                 />
               )}
-              {[
-                working === undefined
-                  ? ""
-                  : working
-                    ? t("chat.working")
-                    : t("conversation.idle"),
-                where,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              {working !== undefined && (
+                <span className="shrink-0">
+                  {working ? t("chat.working") : t("conversation.idle")}
+                </span>
+              )}
+              {where && (
+                <span className="truncate">
+                  {working === undefined && !status ? where : `· ${where}`}
+                </span>
+              )}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <StarButton kind="chat" id={other.id} name={other.name} />
-        </div>
+        <StarButton kind="chat" id={other.id} name={other.name} />
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-7 py-7">
-        <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-2">
+        <div className="mx-auto flex max-w-190 flex-col gap-4.5">
           {readFailure && (
             <p role="alert" className="text-xs text-danger">
               {t("conversation.readFailed", { reason: readFailure })}
@@ -293,40 +311,8 @@ export function Conversation({
             ) : (
               transcript(entries)
             ))}
-          {events && events.length > 0 && (
-            <section>
-              <h2 className="sr-only">{t("conversation.activity")}</h2>
-              <ul
-                aria-label={t("conversation.activity")}
-                className="flex flex-col gap-1"
-              >
-                {events.map((event) => (
-                  <li key={event.id} className="text-xs text-muted-foreground">
-                    <time dateTime={event.at}>
-                      {format.time(event.at, {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
-                    </time>{" "}
-                    {event.kind === EventKind.EventToolUse
-                      ? t("conversation.usedTool", {
-                          name: names(event.sender),
-                          tool: event.tool ?? "",
-                        })
-                      : event.kind === EventKind.EventWorkerStart
-                        ? t("conversation.startedWorking", {
-                            name: names(event.sender),
-                          })
-                        : t("conversation.answered", {
-                            name: names(event.sender),
-                            body: event.body ?? "",
-                          })}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {waiting && !notice && (
+          {/* A bot on a cluster has no tasks here to draw from. */}
+          {cluster && waiting && !notice && (
             <p role="status" className="text-xs text-muted-foreground">
               {t("conversation.waiting", { name: other.name })}
             </p>
@@ -334,111 +320,114 @@ export function Conversation({
           <div ref={end} />
         </div>
       </div>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-7 pb-6">
-        {notice}
-        {sendFailure && (
-          <p role="alert" className="text-xs text-danger">
-            {sendFailure}
-          </p>
-        )}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            send();
-          }}
-          className="flex flex-col gap-2 rounded-2xl border bg-card p-2.5 shadow-sm"
-        >
-          {files.length > 0 && (
-            <ul
-              aria-label={t("conversation.files")}
-              className="flex flex-wrap gap-1.5 px-1"
-            >
-              {files.map((file, index) => (
-                <li
-                  key={`${file.name}/${index}`}
-                  className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs"
-                >
-                  <span className="max-w-40 truncate">{file.name}</span>
-                  <button
-                    type="button"
-                    aria-label={t("conversation.detach", { name: file.name })}
-                    onClick={() =>
-                      setFiles((now) => now.filter((_, at) => at !== index))
-                    }
-                    className="flex size-5 items-center justify-center rounded-sm hover:bg-background"
-                  >
-                    <XIcon aria-hidden className="size-3" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+      <div className="px-6 pt-2 pb-5">
+        <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
+          {notice}
+          {sendFailure && (
+            <p role="alert" className="text-xs text-danger">
+              {sendFailure}
+            </p>
           )}
-          <Textarea
-            autoFocus
-            aria-label={t("conversation.messageTo", { name: other.name })}
-            placeholder={t("conversation.messageTo", { name: other.name })}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            // Enter sends and Shift+Enter breaks the line. An Enter that
-            // ends an input method's composition, as in Korean, is
-            // neither.
-            onKeyDown={(event) => {
-              if (
-                event.key !== "Enter" ||
-                event.shiftKey ||
-                event.nativeEvent.isComposing ||
-                event.keyCode === 229
-              )
-                return;
+          <form
+            onSubmit={(event) => {
               event.preventDefault();
               send();
             }}
-            className="max-h-40 min-h-10 border-0 shadow-none focus-visible:ring-0"
-          />
-          <div className="flex items-center gap-2">
-            {attaches && (
-              <>
-                <input
-                  ref={picker}
-                  type="file"
-                  multiple
-                  hidden
-                  aria-label={t("conversation.attach")}
-                  onChange={(event) => {
-                    const chosen = [...(event.target.files ?? [])];
-                    event.target.value = "";
-                    setFiles((now) => [...now, ...chosen]);
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  aria-label={t("conversation.attach")}
-                  title={t("conversation.attach")}
-                  onClick={() => picker.current?.click()}
-                >
-                  <PaperclipIcon aria-hidden />
-                </Button>
-              </>
+            className="flex flex-col rounded-composer border bg-card py-2.5 pr-2.5 pl-3.5 shadow-xs focus-within:border-ring"
+          >
+            {files.length > 0 && (
+              <ul
+                aria-label={t("conversation.files")}
+                className="flex flex-wrap gap-1.5 px-1"
+              >
+                {files.map((file, index) => (
+                  <li
+                    key={`${file.name}/${index}`}
+                    className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs"
+                  >
+                    <span className="max-w-40 truncate">{file.name}</span>
+                    <button
+                      type="button"
+                      aria-label={t("conversation.detach", { name: file.name })}
+                      onClick={() =>
+                        setFiles((now) => now.filter((_, at) => at !== index))
+                      }
+                      className="flex size-5 items-center justify-center rounded-sm hover:bg-background"
+                    >
+                      <XIcon aria-hidden className="size-3" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
-            {ai && (
-              <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
-                {ai}
-              </span>
-            )}
-            <Button
-              type="submit"
-              size="icon"
-              className={ai ? "" : "ml-auto"}
-              aria-label={t("conversation.send")}
-              title={t("conversation.send")}
-              disabled={sending || !sendable}
-            >
-              <ArrowUpIcon aria-hidden />
-            </Button>
-          </div>
-        </form>
+            <Textarea
+              autoFocus
+              aria-label={t("conversation.messageTo", { name: other.name })}
+              placeholder={t("conversation.messageTo", { name: other.name })}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              // Enter sends and Shift+Enter breaks the line. An Enter
+              // that ends an input method's composition, as in Korean,
+              // is neither.
+              onKeyDown={(event) => {
+                if (
+                  event.key !== "Enter" ||
+                  event.shiftKey ||
+                  event.nativeEvent.isComposing ||
+                  event.keyCode === 229
+                )
+                  return;
+                event.preventDefault();
+                send();
+              }}
+              variant="bare"
+              className="max-h-40 min-h-10"
+            />
+            <div className="flex items-center gap-2">
+              {attaches && (
+                <>
+                  <input
+                    ref={picker}
+                    type="file"
+                    multiple
+                    hidden
+                    aria-label={t("conversation.attach")}
+                    onChange={(event) => {
+                      const chosen = [...(event.target.files ?? [])];
+                      event.target.value = "";
+                      setFiles((now) => [...now, ...chosen]);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t("conversation.attach")}
+                    title={t("conversation.attach")}
+                    onClick={() => picker.current?.click()}
+                  >
+                    <PaperclipIcon aria-hidden />
+                  </Button>
+                </>
+              )}
+              {ai && (
+                <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
+                  {ai}
+                </span>
+              )}
+              <Button
+                type="submit"
+                size="icon"
+                className={ai ? "" : "ml-auto"}
+                aria-label={t("conversation.send")}
+                title={t("conversation.send")}
+                disabled={sending || !sendable}
+              >
+                <ArrowUpIcon aria-hidden />
+              </Button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );

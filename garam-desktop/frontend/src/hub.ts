@@ -45,6 +45,7 @@ export { Status as AvailabilityStatus } from "../bindings/github.com/garamsh/gar
 export type Participant = participant.Participant;
 export type NewBot = participant.NewBot;
 export type Entry = message.Entry;
+export type Event = message.Event;
 export type FileInfo = message.FileInfo;
 // A file to attach to a chat message; data is the file's bytes as base64,
 // which is how the bindings carry bytes.
@@ -117,6 +118,10 @@ export const hubCore = {
   // Every chat the participant takes part in, the latest first.
   conversations: async (participant: string) =>
     (await MessageService.Conversations(participant)) ?? [],
+  // Marks read what the bot chatted to the owner.
+  markChatRead: async (bot: string) => {
+    await MessageService.MarkChatRead(bot);
+  },
   // bot is a bot of this PC, or the grn of a bot placed on a cluster of
   // an organization, which the platform keeps the chat with.
   send: async (bot: string, body: string) => {

@@ -1,3 +1,4 @@
+import { UnreadDot } from "@garam/design/components/unread-dot";
 import { cn } from "@garam/design/lib/utils";
 import {
   DropdownMenu,
@@ -66,6 +67,7 @@ export function SpaceMenu({
   pick,
   waiting,
   yours,
+  unread,
   action,
   search,
   account,
@@ -92,6 +94,9 @@ export function SpaceMenu({
   waiting: number;
   // How many tasks wait for the person, shown beside Inbox.
   yours: number;
+  // How many chat messages are unread, marked on Chat while its list is
+  // not out.
+  unread: number;
   // What the menu shown offers beside its row, as a new chat.
   action?: React.ReactNode;
   search: () => void;
@@ -178,6 +183,9 @@ export function SpaceMenu({
                 {count}
               </span>
             ) : null}
+            {item === "chat" && unread > 0 && !out && (
+              <UnreadDot label={t("chat.unread", { count: unread })} />
+            )}
             {shown && action && <span aria-hidden className="w-6" />}
             {nests && (
               <ChevronRightIcon

@@ -34,7 +34,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/store/` opens `$XDG_DATA_HOME/garam/desktop/hub.db`
   (`~/.local/share` where that is unset or relative), the file 0600 in
   a 0700 directory, and applies the migrations beyond its
-  `user_version`, refusing a database a newer app wrote.
+  `user_version`, refusing a database a newer app wrote. That version
+  counts the migrations applied, so a new one takes the number after
+  dev's last, which the package's test holds.
 - `internal/participant/` holds the participant and creating a bot,
   with its SQLite code in `sqlite/` and its daemon code in `daemon/`.
   The app keeps the owner at start, and `internal/app/` binds creating
@@ -84,7 +86,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   supersedes ADR 0230's topic conversations; migration 0039 folded the
   topics kept into it), and a bot's `send_chat` answers it.
   `internal/app/` binds sending, conversations, the inbox, held
-  messages, grant requests and the settings to the page.
+  messages, grant requests and the settings to the page. A chat a bot
+  sent the owner is unread until the page shows the chat
+  (`MessageService.MarkChatRead`), and `Conversations` answers each
+  one's unread count
+  ([ADR 0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
 - The owner's chat carries up to 10 files, each up to 10 MiB and all up
   to 25 MiB (`MessageService.SendMessageWithFiles`). The hub keeps each
   file's name, type and bytes in `message_files` with the message; an
@@ -669,6 +675,27 @@ once the registered bot's record carries the value (#2779;
   rows, with its owner and the owner's other bots, and garam answers a
   bot in an organization, which is shown none of them. What an entry
   says of itself is material.
+- **Decided, not built: a personal bot does a task its owner is the
+  assignee of** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+  The owner's pick starts a chat of garam's fixed words and the task's
+  ID, as "check now" does; the task's words reach the bot as material
+  alone. It runs in a workspace of that task and that bot, with the
+  bot's role, instructions, model and skills, and with no memory and
+  none of the person's connectors, secrets, documents or chats. It has
+  no shell and runs no hook, reaches the engine's addresses alone, and
+  runs on the engines and sign-ins ADR-0398 decision 12 lists. A write
+  that holds a long copy of the instructions or a skill waits for the
+  owner. The workspace is deleted 7 days after the task is finished.
+  What needs a program is handed back to the owner with what is left.
+  One press is one run: a failure, a comment, a schedule and another bot
+  start none. A run that failed, or that the app's restart cut off, is
+  told to garam. It waits for the engine's folder to be divided between
+  bots, and a PC in developer mode runs none.
+- **Decided, not built: the core tells garam what its bots are doing**
+  when that changes, in one request for all of them, and every 30
+  seconds that it is still there (ADR-0398 decisions 5 and 6). A daemon
+  that has not answered for 15 seconds makes them offline. An
+  organization is told what is done in its own workspace alone.
 - Mail garam carries here keeps the mark the message server put on it
   (`messages.standing`: `in_org`, `out_of_org` or `unknown`), which the
   hub stores and never works out. The Inbox shows it on each message
@@ -1118,6 +1145,10 @@ signs.
   entries go: the desktop keeps and reads none, and deletes the entries
   an earlier release wrote at each start (ADR-0374).
 - The desktop declares a bot to garam when it makes one.
+- **Decided, not built:** a declaration names the PC by an ID it drew,
+  and a PC binds, replaces and deletes its own records alone. A personal
+  bot's token for garam's own routes names the errand it is for
+  (ADR-0398 decisions 13 and 15).
 - Three switches stop a bot: its owner, this PC's session, and the one
   bot, which is apart from the daemon's stop flag.
 
@@ -1128,6 +1159,9 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
+  — not built: a personal bot does its owner's task in an organization,
+  apart from the person's things
 - [ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
   — not built: what a bot may do to other bots is switches on its
   profile, a PC's kept in `hub.db`

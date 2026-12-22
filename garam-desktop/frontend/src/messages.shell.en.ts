@@ -100,6 +100,9 @@ export const shellEn = {
   "conversation.you": "You",
   "conversation.messageTo": "Message to {name}",
   "conversation.send": "Send",
+  "star.favorites": "Favorites",
+  "star.starred": "Starred",
+  "star.others": "Others",
   "star.star": "Star",
   "markdown.copyCode": "Copy code",
 

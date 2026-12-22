@@ -2896,6 +2896,10 @@ ADRs:
   — the Cowork's column holds its pins and pages alone; the trash, the
   home and new nodes are reached from its row, the palette and a page's
   command menu; supersedes 0291 in part; accepted
+- [0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)
+  — the desktop's Chat rows and menu row are marked unread with a dot
+  from read state the core keeps and a chat starts in a dialog; amends
+  0264, 0292, 0362 and 0365; accepted
 - [0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)
   — a pull request skips packaging only where it changes nothing but
   documents, tests and test data; every push to `dev` and every
@@ -2932,3 +2936,16 @@ ADRs:
   an introduction and a name are material, and a name alone is no close
   match; what a policy forbids is not shown or counted; bounds on what a
   bot sends; supersedes 0258 in part; accepted, not built
+- [0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
+  — the menu's upper group is the person's own and the same whichever
+  organization is chosen (Chat, Inbox, My bots, My documents) and its
+  lower the chosen organization's (Teams, Cowork, Manage); one mark in
+  `lib/design` shows online, working and offline, which a PC tells when
+  it changes and which ends 90 seconds after the PC's last word; every
+  organization is read apart and fails alone; a task's assignee picks a
+  personal bot of theirs, which starts, works in a workspace of that
+  task and that bot with its role and skills and no memory and no shell,
+  on the engines a table lists, reads what every reader of the task may
+  read and more only by its owner's press, and stops when it is let go;
+  one press is one run; a personal bot belongs to one PC; supersedes
+  0362, 0365, 0373 and 0377 in part; accepted, not built

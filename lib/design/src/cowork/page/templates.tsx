@@ -9,7 +9,8 @@ export function Templates({
   apply,
   askBot,
 }: {
-  templates: { id: string; name: string }[];
+  // Absent where the app keeps no templates.
+  templates?: { id: string; name: string }[];
   apply: (id: string) => void;
   // Starts a bot's line on the page.
   askBot: () => void;
@@ -25,7 +26,7 @@ export function Templates({
         <BotIcon className="size-4" />
         {t("block.bot")}
       </button>
-      {templates.length > 0 && (
+      {templates && (
         <>
           <p className="mb-1 text-sm text-muted-foreground">
             {t("fromTemplate")}

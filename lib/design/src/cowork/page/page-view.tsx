@@ -126,7 +126,8 @@ export function PageView({
   // from, for when the history closes.
   openHistory?: (restoreFocus: () => void) => void;
   closePreview: () => void;
-  templates: { id: string; name: string }[];
+  // Absent where the app keeps no templates.
+  templates?: { id: string; name: string }[];
   titleRef: RefObject<HTMLDivElement | null>;
   actions: PageActions;
   // The page's lines, as the page (or the version) shows them.

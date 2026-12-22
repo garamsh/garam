@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -166,7 +167,7 @@ func (s *CoworkShareService) read(ctx context.Context, id string) (document.Shar
 	if err != nil || !shared {
 		return document.SharedCopy{}, false, err
 	}
-	if _, err := s.sharer(ctx, id, state); err != nil {
+	if state, err = s.sharer(ctx, id, state); err != nil {
 		return document.SharedCopy{}, false, err
 	}
 	c, err := s.copies.SharedCopy(ctx, id)
@@ -302,6 +303,8 @@ func (s *CoworkShareService) change(ctx context.Context, n document.Node, shares
 		if err := s.makeCopy(ctx, n); err != nil {
 			return false, err
 		}
+	} else if err := s.admit(ctx, n.ID, state, shares); err != nil {
+		return false, err
 	}
 	if _, err := s.copies.SetSharedCopyShares(ctx, n.ID, shares); err != nil {
 		return earlier, err
@@ -311,6 +314,57 @@ func (s *CoworkShareService) change(ctx context.Context, n document.Node, shares
 		slog.Warn("a shared page's earlier reading was not dropped", "page", n.ID, "error", err)
 	}
 	return earlier, nil
+}
+
+// admit readies the copy for shares. Where they give it to someone who
+// does not read it now, the page as it stands is put there first,
+// taking in what was written there, so that the new reader gets nothing
+// since deleted here. Taking someone off or changing a role waits for
+// no body. The page is held.
+func (s *CoworkShareService) admit(ctx context.Context, id string, state document.ShareState, shares []document.ShareDraft) error {
+	c, err := s.copies.SharedCopy(ctx, id)
+	if err != nil {
+		return err
+	}
+	added := slices.ContainsFunc(shares, func(d document.ShareDraft) bool {
+		return !slices.ContainsFunc(c.Shares, func(have document.Share) bool { return have.Recipient == d.Recipient })
+	})
+	if !added {
+		return nil
+	}
+	n, err := s.pages.PageNode(ctx, id)
+	if err != nil {
+		return err
+	}
+	if n, state, err = s.takeIn(ctx, n, state, c); err != nil {
+		return err
+	}
+	state, err = s.push(ctx, id, n, state)
+	// A recipient wrote since the read: take that in and try once more.
+	if errors.Is(err, document.ErrCopyVersion) {
+		if c, err = s.copies.SharedCopy(ctx, id); err == nil {
+			if n, state, err = s.takeIn(ctx, n, state, c); err == nil {
+				state, err = s.push(ctx, id, n, state)
+			}
+		}
+	}
+	// What was taken in stays taken in where the copy takes nothing.
+	return errors.Join(err, s.states.Keep(ctx, id, state))
+}
+
+// push writes the page n over its copy where they differ, and answers
+// what the copy then holds.
+func (s *CoworkShareService) push(ctx context.Context, id string, n document.Node, state document.ShareState) (document.ShareState, error) {
+	name := document.CopyName(n.Name)
+	if name == state.Name && n.Body == state.Body {
+		return state, nil
+	}
+	put, err := s.copies.PutSharedCopy(ctx, id, name, n.Body, state.Version)
+	if err != nil {
+		return state, err
+	}
+	state.Version, state.Name, state.Body = put.Version, put.Name, put.Body
+	return state, nil
 }
 
 // commented says whether this PC holds a comment on the page.
@@ -450,18 +504,14 @@ func (s *CoworkShareService) sync(ctx context.Context, id string, state document
 	if len(c.Shares) == 0 {
 		return s.states.Keep(ctx, id, state)
 	}
-	name := document.CopyName(n.Name)
-	if name != state.Name || n.Body != state.Body {
-		put, err := s.copies.PutSharedCopy(ctx, id, name, n.Body, state.Version)
-		if errors.Is(err, document.ErrCopyVersion) {
-			// A recipient wrote since the read: the next sync takes it in.
-			s.touch()
-			return s.states.Keep(ctx, id, state)
-		}
-		if err != nil {
-			return err
-		}
-		state.Version, state.Name, state.Body = put.Version, put.Name, put.Body
+	state, err = s.push(ctx, id, n, state)
+	if errors.Is(err, document.ErrCopyVersion) {
+		// A recipient wrote since the read: the next sync takes it in.
+		s.touch()
+		err = nil
+	}
+	if err != nil {
+		return err
 	}
 	return s.states.Keep(ctx, id, state)
 }

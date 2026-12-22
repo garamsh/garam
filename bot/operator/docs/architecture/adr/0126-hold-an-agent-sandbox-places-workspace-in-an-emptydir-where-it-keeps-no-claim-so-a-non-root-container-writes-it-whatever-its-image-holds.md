@@ -36,3 +36,7 @@ Decided for garamsh/garam#3025's run on garam-dev (mvmd dev.12, RuntimeClass `mv
 - **An image that makes `/workspace` and chowns it:** it ties every workspace image, the user's included, to the place's uid.
 - **A `fsGroup` or a `runAsUser`:** it guesses the image's user, and mvmd dev.12 reads neither for a volume.
 - **An init container that makes the directory:** the Pod may hold none (garam-bot ADR 0104).
+
+## Errata
+
+- 2026-12-22: decision 4 says the data stays across a replace through a suspend. It is lost where the replace changes an image: the provider drops the suspend snapshot taken of the other images (`replace` in `bot/pkg/sandboxworkspace/lifecycle.go`, garamsh/garam#3219 and garamsh/garam#3222), since the node makes no Pod from a snapshot whose images are not the Pod's. It stays across a stop and a start, and across a replace that keeps the images. Seen on garam-dev; keeping it is garamsh/garam#3319.

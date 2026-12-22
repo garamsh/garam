@@ -25,3 +25,7 @@ The place sets `DataVolume` to one of two values, and empty is the first. `claim
 
 - A third way to keep data appears that neither value names, and the place needs a third value.
 - A runtime that keeps the root disk loses it on a suspend, and the place that set `none` loses a bot's files.
+
+## Errata
+
+- 2026-12-22: under `none` the data does not survive a replace that changes an image, since the provider drops the suspend snapshot taken of the other images (garamsh/garam#3219, garamsh/garam#3222, garamsh/garam#3319).

@@ -1,5 +1,5 @@
 import { toMarkdown } from "@garam/design/cowork/editor/markdown";
-import { refusalOf } from "@garam/design/cowork/port/port";
+import { codeOf, refusalOf } from "@garam/design/cowork/port/port";
 import { expect, test, vi } from "vitest";
 
 import { NodeType } from "./cowork";
@@ -46,6 +46,21 @@ test("a write refused as made over an old version is told apart as stale", async
     .then(() => undefined, refusalOf);
 
   expect(refusal).toBe("stale");
+});
+
+test("a write refused as changing nothing says so by its code", async () => {
+  const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
+  space.pages.change = async () => {
+    throw new Error("this changes nothing", {
+      cause: { code: "document.no_change" },
+    });
+  };
+
+  const refusal = await port(space)
+    .changePage("n-Readme", { title: "Readme " }, 1)
+    .then(() => undefined, codeOf);
+
+  expect(refusal).toBe("document.no_change");
 });
 
 test("# offers pages by title, telling two of one name apart, and @ offers people", async () => {

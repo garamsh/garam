@@ -84,6 +84,71 @@ const open = async (port: CoworkPort) => {
   return hook;
 };
 
+// A server that keeps a title without the spaces around it and refuses
+// a write that changes nothing.
+function trimming() {
+  const made = portFor();
+  const keep = made.changePage.getMockImplementation()!;
+  made.changePage.mockImplementation(async (id, change, over) => {
+    const title = change.title?.trim();
+    if (title === made.server.get(id)!.title && !change.blocks)
+      throw Object.assign(new Error("this changes nothing"), {
+        code: "document.no_change",
+      });
+    return keep(id, { ...change, ...(title !== undefined && { title }) }, over);
+  });
+  return made;
+}
+
+describe("a title written with spaces around it", () => {
+  it("is saved where the server says a space changes nothing, and what follows is written", async () => {
+    const { port, server } = trimming();
+    const { result } = await open(port);
+
+    act(() => result.current.setTitle("First "));
+    await waitFor(() => expect(port.changePage).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(result.current.page?.title).toBe("First ");
+    expect(holdsAny(port)).toBe(false);
+
+    act(() => result.current.setTitle("First day"));
+    await waitFor(() => expect(server.get("p")?.title).toBe("First day"));
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+  });
+
+  it("stays as it was typed when the server answers it without them, or is read again", async () => {
+    const { port, server, theirs } = trimming();
+    const { result } = await open(port);
+
+    act(() => result.current.setTitle("Next "));
+    await waitFor(() => expect(server.get("p")?.title).toBe("Next"));
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(result.current.page?.title).toBe("Next ");
+
+    theirs({ blocks: [line("b", "theirs")] });
+    await act(() => result.current.reread());
+    expect(result.current.page).toMatchObject({
+      title: "Next ",
+      blocks: [{ text: "theirs" }],
+    });
+  });
+
+  it("is no conflict where more was typed before the answer", async () => {
+    const { port, server, hold, release } = trimming();
+    const { result } = await open(port);
+    hold();
+    act(() => result.current.setTitle("Next "));
+    await waitFor(() => expect(result.current.save).toBe("saving"));
+    act(() => result.current.setTitle("Next day"));
+    act(() => release());
+
+    await waitFor(() => expect(server.get("p")?.title).toBe("Next day"));
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(result.current.conflict).toBeNull();
+    expect(result.current.page?.title).toBe("Next day");
+  });
+});
+
 describe("writing a page through the port", () => {
   it("shows the title at once and keeps it over the page's version", async () => {
     const { port, changePage } = portFor();

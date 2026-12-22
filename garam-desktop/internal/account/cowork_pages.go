@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"time"
@@ -33,13 +34,25 @@ func orgPage(p platformsdk.CoworkPage, order int) (document.CoworkPage, error) {
 	return out, nil
 }
 
+// pageRefusal is refusal, a write that changes nothing told apart: the
+// page is as the person wrote it, so the screens count it as saved.
+func pageRefusal(resp *http.Response, body []byte) error {
+	err := refusal(resp, body)
+	var said refused
+	noChange, _, _ := errorx.CodeOf(document.ErrNoChange)
+	if errors.As(err, &said) && said.code == noChange {
+		return document.ErrNoChange
+	}
+	return err
+}
+
 // answeredPage turns a call that answered one page into it.
 func answeredPage(err error, resp *http.Response, body []byte, p *platformsdk.CoworkPage) (document.CoworkPage, error) {
 	if err != nil {
 		return document.CoworkPage{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 	}
 	if p == nil {
-		return document.CoworkPage{}, refusal(resp, body)
+		return document.CoworkPage{}, pageRefusal(resp, body)
 	}
 	out, err := orgPage(*p, 0)
 	// A page answered whole has a body, an empty one where the server

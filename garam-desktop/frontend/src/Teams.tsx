@@ -1,43 +1,255 @@
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@garam/design/ui/tabs";
+import { Button } from "@garam/design/ui/button";
+import { Input } from "@garam/design/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@garam/design/ui/tabs";
+import { UsersIcon } from "lucide-react";
+import { useState } from "react";
 
+import { EmptyPane } from "./EmptyPane";
 import { useT } from "./i18n";
+import { RowsLoading } from "./Loading";
+import type { Core } from "./place";
+import { TeamDashboard } from "./TeamDashboard";
+import { type TeamChange, TeamDialog } from "./TeamDialog";
+import { TeamList } from "./TeamList";
+import { TeamMember } from "./TeamMember";
+import { TeamPage } from "./TeamPage";
+import { rollOf, type Team } from "./teams";
+import { type Teamwork, useTeams } from "./useTeams";
 
-export type TeamsPart = "bots" | "people";
+// What the Teams screen shows: the teams as cards, or a list of the
+// teams, the people or the bots.
+export type TeamsPart = "dashboard" | "teams" | "people" | "bots";
 
-// The organization's Teams screen (ADR-0398). Until it draws the teams
-// themselves it holds the organization's bots and its people, a tab
-// each.
+const KINDS = ["teams", "people", "bots"] as const;
+
+// The names are found without asking, above this many.
+const FINDS = 10;
+
+// The organization's Teams screen (ADR-0398).
 export function Teams({
+  core,
+  org,
   part,
   show,
+  showMember,
   children,
 }: {
+  core: Core;
+  org: string;
   part: TeamsPart;
   show: (part: TeamsPart) => void;
-  // The screen of the part shown.
+  // Opens someone in the list of people or of bots.
+  showMember: (id: string, bot: boolean) => void;
+  // The list of the people or of the bots, where one is shown.
   children: React.ReactNode;
 }) {
   const t = useT();
-  return (
+  const work = useTeams(core, org);
+  const [chosen, setChosen] = useState<string>();
+  const [find, setFind] = useState("");
+  const [change, setChange] = useState<TeamChange>();
+  const teams = work.teams ?? [];
+  const team = chosen ? work.tree.find(chosen) : undefined;
+  const ofTeams = part === "dashboard" || part === "teams";
+  const wanted = find.trim().toLocaleLowerCase();
+  const found = wanted
+    ? teams.filter((one) => one.name.toLocaleLowerCase().includes(wanted))
+    : work.tree.top;
+  const open = (to?: Team) => {
+    setFind("");
+    setChosen(to?.id);
+  };
+  const done = (made: TeamChange) => {
+    setChange(undefined);
+    if (made.kind === "delete" && made.team.id === chosen) setChosen(undefined);
+    work.refresh();
+  };
+  const views = (
     <Tabs
-      value={part}
-      onValueChange={(to) => show(to as TeamsPart)}
-      className="min-h-0 flex-1 gap-0"
+      value={part === "dashboard" ? "dashboard" : "list"}
+      onValueChange={(to) => show(to === "dashboard" ? "dashboard" : "teams")}
     >
-      <div className="flex shrink-0 border-b px-6 py-2">
-        <TabsList aria-label={t("menu.teams")}>
-          <TabsTrigger value="bots">{t("menu.bots")}</TabsTrigger>
-          <TabsTrigger value="people">{t("menu.people")}</TabsTrigger>
-        </TabsList>
-      </div>
-      <TabsContent value={part} className="flex min-h-0 flex-col">
-        {children}
-      </TabsContent>
+      <TabsList aria-label={t("team.view")}>
+        <TabsTrigger value="dashboard">{t("team.view.dashboard")}</TabsTrigger>
+        <TabsTrigger value="list">{t("team.view.list")}</TabsTrigger>
+      </TabsList>
     </Tabs>
+  );
+  const kinds = part !== "dashboard" && (
+    <div role="group" aria-label={t("team.kind")} className="flex gap-1">
+      {KINDS.map((one) => (
+        <Button
+          key={one}
+          size="sm"
+          variant={part === one ? "secondary" : "ghost"}
+          aria-pressed={part === one}
+          onClick={() => show(one)}
+        >
+          {one === "teams" ? t("menu.teams") : t(`team.kind.${one}`)}
+        </Button>
+      ))}
+    </div>
+  );
+
+  if (!ofTeams) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex shrink-0 flex-wrap items-center gap-3 border-b px-6 py-2">
+          {kinds}
+          <span className="ml-auto">{views}</span>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-10 py-7">
+      {!team && (
+        <header className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="screen-title flex flex-1 items-baseline gap-2">
+              {t("menu.teams")}
+              {teams.length > 0 && (
+                <span className="text-base font-normal text-muted-foreground">
+                  {teams.length}
+                </span>
+              )}
+            </h1>
+            {teams.length > FINDS && (
+              <Input
+                type="search"
+                className="w-48"
+                value={find}
+                onChange={(event) => setFind(event.target.value)}
+                placeholder={t("team.find")}
+                aria-label={t("team.find")}
+              />
+            )}
+            {views}
+            {teams.length > 0 && (
+              <Button
+                variant="outline"
+                onClick={() => setChange({ kind: "create", parent: "" })}
+              >
+                {t("team.create.new")}
+              </Button>
+            )}
+          </div>
+          {kinds}
+        </header>
+      )}
+      {work.failure && (
+        <p role="alert" className="text-xs text-danger">
+          {t("team.readFailed", { reason: work.failure })}
+        </p>
+      )}
+      {!work.teams ? (
+        !work.failure && <RowsLoading />
+      ) : teams.length === 0 ? (
+        <EmptyPane
+          icon={UsersIcon}
+          line={t("team.none")}
+          action={
+            <Button
+              variant="outline"
+              onClick={() => setChange({ kind: "create", parent: "" })}
+            >
+              {t("team.create.new")}
+            </Button>
+          }
+        />
+      ) : team ? (
+        <TeamPage
+          key={team.id}
+          core={core}
+          org={org}
+          work={work}
+          team={team}
+          open={open}
+          ask={setChange}
+          show={showMember}
+        />
+      ) : (
+        <>
+          {found.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("team.noneFound")}
+            </p>
+          ) : part === "dashboard" ? (
+            <TeamDashboard
+              work={work}
+              teams={found}
+              open={open}
+              ask={setChange}
+            />
+          ) : (
+            <TeamList
+              work={work}
+              teams={found}
+              flat={!!wanted}
+              open={open}
+              ask={setChange}
+            />
+          )}
+          {!wanted && <Unassigned work={work} show={showMember} />}
+        </>
+      )}
+      {change && (
+        <TeamDialog
+          core={core}
+          org={org}
+          work={work}
+          change={change}
+          close={() => setChange(undefined)}
+          done={done}
+        />
+      )}
+    </div>
+  );
+}
+
+// The people and bots no team holds, known only once every team's
+// members are read.
+function Unassigned({
+  work,
+  show,
+}: {
+  work: Teamwork;
+  show: (id: string, bot: boolean) => void;
+}) {
+  const t = useT();
+  const roll = rollOf(work.teams ?? [], work.members);
+  const held = new Set(roll.state === "read" ? roll.members : []);
+  const rest =
+    roll.state === "read"
+      ? [...work.people.values()].filter((one) => !held.has(one.id))
+      : [];
+  if (roll.state === "read" && rest.length === 0) return null;
+  return (
+    <section aria-label={t("team.unassigned")} className="flex flex-col gap-2">
+      <h2 className="text-sm font-semibold">
+        {t("team.unassigned")}
+        {roll.state === "read" && ` ${rest.length}`}
+      </h2>
+      {roll.state !== "read" && (
+        <p
+          role={roll.state === "unread" ? "alert" : "status"}
+          className="text-xs text-muted-foreground"
+        >
+          {t(`team.unassigned.${roll.state}`)}
+        </p>
+      )}
+      <ul>
+        {rest.map((person) => (
+          <TeamMember
+            key={person.id}
+            person={person}
+            actions={[
+              { label: t("team.show"), run: () => show(person.id, person.bot) },
+            ]}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }

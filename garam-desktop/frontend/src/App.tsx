@@ -183,7 +183,7 @@ function Screens({ core }: { core: Core }) {
   const [offering, setOffering] = useState(false);
   const [adminSection, setAdminSection] = useState<AdminSection>("overview");
   // The part of the Teams screen shown.
-  const [teamsPart, setTeamsPart] = useState<TeamsPart>("bots");
+  const [teamsPart, setTeamsPart] = useState<TeamsPart>("dashboard");
   // The organization the screen shown is of, which stays where another
   // is chosen; the chosen one until a screen of one is opened.
   const [at, setAt] = useState<string>();
@@ -1230,7 +1230,17 @@ function Screens({ core }: { core: Core }) {
                   }}
                 />
               ) : shown === "teams" && screenOrg ? (
-                <Teams part={teamsPart} show={setTeamsPart}>
+                <Teams
+                  key={screenOrg.id}
+                  core={core}
+                  org={screenOrg.id}
+                  part={teamsPart}
+                  show={setTeamsPart}
+                  showMember={(id, bot) => {
+                    setTeamsPart(bot ? "bots" : "people");
+                    if (!bot) setMember({ id });
+                  }}
+                >
                   {teamsPart === "bots" ? (
                     <OrgBots
                       key={screenOrg.id}

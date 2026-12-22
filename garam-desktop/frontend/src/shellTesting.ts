@@ -13,6 +13,20 @@ export function toMenu(name: string) {
   if (row.getAttribute("aria-current") !== "page") fireEvent.click(row);
 }
 
+// Shows the list of an organization's teams, people or bots on the
+// Teams screen.
+export async function toTeamsList(kind: "Teams" | "People" | "Bots") {
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: "List" }), {
+    button: 0,
+  });
+  fireEvent.click(
+    within(await screen.findByRole("group", { name: "Kind" })).getByRole(
+      "button",
+      { name: kind },
+    ),
+  );
+}
+
 // Chooses an organization from the column's top.
 export function toOrg(name: string) {
   fireEvent.keyDown(

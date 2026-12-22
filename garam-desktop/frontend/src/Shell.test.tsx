@@ -14,7 +14,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "./App";
 import { LanguageProvider } from "./i18n";
 import { Kind, type Participant } from "./hub";
-import { spaceMenu, toMenu, toOrg } from "./shellTesting";
+import { spaceMenu, toMenu, toTeamsList, toOrg } from "./shellTesting";
 import { orgColor } from "@garam/design/lib/org-color";
 import { stubCore } from "./stubCore";
 import { TASK_WAIT, taskCalls } from "./tasks";
@@ -159,14 +159,11 @@ test("opens a screen of the person's own without changing the chosen organizatio
   expect(chooseOrganization).not.toHaveBeenCalled();
 });
 
-test("offers Teams as the organization's bots and its people, a tab each", async () => {
+test("lists the organization's bots and its people under Teams", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
 
   toMenu("Teams");
-  const parts = await screen.findByRole("tablist", { name: "Teams" });
-  fireEvent.mouseDown(within(parts).getByRole("tab", { name: "People" }), {
-    button: 0,
-  });
+  await toTeamsList("People");
   expect(
     await screen.findByRole("heading", { level: 1, name: "Your membership" }),
   ).toBeDefined();

@@ -2894,3 +2894,15 @@ ADRs:
   puts data back and falls back, and a password is asked for only when
   the system part changes; a PC registered to a repository has the
   button too; supersedes 0376 decision 10 in part; accepted, not built
+- [0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)
+  — a bot's contacts are the server's one directory seen from where it
+  stands: its teams' members and the addresses of the teams above,
+  beneath and beside its own, thirty of each, the rest by search; a team
+  may stand under one other, five levels at most, which gives no role
+  and changes no address; two hub tools, `list_contacts` and
+  `find_contacts`, in place of `list_participants`; an address is the
+  GRN, a team's included, whose mail its named contact receives, or the
+  nearest team's above, or the administrators, which the writer is told;
+  an introduction and a name are material, and a name alone is no close
+  match; what a policy forbids is not shown or counted; bounds on what a
+  bot sends; supersedes 0258 in part; accepted, not built

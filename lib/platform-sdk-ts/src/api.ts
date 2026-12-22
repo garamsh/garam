@@ -7487,6 +7487,8 @@ export interface components {
         OrgMailList: {
             mail: components["schemas"]["OrgMail"][];
             orgs?: components["schemas"]["OrgReads"];
+            /** @description How reading the mail of organizations the caller is not an active member of went. Where it is not `read`, they are not in the list, and the token the page was asked with tries them again. Absent where `org` was named. */
+            outsideOrgs?: components["schemas"]["OrgReadState"];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -8310,12 +8312,13 @@ export interface components {
             /** @description The organization's identifier. */
             org: string;
             name: string;
-            /**
-             * @description `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list, and asking with `org` tries it again.
-             * @enum {string}
-             */
-            state: "read" | "slow" | "unavailable";
+            state: components["schemas"]["OrgReadState"];
         };
+        /**
+         * @description `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list. Asking with `org` and the token the page was asked with tries one organization again: the token a page answers is absent where no other part has more.
+         * @enum {string}
+         */
+        OrgReadState: "read" | "slow" | "unavailable";
         /** @description One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one. */
         OrgReads: components["schemas"]["OrgRead"][];
         /** @description A conversation of the caller's, with the organization it is in. */
@@ -9512,6 +9515,8 @@ export interface components {
             notices: components["schemas"]["CoworkNotice"][];
             unread: number;
             orgs?: components["schemas"]["OrgReads"];
+            /** @description How reading the notices of copies, which are of no organization went. Where it is not `read`, they are not in the list, and the token the page was asked with tries them again. Absent where `org` was named. */
+            outsideOrgs?: components["schemas"]["OrgReadState"];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };

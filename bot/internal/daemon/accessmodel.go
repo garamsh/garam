@@ -21,18 +21,18 @@ var harnessModels = map[string]string{
 	"codex":       "openai",
 }
 
-// gatewayProvider answers the model API of the model keys the PC's egress gateway takes for c's
-// Bot, and false where it takes none: the provider the harness names, except opencode, whose model
+// gatewayProvider answers the model API of the model keys the PC's egress gateway takes for a Bot of
+// the harness and model, and false where it takes none: the provider the harness names, except opencode, whose model
 // names the provider it reaches, provider/model (MODEL-1), taken where the provider is one of the
 // two the desktop gives model keys for.
-func gatewayProvider(c caller) (string, bool) {
-	if provider, ok := harnessModels[c.bot.Harness]; ok {
+func gatewayProvider(harness, model string) (string, bool) {
+	if provider, ok := harnessModels[harness]; ok {
 		return provider, true
 	}
-	if c.bot.Harness != "opencode" {
+	if harness != "opencode" {
 		return "", false
 	}
-	provider, _, ok := strings.Cut(c.bot.Model, "/")
+	provider, _, ok := strings.Cut(model, "/")
 	return provider, ok && (provider == "anthropic" || provider == "openai")
 }
 
@@ -44,11 +44,18 @@ func gatewayModel(c caller, t target) (egresssocket.Model, bool, error) {
 	if t.provider == nil || t.provider.EgressGateway == "" || c.bot.Subscription {
 		return egresssocket.Model{}, false, nil
 	}
-	provider, ok := gatewayProvider(c)
+
+	return modelKeyOf(t.provider.EgressGateway, c.name, c.bot.Harness, c.bot.Model)
+}
+
+// modelKeyOf answers the first model key of the harness's model API that the gateway of dir puts in for
+// the Bot name, and false where there is none.
+func modelKeyOf(dir, name, harness, model string) (egresssocket.Model, bool, error) {
+	provider, ok := gatewayProvider(harness, model)
 	if !ok {
 		return egresssocket.Model{}, false, nil
 	}
-	models, err := egresssocket.ReadModels(t.provider.EgressGateway, c.name)
+	models, err := egresssocket.ReadModels(dir, name)
 	if err != nil {
 		return egresssocket.Model{}, false, fmt.Errorf("the egress gateway's model keys: %w", err)
 	}

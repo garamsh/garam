@@ -258,6 +258,8 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/logins/{harness}/session", map[string]http.HandlerFunc{http.MethodPost: ownerOnly(owners, s.startSession), http.MethodDelete: ownerOnly(owners, s.cancelSession)})
 	route(p+"/logins/{harness}/session/code", map[string]http.HandlerFunc{http.MethodPost: ownerOnly(owners, s.answerCode)})
 	route(p+"/accounts/{harness}", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listAccounts)})
+	route(p+"/accounts/{harness}/changes", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listLoginChanges)})
+	route(p+"/accounts/{harness}/records", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listLeftRecords)})
 	route(p+"/accounts/{harness}/order", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountOrder)})
 	route(p+"/accounts/{harness}/{id}", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountLabel), http.MethodDelete: ownerOnly(owners, s.deleteAccount)})
 	route(p+"/credentials/jwks", map[string]http.HandlerFunc{http.MethodGet: s.jwks})

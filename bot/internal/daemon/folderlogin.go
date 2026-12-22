@@ -15,11 +15,12 @@ import (
 // folderLoginMessage is what the place's login of an engine with login folders says of itself.
 const folderLoginMessage = "the person signs in once for each account; the engine keeps the login, and the daemon reads none of it and asks the engine whose it is"
 
-// SetLoginGuard has the place's Bots run on login folders under guard, and the place serve the
-// sign-ins to them. The providers are linked after the service is made.
-func (s *service) SetLoginGuard(guard *LoginGuard) {
+// SetLoginFolders has the place's Bots run on the login folders of the provider p under its guard, and
+// the place serve the sign-ins to them. The providers are linked after the service is made.
+func (s *service) SetLoginFolders(p *WorkspaceProvider) {
+	guard := p.Guard
 	s.mu.Lock()
-	s.guard = guard
+	s.guard, s.moves, s.modelKeys = guard, p.Logins, p.EgressGateway
 	var harnesses []string
 	for harness := range hostworkspace.Profiles {
 		if s.accountEngine(harness) {
@@ -28,6 +29,13 @@ func (s *service) SetLoginGuard(guard *LoginGuard) {
 		}
 	}
 	s.mu.Unlock()
+	if p.Logins != nil {
+		p.Logins.tell(func(harness string) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.changed(v1alpha1.ChangeLogin, harness)
+		})
+	}
 	guard.expire = s.signInNeeded
 	guard.told = func(harness string) {
 		s.refreshFolderLogin(harness)
@@ -104,24 +112,59 @@ func (s *service) signedIn(harness, account string, guard *LoginGuard) error {
 	return nil
 }
 
-// heldBackLocked reports whether the Bot waits for a sign-in to an account it could use, whose login was
-// refused, rather than run on the next: it ran there and may have been what changed the login, or
-// the account is the first in its order that does not rest. s.mu is held.
-func (s *service) heldBackLocked(bot *declaration.Bot, order []accounts.Account) bool {
+// heldBackLocked answers the account whose refused login the Bot waits for a sign-in to rather than run
+// on the next, and none where it waits for none: it ran there and may have been what changed the
+// login, or the account is the first in its order that does not rest. s.mu is held.
+func (s *service) heldBackLocked(bot *declaration.Bot, order []accounts.Account) string {
 	if s.guard == nil {
-		return false
+		return ""
 	}
 	refused := s.guard.Refused(bot.Spec.Agent.Harness)
 	first := true
 	for _, a := range order {
 		bots, ok := refused[a.ID]
 		if ok && (first || s.using[bot.Name] == a.ID || slices.Contains(bots, bot.Name)) {
-			return true
+			return a.ID
 		}
 		first = first && a.State != accounts.StateReady
 	}
 
-	return false
+	return ""
+}
+
+// goesOnLocked reports whether the Bot runs on an account that is good, whatever became of the account it
+// left for that one: it waits there no sooner than its workspace is asked for again. s.mu is held.
+func (s *service) goesOnLocked(bot *declaration.Bot) bool {
+	harness, using := bot.Spec.Agent.Harness, s.using[bot.Name]
+	if s.guard == nil || using == "" || s.held[bot.Name] || s.guard.Doubted(harness, using) {
+		return false
+	}
+	if _, refused := s.guard.Refused(harness)[using]; refused {
+		return false
+	}
+	order, err := s.opts.Accounts.Ordered(harness, bot.Spec.Agent.Accounts)
+
+	return err == nil && slices.ContainsFunc(order, func(a accounts.Account) bool { return a.ID == using && a.State == accounts.StateReady })
+}
+
+// heldLocked notes whether the Bot was refused an account when its workspace was last asked for, and
+// where it was, that its task in hand does not run. s.mu is held.
+func (s *service) heldLocked(name string, held bool) {
+	if !held {
+		delete(s.held, name)
+		return
+	}
+	s.held[name] = true
+	s.taskHeldLocked(name)
+}
+
+// taskHeldLocked notes that the Bot's task in hand does not run: the Bot waits for its login. s.mu is
+// held.
+func (s *service) taskHeldLocked(name string) {
+	if ran, ok := s.ranOn[name]; ok {
+		ran.letRun = false
+		s.ranOn[name] = ran
+	}
 }
 
 // signInNeeded has no Bot choose the account until the person signs in to it.
@@ -144,16 +187,18 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 	harness := bot.Spec.Agent.Harness
 	signIns := guard.signInsTo(harness, account)
 	s.mu.Unlock()
-	if why := s.loginWaits(ctx, name, account); why != "" {
-		return why
-	}
+	why := s.loginWaits(ctx, name, account)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if why != "" {
+		s.taskHeldLocked(name)
+		return why
+	}
 	if s.using[name] != account || guard.signInsTo(harness, account) != signIns {
 		return "the bot's account changed meanwhile"
 	}
 	if ran, ok := s.ranOn[name]; ok {
-		s.ranOn[name] = taskAccount{task: ran.task, account: account, signIns: signIns}
+		s.ranOn[name] = taskAccount{task: ran.task, account: account, signIns: signIns, letRun: true}
 	}
 
 	return ""

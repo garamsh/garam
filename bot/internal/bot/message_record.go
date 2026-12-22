@@ -30,6 +30,8 @@ type MessageRecord struct {
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 	DoneAt    *time.Time `json:"doneAt,omitempty"`
 	Taken     bool       `json:"taken,omitempty"`
+	// LoginEnded is set where the end of its engine's login cut the task short after it called a tool.
+	LoginEnded bool `json:"loginEnded,omitempty"`
 
 	// Retry, Said and Tried are the host's and the daemon's exchange over a task that failed where it may
 	// run again on another engine account (ADR 0072), and no client's. Retry is RetryAsked while the host
@@ -203,6 +205,23 @@ func (r *MessageRecords) CutShort(id string) (stopped, acted bool, err error) {
 		return true, !errors.Is(err, fs.ErrNotExist), nil
 	}
 	return true, string(held) == id, nil
+}
+
+// EndedByLogin records, before the task of id is finished, that the end of its engine's login ends it. An
+// id with no record is left without one.
+func (r *MessageRecords) EndedByLogin(id string) error {
+	record, err := r.Get(id)
+	if errors.Is(err, ErrNoMessage) {
+		return nil
+	}
+	if err != nil || record.Outcome != "" {
+		return err
+	}
+	record.LoginEnded = true
+	if err := r.replace(record); err != nil {
+		return fmt.Errorf("keep why the message %s failed: %w", id, err)
+	}
+	return nil
 }
 
 // LoginStopSeen forgets the stop CutShort answered.

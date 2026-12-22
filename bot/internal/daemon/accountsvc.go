@@ -50,7 +50,7 @@ func (s *service) accountChoiceLocked(bot *declaration.Bot) (accounts.Choice, er
 	if err != nil {
 		return accounts.Choice{}, err
 	}
-	if s.heldBackLocked(bot, order) {
+	if s.heldBackLocked(bot, order) != "" {
 		return accounts.Choice{}, nil
 	}
 	if s.guard != nil {
@@ -74,6 +74,9 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 		return account, err
 	}
 	if why := s.loginWaits(context.Background(), name, account.ID); why != "" {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.heldLocked(name, true)
 		return EngineAccount{Message: why}, ErrAuthExhausted
 	}
 
@@ -100,6 +103,7 @@ func (s *service) engineAccount(name string) (EngineAccount, error) {
 		// person may have signed it in without this daemon. A task that succeeds on it lifts the mark.
 		choice.ID = renewed[0]
 	}
+	s.heldLocked(name, choice.ID == "")
 	if choice.ID == "" {
 		message, ok := s.authExhaustedLocked(bot)
 		if !ok {
@@ -117,6 +121,7 @@ func (s *service) LeaveEngineAccount(name string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.using, name)
+	delete(s.held, name)
 }
 
 // renewedAccounts is the expired accounts of the Bot's engine that Claude Code reports signed in, in
@@ -195,7 +200,10 @@ func (s *service) botLocked(name string) (*declaration.Bot, bool) {
 // authExhaustedLocked says why the Bot has no account to run on, or that the one it has may need a
 // sign-in, and false where neither is so or its engine is not kept as accounts. s.mu is held.
 func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
-	if !s.accountEngine(bot.Spec.Agent.Harness) {
+	if !s.accountEngine(bot.Spec.Agent.Harness) || s.guard != nil && !s.usesLoginLocked(bot) {
+		return "", false
+	}
+	if s.goesOnLocked(bot) {
 		return "", false
 	}
 	choice, err := s.accountChoiceLocked(bot)
@@ -221,6 +229,8 @@ type taskAccount struct {
 	task, account string
 	// signIns is how many sign-ins to the account the guard had seen when the task was let run.
 	signIns int
+	// letRun is set once the guard let the task run, and no longer once the Bot was found to wait.
+	letRun bool
 }
 
 // taskStartedLocked notes the account the Bot's task starts on: a limit or a refusal the task meets
@@ -462,6 +472,7 @@ func (s *service) Accounts(harness string) ([]v1alpha1.Account, error) {
 			s.setClaudeLogin(claudeState(asked, signedIn))
 		}
 	}
+	waiting := s.waitingBots(harness)
 	out := make([]v1alpha1.Account, 0, len(list))
 	for _, a := range list {
 		view := accountView(a)
@@ -474,6 +485,7 @@ func (s *service) Accounts(harness string) ([]v1alpha1.Account, error) {
 		if a.State == accounts.StateExpired && s.neverSignedIn(harness, a.ID) {
 			view.State = v1alpha1.AccountMissing
 		}
+		view.SignIn, view.WaitingBots = s.signInOf(harness, a), waiting[a.ID]
 		out = append(out, view)
 	}
 

@@ -100,7 +100,23 @@ func (c *Client) Unnarrow(ctx context.Context, name string) error {
 }
 
 // Halt stops the Bot name at once, leaving one that is stopped as it is.
+// A change of the Bot under way starts it again when it is written, so
+// Halt lets that change finish, which the stop has it do at once, and
+// stops the Bot after it.
 func (c *Client) Halt(ctx context.Context, name string) error {
+	if err := c.haltNow(ctx, name); err != nil {
+		return err
+	}
+	end, err := c.guard.turn(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer end()
+	return c.haltNow(ctx, name)
+}
+
+// haltNow stops the Bot name at once where it is not stopped.
+func (c *Client) haltNow(ctx context.Context, name string) error {
 	held, err := c.Describe(ctx, name)
 	if err != nil || held.Stopped {
 		return err

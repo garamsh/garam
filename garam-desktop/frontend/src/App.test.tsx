@@ -466,10 +466,10 @@ test("a registration that ended tells the owner the bot stays on this PC", async
   act(() => ended({ organization: "Acme", name: "Scout" }));
 
   const notice = await screen.findByRole("status");
-  expect(notice.textContent).toContain("Acme removed Scout");
+  expect(notice.textContent).toContain("Scout’s connection to Acme has ended");
   expect(notice.textContent).toContain("stay on this PC");
   fireEvent.click(within(notice).getByRole("button", { name: "Dismiss" }));
-  expect(screen.queryByText(/Acme removed Scout/)).toBeNull();
+  expect(screen.queryByText(/connection to Acme has ended/)).toBeNull();
 });
 
 test("a registered bot whose organization is not told who opened it shows on the screen", async () => {

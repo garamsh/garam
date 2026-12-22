@@ -87,6 +87,7 @@ func (s *steps) CreateBot(context.Context, string, string, string) (string, erro
 func (s *steps) Contain(context.Context, string) error             { return s.do("contain") }
 func (s *steps) Tag(context.Context, string, string) error         { return s.do("tag") }
 func (s *steps) Untag(context.Context, string, string) error       { return s.do("untag") }
+func (s *steps) Halt(context.Context, string) error                { return s.do("halt") }
 func (s *steps) Release(context.Context, string) error             { return s.do("release") }
 func (s *steps) Remove(context.Context, string) error              { return s.do("remove") }
 func (s *steps) Ended(context.Context, string, string)             { s.done = append(s.done, "ended") }
@@ -134,7 +135,7 @@ func TestSync_RemovesABotItCouldNotKeep(t *testing.T) {
 }
 
 func TestEnd_IsFinishedByTheNextSyncWhicheverStepFailedAndTheOwnerIsToldOnce(t *testing.T) {
-	for _, step := range []string{"untag", "release"} {
+	for _, step := range []string{"halt", "untag", "release"} {
 		t.Run(step, func(t *testing.T) {
 			repository := &kept{all: map[string]registeredbot.Registration{
 				"r1": {ID: "r1", Organization: "acme", Slug: "reg-1", Name: "Scout", State: registeredbot.StateActive, Bot: "b1"},
@@ -157,4 +158,59 @@ func TestEnd_IsFinishedByTheNextSyncWhicheverStepFailedAndTheOwnerIsToldOnce(t *
 			assert.Zero(t, h.count("remove"), "and the bot stays")
 		})
 	}
+}
+
+func TestSync_StopsAnEndedBotOnceHoweverOftenTheRestOfTheEndFails(t *testing.T) {
+	repository := &kept{all: map[string]registeredbot.Registration{
+		"r1": {ID: "r1", Organization: "acme", Slug: "reg-1", Name: "Scout", State: registeredbot.StateActive, Bot: "b1"},
+	}}
+	h := &steps{fail: map[string]bool{"release": true}}
+	service := registeredbot.NewService(repository, organization{state: registeredbot.StateEnded}, h, nil, time.Now)
+
+	for range 3 {
+		require.Error(t, service.Sync(t.Context()))
+	}
+
+	assert.Equal(t, 3, h.count("release"), "the step that fails is repeated")
+	assert.Equal(t, 1, h.count("halt"), "and the bot, which its owner may have started again, is not stopped again")
+}
+
+// leaving is an organization that answers a read only after the person
+// tried to leave it.
+type leaving struct {
+	organization
+	leave func()
+}
+
+func (l leaving) Get(ctx context.Context, org, slug string) (registeredbot.Remote, error) {
+	l.leave()
+	return l.organization.Get(ctx, org, slug)
+}
+
+func TestLeave_BesideASyncThatReadTheRegistrationAsActiveStillEndsIt(t *testing.T) {
+	repository := &kept{all: map[string]registeredbot.Registration{
+		"r1": {ID: "r1", Organization: "acme", Slug: "reg-1", Name: "Scout", State: registeredbot.StateActive, Bot: "b1", Isolation: "isolated"},
+	}}
+	h := &steps{}
+	var service registeredbot.Service
+	left := make(chan error, 1)
+	platform := leaving{organization: organization{state: registeredbot.StateActive}, leave: func() {
+		done := make(chan struct{})
+		go func() {
+			left <- service.Leave(context.Background(), "acme")
+			close(done)
+		}()
+		// Leave either runs through here, beside the sync, or waits for it.
+		select {
+		case <-done:
+		case <-time.After(50 * time.Millisecond):
+		}
+	}}
+	service = registeredbot.NewService(repository, platform, h, nil, time.Now)
+
+	require.NoError(t, service.Sync(t.Context()))
+	require.NoError(t, <-left)
+
+	assert.Equal(t, registeredbot.StateEnded, repository.all["r1"].State, "the sync does not write the registration back as active")
+	assert.True(t, repository.all["r1"].Disconnected)
 }

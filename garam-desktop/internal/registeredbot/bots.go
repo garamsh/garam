@@ -20,8 +20,10 @@ type Hub interface {
 	Contain(ctx context.Context, bot string) error
 	// Untag takes the tag away; the bot, its chats and its memory stay.
 	Untag(ctx context.Context, organization, bot string) error
-	// Release stops the bot at once and lifts what the organization had
-	// placed on it. The bot stays, for its owner to start or delete.
+	// Halt stops the bot at once. The bot stays, for its owner to start
+	// or delete.
+	Halt(ctx context.Context, bot string) error
+	// Release lifts what the organization had placed on the bot.
 	Release(ctx context.Context, bot string) error
 	// Remove deletes a bot just made whose registration could not keep
 	// it, so that no record-less bot is left.

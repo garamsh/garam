@@ -33,11 +33,16 @@ func (k *kept) Save(_ context.Context, r registeredbot.Registration) error {
 // hub notes what the hub was told of the bots.
 type hub struct {
 	registeredbot.Hub
-	untagged, released, removed, ended []string
+	halted, untagged, released, removed, ended []string
 }
 
 func (h *hub) Untag(_ context.Context, organization, bot string) error {
 	h.untagged = append(h.untagged, organization+"/"+bot)
+	return nil
+}
+
+func (h *hub) Halt(_ context.Context, bot string) error {
+	h.halted = append(h.halted, bot)
 	return nil
 }
 
@@ -77,6 +82,7 @@ func TestLeave_EndsEveryRegistrationWithTheOrganizationThroughTheEndedPath(t *te
 	assert.Equal(t, registeredbot.StateEnded, repository.all["r2"].State)
 	assert.Equal(t, registeredbot.StateActive, repository.all["r3"].State, "another organization's registration stays")
 	assert.Equal(t, []string{"acme/b1"}, h.untagged)
+	assert.Equal(t, []string{"b1"}, h.halted, "the bot is stopped")
 	assert.Equal(t, []string{"b1"}, h.released)
 	assert.Empty(t, h.removed, "leaving deletes no bot")
 	assert.ElementsMatch(t, []string{"acme/Ada", "acme/Waiting"}, h.ended, "the owner is told of each, and not again of the one that ended before")

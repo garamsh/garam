@@ -72,6 +72,8 @@ type service struct {
 	hub           Hub
 	organizations Organizations
 	now           func() time.Time
+	// turn holds one value while a Sync, an End or a Leave runs.
+	turn chan struct{}
 }
 
 // NewService returns the Service over its parts, which tells the time
@@ -83,6 +85,7 @@ func NewService(
 	return &service{
 		repository: repository, platform: platform, hub: hub,
 		organizations: organizations, now: now,
+		turn: make(chan struct{}, 1),
 	}
 }
 

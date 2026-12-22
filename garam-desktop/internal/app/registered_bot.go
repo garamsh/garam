@@ -62,23 +62,24 @@ func (h registeredHub) CreateBot(ctx context.Context, name, soul, kind string) (
 	return bot.ID, nil
 }
 
-// Release implements registeredbot.Hub: the bot stops at once, and what
-// its organization narrowed and forbade goes. A bot the place no longer
-// holds has nothing to release.
+// Halt implements registeredbot.Hub. A bot the place no longer holds
+// has nothing to stop.
+func (h registeredHub) Halt(ctx context.Context, bot string) error {
+	if h.egress == nil {
+		return nil
+	}
+	if err := h.egress.Halt(ctx, bot); !errors.Is(err, place.ErrNotFound) {
+		return err
+	}
+	return nil
+}
+
+// Release implements registeredbot.Hub.
 func (h registeredHub) Release(ctx context.Context, bot string) error {
 	if h.egress == nil {
 		return nil
 	}
-	if err := h.egress.Halt(ctx, bot); err != nil {
-		if errors.Is(err, place.ErrNotFound) {
-			return nil
-		}
-		return err
-	}
-	if err := h.egress.ForbidToolCalls(ctx, bot, nil); err != nil {
-		return err
-	}
-	return h.egress.Unnarrow(ctx, bot)
+	return releaseEgress(ctx, h.egress, bot)
 }
 
 // Remove implements registeredbot.Hub.

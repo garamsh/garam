@@ -53,7 +53,7 @@ test("names each bot's state in Korean where the account speaks it", async () =>
   );
 });
 
-test("marks the bot whose registration ended as removed from the organization and says what stays", async () => {
+test("marks the bot whose registration ended as disconnected from the organization, whoever ended it, and says what stays", async () => {
   render(
     <BotList
       core={{
@@ -72,11 +72,11 @@ test("marks the bot whose registration ended as removed from the organization an
   );
 
   const row = await screen.findByRole("row", {
-    name: /scout.*Removed from the organization/,
+    name: /scout.*Disconnected from the organization/,
   });
-  expect(row.textContent).toContain("Removed from the organization");
+  expect(row.textContent).toContain("Disconnected from the organization");
   expect(screen.getByRole("row", { name: /mira/ }).textContent).not.toContain(
-    "Removed from the organization",
+    "Disconnected from the organization",
   );
   expect(
     screen.getByText(/Its memory, files and your chats stay on this PC/),

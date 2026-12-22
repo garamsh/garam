@@ -26,7 +26,7 @@ func New(db *sql.DB) *Repository {
 
 // The column removed holds Disconnected: an earlier release deleted the
 // bot in the clean-up it records.
-const columns = "id, organization, slug, name, soul, soul_version, state, COALESCE(bot, ''), isolation, workspace_kind, removed, created_at, ended_at"
+const columns = "id, organization, slug, name, soul, soul_version, state, COALESCE(bot, ''), isolation, workspace_kind, removed, halted, created_at, ended_at"
 
 // Add implements registeredbot.Repository.
 func (r *Repository) Add(ctx context.Context, g registeredbot.Registration) error {
@@ -93,8 +93,8 @@ func (r *Repository) Save(ctx context.Context, g registeredbot.Registration) err
 		ended = g.EndedAt.UnixNano()
 	}
 	res, err := r.db.ExecContext(ctx, "UPDATE registered_bots SET name = ?, soul = ?, soul_version = ?, state = ?, "+
-		"bot = ?, isolation = ?, workspace_kind = ?, removed = ?, ended_at = ? WHERE id = ?",
-		g.Name, g.SOUL, g.SoulVersion, string(g.State), bot, g.Isolation, g.WorkspaceKind, g.Disconnected, ended, g.ID)
+		"bot = ?, isolation = ?, workspace_kind = ?, removed = ?, halted = ?, ended_at = ? WHERE id = ?",
+		g.Name, g.SOUL, g.SoulVersion, string(g.State), bot, g.Isolation, g.WorkspaceKind, g.Disconnected, g.Halted, ended, g.ID)
 	if err != nil {
 		return errorx.Wrap(err, "keep the registration")
 	}
@@ -161,12 +161,13 @@ func scan(s scanner) (registeredbot.Registration, error) {
 		created int64
 		ended   sql.NullInt64
 		removed int
+		halted  int
 	)
 	if err := s.Scan(&g.ID, &g.Organization, &g.Slug, &g.Name, &g.SOUL, &g.SoulVersion, &state,
-		&g.Bot, &g.Isolation, &g.WorkspaceKind, &removed, &created, &ended); err != nil {
+		&g.Bot, &g.Isolation, &g.WorkspaceKind, &removed, &halted, &created, &ended); err != nil {
 		return registeredbot.Registration{}, err
 	}
-	g.State, g.Disconnected = registeredbot.State(state), removed != 0
+	g.State, g.Disconnected, g.Halted = registeredbot.State(state), removed != 0, halted != 0
 	g.CreatedAt = time.Unix(0, created).UTC()
 	if ended.Valid {
 		g.EndedAt = time.Unix(0, ended.Int64).UTC()

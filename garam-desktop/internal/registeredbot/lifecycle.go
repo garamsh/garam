@@ -22,7 +22,25 @@ func (s *service) Request(ctx context.Context, org string, o Offer) (Registratio
 	return r, s.repository.Add(ctx, r)
 }
 
+// alone waits until no other Sync, End or Leave runs, or ctx ends, and
+// answers the function that lets the next one run. Each reads a
+// registration, asks the organization and saves what it read changed,
+// so one beside another would write back a registration the other ended.
+func (s *service) alone(ctx context.Context) (func(), error) {
+	select {
+	case s.turn <- struct{}{}:
+		return func() { <-s.turn }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
 func (s *service) Sync(ctx context.Context) error {
+	done, err := s.alone(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	all, err := s.repository.List(ctx)
 	if err != nil {
 		return err
@@ -160,9 +178,20 @@ func (s *service) unlink(ctx context.Context, r Registration) error {
 }
 
 // finish cuts an ended registration's bot off from the organization.
-// Each step answers nothing when it was done already.
+// The bot is stopped once and no more, so that one its owner started
+// again is left running while a later step is repeated. Each of the
+// others answers nothing when it was done already.
 func (s *service) finish(ctx context.Context, r Registration) error {
 	if r.Bot != "" {
+		if !r.Halted {
+			if err := s.hub.Halt(ctx, r.Bot); err != nil {
+				return err
+			}
+			r.Halted = true
+			if err := s.repository.Save(ctx, r); err != nil {
+				return err
+			}
+		}
 		if err := s.hub.Untag(ctx, r.Organization, r.Bot); err != nil {
 			return err
 		}
@@ -175,6 +204,11 @@ func (s *service) finish(ctx context.Context, r Registration) error {
 }
 
 func (s *service) End(ctx context.Context, id string) error {
+	done, err := s.alone(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	r, err := s.repository.Get(ctx, id)
 	if err != nil {
 		return err
@@ -189,6 +223,11 @@ func (s *service) End(ctx context.Context, id string) error {
 }
 
 func (s *service) Leave(ctx context.Context, organization string) error {
+	done, err := s.alone(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	all, err := s.repository.List(ctx)
 	if err != nil {
 		return err

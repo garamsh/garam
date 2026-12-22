@@ -79,7 +79,8 @@ type TaskQuestionDraft struct {
 	Buttons []TaskButton `json:"buttons,omitempty"`
 }
 
-func (d *TaskQuestionDraft) question() *cowork.Question {
+// Question is d as lib/cowork checks it, nil for none.
+func (d *TaskQuestionDraft) Question() *cowork.Question {
 	if d == nil {
 		return nil
 	}
@@ -94,6 +95,9 @@ func (d *TaskQuestionDraft) question() *cowork.Question {
 type TaskAnswerDraft struct {
 	Button *int   `json:"button,omitempty"`
 	Words  string `json:"words,omitempty"`
+	// Over is the ID of the task's last move as a bot saw it, which the
+	// hub sets; a screen names none.
+	Over *string `json:"-"`
 }
 
 // TaskAnswer is the one answer to a question.
@@ -203,6 +207,9 @@ type TaskDraft struct {
 	// asked for it. The hub sets it from the call's task, never from what
 	// a model says (decision 6).
 	ForOwner string `json:"-"`
+	// Key is the ID the page takes, so one key makes one page however
+	// often it is given. The hub sets it.
+	Key string `json:"-"`
 }
 
 // TaskMoveDraft is one move on a task.
@@ -213,12 +220,17 @@ type TaskMoveDraft struct {
 	To   string             `json:"to"`
 	Note string             `json:"note"`
 	Ask  *TaskQuestionDraft `json:"ask"`
+	// Key is the ID the move takes, one made for it where empty, and
+	// Seen what the page has to say still, nil for anything. The hub sets
+	// both.
+	Key  string    `json:"-"`
+	Seen *TaskSeen `json:"-"`
 }
 
 // Give makes a page that is a task and gives it to someone.
 func (s *TaskService) Give(ctx context.Context, who string, d TaskDraft) (Task, error) {
 	to := cmp.Or(d.Assignee, who)
-	ask := d.Ask.question()
+	ask := d.Ask.Question()
 	if err := cowork.MoveAssign.CheckSaid("", ask); err != nil {
 		return Task{}, err
 	}
@@ -238,7 +250,7 @@ func (s *TaskService) Give(ctx context.Context, who string, d TaskDraft) (Task, 
 	if err := s.checkOrigin(ctx, who, d.Origin); err != nil {
 		return Task{}, err
 	}
-	p, err := s.pages.MakeTaskPage(ctx, who, d.Parent, d.Title, d.Body, func(p *TaskPage) error {
+	p, err := s.pages.MakeTaskPage(ctx, who, d.Key, d.Parent, d.Title, d.Body, func(p *TaskPage) error {
 		at := s.now().UTC()
 		next, err := p.Task.Apply(cowork.MoveAssign, cmp.Or(d.ForOwner, who), to)
 		if err != nil {
@@ -265,7 +277,7 @@ func (s *TaskService) Give(ctx context.Context, who string, d TaskDraft) (Task, 
 // Move makes one move on the task at page. The first move on a page
 // that is no task is an assign.
 func (s *TaskService) Move(ctx context.Context, who, page string, d TaskMoveDraft) (Task, error) {
-	ask := d.Ask.question()
+	ask := d.Ask.Question()
 	if err := d.Move.CheckSaid(d.Note, ask); err != nil {
 		return Task{}, err
 	}
@@ -273,14 +285,14 @@ func (s *TaskService) Move(ctx context.Context, who, page string, d TaskMoveDraf
 		return Task{}, err
 	}
 	return s.change(ctx, who, page, func(p *TaskPage, at time.Time) error {
-		if d.Over != p.last().ID {
+		if d.Over != p.last().ID || d.Seen != nil && *d.Seen != p.seen() {
 			return ErrTaskMoved
 		}
 		next, err := p.Task.Apply(d.Move, who, d.To)
 		if err != nil {
 			return err
 		}
-		m := MoveRecord{Move: string(d.Move), By: who, At: at, Note: d.Note}
+		m := MoveRecord{ID: d.Key, Move: string(d.Move), By: who, At: at, Note: d.Note}
 		switch d.Move {
 		case cowork.MoveAssign:
 			m.To = d.To
@@ -315,6 +327,8 @@ func (s *TaskService) Answer(ctx context.Context, who, page, question string, d 
 		q := &p.Record.Questions[i]
 		stood, after = *q, p.Task
 		switch {
+		case d.Over != nil && *d.Over != p.last().ID:
+			return ErrTaskMoved
 		case q.Answer != nil:
 			return ErrAnswered
 		case q.WithdrawnAt != nil:
@@ -511,6 +525,28 @@ func (s *TaskService) FromChat(ctx context.Context, who string) ([]Task, error) 
 		}
 	}
 	return out, nil
+}
+
+// Seen answers what the page says, as TaskMoveDraft.Seen names it.
+func (s *TaskService) Seen(ctx context.Context, page string) (TaskSeen, error) {
+	p, err := s.pages.TaskPage(ctx, page)
+	if err != nil {
+		return TaskSeen{}, err
+	}
+	return p.seen(), nil
+}
+
+// Did says whether what key names was done: the move of that ID on the
+// page, or where page is empty the page of that ID made.
+func (s *TaskService) Did(ctx context.Context, page, key string) (bool, error) {
+	p, err := s.pages.TaskPage(ctx, cmp.Or(page, key))
+	if errors.Is(err, ErrUnknownNode) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return page == "" || slices.ContainsFunc(p.Record.Moves, func(m MoveRecord) bool { return m.ID == key }), nil
 }
 
 // History answers what happened to the task at page, the first first.

@@ -57,6 +57,7 @@ export const taskOf = (draft: TaskDraft): NewTask => ({
   title: draft.title.trim(),
   assignee: draft.assignee,
   parent: draft.page,
+  ...(draft.origin && { origin: draft.origin }),
   ...(draft.buttons.length
     ? {
         ask: {

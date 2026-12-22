@@ -77,6 +77,22 @@ async function bring(key: string, store: ReplyStore) {
   }
 }
 
+// Whether something is being changed in a window, which finds it again
+// as it opens. What it said before is the `initial` of its box.
+export function useChange(about: string) {
+  const key = `${useWriter()} ${about}`;
+  const [changing, setChanging] = useState(() => unsent.has(key));
+  return {
+    changing,
+    begin: () => setChanging(true),
+    // The change was kept, or given up.
+    end: () => {
+      unsent.delete(key);
+      setChanging(false);
+    },
+  };
+}
+
 // The text of a box in a small window: closed and opened again, the
 // window holds what was being written in it. `about` names what the box
 // is for, so each has its own. With a store it outlives the app too.
@@ -85,16 +101,21 @@ async function bring(key: string, store: ReplyStore) {
 export function useUnsent(
   about: string,
   store?: ReplyStore,
+  // What the box says before anything is written in it.
+  initial = "",
 ): {
   text: string;
   setText: (text: string) => void;
+  // Empties the box of what was sent, unless it was written on since,
+  // by this box or by one opened after it.
+  sent: (text: string) => void;
   // Whether the store failed to keep it.
   unkept: boolean;
   // Whether what it holds from before could not be read.
   unread: boolean;
 } {
   const [, redraw] = useState(0);
-  const [loose, setLoose] = useState("");
+  const [loose, setLoose] = useState<string>();
   const writer = useWriter();
   const key = writer && `${writer} ${about}`;
   useEffect(() => {
@@ -106,7 +127,7 @@ export function useUnsent(
       const wrote = loose
         ? put(key, both(unsent.get(key) ?? "", loose), store)
         : undefined;
-      if (loose) setLoose("");
+      if (loose !== undefined) setLoose(undefined);
       await read;
       await wrote;
       if (current) redraw((n) => n + 1);
@@ -116,10 +137,16 @@ export function useUnsent(
     };
   }, [key, store, loose]);
   return {
-    text: (key && unsent.get(key)) ?? loose,
+    text: (key && unsent.get(key)) ?? loose ?? initial,
     setText: (text) => {
       if (!key) return setLoose(text);
       void put(key, text, store).then(() => redraw((n) => n + 1));
+      redraw((n) => n + 1);
+    },
+    sent: (text) => {
+      if (!key) return setLoose((now) => (now === text ? undefined : now));
+      if (unsent.get(key) === text)
+        void put(key, "", store).then(() => redraw((n) => n + 1));
       redraw((n) => n + 1);
     },
     unkept: !!key && unkept.has(key),

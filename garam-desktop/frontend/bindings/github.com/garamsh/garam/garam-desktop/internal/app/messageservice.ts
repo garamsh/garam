@@ -17,11 +17,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as account$0 from "../account/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as bottool$0 from "../bottool/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as message$0 from "../message/models.js";
 
 /**
- * AnswerOwnerAsk answers the ask with one of its choices. Retry gives
- * the bot its task again; reply is the page's to open the chat for.
+ * AnswerOwnerAsk answers the ask with one of its choices.
  */
 export function AnswerOwnerAsk(id: string, choice: message$0.Choice): $CancellablePromise<message$0.Ask> {
     return $Call.ByID(2253251836, id, choice);
@@ -42,12 +44,34 @@ export function ApproveMessage(id: string, forGood: boolean): $CancellablePromis
 }
 
 /**
+ * ApproveTask does the held task as its bot wrote it, once, and where
+ * forGood lets the bot's tasks and mail to its scope go from now on.
+ * One that can no longer be done is dropped, and the error says why. One
+ * that may have been done or not is never done again, and waits as
+ * unknown for RefuseTask.
+ */
+export function ApproveTask(id: string, forGood: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1644068378, id, forGood);
+}
+
+/**
  * ChatBots lists the bots org placed on its clusters that the signed-in
  * person may chat with, each with where it runs (ADR-0303). A chat to
  * one is SendMessage with its GRN.
  */
 export function ChatBots(org: string): $CancellablePromise<account$0.ChatBot[] | null> {
     return $Call.ByID(30231926, org);
+}
+
+/**
+ * CheckTasks has the bot look at its tasks now, by instruction, the
+ * screen's fixed words: a chat as SendMessage sends, but none the owner
+ * wrote themselves (message.Draft.Own). What the bot reads for it is
+ * what others gave it, so a task it gives another in it is held as one
+ * from any other task is.
+ */
+export function CheckTasks(bot: string, instruction: string): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(854718324, bot, instruction);
 }
 
 /**
@@ -107,6 +131,14 @@ export function HeldMessages(): $CancellablePromise<message$0.Message[] | null> 
 }
 
 /**
+ * HeldTasks answers what bots give or ask others in tasks that waits
+ * for the owner, the oldest first.
+ */
+export function HeldTasks(): $CancellablePromise<bottool$0.HeldTask[] | null> {
+    return $Call.ByID(3817611617);
+}
+
+/**
  * MarkRead marks one of the owner's mails read.
  */
 export function MarkRead(id: string): $CancellablePromise<void> {
@@ -122,8 +154,8 @@ export function MessageFile(id: string, index: number): $CancellablePromise<mess
 }
 
 /**
- * OwnerAsks answers the choices bots asked the owner that wait for an
- * answer, the oldest first.
+ * OwnerAsks answers the applications bots asked the owner to send that
+ * wait for an answer, the oldest first.
  */
 export function OwnerAsks(): $CancellablePromise<message$0.Ask[] | null> {
     return $Call.ByID(1160675259);
@@ -141,6 +173,14 @@ export function RefuseGrantRequest(id: string): $CancellablePromise<void> {
  */
 export function RefuseMessage(id: string): $CancellablePromise<void> {
     return $Call.ByID(1277506161, id);
+}
+
+/**
+ * RefuseTask drops the held task, which nobody is given, or one that is
+ * unknown.
+ */
+export function RefuseTask(id: string): $CancellablePromise<void> {
+    return $Call.ByID(560609703, id);
 }
 
 /**

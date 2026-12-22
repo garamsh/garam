@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { cn } from "../../lib/utils";
+import { type PageDoor, usePageComments } from "../comments/use-page-comments";
 import { holdFocus } from "../editor/caret";
 import { Editable } from "../editor/editable";
 import { VIEWS } from "../editor/keys";
@@ -104,6 +105,7 @@ export function PageView({
   restrictable,
   shareNote,
   sharesUnread,
+  comments: door,
 }: {
   page: Page;
   // Every page the screen holds: the path above this one, its pages
@@ -148,6 +150,10 @@ export function PageView({
   shareNote?: string;
   // Present where the page's grants could not be read; see ShareDialog.
   sharesUnread?: () => void;
+  // What the page's comments ask of it (usePage answers `saved` and
+  // `reread`), where the app has comments: the bubble at the top then
+  // opens them, in place of a conversation of the app's own.
+  comments?: PageDoor;
 }) {
   const { t } = useT();
   const { viewer } = useEnv();
@@ -158,6 +164,15 @@ export function PageView({
   // from: the ⋯ for its menu, the Share button for sharing.
   const shareButton = useRef<HTMLButtonElement>(null);
   const readOnly = !canEdit(role) || preview !== null;
+  const comments = usePageComments({
+    page,
+    pages,
+    role,
+    current: preview === null,
+    saved: save === "saved",
+    door,
+    go: actions.go,
+  });
   const children = childrenOf(pages, page.id);
   const gathers = children.length > 0 || !!page.collection;
   const seen = page.blocks.filter((b) => b.type !== "hidden");
@@ -243,6 +258,7 @@ export function PageView({
     for (const ms of [0, 60, 200, 450]) setTimeout(claim, ms);
   };
 
+  const lines = body(preview ? preview.blocks : page.blocks, readOnly);
   return (
     <div className="group/page flex min-h-full flex-col">
       <PageHeader
@@ -252,9 +268,11 @@ export function PageView({
         save={save}
         retrySave={actions.retrySave}
         resolveSave={actions.resolveSave}
-        chats={chats}
-        chatOpen={chatOpen}
-        toggleChat={actions.toggleChat}
+        chats={comments ? comments.open : chats}
+        chatOpen={comments ? comments.listOpen : chatOpen}
+        toggleChat={comments ? comments.toggleList : actions.toggleChat}
+        chatLabel={comments?.label}
+        chatButton={comments?.bubbleRef}
         // Unread grants say nothing of whom the page reaches.
         shareLabel={sharesUnread ? t("share") : shareSummary(t, access)}
         openShare={() => setSharing(true)}
@@ -388,9 +406,7 @@ export function PageView({
           </div>
         )}
 
-        <div className="mt-6">
-          {body(preview ? preview.blocks : page.blocks, readOnly)}
-        </div>
+        <div className="mt-6">{comments ? comments.over(lines) : lines}</div>
         {footer}
 
         {blank && !readOnly && (
@@ -411,6 +427,7 @@ export function PageView({
         </section>
       )}
 
+      {comments?.window}
       <ShareDialog
         page={page}
         pages={pages}

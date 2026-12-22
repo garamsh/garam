@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "../../ui/button";
-import { Textarea } from "../../ui/textarea";
 import { cn } from "../../lib/utils";
 import { ago, useEnv, useT } from "../env/env";
 import type {
@@ -12,6 +11,7 @@ import type {
 } from "../port/model";
 import { QuestionSettled, type Refusal, refusalOf } from "../port/port";
 import { Composer } from "../window/composer";
+import { LeftWords } from "../window/left-words";
 import { useUnsent } from "../window/unsent";
 import { lengthOf, MAX_ANSWER } from "./draft";
 import { useTaskEnv } from "./env";
@@ -125,38 +125,13 @@ export function QuestionCard({
             )}
           </p>
           {/* What the person was writing when it ended is still theirs. */}
-          {written.trim() && (
-            <div className="flex flex-col gap-2">
-              <Textarea
-                readOnly
-                rows={1}
-                value={written}
-                aria-label={t("question.unsent")}
-                className="min-h-9 resize-none"
-              />
-              <div className="flex items-center justify-end gap-2">
-                <span className="flex-1 text-xs text-muted-foreground">
-                  {t("question.unsent")}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setWritten("")}
-                  className="touch:h-11"
-                >
-                  {t("task.discard")}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void navigator.clipboard.writeText(written)}
-                  className="touch:h-11"
-                >
-                  {t("question.copy")}
-                </Button>
-              </div>
-            </div>
-          )}
+          <LeftWords
+            text={written}
+            label={t("question.unsent")}
+            copy={t("question.copy")}
+            discard={t("task.discard")}
+            drop={() => setWritten("")}
+          />
         </>
       ) : (
         <>

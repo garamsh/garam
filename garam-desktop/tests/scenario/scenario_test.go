@@ -255,7 +255,7 @@ func serveConnector(t *testing.T) *httptest.Server {
 func (s *story) chat(t *testing.T, to, body string) message.Message {
 	t.Helper()
 	m, err := s.hub.Messages.Send(t.Context(), message.Draft{
-		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: to, Body: body,
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: to, Body: body, Own: true,
 	})
 	require.NoError(t, err)
 	return m

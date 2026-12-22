@@ -16,6 +16,9 @@ import (
 const (
 	place   = "github.com/garamsh/garam/garam-desktop/internal/place"
 	account = "github.com/garamsh/garam/garam-desktop/internal/account"
+	// tasktool is the one package of bot either path and the hub may use:
+	// it holds nothing to share a token through (ADR-0381).
+	tasktool = "github.com/garamsh/garam/bot/api/tasktool"
 )
 
 // read opens every source file of the package in dir, which the test
@@ -40,9 +43,13 @@ func deps(t *testing.T, pkg string) []string {
 	return strings.Fields(string(out))
 }
 
-// has reports whether any of deps is prefix or lies under it.
+// has reports whether any of deps but tasktool itself is prefix or lies
+// under it.
 func has(deps []string, prefix string) (string, bool) {
 	for _, d := range deps {
+		if d == tasktool {
+			continue
+		}
 		if d == prefix || strings.HasPrefix(d, prefix+"/") {
 			return d, true
 		}
@@ -65,5 +72,25 @@ func TestPaths_ShareNoCode(t *testing.T) {
 				t.Errorf("%s depends on %s, which the two paths must not share (ADR-0202)", c.pkg, d)
 			}
 		}
+	}
+}
+
+// TestTaskTool_UsesTheStandardLibraryAlone holds why the boundaries may
+// let tasktool through: no token, connection or type of the daemon can
+// come with it (ADR-0381).
+func TestTaskTool_UsesTheStandardLibraryAlone(t *testing.T) {
+	read(t, filepath.Join("..", "..", "bot", "api", "tasktool"))
+	out, err := exec.Command("go", "list", "-deps", "-f", "{{if not .Standard}}{{.ImportPath}}{{end}}", tasktool).Output()
+	require.NoError(t, err)
+	require.Equal(t, []string{tasktool}, strings.Fields(string(out)))
+}
+
+func TestHas_LetsTheTaskToolThroughAndNothingBesideIt(t *testing.T) {
+	const root = "github.com/garamsh/garam/bot"
+	_, found := has([]string{tasktool}, root)
+	require.False(t, found)
+	for _, d := range []string{root, root + "/api", tasktool + "/more", tasktool + "s"} {
+		_, found := has([]string{tasktool, d}, root)
+		require.True(t, found, d)
 	}
 }

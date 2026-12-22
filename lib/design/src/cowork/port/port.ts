@@ -1,6 +1,9 @@
 import type {
   AnswerDraft,
   Block,
+  Comment,
+  CommentDraft,
+  CommentList,
   Grant,
   NewTask,
   Page,
@@ -36,6 +39,30 @@ export interface ReplyStore {
   readReply(key: string): Promise<string>;
   keepReply(key: string, text: string): Promise<void>;
   dropReply(key: string): Promise<void>;
+}
+
+// What the screens of comments (ADR-0379) reach. An app that has them
+// gives them all, in `CoworkEnv.comments`. A call garam refuses rejects
+// with an Error that holds garam's `code` beside its `status`.
+export interface CommentPort extends ReplyStore {
+  // The open conversations or, with `resolved`, the resolved ones, the
+  // last said in first, and on the first page the latest comments. With
+  // `thread`, that conversation alone and everything said in it.
+  listComments(
+    page: string,
+    options?: { thread?: string; resolved?: boolean; after?: string },
+  ): Promise<CommentList>;
+  addComment(page: string, draft: CommentDraft): Promise<Comment>;
+  // The writer's own alone.
+  changeComment(page: string, comment: string, body: string): Promise<Comment>;
+  deleteComment(page: string, comment: string): Promise<void>;
+  resolveThread(
+    page: string,
+    thread: string,
+    resolved: boolean,
+  ): Promise<Comment>;
+  // Goes to the page with the conversation a comment is in open.
+  openComment(page: string, comment: string): void;
 }
 
 // What the screens of tasks (ADR-0377) reach. An app that has them gives
@@ -83,7 +110,7 @@ export interface TaskPort extends ReplyStore {
 // HTTP status it answered (403 where the person may not, 409 where the
 // page has moved on from the version named). One that never reached it
 // rejects with status 0, or with the TypeError a fetch throws.
-export interface CoworkPort extends Partial<TaskPort> {
+export interface CoworkPort extends Partial<TaskPort & CommentPort> {
   // Pages.
   listPages(
     parent: string | null,

@@ -888,11 +888,15 @@ test("shows the organization of a message as a chip, once it is one this PC join
 const ask = (over: Partial<OwnerAsk> = {}): OwnerAsk => ({
   id: "a1",
   bot: "ada",
-  task: "t1",
-  question: "The build failed twice.",
-  choices: [Choice.ChoiceRetry, Choice.ChoiceLeave, Choice.ChoiceReply],
+  question: "Apply to register mira with acme as Painter?",
+  choices: [Choice.ChoiceRegister, Choice.ChoiceLeave],
   state: AskState.AskOpen,
-  offer: null,
+  offer: {
+    organization: "acme",
+    bot: "mira",
+    name: "Painter",
+    soul: "Paint what is asked.",
+  },
   choice: Choice.$zero,
   askedAt: "2026-12-13T09:00:00Z",
   answeredAt: "0001-01-01T00:00:00Z",
@@ -903,13 +907,13 @@ const openAsk = async () => {
   await toNotifications();
   fireEvent.click(
     await screen.findByRole("button", {
-      name: /The build failed twice\..*Needs you.*Ada.*Decision needed/,
+      name: /Apply to register mira with acme as Painter\?.*Needs you.*Ada.*Decision needed/,
     }),
   );
   return screen.getByRole("region", { name: "Opened" });
 };
 
-test("lists a choice a bot asks as needing the owner and answers it", async () => {
+test("shows the SOUL of an application a bot asks to send, and sends it only on the owner's choice", async () => {
   const answerOwnerAsk = vi.fn(async () => {});
   render(
     <Inbox core={chatOf({ ownerAsks: async () => [ask()], answerOwnerAsk })} />,
@@ -917,37 +921,6 @@ test("lists a choice a bot asks as needing the owner and answers it", async () =
   const card = await openAsk();
 
   expect(within(card).getByText("Ada asks you")).toBeTruthy();
-  fireEvent.click(within(card).getByRole("button", { name: "Retry" }));
-
-  await waitFor(() =>
-    expect(answerOwnerAsk).toHaveBeenCalledWith("a1", Choice.ChoiceRetry),
-  );
-});
-
-test("shows the SOUL of an application a bot asks to send, and sends it only on the owner's choice", async () => {
-  const answerOwnerAsk = vi.fn(async () => {});
-  const application = ask({
-    choices: [Choice.ChoiceRegister, Choice.ChoiceLeave],
-    offer: {
-      organization: "acme",
-      bot: "mira",
-      name: "Painter",
-      soul: "Paint what is asked.",
-    },
-  });
-  render(
-    <Inbox
-      core={chatOf({ ownerAsks: async () => [application], answerOwnerAsk })}
-    />,
-  );
-  await toNotifications();
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: /Apply to register mira with acme as Painter\?.*Needs you/,
-    }),
-  );
-  const card = screen.getByRole("region", { name: "Opened" });
-
   expect(
     within(card).getByRole("region", {
       name: "The SOUL the organization reads",
@@ -966,55 +939,31 @@ test("shows the SOUL of an application a bot asks to send, and sends it only on 
   );
 });
 
-test("offers only the choices the ask holds", async () => {
-  render(
-    <Inbox
-      core={chatOf({
-        ownerAsks: async () => [
-          ask({ choices: [Choice.ChoiceLeave, Choice.ChoiceReply] }),
-        ],
-      })}
-      openChat={vi.fn()}
-    />,
-  );
-  const card = await openAsk();
-
-  expect(
-    within(card)
-      .getAllByRole("button")
-      .map((button) => button.textContent),
-  ).toEqual(["Leave it", "Reply in chat"]);
-});
-
-test("opens the chat with the bot for Reply in chat", async () => {
+test("offers only the choices the ask holds, and opens no chat", async () => {
   const openChat = vi.fn();
   const answerOwnerAsk = vi.fn(async () => {});
   render(
     <Inbox
-      core={chatOf({ ownerAsks: async () => [ask()], answerOwnerAsk })}
+      core={chatOf({
+        ownerAsks: async () => [ask({ choices: [Choice.ChoiceLeave] })],
+        answerOwnerAsk,
+      })}
       openChat={openChat}
     />,
   );
   const card = await openAsk();
 
-  fireEvent.click(within(card).getByRole("button", { name: "Reply in chat" }));
+  const buttons = within(card).getAllByRole("button");
+  expect(buttons.map((button) => button.textContent)).toEqual(["Leave it"]);
+  fireEvent.click(buttons[0]);
 
-  await waitFor(() => expect(openChat).toHaveBeenCalledWith("ada", ""));
-  expect(answerOwnerAsk).toHaveBeenCalledWith("a1", Choice.ChoiceReply);
-});
-
-test("does not offer Reply in chat where no chat can be opened", async () => {
-  render(<Inbox core={chatOf({ ownerAsks: async () => [ask()] })} />);
-  const card = await openAsk();
-
-  expect(
-    within(card).queryByRole("button", { name: "Reply in chat" }),
-  ).toBeNull();
-  expect(within(card).getByRole("button", { name: "Leave it" })).toBeTruthy();
+  await waitFor(() =>
+    expect(answerOwnerAsk).toHaveBeenCalledWith("a1", Choice.ChoiceLeave),
+  );
+  expect(openChat).not.toHaveBeenCalled();
 });
 
 test("says why a choice was not taken and keeps the ask", async () => {
-  const openChat = vi.fn();
   render(
     <Inbox
       core={chatOf({
@@ -1023,18 +972,20 @@ test("says why a choice was not taken and keeps the ask", async () => {
           throw new Error("the daemon is down");
         },
       })}
-      openChat={openChat}
     />,
   );
   const card = await openAsk();
 
-  fireEvent.click(within(card).getByRole("button", { name: "Retry" }));
+  fireEvent.click(
+    within(card).getByRole("button", { name: "Send the application" }),
+  );
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Couldn’t answer the ask: the daemon is down",
   );
-  expect(openChat).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Send the application" }),
+  ).toBeTruthy();
 });
 
 test("a bot's inbox shows no ask, which is the owner's", async () => {

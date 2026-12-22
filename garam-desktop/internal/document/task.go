@@ -1,6 +1,7 @@
 package document
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -158,10 +159,22 @@ type TaskPage struct {
 	Task   cowork.Task
 	Due    *TaskDate
 	Origin string
+	// Version is the page's, which a change of its record alone leaves.
+	Version int
 	// Trashed is a page in the trash, which takes no move.
 	Trashed bool
 	Record  TaskRecord
 }
+
+// TaskSeen is what a page said when a move on it was written. Its
+// version is one of its name, body and values.
+type TaskSeen struct {
+	Version int
+	Title   string
+	Body    string
+}
+
+func (p *TaskPage) seen() TaskSeen { return TaskSeen{Version: p.Version, Title: p.Title, Body: p.Body} }
 
 // TaskPages is the store of the pages tasks are. disk.Store is it. The
 // functions it is given run while it is held, so what they read is what
@@ -175,8 +188,10 @@ type TaskPages interface {
 	TaskPage(ctx context.Context, id string) (TaskPage, error)
 	ChangeTaskPage(ctx context.Context, editor, id string, change func(*TaskPage) error) (TaskPage, error)
 	// MakeTaskPage makes a page under parent, the top where empty, named
-	// title or title with a number where that is taken.
-	MakeTaskPage(ctx context.Context, author, parent, title, body string, change func(*TaskPage) error) (TaskPage, error)
+	// title or title with a number where that is taken. Its ID is id, one
+	// made for it where empty, and a page that is there with it already
+	// is answered as it stands.
+	MakeTaskPage(ctx context.Context, author, id, parent, title, body string, change func(*TaskPage) error) (TaskPage, error)
 }
 
 // Written is the task after editor wrote a page's values or body by
@@ -229,11 +244,12 @@ func statusOf(t cowork.Task) cowork.Status {
 	return t.Status
 }
 
-// moved records m, which left was as now: the open questions the change
-// takes back are withdrawn (cowork.Task.Withdraws), another's "later"
-// ends, and whom the change calls on is told.
+// moved records m, under an ID made for it where it has none, which left
+// was as now: the open questions the change takes back are withdrawn
+// (cowork.Task.Withdraws), another's "later" ends, and whom the change
+// calls on is told.
 func (r *TaskRecord) moved(was, now cowork.Task, m MoveRecord) {
-	m.ID, m.Status = uuid.NewString(), statusOf(now)
+	m.ID, m.Status = cmp.Or(m.ID, uuid.NewString()), statusOf(now)
 	for i, q := range r.Questions {
 		if q.open() && was.Withdraws(now, q.By) {
 			r.Questions[i].WithdrawnAt = &m.At

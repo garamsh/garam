@@ -5,9 +5,11 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
@@ -110,6 +112,28 @@ func (h registeredHub) Isolation(ctx context.Context, bot string) (string, error
 		return h.isolation(ctx, kind), nil
 	}
 	return "", participant.ErrUnknown
+}
+
+// AI implements registeredbot.Hub: what the bot declares to the place.
+// An engine the catalog does not hold is told with no company.
+func (h registeredHub) AI(ctx context.Context, bot string) (registeredbot.AI, error) {
+	if h.egress == nil {
+		return registeredbot.AI{}, nil
+	}
+	held, err := h.egress.Describe(ctx, bot)
+	if errors.Is(err, place.ErrNotFound) {
+		return registeredbot.AI{}, nil
+	}
+	if err != nil {
+		return registeredbot.AI{}, err
+	}
+	ai := registeredbot.AI{Engine: held.Settings.Definition.Harness, Model: held.Settings.Definition.Model}
+	runsOn, err := engine.Lookup(ai.Engine)
+	if err != nil && !errors.Is(err, engine.ErrUnknown) {
+		return registeredbot.AI{}, err
+	}
+	ai.Company = runsOn.Company
+	return ai, nil
 }
 
 // Ended implements registeredbot.Hub.
@@ -247,6 +271,9 @@ func (signedOutPlatform) Get(context.Context, string, string) (registeredbot.Rem
 	return registeredbot.Remote{}, errSignedOut
 }
 func (signedOutPlatform) End(context.Context, string, string) error { return errSignedOut }
+func (signedOutPlatform) SetAI(context.Context, string, string, registeredbot.AI) (time.Time, error) {
+	return time.Time{}, errSignedOut
+}
 func (signedOutPlatform) SetIsolation(context.Context, string, string, string) error {
 	return errSignedOut
 }

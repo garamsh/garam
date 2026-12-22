@@ -1661,6 +1661,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/registered-bots/{bot}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set which AI runs a registered bot. Requires being its owner.
+         * @description The desktop reports the engine and the model the bot runs on, when they change. garam keeps it with the time it was told and shows it as the PC's word: it cannot check it, and nothing is decided by it. What the body omits, garam answers as not known. Allowed while the registration is `requested` or `active`.
+         */
+        put: operations["setBotAI"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/registered-bots/{bot}/mail": {
         parameters: {
             query?: never;
@@ -1670,13 +1690,13 @@ export interface paths {
         };
         /**
          * Read the mail waiting for the registered bot. Presents the bot's credential.
-         * @description The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+         * @description The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
          */
         get: operations["listRegisteredBotMail"];
         put?: never;
         /**
-         * Mail a registered bot. Requires the `member` role.
-         * @description Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+         * Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
+         * @description Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
          */
         post: operations["sendRegisteredBotMail"];
         delete?: never;
@@ -1780,7 +1800,7 @@ export interface paths {
         put?: never;
         /**
          * Mark mail the registered bot read as taken. Presents the bot's credential.
-         * @description Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
+         * @description Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found.
          */
         post: operations["takeRegisteredBotMail"];
         delete?: never;
@@ -1800,7 +1820,7 @@ export interface paths {
         put?: never;
         /**
          * Answer mail as the registered bot. Presents the bot's credential.
-         * @description Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+         * @description Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
          */
         post: operations["replyRegisteredBotMail"];
         delete?: never;
@@ -6690,6 +6710,7 @@ export interface components {
             provisioningState: components["schemas"]["BotProvisioningState"];
             runtimeState: components["schemas"]["BotRuntimeState"];
             assignment?: components["schemas"]["BotAssignment"];
+            ai?: components["schemas"]["BotAI"];
             /** @description The runtime generation garam last activated for the bot: the most recent activation's, whether it still admits the bot's writes or has since ended — deactivated, superseded, recovered or reassigned. Absent for a bot never activated (ADR-0078). */
             generation?: string;
             /** Format: date-time */
@@ -7132,12 +7153,58 @@ export interface components {
         BotIsolationBody: {
             isolation: components["schemas"]["BotIsolation"];
         };
+        BotAIBody: {
+            /**
+             * @description The engine's identifier, as a bot's declaration names its harness.
+             * @example claude-code
+             */
+            engine: string;
+            /**
+             * @description The company whose models the engine runs. Omitted where it follows the engine's sign-in, which the PC does not read.
+             * @example Anthropic
+             */
+            company?: string;
+            /**
+             * @description The model, as the engine names it. Omitted where the engine chooses.
+             * @example claude-opus-5-5
+             */
+            model?: string;
+        };
+        /** @description Which AI runs a bot. It is shown, and nothing is decided by it. A bot whose AI garam was not told carries none. */
+        BotAI: {
+            /**
+             * @description The engine's identifier, as a bot's declaration names its harness.
+             * @example claude-code
+             */
+            engine: string;
+            /**
+             * @description The company whose models the engine runs. Omitted where it is not known.
+             * @example Anthropic
+             */
+            company?: string;
+            /**
+             * @description The model, as the engine names it. Omitted where the engine chooses.
+             * @example claude-opus-5-5
+             */
+            model?: string;
+            /**
+             * @description `pc` is what the PC the bot runs on told garam, which garam cannot check. `declaration` is read from the bot's declaration and its model route.
+             * @enum {string}
+             */
+            reportedBy: "pc" | "declaration";
+            /**
+             * Format: date-time
+             * @description When garam was told, by garam's clock. Omitted for `declaration`, which is read as it stands.
+             */
+            reportedAt?: string;
+        };
         RegisteredBot: {
             grn: string;
             name: string;
             /** @enum {string} */
             state: "requested" | "active" | "ended";
             isolation?: components["schemas"]["BotIsolation"];
+            ai?: components["schemas"]["BotAI"];
             /** @description That the bot runs on its owner's PC, where the owner and their personal bot can open it. */
             notice?: string;
             /** @description The SOUL text. Only `getBotRegistration` answers it. */
@@ -7200,14 +7267,14 @@ export interface components {
         };
         BotMail: {
             /**
-             * @description Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member of the organization the bot is registered with, or by the bot, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
+             * @description Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
              * @enum {string}
              */
             standing: "in_org" | "out_of_org" | "unknown";
             id: string;
             /** @description The registered bot's GRN. */
             bot: string;
-            /** @description The member who wrote it, or who it answers. */
+            /** @description The member or the other bot who wrote it, or who it answers. */
             person: string;
             /** @enum {string} */
             direction: "in" | "out";
@@ -8093,6 +8160,7 @@ export interface components {
             instance: string;
             /** @description What the organization calls the instance. */
             instanceName: string;
+            ai?: components["schemas"]["BotAI"];
         };
         ChatBotList: {
             bots: components["schemas"]["ChatBot"][];
@@ -12991,6 +13059,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BotIsolationBody"];
+            };
+        };
+        responses: {
+            /** @description The registration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setBotAI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotAIBody"];
             };
         };
         responses: {

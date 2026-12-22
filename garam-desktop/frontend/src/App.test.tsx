@@ -57,6 +57,8 @@ function bot(name: string, over: Partial<Bot> = {}): Bot {
     origin: Origin.OriginFile,
     revision: "",
     role: "",
+    harness: "claude-code",
+    model: "",
     stopped: false,
     stopping: false,
     activity: { finished: [] },

@@ -1,0 +1,130 @@
+package hubtool
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/garamsh/garam/bot/api/tasktool"
+)
+
+var (
+	errNoMessages = errors.New("the hub reaches no messages for you")
+	// ErrNoCowork is a Cowork the place does not reach.
+	ErrNoCowork = errors.New("the hub reaches no Cowork for you")
+	// ErrUnsure is a write that was sent and may have been done or not: no answer said which.
+	ErrUnsure = errors.New("it is not known whether it was done")
+	// ErrDenied is a message that never goes.
+	ErrDenied = errors.New("denied: over the mail limit or the wake chain's, or a chat to a bot from a bot, which mails it instead")
+	// ErrOnCopy is a bot's words for the shared copy of its owner's page, which holds the owner's alone.
+	ErrOnCopy = errors.New("only your owner writes in this conversation: it is on the shared copy of their page. " +
+		"Tell your owner what you would say there, or begin a conversation of your own on the page, which stays on this PC")
+	errWhichSide = errors.New("give the conversation's unshared as " + ListComments + " answered it")
+	// ErrComment, ErrUnknownComment, ErrThreadResolved and ErrRepeated are garam's refusals of their codes, which this
+	// package also finds itself.
+	ErrComment        = errors.New(words["cowork.comment"])
+	ErrUnknownComment = errors.New(words["cowork.unknown_comment"])
+	ErrThreadResolved = errors.New(words["cowork.thread_resolved"])
+	ErrRepeated       = errors.New(words[codeRepeated])
+)
+
+const (
+	// codeMoved is garam's refusal of a write over a move that is no longer the task's last.
+	codeMoved    = "cowork.task_moved"
+	codeRepeated = "cowork.place_repeated"
+)
+
+// words are what a bot is told of each refusal garam codes.
+var words = map[string]string{
+	"cowork.task":       "a page is a task while it has an assignee",
+	"cowork.task_move":  "the task's status does not take that move",
+	"cowork.task_party": "the move is another party's of the task",
+	"cowork.task_to":    "the move names who the task goes to, and that is not whoever makes it",
+	"cowork.task_note":  "the move says why in a note, and only an assign and an ask carry a question",
+	"cowork.origin":     "an origin names a message, a comment or a page",
+	"cowork.question": "a question has 1 to 200 characters and at most 6 buttons, each a label of its own of " +
+		"1 to 40 characters, a kind, at most one of them primary, and a note of at most 100",
+	"cowork.answer":             "an answer is one of the question's buttons or 1 to 2000 characters, and not both",
+	"cowork.title":              "a title is at most 100 characters on one line",
+	"cowork.page_kind":          "a page is a page, canvas, file or chat_room",
+	"cowork.server_property":    "next, requested_by and origin change by a task's moves alone",
+	"cowork.answered":           "the question has its answer",
+	"cowork.question_withdrawn": "the question was taken back",
+	"cowork.trashed":            "a page in the trash is restored before it is changed",
+	"cowork.comment":            "a comment is 1 byte to 8 KiB of text",
+	"cowork.place":              "a place is 1 to 2000 characters of the page's body, not all of them blank",
+	codeRepeated:                "the page holds those words more than once: name the block, or quote more of the text around them",
+	"cowork.place_gone":         "the page does not hold those words there: read it again",
+	"cowork.unknown_comment":    "there is no such comment on this page",
+	"cowork.thread_resolved":    "the conversation is resolved: reopen it first",
+	"cowork.thread":             "this comment began no conversation",
+	"cowork.threads":            "the page holds as many comments as it can",
+	"cowork.unknown":            "no such node",
+	"cowork.unknown_parent":     "no drawer at this path",
+	"cowork.taken":              "the drawer holds a node of this name",
+	"cowork.not_drawer":         "only a drawer holds other nodes",
+	"cowork.path":               "a path is names joined by \"/\"",
+	"cowork.body":               "this type of node keeps no body",
+}
+
+// NotSent is ErrDenied of a message of kind to to.
+func NotSent(kind Kind, to string) error {
+	return fmt.Errorf("send the %s to %q: %w", kind, to, ErrDenied)
+}
+
+// refusedRunes is how much of a refusal's own words a bot is shown.
+const refusedRunes = 200
+
+// Worded answers what a bot is told of the refusal garam codes code, and false for a code with no words
+// here.
+func Worded(code string) (string, bool) {
+	said, ok := words[code]
+	return said, ok
+}
+
+// Codes answers the codes Worded has words for.
+func Codes() []string {
+	out := make([]string, 0, len(words))
+	for code := range words {
+		out = append(out, code)
+	}
+	return out
+}
+
+// Refused is why garam's answer of status, with the problem's reason and detail, refuses a call. what is
+// who refused it, as the organization's Cowork.
+func Refused(what string, status int, reason, detail string) error {
+	switch reason {
+	case codeMoved:
+		return tasktool.ErrMoved
+	case codeRepeated:
+		return ErrRepeated
+	}
+	if said, ok := words[reason]; ok {
+		return errors.New(said)
+	}
+	return errors.New(Quoted(what, status, detail))
+}
+
+// Quoted is a refusal this package has no words for: its status, and its own words on one quoted line as
+// material.
+func Quoted(what string, status int, detail string) string {
+	said := fmt.Sprintf("%s refused it: %d %s", what, status, http.StatusText(status))
+	if line := []rune(strings.Join(strings.Fields(detail), " ")); len(line) > 0 {
+		if len(line) > refusedRunes {
+			line = append(line[:refusedRunes], '…')
+		}
+		said += "\n\nmaterial: what it said\n" + tasktool.Quote(string(line)) + "\n\n" + tasktool.Note
+	}
+	return said
+}
+
+// unsettled is err of a write as a bot is told it: where nothing settles whether it was done, what to look
+// at before it is sent again.
+func unsettled(err error, look string) error {
+	if errors.Is(err, ErrUnsure) {
+		return fmt.Errorf("%w; it may have been, so %s before you send it again", ErrUnsure, look)
+	}
+	return err
+}

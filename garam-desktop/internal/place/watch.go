@@ -82,7 +82,11 @@ type WorkspaceClass struct {
 type Bot struct {
 	Name string `json:"name"`
 	Held
-	Role    string `json:"role"`
+	Role string `json:"role"`
+	// Harness is the engine the Bot declares, and Model its model, empty
+	// where the engine chooses.
+	Harness string `json:"harness"`
+	Model   string `json:"model"`
 	Stopped bool   `json:"stopped"`
 	// Stopping says a stop after the current task is pending.
 	Stopping bool `json:"stopping"`
@@ -193,6 +197,10 @@ func botOf(e v1alpha1.Entry) (Bot, bool) {
 			Persona struct {
 				Role string `json:"role"`
 			} `json:"persona"`
+			Agent struct {
+				Harness string `json:"harness"`
+				Model   string `json:"model"`
+			} `json:"agent"`
 		} `json:"spec"`
 		Status struct {
 			Conditions []struct {
@@ -217,6 +225,8 @@ func botOf(e v1alpha1.Entry) (Bot, bool) {
 		Name:      object.Metadata.Name,
 		Held:      heldOf(e),
 		Role:      object.Spec.Persona.Role,
+		Harness:   object.Spec.Agent.Harness,
+		Model:     object.Spec.Agent.Model,
 		Stopped:   e.Stopped,
 		Stopping:  e.Stopping,
 		Activity:  activityOf(e.Activity),

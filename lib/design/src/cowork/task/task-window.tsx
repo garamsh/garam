@@ -45,11 +45,14 @@ export function TaskReply({
   page,
   label,
   tall,
+  holds,
 }: {
   page: string;
   // What the box asks, where not the plain word for a reply.
   label?: string;
   tall?: boolean;
+  // Told as the box begins to hold words, and as it holds none again.
+  holds?: (words: boolean) => void;
 }) {
   const { comments } = useEnv();
   const [sent, setSent] = useState<Comment>();
@@ -83,6 +86,7 @@ export function TaskReply({
         store={port}
         label={label ?? t("comment.reply")}
         tall={tall}
+        holds={holds}
         sendLabel={t("comment.send")}
         send={async (body) => {
           try {

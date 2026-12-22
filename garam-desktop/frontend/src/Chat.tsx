@@ -14,6 +14,7 @@ import { ClaudeInstall } from "./ClaudeInstall";
 import type { CoworkCore } from "./cowork";
 import { useT } from "./i18n";
 import { ChatList } from "./ChatList";
+import { declaredAI, useAIWords } from "./botAI";
 import { Conversation } from "./Conversation";
 import { EmptyPane } from "./EmptyPane";
 import {
@@ -117,6 +118,7 @@ export function Chat({
   // does not open it again.
   const acted = useRef<OpenedChat>(undefined);
 
+  const words = useAIWords(core);
   // Where each bot runs, once the core says.
   const [where, setWhere] = useState<ReadonlyMap<string, string>>(new Map());
   // The engines whose bots use this PC's login, once the core says.
@@ -209,9 +211,15 @@ export function Chat({
         .filter((bot) => !onCluster.has(bot.id))
         .map(async (bot) => {
           const read = await core.readBot(bot.id);
+          const { runtime } = read.settings.environment;
           return [
             bot.id,
-            read.settings.environment.runtime || t("settings.thisPc"),
+            runtime
+              ? t("place.named", {
+                  place: t("place.personalPc"),
+                  name: runtime,
+                })
+              : t("place.personalPc"),
           ] as const;
         }),
     ).then((results) => {
@@ -222,7 +230,14 @@ export function Chat({
             one.status === "fulfilled" ? [one.value] : [],
           ),
           ...[...onCluster.values()].map(
-            (one) => [one.grn, one.instanceName] as const,
+            (one) =>
+              [
+                one.grn,
+                t("place.named", {
+                  place: t("place.cluster"),
+                  name: one.instanceName,
+                }),
+              ] as const,
           ),
         ]),
       );
@@ -344,10 +359,22 @@ export function Chat({
     setFinding(false);
   };
 
+  // What a bot runs on, in words: as garam answers it for one on a
+  // cluster, and as the place lists it for one of this PC, of which
+  // nothing is said until it has.
+  const aiOf = (one: Participant) => {
+    if (one.kind !== "bot") return undefined;
+    const placed = onCluster.get(one.id);
+    if (placed) return words(placed.ai);
+    if (!listing.data) return undefined;
+    const bot = listing.data.bots?.find((each) => each.name === one.id);
+    return words(bot && declaredAI(bot));
+  };
+
   const pane = () => {
     if (open) {
       // A bot on a cluster: this PC neither runs it nor knows its task,
-      // its settings or its engine, and its chat carries no files.
+      // its settings, and its chat carries no files.
       const placed = onCluster.has(open.id);
       return (
         <Conversation
@@ -372,6 +399,7 @@ export function Chat({
             }))
           }
           where={where.get(open.id)}
+          ai={aiOf(open)}
           status={
             placed && <PlacedStatus core={core} bot={onCluster.get(open.id)!} />
           }

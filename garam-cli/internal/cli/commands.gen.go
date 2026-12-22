@@ -444,7 +444,7 @@ var apiOperations = []apiOperation{
 			{Name: "public", In: "body", Kind: "boolean", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "contactPublic", "name", "orgGrn", "provisioningState", "runtimeState", "assignment.assigneeGrn", "assignment.epoch", "assignment.since", "generation", "createdAt", "updatedAt", "provisioningSince", "runtimeSince"},
+		Columns:  []string{"grn", "contactPublic", "name", "orgGrn", "provisioningState", "runtimeState", "assignment.assigneeGrn", "assignment.epoch", "assignment.since", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "generation", "createdAt", "updatedAt", "provisioningSince", "runtimeSince"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetBotContactRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -816,7 +816,7 @@ var apiOperations = []apiOperation{
 		ID: "listRegisteredBots", Method: "GET", Path: "/v1/orgs/{org}/registered-bots",
 		Words: []string{"registered-bots"}, Verb: "list", Short: "List the personal bots registered with an organization. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"grn", "name", "state", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns: []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListRegisteredBotsRequest(server, path[0])
@@ -832,7 +832,7 @@ var apiOperations = []apiOperation{
 			{Name: "isolation", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "state", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns:  []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRequestBotRegistrationRequestWithBody(server, path[0], contentType, body)
 		},
@@ -841,7 +841,7 @@ var apiOperations = []apiOperation{
 		ID: "listBotRegistrations", Method: "GET", Path: "/v1/orgs/{org}/bot-registrations",
 		Words: []string{"bot-registrations"}, Verb: "list", Short: "List an organization's bot registrations in every state. Requires membership of it.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"grn", "name", "state", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns: []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotRegistrationsRequest(server, path[0])
@@ -851,7 +851,7 @@ var apiOperations = []apiOperation{
 		ID: "getBotRegistration", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}",
 		Words: []string{"registered-bots"}, Verb: "get", Short: "Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.",
 		Args: []string{"bot"}, FromOrg: true,
-		Columns: []string{"grn", "name", "state", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns: []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetBotRegistrationRequest(server, path[0], path[1])
 		},
@@ -872,7 +872,7 @@ var apiOperations = []apiOperation{
 			{Name: "soul", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "state", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns:  []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewReviseBotSoulRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -885,7 +885,7 @@ var apiOperations = []apiOperation{
 			{Name: "soulVersion", In: "body", Kind: "integer", Required: true, Help: "The SOUL version the administrator read."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "state", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns:  []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewApproveBotRegistrationRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -898,9 +898,24 @@ var apiOperations = []apiOperation{
 			{Name: "isolation", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "state", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns:  []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetBotIsolationRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "setBotAI", Method: "PUT", Path: "/v1/orgs/{org}/registered-bots/{bot}/ai",
+		Words: []string{"registered-bots", "ai"}, Verb: "set", Short: "Set which AI runs a registered bot. Requires being its owner.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "engine", In: "body", Kind: "string", Required: true, Help: "The engine's identifier, as a bot's declaration names its harness."},
+			{Name: "company", In: "body", Kind: "string", Required: false, Help: "The company whose models the engine runs."},
+			{Name: "model", In: "body", Kind: "string", Required: false, Help: "The model, as the engine names it."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetBotAIRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{
@@ -915,7 +930,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "sendRegisteredBotMail", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/mail",
-		Words: []string{"registered-bots", "mail"}, Verb: "send", Short: "Mail a registered bot. Requires the `member` role.",
+		Words: []string{"registered-bots", "mail"}, Verb: "send", Short: "Mail a registered bot. Requires the `member` role, or is a bot of the organization's.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
@@ -1789,7 +1804,7 @@ var apiOperations = []apiOperation{
 		ID: "listChatBots", Method: "GET", Path: "/v1/orgs/{org}/chat/bots",
 		Words: []string{"chat", "bots"}, Verb: "list", Short: "List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"grn", "name", "namespace", "instance", "instanceName"},
+		Columns: []string{"grn", "name", "namespace", "instance", "instanceName", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListChatBotsRequest(server, path[0])

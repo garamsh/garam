@@ -9,7 +9,10 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { OrgAdmin } from "./OrgAdmin";
 import { OrgPeople } from "./OrgPeople";
+import type { Bot } from "./place";
+import { RegistrationState } from "./registeredBots";
 import { stubCore } from "./stubCore";
+import { registrationOf } from "./stubRegisteredBots";
 
 afterEach(cleanup);
 
@@ -191,11 +194,64 @@ test("People lists the bots on the organization's clusters with the others, and 
   expect(
     [...document.querySelectorAll("[aria-current]")].map((e) => e.textContent),
   ).toEqual(["CleoBot"]);
-  expect(screen.getByTitle("lab-1").textContent).toBe("Org cluster");
+  expect(screen.getByTitle("lab-1").textContent).toBe("Organization cluster");
   fireEvent.click(screen.getByRole("button", { name: "People" }));
   expect(screen.queryByRole("button", { name: /^CleoBot$/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "All" }));
   fireEvent.click(screen.getByRole("button", { name: /^CleoBot$/ }));
   fireEvent.click(screen.getByRole("button", { name: "Chat" }));
   expect(chat).toHaveBeenCalledWith("grn:o1/iam/bot/cb");
+});
+
+// Acme's People with one bot registered, which this PC holds or not.
+const withScribe = (held: Partial<Bot>[]) => {
+  const core = stubCore({
+    members,
+    registrations: async () => [
+      registrationOf({
+        id: "b",
+        name: "Scribe",
+        bot: "scribe",
+        state: RegistrationState.StateActive,
+        // What garam was told before the bot's AI changed.
+        ai: { engine: "codex", company: "OpenAI", model: "gpt-9" },
+      }),
+    ],
+    listBots: async () => ({
+      state: "read" as never,
+      bots: held as Bot[],
+      detail: "",
+      user: "",
+      daemonOlder: false,
+    }),
+  });
+  render(
+    <OrgPeople
+      core={core}
+      org={acme}
+      role="member"
+      admin={false}
+      manage={() => {}}
+      changed={() => {}}
+      chat={() => {}}
+    />,
+  );
+};
+
+test("People says the AI a bot of this PC runs on now, whatever garam was told before", async () => {
+  withScribe([{ name: "scribe", harness: "claude-code", model: "opus-5-5" }]);
+  fireEvent.click(await screen.findByRole("button", { name: /^Scribe/ }));
+
+  expect(await screen.findByText(/^Anthropic · /)).toBeDefined();
+  expect(screen.queryByText(/OpenAI/)).toBeNull();
+  expect(screen.getByText("On this PC")).toBeDefined();
+});
+
+test("People says garam's answer for a bot that is not on this PC, and not that it runs here", async () => {
+  withScribe([]);
+  fireEvent.click(await screen.findByRole("button", { name: /^Scribe/ }));
+
+  expect(await screen.findByText("OpenAI · gpt-9")).toBeDefined();
+  expect(screen.queryByText("On this PC")).toBeNull();
+  expect(screen.queryByText("Runs")).toBeNull();
 });

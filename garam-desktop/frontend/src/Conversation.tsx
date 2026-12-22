@@ -62,6 +62,7 @@ export function Conversation({
   draft,
   setDraft,
   where,
+  ai,
   status,
   profile,
   profiled = false,
@@ -81,6 +82,8 @@ export function Conversation({
   setDraft: Dispatch<SetStateAction<string>>;
   // Where the other runs, once the core says.
   where?: string;
+  // The company and model the other runs on, in words.
+  ai?: string;
   // How the other stands where this PC does not run it, said in place
   // of whether it works.
   status?: ReactNode;
@@ -407,10 +410,15 @@ export function Conversation({
                   </Button>
                 </>
               )}
+              {ai && (
+                <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
+                  {ai}
+                </span>
+              )}
               <Button
                 type="submit"
                 size="icon"
-                className="ml-auto"
+                className={ai ? "" : "ml-auto"}
                 aria-label={t("conversation.send")}
                 title={t("conversation.send")}
                 disabled={sending || !sendable}

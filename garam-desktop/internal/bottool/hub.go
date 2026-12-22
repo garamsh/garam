@@ -1,0 +1,221 @@
+package bottool
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+
+	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+)
+
+// callHub answers a call of one of hubtool's tools as c's bot. standing
+// is why it is not known whether the bot is registered, which leaves
+// its messages alone: its inbox then says that the notices were not
+// read.
+func (s *service) callHub(ctx context.Context, c Call, limited bool, standing error) Answer {
+	place := hubtool.Place{Messages: messagesAs{service: s, call: c}}
+	if w, err := s.coworkOf(limited); err == nil {
+		place.Cowork = coworkAs{cowork: w, tasks: s.coworks.tasks(limited), call: c}
+	}
+	if all := s.coworks.comments(limited); all != nil {
+		place.Comments = commentsAs{service: s, comments: all, call: c, limited: limited}
+	}
+	if standing != nil {
+		place.Comments = unreadComments{err: standing}
+	}
+	a, err := hubtool.Call(ctx, place, c.Name, c.Arguments)
+	if errors.Is(err, errHeld) {
+		return answered(heldAnswer)
+	}
+	if err != nil {
+		return failed(err.Error())
+	}
+	return Answer{Text: a.Text, Structured: a.Structured}
+}
+
+// unreadComments is the comments of a bot whose Cowork is not known, of
+// which an inbox alone asks.
+type unreadComments struct {
+	hubtool.Comments
+	err error
+}
+
+func (u unreadComments) Notices(context.Context, bool) ([]hubtool.Notice, bool, error) {
+	return nil, false, u.err
+}
+
+// messagesAs is the hub's messages as the bot of one call.
+type messagesAs struct {
+	service *service
+	call    Call
+}
+
+var _ hubtool.Messages = messagesAs{}
+
+// Send implements hubtool.Messages, from the task the bot has in hand.
+func (m messagesAs) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, error) {
+	kind := message.KindMail
+	if d.Kind == hubtool.KindChat {
+		kind = message.KindChat
+	}
+	made, err := m.service.messages.Send(ctx, message.Draft{
+		Kind: kind, Sender: m.call.Bot, Recipient: d.To, Body: d.Text, RepliedTo: d.ReplyTo, Task: m.call.Task,
+	})
+	if err != nil {
+		return hubtool.Sent{}, err
+	}
+	out := hubtool.Sent{ID: made.ID, State: string(made.State)}
+	if made.State == message.StateHeld {
+		out.Note = "held for the owner's approval: it goes when the owner approves it, and not if they refuse it"
+	}
+	return out, nil
+}
+
+// Inbox implements hubtool.Messages.
+func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
+	all, err := m.service.messages.Inbox(ctx, m.call.Bot)
+	out := make([]hubtool.Mail, 0, len(all))
+	for _, one := range all {
+		out = append(out, hubtool.Mail{
+			ID: one.ID, From: one.Sender, Group: one.Group, ReplyTo: one.RepliedTo, Standing: string(one.Standing),
+			SentAt: one.SentAt, Read: one.Read, Body: one.Body, Owner: one.Sender == participant.OwnerID,
+		})
+	}
+	return out, err
+}
+
+// MarkRead implements hubtool.Messages.
+func (m messagesAs) MarkRead(ctx context.Context, id string) error {
+	return m.service.messages.MarkRead(ctx, m.call.Bot, id)
+}
+
+// coworkAs is a Cowork as the bot of one call. tasks is nil where the
+// hub reaches none.
+type coworkAs struct {
+	cowork Cowork
+	tasks  Tasks
+	call   Call
+}
+
+var _ hubtool.Cowork = coworkAs{}
+
+func hubNode(n document.Node) hubtool.Node {
+	out := hubtool.Node{
+		ID: n.ID, Path: n.Path, Name: n.Name, Type: string(n.Type), Body: n.Body, Properties: n.Properties,
+		Author: n.Author, Editor: n.Editor, Version: n.Version, ChangedAt: n.ChangedAt,
+	}
+	if n.Drawer != nil {
+		out.Drawer = &hubtool.Drawer{DefaultType: string(n.Drawer.DefaultType)}
+		for _, f := range n.Drawer.Fields {
+			out.Drawer.Fields = append(out.Drawer.Fields, hubtool.Field{Name: f.Name, Kind: string(f.Kind), Options: f.Options})
+		}
+	}
+	return out
+}
+
+func hubNodes(all []document.Node, err error) ([]hubtool.Node, error) {
+	out := make([]hubtool.Node, 0, len(all))
+	for _, n := range all {
+		out = append(out, hubNode(n))
+	}
+	return out, err
+}
+
+func nodeDraft(d hubtool.NodeDraft) document.NodeDraft {
+	out := document.NodeDraft{
+		Parent: d.Parent, Name: d.Name, Type: document.NodeType(d.Type), Body: d.Body, Properties: d.Properties,
+	}
+	if s := d.Schedule; s != nil {
+		out.Schedule = &document.Schedule{Start: s.Start, End: s.End, Attendees: s.Attendees}
+	}
+	return out
+}
+
+func nodeChange(c hubtool.NodeChange) document.NodeChange {
+	return document.NodeChange{Body: c.Body, Version: c.Version, Properties: c.Properties}
+}
+
+// Self implements hubtool.Cowork.
+func (a coworkAs) Self(ctx context.Context) (string, error) { return a.cowork.Self(ctx, a.call.Bot) }
+
+// Name implements hubtool.Cowork.
+func (a coworkAs) Name() string { return a.call.Bot }
+
+// Children implements hubtool.Cowork.
+func (a coworkAs) Children(ctx context.Context, parent string) ([]hubtool.Node, error) {
+	return hubNodes(a.cowork.Children(ctx, a.call.Bot, parent))
+}
+
+// Node implements hubtool.Cowork.
+func (a coworkAs) Node(ctx context.Context, id string) (hubtool.Node, error) {
+	n, err := a.cowork.Node(ctx, a.call.Bot, id)
+	return hubNode(n), err
+}
+
+// Search implements hubtool.Cowork.
+func (a coworkAs) Search(ctx context.Context, under, query string) ([]hubtool.Node, error) {
+	return hubNodes(a.cowork.Search(ctx, a.call.Bot, under, query))
+}
+
+// Backlinks implements hubtool.Cowork.
+func (a coworkAs) Backlinks(ctx context.Context, id string) ([]hubtool.Node, error) {
+	return hubNodes(a.cowork.Backlinks(ctx, a.call.Bot, id))
+}
+
+// Create implements hubtool.Cowork.
+func (a coworkAs) Create(ctx context.Context, d hubtool.NodeDraft) (hubtool.Node, error) {
+	n, err := a.cowork.Create(ctx, a.call.Bot, nodeDraft(d))
+	return hubNode(n), err
+}
+
+// Change implements hubtool.Cowork.
+func (a coworkAs) Change(ctx context.Context, id string, c hubtool.NodeChange) (hubtool.Node, error) {
+	n, err := a.cowork.Change(ctx, a.call.Bot, id, nodeChange(c))
+	return hubNode(n), err
+}
+
+// Questions implements hubtool.Cowork.
+func (a coworkAs) Questions(ctx context.Context, id string) ([]tasktool.Question, error) {
+	if a.tasks == nil {
+		return nil, nil
+	}
+	questions, err := a.tasks.Questions(ctx, a.call.Bot, id)
+	if err != nil {
+		slog.WarnContext(ctx, "the questions of a page were not read", "bot", a.call.Bot, "error", err)
+		return nil, fmt.Errorf("read the page's questions: %w", err)
+	}
+	return questions, nil
+}
+
+// Memory implements hubtool.Cowork.
+func (a coworkAs) Memory(ctx context.Context, parent, query string) ([]hubtool.Node, error) {
+	return hubNodes(a.cowork.Memory(ctx, a.call.Bot, parent, query))
+}
+
+// MemoryNode implements hubtool.Cowork.
+func (a coworkAs) MemoryNode(ctx context.Context, id string) (hubtool.Node, error) {
+	n, err := a.cowork.MemoryNode(ctx, a.call.Bot, id)
+	return hubNode(n), err
+}
+
+// Remember implements hubtool.Cowork.
+func (a coworkAs) Remember(ctx context.Context, d hubtool.NodeDraft) (hubtool.Node, error) {
+	n, err := a.cowork.Remember(ctx, a.call.Bot, nodeDraft(d))
+	return hubNode(n), err
+}
+
+// ChangeMemory implements hubtool.Cowork.
+func (a coworkAs) ChangeMemory(ctx context.Context, id string, c hubtool.NodeChange) (hubtool.Node, error) {
+	n, err := a.cowork.ChangeMemory(ctx, a.call.Bot, id, nodeChange(c))
+	return hubNode(n), err
+}
+
+// Forget implements hubtool.Cowork.
+func (a coworkAs) Forget(ctx context.Context, id string) error {
+	return a.cowork.Forget(ctx, a.call.Bot, id)
+}

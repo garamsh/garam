@@ -46,15 +46,21 @@ func (f *failing) Save(ctx context.Context, r registeredbot.Registration) error 
 type organization struct {
 	registeredbot.Platform
 	state registeredbot.State
+	ai    registeredbot.AI
+	told  time.Time
 }
 
 func (o organization) Get(context.Context, string, string) (registeredbot.Remote, error) {
-	return registeredbot.Remote{Slug: "reg-1", Name: "Scout", State: o.state, SoulVersion: 1, SOUL: "You help."}, nil
+	return registeredbot.Remote{Slug: "reg-1", Name: "Scout", State: o.state, SoulVersion: 1, SOUL: "You help.", AI: o.ai, AIToldAt: o.told}, nil
 }
 
 func (o organization) End(context.Context, string, string) error { return nil }
 
 func (o organization) SetIsolation(context.Context, string, string, string) error { return nil }
+
+func (o organization) SetAI(context.Context, string, string, registeredbot.AI) (time.Time, error) {
+	return time.Time{}, nil
+}
 
 // steps is a Hub that notes each step and fails the ones named.
 type steps struct {
@@ -92,6 +98,9 @@ func (s *steps) Release(context.Context, string) error             { return s.do
 func (s *steps) Remove(context.Context, string) error              { return s.do("remove") }
 func (s *steps) Ended(context.Context, string, string)             { s.done = append(s.done, "ended") }
 func (s *steps) Isolation(context.Context, string) (string, error) { return "isolated", nil }
+func (s *steps) AI(context.Context, string) (registeredbot.AI, error) {
+	return registeredbot.AI{}, nil
+}
 
 func accepted() *kept {
 	return &kept{all: map[string]registeredbot.Registration{
@@ -213,4 +222,122 @@ func TestLeave_BesideASyncThatReadTheRegistrationAsActiveStillEndsIt(t *testing.
 
 	assert.Equal(t, registeredbot.StateEnded, repository.all["r1"].State, "the sync does not write the registration back as active")
 	assert.True(t, repository.all["r1"].Disconnected)
+}
+
+var opus = registeredbot.AI{Engine: "claude-code", Company: "Anthropic", Model: "claude-opus-5-5"}
+
+// running is a Hub whose bot runs on ai.
+type running struct {
+	*steps
+	ai  registeredbot.AI
+	err error
+}
+
+func (r *running) AI(context.Context, string) (registeredbot.AI, error) { return r.ai, r.err }
+
+// listening is an organization that notes each AI it was told.
+type listening struct {
+	organization
+	told      []registeredbot.AI
+	at        time.Time
+	err       error
+	isolation error
+}
+
+func (l *listening) SetAI(_ context.Context, _, _ string, ai registeredbot.AI) (time.Time, error) {
+	l.told = append(l.told, ai)
+	return l.at, l.err
+}
+
+func (l *listening) SetIsolation(context.Context, string, string, string) error { return l.isolation }
+
+func active() *kept {
+	repository := accepted()
+	r := repository.all["r1"]
+	r.State, r.Bot = registeredbot.StateActive, "b1"
+	repository.all["r1"] = r
+	return repository
+}
+
+func listen() *listening {
+	return &listening{
+		organization: organization{state: registeredbot.StateActive},
+		at:           time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC),
+	}
+}
+
+func TestSync_AServerThatTakesNoAIIsToldOnceItDoes(t *testing.T) {
+	repository, org := active(), listen()
+	org.err = registeredbot.ErrUntold
+	service := registeredbot.NewService(repository, org, &running{steps: &steps{}, ai: opus}, nil, time.Now)
+
+	require.NoError(t, service.Sync(t.Context()), "an older server is no failure of the bot's")
+	assert.Zero(t, repository.all["r1"].AI, "and nothing is kept as told")
+	assert.Zero(t, repository.all["r1"].AIToldAt)
+
+	org.err = nil
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, opus, repository.all["r1"].AI)
+	assert.Equal(t, org.at, repository.all["r1"].AIToldAt)
+}
+
+func TestSync_AFailedTellingOfTheAIIsReportedAndRepeated(t *testing.T) {
+	repository, org := active(), listen()
+	org.err = errors.New("the server is away")
+	service := registeredbot.NewService(repository, org, &running{steps: &steps{}, ai: opus}, nil, time.Now)
+
+	require.ErrorIs(t, service.Sync(t.Context()), org.err)
+	assert.Zero(t, repository.all["r1"].AI)
+
+	org.err = nil
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, []registeredbot.AI{opus, opus}, org.told)
+}
+
+func TestSync_AnIsolationThatCannotBeToldDoesNotKeepTheAIBack(t *testing.T) {
+	repository, org := active(), listen()
+	r := repository.all["r1"]
+	r.Isolation = "on_this_pc"
+	repository.all["r1"] = r
+	org.isolation = errors.New("the server is away")
+	service := registeredbot.NewService(repository, org, &running{steps: &steps{}, ai: opus}, nil, time.Now)
+
+	require.ErrorIs(t, service.Sync(t.Context()), org.isolation)
+
+	assert.Equal(t, opus, repository.all["r1"].AI)
+	assert.Equal(t, "on_this_pc", repository.all["r1"].Isolation, "and the isolation is told on the next Sync")
+}
+
+func TestSync_ABotWhoseAIThisPCDoesNotKnowIsNotToldOf(t *testing.T) {
+	repository, org := active(), listen()
+	r := repository.all["r1"]
+	r.AI = opus
+	repository.all["r1"] = r
+	service := registeredbot.NewService(repository, org, &running{steps: &steps{}}, nil, time.Now)
+
+	require.NoError(t, service.Sync(t.Context()))
+
+	assert.Empty(t, org.told)
+}
+
+func TestSync_ABotThatIsNotOnThisPCIsKeptWithTheAIItsOrganizationAnswers(t *testing.T) {
+	repository, org := active(), listen()
+	org.organization.ai, org.organization.told = opus, org.at
+	hub := &running{steps: &steps{}}
+	service := registeredbot.NewService(repository, org, hub, nil, time.Now)
+
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, opus, repository.all["r1"].AI)
+	assert.Equal(t, org.at, repository.all["r1"].AIToldAt)
+
+	org.organization.ai = registeredbot.AI{}
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, opus, repository.all["r1"].AI, "an answer without one takes nothing away")
+	assert.Empty(t, org.told)
+
+	hub.ai = registeredbot.AI{Engine: "codex", Company: "OpenAI"}
+	org.organization.ai = opus
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, hub.ai, repository.all["r1"].AI, "what this PC runs goes before the answer")
+	assert.Equal(t, []registeredbot.AI{hub.ai}, org.told)
 }

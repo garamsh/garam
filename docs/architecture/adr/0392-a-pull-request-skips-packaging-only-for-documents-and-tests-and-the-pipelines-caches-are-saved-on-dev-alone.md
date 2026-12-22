@@ -51,3 +51,9 @@ minutes at the median and 30.8 at most.
   GitHub-hosted runners.
 - A pull request that moves a dependency restores the newest cache and
   downloads what is new on each of its runs until it lands.
+
+## Errata
+
+- 2026-12-23 — §Decision names the jobs `desktop-package` and
+  `bundle-package`. They are one job, `packages`, since then, running
+  the same checks over one build. When it runs is unchanged.

@@ -31,6 +31,8 @@ type Hub interface {
 	// Isolation says how bot is isolated on this PC now, isolated or
 	// on_this_pc.
 	Isolation(ctx context.Context, bot string) (string, error)
+	// AI says what bot runs on now, zero where this PC holds no such bot.
+	AI(ctx context.Context, bot string) (AI, error)
 	// Ended tells the owner that the registration of the bot named name
 	// with organization ended.
 	Ended(ctx context.Context, organization, name string)

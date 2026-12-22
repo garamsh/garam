@@ -118,7 +118,6 @@ export const en = {
   "settings.members": "Members",
   "settings.connectors": "Connectors",
   "settings.advanced": "Advanced",
-  "settings.thisPc": "This PC",
 
   "look.theme": "Theme",
   "look.system": "System",

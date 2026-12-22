@@ -5,7 +5,9 @@
 > in part (decision 8, a file of up to 8 MiB served only as opaque
 > bytes, for every file sent in parts) and extends
 > [ADR-0371](./0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md)
-> (decision 2's list of files)
+> (decision 2's list of files); superseded in part by
+> [ADR-0388](./0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)
+> (decision 1, the link line of a file dropped on a drawer)
 > Date: 2026-12-22
 
 sauce asked that Cowork take any file and have one system that draws

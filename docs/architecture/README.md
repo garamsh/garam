@@ -2698,7 +2698,8 @@ ADRs:
   checks, the view rules and the share roles the platform and the
   desktop share; a page is written where it is read and shared by
   four roles over IAM, and every edit lands at once with versions to
-  take it back; accepted (garam-server ADR 0356, bundle 1)
+  take it back; accepted (garam-server ADR 0356, bundle 1); superseded
+  in part by 0379 and 0388
 - [0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
   — the desktop's empty panes say one line under one icon; an
   organization's home lists the person's to-do, next meeting and the
@@ -2861,7 +2862,15 @@ ADRs:
   SVG are framed from another origin that reaches nothing; a bot moves
   files between Cowork and its workspace; the desktop serves both spaces
   on a loopback address; pairs with garam-server's 0385; supersedes 0287
-  in part; accepted, not built
+  in part;
+  superseded in part by 0388; accepted, not built
+- [0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)
+  — a Cowork drawer is a top page whose sealed sheet says so, in both
+  spaces, with no column or kind; it opens on the list of what it holds
+  and takes files dropped on it; files under a page leave the tree; a
+  drawer starts with no access of its own, and a move offers Undo to
+  whoever may take it back; supersedes 0363 in part and extends 0387;
+  accepted, not built
 - [0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
   — a bot makes, changes, starts and stops, gives to, permits and
   deletes other bots by switches on its profile, off at first and done

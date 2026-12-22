@@ -805,6 +805,15 @@ keyring, and calls the connectors' servers itself.
   those onto IDs is unbuilt
   ([ADR-0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md),
   which supersedes ADR-0290).
+- Drawers in Cowork are not built
+  ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)).
+  What is decided, for both spaces: a drawer is a top page whose sheet
+  says so, made by a button beside the tree's heading or from a top
+  page's menu; it opens on the list of what it holds, and files dropped
+  on it become pages in it; a file under a page is no row of the tree;
+  and a move that changes who may reach a page says so. Until then a
+  page is called a drawer only by the projection onto nodes above,
+  wherever it has a sheet.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,

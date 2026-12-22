@@ -175,6 +175,12 @@ func TestBeside_KeepsAMailboxMessageMaterialAndAnswersNothingOfIt(t *testing.T) 
 	g.post(posted{id: "msg-1", body: injection})
 	g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
 	require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 10*time.Second, time.Millisecond)
+	// A task counts as completed before its message is answered, and is acknowledged after.
+	require.Eventually(t, func() bool {
+		messages, _, _ := g.record()
+		turns, _ := g.chatRecord()
+		return len(messages) == 1 && len(turns) == 1
+	}, 10*time.Second, time.Millisecond, "a message is not acknowledged by the next poll")
 
 	byID := map[string]agent.TaskRequest{}
 	for _, task := range p.tasksGiven() {

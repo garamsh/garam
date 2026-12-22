@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
+	"github.com/garamsh/garam/bot/internal/hostnet"
 )
 
 // fakeGateway serves a Bot's two sockets as sluice does: CONNECT on the proxy socket, answered 200
@@ -120,7 +121,7 @@ func TestEgressProxy_ForwardsTheLLMHostToTheBotsLLMSocket(t *testing.T) {
 	rules := newEgressRules(nil, false)
 	rules.gateway = &gatewayRoute{dir: dir, bot: "bot-a"}
 	sock := filepath.Join(dir, "egress.sock")
-	e, err := startEgress(sock, rules, slog.New(slog.DiscardHandler))
+	e, err := startEgress(sock, rules, slog.New(slog.DiscardHandler), hostnet.Net{})
 	require.NoError(t, err)
 	t.Cleanup(e.close)
 
@@ -170,7 +171,7 @@ func TestEgressProxy_ReachesItsOwnBotsSocketsAlone(t *testing.T) {
 	rules := newEgressRules(nil, false)
 	rules.gateway = &gatewayRoute{dir: dir, bot: "alpha"}
 	sock := filepath.Join(dir, "egress.sock")
-	e, err := startEgress(sock, rules, slog.New(slog.DiscardHandler))
+	e, err := startEgress(sock, rules, slog.New(slog.DiscardHandler), hostnet.Net{})
 	require.NoError(t, err)
 	t.Cleanup(e.close)
 

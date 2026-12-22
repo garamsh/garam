@@ -543,6 +543,7 @@ func TestAdapter_RunsTheHarnessWithTheUsersLoginAndNoModelCredentialOrEndpoint(t
 	home, config := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("CLAUDE_CONFIG_DIR", config)
+	t.Setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", "/run/login")
 	// The adapter's own environment holds credentials that must not reach the harness.
 	for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN"} {
 		t.Setenv(name, "from-the-adapters-environment")
@@ -554,6 +555,7 @@ func TestAdapter_RunsTheHarnessWithTheUsersLoginAndNoModelCredentialOrEndpoint(t
 		env := r.seenBy(t)
 		assert.Equal(t, home, env["HOME"])
 		assert.Equal(t, config, env["CLAUDE_CONFIG_DIR"], "the account folder the place bound (bot ADR 0077)")
+		assert.Equal(t, "/run/login", env["CLAUDE_SECURESTORAGE_CONFIG_DIR"], "the login folder the place bound (bot ADR 0109)")
 		assert.NotContains(t, env, "CLAUDE_CODE_OAUTH_TOKEN", "the adapter supplies no token, and not its own (MODEL-1)")
 		for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"} {
 			assert.NotContains(t, env, name)
@@ -563,6 +565,7 @@ func TestAdapter_RunsTheHarnessWithTheUsersLoginAndNoModelCredentialOrEndpoint(t
 		env := newRig(t).seenBy(t)
 		assert.NotEqual(t, home, env["HOME"])
 		assert.NotEqual(t, config, env["CLAUDE_CONFIG_DIR"])
+		assert.NotContains(t, env, "CLAUDE_SECURESTORAGE_CONFIG_DIR")
 		assert.Equal(t, "garam-bot-proxy", env["ANTHROPIC_AUTH_TOKEN"])
 		assert.True(t, strings.HasPrefix(env["ANTHROPIC_BASE_URL"], "http://127.0.0.1:"), env["ANTHROPIC_BASE_URL"])
 		assert.NotContains(t, env, "CLAUDE_CODE_OAUTH_TOKEN", "a gateway session uses no user's login")

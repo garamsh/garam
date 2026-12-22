@@ -906,7 +906,10 @@ keyring, and calls the connectors' servers itself.
   says so, made by a button beside the tree's heading or from a top
   page's menu; it opens on the list of what it holds, and files dropped
   on it become pages in it; a file under a page is no row of the tree;
-  and a move that changes who may reach a page says so. Until then a
+  and a move that changes who may reach a page says so. `lib/cowork`
+  holds the mark's rules, the list layout and the sorts by a page's
+  facts, and `api/openapi.yaml` their fields; no keeper or screen
+  applies them yet. Until then a
   page is called a drawer only by the projection onto nodes above,
   wherever it has a sheet.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
@@ -1026,6 +1029,12 @@ a detached `.sig`, and a release without the key fails before it
 builds, so nothing unsigned reaches the storage
 ([ADR-0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)).
 No workflow attaches a package to a GitHub release.
+
+**A release tag is `v0.1.N`, and before it `v0.1.N-dev.M` or
+`v0.1.N-rc.M`** (`tooling/release-version.sh`, which refuses every
+other tag). The package repositories take no pre-release above the
+highest release, so a system update stays on releases
+([ADR-0399](./adr/0399-after-launch-a-release-is-v0-1-n-only-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)).
 Files go under `garam/<version>/` marked immutable for a year, a file
 over 100 MB as a multipart upload, and `index.json` is written last with
 a one-minute lifetime

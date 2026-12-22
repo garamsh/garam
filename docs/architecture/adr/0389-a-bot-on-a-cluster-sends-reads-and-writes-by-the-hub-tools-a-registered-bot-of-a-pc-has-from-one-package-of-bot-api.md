@@ -63,7 +63,7 @@ connector makes granted no `iam:document.comment`.
    | `list_inbox`, `read_mail` | the bot's `mail` and `taking`; its Cowork notices | `iam:message.send`; `iam:document.read` |
    | finding and reading pages, comments and memory; marking notices read | the Cowork's reads, the bot's notices | `iam:document.read` |
    | writing pages, meetings, rooms and memory | the Cowork's writes | `iam:document.write` |
-   | commenting and resolving | the comment routes | `iam:document.comment`, and `iam:message.send` where a comment mentions someone else |
+   | commenting and resolving | the comment routes | `iam:document.comment`; `iam:document.read` too for a comment on words of the page and for resolving or reopening, whose answers tell what the page says; and `iam:message.send` where a comment mentions someone else |
 
    A token is asked for each tool call and kept for none after it, so a
    bot deleted or switched off is refused at its next call.

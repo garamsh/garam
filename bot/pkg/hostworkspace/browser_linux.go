@@ -49,7 +49,7 @@ func (s *Sandbox) startBrowserCommand(spec BrowserSpec, argv []string) (*Browser
 		return nil, err
 	}
 	log := slog.New(slog.DiscardHandler)
-	if b.egress, err = startEgressVia(filepath.Join(dir, egressSocketName), newBrowserRules(spec.Hosts), log, spec.Network); err != nil {
+	if b.egress, err = startEgress(filepath.Join(dir, egressSocketName), newBrowserRules(spec.Hosts), log, spec.Network); err != nil {
 		return fail(fmt.Errorf("hostworkspace: the browser's egress proxy: %w", err))
 	}
 

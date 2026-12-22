@@ -7,8 +7,8 @@ name: operator release
 # Claude Code workspace the chart names to garam/bot/runtime, garam/bot/workspacefile and
 # garam/bot/claude-code; and the connector chart to garam/charts/garam-connector. Every one is
 # tagged with the version its git tag names without the bot/operator/v, from a
-# bot/operator/v0.1.0-dev.N, bot/operator/v0.1.0-rc.N or bot/operator/v0.1.0 tag on main (operator
-# ADR 0051, ADR 0081, operator/docs/architecture/delivery.md). Then it writes the release notes,
+# bot/operator/v0.1.N, v0.1.N-dev.M or v0.1.N-rc.M tag on main (operator
+# ADR 0051, ADR 0130, operator/docs/architecture/delivery.md). Then it writes the release notes,
 # which list each image as <repository>:<tag>@sha256:<digest> and the chart's reference and digest,
 # to the run's summary and to the run's artifact release-notes; it creates no GitHub release, since
 # releases go out on garam.sh, not GitHub Releases. Modelled on the in-house agent's release workflow
@@ -104,8 +104,8 @@ jobs:
         with:
           go-version-file: bot/operator/go.mod
 
-      # A release is bot/operator/v0.1.0-dev.N, bot/operator/v0.1.0-rc.N or bot/operator/v0.1.0
-      # (ADR 0081), and the image tag is that without the `bot/operator/v`.
+      # A release is bot/operator/v0.1.N, bot/operator/v0.1.N-dev.M or bot/operator/v0.1.N-rc.M
+      # (ADR 0130), and the image tag is that without the `bot/operator/v`.
       # hack/releasetag holds the rule, so a test runs the same check over
       # accepted and refused names. This step stands before any
       # credential, so a tag the scheme does not name costs nothing. The tag name

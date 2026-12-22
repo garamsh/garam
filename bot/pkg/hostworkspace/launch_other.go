@@ -3,7 +3,9 @@
 package hostworkspace
 
 import (
+	"context"
 	"errors"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
@@ -14,6 +16,26 @@ func supported() error {
 	return errors.New("hostworkspace: the host sandbox runs on Linux alone")
 }
 
+func (p *Provider) layOut(v1alpha1.Name, v1alpha1.Spec) (func(), error) {
+	return func() {}, supported()
+}
+
 func (p *Provider) launch(v1alpha1.Name, v1alpha1.Spec) (*process, error) {
 	return nil, supported()
+}
+
+// LoginFile refuses: the host sandbox runs on Linux alone.
+func (p *Provider) LoginFile(context.Context, string, string) (LoginFile, error) {
+	return LoginFile{}, supported()
+}
+
+// RunEngine refuses: the host sandbox runs on Linux alone.
+func (p *Provider) RunEngine(context.Context, EngineCommand) (int, error) { return 0, supported() }
+
+// SignIn refuses: the host sandbox runs on Linux alone.
+func (p *Provider) SignIn(context.Context, EngineCommand) (int, error) { return 0, supported() }
+
+// StopAccount refuses: the host sandbox runs on Linux alone.
+func (p *Provider) StopAccount(context.Context, string, string, time.Duration) error {
+	return supported()
 }

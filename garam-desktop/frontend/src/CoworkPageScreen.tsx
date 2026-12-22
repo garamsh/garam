@@ -1,6 +1,8 @@
 import { Blocks, type BlocksActions } from "@garam/design/cowork/blocks/blocks";
 import { Collection } from "@garam/design/cowork/collection/collection";
 import type { CollectionActions } from "@garam/design/cowork/collection/actions";
+import { useShownSort } from "@garam/design/cowork/collection/use-shown-sort";
+import { moveTargets } from "@garam/design/cowork/tree/tree";
 import { useShownView } from "@garam/design/cowork/collection/use-shown-view";
 import { useName } from "@garam/design/cowork/env/env";
 import { FilePage } from "@garam/design/cowork/files/file-page";
@@ -78,7 +80,12 @@ export interface PageScreenProps {
   changed: () => void;
   // Says that the page went to the trash, with the way back.
   trashed: (id: string, title: string) => void;
-  pickPage: (done: (picked: string | { title: string }) => void) => void;
+  pickPage: (
+    done: (picked: string | { title: string }) => void,
+    narrow?: { allow?: (page: Page) => boolean; top?: () => void },
+  ) => void;
+  // Puts a page under another, or at the top, and says what that changed.
+  move: (id: string, parent: string | null) => void;
   // Puts the page's sharing where the screens' Share reads who may be
   // added.
   shared: (sharing: PageSharing | undefined) => void;
@@ -112,6 +119,9 @@ export function follows(
   return row[(at < 0 ? row.length : at) - 1]?.id ?? "";
 }
 
+// The rows of a list drawn at once (ADR-0388 decision 7).
+const ROWS = 200;
+
 export function PageScreen({
   cowork,
   port,
@@ -127,6 +137,7 @@ export function PageScreen({
   changed,
   trashed,
   pickPage,
+  move,
   shared,
   canvasImages,
   openAt,
@@ -217,19 +228,23 @@ export function PageScreen({
     };
   }, [cowork, id, version, sharing, p.shares.length, unshown, recovered]);
   const view = shown.view ?? "list";
+  const { sort, sortBy } = useShownSort(id);
+  // The rows drawn of a long list; more as the person asks.
+  const [shownRows, setShownRows] = useState(ROWS);
   const inside = childrenOf(all, id);
   // A table or a board is filtered and ordered by the server.
+  const sorted = view === "list" && sort.by !== "order";
   useEffect(() => {
-    if (view === "list") return;
+    if (view === "list" && !sorted) return;
     let current = true;
-    port.queryView(id, view).then(
+    port.queryView(id, view, { sort }).then(
       ({ pages: rows }) => current && setItems(rows),
       (error: unknown) => current && setFailure(message(error, t)),
     );
     return () => {
       current = false;
     };
-  }, [port, id, view, pages]);
+  }, [port, id, view, pages, sorted, sort.by, sort.desc]);
 
   // Moves as the page is brought back from its history.
   const [returned, setReturned] = useState(0);
@@ -558,8 +573,33 @@ export function PageScreen({
     focusTitle: () => titleRef.current?.focus(),
   };
 
+  const rows = view === "list" && !sorted ? inside : items;
   const collection: CollectionActions = {
     go: open,
+    kept: changed,
+    sortBy,
+    ...(rows.length > shownRows && {
+      showMore: () => setShownRows((n) => n + ROWS),
+    }),
+    trash: (child) =>
+      quietly(
+        write(port.trashPage(child)).then(() =>
+          trashed(child, all[child]?.title ?? ""),
+        ),
+      ),
+    move: (child) =>
+      pickPage(
+        (picked) => {
+          if (typeof picked === "string") move(child, picked);
+        },
+        {
+          allow: moveTargets(all, child, (to) => {
+            const role = port.stored(to.id)?.role;
+            return role === "edit" || role === "manage";
+          }),
+          top: () => move(child, null),
+        },
+      ),
     create: (values) =>
       inTurn(async () => {
         const made = await port.createPage(id, inside.at(-1)?.id);
@@ -755,7 +795,8 @@ export function PageScreen({
           <Collection
             page={listed}
             view={view}
-            items={view === "list" ? inside : items}
+            sort={sort}
+            items={rows.slice(0, shownRows)}
             counts={Object.fromEntries(
               inside.map((c) => [c.id, childrenOf(all, c.id).length]),
             )}

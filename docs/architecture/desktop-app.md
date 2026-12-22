@@ -947,20 +947,15 @@ keyring, and calls the connectors' servers itself.
   answers no more. A frame of the app reaches no bound call: a runtime
   call needs a key the core hands the top page as it loads, and the
   page's `frame-src` is the file port alone.
-- Drawers in Cowork are not built
-  ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)).
-  What is decided, for both spaces: a drawer is a top page whose sheet
-  says so, made by a button beside the tree's heading or from a top
-  page's menu; it opens on the list of what it holds, and files dropped
-  on it become pages in it; a file under a page is no row of the tree;
-  and a move that changes who may reach a page says so. `lib/cowork`
-  holds the mark's rules, the list layout and the sorts by a page's
-  facts, and `api/openapi.yaml` their fields; the shared screens of
-  `lib/design` draw a drawer, its list and its moves through a port
-  whose drawer calls no app gives yet, and no keeper applies the
-  rules. Until then a
-  page is called a drawer only by the projection onto nodes above,
-  wherever it has a sheet.
+- The app makes and shows drawers
+  ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)):
+  the core marks, keeps and orders them in both spaces, the tree makes
+  one and takes files let go on its row, a file under a page is no row,
+  "Move…" and the trash stand in a list's rows, and a move says what it
+  changed. The order picked for a list lasts while the page is open. The
+  palette offers no drawer command and no search inside a drawer, and an
+  organization's pages are still read a level at a time. The web does not
+  build drawers yet.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,

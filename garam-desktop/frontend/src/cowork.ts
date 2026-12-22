@@ -142,6 +142,12 @@ export interface CoworkSpace {
 }
 
 // The page family of one space (ADR-0363), as the core answers it.
+// A key a page's children are ordered by, as the core takes it.
+export interface SortKey {
+  property: string;
+  direction: "ascending" | "descending";
+}
+
 export interface CoworkPages {
   // Every page outside the trash, or those in it, without bodies.
   list: (trashed: boolean) => Promise<StoredPage[]>;
@@ -166,7 +172,12 @@ export interface CoworkPages {
   nameVersion: (id: string, version: number, name: string) => Promise<void>;
   revert: (id: string, version: number, under: boolean) => Promise<StoredPage>;
   takeBack: (id: string, who: string, since: number) => Promise<StoredPage>;
-  queryView: (id: string, layout: string) => Promise<StoredPage[]>;
+  createDrawer: (after: string) => Promise<StoredPage>;
+  queryView: (
+    id: string,
+    layout: string,
+    sort?: SortKey,
+  ) => Promise<StoredPage[]>;
   // Tells of what others and bots write to a page until the returned
   // function is called.
   watch: (id: string, changed: () => void) => () => void;
@@ -184,6 +195,8 @@ const pagesOf = (space: string) => ({
   get: (id: string) => CoworkPageService.Page(space, id),
   create: async (parent: string, after: string) =>
     await CoworkPageService.Create(space, parent, after),
+  createDrawer: async (after: string) =>
+    await CoworkPageService.CreateDrawer(space, after),
   change: async (
     id: string,
     edit: { title: string | null; body: string | null; version: number },
@@ -204,11 +217,12 @@ const pagesOf = (space: string) => ({
     await CoworkPageService.Revert(space, id, version, under),
   takeBack: async (id: string, who: string, since: number) =>
     await CoworkPageService.TakeBack(space, id, who, since),
-  queryView: async (id: string, layout: string) =>
+  queryView: async (id: string, layout: string, sort?: SortKey) =>
     (await CoworkPageService.QueryView(
       space,
       id,
       layout as Parameters<typeof CoworkPageService.QueryView>[2],
+      (sort ?? null) as Parameters<typeof CoworkPageService.QueryView>[3],
     )) ?? [],
 });
 

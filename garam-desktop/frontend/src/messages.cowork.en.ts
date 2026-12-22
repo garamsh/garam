@@ -56,6 +56,7 @@ export const coworkEn = {
     "It and what it holds are deleted with their history. This cannot be undone.",
   "cowork.noFile": "No file yet",
   "cowork.readFailed": "Couldn’t read the Cowork: {reason}",
+  "cowork.noDrawers": "This organization’s server does not know drawers yet",
   "cowork.writeFailed": "Couldn’t change the Cowork: {reason}",
   "cowork.type.drawer": "Drawer",
   "cowork.type.page": "Page",

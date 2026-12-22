@@ -170,6 +170,9 @@ function fakePages(space: {
         .filter((n) => (inTrash ? trashed(n) : !hidden(n)))
         .map((n) => stored(n, false)),
     get: async (id) => stored(find(id)),
+    createDrawer: async () => {
+      throw new Error("The stub makes no drawer.");
+    },
     create: async (parent, after) => {
       made += 1;
       const at = parent ? find(parent) : undefined;

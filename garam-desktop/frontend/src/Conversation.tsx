@@ -207,12 +207,7 @@ export function Conversation({
 
   // Another bot's answer is said under its id, which is its name.
   const nameOf = (id: string) => (id === other.id ? other.name : id);
-  const work = activity(
-    entries ?? [],
-    events ?? [],
-    other.id,
-    working === true,
-  );
+  const work = activity(entries ?? [], events ?? [], other.id, working);
   const transcript = (
     shownEntries: Entry[],
     of?: (entry: Entry) => MessageTasks,

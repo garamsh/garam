@@ -40,6 +40,9 @@ type Service interface {
 	// sender: the owner from none, a bot from the task it has in hand.
 	// Else it answers ErrNoTask.
 	InHand(ctx context.Context, who, task string) error
+	// InHandOf answers the message of bot's task in hand, and whether
+	// it has one.
+	InHandOf(ctx context.Context, bot string) (Message, bool, error)
 	// OwnersChat says whether the task bot acts from, which it has in
 	// hand, is a chat the owner wrote it themselves (Draft.Own): one the
 	// hub sent as the owner, an automation's firing or a meeting's start,
@@ -313,6 +316,12 @@ func (s *service) InHand(ctx context.Context, who, task string) error {
 	}
 	_, err := s.inHand(ctx, who, task, "act")
 	return err
+}
+
+// InHandOf implements Service.
+func (s *service) InHandOf(ctx context.Context, bot string) (Message, bool, error) {
+	running, ok, err := s.repository.Running(ctx, bot)
+	return running.Message, ok, err
 }
 
 // OwnersChat implements Service.

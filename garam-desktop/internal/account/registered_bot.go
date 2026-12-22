@@ -168,11 +168,11 @@ func (p RegisteredBots) SetAI(ctx context.Context, org, slug string, ai register
 // session's to ask for and keep (session.BotAPI), so the PC holds no
 // credential of the bot's own.
 func (p RegisteredBots) bot(ctx context.Context, org, slug string, scope ...string) (*platformsdk.ClientWithResponses, error) {
-	return p.Client.session.BotAPI(ctx, botGRN(org, slug), scope)
+	return p.Client.session.BotAPI(ctx, RegisteredBotGRN(org, slug), scope)
 }
 
-// botGRN is the GRN garam holds the registered bot by.
-func botGRN(org, slug string) string { return grn.New(org, "bot", slug).String() }
+// RegisteredBotGRN is the GRN garam holds the registered bot by.
+func RegisteredBotGRN(org, slug string) string { return grn.New(org, "bot", slug).String() }
 
 // Mail implements registeredbot.Platform.
 func (p RegisteredBots) Mail(ctx context.Context, org, slug string) ([]registeredbot.Mail, error) {

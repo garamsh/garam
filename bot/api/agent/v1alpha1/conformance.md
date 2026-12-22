@@ -43,6 +43,9 @@ The tests of `README.md`'s requirements: what each one is, and how a new adapter
 | HOME-1 | None. A conformance run has no `/workspace` to write a home into, so the adapters' own tests hold it (`internal/claudeadapter`'s `TestAdapter_UnderAHomeEachTaskIsANewConversationInItsOwnWorktreeFromItsSoulAndMemory`, `internal/agenthome`'s tests for the definition, links and memory); `CheckSession`'s refusals are `api/agent/v1alpha1`'s `TestCheckSession_HOME1` |
 | HOME-2 | None, as HOME-1: `internal/agenthome`'s `TestPrepare_ATaskGivenAgainKeepsItsWorktreeAndAnotherGetsItsOwn` |
 | HOME-3 | None in the suite; `internal/claudeadapter`'s `TestAdapter_UnderAHomeRefusesATaskWhoseIdentifierIsNoSafeWorktreeName`, `internal/bot`'s `TestDriver_RejectsAMessageWhoseIdentifierIsNoSafeWorktreeNameWithoutGivingIt` and `api/agent/v1alpha1`'s `TestTaskCheckHome_HOME3` |
+| CONV-1 | `CONV-1/a task that names a conversation is refused without a home, and one whose name is malformed is refused`. That turns continue one conversation and others see nothing of it is each adapter's: `internal/claudeadapter`'s and `internal/acpadapter`'s `TestAdapter_AConversation…` |
+| CONV-2 | None in the suite, as CONV-1 |
+| CONV-3 | `CONV-3/forgetting a conversation the workspace does not hold answers 204, and 409 while a task runs` |
 | CRED-1 | `CRED-1/the caller writes no credential but short-lived tokens into a workspace`, in the caller suite, over a session naming two tools and `codehub`: a write to any path but the protocol's own, a service's among them, fails the case |
 | VER-1 | `INFO-1/info names the harness and the release` reads the release |
 | VER-2 | `VER-2/a caller skips an event type it does not know`, `VER-2/a caller reads a session state it does not know as unknown`, in the caller suite |

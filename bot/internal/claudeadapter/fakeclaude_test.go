@@ -2,6 +2,7 @@ package claudeadapter_test
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -35,6 +37,10 @@ const (
 	askCrash     = "ask: crash"
 	askUnread    = "ask: unread line"
 	askUnreadEnd = "ask: unread end"
+	askSaid      = "ask: what was said"
+	askCredit    = "ask: credit"
+	askTooLong   = "ask: too long" // fails where the conversation is resumed
+	askOutgrow   = "ask: outgrow"  // calls a tool, then fails as askTooLong does
 )
 
 // harnessSeen is what the fake harness reports of its run for askEnv.
@@ -46,13 +52,51 @@ type harnessSeen struct {
 }
 
 func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
+	if len(args) > 1 && args[0] == "project" && args[1] == "purge" {
+		folder := transcripts(args[len(args)-1])
+		if _, err := os.Stat(folder); err != nil {
+			fmt.Fprintln(errOut, "No Claude Code project data found for "+args[len(args)-1])
+			return 1
+		}
+		_ = os.RemoveAll(folder)
+		return 0
+	}
 	raw, _ := io.ReadAll(in)
 	prompt := string(raw)
 	base := os.Getenv("ANTHROPIC_BASE_URL")
 	say := func(text string) {
 		emit(out, map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}}})
 	}
+	notice := func(text string) int {
+		emit(out, map[string]any{"type": "assistant", "message": map[string]any{"model": "<synthetic>", "content": []any{map[string]any{"type": "text", "text": text}}}})
+		emit(out, map[string]any{"type": "result", "subtype": "success", "is_error": true, "result": text})
+		return 1
+	}
+	// The transcript of the conversation, as Claude Code keeps it: under its configuration folder, by the
+	// folder it runs in.
+	resumed := flagValue(args, "--resume")
+	transcript := filepath.Join(transcripts(cwd()), cmp.Or(resumed, flagValue(args, "--session-id"))+".jsonl")
+	before, err := os.ReadFile(transcript)
+	if resumed != "" && err != nil && strings.Contains(cwd(), "conversations") {
+		emit(out, map[string]any{"type": "result", "subtype": "error_during_execution", "is_error": true, "errors": []string{"No conversation found with session ID: " + resumed}})
+		return 1
+	}
 	switch {
+	case prompt == askCredit:
+		return notice("Credit balance is too low")
+	case prompt == askTooLong && resumed != "":
+		return notice("Prompt is too long")
+	case prompt == askOutgrow && resumed != "":
+		emit(out, map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{}}}}})
+		return notice("Prompt is too long")
+	}
+	if strings.Contains(cwd(), "conversations") {
+		_ = os.MkdirAll(filepath.Dir(transcript), 0o700)
+		_ = os.WriteFile(transcript, append(before, (prompt+"|")...), 0o600)
+	}
+	switch {
+	case prompt == askSaid:
+		say("before: " + string(before))
 	case prompt == claudetest.HoldText:
 		time.Sleep(time.Hour)
 	case prompt == askEnv:
@@ -111,6 +155,11 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 	emit(out, map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": "ok"})
 
 	return 0
+}
+
+// transcripts is the folder Claude Code keeps the transcripts of dir in.
+func transcripts(dir string) string {
+	return filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "projects", strings.ReplaceAll(dir, "/", "-"))
 }
 
 func emit(w io.Writer, v any) { _ = json.NewEncoder(w).Encode(v) }

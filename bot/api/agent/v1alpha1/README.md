@@ -48,6 +48,7 @@ The first two implementations the suite runs against are `agentfake` and the cla
 | `DELETE .../sessions/{session}` | End the session, stopping its task. 204, idempotent (SES-3). |
 | `POST .../sessions/{session}/tasks` | Give the harness a `TaskRequest`. 202 (TASK-1). |
 | `POST .../sessions/{session}/tasks/{task}/stop` | Stop the task. 202 (TASK-2). |
+| `POST .../sessions/{session}/conversations/{conversation}/forget` | Remove what the workspace holds of a conversation. 204 (CONV-3). |
 | `GET .../sessions/{session}/events?after=<seq>&wait=<seconds>` | The session's events after `after`, holding up to `wait` seconds for one (EVT-1). |
 
 ## Authentication
@@ -136,6 +137,12 @@ A bot whose code must hold a value its owner gave it, such as an API key its own
   - a caller sends `home` only to an adapter whose `specRelease` is 0.9.0 or later, since an earlier one refuses the member (WIRE-1); an adapter that makes no home answers 0.8.0, as the ACP adapter did until garam#2670;
   - the ACP adapter makes one ACP session for each task, in the task's worktree, and starts its agent again for each, which writes the gateway's configuration afresh in the session's own folder, not on the volume; the home's prompt is the session's system prompt where the agent takes one and the prompt's first block where it does not; its `HOME` is `/workspace/.home` through the gateway;
   - it writes `config` files only into its profile's folder through the gateway (HOME-1, garam#2686) and refuses them otherwise.
+- **CONV-1.** Under `home` a task MAY carry `conversation`, 16 to 128 of `[A-Za-z0-9_-]`: the conversation it is the next turn of. Tasks of one name continue one conversation of the harness, in one worktree, across sessions and adapter processes, as long as the volume lives; a task of another name, or of none, MUST NOT be given what was said in it, and one of none is a new conversation (HOME-2). Tasks run one at a time (TASK-1), so turns of one conversation do too. The name takes part in what TASK-1 compares.
+  - The name is the caller's authority to choose. A caller MUST NOT take it from what a sender wrote or the bot said. The adapter MUST NOT tell the harness the name: no path, argument, event or variable carries it.
+  - A task that names one in a session without `home` is refused with 400 `invalid`. A caller sends the member only to an adapter whose `specRelease` is 0.13.0 or later (WIRE-1).
+  - The home's SOUL, instructions and memory are given afresh at each turn, as at each task (HOME-2).
+- **CONV-2.** Where the adapter holds no record of the conversation, or the harness cannot continue it, the task runs as its first turn, and the adapter reports the event `conversationStarted` before what the harness says in it. A failure that is not the conversation's own, such as an account's limit, MUST NOT replace it.
+- **CONV-3.** `forget` removes the conversation: the harness's records of it, the adapter's and its worktree. It is idempotent, answers 204 for one the workspace holds nothing of, and is refused with 409 `busy` while a task runs. A failure is 500 `internal`, and the caller asks again.
 
 ## Credentials in the workspace
 
@@ -159,6 +166,7 @@ A bot whose code must hold a value its owner gave it, such as an API key its own
   - **Release 0.9.0** adds the session's `home`, an optional member (HOME-1 to HOME-3, ADR 0059).
   - **Release 0.10.0** adds an event's `parent` and a tool call's `agent`, members of an answer (SUB-1, ADR 0088). A caller of an earlier release ignores both (WIRE-1), and reads a subagent's events as the harness's own, as it did.
   - **Release 0.11.0** removes `model.tokenFile` and `model.trustFile`, the token and roots of interface 5's model gateway, and adds `model.keyFile`, the placeholder the egress gateway's listener takes (MODEL-1, bot ADR 0096). garam runs no model gateway, so interface 5 is retired with them. The removal is made before the first release, where the rule below would otherwise ask a new version: every caller and adapter is built in this repository, a caller sends `keyFile` only to an adapter of 0.11.0 or later, and an earlier adapter refuses it (WIRE-1).
+  - **Release 0.13.0** adds a task's `conversation`, an optional member of a request (CONV-1), the event `conversationStarted` (CONV-2) and the operation `forget` (CONV-3, bot ADR 0110). A caller of an earlier release names no conversation, so each of its tasks is one of its own, as before.
 - **A new version is required** to remove or rename anything, make a member required, tighten a rule of `check.go`, or change what an operation means, its idempotency or the state it leaves after a failure. A new version is served at a new path, beside the earlier one while callers move.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, which `info` answers, and the `api/` module's tag moves with every release.
 - **VER-2.** A caller MUST skip an event type it does not know, and read a session state it does not know as `unknown`. This is what makes adding either a compatible release.

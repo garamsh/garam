@@ -1,0 +1,48 @@
+# ADR 0110: A chat with a cluster bot is one conversation, garam names it at random, and the adapter continues it in one worktree or begins anew and says so
+
+> Status: accepted
+> Date: 2026-12-23
+
+Decided for garamsh/garam#3400. It changes ADR 0059 decision 5 for a task that names a conversation, and adds to ADR 0105.
+
+## Context
+
+- A chat turn is one task (ADR 0105), and under a home each task was a new conversation (ADR 0059 decision 5), so a cluster bot did not know what the person had said a moment before. In 0.1.1 a bot asked to remember a word answered that it had, and on the next turn that it was never told one.
+- One bot is chatted with by several people, and also takes mail and tasks. What one person said must not be in the conversation another has.
+- Claude Code 2.1.329, the image's release, run against a model server of the test's own: `--resume` continues a session after the process ends; it also finds a session begun in another worktree of the same repository, so the working directory separates nothing by itself; a session it has no transcript of ends `No conversation found with session ID`; one its compaction cannot bring within the model's context ends `Prompt is too long`; `claude project purge` removes what it keeps of a folder.
+
+## Decision
+
+1. **garam names the conversation.** `pollBotChat` answers a turn's `contextId`, a random identifier garam-server keeps for one person and one bot, and `continued`, whether the bot was handed a turn of it before. The Bot's process passes the name on as it is, and reads neither the sender nor the text for it. A mailbox message, an inbox message and any other task name none, and stay a conversation each. Only one-to-one chats reach a bot now; a group's chat, once it does, is one conversation of the group's, named the same way.
+2. **Interface 2, release 0.13.0,** adds a task's `conversation` (CONV-1), the event `conversationStarted` (CONV-2) and the operation `forget` (CONV-3). The name is sent only to an adapter of 0.13.0 or later, and a garam that names none leaves each turn a conversation of its own. So the server, the connector and the workspace image are released in any order.
+3. **The home keeps a conversation in `/workspace/conversations`.** Each has a worktree on a branch of its own, and beside it a record of the harness's own session identifier. Both are named by a hash of garam's name, and the record carries an HMAC under that name, so the harness is not shown the name, and a record changed or copied from another conversation is no record.
+4. **Turns run one at a time,** in the order garam hands them out, as all of a Bot's tasks do (TASK-1).
+5. **A conversation that cannot be continued begins anew, and the person is told in one line.** That is where the home has no record, or the harness has no transcript, cannot fit it in the model's context, is refused it by the model's API as malformed, or ends with no word.
+   - The turn is run again in the new conversation only where the model had answered nothing. Where it had, a second run could repeat what it did, so the turn fails and the next one begins anew.
+   - The new conversation takes the old one's place only once the model answers in it. An account out of credit, a limit or an outage loses nothing.
+   - The line is posted only where garam says the chat had an earlier turn, so a first message is not answered with it.
+6. **Length is the harness's to manage,** by its own compaction. Where that fails, decision 5 holds.
+7. **Deleting a chat forgets its conversation.** garam-server deletes its name with the chat, so the next message begins another whatever the workspace still holds. The Bot's process has the workspace remove the rest with `Driver.ForgetConversation`: the harness's records by the harness's own command, the worktree, the branch and the record. Nothing calls it yet: garam-server's deletion of a chat does not exist, and the change that adds it hands the deleted name to the Bot's process, on `pollBotChat`, and calls this between tasks.
+8. **An ACP harness follows the same rules** with `session/load` and `session/delete`, where it offers them.
+   - opencode 2.6.6 answers both in `initialize`. That it continues a conversation with a model was not verified.
+   - Codex's sessions are put on the volume, as its configuration folder is the adapter session's. That codex-acp offers and honours `session/load` or `session/delete` was not verified. Without the first, each turn begins anew and says so; without the second, `forget` fails and says why.
+   - A failure of such a harness while it answers a loaded conversation, its compaction's among them, is reported as the task's and replaces nothing, as no release's words for it were verified.
+   - No image of an ACP harness is built for clusters, so no cluster chat reaches one today.
+
+## Rejected alternatives
+
+- **A name made from the person's GRN**, as the turn's `conversation` is. The bot is told who writes, so could compute it, and a deleted chat would take the same name again.
+- **One conversation for the bot**, as the desktop's. It would give each person what the others said.
+- **The conversation's latest messages put in each prompt.** The harness's tool calls and their results are lost, and garam would send the chat again with every turn.
+- **Starting anew after any failed resume.** A minute's outage would lose the conversation.
+
+## Consequences
+
+- The conversations are apart in what the model is given, not in what the Bot can read. All of a Bot's tasks run as one user on one volume, so a Bot that is told to can read another conversation's transcript there, as it could each task's before, and its `MEMORY.md` is shared by design (ADR 0059 decision 6). People who must not learn from one another through a bot need a bot each.
+- A conversation lives as long as the volume and as the harness keeps its transcripts.
+- A turn costs more model input as its conversation grows.
+
+## Signs the decision was wrong
+
+- People are told of a new conversation when nothing was lost, or often enough that they stop expecting to be remembered.
+- A harness's release changes the words decision 5 reads, so an unusable conversation fails every turn.

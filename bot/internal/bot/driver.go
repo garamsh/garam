@@ -525,6 +525,9 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		if event.Task == d.run {
 			d.trackItem(event)
 		}
+		if event.Type == agent.EventConversationStarted && event.Task == d.run {
+			d.current.renewed = true
+		}
 		if event.Type == agent.EventToolCall || event.Type == agent.EventToolResult {
 			d.acted[event.Task] = true
 		}
@@ -737,6 +740,11 @@ func filesNote(files []hosting.MessageFile) string {
 // rejects the message likewise, rather than run the task on another model.
 func (d *Driver) give(ctx context.Context) error {
 	task := agent.TaskRequest{ID: d.run, Input: d.current.Content.input()}
+	// Only a chat turn is of a conversation. An adapter before 0.13.0 refuses the member (WIRE-1), so its
+	// turns are each a conversation of their own, as they were.
+	if turn, ok := d.current.Content.(Chat); ok && releaseAtLeast(d.release, 0, 13) {
+		task.Conversation = turn.Conversation
+	}
 	if releaseAtLeast(d.release, 0, 9) {
 		// Under a home the identifier is also the task's worktree and branch (HOME-3), so one that
 		// is no safe name is rejected as one TASK-1 does not admit is.
@@ -798,6 +806,27 @@ func (d *Driver) give(ctx context.Context) error {
 	d.given = true
 	d.cfg.Logger.Info("task given", "task", d.current.ID)
 	return nil
+}
+
+// ErrKeepsNoConversation is an adapter that continues no conversation, so holds none to forget.
+var ErrKeepsNoConversation = errors.New("the adapter keeps no conversation, added in 0.13.0")
+
+// ForgetConversation has the Bot's workspace remove what it holds of the conversation garam named, its
+// records and its worktree (interface 2's CONV-3). The adapter refuses it while a task runs, so a caller
+// tries again. The error carries nothing of what was said.
+func (d *Driver) ForgetConversation(ctx context.Context, conversation string) error {
+	if err := agent.CheckConversation(conversation); err != nil {
+		return err
+	}
+	var info agent.Info
+	if _, err := d.client.call(ctx, http.MethodGet, "info", nil, &info); err != nil {
+		return err
+	}
+	if !releaseAtLeast(info.SpecRelease, 0, 13) {
+		return ErrKeepsNoConversation
+	}
+	_, err := d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/conversations/"+conversation+"/forget", nil, nil)
+	return err
 }
 
 // take answers the source's next message, waiting while the drain is set. While the source fails it is polled again after a back-off

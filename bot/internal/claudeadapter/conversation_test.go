@@ -1,0 +1,206 @@
+package claudeadapter_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/claudeadapter"
+)
+
+// The conversations garam names for two people's chats with one bot.
+const (
+	oneChat   = "0b6f3f0e-5c1c-4a53-9d2e-1f7f6a0c1a11"
+	otherChat = "7d1b7f52-2a0e-4c0b-8a77-62d1f0b9e222"
+)
+
+// chatRig is a rig whose adapter works in a home at root. Each call is an adapter process of its own.
+func chatRig(t *testing.T, root string) *rig {
+	t.Helper()
+	r := newRig(t)
+	adapter := claudeadapter.New(claudeadapter.Config{
+		Command: os.Args[0], DefaultDir: root, StateDir: r.state, Env: []string{fakeEnv + "=1"},
+		Token: func() ([]byte, error) { return os.ReadFile(filepath.Join(r.files, "adapter")) },
+	})
+	srv := httptest.NewServer(adapter)
+	t.Cleanup(srv.Close)
+	r.url = srv.URL
+	r.spec.WorkingDir = ""
+	r.spec.Home = &v1alpha1.Home{Soul: "I am Mira."}
+	r.start("s")
+
+	return r
+}
+
+func (r *rig) turn(conversation, task, input string) []v1alpha1.Event {
+	return r.runWith("s", v1alpha1.TaskRequest{ID: task, Conversation: conversation, Input: []v1alpha1.Input{{Text: input}}})
+}
+
+func started(events []v1alpha1.Event) bool {
+	return slices.ContainsFunc(events, func(e v1alpha1.Event) bool { return e.Type == v1alpha1.EventConversationStarted })
+}
+
+func TestAdapter_AConversationsNextTurnKnowsTheOneBefore(t *testing.T) {
+	r := chatRig(t, t.TempDir())
+
+	first := r.turn(oneChat, "one", "the word is plum")
+	second := r.turn(oneChat, "two", askSaid)
+
+	assert.True(t, started(first))
+	assert.Equal(t, v1alpha1.EventConversationStarted, first[0].Type, "it comes before what the harness says")
+	assert.False(t, started(second))
+	assert.Equal(t, "before: the word is plum|", said(t, second))
+}
+
+func TestAdapter_AConversationOutlivesTheAdaptersProcessAndSession(t *testing.T) {
+	root := t.TempDir()
+	chatRig(t, root).turn(oneChat, "one", "the word is plum")
+
+	second := chatRig(t, root).turn(oneChat, "two", askSaid)
+
+	assert.False(t, started(second))
+	assert.Equal(t, "before: the word is plum|", said(t, second))
+}
+
+func TestAdapter_AConversationIsNotKnownToAnotherOrToATaskOfNone(t *testing.T) {
+	r := chatRig(t, t.TempDir())
+	r.turn(oneChat, "one", "the word is plum")
+
+	other := r.turn(otherChat, "two", askSaid)
+	none := r.turn("", "three", askSaid)
+	again := r.turn(oneChat, "four", askSaid)
+
+	assert.True(t, started(other))
+	assert.Equal(t, "before: ", said(t, other))
+	assert.False(t, started(none), "a task of no conversation reports none")
+	assert.Equal(t, "before: ", said(t, none))
+	assert.Equal(t, "before: the word is plum|", said(t, again), "nor does it see theirs")
+}
+
+func TestAdapter_AConversationWithNoRecordOrTranscriptStartsAnewAndSaysSo(t *testing.T) {
+	root := t.TempDir()
+	r := chatRig(t, root)
+	for name, remove := range map[string]string{
+		"record":     filepath.Join(root, "conversations", "*.json"),
+		"transcript": filepath.Join(root, ".claude", "projects", "*conversations*"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			r.turn(oneChat, "one-"+name, "the word is plum")
+			found, err := filepath.Glob(remove)
+			require.NoError(t, err)
+			require.Len(t, found, 1)
+			require.NoError(t, os.RemoveAll(found[0]))
+
+			second := r.turn(oneChat, "two-"+name, askSaid)
+
+			assert.True(t, started(second))
+			assert.Equal(t, "before: ", said(t, second))
+			assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, second).Outcome)
+			assert.False(t, started(r.turn(oneChat, "three-"+name, askSaid)), "the new one is continued")
+		})
+	}
+}
+
+func TestAdapter_AConversationTooLongForTheModelStartsAnewWithTheSameTurn(t *testing.T) {
+	r := chatRig(t, t.TempDir())
+	r.turn(oneChat, "one", "the word is plum")
+
+	second := r.turn(oneChat, "two", askTooLong)
+
+	assert.True(t, started(second))
+	assert.Equal(t, "echo: "+askTooLong, said(t, second), "the harness's notice of the run before is not the answer")
+	assert.Equal(t, "before: "+askTooLong+"|", said(t, r.turn(oneChat, "three", askSaid)))
+}
+
+func TestAdapter_AConversationThatOutgrewTheModelAfterAToolCallIsNotRunAgainAndTheNextTurnStartsAnew(t *testing.T) {
+	r := chatRig(t, t.TempDir())
+	r.turn(oneChat, "one", "the word is plum")
+
+	second := r.turn(oneChat, "two", askOutgrow)
+	third := r.turn(oneChat, "three", askSaid)
+
+	assert.False(t, started(second))
+	assert.Equal(t, v1alpha1.OutcomeFailed, done(t, second).Outcome)
+	assert.True(t, started(third))
+	assert.Equal(t, "before: ", said(t, third))
+}
+
+func TestAdapter_AConversationIsKeptThroughAFailureThatIsNotItsOwn(t *testing.T) {
+	r := chatRig(t, t.TempDir())
+	r.turn(oneChat, "one", "the word is plum")
+
+	second := r.turn(oneChat, "two", askCredit)
+
+	assert.Equal(t, v1alpha1.OutcomeFailed, done(t, second).Outcome)
+	assert.False(t, started(second))
+	assert.Equal(t, "Credit balance is too low", said(t, second), "the person is told what the harness said")
+	assert.Equal(t, "before: the word is plum|", said(t, r.turn(oneChat, "three", askSaid)))
+}
+
+func TestAdapter_AConversationsRecordCopiedFromAnotherIsNoRecord(t *testing.T) {
+	root := t.TempDir()
+	r := chatRig(t, root)
+	r.turn(oneChat, "one", "the word is plum")
+	records, _ := filepath.Glob(filepath.Join(root, "conversations", "*.json"))
+	require.Len(t, records, 1)
+	theirs, err := os.ReadFile(records[0])
+	require.NoError(t, err)
+	r.turn(otherChat, "two", "hello")
+	both, _ := filepath.Glob(filepath.Join(root, "conversations", "*.json"))
+	require.Len(t, both, 2)
+	for _, path := range both {
+		require.NoError(t, os.WriteFile(path, theirs, 0o600))
+	}
+
+	third := r.turn(otherChat, "three", askSaid)
+
+	assert.True(t, started(third))
+	assert.Equal(t, "before: ", said(t, third))
+}
+
+func TestAdapter_AConversationsNameIsNotGivenToTheHarnessOrWrittenInTheHome(t *testing.T) {
+	root := t.TempDir()
+	r := chatRig(t, root)
+
+	seen := said(t, r.turn(oneChat, "one", askEnv))
+
+	assert.NotContains(t, seen, oneChat)
+	require.NoError(t, filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		require.NoError(t, err)
+		assert.NotContains(t, path, oneChat)
+		if d.Type().IsRegular() {
+			raw, err := os.ReadFile(path)
+			require.NoError(t, err)
+			assert.NotContains(t, string(raw), oneChat, path)
+		}
+		return nil
+	}))
+}
+
+func TestAdapter_ForgettingAConversationRemovesItsRecordsAndWorktreeAndNoOthers(t *testing.T) {
+	root := t.TempDir()
+	r := chatRig(t, root)
+	r.turn(oneChat, "one", "the word is plum")
+	r.turn(otherChat, "two", "the word is fig")
+
+	for range 2 {
+		status, body := r.do(http.MethodPost, "sessions/s/conversations/"+oneChat+"/forget", nil)
+		require.Equal(t, http.StatusNoContent, status, string(body))
+	}
+
+	left, _ := filepath.Glob(filepath.Join(root, "conversations", "*"))
+	assert.Len(t, left, 2, "the other's worktree and record")
+	kept, _ := filepath.Glob(filepath.Join(root, ".claude", "projects", "*conversations*"))
+	assert.Len(t, kept, 1, "the other's transcripts")
+	assert.Equal(t, "before: the word is fig|", said(t, r.turn(otherChat, "three", askSaid)))
+	again := r.turn(oneChat, "four", askSaid)
+	assert.True(t, started(again))
+	assert.Equal(t, "before: ", said(t, again))
+}

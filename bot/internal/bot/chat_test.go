@@ -24,6 +24,9 @@ const person = "grn:acme/iam/user/person-1"
 // turn is one chat turn garam holds for the bot.
 type turn struct {
 	id, sender, body string
+	// context and continued are garam's name of the turn's conversation and whether it had a turn before.
+	context   string
+	continued bool
 }
 
 // chatFake is the bot's chat at garam: the turns not yet handed out, the one handed out and not
@@ -105,7 +108,7 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 	}
 	delivery := map[string]any{"cursor": g.chat.cursor, "attempt": 1, "turn": map[string]any{
 		"id": g.chat.out.id, "conversation": g.chat.out.sender, "sender": g.chat.out.sender, "message": "m-" + g.chat.out.id,
-		"body": g.chat.out.body, "sentAt": time.Now().UTC().Format(time.RFC3339Nano),
+		"body": g.chat.out.body, "contextId": g.chat.out.context, "continued": g.chat.out.continued, "sentAt": time.Now().UTC().Format(time.RFC3339Nano),
 	}}
 	g.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
@@ -287,3 +290,93 @@ func TestChatSource_GivesATurnClaimedForAPollItsCallerStoppedWaitingOnAtTheNextA
 	defer g.mu.Unlock()
 	assert.Equal(t, 1, g.chat.polls, "a second poll was made while the first was under way")
 }
+
+const (
+	oneChat   = "0b6f3f0e-5c1c-4a53-9d2e-1f7f6a0c1a11"
+	otherChat = "7d1b7f52-2a0e-4c0b-8a77-62d1f0b9e222"
+)
+
+func TestChatSource_GivesEachTurnInTheConversationGaramNamedAndSaysWhereOneWasBegunAnew(t *testing.T) {
+	g := startGaram(t, time.Now)
+	out := &logs{}
+	p := startAdapter(t)
+	driver := runDriverOn(t, p, driverBot(agentfake.Harness), chatBot(t, g, out), &sleeps{}, out)
+
+	g.chatPost(
+		turn{id: "turn-1", sender: person, body: "first " + otherChat, context: oneChat},
+		turn{id: "turn-2", sender: person, body: "second", context: oneChat, continued: true},
+		// The adapter holds nothing of this one, though garam handed the bot a turn of it before.
+		turn{id: "turn-3", sender: person + "2", body: "third", context: otherChat, continued: true},
+		turn{id: "turn-4", sender: person, body: "fourth", context: "short", continued: true},
+	)
+	answered := func(turn string) func() bool {
+		return func() bool { _, replies := g.chatRecord(); return replies[turn] != "" }
+	}
+	require.Eventually(t, answered("turn-4"), 10*time.Second, time.Millisecond)
+
+	tasks := p.tasksGiven()
+	require.Len(t, tasks, 4)
+	for i, want := range []string{oneChat, oneChat, otherChat, ""} {
+		assert.Equal(t, want, tasks[i].Conversation, tasks[i].ID)
+	}
+	_, replies := g.chatRecord()
+	assert.Equal(t, "first "+otherChat, replies["turn-1"], "a chat's first turn says nothing of an earlier one")
+	assert.Equal(t, "second", replies["turn-2"])
+	assert.Equal(t, bot.NoticeRenewed+"\n\nthird", replies["turn-3"])
+	assert.Equal(t, "fourth", replies["turn-4"])
+	assert.NotContains(t, out.String(), oneChat, "a conversation's name is logged")
+
+	require.NoError(t, driver.ForgetConversation(t.Context(), oneChat))
+	g.chatPost(turn{id: "turn-5", sender: person, body: "fifth", context: oneChat, continued: true})
+	require.Eventually(t, answered("turn-5"), 10*time.Second, time.Millisecond)
+	_, replies = g.chatRecord()
+	assert.Equal(t, bot.NoticeRenewed+"\n\nfifth", replies["turn-5"])
+}
+
+func TestChatSource_NamesNoConversationToAnAdapterBeforeRelease0_13_0(t *testing.T) {
+	g := startGaram(t, time.Now)
+	out := &logs{}
+	p := startAdapter(t)
+	earlier := "0.12.0"
+	p.release.Store(&earlier)
+	driver := runDriverOn(t, p, driverBot(agentfake.Harness), chatBot(t, g, out), &sleeps{}, out)
+
+	g.chatPost(turn{id: "turn-1", sender: person, body: "ping", context: oneChat, continued: true})
+	require.Eventually(t, func() bool { _, replies := g.chatRecord(); return replies["turn-1"] != "" }, 10*time.Second, time.Millisecond)
+
+	tasks := p.tasksGiven()
+	require.Len(t, tasks, 1)
+	assert.Empty(t, tasks[0].Conversation)
+	_, replies := g.chatRecord()
+	assert.Equal(t, "ping", replies["turn-1"])
+	require.ErrorIs(t, driver.ForgetConversation(t.Context(), oneChat), bot.ErrKeepsNoConversation)
+}
+
+func TestDriver_GivesAMailboxMessageNoConversation(t *testing.T) {
+	g := startGaram(t, time.Now)
+	out := &logs{}
+	p := startAdapter(t)
+	source := &oneMessage{m: bot.Message{ID: "m1", Content: bot.Received{Sender: person, Standing: bot.StandingInOrg, Body: oneChat}}}
+	driver := runDriverOn(t, p, driverBot(agentfake.Harness), bot.NewBeside(source, bot.NewChatSource(mailboxOf(t, g, time.Now, out)), (&sleeps{}).sleep, slog.New(slog.DiscardHandler)), &sleeps{}, out)
+	require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 10*time.Second, time.Millisecond)
+
+	require.Len(t, p.tasksGiven(), 1)
+	assert.Empty(t, p.tasksGiven()[0].Conversation)
+}
+
+// oneMessage is a source of the one message m.
+type oneMessage struct {
+	m     bot.Message
+	given bool
+}
+
+func (o *oneMessage) Next(ctx context.Context) (bot.Message, error) {
+	if !o.given {
+		o.given = true
+		return o.m, nil
+	}
+	<-ctx.Done()
+	return bot.Message{}, ctx.Err()
+}
+
+func (o *oneMessage) Done(context.Context, bot.Message, agent.Outcome) error { return nil }

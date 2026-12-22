@@ -203,7 +203,7 @@ func (c *adapterClient) events(ctx context.Context, session string, after uint64
 			return nil, after, fmt.Errorf("decode an event: %w", err)
 		}
 		switch event.Type {
-		case agent.EventMessage, agent.EventToolCall, agent.EventToolResult, agent.EventTaskDone:
+		case agent.EventMessage, agent.EventToolCall, agent.EventToolResult, agent.EventConversationStarted, agent.EventTaskDone:
 			kept = append(kept, event)
 		}
 	}

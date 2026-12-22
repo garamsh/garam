@@ -18,6 +18,9 @@ type Message struct {
 	ID      string
 	Content Content
 	Trace   string
+	// renewed is set by the driver where the message's task began its conversation anew (interface 2's
+	// CONV-2).
+	renewed bool
 }
 
 // Content is what a message gives its task: the owner's Instruction, or a message Received from

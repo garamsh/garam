@@ -478,7 +478,8 @@ function SpaceCowork({
     return "[]";
   };
   // Whether a move changes who reaches a page. One with grants of its
-  // own keeps them, and where the grants cannot be read nothing is said.
+  // own keeps them, and where the grants cannot be read nothing is
+  // said.
   const reaches = async (
     id: string,
     from: string | null,
@@ -528,7 +529,8 @@ function SpaceCowork({
       })(),
     );
   };
-  // A server that knows no drawers leaves a page behind, and is said so.
+  // A server that knows no drawers leaves a page behind, and is said
+  // so.
   const drawerRefused = (error: unknown) => {
     if ((error as { code?: string }).code !== "cowork.drawer_unknown")
       throw error;

@@ -47,8 +47,9 @@ export interface CollectionActions {
   // moves none from a list, as `trash` where it deletes none.
   move?: (id: string) => void;
   trash?: (id: string) => void;
-  // Whether the person may write one page of the list, which may be less
-  // than the page listing it; every one where the app does not say.
+  // Whether the person may write one page of the list, which may be
+  // less than the page listing it; every one where the app does not
+  // say.
   mayWrite?: (page: Page) => boolean;
   // What a drawer's list has beside (ADR-0388 decision 5): a file sent
   // into it was made; its order picked; the pages after those shown

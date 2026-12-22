@@ -33,8 +33,8 @@ export function Change(space: string, id: string, edit: document$0.CoworkPageEdi
 }
 
 /**
- * Children answers the pages under parent alone, in their order, without
- * their bodies.
+ * Children answers the pages under parent alone, in their order,
+ * without their bodies.
  */
 export function Children(space: string, parent: string): $CancellablePromise<document$0.CoworkPage[] | null> {
     return $Call.ByID(1076605394, space, parent);

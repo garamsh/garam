@@ -84,7 +84,8 @@ export interface PageScreenProps {
     done: (picked: string | { title: string }) => void,
     narrow?: { allow?: (page: Page) => boolean; top?: () => void },
   ) => void;
-  // Puts a page under another, or at the top, and says what that changed.
+  // Puts a page under another, or at the top, and says what that
+  // changed.
   move: (id: string, parent: string | null) => void;
   // Puts the page's sharing where the screens' Share reads who may be
   // added.
@@ -574,8 +575,8 @@ export function PageScreen({
     focusTitle: () => titleRef.current?.focus(),
   };
 
-  // Until the server answers an order just picked, the rows before stay:
-  // the ones it answered of this page, or else the page's own.
+  // Until the server answers an order just picked, the rows before
+  // stay: the ones it answered of this page, or else the page's own.
   const answered = items?.of === id ? items.rows : undefined;
   const rows =
     view === "list"

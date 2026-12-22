@@ -430,8 +430,8 @@ export function PageTree({
       {tops.map((p) => row(p, 1))}
     </ul>
   );
-  // The tree keeps its place as the head line comes, which an app learns
-  // of after it drew the rows.
+  // The tree keeps its place as the head line comes, which an app
+  // learns of after it drew the rows.
   return (
     <>
       {onNewDrawer && (

@@ -327,8 +327,8 @@ export function coworkPort(
     });
   };
 
-  // A server that knows no drawers answers a sheet without the mark; the
-  // page it made or changed stays.
+  // A server that knows no drawers answers a sheet without the mark;
+  // the page it made or changed stays.
   const marked = (stored: StoredPage, on: boolean) => {
     const page = keep(stored);
     if (on && stored.sheet?.drawer !== true)

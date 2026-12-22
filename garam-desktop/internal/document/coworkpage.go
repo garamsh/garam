@@ -42,8 +42,8 @@ type CoworkPage struct {
 	File *CoworkPageFile `json:"file,omitempty"`
 }
 
-// CoworkPageList is the pages of a space, and what was read of the space
-// with them.
+// CoworkPageList is the pages of a space, and what was read of the
+// space with them.
 type CoworkPageList struct {
 	Pages []CoworkPage `json:"pages"`
 	// Drawers says the space is known to keep drawers: this PC's always,

@@ -153,8 +153,8 @@ func (s *CoworkPageService) Pages(ctx context.Context, space string, trashed boo
 	return s.orgs.OrgPages(ctx, space, trashed)
 }
 
-// Children answers the pages under parent alone, in their order, without
-// their bodies.
+// Children answers the pages under parent alone, in their order,
+// without their bodies.
 func (s *CoworkPageService) Children(ctx context.Context, space, parent string) ([]document.CoworkPage, error) {
 	if space != "" {
 		return s.orgs.OrgPageChildren(ctx, space, parent)

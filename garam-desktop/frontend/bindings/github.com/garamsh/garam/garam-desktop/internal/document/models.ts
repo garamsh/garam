@@ -288,8 +288,8 @@ export interface CoworkPageFile {
 }
 
 /**
- * CoworkPageList is the pages of a space, and what was read of the space
- * with them.
+ * CoworkPageList is the pages of a space, and what was read of the
+ * space with them.
  */
 export interface CoworkPageList {
     "pages": CoworkPage[] | null;

@@ -797,11 +797,29 @@ keyring, and calls the connectors' servers itself.
   waits for its owner. An organization's Cowork and the chat go on
   ([ADR-0385](./adr/0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)).
   A damaged file is named in one line. The screens reach pages by ID.
+- Files of any kind in Cowork are not built
+  ([ADR-0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)).
+  A dropped file is still kept in its line as a picture of up to 400 KiB
+  or as a name alone. What is decided: a file is a page the line links,
+  sent and sealed in parts of 4 MiB, on this PC for the personal space
+  and through the core for an organization; the core serves files to the
+  screens on a loopback address of its own; the renderers are one
+  registry in `lib/design`; HTML and SVG are framed without reach of the
+  app; and a bot saves a file to its workspace and adds one from it.
   The rest of the desktop still reaches them through a projection onto nodes by path (`.trash` and `.memory` are
   two reserved pages), and a bot reaches them through `bottool`; moving
   those onto IDs is unbuilt
   ([ADR-0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md),
   which supersedes ADR-0290).
+- Drawers in Cowork are not built
+  ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)).
+  What is decided, for both spaces: a drawer is a top page whose sheet
+  says so, made by a button beside the tree's heading or from a top
+  page's menu; it opens on the list of what it holds, and files dropped
+  on it become pages in it; a file under a page is no row of the tree;
+  and a move that changes who may reach a page says so. Until then a
+  page is called a drawer only by the projection onto nodes above,
+  wherever it has a sheet.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,
@@ -985,6 +1003,10 @@ update
   for the person's password (garam-bot ADR 0078). The app reads the
   daemon again after the restart and says so where it still runs in
   developer mode because `daemon.env` gives the flag.
+- **Not built:** updating from inside the app with the bots at work.
+  [desktop-update.md](./desktop-update.md) holds its design, in which a
+  PC registered to a repository has the button as well
+  ([ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
 - The `garam` package's updates come from the repositories of ADR-0376.
   The separate `garam-desktop` AppImage's come from its update
   information, which names the repository's latest release and its
@@ -1040,6 +1062,8 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
+  — updating inside the app, not built
 - [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
   — the `.deb`'s AppArmor profile of the app
 - [ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)

@@ -507,7 +507,7 @@ function SpaceCowork({
           menu's own rows do. */}
         <nav
           aria-label={title}
-          className="-ml-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-1"
+          className="-ml-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-1"
         >
           {pinned.length > 0 && (
             <section aria-label={t("cowork.pinned")}>

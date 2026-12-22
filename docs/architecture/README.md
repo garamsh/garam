@@ -374,6 +374,10 @@ Responsibility documents:
   participants, a bot's creation, chat, mail and the permission check,
   products, connectors, automations, documents and the organizations
   a PC joined; not yet built
+- [desktop-update.md](./desktop-update.md) — how an installed garam
+  moves to a newer version while its bots go on working: each bot's
+  runner, the versions on disk and their launcher, what is checked, and
+  how a version that does not start is undone; not yet built
 - [screen-targets.md](./screen-targets.md) — how a bot works a
   browser, a phone or a desktop through the `screen` tools, who
   watches, takes over and stops it, and what each placement needs;
@@ -2244,7 +2248,8 @@ ADRs:
   — an organization keeps its Cowork as a tree of typed nodes in
   drawers three deep, each drawer a schema for what it holds, with a
   trash, the bots' memory, a version per change, scoped search and a
-  size limit; extends 0277; accepted (#2881); server-side
+  size limit; extends 0277; accepted (#2881); server-side; superseded in
+  part by 0387
 - [0288](./adr/0288-an-organization-pins-cowork-nodes-reads-its-whole-tree-at-once-and-the-web-console-draws-its-cowork.md)
   — an organization pins Cowork nodes, reads its whole tree at once, and
   the web console draws its Cowork as mockup 14 does: the tree, pins,
@@ -2697,7 +2702,8 @@ ADRs:
   checks, the view rules and the share roles the platform and the
   desktop share; a page is written where it is read and shared by
   four roles over IAM, and every edit lands at once with versions to
-  take it back; accepted (garam-server ADR 0356, bundle 1)
+  take it back; accepted (garam-server ADR 0356, bundle 1); superseded
+  in part by 0379 and 0388
 - [0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
   — the desktop's empty panes say one line under one icon; an
   organization's home lists the person's to-do, next meeting and the
@@ -2813,7 +2819,8 @@ ADRs:
   verifies, packages are checked before they are listed, the file a
   reader starts from goes last, and pacman's database lists the newest
   alone; the app's update notice names the system update on a PC
-  registered to one; supersedes 0368 decision 3 in part; accepted
+  registered to one; supersedes 0368 decision 3 in part; decision 10
+  superseded in part by 0395; accepted
 
 - [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
   — everything said about a Cowork page is a comment, in a conversation
@@ -2853,6 +2860,22 @@ ADRs:
   gives no key, says so with a button that asks again, and holds nothing
   in memory as if kept; supersedes 0371 decision 4, and what 0377 and
   0379 say of holding it in memory, in part; accepted
+- [0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)
+  — a Cowork page of kind `file` keeps a file of any kind, sent in parts
+  of 4 MiB and read by range, and a body only links it; one registry in
+  `lib/design` holds the renderers, each loaded when needed; HTML and
+  SVG are framed from another origin that reaches nothing; a bot moves
+  files between Cowork and its workspace; the desktop serves both spaces
+  on a loopback address; pairs with garam-server's 0385; supersedes 0287
+  in part;
+  superseded in part by 0388; accepted, not built
+- [0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)
+  — a Cowork drawer is a top page whose sealed sheet says so, in both
+  spaces, with no column or kind; it opens on the list of what it holds
+  and takes files dropped on it; files under a page leave the tree; a
+  drawer starts with no access of its own, and a move offers Undo to
+  whoever may take it back; supersedes 0363 in part and extends 0387;
+  accepted, not built
 - [0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
   — the Cowork's column holds its pins and pages alone; the trash, the
   home and new nodes are reached from its row, the palette and a page's
@@ -2868,3 +2891,10 @@ ADRs:
   organization's; the desktop's allows of connectors and secrets move
   beside them, and messages between a PC's bots need none; amends 0227,
   0321 and 0365 in part; accepted, not built
+- [0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
+  — garam updates inside the app: each bot's workspace is run by a
+  runner in a unit of its own that a new daemon takes over, versions lie
+  side by side under a launcher that runs what was turned on, checks it,
+  puts data back and falls back, and a password is asked for only when
+  the system part changes; a PC registered to a repository has the
+  button too; supersedes 0376 decision 10 in part; accepted, not built

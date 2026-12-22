@@ -36,7 +36,11 @@ export function MarkdownView({
   const { t } = useEnv();
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent overlayClassName={FLAT_SHADE} className="sm:max-w-2xl" showCloseButton={false}>
+      <DialogContent
+        overlayClassName={FLAT_SHADE}
+        className="sm:max-w-2xl"
+        showCloseButton={false}
+      >
         <Shut />
         <DialogHeader>
           <DialogTitle>{t("asMarkdown")}</DialogTitle>

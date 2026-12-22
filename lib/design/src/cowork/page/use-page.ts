@@ -55,6 +55,9 @@ interface Session {
   taken: boolean;
   // The port refused it because the page is not the person's to reach.
   gone: boolean;
+  // A write of the app's own is out (`afterSaves`), with what follows it
+  // still to be written.
+  held: boolean;
   // Writes what this opening holds, or tries again to.
   keep?: () => Promise<void>;
   // Opens the page afresh, where this opening is the one on the screen.
@@ -76,6 +79,7 @@ const opened = (id: string): Session => ({
   leaving: null,
   taken: false,
   gone: false,
+  held: false,
 });
 
 // Whether a refusal says the page is not there for the person, so that
@@ -125,6 +129,10 @@ function unkept(s: Session): Unkept | null {
   return nothing(change) ? null : { base: s.base, change };
 }
 
+// Whether something of it is still to reach the server: an edit not kept,
+// or a write of the app's own with what follows it.
+const owes = (s: Session) => s.held || !!unkept(s);
+
 // The openings that ended with an edit the port would not keep, by the
 // page: the next opening of that page takes the edit over.
 const left = new WeakMap<CoworkPort, Map<string, Session>>();
@@ -135,12 +143,14 @@ const leftOn = (port: CoworkPort) => {
 };
 const park = (port: CoworkPort, s: Session) => {
   const pages = leftOn(port);
-  if (unkept(s) && !s.taken) pages.set(s.id, s);
+  if (owes(s) && !s.taken) pages.set(s.id, s);
   else if (pages.get(s.id) === s) pages.delete(s.id);
 };
 const takeOver = (port: CoworkPort, id: string): Unkept | null => {
   const s = leftOn(port).get(id);
-  if (!s) return null;
+  // One still writing is left to finish: taken over, what it has yet to
+  // write would be dropped.
+  if (!s || s.held) return null;
   s.taken = true;
   leftOn(port).delete(id);
   return unkept(s);
@@ -153,6 +163,10 @@ const screensOf = (port: CoworkPort) => {
   if (!sessions) onScreen.set(port, (sessions = new Set()));
   return sessions;
 };
+
+// A write of the app's own was not made, since what the person wrote on
+// the page is not kept yet.
+export class NotSaved extends Error {}
 
 // Writing that can no longer be kept, of a page the person may no longer
 // reach or that is gone, for the app to show so it can be copied.
@@ -204,6 +218,7 @@ export function lose(port: CoworkPort, id: string) {
 // Ends an opening: nothing of it is written or counted as unwritten.
 const forsake = (s: Session) => {
   s.taken = true;
+  s.held = false;
   s.base = s.latest = null;
   s.pending = s.out = s.found = null;
 };
@@ -228,7 +243,7 @@ export function dropAll(port: CoworkPort) {
 
 // Whether anything written through the port is not kept.
 export const holdsAny = (port: CoworkPort): boolean =>
-  lostOn(port).size > 0 || sessionsOf(port).some((s) => !!unkept(s));
+  lostOn(port).size > 0 || sessionsOf(port).some(owes);
 
 // Whether the port still holds something of a page that is not kept: a
 // host opens that page again where it would otherwise forget the place.
@@ -241,10 +256,10 @@ export const holdsUnkept = (port: CoworkPort, id: string): boolean =>
 // or one left behind, and says whether all of them are now: an app asks
 // before it closes. It waits no longer than leaving a page does.
 export async function keepAll(port: CoworkPort): Promise<boolean> {
-  const held = () => sessionsOf(port).filter((s) => unkept(s));
+  const owing = () => sessionsOf(port).filter(owes);
   let wait: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
-    Promise.all(held().map((s) => s.keep?.())),
+    Promise.all(owing().map((s) => s.keep?.())),
     new Promise((done) => (wait = setTimeout(done, LEAVE_WAIT))),
   ]);
   clearTimeout(wait);
@@ -540,30 +555,40 @@ export function usePage(port: CoworkPort, id: string) {
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if ((ses.current && unkept(ses.current)) || leftOn(port).size)
+      if ((ses.current && owes(ses.current)) || leftOn(port).size)
         e.preventDefault();
     };
     addEventListener("beforeunload", warn);
     return () => removeEventListener("beforeunload", warn);
   }, [port]);
 
+  // Puts a change of this opening on its page, to be sent in its turn.
+  const put = useCallback(
+    (s: Session, change: Change | ((now: Page) => Change)) => {
+      if (!s.latest) return;
+      const made = typeof change === "function" ? change(s.latest) : change;
+      if (nothing(made)) return;
+      show(s, applied(s.latest, made));
+      if (s.found) s.found.typed = { ...s.found.typed, ...made };
+      else s.pending = { ...s.pending, ...made };
+    },
+    [show],
+  );
+
+  // A change made from the page is made from it as it is now, which a
+  // screen may not have drawn yet.
   const write = useCallback(
-    (change: Change) => {
+    (change: Change | ((now: Page) => Change)) => {
       const s = ses.current;
       if (!s?.latest) return;
       if (s.leaving) {
         s.leaving = null;
         setLeaving(null);
       }
-      show(s, applied(s.latest, change));
-      if (s.found) {
-        s.found.typed = { ...s.found.typed, ...change };
-        return;
-      }
-      s.pending = { ...s.pending, ...change };
-      void flush(s);
+      put(s, change);
+      if (!s.found) void flush(s);
     },
-    [flush, show],
+    [flush, put],
   );
 
   // Which of the two the person keeps where their change met another's.
@@ -611,6 +636,43 @@ export function usePage(port: CoworkPort, id: string) {
     await (s.failed ? again(s) : flush(s));
     return ses.current === s && !unkept(s) ? s.latest : null;
   }, [again, flush]);
+
+  // Runs a write of the app's own to this page (its views, say) once all
+  // that was written is kept, and then writes what `follow` makes of the
+  // page that write left. What is typed meanwhile is sent after it, so
+  // the two are never made over one version. The whole of it belongs to
+  // this opening: it is finished though the person leaves the page.
+  // Rejects with NotSaved, writing nothing, where what was written
+  // cannot be kept.
+  const afterSaves = useCallback(
+    async (
+      work: () => Promise<Page>,
+      follow?: (now: Page) => Change,
+    ): Promise<void> => {
+      const s = ses.current;
+      if (!s) throw new NotSaved();
+      if (s.failed) await again(s);
+      while (s.running) await s.running;
+      if (unkept(s)) throw new NotSaved();
+      const done = work().then((page) => {
+        if (s.taken) return;
+        // A later state heard meanwhile stays.
+        if (!s.latest || page.version >= s.latest.version)
+          settle(s, unkept(s), page);
+        if (follow) put(s, follow);
+      });
+      const next = async () => {
+        s.running = null;
+        s.held = false;
+        await flush(s);
+        if (ses.current !== s) park(port, s);
+      };
+      s.held = true;
+      s.running = done.then(next, next);
+      return done;
+    },
+    [port, again, flush, settle, put],
+  );
 
   // Reads the page again, keeping what is written on it.
   const reread = useCallback(async () => {
@@ -688,8 +750,10 @@ export function usePage(port: CoworkPort, id: string) {
     resolve,
     adopt,
     saved,
+    afterSaves,
     reread,
     setTitle: (title: string) => write({ title }),
     setBlocks: (blocks: Block[]) => write({ blocks }),
+    write,
   };
 }

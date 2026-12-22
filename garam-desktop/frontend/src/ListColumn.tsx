@@ -10,6 +10,20 @@ export const SlotTarget = createContext<(slot: HTMLElement | null) => void>(
   () => {},
 );
 
+// The element on the menu's row a screen's own actions go into, and how
+// the row hands the column that element.
+export const RowSlot = createContext<HTMLElement | null>(null);
+export const RowSlotTarget = createContext<(slot: HTMLElement | null) => void>(
+  () => {},
+);
+
+// Where a screen puts the actions its menu's row offers, and where it
+// stands otherwise.
+export function InRow({ children }: { children: React.ReactNode }) {
+  const slot = useContext(RowSlot);
+  return slot ? createPortal(children, slot) : children;
+}
+
 // Where a screen puts its list: into the fold under its menu's row,
 // and where it stands otherwise, in a pane of its own where pane names
 // one.

@@ -1,7 +1,7 @@
 import { cn } from "@garam/design/lib/utils";
 import { useState } from "react";
 
-import { ListSlot, SlotTarget } from "./ListColumn";
+import { ListSlot, RowSlot, RowSlotTarget, SlotTarget } from "./ListColumn";
 import { SCREEN, SHOWN_TAB } from "./TabBar";
 
 // The app's frame (menu A): one column at the left, the space and its
@@ -31,12 +31,17 @@ export function Shell({
 }) {
   // The element a screen's list goes into, once the menu has it.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [rowSlot, setRowSlot] = useState<HTMLElement | null>(null);
   return (
     // The window never scrolls as a whole: what is placed out of the
     // flow is held by the screen that scrolls it, and clipped here.
     <div className="flex h-screen overflow-clip">
       <div className="flex w-65 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
-        <SlotTarget.Provider value={setSlot}>{column}</SlotTarget.Provider>
+        <SlotTarget.Provider value={setSlot}>
+          <RowSlotTarget.Provider value={setRowSlot}>
+            {column}
+          </RowSlotTarget.Provider>
+        </SlotTarget.Provider>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         {banner}
@@ -61,7 +66,7 @@ export function Shell({
             )}
           >
             <ListSlot.Provider value={nests ? slot : null}>
-              {children}
+              <RowSlot.Provider value={rowSlot}>{children}</RowSlot.Provider>
             </ListSlot.Provider>
           </div>
         </main>

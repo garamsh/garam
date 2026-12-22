@@ -223,6 +223,7 @@ export const botsEn = {
     "Look at your tasks in the Cowork now: the pages assigned to you that are not done. Do what each one waits on you for, and tell me what you found.",
   "botProfile.register": "Register with {organization}",
   "place.cluster": "Org cluster",
+  "bots.all": "All bots",
   "bots.picked": "{count} chosen",
   "bots.start": "Start",
   "bots.clear": "Clear",

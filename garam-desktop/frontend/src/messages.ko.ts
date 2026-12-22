@@ -31,7 +31,7 @@ export const ko: Record<Word, string> = {
   "shell.menu": "{name} 메뉴",
   "shell.home": "{name} 홈",
   "shell.switchSpace": "공간 바꾸기",
-  "shell.search": "검색",
+  "shell.search": "찾기",
   "shell.tabs": "열린 화면",
   "shell.closeTab": "{name} 닫기",
   "shell.newTab": "새 탭",

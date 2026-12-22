@@ -57,7 +57,12 @@ import {
   Unsupported,
 } from "./PlaceState";
 import { OProducts } from "./OProducts";
-import { useHeldCount, useWaitingCount, useYoursCount } from "./waiting";
+import {
+  useHeldCount,
+  useUnreadChats,
+  useWaitingCount,
+  useYoursCount,
+} from "./waiting";
 import {
   SECTIONS as SETTINGS_WORDS,
   Settings,
@@ -290,6 +295,7 @@ function Screens({ core }: { core: Core }) {
           : view;
   const yours = useYoursCount(core.tasks, shown);
   const held = useHeldCount(core, shown);
+  const unread = useUnreadChats(core, orgChat?.bots, shown);
   const joined = overview?.joined?.find((one) => one.id === org?.id);
 
   useEffect(() => {
@@ -884,6 +890,7 @@ function Screens({ core }: { core: Core }) {
                   pick={(menu) => enter({ space, menu })}
                   waiting={space === YOU ? 0 : waiting}
                   yours={yours + held}
+                  unread={unread}
                   search={() => setCommandsOpen(true)}
                   store={
                     signedIn ? () => enter({ space, menu: "store" }) : undefined

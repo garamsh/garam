@@ -14,6 +14,7 @@ export const coworkEn = {
   "cowork.saved": "Saved",
   "cowork.memory": "Bot memory",
   "cowork.trash": "Trash",
+  "cowork.more": "More",
   "cowork.mySchedule": "My schedule",
   "cowork.myTodos": "My to-dos",
   "cowork.noSchedule": "Nothing scheduled",

@@ -18,7 +18,7 @@ export function Dot({ kind }: { kind: Kind }) {
   return (
     <span
       aria-hidden
-      className={`size-2.5 shrink-0 rounded-full ${DOTS[kind]}`}
+      className={`size-2 shrink-0 rounded-full ${DOTS[kind]}`}
     />
   );
 }

@@ -597,7 +597,7 @@ test("words the column, the menu and the tabs in Korean", async () => {
 
   expect(screen.getByRole("button", { name: "Acme 홈" })).toBeDefined();
   expect(screen.getByRole("button", { name: "공간 바꾸기" })).toBeDefined();
-  expect(screen.getByRole("button", { name: /^검색/ })).toBeDefined();
+  expect(screen.getByRole("button", { name: /^찾기/ })).toBeDefined();
   expect(screen.getByRole("button", { name: "스토어" })).toBeDefined();
   expect(screen.getByRole("button", { name: "설정" })).toBeDefined();
   expect(screen.getByRole("tablist", { name: "열린 화면" })).toBeDefined();

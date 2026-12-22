@@ -1,5 +1,5 @@
 import { Button } from "@garam/design/ui/button";
-import { PauseIcon, PlayIcon } from "lucide-react";
+import { ListChecksIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { PlaceTag } from "./BotProfile";
@@ -34,6 +34,7 @@ export function BotTable({
   rows,
   chosen,
   choose,
+  close,
   core,
   changed,
   above,
@@ -44,6 +45,8 @@ export function BotTable({
   // The row whose profile is open.
   chosen?: string;
   choose: (id: string) => void;
+  // Closes the open profile, which the list's All bots does.
+  close: () => void;
   core: Pick<Core, "start" | "stop">;
   // A bot was started or paused: the list is read again.
   changed: () => void;
@@ -131,7 +134,22 @@ export function BotTable({
         {/* The table below opens the same profiles, so a row here is
             no second stop in the tab order. */}
         <nav aria-label={title} className="flex shrink-0 flex-col">
-          <ul className="flex flex-col gap-0.5">
+          <ul className="flex flex-col">
+            <li>
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={close}
+                aria-current={chosen === undefined || undefined}
+                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors hover:bg-sidebar-accent aria-[current]:bg-sidebar-accent aria-[current]:font-medium"
+              >
+                <ListChecksIcon aria-hidden className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">{t("bots.all")}</span>
+                <span className="text-caption text-muted-foreground">
+                  {rows.length}
+                </span>
+              </button>
+            </li>
             {rows.map((row) => (
               <li key={row.id}>
                 <button
@@ -139,9 +157,9 @@ export function BotTable({
                   tabIndex={-1}
                   onClick={() => choose(row.id)}
                   aria-current={row.id === chosen || undefined}
-                  className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${row.id === chosen ? "bg-sidebar-accent font-medium" : ""}`}
+                  className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors hover:bg-sidebar-accent aria-[current]:bg-sidebar-accent aria-[current]:font-medium"
                 >
-                  <HubAvatar id={row.avatar} size={20} />
+                  <HubAvatar id={row.avatar} size={22} />
                   <span className="min-w-0 flex-1 truncate">{row.name}</span>
                   {row.dot}
                   <span className="sr-only">{row.word}</span>

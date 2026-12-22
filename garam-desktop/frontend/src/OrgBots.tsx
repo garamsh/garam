@@ -276,6 +276,7 @@ function Bots({
       title={t("orgBots.list", { name: org.name })}
       rows={rows}
       chosen={chosen}
+      close={() => setChosen(undefined)}
       choose={(id) => {
         setOffering(false);
         setChosen(id);

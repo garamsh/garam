@@ -14,7 +14,19 @@ import type { Page } from "@garam/design/cowork/port/model";
 import { PageTree } from "@garam/design/cowork/tree/page-tree";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import { Button } from "@garam/design/ui/button";
-import { BrainIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@garam/design/ui/dropdown-menu";
+import {
+  BrainIcon,
+  EllipsisIcon,
+  PlusIcon,
+  SearchIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { CanvasImages } from "./canvasImages";
@@ -31,7 +43,7 @@ import { follows, PageScreen } from "./CoworkPageScreen";
 import { kindIcon, TypePicker } from "./CoworkPicker";
 import { coworkPort, type Port, withoutTasks } from "./coworkPort";
 import { useLanguage, useT } from "./i18n";
-import { InColumn } from "./ListColumn";
+import { InColumn, InRow } from "./ListColumn";
 import { RowsLoading } from "./Loading";
 import type { Word } from "./messages.en";
 import { codeOf, message } from "./message";
@@ -473,6 +485,37 @@ function SpaceCowork({
 
   return (
     <CoworkProvider env={env}>
+      <InRow>
+        {/* Where no page is open the menu's row is the one marked. */}
+        {place.at !== "page" && <span hidden data-unchosen />}
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={t("cowork.ui.newPage")}
+          title={t("cowork.ui.newPage")}
+          onClick={() => void newPage(null)}
+        >
+          <PlusIcon aria-hidden />
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t("cowork.more")}
+              title={t("cowork.more")}
+            >
+              <EllipsisIcon aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem onSelect={() => move({ at: "trash" })}>
+              <Trash2Icon aria-hidden />
+              {t("cowork.trash")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </InRow>
       <InColumn>
         <nav
           aria-label={title}

@@ -1,3 +1,4 @@
+import { UnreadDot } from "@garam/design/components/unread-dot";
 import { cn } from "@garam/design/lib/utils";
 import {
   DropdownMenu,
@@ -13,7 +14,7 @@ import {
   ChevronRightIcon,
   ChevronsUpDownIcon,
   InboxIcon,
-  LayoutGridIcon,
+  NotebookTextIcon,
   PackageIcon,
   PlusIcon,
   SearchIcon,
@@ -25,14 +26,14 @@ import {
 import { useContext } from "react";
 
 import { useT } from "./i18n";
-import { SlotTarget } from "./ListColumn";
+import { RowSlotTarget, SlotTarget } from "./ListColumn";
 import { DESKTOP, MENU_WORDS, type MenuKey, NESTS, YOU } from "./shellMenu";
 import { COMMANDS } from "./TabBar";
 
 // The icon set of mockup 14's icon board: Lucide, one stroke.
 export const MENU_ICONS: Record<MenuKey, LucideIcon> = {
   chat: BotMessageSquareIcon,
-  cowork: LayoutGridIcon,
+  cowork: NotebookTextIcon,
   products: PackageIcon,
   bots: BotIcon,
   people: UsersIcon,
@@ -66,6 +67,7 @@ export function SpaceMenu({
   pick,
   waiting,
   yours,
+  unread,
   action,
   search,
   account,
@@ -92,6 +94,8 @@ export function SpaceMenu({
   waiting: number;
   // How many tasks wait for the person, shown beside Inbox.
   yours: number;
+  // How many chats are unread, marked on Chat while its list is away.
+  unread: number;
   // What the menu shown offers beside its row, as a new chat.
   action?: React.ReactNode;
   search: () => void;
@@ -104,6 +108,7 @@ export function SpaceMenu({
 }) {
   const t = useT();
   const setSlot = useContext(SlotTarget);
+  const setRowSlot = useContext(RowSlotTarget);
   const here = spaces.find((one) => one.id === space) ?? spaces[0];
   const top = items.filter((item) => DESKTOP.includes(item));
   const rest = items.filter((item) => !DESKTOP.includes(item));
@@ -140,6 +145,9 @@ export function SpaceMenu({
     const shown = item === current;
     const nests = NESTS.has(item);
     const out = shown && nests && open;
+    // Cowork's row carries its own actions, which its screen places,
+    // and no chevron.
+    const carries = shown && item === "cowork";
     return (
       <li key={item} className="group/row">
         <div className="relative">
@@ -151,39 +159,42 @@ export function SpaceMenu({
             aria-current={shown ? "page" : undefined}
             aria-expanded={shown && nests ? out : undefined}
             className={cn(
-              "flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-150 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.99]",
+              "flex h-8 w-full items-center gap-2.5 rounded-md pr-1.5 pl-2.5 text-left text-sm transition-colors duration-150 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.99]",
               shown &&
                 !nests &&
                 "bg-sidebar-accent font-semibold text-sidebar-accent-foreground",
-              // A row whose list folds out is marked a step lighter
-              // than the list's own chosen row, open or folded.
-              shown &&
-                nests &&
-                "bg-sidebar-accent/60 font-semibold text-sidebar-accent-foreground",
+              // A row whose list is out leaves the mark to the list's
+              // own chosen row; folded in, it keeps a faint one.
+              shown && nests && "font-semibold text-sidebar-accent-foreground",
+              shown && nests && !out && "bg-sidebar-accent/60",
+              // Its screen says where no page of it is chosen.
+              carries && "group-has-[[data-unchosen]]/row:bg-sidebar-accent/60",
             )}
           >
             <Icon
               aria-hidden
               className={cn(
-                "size-4 shrink-0",
+                "size-4.5 shrink-0",
                 shown ? "text-foreground" : "text-muted-foreground",
               )}
             />
             <span className="flex-1 truncate">{t(MENU_WORDS[item])}</span>
             {count ? (
-              <span
-                aria-label={t(counted, { count })}
-                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground"
-              >
-                {count}
+              <span className="text-xs font-normal text-muted-foreground">
+                <span aria-hidden>{count}</span>
+                <span className="sr-only">{t(counted, { count })}</span>
               </span>
             ) : null}
+            {item === "chat" && unread > 0 && !out && (
+              <UnreadDot label={t("chat.unread", { count: unread })} />
+            )}
             {shown && action && <span aria-hidden className="w-6" />}
-            {nests && (
+            {carries && <span aria-hidden className="w-12" />}
+            {nests && item !== "cowork" && (
               <ChevronRightIcon
                 aria-hidden
                 className={cn(
-                  "size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,rotate] duration-200 ease-out group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none",
+                  "size-3.75 shrink-0 text-muted-foreground opacity-0 transition-[opacity,rotate] duration-200 ease-out group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none",
                   out && "rotate-90 opacity-100",
                 )}
               />
@@ -199,6 +210,12 @@ export function SpaceMenu({
               {action}
             </div>
           )}
+          {carries && (
+            <div
+              ref={setRowSlot}
+              className="absolute top-1/2 right-1.5 flex -translate-y-1/2 gap-0.5"
+            />
+          )}
         </div>
         {shown && nests && (
           // The fold grows from nothing to its list's height.
@@ -210,7 +227,7 @@ export function SpaceMenu({
             )}
           >
             <div className="min-h-0 overflow-hidden">
-              <div ref={setSlot} className="pt-0.5 pb-1 pl-4 empty:p-0" />
+              <div ref={setSlot} className="pt-0.5 pb-1.5 pl-4.5 empty:p-0" />
             </div>
           </div>
         )}
@@ -322,11 +339,11 @@ export function SpaceMenu({
         aria-label={t("shell.menu", { name: here.name })}
         className="min-h-0 flex-1 overflow-y-auto px-2 pt-3 pb-2"
       >
-        <ul className="flex flex-col gap-0.5">{top.map(row)}</ul>
+        <ul className="flex flex-col">{top.map(row)}</ul>
         {rest.length > 0 && (
           <>
             <div aria-hidden className="mx-2.5 my-2 border-t" />
-            <ul className="flex flex-col gap-0.5">{rest.map(row)}</ul>
+            <ul className="flex flex-col">{rest.map(row)}</ul>
           </>
         )}
       </nav>

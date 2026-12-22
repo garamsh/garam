@@ -37,6 +37,7 @@ const table = (rows: BotRow[], choose = vi.fn(), chosen?: string) => (
     rows={rows}
     chosen={chosen}
     choose={choose}
+    close={() => {}}
     core={core}
     changed={() => {}}
   />
@@ -66,6 +67,7 @@ test("Choose all says some are picked, and a new choice drops the last failures"
       title="Bots"
       rows={[row("a"), row("b")]}
       choose={() => {}}
+      close={() => {}}
       core={{ ...core, stop }}
       changed={() => {}}
     />,

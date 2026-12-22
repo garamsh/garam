@@ -71,6 +71,7 @@ export function BotList({
         rows={rows}
         chosen={selected}
         choose={open}
+        close={() => open(undefined)}
         core={core}
         changed={changed}
       >

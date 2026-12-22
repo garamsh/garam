@@ -236,6 +236,11 @@ func runFailing(t *testing.T, text string, n int32, answers ...string) ([]string
 	}, 5*time.Second, time.Millisecond)
 	record, err := records.Get("001-m")
 	require.NoError(t, err)
+	// The record is written before the driver tells the Tasks the end.
+	require.Eventually(t, func() bool {
+		told := starts.seen()
+		return len(told) > 0 && told[len(told)-1] != "started"
+	}, 5*time.Second, time.Millisecond)
 	return starts.seen(), record
 }
 

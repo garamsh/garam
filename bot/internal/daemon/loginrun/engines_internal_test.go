@@ -1,0 +1,48 @@
+package loginrun
+
+import (
+	"fmt"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/garamsh/garam/bot/internal/daemon"
+)
+
+// The lines are those of Claude Code 2.1.354. TestEngines_AGuardedLoginThatIsNotTheOwnersRunsNothing
+// (pkg/hostworkspace) meets them as the engine writes them, where GARAM_BOT_CLAUDE names it.
+func TestClaudeRefused_IsTheProvidersRefusalAlone(t *testing.T) {
+	for line, refused := range map[string]bool{
+		"2026-12-22T21:28:04.056Z [ERROR] Failed to fetch oauth profile from OAuth token: [REDACTED] Request failed with status code 401": true,
+		"2026-12-22T21:28:05.841Z [ERROR] OAuth refresh failed (expected): Request failed with status code 400":                           true,
+		"2026-12-22T21:28:05.841Z [ERROR] OAuth refresh failed (expected): Request failed with status code 401":                           true,
+		"2026-12-22T21:28:04.056Z [ERROR] Failed to fetch oauth profile from OAuth token: [REDACTED] Request failed with status code 503": false,
+		"2026-12-22T21:28:05.841Z [ERROR] OAuth refresh failed (expected): Request failed with status code 500":                           false,
+		"2026-12-22T21:28:04.056Z [ERROR] Failed to fetch oauth profile from OAuth token: [REDACTED] connect ECONNREFUSED 127.0.0.1:443":  false,
+		"2026-12-22T21:28:04.056Z [ERROR] a request of something else failed with status code 401":                                        false,
+	} {
+		assert.Equal(t, refused, claudeRefused.MatchString("before\n"+line+"\nafter\n"), line)
+	}
+}
+
+// An engine whose settings a Bot wrote may write without end.
+func TestClaudeAnswer_KeepsABoundedPartOfWhatTheEngineWrites(t *testing.T) {
+	const refused = "[ERROR] OAuth refresh failed (expected): Request failed with status code 401\n"
+	flood := strings.Repeat("a line of the log\n", maxAnswer/16)
+	ask := func(before, after string) error {
+		_, err := claudeAnswer(func(stdout, stderr io.Writer) error {
+			_, err := fmt.Fprintf(stdout, `{"loggedIn":true,"authMethod":"claude.ai"}%s`, before)
+			if err != nil {
+				return err
+			}
+			_, err = io.WriteString(stderr, before+refused+after)
+			return err
+		})
+		return err
+	}
+	assert.ErrorIs(t, ask("", flood), daemon.ErrSignedOut, "what it wrote first is read")
+	assert.ErrorIs(t, ask("\n", ""), daemon.ErrSignedOut)
+	assert.ErrorIs(t, ask(strings.Repeat("\n", maxAnswer), ""), errUnnamed, "and nothing past the bound is kept")
+}

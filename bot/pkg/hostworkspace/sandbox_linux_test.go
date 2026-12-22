@@ -481,8 +481,8 @@ func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 	}
 	cfg.EgressGateway = gateway
 	p := newTestProvider(t, cfg)
-	running(t, p, "alpha", v1alpha1.Spec{Labels: map[string]string{labelBotName: "alpha"}})
-	running(t, p, "beta", v1alpha1.Spec{Labels: map[string]string{labelBotName: "beta"}})
+	running(t, p, "alpha", v1alpha1.Spec{Labels: map[string]string{LabelBotName: "alpha"}})
+	running(t, p, "beta", v1alpha1.Spec{Labels: map[string]string{LabelBotName: "beta"}})
 
 	for name, path := range map[string]string{
 		"beta's proxy socket":   egresssocket.Proxy(gateway, "beta"),

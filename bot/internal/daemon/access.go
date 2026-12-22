@@ -113,6 +113,8 @@ type WorkspaceProvider struct {
 	// made with the name of the account it runs on, or with none, and does not run before Logins says it
 	// may.
 	Logins *LoginMoves
+	// Guard is set with Logins, and says which login a Bot may run on now.
+	Guard *LoginGuard
 }
 
 // forget is called once the provider deleted the workspace name.

@@ -8,8 +8,8 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-// labelBotName is the label that names the Bot a workspace is of.
-const labelBotName = "bot.garam.sh/bot-name"
+// LabelBotName is the label that names the Bot a workspace is of.
+const LabelBotName = "bot.garam.sh/bot-name"
 
 // LabelAccount is the label of a claude-code workspace's spec that names the Claude account the
 // daemon chose for it: a folder of Config.ClaudeAccounts, or DefaultAccount for Config.LoginDir (bot
@@ -88,7 +88,7 @@ func (p *Provider) moveClaude(ctx context.Context, name v1alpha1.Name, bot, id s
 	if have == "" {
 		have = DefaultAccount
 	}
-	if p.engine(rec.Spec) != nil || rec.Spec.Labels[labelBotName] != bot || have == id {
+	if p.engine(rec.Spec) != nil || rec.Spec.Labels[LabelBotName] != bot || have == id {
 		p.mu.Unlock()
 		return false, nil
 	}

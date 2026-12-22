@@ -1,9 +1,11 @@
 package main
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -105,6 +107,31 @@ func TestLinkHostSandbox_BringsAPlaceOfBeforeToLoginFolders(t *testing.T) {
 			require.Eventually(t, func() bool {
 				return linked.Logins.Ready(name, of, hostworkspace.ClaudeHarness, "0a1b") == ""
 			}, 20*time.Second, 10*time.Millisecond)
+		}
+		// The guard has asked nobody whose the login is, and so lets neither provider start on it.
+		for name, provider := range map[workspace.Name]workspace.Provider{"gb-new": linked.Provider, "gi-new": linked.Isolated} {
+			for account, held := range map[string]bool{"0a1b": true, "": false} {
+				runs := spec
+				runs.Labels = map[string]string{"bot.garam.sh/bot-name": "ada"}
+				if account != "" {
+					runs.Labels[hostworkspace.LabelAccount] = account
+				}
+				_, _, err := provider.Create(t.Context(), name, runs)
+				require.NoError(t, err)
+				_, err = provider.Start(t.Context(), name)
+				require.NoError(t, err)
+				var ws workspace.Workspace
+				require.Eventually(t, func() bool {
+					ws, err = provider.Get(t.Context(), name)
+					return err == nil && ws.Status.Phase == workspace.PhaseFailed
+				}, 20*time.Second, 10*time.Millisecond, "the test's own binary is no guest helper, so none runs on")
+				assert.Equal(t, held, strings.Contains(ws.Status.Reason, "whose the login is"), "%s on %q: %s", name, account, ws.Status.Reason)
+				require.NoError(t, provider.Delete(t.Context(), name))
+				require.Eventually(t, func() bool {
+					_, err := provider.Get(t.Context(), name)
+					return errors.Is(err, workspace.ErrNotFound)
+				}, 20*time.Second, 10*time.Millisecond)
+			}
 		}
 		require.NoError(t, closeAll())
 	}

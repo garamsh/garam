@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 )
 
@@ -33,4 +35,47 @@ func TestCoworkPageService_TellsThePageOfEveryWriteOfThePersonsOwnSpace(t *testi
 
 	assert.Equal(t, []string{app.CoworkChanged, app.CoworkChanged, app.CoworkChanged}, told)
 	assert.Equal(t, app.CoworkNotices{}, s.Notices())
+}
+
+// A PC whose keyring is locked at start says so and takes no writing;
+// unlocked, it lists what the disk held, without a restart.
+func TestCoworkPageService_ALockedCoworkSaysSoAndUnlockOpensWhatTheDiskHeld(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cowork")
+	ring := &pagetest.Keyring{}
+	before, err := disk.Open(t.Context(), dir, ring, time.Now)
+	require.NoError(t, err)
+	kept, err := before.CreatePage(t.Context(), "owner", "", "")
+	require.NoError(t, err)
+
+	ring.Shut = true
+	store, err := disk.Open(t.Context(), dir, ring, time.Now)
+	require.NoError(t, err)
+	var told []string
+	nodes := app.NewCoworkService(store, disk.OpenPins(disk.PinsPath(dir)), func(event string, data any) {
+		told = append(told, event)
+	})
+	moved := 0
+	s := app.WithUnlocked(app.NewCoworkPageService(store, nil, nodes), func(context.Context) error {
+		moved++
+		return nil
+	})
+	assert.Equal(t, app.CoworkNotices{Locked: page.CodeLocked}, s.Notices())
+	_, err = s.Create(t.Context(), "", "", "")
+	assert.ErrorIs(t, err, page.ErrLocked)
+	assert.ErrorIs(t, s.Unlock(t.Context()), page.ErrLocked)
+	assert.Empty(t, told)
+	assert.Zero(t, moved)
+
+	ring.Shut = false
+	require.NoError(t, s.Unlock(t.Context()))
+	assert.Equal(t, app.CoworkNotices{}, s.Notices())
+	pages, err := s.Pages(t.Context(), "", false)
+	require.NoError(t, err)
+	var ids []string
+	for _, p := range pages {
+		ids = append(ids, p.ID)
+	}
+	assert.Contains(t, ids, kept.ID)
+	assert.Equal(t, []string{app.CoworkChanged}, told)
+	assert.Equal(t, 1, moved)
 }

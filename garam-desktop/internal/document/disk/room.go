@@ -176,6 +176,9 @@ func (s *Store) view(l roomLog) document.Room {
 func (s *Store) Room(_ context.Context, id string) (document.Room, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Room{}, err
+	}
 	n, err := s.room(id)
 	if err != nil {
 		return document.Room{}, err
@@ -191,6 +194,9 @@ func (s *Store) Room(_ context.Context, id string) (document.Room, error) {
 func (s *Store) SetRoomMembers(_ context.Context, id string, members []string) (document.Room, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Room{}, err
+	}
 	n, err := s.openRoom(id)
 	if err != nil {
 		return document.Room{}, err
@@ -220,6 +226,9 @@ func (s *Store) SetRoomMembers(_ context.Context, id string, members []string) (
 func (s *Store) RoomMessages(_ context.Context, id, before string) (document.RoomMessagePage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.RoomMessagePage{}, err
+	}
 	n, err := s.room(id)
 	if err != nil {
 		return document.RoomMessagePage{}, err
@@ -251,6 +260,9 @@ func (s *Store) RoomMessages(_ context.Context, id, before string) (document.Roo
 func (s *Store) PostRoomMessage(_ context.Context, id, sender, body string) (document.RoomMessage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.RoomMessage{}, err
+	}
 	n, err := s.openRoom(id)
 	if err != nil {
 		return document.RoomMessage{}, err
@@ -279,6 +291,9 @@ func (s *Store) PostRoomMessage(_ context.Context, id, sender, body string) (doc
 func (s *Store) StartMeeting(_ context.Context, editor, id string, d document.MeetingDraft) (document.Meeting, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Meeting{}, err
+	}
 	n, err := s.openRoom(id)
 	if err != nil {
 		return document.Meeting{}, err
@@ -352,6 +367,9 @@ func (s *Store) meeting(n document.Node, id string) (document.Meeting, error) {
 func (s *Store) EndMeeting(_ context.Context, roomID, meetingID string) (document.Meeting, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Meeting{}, err
+	}
 	n, err := s.room(roomID)
 	if err != nil {
 		return document.Meeting{}, err
@@ -375,6 +393,9 @@ func (s *Store) EndMeeting(_ context.Context, roomID, meetingID string) (documen
 func (s *Store) AddActionItem(_ context.Context, editor, roomID, meetingID string, a document.ActionItem) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	n, err := s.room(roomID)
 	if err != nil {
 		return document.Node{}, err

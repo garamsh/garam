@@ -52,7 +52,8 @@ export function FromChat(): $CancellablePromise<document$0.Task[] | null> {
 }
 
 /**
- * Inbox answers the open tasks that name the person.
+ * Inbox answers the open tasks that name the person. A locked personal
+ * Cowork adds none, so that the organizations' are still listed.
  */
 export function Inbox(): $CancellablePromise<$models.TaskInbox> {
     return $Call.ByID(2067679509);

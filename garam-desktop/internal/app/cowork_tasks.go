@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
@@ -186,12 +187,13 @@ func orgsUnread(err error) bool {
 	return err != nil && errorx.KindOf(err) != errorx.KindUnauthenticated
 }
 
-// Inbox answers the open tasks that name the person.
+// Inbox answers the open tasks that name the person. A locked personal
+// Cowork adds none, so that the organizations' are still listed.
 func (s *CoworkTaskService) Inbox(ctx context.Context) (TaskInbox, error) {
 	own := document.TaskList{}
 	if s.own != nil {
 		var err error
-		if own, err = s.own.Tasks(ctx, participant.OwnerID); err != nil {
+		if own, err = s.own.Tasks(ctx, participant.OwnerID); err != nil && !page.IsLocked(err) {
 			return TaskInbox{}, refusedOwn(err)
 		}
 	}
@@ -226,7 +228,7 @@ func (s *CoworkTaskService) Done(ctx context.Context) (TaskInbox, error) {
 	var own []document.Task
 	if s.own != nil {
 		var err error
-		if own, err = s.own.DoneTasks(ctx, participant.OwnerID); err != nil {
+		if own, err = s.own.DoneTasks(ctx, participant.OwnerID); err != nil && !page.IsLocked(err) {
 			return TaskInbox{}, refusedOwn(err)
 		}
 	}
@@ -255,9 +257,13 @@ func (s *CoworkTaskService) FromChat(ctx context.Context) ([]document.Task, erro
 	if s.own == nil {
 		return []document.Task{}, nil
 	}
-	return mine(s, func(own *document.TaskService) ([]document.Task, error) {
+	tasks, err := mine(s, func(own *document.TaskService) ([]document.Task, error) {
 		return own.FromChat(ctx, participant.OwnerID)
 	})
+	if page.IsLocked(err) {
+		return []document.Task{}, nil
+	}
+	return tasks, err
 }
 
 // Notices answers what changes tell the person, the latest first.
@@ -265,7 +271,7 @@ func (s *CoworkTaskService) Notices(ctx context.Context) (TaskNoticeInbox, error
 	var own []document.TaskNotice
 	if s.own != nil {
 		var err error
-		if own, err = s.own.Notices(ctx, participant.OwnerID); err != nil {
+		if own, err = s.own.Notices(ctx, participant.OwnerID); err != nil && !page.IsLocked(err) {
 			return TaskNoticeInbox{}, refusedOwn(err)
 		}
 	}

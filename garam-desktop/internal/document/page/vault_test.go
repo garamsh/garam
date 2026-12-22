@@ -52,18 +52,58 @@ func TestVault_AReopenWithTheSameKeychainReadsThePageBack(t *testing.T) {
 	assert.Equal(t, "B", got.Body)
 }
 
-func TestVault_NoKeychainHoldsTheCoworkInMemoryAndWritesNothing(t *testing.T) {
+func TestVault_WithNoKeychainItIsLockedAndTakesNoWritingUntilTheKeychainAnswers(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "cowork")
-	v, err := page.Open(t.Context(), root, &pagetest.Keyring{Down: true})
+	ring := &pagetest.Keyring{Down: true}
+	v, err := page.Open(t.Context(), root, ring)
 	require.NoError(t, err)
-	assert.Error(t, v.Kept())
-	require.NoError(t, v.Put(page.Page{ID: pageID, Title: "T"}))
-
-	got, err := v.Get(pageID)
-	require.NoError(t, err)
-	assert.Equal(t, "T", got.Title)
+	assert.ErrorIs(t, v.Locked(), page.ErrLocked)
+	assert.ErrorIs(t, v.Put(page.Page{ID: pageID, Title: "T"}), page.ErrLocked)
+	assert.ErrorIs(t, v.PutBlob("shares", []byte("s")), page.ErrLocked)
+	_, err = v.Get(pageID)
+	assert.ErrorIs(t, err, page.ErrLocked, "it is not answered as a page that is not there")
+	_, err = v.All()
+	assert.ErrorIs(t, err, page.ErrLocked)
 	entries, err := os.ReadDir(root)
-	assert.True(t, os.IsNotExist(err) || len(entries) == 0, "nothing is written without a keychain")
+	require.NoError(t, err)
+	assert.Empty(t, entries, "nothing is written")
+
+	ring.Down = false
+	require.NoError(t, v.Unlock(t.Context(), func(*page.Vault) error { return nil }))
+	require.NoError(t, v.Locked())
+	require.NoError(t, v.Put(page.Page{ID: pageID, Title: "T"}))
+}
+
+func TestVault_AKeyringThatStaysLockedIsNotTakenForOneWithNoKey(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "cowork")
+	ring := &pagetest.Keyring{}
+	v, err := page.Open(t.Context(), root, ring)
+	require.NoError(t, err)
+	require.NoError(t, v.Put(page.Page{ID: pageID, Title: "Kept before"}))
+	key, err := ring.Get(t.Context(), page.KeyRef)
+	require.NoError(t, err)
+	sealed, err := os.ReadFile(filepath.Join(root, pageID+".cw"))
+	require.NoError(t, err)
+
+	ring.Shut = true
+	again, err := page.Open(t.Context(), root, ring)
+	require.NoError(t, err)
+	assert.ErrorIs(t, again.Locked(), page.ErrLocked)
+	assert.ErrorIs(t, again.Put(page.Page{ID: pageID, Title: "Over it"}), page.ErrLocked)
+	assert.ErrorIs(t, again.Remove(pageID), page.ErrLocked)
+	assert.ErrorIs(t, again.Unlock(t.Context(), func(*page.Vault) error { return nil }), page.ErrLocked)
+	left, err := os.ReadFile(filepath.Join(root, pageID+".cw"))
+	require.NoError(t, err)
+	assert.Equal(t, sealed, left)
+
+	ring.Shut = false
+	require.NoError(t, again.Unlock(t.Context(), func(*page.Vault) error { return nil }))
+	got, err := again.Get(pageID)
+	require.NoError(t, err)
+	assert.Equal(t, "Kept before", got.Title)
+	now, err := ring.Get(t.Context(), page.KeyRef)
+	require.NoError(t, err)
+	assert.Equal(t, key, now, "no key was made over the one kept")
 }
 
 func TestVault_AMissingKeyOverExistingFilesIsLostAndMakesNoNewKey(t *testing.T) {
@@ -75,7 +115,7 @@ func TestVault_AMissingKeyOverExistingFilesIsLostAndMakesNoNewKey(t *testing.T) 
 	fresh := &pagetest.Keyring{}
 	lost, err := page.Open(t.Context(), root, fresh)
 	require.NoError(t, err)
-	assert.ErrorIs(t, lost.Kept(), page.ErrKeyLost)
+	assert.ErrorIs(t, lost.Locked(), page.ErrKeyLost)
 	_, err = lost.Get(pageID)
 	assert.Error(t, err, "sealed files are not read without their key")
 	_, err = fresh.Get(t.Context(), page.KeyRef)

@@ -16,6 +16,9 @@ import (
 func (s *Store) Keep(n document.Node, history []document.NodeVersion) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	return s.keep(n, history)
 }
 

@@ -114,6 +114,9 @@ func (s *Store) siblings(parent string) []page.Page {
 func (s *Store) Pages(_ context.Context, trashed bool) ([]document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	out := []document.CoworkPage{}
 	for _, p := range s.pages {
 		listed := !s.inTrash(p)
@@ -134,6 +137,9 @@ func (s *Store) Pages(_ context.Context, trashed bool) ([]document.CoworkPage, e
 func (s *Store) Page(_ context.Context, id string) (document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.CoworkPage{}, err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return document.CoworkPage{}, err
@@ -146,6 +152,9 @@ func (s *Store) Page(_ context.Context, id string) (document.CoworkPage, error) 
 func (s *Store) PageNode(_ context.Context, id string) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return document.Node{}, err
@@ -205,6 +214,9 @@ func (s *Store) place(p *page.Page, after string) error {
 func (s *Store) CreatePage(_ context.Context, author, parent, after string) (document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.CoworkPage{}, err
+	}
 	if parent != "" {
 		if _, err := s.pageByID(parent); err != nil {
 			return document.CoworkPage{}, err
@@ -228,6 +240,9 @@ func (s *Store) CreatePage(_ context.Context, author, parent, after string) (doc
 func (s *Store) ChangePage(_ context.Context, editor, id string, e document.CoworkPageEdit) (document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.CoworkPage{}, err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return document.CoworkPage{}, err
@@ -252,6 +267,9 @@ func (s *Store) ChangePage(_ context.Context, editor, id string, e document.Cowo
 func (s *Store) SetPageValues(_ context.Context, editor, id string, values map[string]json.RawMessage) (document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.CoworkPage{}, err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return document.CoworkPage{}, err
@@ -287,6 +305,9 @@ func (s *Store) SetPageValues(_ context.Context, editor, id string, values map[s
 func (s *Store) SetPageSheet(_ context.Context, editor, id string, sheet cowork.Sheet, version int) (document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.CoworkPage{}, err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return document.CoworkPage{}, err
@@ -318,6 +339,9 @@ func (s *Store) SetPageSheet(_ context.Context, editor, id string, sheet cowork.
 func (s *Store) MovePage(_ context.Context, editor, id, parent, after string) (document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.CoworkPage{}, err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return document.CoworkPage{}, err
@@ -343,6 +367,9 @@ func (s *Store) MovePage(_ context.Context, editor, id, parent, after string) (d
 func (s *Store) TrashPage(_ context.Context, editor, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return err
@@ -358,6 +385,9 @@ func (s *Store) TrashPage(_ context.Context, editor, id string) error {
 func (s *Store) RestorePage(_ context.Context, editor, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return err
@@ -377,6 +407,9 @@ func (s *Store) RestorePage(_ context.Context, editor, id string) error {
 func (s *Store) PurgePage(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return err
@@ -418,6 +451,9 @@ func (s *Store) history(id string) ([]page.Version, error) {
 func (s *Store) PageVersions(_ context.Context, id string) ([]document.CoworkPageVersion, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	if _, err := s.pageByID(id); err != nil {
 		return nil, err
 	}
@@ -448,6 +484,9 @@ func (s *Store) pageVersion(id string, n int) (page.Version, error) {
 func (s *Store) NamePageVersion(_ context.Context, id string, version int, name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	if _, err := s.pageByID(id); err != nil {
 		return err
 	}
@@ -481,6 +520,9 @@ func (s *Store) under(id string) []string {
 func (s *Store) RevertPage(_ context.Context, editor, id string, version int, under bool) (document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.CoworkPage{}, err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return document.CoworkPage{}, err
@@ -537,6 +579,9 @@ func (s *Store) revertUnder(editor, id string, at time.Time) error {
 func (s *Store) TakeBackPage(_ context.Context, editor, id, who string, since int) (document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.CoworkPage{}, err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return document.CoworkPage{}, err
@@ -607,6 +652,9 @@ func propertyIDs(a, b map[cowork.PropertyID]json.RawMessage) []cowork.PropertyID
 func (s *Store) QueryPageView(_ context.Context, id string, layout cowork.Layout) ([]document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return nil, err

@@ -103,6 +103,9 @@ func (c *conversations) retell(i, j int, was string) {
 func (s *Store) CommentNotices(_ context.Context, who string) ([]document.TaskNotice, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	out := []document.TaskNotice{}
 	memory := s.reservedID("memory")
 	for _, p := range s.pages {
@@ -135,6 +138,9 @@ func (s *Store) ReadCommentNotices(_ context.Context, who string, ids []string) 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	for id := range s.pages {
 		c, err := s.load(id)
 		if err != nil {

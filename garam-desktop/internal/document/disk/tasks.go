@@ -179,6 +179,9 @@ func (s *Store) held(id string) (page.Page, error) {
 func (s *Store) TaskPages(_ context.Context) ([]document.TaskPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	out := []document.TaskPage{}
 	memory := s.reservedID("memory")
 	for _, p := range s.pages {
@@ -198,6 +201,9 @@ func (s *Store) TaskPages(_ context.Context) ([]document.TaskPage, error) {
 func (s *Store) TaskPage(_ context.Context, id string) (document.TaskPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.TaskPage{}, err
+	}
 	p, err := s.held(id)
 	if err != nil {
 		return document.TaskPage{}, err
@@ -211,6 +217,9 @@ func (s *Store) TaskPage(_ context.Context, id string) (document.TaskPage, error
 func (s *Store) ChangeTaskPage(_ context.Context, editor, id string, change func(*document.TaskPage) error) (document.TaskPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.TaskPage{}, err
+	}
 	p, err := s.held(id)
 	if err != nil {
 		return document.TaskPage{}, err
@@ -222,6 +231,9 @@ func (s *Store) ChangeTaskPage(_ context.Context, editor, id string, change func
 func (s *Store) MakeTaskPage(_ context.Context, author, id, parent, title, body string, change func(*document.TaskPage) error) (document.TaskPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.TaskPage{}, err
+	}
 	if p, ok := s.pages[id]; ok && id != "" {
 		return s.taskPage(p)
 	}

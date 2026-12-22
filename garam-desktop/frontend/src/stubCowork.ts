@@ -272,7 +272,8 @@ function fakePages(space: {
       watchers.add(changed);
       return () => void watchers.delete(changed);
     },
-    notices: async () => ({ notice: "", damaged: "" }),
+    notices: async () => ({ locked: "", damaged: "" }),
+    unlock: async () => {},
   };
 }
 

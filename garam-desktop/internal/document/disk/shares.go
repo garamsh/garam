@@ -50,10 +50,15 @@ func (s *Shares) write(all map[string]document.ShareState) error {
 	return s.vault.PutBlob(sharesBlob, data)
 }
 
-// Shared answers every shared page's state, by node ID.
+// Shared answers every shared page's state, by node ID, and none while
+// the Cowork is locked, when nothing of a shared page is brought in
+// step.
 func (s *Shares) Shared(_ context.Context) (map[string]document.ShareState, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.vault.Locked() != nil {
+		return map[string]document.ShareState{}, nil
+	}
 	return s.read()
 }
 

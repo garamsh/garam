@@ -153,7 +153,10 @@ func main() {
 			application.NewService(app.NewAutomationService(hub.Automations, automations)),
 			application.NewService(app.NewDocumentService(hub.Documents)),
 			application.NewService(coworkNodes),
-			application.NewService(app.NewCoworkPageService(cowork, signedIn, coworkNodes)),
+			application.NewService(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes), func(ctx context.Context) error {
+				// A locked Cowork took none of the hub's documents at start.
+				return app.MoveDocuments(ctx, hub.Documents, cowork)
+			})),
 			application.NewService(app.NewCoworkTaskService(hub.Tasks, signedIn)),
 			application.NewService(app.NewCoworkUnsentService(unsent)),
 			application.NewService(shares),

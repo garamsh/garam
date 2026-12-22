@@ -7,6 +7,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -305,7 +306,12 @@ func (s *MessageService) HeldTasks(ctx context.Context) ([]bottool.HeldTask, err
 	if s.held == nil {
 		return []bottool.HeldTask{}, nil
 	}
-	return s.held.List(ctx)
+	held, err := s.held.List(ctx)
+	if page.IsLocked(err) {
+		// Held in the locked personal Cowork, which says so itself.
+		return []bottool.HeldTask{}, nil
+	}
+	return held, err
 }
 
 // ApproveTask does the held task as its bot wrote it, once, and where
@@ -336,7 +342,12 @@ func (s *MessageService) HeldComments(ctx context.Context) ([]bottool.HeldCommen
 	if s.held == nil {
 		return []bottool.HeldComment{}, nil
 	}
-	return s.held.Comments(ctx)
+	held, err := s.held.Comments(ctx)
+	if page.IsLocked(err) {
+		// Held in the locked personal Cowork, which says so itself.
+		return []bottool.HeldComment{}, nil
+	}
+	return held, err
 }
 
 // ApproveComment makes the held comment as its bot wrote it, once, and

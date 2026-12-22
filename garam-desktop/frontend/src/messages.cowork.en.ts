@@ -163,7 +163,7 @@ export const coworkEn = {
   "cowork.search": "Search",
   "cowork.copyOf": "{name} (copy)",
   "cowork.movedToTrash": "Moved “{name}” to trash.",
-  "cowork.notice": "Old notes are not shown: {reason}",
+  "cowork.unlock": "Unlock keyring",
   "cowork.damaged": "Some notes could not be opened: {reason}",
   "cowork.onlyYou": "Only you",
   "cowork.youAnd": "You and {n} more",

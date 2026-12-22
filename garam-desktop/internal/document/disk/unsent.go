@@ -18,11 +18,49 @@ import (
 // a reply and not sent, and which tasks of an organization a message of
 // a chat was made into (ADR-0377), apart for each space: the
 // organization's slug, empty for the person's own. It is a person's, so
-// it is sealed with the Cowork's other files (ADR-0371), and stays in
-// memory alone where they do.
+// it is sealed with the Cowork's other files (ADR-0371), and refused
+// where they are locked.
 type Unsent struct {
 	vault *page.Vault
+	left  *leftAccount
 	mu    sync.Mutex
+}
+
+// leftAccount is what was said of the account while the Cowork was
+// locked, applied once it opens, so that one account's records are
+// never read under another.
+type leftAccount struct {
+	mu      sync.Mutex
+	account string
+	forget  bool
+}
+
+// keep records what was said where vault is locked, and says whether it
+// is. It asks under l.mu, so that nothing is recorded after apply ran.
+func (l *leftAccount) keep(vault *page.Vault, record func()) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if vault.Locked() == nil {
+		return false
+	}
+	record()
+	return true
+}
+
+func (l *leftAccount) apply(u *Unsent) error {
+	l.mu.Lock()
+	forget, account := l.forget, l.account
+	l.forget, l.account = false, ""
+	l.mu.Unlock()
+	if forget {
+		if err := u.ForgetOrganizations(); err != nil {
+			return err
+		}
+	}
+	if account != "" {
+		return u.KeepFor(account)
+	}
+	return nil
 }
 
 // The sealed records they are kept in. The organizations' are the
@@ -41,7 +79,7 @@ func blobOf(space string) string {
 }
 
 // Unsent answers what is kept unsent beside this Cowork's pages.
-func (s *Store) Unsent() *Unsent { return &Unsent{vault: s.vault} }
+func (s *Store) Unsent() *Unsent { return &Unsent{vault: s.vault, left: &s.left} }
 
 // unsent is the record, keyed inside it since a reply's key holds
 // spaces and slashes and names no file.
@@ -189,6 +227,9 @@ func (u *Unsent) KeepCard(space, message, page string) error {
 func (u *Unsent) KeepFor(account string) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	if u.left.keep(u.vault, func() { u.left.account = account }) {
+		return nil
+	}
 	// Any organization's slug names the one record they share.
 	all, err := u.read("any")
 	if err != nil {
@@ -210,5 +251,8 @@ func (u *Unsent) KeepFor(account string) error {
 func (u *Unsent) ForgetOrganizations() error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	if u.left.keep(u.vault, func() { u.left.forget, u.left.account = true, "" }) {
+		return nil
+	}
 	return u.vault.RemoveBlob(orgsBlob)
 }

@@ -33,6 +33,9 @@ func writable(n document.Node, reach string) error {
 func (s *Store) Children(_ context.Context, parent string) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	parent, err := document.CleanPath(parent)
 	if err != nil {
 		return nil, err
@@ -55,6 +58,9 @@ func (s *Store) Children(_ context.Context, parent string) ([]document.Node, err
 func (s *Store) Node(_ context.Context, id string) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	return s.find(id)
 }
 
@@ -62,6 +68,9 @@ func (s *Store) Node(_ context.Context, id string) (document.Node, error) {
 func (s *Store) CreateNode(_ context.Context, author string, d document.NodeDraft) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	return s.create(author, d, "")
 }
 
@@ -120,6 +129,9 @@ func (s *Store) create(author string, d document.NodeDraft, reach string) (docum
 func (s *Store) ChangeNode(_ context.Context, editor, id string, c document.NodeChange) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	return s.change(editor, id, c, "")
 }
 
@@ -308,6 +320,9 @@ func (s *Store) relocate(editor string, cur document.Node, parent, name string, 
 func (s *Store) MoveNode(_ context.Context, editor, id string, m document.NodeMove) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	cur, err := s.find(id)
 	if err != nil {
 		return document.Node{}, err
@@ -345,6 +360,9 @@ func (s *Store) MoveNode(_ context.Context, editor, id string, m document.NodeMo
 func (s *Store) TrashNode(_ context.Context, editor, id string) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	cur, err := s.find(id)
 	if err != nil {
 		return document.Node{}, err
@@ -364,6 +382,9 @@ func (s *Store) TrashNode(_ context.Context, editor, id string) (document.Node, 
 func (s *Store) RestoreNode(_ context.Context, editor, id string) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	cur, err := s.find(id)
 	if err != nil {
 		return document.Node{}, err
@@ -406,6 +427,9 @@ func (s *Store) RestoreNode(_ context.Context, editor, id string) (document.Node
 func (s *Store) PurgeNode(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	cur, err := s.find(id)
 	if err != nil {
 		return err
@@ -448,6 +472,9 @@ func (s *Store) version(id string, v int) (document.NodeVersion, error) {
 func (s *Store) Versions(_ context.Context, id string) ([]document.NodeVersion, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	if _, err := s.find(id); err != nil {
 		return nil, err
 	}
@@ -472,6 +499,9 @@ func (s *Store) Versions(_ context.Context, id string) ([]document.NodeVersion, 
 func (s *Store) Version(_ context.Context, id string, v int) (document.NodeVersion, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.NodeVersion{}, err
+	}
 	if _, err := s.find(id); err != nil {
 		return document.NodeVersion{}, err
 	}
@@ -484,6 +514,9 @@ func (s *Store) Version(_ context.Context, id string, v int) (document.NodeVersi
 func (s *Store) Search(_ context.Context, under, query string) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	under, err := document.CleanPath(under)
 	if err != nil {
 		return nil, err
@@ -525,6 +558,9 @@ func (s *Store) search(under, query string) ([]document.Node, error) {
 func (s *Store) PutFile(_ context.Context, editor, id string, data []byte) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	cur, err := s.find(id)
 	if err != nil {
 		return document.Node{}, err
@@ -563,6 +599,9 @@ func (s *Store) PutFile(_ context.Context, editor, id string, data []byte) (docu
 func (s *Store) File(_ context.Context, id string) (document.Node, []byte, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, nil, err
+	}
 	n, err := s.find(id)
 	if err != nil {
 		return document.Node{}, nil, err
@@ -588,6 +627,9 @@ func (s *Store) File(_ context.Context, id string) (document.Node, []byte, error
 func (s *Store) Tree(_ context.Context) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	out := []document.Node{}
 	err := s.walk("", func(n document.Node) error {
 		if n.Reserved != "" || document.InTrash(n.Path) || document.InMemory(n.Path) {
@@ -619,6 +661,9 @@ func (s *Store) items(t document.NodeType, keep func(document.Node) bool) ([]doc
 func (s *Store) MySchedule(_ context.Context) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	now := s.now()
 	out, err := s.items(document.NodeSchedule, func(n document.Node) bool {
 		if n.Schedule == nil {
@@ -643,6 +688,9 @@ func (s *Store) MySchedule(_ context.Context) ([]document.Node, error) {
 func (s *Store) MyTodos(_ context.Context) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	out, err := s.items(document.NodeTodo, func(n document.Node) bool {
 		return n.Todo != nil && n.Todo.Status != document.TodoDone
 	})
@@ -668,6 +716,9 @@ func (s *Store) MyTodos(_ context.Context) ([]document.Node, error) {
 func (s *Store) RecordRun(_ context.Context, bot, id string, r document.TodoRun) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	cur, err := s.find(id)
 	if err != nil {
 		return document.Node{}, err

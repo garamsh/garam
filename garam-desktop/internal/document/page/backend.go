@@ -6,9 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strings"
-	"sync"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -19,15 +17,6 @@ const (
 	// ext ends the name of every sealed file.
 	ext = ".cw"
 )
-
-// backend keeps sealed files by name.
-type backend interface {
-	read(name string) ([]byte, error)
-	write(name string, data []byte) error
-	remove(name string) error
-	// names lists the files held, sorted.
-	names() ([]string, error)
-}
 
 // dirBackend keeps the files in one folder, 0700, each 0600.
 type dirBackend struct{ root string }
@@ -105,50 +94,5 @@ func (d dirBackend) names() ([]string, error) {
 			out = append(out, e.Name())
 		}
 	}
-	return out, nil
-}
-
-// memoryBackend keeps the files of a session whose keychain did not
-// answer: in the process and nowhere else.
-type memoryBackend struct {
-	mu    sync.Mutex
-	files map[string][]byte
-}
-
-func (m *memoryBackend) read(name string) ([]byte, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	data, ok := m.files[name]
-	if !ok {
-		return nil, fs.ErrNotExist
-	}
-	return append([]byte(nil), data...), nil
-}
-
-func (m *memoryBackend) write(name string, data []byte) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.files == nil {
-		m.files = map[string][]byte{}
-	}
-	m.files[name] = append([]byte(nil), data...)
-	return nil
-}
-
-func (m *memoryBackend) remove(name string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	delete(m.files, name)
-	return nil
-}
-
-func (m *memoryBackend) names() ([]string, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	out := make([]string, 0, len(m.files))
-	for n := range m.files {
-		out = append(out, n)
-	}
-	sort.Strings(out)
 	return out, nil
 }

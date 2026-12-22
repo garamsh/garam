@@ -2758,7 +2758,7 @@ ADRs:
   — a personal space keeps its Cowork on this PC as `lib/cowork` pages
   sealed under a key in the keychain, in files named by ID; the old
   tree is reshaped at the first start and nothing is written without a
-  keychain; supersedes 0290; accepted
+  keychain; supersedes 0290; accepted; decision 4 superseded by 0385
 
 - [0372](./adr/0372-the-desktops-token-broker-exchanges-the-sessions-key-signed-bot-assertion-for-the-services-it-is-given-and-binds-them-to-every-bot-of-the-pc-the-personal-ones-included.md)
   — the desktop's broker exchanges a bot assertion the session's key
@@ -2797,7 +2797,8 @@ ADRs:
   index of GRNs and times; a bot looks in its Inbox when its owner says
   so, no task or mention wakes it, and a subscription bot runs nothing
   by itself; supersedes 0281 and 0295 decision 5 in part, amends 0320
-  and 0335; added to by 0380; superseded in part by 0383; accepted, not built
+  and 0335; added to by 0380; superseded in part by 0383 and 0385;
+  accepted, not built
 
 - [0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
   — a desktop Inbox row is the title and time over the sender, their
@@ -2822,7 +2823,7 @@ ADRs:
   a mention and a reply tell by a notice that holds no word, and wake no
   bot; a shared personal page's conversations come home before its copy
   is deleted; supersedes 0299, 0363 and 0377 in part; superseded in part
-  by 0382; accepted, not built
+  by 0382 and 0385; accepted, not built
 - [0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)
   — a task whose assignee changes takes back every open question, by one
   function of `lib/cowork`; adds to 0377; accepted
@@ -2842,3 +2843,8 @@ ADRs:
   its own key, the workspace holding a ten-minute tool token relayed by
   the tool proxy; supersedes 0377 decision 11 in part; accepted, the
   server's rule not built
+- [0385](./adr/0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)
+  — the personal Cowork takes no reading or writing while the keychain
+  gives no key, says so with a button that asks again, and holds nothing
+  in memory as if kept; supersedes 0371 decision 4, and what 0377 and
+  0379 say of holding it in memory, in part; accepted

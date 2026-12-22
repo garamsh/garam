@@ -214,6 +214,9 @@ func threadOf(t conversation) document.CommentThread {
 func (s *Store) Conversations(_ context.Context, id string, q document.CommentQuery) (document.CommentList, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.CommentList{}, err
+	}
 	p, c, err := s.opened(id)
 	if err != nil {
 		return document.CommentList{}, err
@@ -260,6 +263,9 @@ func (s *Store) Conversations(_ context.Context, id string, q document.CommentQu
 func (s *Store) HoldsComment(_ context.Context, pageID, id string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return false, err
+	}
 	_, c, err := s.opened(pageID)
 	if err != nil {
 		return false, err
@@ -338,6 +344,9 @@ func (c *conversations) open() int {
 func (s *Store) AddComment(_ context.Context, author, id string, d document.CommentDraft) (document.Comment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Comment{}, err
+	}
 	p, c, err := s.opened(id)
 	if err != nil {
 		return document.Comment{}, err
@@ -402,6 +411,9 @@ func (s *Store) AddComment(_ context.Context, author, id string, d document.Comm
 func (s *Store) ChangeComment(_ context.Context, who, pageID, id string, change document.CommentChange) (document.Comment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Comment{}, err
+	}
 	_, c, err := s.opened(pageID)
 	if err != nil {
 		return document.Comment{}, err
@@ -452,6 +464,9 @@ func (s *Store) ChangeComment(_ context.Context, who, pageID, id string, change 
 func (s *Store) DeleteComment(_ context.Context, who, pageID, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	_, c, err := s.opened(pageID)
 	if err != nil {
 		return err
@@ -486,6 +501,9 @@ func (s *Store) DeleteComment(_ context.Context, who, pageID, id string) error {
 func (s *Store) BringHome(_ context.Context, id, copyBody string, threads []document.CopiedThread) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	p, c, err := s.opened(id)
 	if err != nil {
 		return err
@@ -571,6 +589,9 @@ func btoi(b bool) int {
 func (s *Store) CopyStays(_ context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	_, c, err := s.opened(id)
 	if errors.Is(err, document.ErrUnknownNode) {
 		return nil
@@ -587,6 +608,9 @@ func (s *Store) CopyStays(_ context.Context, id string) error {
 func (s *Store) SetAsideComments(_ context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	if _, err := s.pageByID(id); err != nil {
 		return err
 	}
@@ -605,6 +629,9 @@ func (s *Store) SetAsideComments(_ context.Context, id string) error {
 func (s *Store) CopyState(_ context.Context, id string, state document.CommentsState) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return false, err
+	}
 	_, c, err := s.opened(id)
 	if errors.Is(err, document.ErrUnknownNode) {
 		return false, nil
@@ -626,6 +653,9 @@ func (s *Store) CopyState(_ context.Context, id string, state document.CommentsS
 func (s *Store) CopyGone(_ context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	_, c, err := s.opened(id)
 	if errors.Is(err, document.ErrUnknownNode) {
 		return nil
@@ -647,6 +677,9 @@ func (s *Store) CopyGone(_ context.Context, id string) error {
 func (s *Store) PageDeleted(_ context.Context, id string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return false, err
+	}
 	if _, ok := s.pages[id]; ok {
 		return false, nil
 	}
@@ -662,6 +695,9 @@ func (s *Store) PageDeleted(_ context.Context, id string) (bool, error) {
 func (s *Store) PageText(_ context.Context, id string, version int) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return "", err
+	}
 	p, err := s.pageByID(id)
 	if err != nil {
 		return "", err

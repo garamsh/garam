@@ -201,7 +201,7 @@ got no answer may have been made, and its draft says so. A page search
 leaves tasks out, and a listing without tasks leaves out the pages under
 them too. A task and a reply not yet sent, and the cards of a chat, are
 kept on this PC by organization, sealed as the personal Cowork's pages
-are and held in memory alone where there is no keychain. The
+are and not kept while the Cowork is locked. The
 organizations' are a record of their own, thrown away where it does not
 open, which does not keep the person from being known. Leaving an
 account forgets what was kept of its organizations, as does another
@@ -754,10 +754,13 @@ keyring, and calls the connectors' servers itself.
   first start the markdown tree of ADR-0290 is read, sealed, read back
   and only then removed; a value with no slot is kept verbatim. With no
   keychain, an unreadable key, or a key missing over sealed files, the
-  Cowork is held in memory for the session and nothing on disk is read,
-  written or removed; the screen says so, and names a damaged file, in
-  one line each. The screens reach pages by ID. The rest of the desktop
-  still reaches them through a projection onto nodes by path (`.trash` and `.memory` are
+  Cowork is locked: a person and a bot are refused every read and write,
+  nothing on disk is read, written or removed, and the screen says so in
+  one line with a button that asks the keychain again, which opens the
+  files without a restart. An organization's Cowork and the chat go on
+  ([ADR-0385](./adr/0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)).
+  A damaged file is named in one line. The screens reach pages by ID.
+  The rest of the desktop still reaches them through a projection onto nodes by path (`.trash` and `.memory` are
   two reserved pages), and a bot reaches them through `bottool`; moving
   those onto IDs is unbuilt
   ([ADR-0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md),
@@ -791,9 +794,8 @@ keyring, and calls the connectors' servers itself.
   [ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
   An organization's page and one shared with the person keep them on
   the platform. A personal page keeps them beside it, sealed under its
-  key in a file named by the page alone, in memory where no keychain
-  answers, deleted for good with the page; every write of the body
-  carries their places. Comments made before a page is shared stay on
+  key in a file named by the page alone, deleted for good with the page;
+  every write of the body carries their places. Comments made before a page is shared stay on
   the PC. While it is shared, new conversations begin on the copy and
   the page answers both, this PC's own marked as not shared. A caller
   reading, answering or changing a conversation of a personal page

@@ -214,11 +214,11 @@ export interface CoworkFile {
 }
 
 /**
- * CoworkNotices are what the person is told of their own Cowork: why
- * old notes cannot be opened, and which files are damaged.
+ * CoworkNotices are what the person is told of their own Cowork: the
+ * code of why it takes no writing, and which files are damaged.
  */
 export interface CoworkNotices {
-    "notice": string;
+    "locked": string;
     "damaged": string;
 }
 

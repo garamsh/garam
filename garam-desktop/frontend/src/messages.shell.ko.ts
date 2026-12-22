@@ -139,6 +139,9 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.document.too_large": "문서 내용은 {kib} KiB 이하여야 합니다.",
   "error.document.encoding":
     "문서는 UTF-8 텍스트여야 하며, 탭과 줄바꿈 외의 제어 문자는 넣을 수 없습니다.",
+  "error.cowork.locked": "Cowork를 쓰려면 이 PC의 키링 잠금을 풀어야 합니다.",
+  "error.cowork.key_lost":
+    "키링에 열쇠가 없어 Cowork가 봉인된 채로 남아 있습니다.",
   "error.cowork.name":
     "이름은 한 줄에 1~{max}자이며 빗금을 담지 않고 점으로 시작하지 않습니다.",
   "error.cowork.type":

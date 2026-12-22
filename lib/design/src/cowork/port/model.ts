@@ -326,6 +326,9 @@ export interface TaskDraft {
   buttons: TaskButton[];
   // What it is made from: a comment, as `comment/<page>/<comment>`.
   origin?: string;
+  // When it was first sent with no answer yet: the task may have been
+  // made all the same.
+  tried?: number;
   // The task it was sent as, where its line is not in the body yet.
   sent?: string;
 }

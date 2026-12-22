@@ -425,7 +425,7 @@ function SpaceCowork({
   // it changes.
   const open = useRef<(page: string) => void>(() => {});
   open.current = go;
-  const tasks = useTaskEnv(core, space, open, port.getPage);
+  const tasks = useTaskEnv(core, space, open, port);
   const openComment = useRef<(page: string, comment: string) => void>(() => {});
   openComment.current = go;
   // What the open page's list of comments left out.

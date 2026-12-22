@@ -197,7 +197,10 @@ of one shape for both spaces: the personal tasks from this PC's pages, an
 organization's through the public API, each call ended within a bound
 time and answered with status 0 past it, when the call is cancelled, and
 a refusal with the status and code the server gave. A task asked for that
-got no answer may have been made, and its draft says so. A page search
+got no answer may have been made, and its draft says so, kept as sent
+before the call goes. A page under the draft's page that was made as the
+draft says and that no line names is taken as its task, looked for as the
+page is opened and before it is sent again. A page search
 leaves tasks out, and a listing without tasks leaves out the pages under
 them too. A task and a reply not yet sent, and the cards of a chat, are
 kept on this PC by organization, sealed as the personal Cowork's pages

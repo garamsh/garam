@@ -14,14 +14,16 @@ export function useTaskEnv(
   core: CoworkCore,
   space: string,
   open: RefObject<(page: string) => void>,
-  getPage: CoworkPort["getPage"],
+  pages: Pick<CoworkPort, "getPage" | "listPages">,
 ): TaskEnv | undefined {
   const t = useT();
   const port = useMemo(
     () =>
       core.tasks && {
         ...taskPort(core.tasks, space, (page) => open.current(page)),
-        getPage: (id: string) => answeredInTime(getPage(id)),
+        getPage: (id: string) => answeredInTime(pages.getPage(id)),
+        listPages: (...args: Parameters<CoworkPort["listPages"]>) =>
+          answeredInTime(pages.listPages(...args)),
       },
     [core, space],
   );

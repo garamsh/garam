@@ -1,7 +1,13 @@
 import { vi } from "vitest";
 
 import type { TaskEnv } from "../cowork/env/env";
-import type { Party, Question, Task, TaskDraft } from "../cowork/port/model";
+import type {
+  Page,
+  Party,
+  Question,
+  Task,
+  TaskDraft,
+} from "../cowork/port/model";
 import { makePage } from "./cowork";
 
 export const me: Party = { id: "me", name: "Me", bot: false };
@@ -76,6 +82,7 @@ export function taskEnv(
     readReply: vi.fn(async (key: string) => replies[key] ?? ""),
     keepReply: vi.fn(async () => {}),
     dropReply: vi.fn(async () => {}),
+    listPages: vi.fn(async () => [] as Page[]),
     getPage: vi.fn(async (id: string) =>
       makePage(id, {
         blocks: [{ id: "x", type: "p", text: "How it begins", by: "me" }],

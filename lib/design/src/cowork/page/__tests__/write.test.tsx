@@ -9,6 +9,7 @@ import {
   dropAll,
   holdsAny,
   keepAll,
+  lose,
   stranded,
   usePage,
 } from "../use-page";
@@ -435,9 +436,9 @@ describe("a screen taken down and brought back over the same port", () => {
 describe("a page the person may no longer read", () => {
   it("is taken off the screen with what waited to be written", async () => {
     const { port, changePage } = portFor();
-    let lose = (_: Error) => {};
+    let lost = (_: Error) => {};
     vi.mocked(port.openLive).mockImplementation((_id, _on, onLost) => {
-      lose = onLost!;
+      lost = onLost!;
       return { close: vi.fn() };
     });
     const { result } = await open(port);
@@ -445,7 +446,7 @@ describe("a page the person may no longer read", () => {
     act(() => result.current.setTitle("Unsent"));
     await waitFor(() => expect(result.current.save).toBe("offline"));
 
-    act(() => lose(new Error("denied")));
+    act(() => lost(new Error("denied")));
 
     expect(result.current.page).toBeNull();
     expect(result.current.fault?.message).toBe("denied");
@@ -460,9 +461,9 @@ describe("a page the person may no longer read", () => {
 
   it("stays off the screen when a write that was out is kept after all", async () => {
     const { port, changePage } = portFor();
-    let lose = (_: Error) => {};
+    let lost = (_: Error) => {};
     vi.mocked(port.openLive).mockImplementation((_id, _on, onLost) => {
-      lose = onLost!;
+      lost = onLost!;
       return { close: vi.fn() };
     });
     const { result } = await open(port);
@@ -473,7 +474,7 @@ describe("a page the person may no longer read", () => {
     const was = result.current.page!;
     act(() => result.current.setTitle("Out"));
 
-    act(() => lose(new Error("denied")));
+    act(() => lost(new Error("denied")));
     await act(async () =>
       answer({ ...was, title: "Out", version: was.version + 1 }),
     );
@@ -496,6 +497,51 @@ describe("a page the person may no longer read", () => {
     act(() => dropAll(port));
     expect(stranded(port)).toEqual([]);
     expect(holdsAny(port)).toBe(false);
+  });
+});
+
+describe("writing left behind on a page then lost", () => {
+  const leftOffline = async () => {
+    const made = portFor();
+    const screen = await open(made.port);
+    made.changePage.mockRejectedValue(new TypeError("offline"));
+    act(() => screen.result.current.setTitle("Left behind"));
+    await waitFor(() => expect(screen.result.current.save).toBe("offline"));
+    await act(async () => screen.unmount());
+    expect(stranded(made.port)).toEqual([]);
+    return made.port;
+  };
+  const titles = (port: CoworkPort) => stranded(port).map((s) => s.title);
+
+  it("is to be copied or given up where the page does not open again", async () => {
+    const port = await leftOffline();
+    vi.mocked(port.getPage).mockRejectedValue(refusal(404));
+
+    const { result } = renderHook(() => usePage(port, "p"));
+
+    await waitFor(() => expect(result.current.fault).toBeTruthy());
+    expect(titles(port)).toEqual(["Left behind"]);
+    act(() => discard(port, "p"));
+    expect(holdsAny(port)).toBe(false);
+  });
+
+  it("waits to be written where the page could not be read for now", async () => {
+    const port = await leftOffline();
+    vi.mocked(port.getPage).mockRejectedValue(refusal(500));
+
+    const { result } = renderHook(() => usePage(port, "p"));
+
+    await waitFor(() => expect(result.current.fault).toBeTruthy());
+    expect(titles(port)).toEqual([]);
+    expect(holdsAny(port)).toBe(true);
+  });
+
+  it("is stranded by a host that turns the person away unopened", async () => {
+    const port = await leftOffline();
+
+    lose(port, "p");
+
+    expect(titles(port)).toEqual(["Left behind"]);
   });
 });
 

@@ -33,7 +33,7 @@ export interface Team {
 // An app's tasks (ADR-0377): what they are read and written through, and
 // their words, which an app without them does not hold.
 export interface TaskEnv {
-  port: TaskPort & Pick<CoworkPort, "getPage">;
+  port: TaskPort & Pick<CoworkPort, "getPage" | "listPages">;
   t: (word: TaskWord, vars?: Record<string, string | number>) => string;
 }
 

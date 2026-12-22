@@ -71,6 +71,8 @@ export function useDrafts(page: string) {
           : [...now, draft],
       );
       if (port) inTurn(draft.id, () => port.keepTaskDraft(draft));
+      // Settles once the device holds it, or could not.
+      return queue.current;
     },
     [port, inTurn],
   );

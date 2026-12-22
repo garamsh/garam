@@ -58,7 +58,7 @@ export function useTaskScreenEnv({
   const open = useRef<(page: string) => void>(() => {});
   open.current = (page) => openCowork?.(space, page);
   const pages = portFor(core, space, account ?? "");
-  const tasks = useTaskEnv(core, space, open, pages.getPage);
+  const tasks = useTaskEnv(core, space, open, pages);
   const openComment = useRef<(page: string, comment: string) => void>(() => {});
   openComment.current = (page, comment) => openCowork?.(space, page, comment);
   const comments = useCommentEnv(core, space, openComment, pages.roleOn!);

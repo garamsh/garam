@@ -34,6 +34,7 @@ import { fileBlock } from "../media/media";
 import type { Block, Page, TaskDraft, ViewType } from "../port/model";
 import { codeOf, refusalOf } from "../port/port";
 import { cut, MAX_TITLE, taskOf } from "../task/draft";
+import { madeAs } from "../task/made-as";
 import { QuestionCard } from "../task/question";
 import { DraftLine, TaskLine } from "../task/task-line";
 import { refuseSending, sentAs, takeToSend } from "../window/sending";
@@ -57,6 +58,14 @@ export interface BlocksActions {
   pickPage: (done: (picked: string | { title: string }) => void) => void;
   focusTitle: () => void;
 }
+
+const refused4xx = (error: unknown) =>
+  !!error &&
+  typeof error === "object" &&
+  "status" in error &&
+  typeof error.status === "number" &&
+  error.status >= 400 &&
+  error.status < 500;
 
 interface Slash {
   blockId: string;
@@ -132,6 +141,17 @@ export function Blocks({
       : [],
   );
   const drafts = useDrafts(page.id);
+  // Until the tasks are read, a page line may yet be a task's.
+  const known = !taskEnv || whole || tasksUnread;
+  // The page line pressed before then, which is opened once they are.
+  const waiting = useRef<string | null>(null);
+  const goTo = actions.go;
+  useEffect(() => {
+    const ref = waiting.current;
+    if (!known || !ref) return;
+    waiting.current = null;
+    if (!tasks.has(ref)) goTo(ref);
+  }, [known, tasks, goTo]);
   // The task, or the draft of one, whose window is open, by its line.
   const [opened, setOpened] = useState<string | null>(null);
   // The lines a reader sees: a hidden one, and one of a question the
@@ -278,14 +298,32 @@ export function Blocks({
   useLayoutEffect(() => {
     settle.current = settleDraft;
   });
+  // The pages a line or a draft names already, none of which is the task
+  // of a send that got no answer.
+  const named = () =>
+    new Set(
+      [
+        ...latest.current.map((b) => b.ref),
+        ...drafts.drafts.map((d) => d.sent),
+      ].filter((ref) => ref !== undefined),
+    );
   const sendTask = async (draft: TaskDraft) => {
     if (!taskEnv || !takeToSend(draft.id)) return;
+    const tried = { ...draft, tried: draft.tried ?? Date.now() };
     try {
-      const task = await taskEnv.port.createTask(taskOf(draft));
+      let task =
+        draft.tried === undefined
+          ? undefined
+          : await madeAs(taskEnv.port, draft, viewer, named());
+      if (!task) {
+        // Kept before it goes: the page may be left before the answer.
+        await drafts.keep(tried);
+        task = await taskEnv.port.createTask(taskOf(draft));
+      }
       // The page was left, or shows an old version, by the time it was
       // sent: its line is put in when the page can next be written.
       if (writable.current !== draft.page) {
-        drafts.keep({ ...draft, sent: task.page });
+        drafts.keep({ ...tried, sent: task.page });
         sentAs(draft.id, task.page);
         return;
       }
@@ -293,9 +331,41 @@ export function Blocks({
       setOpened(null);
       focusTask.current = settle.current(draft, task.page);
     } catch (error) {
+      // garam answered that it made nothing.
+      if (refused4xx(error)) drafts.keep({ ...draft, tried: undefined });
       refuseSending(draft.id, refusalOf(error));
     }
   };
+  // The drafts whose send got no answer before this screen was drawn are
+  // looked for once; sending one looks again.
+  const looked = useRef(new Set<string>());
+  const lost = drafts.drafts.filter(
+    (d) => d.tried !== undefined && !d.sent && !drafts.sending.has(d.id),
+  );
+  const look = useRef(async () => {});
+  useLayoutEffect(() => {
+    look.current = async () => {
+      if (!taskEnv || readOnly) return;
+      const claimed = named();
+      for (const d of lost) {
+        if (looked.current.has(d.id)) continue;
+        looked.current.add(d.id);
+        try {
+          const task = await madeAs(taskEnv.port, d, viewer, claimed);
+          if (!task || !takeToSend(d.id)) continue;
+          claimed.add(task.page);
+          drafts.keep({ ...d, sent: task.page });
+          sentAs(d.id, task.page);
+        } catch {
+          // It stays as it is: sending it asks again.
+        }
+      }
+    };
+  });
+  const lostIds = lost.map((d) => d.id).join(" ");
+  useEffect(() => {
+    if (lostIds) void look.current();
+  }, [lostIds, readOnly]);
   const sent = drafts.drafts.find((d) => d.sent !== undefined);
   useEffect(() => {
     if (sent?.sent && !readOnly) settle.current(sent, sent.sent);
@@ -738,7 +808,10 @@ export function Blocks({
               }}
               send={sendTask}
               sending={drafts.sending.has(d.id)}
-              failed={drafts.refused.get(d.id)}
+              failed={
+                drafts.refused.get(d.id) ??
+                (d.tried && !drafts.sending.has(d.id) ? "offline" : undefined)
+              }
               unkept={drafts.unkept.has(d.id)}
             />
           ));
@@ -768,7 +841,17 @@ export function Blocks({
             shut={read.get(b.ref ?? "") === null}
             close={() => closeAsk(b)}
             titleOf={(ref) => titleOf(ref) ?? read.get(ref) ?? undefined}
-            actions={actions}
+            actions={
+              b.type !== "page" || known
+                ? actions
+                : {
+                    ...actions,
+                    go: (ref) => {
+                      waiting.current = ref;
+                      setOpened(b.id);
+                    },
+                  }
+            }
             botActions={botActions}
             b={
               cell && b.rows

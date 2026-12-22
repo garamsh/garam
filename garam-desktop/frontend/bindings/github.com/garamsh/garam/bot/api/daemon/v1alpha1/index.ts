@@ -10,6 +10,7 @@ export type {
     Activity,
     CurrentTask,
     FinishedTask,
+    LeftRecords,
     Link,
     Login,
     LoginSession,

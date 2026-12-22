@@ -14,7 +14,19 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as place$0 from "../place/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * LeftRecords reads the folders that records of runs before the login
+ * folders stayed in (ACCT-8), none where the place says of none.
+ */
+export function LeftRecords(harness: string): $CancellablePromise<place$0.LeftRecords[] | null> {
+    return $Call.ByID(248059973, harness);
+}
 
 /**
  * List reads harness's accounts.

@@ -28,6 +28,8 @@ import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
 import { DoneActivity, LiveActivity } from "./TaskActivity";
+import { SignInNeeded } from "./SignIns";
+import { useAccounts } from "./signIns";
 import { Transcript } from "./Transcript";
 import { unanswered } from "./unanswered";
 import { useResent } from "./resending";
@@ -109,6 +111,8 @@ export function Conversation({
   tasks?: ChatTasksProps;
 }) {
   const t = useT();
+  const accounts = useAccounts();
+  const signInWaiting = !cluster && accounts.waiting.has(other.id);
   const read = useCallback(() => core.conversation(other.id), [core, other.id]);
   const readEvents = useCallback(
     () => core.conversationEvents(other.id),
@@ -234,6 +238,7 @@ export function Conversation({
       markedRef={marked}
       tasks={of}
       marks={marks}
+      signInWaiting={signInWaiting}
       again={sendAgain}
       resent={resent.ids}
       above={(entry) => {
@@ -248,6 +253,8 @@ export function Conversation({
         }
         // What stops the bot is said above the message box instead.
         if (at.state !== "working" && notice) return null;
+        // A bot that waits for a sign-in does nothing to show.
+        if (signInWaiting) return null;
         return <LiveActivity work={at} name={other.name} names={nameOf} />;
       }}
     />
@@ -325,6 +332,7 @@ export function Conversation({
       <div className="px-6 pt-2 pb-5">
         <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
           {notice}
+          {signInWaiting && <SignInNeeded bot={other.id} />}
           {sendFailure && (
             <p role="alert" className="text-xs text-danger">
               {sendFailure}

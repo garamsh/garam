@@ -237,7 +237,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.notWaiting":
     "해당 로그인은 더 이상 코드를 받지 않습니다. 다시 시작해 주세요.",
   "claude.starting": "시작하는 중…",
-  "claude.signInAgain": "다시 로그인",
   "claude.signIn": "Claude에 로그인",
   "claude.account": "Claude 계정",
   "claude.usePc": "이 PC의 로그인 사용",
@@ -252,7 +251,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.cancel": "취소",
   "claude.login": "Claude 로그인",
   "claude.shared": "이 PC의 모든 봇이 같은 로그인을 사용합니다.",
-  "claude.name": "Claude",
   "claude.step": "봇을 위해 Claude에 로그인",
   "claude.stepAbout":
     "이 PC의 봇은 회원님의 Claude 구독을 사용합니다. 로그인 정보는 이 PC의 garam 봇 서비스에만 보관되며 앱은 가지고 있지 않습니다.",

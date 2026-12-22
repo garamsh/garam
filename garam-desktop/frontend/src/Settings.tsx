@@ -3,7 +3,7 @@ import { cn } from "@garam/design/lib/utils";
 import { Advanced } from "./Advanced";
 import type { Person } from "./account";
 import { Automations } from "./Automations";
-import { AiSettings } from "./AiAccounts";
+import { AiAccounts } from "./AiAccounts";
 import { Connectors } from "./Connectors";
 import { Groups } from "./Groups";
 import { JoinOrg } from "./JoinOrg";
@@ -123,7 +123,7 @@ function Page({
           className="flex flex-col gap-4 pt-2"
         >
           <h1 className="screen-title">{t("settings.ai")}</h1>
-          <AiSettings core={core} />
+          <AiAccounts core={core} />
         </section>
       );
     case "notifications":

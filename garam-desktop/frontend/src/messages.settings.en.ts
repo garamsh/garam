@@ -237,7 +237,6 @@ export const settingsEn = {
   "claude.busy": "Another sign-in is running. Finish or cancel it first.",
   "claude.notWaiting": "That sign-in no longer takes a code. Start again.",
   "claude.starting": "Starting…",
-  "claude.signInAgain": "Sign in again",
   "claude.signIn": "Sign in to Claude",
   "claude.account": "Claude account",
   "claude.usePc": "Use this PC’s login",
@@ -252,7 +251,6 @@ export const settingsEn = {
   "claude.cancel": "Cancel",
   "claude.login": "Claude login",
   "claude.shared": "Every bot on this PC uses the same one.",
-  "claude.name": "Claude",
   "claude.step": "Sign in to Claude for your bots",
   "claude.stepAbout":
     "Bots on this PC use your Claude subscription. The sign-in stays with the garam bot service on this PC; the app never holds it.",

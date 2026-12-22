@@ -4,229 +4,61 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
+  within,
 } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { AiAccounts, AiSettings } from "./AiAccounts";
+import { AiAccounts } from "./AiAccounts";
 import {
   type AccountsAnswer,
   AccountsState,
+  type Core,
   type EngineAccount,
   type LoginAnswer,
   LoginState,
 } from "./place";
+import type { ShownAccount } from "./signIns";
+import { AccountsProvider, SignInNeeded } from "./SignIns";
 import { stubCore } from "./stubCore";
 
-afterEach(cleanup);
+beforeEach(() => {
+  localStorage.clear();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
-const account = (over: Partial<EngineAccount>): EngineAccount => ({
+const account = (over: Partial<ShownAccount> = {}): ShownAccount => ({
   id: "default",
-  label: "Owner",
+  label: "sam@example.com",
   kind: "subscription",
   state: "ready",
   ...over,
 });
+const second = account({ id: "b", label: "team@example.com" });
 const read = (accounts: EngineAccount[]): AccountsAnswer => ({
   state: AccountsState.AccountsRead,
   accounts,
   detail: "",
 });
+const none: AccountsAnswer = {
+  state: AccountsState.AccountsNone,
+  accounts: [],
+  detail: "",
+};
 
-// A core whose codex has these accounts and opencode has none.
-function core(accounts: EngineAccount[], over = {}) {
+// A core whose Claude Code has these accounts and no other engine any.
+function core(accounts: ShownAccount[], over: Partial<Core> = {}): Core {
   return stubCore({
-    engines: async () => [
-      {
-        id: "claude-code",
-        name: "Claude Code",
-        signIn: { kind: "place", command: "" },
-      } as never,
-      {
-        id: "codex",
-        name: "Codex",
-        signIn: { kind: "command", command: "codex login" },
-      } as never,
-      {
-        id: "opencode",
-        name: "OpenCode",
-        signIn: { kind: "command", command: "opencode auth login" },
-      } as never,
-    ],
-    listAccounts: async (harness) =>
-      harness === "codex"
-        ? read(accounts)
-        : { state: AccountsState.AccountsNone, accounts: [], detail: "" },
-    ...over,
-  });
-}
-
-test("lists an engine's accounts with their states and shows a resting one's time", async () => {
-  const restUntil = new Date(2030, 0, 1, 15, 4).toISOString();
-  render(
-    <AiAccounts
-      core={core([
-        account({}),
-        account({ id: "b", label: "Work", state: "resting", restUntil }),
-        account({ id: "c", label: "Old", state: "expired", kind: "apiKey" }),
-      ])}
-    />,
-  );
-
-  expect(await screen.findByText("Codex")).toBeDefined();
-  expect(screen.getByText("Work")).toBeDefined();
-  expect(screen.getByText(/Resting, resumes 15:04/)).toBeDefined();
-  expect(screen.getByText(/API key · Expired/)).toBeDefined();
-  expect(screen.queryByText("OpenCode")).toBeNull();
-});
-
-test("moves an account down by sending the whole order", async () => {
-  const orderAccounts = vi.fn(async () =>
-    read([account({ id: "b", label: "Work" }), account({})]),
-  );
-  render(
-    <AiAccounts
-      core={core([account({}), account({ id: "b", label: "Work" })], {
-        orderAccounts,
-      })}
-    />,
-  );
-
-  await screen.findByText("Work");
-  fireEvent.click(screen.getAllByRole("button", { name: "Move down" })[0]);
-
-  await waitFor(() =>
-    expect(orderAccounts).toHaveBeenCalledWith("codex", ["b", "default"]),
-  );
-  await waitFor(() =>
-    expect(screen.getAllByRole("listitem")[0].textContent).toContain("Work"),
-  );
-});
-
-test("renames an account", async () => {
-  const renameAccount = vi.fn(async () => read([account({ label: "Mine" })]));
-  render(<AiAccounts core={core([account({})], { renameAccount })} />);
-
-  await screen.findByText("Owner");
-  fireEvent.click(screen.getByRole("button", { name: "Rename" }));
-  fireEvent.change(screen.getByLabelText("Account name"), {
-    target: { value: "Mine" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-  await waitFor(() =>
-    expect(renameAccount).toHaveBeenCalledWith("codex", "default", "Mine"),
-  );
-  expect(await screen.findByText("Mine")).toBeDefined();
-});
-
-test("removes an account other than the default one after a second click", async () => {
-  const removeAccount = vi.fn(async () => read([account({})]));
-  render(
-    <AiAccounts
-      core={core([account({}), account({ id: "b", label: "Work" })], {
-        removeAccount,
-      })}
-    />,
-  );
-
-  await screen.findByText("Work");
-  // The engine's own login has no remove button.
-  expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(1);
-  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-  expect(removeAccount).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Remove for good" }));
-
-  await waitFor(() => expect(removeAccount).toHaveBeenCalledWith("codex", "b"));
-  await waitFor(() => expect(screen.queryByText("Work")).toBeNull());
-});
-
-test("the remove confirmation says Bots move on, and can be cancelled", async () => {
-  const removeAccount = vi.fn();
-  render(
-    <AiAccounts
-      core={core([account({}), account({ id: "b", label: "Work" })], {
-        removeAccount,
-      })}
-    />,
-  );
-
-  await screen.findByText("Work");
-  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-  expect(screen.getByText(/moves on to the next one/)).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-
-  expect(screen.queryByText(/moves on to the next one/)).toBeNull();
-  expect(removeAccount).not.toHaveBeenCalled();
-});
-
-test("a refused rename keeps the form open and shows why", async () => {
-  const renameAccount = vi.fn(async () => {
-    throw new Error("a label is one line");
-  });
-  render(<AiAccounts core={core([account({})], { renameAccount })} />);
-
-  await screen.findByText("Owner");
-  fireEvent.click(screen.getByRole("button", { name: "Rename" }));
-  fireEvent.change(screen.getByLabelText("Account name"), {
-    target: { value: "Mine" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-  expect(
-    (await screen.findAllByText(/a label is one line/)).length,
-  ).toBeGreaterThan(0);
-  expect(screen.getByLabelText("Account name")).toBeDefined();
-});
-
-test("a second reorder waits for the first one's answer", async () => {
-  let answer: (list: AccountsAnswer) => void = () => {};
-  const orderAccounts = vi.fn(
-    () => new Promise<AccountsAnswer>((resolve) => (answer = resolve)),
-  );
-  render(
-    <AiAccounts
-      core={core([account({}), account({ id: "b", label: "Work" })], {
-        orderAccounts,
-      })}
-    />,
-  );
-
-  await screen.findByText("Work");
-  fireEvent.click(screen.getAllByRole("button", { name: "Move down" })[0]);
-
-  await waitFor(() =>
-    expect(
-      screen
-        .getAllByRole("button", { name: /Move (up|down)/ })
-        .every((b) => (b as HTMLButtonElement).disabled),
-    ).toBe(true),
-  );
-  answer(read([account({ id: "b", label: "Work" }), account({})]));
-  await waitFor(() =>
-    expect(
-      (
-        screen.getAllByRole("button", {
-          name: "Move down",
-        })[0] as HTMLButtonElement
-      ).disabled,
-    ).toBe(false),
-  );
-  expect(orderAccounts).toHaveBeenCalledTimes(1);
-});
-
-// A core whose Claude Code has these accounts, which the app signs in.
-function claudeCore(accounts: EngineAccount[], over = {}) {
-  return core([], {
     listAccounts: async (harness: string) =>
-      harness === "claude-code"
-        ? read(accounts)
-        : { state: AccountsState.AccountsNone, accounts: [], detail: "" },
+      harness === "claude-code" ? read(accounts) : none,
     ...over,
   });
 }
 
-// The daemon's answer to a sign-in whose session is in state.
 const session = (
   state: string,
   over: Record<string, unknown> = {},
@@ -239,265 +71,253 @@ const session = (
     session: { id: "s1", state, ...over },
   } as never,
 });
+const pasting = session("waitingForCode", {
+  url: "https://auth.example/a",
+  takesCode: true,
+});
 
-test("adds an account: starts the session as new, opens the address and shows the one-time code", async () => {
-  const startAccountLogin = vi.fn(async () =>
-    session("waitingForCode", {
-      url: "https://auth.example/device",
-      userCode: "ABCD-1234",
+async function show(one: Core, chat?: string) {
+  render(
+    <AccountsProvider core={one}>
+      {chat ? <SignInNeeded bot={chat} /> : <AiAccounts core={one} />}
+    </AccountsProvider>,
+  );
+  await act(async () => {});
+}
+const click = async (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+  await act(async () => {});
+};
+const openMenu = async (label: string) => {
+  fireEvent.keyDown(screen.getByRole("button", { name: `More for ${label}` }), {
+    key: "Enter",
+  });
+  await act(async () => {});
+};
+
+test("draws nothing a daemon did not answer: no switch, no usage, no in use", async () => {
+  await show(core([account(), second]));
+
+  expect(screen.getByRole("heading", { name: "Claude" })).toBeDefined();
+  expect(screen.getByText("team@example.com")).toBeDefined();
+  expect(screen.queryByRole("switch")).toBeNull();
+  expect(screen.queryByRole("meter")).toBeNull();
+  expect(screen.queryByText("In use")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Switch" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Move / })).toBeNull();
+});
+
+test("shows the usage, the limit's end and the account in use", async () => {
+  const later = new Date(Date.now() + 3_600_000).toISOString();
+  const asOf = new Date().toISOString();
+  const use = vi.fn(async () => read([account()]));
+  await show(
+    core(
+      [
+        account({
+          inUse: true,
+          usage: [{ window: "fiveHour", percent: 57, asOf }],
+        }),
+        {
+          ...second,
+          usage: [
+            { window: "fiveHour", limited: true, resetsAt: later, asOf },
+            { window: "week", asOf },
+            // Past its reset, so it says nothing of now.
+            {
+              window: "week",
+              percent: 99,
+              resetsAt: new Date(0).toISOString(),
+              asOf,
+            },
+          ],
+        },
+      ],
+      { accountSwitching: { use, auto: async () => false, setAuto: vi.fn() } },
+    ),
+  );
+
+  expect(screen.getByText("In use")).toBeDefined();
+  expect(screen.getByText("57%")).toBeDefined();
+  expect(screen.getByText(/^Back at /)).toBeDefined();
+  expect(screen.queryByText("99%")).toBeNull();
+  expect(screen.getAllByRole("meter")).toHaveLength(3);
+
+  await click("Switch");
+  expect(use).toHaveBeenCalledWith("claude-code", "b");
+});
+
+test("asks once before moving on by itself, then offers the order", async () => {
+  const setAuto = vi.fn(async () => {});
+  const orderAccounts = vi.fn(async () => read([second, account()]));
+  await show(
+    core([account(), second], {
+      orderAccounts,
+      accountSwitching: { auto: async () => false, setAuto },
     }),
   );
-  const openLink = vi.fn();
-  render(
-    <AiAccounts
-      core={claudeCore([account({})], { startAccountLogin, openLink })}
-    />,
-  );
 
-  await screen.findByText("Owner");
-  fireEvent.click(screen.getByRole("button", { name: "Add an account" }));
+  fireEvent.click(screen.getByRole("switch"));
+  await act(async () => {});
+  expect(setAuto).not.toHaveBeenCalled();
+  await click("Turn on");
+  expect(setAuto).toHaveBeenCalledWith(true);
 
-  expect(await screen.findByText("ABCD-1234")).toBeDefined();
-  expect(startAccountLogin).toHaveBeenCalledWith("claude-code", "new");
-  expect(openLink).toHaveBeenCalledWith("https://auth.example/device");
-  expect(screen.queryByLabelText("Code from the sign-in page")).toBeNull();
-});
-
-test("signs an expired account in again by its id and reads the list when it succeeds", async () => {
-  const startAccountLogin = vi.fn(async () =>
-    session("waitingForCode", { url: "https://auth.example/a", userCode: "X" }),
-  );
-  const accountLogin = vi.fn(async () => session("succeeded"));
-  let listed = 0;
-  const listAccounts = vi.fn(async (harness: string) => {
-    if (harness !== "claude-code")
-      return { state: AccountsState.AccountsNone, accounts: [], detail: "" };
-    listed++;
-    return listed === 1
-      ? read([account({ id: "c", label: "Old", state: "expired" })])
-      : read([account({ id: "c", label: "Old" })]);
-  });
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    render(
-      <AiAccounts
-        core={core([], { startAccountLogin, accountLogin, listAccounts })}
-      />,
-    );
-
-    await screen.findByText("Old");
-    expect(
-      screen.queryByRole("button", { name: "Sign in again" }),
-    ).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Sign in again" }));
-    await screen.findByRole("group", { name: "Account sign-in" });
-    expect(startAccountLogin).toHaveBeenCalledWith("claude-code", "c");
-
-    await vi.advanceTimersByTimeAsync(2_100);
-    expect(await screen.findByText("The account is signed in.")).toBeDefined();
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("button", { name: "Sign in again" }),
-      ).toBeNull(),
-    );
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-test("a sign-in without a device code takes the pasted code once and forgets it", async () => {
-  const startAccountLogin = async () =>
-    session("waitingForCode", { url: "https://auth.example/p" });
-  const answerAccountLogin = vi.fn(async () => session("verifying"));
-  render(
-    <AiAccounts
-      core={claudeCore([account({})], {
-        startAccountLogin,
-        answerAccountLogin,
-      })}
-    />,
-  );
-
-  await screen.findByText("Owner");
-  fireEvent.click(screen.getByRole("button", { name: "Add an account" }));
-  const field = await screen.findByLabelText<HTMLInputElement>(
-    "Code from the sign-in page",
-  );
-  fireEvent.change(field, { target: { value: " pasted-code " } });
-  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-
-  await screen.findByText("Checking the sign-in…");
-  expect(answerAccountLogin).toHaveBeenCalledWith(
-    "claude-code",
-    "s1",
-    "pasted-code",
-  );
-  expect(screen.queryByDisplayValue("pasted-code")).toBeNull();
-});
-
-test("says why a daemon cannot sign another account in", async () => {
-  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
-  const startAccountLogin = vi.fn(async () => ({
-    state: LoginState.LoginDaemonOlder,
-    detail: "",
-  }));
-  render(
-    <AiAccounts
-      core={claudeCore([account({})], {
-        startAccountLogin,
-        cancelAccountLogin,
-      })}
-    />,
-  );
-
-  await screen.findByText("Owner");
-  fireEvent.click(screen.getByRole("button", { name: "Add an account" }));
-  expect(
-    await screen.findByText(/too old to sign in another account/),
-  ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
-
-  expect(screen.getByRole("button", { name: "Add an account" })).toBeDefined();
-  expect(cancelAccountLogin).not.toHaveBeenCalled();
-});
-
-test("cancelling a running sign-in tells the daemon and closes the panel", async () => {
-  const startAccountLogin = async () =>
-    session("waitingForCode", { url: "https://auth.example/p", userCode: "Z" });
-  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
-  render(
-    <AiAccounts
-      core={claudeCore([account({})], {
-        startAccountLogin,
-        cancelAccountLogin,
-      })}
-    />,
-  );
-
-  await screen.findByText("Owner");
-  fireEvent.click(screen.getByRole("button", { name: "Add an account" }));
-  await screen.findByText("Z");
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-
-  expect(cancelAccountLogin).toHaveBeenCalledWith("claude-code");
-  expect(screen.getByRole("button", { name: "Add an account" })).toBeDefined();
-});
-
-test("offers no sign-in for an engine signed in with its own command, and tells the command", async () => {
-  render(
-    <AiAccounts
-      core={core([account({ id: "c", label: "Old", state: "expired" })])}
-    />,
-  );
-
-  await screen.findByText("Old");
-
-  expect(screen.queryByRole("button", { name: "Add an account" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
-  expect(
-    screen.getByText(
-      /sign in on this PC with “codex login”\. Every bot on this engine runs on that login\./,
-    ),
-  ).toBeDefined();
-});
-
-test("shows the daemon's own message under a label, not as our words", async () => {
-  const startAccountLogin = async () =>
-    session("failed", { message: "provider said no" });
-  render(
-    <AiAccounts core={claudeCore([account({})], { startAccountLogin })} />,
-  );
-
-  await screen.findByText("Owner");
-  fireEvent.click(screen.getByRole("button", { name: "Add an account" }));
-
-  expect(
-    await screen.findByText("The daemon says: provider said no"),
-  ).toBeDefined();
-  expect(screen.getByText("The sign-in failed. Start again.")).toBeDefined();
-});
-
-// A service that is off is said once, by the Claude login above the
-// engines, and not again under each; the control is another failure,
-// which each engine still shows.
-test("leaves a service that is off to the login above, and shows other failures", async () => {
-  const off = Object.assign(new Error("reach the daemon: connect: refused"), {
-    cause: { code: "place.unreachable" },
-  });
-  render(
-    <AiAccounts
-      core={core([], {
-        listAccounts: async () => {
-          throw off;
-        },
-      })}
-    />,
-  );
-
-  await waitFor(() =>
-    expect(screen.queryByRole("heading", { name: "Codex" })).toBeNull(),
-  );
-  expect(screen.queryByRole("alert")).toBeNull();
   cleanup();
-
-  render(
-    <AiAccounts
-      core={core([], {
-        listAccounts: async () => {
-          throw new Error("the order names an account twice");
-        },
-      })}
-    />,
+  await show(
+    core([account(), second], {
+      orderAccounts,
+      accountSwitching: { auto: async () => true, setAuto },
+    }),
   );
-
-  expect(
-    await screen.findAllByText("the order names an account twice"),
-  ).toHaveLength(3);
-});
-
-test("calls a Claude account with no login not signed in, and offers to sign it in", async () => {
-  render(<AiAccounts core={claudeCore([account({ state: "missing" })])} />);
-
-  expect(await screen.findByText(/Not signed in/)).toBeDefined();
-  expect(screen.queryByText(/Ready/)).toBeNull();
-  expect(
-    screen.getByRole("button", { name: "Sign in to Claude" }),
-  ).toBeDefined();
-});
-
-test("shows no Claude account or sign-in on a PC without Claude Code", async () => {
-  const login = vi.fn(async () => ({
-    state: LoginState.LoginRead,
-    login: { harness: "claude-code", state: "notInstalled" },
-    detail: "",
-  }));
-  render(
-    <AiAccounts
-      core={claudeCore([account({ state: "missing" })], { login })}
-    />,
-  );
-
-  await waitFor(() =>
-    expect(screen.queryByRole("button", { name: "Add an account" })).toBeNull(),
+  fireEvent.keyDown(
+    screen.getByRole("button", { name: "Move sam@example.com" }),
+    { key: "ArrowDown" },
   );
   await act(async () => {});
-  expect(screen.queryByText("Owner")).toBeNull();
+  expect(orderAccounts).toHaveBeenCalledWith("claude-code", ["b", "default"]);
 });
 
-test("lists the accounts once a check finds Claude Code installed", async () => {
-  let state = "notInstalled";
-  const login = async () => ({
-    state: LoginState.LoginRead,
-    login: { harness: "claude-code", state },
-    detail: "",
+test("an engine with no login shows only the button, which opens the browser", async () => {
+  const openLink = vi.fn();
+  const startAccountLogin = vi.fn(async () => pasting);
+  await show(
+    core([account({ state: "missing" })], { openLink, startAccountLogin }),
+  );
+
+  expect(screen.queryByText("sam@example.com")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add an account" })).toBeNull();
+
+  await click("Sign in");
+  expect(startAccountLogin).toHaveBeenCalledWith("claude-code", "default");
+  expect(openLink).toHaveBeenCalledWith("https://auth.example/a");
+  expect(screen.getByLabelText("Paste the code")).toBeDefined();
+});
+
+test("a pasted code goes at once, and a wrong one asks for another", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const openLink = vi.fn();
+  const startAccountLogin = vi.fn(async () => pasting);
+  const answerAccountLogin = vi.fn(async () => session("failed"));
+  await show(
+    core([account()], { openLink, startAccountLogin, answerAccountLogin }),
+  );
+
+  await click("Add an account");
+  expect(screen.getByText(/Bots can read this login/)).toBeDefined();
+  fireEvent.paste(screen.getByLabelText("Paste the code"), {
+    clipboardData: { getData: () => " abc " },
   });
-  render(<AiSettings core={claudeCore([account({})], { login })} />);
-  const check = await screen.findByRole("button", { name: "Check again" });
   await act(async () => {});
-  expect(screen.queryByText("Owner")).toBeNull();
 
-  state = "loggedIn";
-  fireEvent.click(check);
+  expect(answerAccountLogin).toHaveBeenCalledWith("claude-code", "s1", "abc");
+  expect(screen.getByRole("alert").textContent).toBe("That code did not work");
+  expect(startAccountLogin).toHaveBeenCalledTimes(2);
+  // The new address waits for the person to ask.
+  expect(openLink).toHaveBeenCalledTimes(1);
+  await click("Open the browser again");
+  expect(openLink).toHaveBeenCalledTimes(2);
+});
 
-  expect(await screen.findByText("Owner")).toBeDefined();
+test("a device sign-in shows its code and ends by itself", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const accountLogin = vi.fn(async () => session("succeeded"));
+  await show(
+    core([account({ state: "expired" })], {
+      startAccountLogin: async () =>
+        session("waitingForCode", { url: "u", userCode: "ABCD" }),
+      accountLogin,
+    }),
+  );
+
+  await click("Sign in");
+  expect(screen.getByText("ABCD")).toBeDefined();
+  await act(() => vi.advanceTimersByTimeAsync(2_100));
+
+  expect(accountLogin).toHaveBeenCalledWith("claude-code");
+  expect(screen.queryByText("ABCD")).toBeNull();
+});
+
+test("disconnects after a confirmation, and never the engine's own login", async () => {
+  const removeAccount = vi.fn(async () => read([account()]));
+  await show(core([account(), second], { removeAccount }));
+
+  await openMenu("sam@example.com");
+  expect(screen.queryByRole("menuitem", { name: "Disconnect" })).toBeNull();
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  await act(async () => {});
+
+  await openMenu("team@example.com");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Disconnect" }));
+  await act(async () => {});
+  expect(removeAccount).not.toHaveBeenCalled();
+  await click("Disconnect");
+
+  expect(removeAccount).toHaveBeenCalledWith("claude-code", "b");
+});
+
+test("says a failed read in one line, and keeps the daemon's words for the log", async () => {
+  const failure = new Error("GET /daemon/v1alpha1/logins: 500");
+  await show(
+    core([], {
+      listAccounts: async () => {
+        throw failure;
+      },
+    }),
+  );
+
+  expect(screen.getByRole("alert").textContent).toContain(
+    "Could not load the accounts",
+  );
+  expect(screen.queryByText(/GET \/daemon/)).toBeNull();
+  expect(console.error).toHaveBeenCalledWith(failure);
+});
+
+test("says the owner alone signs in where the daemon refuses this person", async () => {
+  await show(
+    core([], {
+      login: async () => ({ state: LoginState.LoginForbidden, detail: "" }),
+    }),
+  );
+
+  expect(screen.getByText(/Only this PC's owner/)).toBeDefined();
+});
+
+test("shows the records that were not moved only where there are some", async () => {
+  await show(
+    core([account()], {
+      leftRecords: async (harness: string) =>
+        harness === "claude-code"
+          ? [{ folder: "/home/sam/.claude", unknown: 2 }]
+          : [],
+    }),
+  );
+
+  await click("Some records could not be moved");
+
+  expect(screen.getByText("/home/sam/.claude")).toBeDefined();
+  expect(screen.getByText("Records of no one bot: 2")).toBeDefined();
+});
+
+test("a chat asks for the sign-in its bot waits for, and no other", async () => {
+  const waiting = account({
+    state: "expired",
+    signIn: "needed",
+    waitingBots: ["jin"],
+  });
+  const openLink = vi.fn();
+  await show(
+    core([waiting], { openLink, startAccountLogin: async () => pasting }),
+    "jin",
+  );
+
+  expect(screen.getByText("Claude needs a sign-in")).toBeDefined();
+  await click("Sign in");
+  expect(openLink).toHaveBeenCalledWith("https://auth.example/a");
+  const card = screen.getByRole("region", { name: "Claude needs a sign-in" });
+  expect(within(card).getByLabelText("Paste the code")).toBeDefined();
+
+  cleanup();
+  await show(core([{ ...waiting, signIn: "mayBeNeeded" }]), "jin");
+  expect(screen.queryByText("Claude needs a sign-in")).toBeNull();
 });

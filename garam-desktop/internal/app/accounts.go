@@ -73,6 +73,19 @@ func (s *EngineAccountService) Remove(ctx context.Context, harness, id string) (
 	})
 }
 
+// LeftRecords reads the folders that records of runs before the login
+// folders stayed in (ACCT-8), none where the place says of none.
+func (s *EngineAccountService) LeftRecords(ctx context.Context, harness string) ([]place.LeftRecords, error) {
+	ctx, cancel := context.WithTimeout(ctx, accountsWait)
+	defer cancel()
+	records, err := s.client.LeftRecords(ctx, harness)
+	if errors.Is(err, place.ErrUnsupported) || errors.Is(err, place.ErrNoAccounts) ||
+		errors.Is(err, place.ErrLoginForbidden) {
+		return nil, nil
+	}
+	return records, err
+}
+
 // answer makes call and reads a daemon too old, or a harness without
 // accounts, as an answer the page acts on; any other failure is an
 // error. Accounts this account may not see are none of its own: the

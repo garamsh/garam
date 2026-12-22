@@ -16,6 +16,14 @@ import (
 // ACCT-4).
 const accountsSince = "0.10.0"
 
+// loginValuesSince is the release that added the folders records stayed
+// in (ACCT-8).
+const loginValuesSince = "0.28.0"
+
+// LeftRecords is a folder that records of runs before the login folders
+// stayed in (ACCT-8).
+type LeftRecords = v1alpha1.LeftRecords
+
 // ErrNoAccounts is a harness the place keeps no accounts for (ACCT-1).
 var ErrNoAccounts = errorx.New(errorx.KindNotFound,
 	"the place keeps no accounts for the harness")
@@ -58,6 +66,37 @@ func (c *Client) RemoveEngineAccount(ctx context.Context, harness, id string) ([
 		return nil, err
 	}
 	return c.EngineAccounts(ctx, harness)
+}
+
+// LeftRecords reads the folders that records of harness's runs before
+// the login folders stayed in (ACCT-8). A daemon older than
+// loginValuesSince is ErrUnsupported.
+func (c *Client) LeftRecords(ctx context.Context, harness string) ([]LeftRecords, error) {
+	if err := c.requires(ctx, loginValuesSince); err != nil {
+		return nil, err
+	}
+	path := accountsPath(harness) + "/records"
+	a, err := sendBody(ctx, http.MethodGet, path, nil, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if a.status != http.StatusOK {
+		failure := a.failure(http.MethodGet, path)
+		var refusal v1alpha1.Error
+		_ = json.Unmarshal(a.body, &refusal)
+		switch refusal.Error {
+		case v1alpha1.ErrNotFound:
+			return nil, fmt.Errorf("%w: %w", ErrNoAccounts, failure)
+		case v1alpha1.ErrLoginForbidden:
+			return nil, fmt.Errorf("%w: %w", ErrLoginForbidden, failure)
+		}
+		return nil, failure
+	}
+	var list v1alpha1.List[LeftRecords]
+	if err := json.Unmarshal(a.body, &list); err != nil {
+		return nil, fmt.Errorf("read the left records: %w", err)
+	}
+	return list.Items, nil
 }
 
 func accountsPath(harness string) string {

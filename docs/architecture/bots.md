@@ -32,6 +32,15 @@ How garam-server stores, wakes and judges these is garam-server's
   [ADR-0325](./adr/0325-garam-sh-offers-no-bot-cluster-in-the-first-release-and-an-organization-runs-its-bots-on-a-cluster-it-registers-and-operates.md)).
   No route places a declaration for a person, and every declaration is
   on an organization's instance.
+- **Decided, not built: a bot manages other bots by six switches on its
+  profile**
+  ([ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-six-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)):
+  make, change, start and stop, give connectors and secrets, change
+  permissions, delete. All are off at first, and one that is on is done
+  without asking. A bot never acts on itself, gives nothing it does not
+  hold, and changes no bot that holds more. For a bot on a cluster garam
+  keeps the switches, asks of the owner and the bot, and records each
+  change (garam-server ADR-0392); the tools are its connector's.
 - **No plan and no limit counted in bot run time**
   ([ADR-0326](./adr/0326-garam-has-no-plan-or-limit-counted-in-bot-run-time.md)).
   No bot-hour is counted and no run-time limit, plan's cap or machine

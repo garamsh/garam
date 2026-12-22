@@ -1,6 +1,8 @@
 # ADR 0321: Chat is between a person and a bot, bots message each other through the Inbox, and the message server marks where a sender stands
 
-> Status: accepted
+> Status: accepted; where a bot's allow to message is shown and set,
+> amended by
+> [ADR-0393](./0393-what-a-bot-may-do-to-other-bots-is-six-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
 > Date: 2026-12-15
 
 Drafted for #2949, under the decision of #2465 (section 1 of its

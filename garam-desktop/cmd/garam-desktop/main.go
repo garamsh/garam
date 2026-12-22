@@ -158,7 +158,7 @@ func main() {
 			application.NewService(app.NewShopService(signedIn)),
 			application.NewService(app.NewMakerService(signedIn)),
 			application.NewService(&scheduler{automations: hub.Automations}),
-			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, time.Now, place.ClockSleep)}),
+			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders())),
 			application.NewService(botNotes),
 		},

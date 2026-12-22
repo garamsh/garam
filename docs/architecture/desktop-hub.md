@@ -737,8 +737,9 @@ hub decides is how a bot reaches them:
   wakes it by a chat from the writer in its task (ADR 0295); the
   owner's write wakes none (ADR 0377). `MeetingWakes` sweeps the tree
   every 30 seconds and wakes the bots a meeting names when it starts,
-  by the owner's chat as an automation fires; the platform wakes its
-  own.
+  by the owner's chat as an automation fires, only those
+  `place.Client.RunsUnattended` answers run on an API key then
+  (ADR 0377); the platform wakes its own.
 - **Tasks in the Inbox are decided and not built**
   ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
   The wake on a bot's mention or assignment above goes with them: a

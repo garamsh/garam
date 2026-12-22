@@ -249,6 +249,26 @@ test("pins from the page's menu, and lists the pinned pages", async () => {
   );
 });
 
+test("moves the open page to the trash from its row, saying what went with it", async () => {
+  const space = fakeCowork([
+    coworkNode("Readme", NodeType.NodePage, { body: "There." }),
+    coworkNode("Readme/Inside", NodeType.NodePage),
+  ]);
+  show(space);
+
+  fireEvent.click(await row("Readme"));
+  await screen.findByText("There.");
+  fireEvent.keyDown(await row("Readme"), { key: "ContextMenu" });
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: /Move to trash/ }),
+  );
+
+  expect(
+    await screen.findByText("Moved “Readme” and 1 pages inside it to trash."),
+  ).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText("There.")).toBeNull());
+});
+
 test("moves a page to the trash, restores it, and deletes one for good once asked", async () => {
   const space = sample();
   const ask = show(space);

@@ -12,6 +12,7 @@ import type { Role } from "../../port/model";
 import { held, memoryFiles, refusal } from "../../../testing/files";
 import { sendToDrawer } from "../../files/drawer-uploads";
 import { PageTree } from "../page-tree";
+import { countUnder } from "../tree";
 
 const pages = byId(
   makePage("a", { title: "Alpha", share: [{ who: "minji", role: "edit" }] }),
@@ -360,4 +361,53 @@ it("says on a closed drawer's row that a file of it was not sent", async () => {
   expect(
     await screen.findByRole("img", { name: "tree.notSent" }),
   ).toBeVisible();
+});
+
+describe("trashing from a row's menu", () => {
+  const trashing = (role: Role) => {
+    const trash = vi.fn();
+    mount(
+      <PageTree
+        pages={pages}
+        current="b"
+        roleOn={() => role}
+        rules={{ owner: "me", orgDefault: "view" }}
+        onOpen={() => {}}
+        onNewPage={() => {}}
+        onMove={() => {}}
+        onTrash={trash}
+      />,
+    );
+    return trash;
+  };
+
+  it("offers the trash and hands over the row's page", async () => {
+    const trash = trashing("edit");
+    const user = userEvent.setup();
+    await user.click(
+      within(row(/Beta/)).getByRole("button", { name: /pageMenu/ }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: /toTrash/ }));
+    expect(trash).toHaveBeenCalledWith("b");
+  });
+
+  it("offers nothing to someone who only reads", () => {
+    trashing("view");
+    expect(
+      within(row(/Beta/)).queryByRole("button", { name: /pageMenu/ }),
+    ).toBeNull();
+  });
+});
+
+describe("counting what goes with a page", () => {
+  it("counts every page under it that is not in the trash", () => {
+    const deep = byId(
+      makePage("a"),
+      makePage("b", { parent: "a" }),
+      makePage("c", { parent: "b" }),
+      makePage("d", { parent: "a", trashed: true }),
+    );
+    expect(countUnder(deep, "a")).toBe(2);
+    expect(countUnder(deep, "c")).toBe(0);
+  });
 });

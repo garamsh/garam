@@ -36,7 +36,7 @@ export const coworkWordsKo: Record<Word, string> = {
   applyMarkdown: "적용",
   saveTemplate: "템플릿으로 저장",
   duplicate: "복제",
-  toTrash: "휴지통으로",
+  toTrash: "휴지통으로 옮기기",
   viewing: "{when} 판을 보는 중",
   backToNow: "지금으로 돌아가기",
   title: "제목",

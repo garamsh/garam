@@ -14,7 +14,7 @@ import {
 import type { Page, Role } from "@garam/design/cowork/port/model";
 import { PageTree } from "@garam/design/cowork/tree/page-tree";
 import { movedNotice } from "@garam/design/cowork/tree/moved";
-import { childrenOf } from "@garam/design/cowork/tree/tree";
+import { childrenOf, countUnder } from "@garam/design/cowork/tree/tree";
 import { sendToDrawer } from "@garam/design/cowork/files/drawer-uploads";
 import { useUploads } from "@garam/design/cowork/files/upload";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
@@ -553,6 +553,32 @@ function SpaceCowork({
   const pinned = (pins.data ?? []).flatMap((id) =>
     pages[id] ? [pages[id]] : [],
   );
+  // Said as a page goes to the trash, with the way back and how many
+  // pages inside went with it.
+  const sayTrashed = (id: string, title: string) => {
+    const count = countUnder(pages, id);
+    const name = title || t("cowork.untitled");
+    setMoved(undefined);
+    setGone({
+      name: id,
+      says: count
+        ? t("cowork.movedToTrashWith", { name, count: String(count) })
+        : t("cowork.movedToTrash", { name }),
+    });
+  };
+  // From the tree: a page that would not open goes from here too.
+  const trashFromTree = (id: string) => {
+    const parent = pages[id]?.parent ?? null;
+    let at = current;
+    while (at && at !== id) at = pages[at]?.parent ?? null;
+    return write(
+      port.trashPage(id).then(() => {
+        sayTrashed(id, pages[id]?.title ?? "");
+        // The page open went with it.
+        if (at === id) go(parent);
+      }),
+    );
+  };
   // The tree and the choice of a page to link leave out tasks and what
   // is under them.
   const plain = Object.fromEntries(
@@ -670,6 +696,7 @@ function SpaceCowork({
             onNewPage={(parent) => void newPage(parent)}
             iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
             onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
+            onTrash={(id) => void trashFromTree(id)}
             onNewDrawer={drawers ? () => void newDrawer() : undefined}
             onDrawer={
               drawers
@@ -731,15 +758,7 @@ function SpaceCowork({
             go={show}
             guard={(leave) => (leaving.current = leave)}
             changed={changed}
-            trashed={(id, name) => {
-              setMoved(undefined);
-              setGone({
-                name: id,
-                says: t("cowork.movedToTrash", {
-                  name: name || t("cowork.untitled"),
-                }),
-              });
-            }}
+            trashed={sayTrashed}
             pickPage={openPalette}
             move={(id, parent) => moveAndSay(id, parent, null)}
             offerViews={offerViews}

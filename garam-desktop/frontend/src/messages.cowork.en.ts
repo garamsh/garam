@@ -158,6 +158,8 @@ export const coworkEn = {
   "cowork.newCanvas": "New canvas",
   "cowork.copyOf": "{name} (copy)",
   "cowork.movedToTrash": "Moved “{name}” to trash.",
+  "cowork.movedToTrashWith":
+    "Moved “{name}” and {count} pages inside it to trash.",
   "cowork.unlock": "Unlock keyring",
   "cowork.stillLocked":
     "The keyring did not open. Check that this PC has a keyring, then try again.",

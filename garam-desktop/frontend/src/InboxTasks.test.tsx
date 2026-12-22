@@ -135,6 +135,57 @@ test("answers a task's question beside the list by picking a button", async () =
   );
 });
 
+test("answers a task's question in words from the box at the foot", async () => {
+  const answer = vi.fn(async () => ({
+    task: task({ stage: "delivered" as never }),
+  }));
+  show({ answer });
+
+  fireEvent.click(await rowOf(/Pick a day/));
+  const box = await screen.findByRole("textbox", { name: "Reply to Ada" });
+  fireEvent.change(box, { target: { value: "Monday" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+
+  await waitFor(() =>
+    expect(answer).toHaveBeenCalledWith("", "p", "q1", { words: "Monday" }),
+  );
+});
+
+test("answers a second question in words before the first", async () => {
+  const answer = vi.fn(async () => ({ task: task({}) }));
+  show({
+    questions: async () => [
+      question(),
+      question({ id: "q2", text: "Where?", buttons: [] }),
+    ],
+    answer,
+  });
+
+  fireEvent.click(await rowOf(/Pick a day/));
+  const box = await screen.findByRole("textbox", {
+    name: "Answer in your own words",
+  });
+  fireEvent.change(box, { target: { value: "Room 2" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+
+  await waitFor(() =>
+    expect(answer).toHaveBeenCalledWith("", "p", "q2", { words: "Room 2" }),
+  );
+});
+
+test("heads the open task with who it is from and draws it as a card", async () => {
+  show({});
+
+  fireEvent.click(await rowOf(/Pick a day/));
+
+  expect(
+    await screen.findByRole("heading", { level: 2, name: "Pick a day" }),
+  ).toBeDefined();
+  const pane = screen.getByRole("region", { name: "Opened" });
+  expect(within(pane).getAllByText("Ada").length).toBeGreaterThan(0);
+  expect(within(pane).getByText("You")).toBeDefined();
+});
+
 test("opens the task's page in its space's Cowork", async () => {
   const openCowork = vi.fn();
   show(

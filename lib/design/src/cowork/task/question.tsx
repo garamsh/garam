@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { Button } from "../../ui/button";
 import { cn } from "../../lib/utils";
-import { ago, useEnv, useT } from "../env/env";
+import { ago, useEnv, useName, useT } from "../env/env";
 import type {
   AnswerDraft,
   Question,
@@ -25,7 +26,7 @@ const sideBySide = (buttons: Choice[]) =>
 
 const TONE: Record<Choice["kind"], string> = {
   primary:
-    "border-transparent bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:bg-foreground dark:hover:bg-foreground/85",
+    "border-transparent dark:border-transparent bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:bg-foreground dark:hover:bg-foreground/85",
   default: "",
   danger: "text-destructive hover:text-destructive",
 };
@@ -39,6 +40,8 @@ export function QuestionCard({
   page,
   question: given,
   changed,
+  hug,
+  answerIn,
 }: {
   // The task's page.
   page: string;
@@ -46,11 +49,23 @@ export function QuestionCard({
   // The task as an answer or a withdrawal left it; absent where the
   // question was found settled by someone else.
   changed?: (task?: Task) => void;
+  // The buttons are as wide as their words, as on a card; otherwise two
+  // short ones fill the small window between them.
+  hug?: boolean;
+  // Where the box for other words stands, when not under the buttons,
+  // and what it asks. No box is drawn while the place is not there.
+  answerIn?: { place: HTMLElement | null; label: string };
 }) {
   const { t, port } = useTaskEnv();
   const { t: say } = useT();
   const { viewer } = useEnv();
   const name = usePartyName();
+  const named = useName();
+  // A name the app has for them, where it has one.
+  const own = (id: string) => {
+    const found = named(id);
+    return found === id ? "" : found;
+  };
   const [settled, setSettled] = useState<Question>();
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<Refusal>();
@@ -95,9 +110,25 @@ export function QuestionCard({
   const reply = (draft: AnswerDraft) =>
     send(() => port.answerQuestion(page, question.id, draft));
 
+  const box = (
+    <Composer
+      text={written}
+      setText={setWritten}
+      label={answerIn?.label ?? t("question.otherwise")}
+      sendLabel={t("question.send")}
+      refuse={(text) =>
+        lengthOf(text) > MAX_ANSWER ? t("question.tooLong") : undefined
+      }
+      send={(words) => reply({ words })}
+      tall={!!answerIn}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-3">
-      <p className="wrap-anywhere whitespace-pre-wrap">{question.text}</p>
+      <p className="text-sm leading-copy wrap-anywhere whitespace-pre-wrap text-foreground/90">
+        {question.text}
+      </p>
       {over(question) ? (
         <>
           <p
@@ -112,10 +143,12 @@ export function QuestionCard({
                   {"label" in answer ? answer.label : answer.words}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {t("question.answered", {
-                    who: name(answer.by),
-                    when: ago(say, answer.at),
-                  })}
+                  {answer.by.id === viewer && !(answer.by.name || own(viewer))
+                    ? t("question.answeredByMe", { when: ago(say, answer.at) })
+                    : t("question.answered", {
+                        who: name(answer.by),
+                        when: ago(say, answer.at),
+                      })}
                 </span>
               </>
             ) : (
@@ -138,8 +171,12 @@ export function QuestionCard({
           {buttons.length > 0 && (
             <div
               className={cn(
-                "grid gap-2",
-                sideBySide(buttons) && buttons.length === 2 && "grid-cols-2",
+                "mb-1",
+                hug ? "mt-1 flex flex-wrap gap-2.5" : "grid gap-2",
+                !hug &&
+                  sideBySide(buttons) &&
+                  buttons.length === 2 &&
+                  "grid-cols-2",
               )}
             >
               {buttons.map((b, i) => (
@@ -150,7 +187,8 @@ export function QuestionCard({
                   disabled={!question.yours || sending}
                   onClick={() => void reply({ button: i })}
                   className={cn(
-                    "h-auto min-h-9 flex-col gap-0 py-1.5 whitespace-normal touch:min-h-11",
+                    "h-auto flex-col gap-0 rounded-row bg-transparent py-2 leading-5 font-choice whitespace-normal touch:min-h-11 dark:bg-transparent",
+                    hug ? "min-h-10 px-4" : "min-h-10.5 px-3",
                     TONE[b.kind],
                   )}
                 >
@@ -164,18 +202,10 @@ export function QuestionCard({
               ))}
             </div>
           )}
-          {question.yours && (
-            <Composer
-              text={written}
-              setText={setWritten}
-              label={t("question.otherwise")}
-              sendLabel={t("question.send")}
-              refuse={(text) =>
-                lengthOf(text) > MAX_ANSWER ? t("question.tooLong") : undefined
-              }
-              send={(words) => reply({ words })}
-            />
-          )}
+          {question.yours &&
+            (!answerIn
+              ? box
+              : answerIn.place && createPortal(box, answerIn.place))}
           {question.by.id === viewer && (
             <Button
               variant="ghost"

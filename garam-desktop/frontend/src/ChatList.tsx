@@ -34,7 +34,7 @@ export function ChatList({
   unread,
   rows,
   open,
-  asks,
+  asks = 0,
   choose,
   reading,
 }: {
@@ -50,7 +50,7 @@ export function ChatList({
   open?: string;
   // How many times a chat was asked for by name, from outside the list
   // too.
-  asks: number;
+  asks?: number;
   choose: (one: Participant) => void;
   // Whether the chats are still being read.
   reading: boolean;

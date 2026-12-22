@@ -2049,7 +2049,7 @@ test("lists every organization again when a chat outside the choice is asked for
     chatBots: async () => [placed],
     orgChats: async () => acmeRead,
   });
-  const chat = (opened?: { participant: string }) => (
+  const chat = (opened?: { participant: string; message: string }) => (
     <Chat
       finding={false}
       setFinding={() => {}}
@@ -2066,10 +2066,12 @@ test("lists every organization again when a chat outside the choice is asked for
   await onlyAcme();
   await rowsOf(1);
 
-  rerender(chat({ participant: "ada" }));
+  rerender(chat({ participant: "ada", message: "" }));
 
   await rowsOf(2);
-  expect(screen.getByRole("button", { name: "All organizations" })).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: "All organizations" }),
+  ).toBeDefined();
 });
 
 test("keeps whose an organization's bot is while the organization is asked again", async () => {

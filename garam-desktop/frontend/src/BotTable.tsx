@@ -21,6 +21,8 @@ export type BotRow = {
   dot: ReactNode;
   // The cluster it runs on; absent for this PC.
   where?: string;
+  // What else is said of the bot beside its name.
+  note?: string;
   // The bot of this PC the row is, which Start and Pause reach.
   bot?: Bot;
 };
@@ -245,11 +247,16 @@ export function BotTable({
                     type="button"
                     onClick={() => choose(row.id)}
                     aria-current={row.id === chosen || undefined}
-                    className="flex items-center gap-2.5 rounded-md py-1 pr-2 font-medium hover:underline"
+                    className="mr-2 inline-flex items-center gap-2.5 rounded-md py-1 pr-2 align-middle font-medium hover:underline"
                   >
                     <HubAvatar id={row.avatar} size={32} />
                     {row.name}
                   </button>
+                  {row.note && (
+                    <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 align-middle text-xs font-medium text-muted-foreground">
+                      {row.note}
+                    </span>
+                  )}
                 </td>
                 <td className="px-3">
                   <span className="flex items-center gap-1.5">

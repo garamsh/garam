@@ -33,11 +33,21 @@ func (k *kept) Save(_ context.Context, r registeredbot.Registration) error {
 // hub notes what the hub was told of the bots.
 type hub struct {
 	registeredbot.Hub
-	untagged, removed, ended []string
+	halted, untagged, released, removed, ended []string
 }
 
 func (h *hub) Untag(_ context.Context, organization, bot string) error {
 	h.untagged = append(h.untagged, organization+"/"+bot)
+	return nil
+}
+
+func (h *hub) Halt(_ context.Context, bot string) error {
+	h.halted = append(h.halted, bot)
+	return nil
+}
+
+func (h *hub) Release(_ context.Context, bot string) error {
+	h.released = append(h.released, bot)
 	return nil
 }
 
@@ -56,7 +66,7 @@ func TestLeave_EndsEveryRegistrationWithTheOrganizationThroughTheEndedPath(t *te
 		"r1": {ID: "r1", Organization: "acme", Name: "Ada", State: registeredbot.StateActive, Bot: "b1"},
 		"r2": {ID: "r2", Organization: "acme", Name: "Waiting", State: registeredbot.StateRequested},
 		"r3": {ID: "r3", Organization: "beta", Name: "Other", State: registeredbot.StateActive, Bot: "b3"},
-		"r4": {ID: "r4", Organization: "acme", Name: "Done", State: registeredbot.StateEnded, Removed: true},
+		"r4": {ID: "r4", Organization: "acme", Name: "Done", State: registeredbot.StateEnded, Disconnected: true},
 	}}
 	h := &hub{}
 	// The platform is nil: this PC has left the organization, which is
@@ -67,11 +77,13 @@ func TestLeave_EndsEveryRegistrationWithTheOrganizationThroughTheEndedPath(t *te
 
 	ada := repository.all["r1"]
 	assert.Equal(t, registeredbot.StateEnded, ada.State)
-	assert.True(t, ada.Removed)
+	assert.True(t, ada.Disconnected)
 	assert.Equal(t, now, ada.EndedAt)
 	assert.Equal(t, registeredbot.StateEnded, repository.all["r2"].State)
 	assert.Equal(t, registeredbot.StateActive, repository.all["r3"].State, "another organization's registration stays")
 	assert.Equal(t, []string{"acme/b1"}, h.untagged)
-	assert.Equal(t, []string{"b1"}, h.removed)
+	assert.Equal(t, []string{"b1"}, h.halted, "the bot is stopped")
+	assert.Equal(t, []string{"b1"}, h.released)
+	assert.Empty(t, h.removed, "leaving deletes no bot")
 	assert.ElementsMatch(t, []string{"acme/Ada", "acme/Waiting"}, h.ended, "the owner is told of each, and not again of the one that ended before")
 }

@@ -115,10 +115,14 @@ gives rights.
    - **A new seat whose application is declined or taken back is
      deleted, with its terms.** They were the applicant's words, perhaps
      those of their own bot, and nobody else keeps them.
-   - **Members read the instructions of an open seat only where an
-     administrator wrote them or chose to show them.** A seat whose
-     terms a member wrote shows its name, job and introduction when it
-     opens again, and the administrators its instructions.
+   - **Members read the instructions of an open seat only where they are
+     shown to members.** A seat an administrator makes is, unless they
+     say otherwise, and one an application made is not. A change of the
+     terms leaves that as it was: an administrator who corrects a word
+     of what a member wrote does not show it to anybody. Showing it is a
+     press of its own. A seat whose instructions are not shown has its
+     name, job and introduction there when it opens again, and the
+     administrators its instructions.
 6. **Accepting chooses the AI, the bot and the PC, and says what
    follows.** The member picks the AI account and the model, and either
    a new bot or one of their own. The PC that answers is the one the bot
@@ -151,30 +155,64 @@ gives rights.
      of the person's is taken from it at the update, and its owner is
      told.
    - **Chats and switches** of the one side are not in the other.
-   - **The engine's login folder** (decision 8).
+   - **The engine's conversations and files** (decision 8).
    - What the owner opens or does on the personal side is not told to
      the organization, and is in no record of it.
-8. **A seat's bot signs in to its engine in a folder of its own.** The
-   person signs in there once, when they accept, with the engine's own
-   sign-in. No other bot and no use of the person's own is given that
-   folder, and the seat's workspace is given no other.
-   - It is the further account of bot ADR 0077, one for each seat's bot.
-     garam reads, copies and changes no login, and the engine is
-     unmodified. An account on an API key has no such folder and needs
-     none.
-   - **Where an engine cannot be given such a folder, it is not offered
-     on a subscription for a seat.** Claude Code can today. Codex and
-     OpenCode take one as well, by the check below, and garam's part for
-     them is not built.
+8. **A person signs in to an engine once on a PC, and every bot of the
+   PC uses that sign-in and none sees another's records.** Filling a
+   seat asks for no sign-in.
+   - **garam keeps one login folder for each engine account of a PC**,
+     which holds the login and the engine's locks for it. The person
+     signs in to it with the engine's own sign-in, once, before the
+     first bot uses that account. garam reads, copies, moves and changes
+     no login, and the engine is unmodified.
+   - **Every bot, a person's own and a seat's alike, has an engine
+     folder of its own, empty at first.** Its workspace is given that,
+     and the login folder of the account chosen for it. Nothing else of
+     an engine's is given, so nothing has to be hidden by name, and what
+     a new version of an engine keeps stays apart by itself.
+   - **The person's own engine folder, such as `~/.claude`, is given to
+     no bot.** Their use of the engine outside garam has a sign-in of
+     its own. This is not a choice of comfort: sharing that one login
+     signs the bots and the person out together, by the check below.
+   - **How the engine is told.** Claude Code is given the login folder
+     by `CLAUDE_SECURESTORAGE_CONFIG_DIR`, and the folder that holds it
+     is what is bound, since one of its locks lies beside it. Codex is
+     given a link in the bot's folder, `auth.json`, laid again at each
+     start, and is told to keep its login in a file.
+   - **An engine that keeps its login with its records is not offered on
+     a subscription for a seat.** OpenCode is one: it runs for a seat on
+     an API key alone. A person's own OpenCode bots stay as they are,
+     and the screen says that they can read each other's conversations.
+     An engine whose login is in the system's keyring, as Antigravity's
+     is, runs on an API key, as now.
+   - **A workspace is given the login folder its spec names, and none
+     where it names none.** Today a Claude Code workspace with no
+     account named is given the person's `~/.claude` (`loginFolder` in
+     `bot/pkg/hostworkspace`). That ends. A seat's bot on an API key has
+     its own engine folder and no login folder. A test starts one of
+     each engine, with an account, with an API key and with nothing
+     named, and finds no file of the person's or of another bot's.
+   - **The sign-in runs in the sandbox too**, with that login folder and
+     nothing else of an engine's, after garam has emptied it of all but
+     the login file. A bot can write in the folder, and what it left
+     must not be read as configuration outside a sandbox.
    - **A PC in developer mode, where bots run in no sandbox, accepts no
      seat and runs no seat's bot.** Nothing would keep the sides apart
      there.
-   - **What stays open:** the login itself is in that folder, and the
-     bot's shell can read it. With it a bot that is deceived can use the
-     person's subscription, and reach what their provider lets that
-     login reach, such as connectors kept in the provider's own account.
-     The acceptance screen says so. A person who does not want it uses
-     an API key.
+   - **What stays open:** the bot's shell can read the login, as now,
+     and can remove it, which signs every bot of that account out. With
+     it a bot that is deceived can use the person's subscription, and
+     reach what their provider lets that login reach, such as connectors
+     kept in the provider's own account. The acceptance screen says so.
+     A person who does not want it uses an API key. Claude Code also
+     writes into that file the sign-in of an MCP server it is told to
+     add. garam gives a bot its connectors another way, but a bot's
+     shell could do it, and the others would see it.
+   - **This is built first, for a person's own bots**, whose gap it
+     closes, and seats use it. It changes bot ADR 0099 decisions 1 and 3
+     and the default account of bot ADR 0077, by a bot ADR that comes
+     with the code.
 9. **What the bot learns at the organization is read by the bot and its
    owner, and nobody else.** It is kept on the PC, in the seat's
    workspace, and `read_memory`, `revise_memory` and the tools beside
@@ -213,6 +251,11 @@ gives rights.
     - The last bot's secrets, sign-ins and tokens are not on the list
       and never pass. Nor do its switches over other bots (ADR-0393),
       which start off.
+    - **Changing the teams of a filled seat moves the seat and not the
+      bot.** It neither gives the bot a team nor takes one from it: the
+      bot is put in a team, or out of it, as any bot is and by whoever
+      may do that. The screen shows a team the seat is in and its bot is
+      not, and the reverse, beside that press.
 12. **While a seat is empty, what is sent to it waits at it.** A message
     to its address and a task given to it are kept for the seat. Before
     and after sending, the sender is told that it is empty, who the
@@ -280,7 +323,7 @@ gives rights.
     - The note is not the boundary. The boundary is that no tool changes
       the bot itself (ADR-0393 decision 7), that its calls to garam are
       asked of its owner and of it, and that its workspace holds nothing
-      of the person's but the seat's own sign-in.
+      of the person's but the engine's login.
 18. **A bot signed in with a subscription still runs nothing by
     itself.** An automation of one is kept and does not run (ADR-0377
     decision 12), until the check of the terms is done. The owner's chat
@@ -315,9 +358,13 @@ gives rights.
     approved, since both sides agreed to that text. The bot, its GRN,
     rights, tasks and mail are not touched, and nobody has to agree
     again.
+    - **The seat's identifier is the registration's without its
+      `reg-`**, and not a new one, for an active and for a requested
+      one. The directory answers a registered bot's address by that
+      value before there are seats, so no address changes.
     - The PC that has the bot says so at its first look after the
-      update, and garam records it as the seat's. The bot then waits for
-      its owner to sign in for the seat (decision 8) before it works on.
+      update, and garam records it as the seat's. The bot goes on once
+      its PC is signed in as decision 8 has it.
     - A requested one becomes an application, and keeps its GRN: the bot
       that fills the seat from it has that one, so the desktop finds its
       own row. An ended one gets no seat.
@@ -331,39 +378,69 @@ gives rights.
 - A message can persuade a bot past its note. It reaches what the bot
   reaches: the organization's things its owner and it may both use, the
   seat's workspace with its memory and earlier conversations, and the
-  seat's sign-in to the engine. It reaches no personal bot, no
-  conversation of the person's, no personal connector or secret kept on
-  the PC, and not the bot's own settings.
+  login of the engine. It reaches no personal bot, no conversation of
+  the person's, no personal connector or secret kept on the PC, and not
+  the bot's own settings.
 - What a bot does so is recorded as the bot's, for its owner.
 
 ## What was checked of an engine's login folder
 
-Checked on 2026-12-23 on Linux with bubblewrap 0.13.1 and no network,
-with folders made for the test that held an invented login and a marked
-record, in a bare sandbox that binds the folder as `pkg/hostworkspace`
-does. The whole of garam's sandbox was not run, and no real account.
+Checked on 2026-12-23 on Linux, twice. A first check with bubblewrap
+alone showed that a shell in today's shared folder reads the
+conversations of Claude Code, Codex and OpenCode. The second ran the
+engines in garam's own sandbox, from a copy of `bot/pkg/hostworkspace`
+in which only the binds of the login and the egress proxy's way out were
+changed. Invented logins were renewed at an invented token server on the
+same PC, which takes each refresh token once. No real account was used.
 
-| Engine | The person's folder, as now | A folder of its own |
-|---|---|---|
-| Claude Code 2.1.354 | signed in; the shell reads the conversations, the prompt history and the to-dos | signed in; none of the person's is there |
-| Codex 0.179.0 | signed in; the shell reads the sessions | signed in; none of the person's is there |
-| OpenCode 2.6.6 | signed in; the shell reads the sessions | signed in; none of the person's is there |
+| Way | Claude Code 2.1.354 | Codex 0.179.0 | OpenCode 2.6.6 |
+|---|---|---|---|
+| The whole folder, as now | renews; a bot reads the others' and the person's records | the same | the same |
+| The login file alone, bound over a bot's own folder | fails | fails | fails on a subscription; an API key works |
+| A link to the file in a shared login folder | fails: the link is replaced | **works** | not run: the login is not in that file |
+| The login folder named by a variable | **works** | not needed | there is none |
 
-- **Showing a bot the login file alone was tried for Claude Code and is
-  not taken.** It hides the records, and the sign-in works. But the file
-  also holds the sign-ins of the person's own MCP servers. And the
-  person's own Claude Code replaces the file when it writes it, after
-  which the bot still sees the old one.
-- A run writes its own conversation into the folder it is given, for
-  Claude Code and Codex alike. So one folder for two seats would show
-  each the other's.
-- **Personal bots of one PC have the same gap among themselves** and
-  towards the person's own use: each is given the same folder, and any
-  of them can read what the others and the person said. bot ADR 0099
-  names it (`shell-reads-login`). It is put right apart from this.
-- Not checked: whether a provider limits how many sign-ins one
-  subscription has, and macOS.
-
+- **Claude Code, the file alone.** It writes a new file and renames it.
+  Over a bound file that is refused, and it then writes in place, so a
+  bot's renewal reaches the person. But the person's own renewal
+  replaces the file, and the bots keep the old one: their next renewal
+  used a spent token, and they were signed out.
+- **Binding the new file again into the running sandboxes does not mend
+  it.** That was done, without reading the file, and runs one after
+  another then worked. But the lock for a renewal lies in the engine's
+  folder, which the person's own run does not share. With two bots and
+  the person renewing at once, one spent the token of the other, and in
+  4 of 5 rounds the emptied login was written back and **everybody was
+  signed out, the person too**.
+- **Codex, the file alone.** The rename is refused (`EBUSY`) and nothing
+  is written in its place. The renewed token is lost, and the first
+  renewal signs everybody out.
+- **The login folder shared by the bots.** For Claude Code, four bots
+  renewed at once in 8 rounds: one renewal each time, and none of the 48
+  runs failed. For Codex, three at once in 4 rounds: none of the 24 runs
+  failed. As with the whole folder today, two of three sent the spent
+  token, were refused and read the file again. In both, a shell looked
+  for the records of the others in all it could see and found none.
+- **The sign-in.** Each engine's own sign-in, run in the sandbox, wrote
+  its login to the login folder, and a bot started before it was signed
+  in. Codex also leaves its locks and a log folder there.
+- **Signing out.** Claude Code's in one bot signs all of them out.
+  Codex's removes the bot's link alone.
+- **The account's name outside the login.** Claude Code keeps it in
+  `~/.claude.json`, which each bot has of its own. It ran without it.
+- **The keyring.** Codex told to use it fails in the sandbox, which
+  shows no session bus. Told `auto` it uses the file.
+- **OpenCode** reads `auth.json` once, when it makes its database, and
+  from then on keeps the login in a row of `opencode.db`, where the
+  conversations are. Two bots with a folder each had a copy each: the
+  first renewal spent the token of the second.
+- **A lock left by a bot that was killed** a moment before stops a
+  renewal, with words to try again in a minute. An old one is taken
+  over.
+- Not checked: what a provider does on seeing a spent token, a real
+  account, whether a provider limits how many sign-ins one subscription
+  has, and macOS. `CLAUDE_SECURESTORAGE_CONFIG_DIR` is not in Claude
+  Code's documentation.
 ## What an installed 0.1.0 desktop meets
 
 0.1.0 shipped on 2026-12-22. Every 30 seconds it reads each
@@ -372,14 +449,19 @@ the answer is `ended`, or a 404 that carries a problem (`sync` in
 `lifecycle.go`). A policy's refusal is such a 404. A 410 it reads as a
 failure, which changes nothing.
 
-- **`getBotRegistration` answers 410, with the reason
-  `app.update_needed`, one release before anything of the seats.** It is
-  built on its own, now. A server of before answers `ended` or a 404,
-  and one is met during a rolling update and after a rollback. So the
-  seats' release is deployed only when every server runs the one with
-  the 410, and no rollback goes past that one.
-- From then on 0.1.0 does not learn of an approval or an end. An
-  application made in it stays "requested" until the update.
+- **Where `getBotRegistration` answers `ended` or a 404 today, it
+  answers 410, with the reason `app.update_needed`, one release before
+  anything of the seats.** A registration that is requested or active is
+  answered as now: an administrator reads an application's SOUL by this
+  route in 0.1.0 and approves it. The 410 says `registration_state:
+  "ended"` to a caller who may read the ended registration, and to
+  nobody else. It is built on its own, now. A server of before answers
+  `ended` or a 404, and one is met during a rolling update and after a
+  rollback. So the seats' release is deployed only when every server
+  runs the one with the 410, and no rollback goes past that one.
+- From then on 0.1.0 does not learn of an end. It learns of an approval
+  until the seats' release, in which this route answers 410 to
+  everything.
 - The other five old routes answer 410 when the seats' release removes
   them, and never 404. An application, a cancellation or an end made in
   0.1.0 then fails with the words "Update the garam app".
@@ -421,6 +503,15 @@ failure, which changes nothing.
 - **Hiding the records in the shared login folder by name.** A new
   version of an engine keeps them under a new name, and the gap opens
   with nobody told.
+- **A sign-in for each seat, or for each bot.** It keeps the sides
+  apart, and the owner refused it: a PC is signed in once.
+- **The person's own login, shown to the bots as one file.** The check
+  above says what it does. Moving that file into the login folder with a
+  link left behind works for Codex alone, and garam would be moving a
+  login.
+- **A view of the person's folder that garam serves and that shows the
+  login and the locks alone.** Every byte of the login would pass
+  through garam.
 - **Refusing the engine its shell for a seat's bot.** It is what the bot
   works with.
 - **The organization keeping or collecting what the bot learned.**
@@ -440,8 +531,15 @@ failure, which changes nothing.
 - An organization's list of seats says what it has bots for, and which
   are empty, whoever comes and goes. Teams and contacts do not change
   with a bot.
-- An owner signs in to the engine once more for each seat, and the
-  owners of bots registered today do so after the update.
+- A person signs in once on each PC, for each engine account their bots
+  use, also where they use the engine themselves already. Those with
+  bots today do so once after the update, and their bots wait for it. A
+  further Claude account (bot ADR 0077) needs no new sign-in: its folder
+  is garam's already, and all but the login is moved out of it.
+- A person's own bots no longer read each other's conversations, nor the
+  person's. A bot's earlier conversation goes on where garam knows which
+  of the engine's records is its own and copies that one over, and
+  otherwise starts anew.
 - A task on a page the administrator may not share is not moved to the
   next bot.
 - What the bot learned at the organization stays on its owner's PC after
@@ -459,4 +557,6 @@ failure, which changes nothing.
 - Members write to a seat's bot and give up, because nobody told it to
   look.
 - People connect a bot of theirs and ask why it does not remember.
-- People stop at the second sign-in and leave the seat unanswered.
+- Bots of a PC are signed out together, and nobody signed them out.
+- An update of Claude Code stops reading the variable that names the
+  login folder.

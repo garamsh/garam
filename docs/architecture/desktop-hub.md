@@ -917,9 +917,11 @@ hub decides is how a bot reaches them:
   ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)).
   A request to fill one is in the Inbox with its instructions whole; the
   owner accepts on one PC with an AI account, a model and a new bot or
-  one of their own, which works there in a workspace apart: with a
-  sign-in to its engine of its own, its memory kept on this PC, and none
-  of the owner's memory, connectors or secrets. Changed instructions
+  one of their own, which works there in a workspace apart: its memory
+  kept on this PC, and none of the owner's memory, connectors or
+  secrets. A PC is signed in to an engine once, in a login folder all
+  its bots use, and each bot has an engine folder of its own, which is
+  built first and for a person's own bots too. Changed instructions
   wait for the owner. A bot that leaves is stopped and stays on the PC
   until its owner deletes it; no answer of a server deletes one, which
   is put right before the rest. The PC tells garam which AI runs each

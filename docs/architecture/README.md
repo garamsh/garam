@@ -2870,7 +2870,7 @@ ADRs:
   the member's acceptance on one PC fills it; the bot leaves with its
   owner, and the seat, its tasks and what waits for it stay; rights pass
   only as an administrator confirms them; the bot works apart from its
-  owner's own, signed in to its engine in a folder of its own; no
-  server's answer deletes a bot; every bot shows its AI and where it
-  runs; supersedes 0335 and 0251 in part, amends 0295; accepted, not
-  built
+  owner's own; a PC signs in to an engine once, in a login folder its
+  bots share while each has its own engine folder; no server's answer
+  deletes a bot; every bot shows its AI and where it runs; supersedes
+  0335 and 0251 in part, amends 0295; accepted, not built

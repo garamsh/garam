@@ -11,7 +11,7 @@ var generatedTypes = map[string]map[string]TypeInfo{
 	"iam": {
 		"app":          {Entity: "Iam::App", Parents: []string{}},
 		"bot":          {Entity: "Iam::Bot", Parents: []string{"Iam::OrgMembers", "Iam::Org", "Iam::Team", "Iam::Project", "Iam::Listing"}},
-		"document":     {Entity: "Iam::Document", Parents: []string{"Iam::Document", "Iam::Org"}},
+		"document":     {Entity: "Iam::Document", Parents: []string{"Iam::Document", "Iam::Org", "Iam::OrgMembers"}},
 		"installation": {Entity: "Iam::Installation", Parents: []string{"Iam::OrgMembers", "Iam::Org"}},
 		"instance":     {Entity: "Iam::Instance", Parents: []string{"Iam::Installation"}},
 		"listing":      {Entity: "Iam::Listing", Parents: []string{"Iam::Org"}},

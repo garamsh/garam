@@ -102,6 +102,19 @@ func TestEngines_AProviderThatIsNotReachedChangesNoLogin(t *testing.T) {
 	}
 }
 
+// The guard's second question renews nothing, and is answered from the identity token as it is.
+func TestEngines_CodexNamesTheWorkspaceItsRunsReachBeforeItRenews(t *testing.T) {
+	p := hostworkspace.NewEnginePlace(t, "codex")
+	engines := loginrun.Engines{Provider: p.Provider}
+	p.PutLogin(t, hostworkspace.Tokens{})
+	owner, err := engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, false)
+	require.NoError(t, err)
+	p.PutLogin(t, hostworkspace.Tokens{Access: "two", Account: "two"})
+	other, err := engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, false)
+	require.NoError(t, err)
+	assert.NotEqual(t, owner, other)
+}
+
 var signInState = regexp.MustCompile(`[?&]state=([A-Za-z0-9_-]+)`)
 
 func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {

@@ -94,6 +94,10 @@ func TestFolderLogin_ABotWaitsForTheSignInAndRunsAfterIt(t *testing.T) {
 	assert.Empty(t, s.LoginWaits(t.Context(), "ada"))
 	_, err = s.EngineAccount("ada")
 	assert.NoError(t, err)
+
+	e.put("another")
+	_, err = s.EngineAccount("ada")
+	assert.ErrorIs(t, err, ErrAuthExhausted, "nor does her workspace start on it")
 }
 
 func TestFolderLogin_AnAccountAlreadySignedInToIsFoundAtTheStart(t *testing.T) {
@@ -110,6 +114,9 @@ func TestFolderLogin_AnAccountMadeForASignInStaysOnlyWhereItCompletes(t *testing
 	ids := func() int {
 		list, err := s.opts.Accounts.List(hostworkspace.ClaudeHarness)
 		require.NoError(t, err)
+		kept, err := filepath.Glob(filepath.Join(s.opts.Accounts.Dir(hostworkspace.ClaudeHarness), "*.json"))
+		require.NoError(t, err)
+		assert.Len(t, kept, len(list), "one that is not listed is not kept either")
 		return len(list)
 	}
 	require.Equal(t, 1, ids())

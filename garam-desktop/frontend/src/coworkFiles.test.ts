@@ -13,7 +13,7 @@ vi.mock(
       Start: vi.fn(),
       PartAddress: vi.fn(),
     },
-    CoworkPageService: { Pages: vi.fn() },
+    CoworkPageService: { Children: vi.fn() },
   }),
 );
 
@@ -87,11 +87,11 @@ test("the key of an upload not finished is kept until dropped", async () => {
 });
 
 test("a drawer's pages are read from the space, in their order", async () => {
-  vi.mocked(CoworkPageService.Pages).mockResolvedValue([
+  vi.mocked(CoworkPageService.Children).mockResolvedValue([
     { id: "b", parent: "d" },
-    { id: "x", parent: "other" },
     { id: "a", parent: "d" },
   ] as never);
 
   expect(await filePort("s").listChildren("d")).toEqual(["b", "a"]);
+  expect(CoworkPageService.Children).toHaveBeenCalledWith("s", "d");
 });

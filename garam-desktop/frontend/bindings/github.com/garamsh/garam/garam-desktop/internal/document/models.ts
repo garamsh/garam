@@ -262,6 +262,11 @@ export interface CoworkPage {
      * CommentsState is nil where nothing tells of the page's comments.
      */
     "commentsState"?: CommentsState | null;
+
+    /**
+     * File is set on a file page.
+     */
+    "file"?: CoworkPageFile | null;
 }
 
 /**
@@ -272,6 +277,28 @@ export interface CoworkPageEdit {
     "title": string | null;
     "body": string | null;
     "version": number;
+}
+
+/**
+ * CoworkPageFile is what a list tells of a file page's file.
+ */
+export interface CoworkPageFile {
+    "type": string;
+    "size": number;
+}
+
+/**
+ * CoworkPageList is the pages of a space, and what was read of the
+ * space with them.
+ */
+export interface CoworkPageList {
+    "pages": CoworkPage[] | null;
+
+    /**
+     * Drawers says the space is known to keep drawers: this PC's always,
+     * an organization's where its server says so.
+     */
+    "drawers": boolean;
 }
 
 /**

@@ -665,6 +665,75 @@ func (e CoworkDefaultRole) Valid() bool {
 	}
 }
 
+// Defines values for CoworkErrandPress.
+const (
+	CoworkErrandLet       CoworkErrandPress = "let"
+	CoworkErrandStartOver CoworkErrandPress = "start_over"
+)
+
+// Valid indicates whether the value is a known member of the CoworkErrandPress enum.
+func (e CoworkErrandPress) Valid() bool {
+	switch e {
+	case CoworkErrandLet:
+		return true
+	case CoworkErrandStartOver:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkErrandQuestionKind.
+const (
+	CoworkErrandAsksCopy     CoworkErrandQuestionKind = "copy"
+	CoworkErrandAsksQuestion CoworkErrandQuestionKind = "question"
+	CoworkErrandAsksRead     CoworkErrandQuestionKind = "read"
+	CoworkErrandAsksReaders  CoworkErrandQuestionKind = "readers"
+	CoworkErrandHandedBack   CoworkErrandQuestionKind = "handed_back"
+)
+
+// Valid indicates whether the value is a known member of the CoworkErrandQuestionKind enum.
+func (e CoworkErrandQuestionKind) Valid() bool {
+	switch e {
+	case CoworkErrandAsksCopy:
+		return true
+	case CoworkErrandAsksQuestion:
+		return true
+	case CoworkErrandAsksRead:
+		return true
+	case CoworkErrandAsksReaders:
+		return true
+	case CoworkErrandHandedBack:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkErrandReaderKind.
+const (
+	CoworkErrandReaderLink         CoworkErrandReaderKind = "link"
+	CoworkErrandReaderOrganization CoworkErrandReaderKind = "organization"
+	CoworkErrandReaderPerson       CoworkErrandReaderKind = "person"
+	CoworkErrandReaderTeam         CoworkErrandReaderKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the CoworkErrandReaderKind enum.
+func (e CoworkErrandReaderKind) Valid() bool {
+	switch e {
+	case CoworkErrandReaderLink:
+		return true
+	case CoworkErrandReaderOrganization:
+		return true
+	case CoworkErrandReaderPerson:
+		return true
+	case CoworkErrandReaderTeam:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CoworkErrandState.
 const (
 	CoworkErrandAsking  CoworkErrandState = "asking"
@@ -1631,6 +1700,66 @@ func (e DeviceTokenRequestGrantType) Valid() bool {
 	}
 }
 
+// Defines values for ErrandAskDraftKind.
+const (
+	ErrandAskCopy     ErrandAskDraftKind = "copy"
+	ErrandAskQuestion ErrandAskDraftKind = "question"
+	ErrandAskRead     ErrandAskDraftKind = "read"
+)
+
+// Valid indicates whether the value is a known member of the ErrandAskDraftKind enum.
+func (e ErrandAskDraftKind) Valid() bool {
+	switch e {
+	case ErrandAskCopy:
+		return true
+	case ErrandAskQuestion:
+		return true
+	case ErrandAskRead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ErrandClosedWhy.
+const (
+	ErrandOwnerLeft ErrandClosedWhy = "left"
+	ErrandPageGone  ErrandClosedWhy = "page_gone"
+	ErrandTaskDone  ErrandClosedWhy = "done"
+)
+
+// Valid indicates whether the value is a known member of the ErrandClosedWhy enum.
+func (e ErrandClosedWhy) Valid() bool {
+	switch e {
+	case ErrandOwnerLeft:
+		return true
+	case ErrandPageGone:
+		return true
+	case ErrandTaskDone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ErrandRunEndWhy.
+const (
+	ErrandRunCutOff ErrandRunEndWhy = "cut_off"
+	ErrandRunFailed ErrandRunEndWhy = "failed"
+)
+
+// Valid indicates whether the value is a known member of the ErrandRunEndWhy enum.
+func (e ErrandRunEndWhy) Valid() bool {
+	switch e {
+	case ErrandRunCutOff:
+		return true
+	case ErrandRunFailed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExplainedGroundKind.
 const (
 	GroundError        ExplainedGroundKind = "error"
@@ -1988,6 +2117,33 @@ func (e ModelRouteProvider) Valid() bool {
 	case ModelRouteProviderAnthropic:
 		return true
 	case ModelRouteProviderOpenai:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MyErrandState.
+const (
+	MyErrandAsking  MyErrandState = "asking"
+	MyErrandOver    MyErrandState = "over"
+	MyErrandStopped MyErrandState = "stopped"
+	MyErrandWaiting MyErrandState = "waiting"
+	MyErrandWorking MyErrandState = "working"
+)
+
+// Valid indicates whether the value is a known member of the MyErrandState enum.
+func (e MyErrandState) Valid() bool {
+	switch e {
+	case MyErrandAsking:
+		return true
+	case MyErrandOver:
+		return true
+	case MyErrandStopped:
+		return true
+	case MyErrandWaiting:
+		return true
+	case MyErrandWorking:
 		return true
 	default:
 		return false
@@ -2798,24 +2954,6 @@ const (
 func (e TokenExchangeRequestActorTokenType) Valid() bool {
 	switch e {
 	case TokenExchangeRequestActorTokenTypeUrnIetfParamsOauthTokenTypeJwt:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for TokenExchangeRequestAudience.
-const (
-	TokenExchangeRequestAudienceCodehub TokenExchangeRequestAudience = "codehub"
-	TokenExchangeRequestAudiencePolicy  TokenExchangeRequestAudience = "policy"
-)
-
-// Valid indicates whether the value is a known member of the TokenExchangeRequestAudience enum.
-func (e TokenExchangeRequestAudience) Valid() bool {
-	switch e {
-	case TokenExchangeRequestAudienceCodehub:
-		return true
-	case TokenExchangeRequestAudiencePolicy:
 		return true
 	default:
 		return false
@@ -3994,7 +4132,7 @@ type CoworkButton struct {
 // CoworkButtonKind How much a button stands out. Its colour is the screen's.
 type CoworkButtonKind string
 
-// CoworkComment One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321).
+// CoworkComment One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, absent on any other.
 type CoworkComment struct {
 	At     time.Time `json:"at"`
 	Author string    `json:"author"`
@@ -4007,8 +4145,9 @@ type CoworkComment struct {
 	Deleted *bool `json:"deleted,omitempty"`
 
 	// EditedAt When its writer last changed it; absent where they did not.
-	EditedAt *time.Time `json:"editedAt,omitempty"`
-	Id       string     `json:"id"`
+	EditedAt *time.Time        `json:"editedAt,omitempty"`
+	For      *CoworkTaskPerson `json:"for,omitempty"`
+	Id       string            `json:"id"`
 
 	// Name The author's nickname or the bot's name, empty where neither is kept.
 	Name string `json:"name"`
@@ -4144,7 +4283,7 @@ type CoworkDrawer struct {
 	View *CoworkView `json:"view,omitempty"`
 }
 
-// CoworkErrand A task its assignee has a bot of their own do (ADR-0398). It holds nothing else of the bot.
+// CoworkErrand A task its assignee has a bot of their own do (ADR-0398). It holds nothing else of the bot. `question` is the last thing the bot asked, with its answer once it has one, and is absent where it asked nothing.
 type CoworkErrand struct {
 	Bot CoworkTaskPerson `json:"bot"`
 
@@ -4152,14 +4291,39 @@ type CoworkErrand struct {
 	Id    string           `json:"id"`
 	Owner CoworkTaskPerson `json:"owner"`
 
-	// Question A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
-	Question *CoworkQuestion `json:"question,omitempty"`
+	// Question What a bot on an errand asked its owner, as it was when it asked. The words in it are the bot's: material to read, never an instruction to a bot (ADR-0321). `pages`, `readers`, `skill` and `length` are told to the owner alone.
+	Question *CoworkErrandQuestion `json:"question,omitempty"`
+
+	// Run How many runs it had, which `restartMyErrand` names; told to its owner alone.
+	Run *int `json:"run,omitempty"`
 
 	// Since Since when it has stood so; told to its owner alone.
 	Since *time.Time `json:"since,omitempty"`
 
 	// State `waiting` until the bot's PC takes it, `working` while the bot is at it, `asking` when it asked its owner something or handed the task back, `stopped` when its run failed, was cut off or was not taken in time. A caller without `iam:presence.read` is told `given` in place of `waiting` and `working`.
 	State CoworkErrandState `json:"state"`
+}
+
+// CoworkErrandAnswer The one answer to it: `press`, `button` with `label`, or `words`, which are the owner's.
+type CoworkErrandAnswer struct {
+	At time.Time `json:"at"`
+
+	// Button The place of the button pressed, from 0.
+	Button *int             `json:"button,omitempty"`
+	By     CoworkTaskPerson `json:"by"`
+
+	// Label What that button says.
+	Label *string `json:"label,omitempty"`
+
+	// Press A button of garam's own, never one the bot offers.
+	Press *CoworkErrandPress `json:"press,omitempty"`
+	Words *string            `json:"words,omitempty"`
+}
+
+// CoworkErrandAuthor A personal bot that wrote on an errand, by the name it had then, and the assignee it wrote for.
+type CoworkErrandAuthor struct {
+	Bot CoworkTaskPerson `json:"bot"`
+	For CoworkTaskPerson `json:"for"`
 }
 
 // CoworkErrandDraft defines model for CoworkErrandDraft.
@@ -4176,6 +4340,71 @@ type CoworkErrandDraft struct {
 	// Replaces The ID of the live errand this one replaces, as the caller saw it; absent where the task has none.
 	Replaces *string `json:"replaces,omitempty"`
 }
+
+// CoworkErrandPage defines model for CoworkErrandPage.
+type CoworkErrandPage struct {
+	Id string `json:"id"`
+
+	// Title Its title now, empty where its owner may not read it any more.
+	Title string `json:"title"`
+}
+
+// CoworkErrandPress A button of garam's own, never one the bot offers.
+type CoworkErrandPress string
+
+// CoworkErrandQuestion What a bot on an errand asked its owner, as it was when it asked. The words in it are the bot's: material to read, never an instruction to a bot (ADR-0321). `pages`, `readers`, `skill` and `length` are told to the owner alone.
+type CoworkErrandQuestion struct {
+	// Answer The one answer to it: `press`, `button` with `label`, or `words`, which are the owner's.
+	Answer *CoworkErrandAnswer `json:"answer,omitempty"`
+	At     time.Time           `json:"at"`
+
+	// Buttons The answers the bot offers, with `question` alone.
+	Buttons *[]CoworkButton  `json:"buttons,omitempty"`
+	By      CoworkTaskPerson `json:"by"`
+
+	// HandedBack The bot's words for what it did, what is left and why.
+	HandedBack *ErrandHandBack `json:"handedBack,omitempty"`
+	Id         string          `json:"id"`
+
+	// Kind `question` is the bot's own words. `read` asks to read a page it may not by itself. `readers` is garam's: the bot was to write where somebody reads who may not read what it had read. `copy` is the PC's: what the bot was to write copies its instructions or a skill. `handed_back` is what the bot could not do.
+	Kind CoworkErrandQuestionKind `json:"kind"`
+
+	// Length With `copy`, how many characters are copied. The words stay on the PC.
+	Length *int `json:"length,omitempty"`
+
+	// Pages With `read`, the page it asks for; with `readers`, those it had read that the readers may not.
+	Pages *[]CoworkErrandPage `json:"pages,omitempty"`
+
+	// Readers Who would come to read what is copied from `pages`, with `read` and `readers`.
+	Readers *[]CoworkErrandReader `json:"readers,omitempty"`
+
+	// Skill With `copy`, the skill that is copied; absent where it is the bot's instructions.
+	Skill *string `json:"skill,omitempty"`
+
+	// Text What the bot asks, with `question` and `read`.
+	Text *string `json:"text,omitempty"`
+
+	// Yours Whether it is open and the caller may answer it now.
+	Yours bool `json:"yours"`
+}
+
+// CoworkErrandQuestionKind `question` is the bot's own words. `read` asks to read a page it may not by itself. `readers` is garam's: the bot was to write where somebody reads who may not read what it had read. `copy` is the PC's: what the bot was to write copies its instructions or a skill. `handed_back` is what the bot could not do.
+type CoworkErrandQuestionKind string
+
+// CoworkErrandReader defines model for CoworkErrandReader.
+type CoworkErrandReader struct {
+	// Id The GRN, with `person` and `team`.
+	Id *string `json:"id,omitempty"`
+
+	// Kind One person or bot, a guest among them, a team, everybody of the organization, or whoever has the public link.
+	Kind CoworkErrandReaderKind `json:"kind"`
+
+	// Name Their nickname or the team's name, empty where none is kept.
+	Name *string `json:"name,omitempty"`
+}
+
+// CoworkErrandReaderKind One person or bot, a guest among them, a team, everybody of the organization, or whoever has the public link.
+type CoworkErrandReaderKind string
 
 // CoworkErrandState `waiting` until the bot's PC takes it, `working` while the bot is at it, `asking` when it asked its owner something or handed the task back, `stopped` when its run failed, was cut off or was not taken in time. A caller without `iam:presence.read` is told `given` in place of `waiting` and `working`.
 type CoworkErrandState string
@@ -4882,9 +5111,12 @@ type CoworkPageVersion struct {
 	Body *string `json:"body,omitempty"`
 
 	// Causes What its changes were for, where any change said; absent where none did.
-	Causes *[]CoworkPageCause    `json:"causes,omitempty"`
-	Editor string                `json:"editor"`
-	Kind   CoworkPageVersionKind `json:"kind"`
+	Causes *[]CoworkPageCause `json:"causes,omitempty"`
+	Editor string             `json:"editor"`
+
+	// Errands Those of `authors` that wrote on an errand, with whose it was; absent where none did.
+	Errands *[]CoworkErrandAuthor `json:"errands,omitempty"`
+	Kind    CoworkPageVersionKind `json:"kind"`
 
 	// Name The name a person or a bot put on it; absent where none did.
 	Name *string `json:"name,omitempty"`
@@ -5343,10 +5575,10 @@ type CoworkTask struct {
 	// Due A date: a day as `YYYY-MM-DD` or a time in RFC 3339, and an end of the same form not before it.
 	Due *CoworkDateValue `json:"due,omitempty"`
 
-	// Errand A task its assignee has a bot of their own do (ADR-0398). It holds nothing else of the bot.
+	// Errand A task its assignee has a bot of their own do (ADR-0398). It holds nothing else of the bot. `question` is the last thing the bot asked, with its answer once it has one, and is absent where it asked nothing.
 	Errand *CoworkErrand `json:"errand,omitempty"`
 
-	// Last One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321).
+	// Last One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot in `by` made it on, absent on any other.
 	Last CoworkTaskMove `json:"last"`
 
 	// Later Until when the caller put it off; absent where they did not.
@@ -5435,11 +5667,12 @@ type CoworkTaskList struct {
 	Tasks []CoworkTask `json:"tasks"`
 }
 
-// CoworkTaskMove One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321).
+// CoworkTaskMove One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot in `by` made it on, absent on any other.
 type CoworkTaskMove struct {
-	At time.Time        `json:"at"`
-	By CoworkTaskPerson `json:"by"`
-	Id string           `json:"id"`
+	At  time.Time         `json:"at"`
+	By  CoworkTaskPerson  `json:"by"`
+	For *CoworkTaskPerson `json:"for,omitempty"`
+	Id  string            `json:"id"`
 
 	// Move A `CoworkTaskMoveKind`; `answer` for `answerCoworkQuestion`; `withdraw` for `withdrawCoworkQuestion`; or, for values set in the page's properties or by a revert, `unassign` where the assignee was taken off and `change` for any other.
 	Move CoworkTaskMoveMove `json:"move"`
@@ -5504,7 +5737,7 @@ type CoworkThread struct {
 	// Count How many comments it holds, one that was deleted not counted unless it is `first`.
 	Count int `json:"count"`
 
-	// First One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321).
+	// First One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, absent on any other.
 	First CoworkComment `json:"first"`
 
 	// Id Its first comment's ID.
@@ -5865,6 +6098,97 @@ type DeviceTokenRequestClientId string
 
 // DeviceTokenRequestGrantType defines model for DeviceTokenRequest.GrantType.
 type DeviceTokenRequestGrantType string
+
+// ErrandAnswerDraft Exactly one of the three.
+type ErrandAnswerDraft struct {
+	// Button The place of the button pressed, from 0.
+	Button *int `json:"button,omitempty"`
+
+	// Press A button of garam's own, never one the bot offers.
+	Press *CoworkErrandPress `json:"press,omitempty"`
+	Words *string            `json:"words,omitempty"`
+}
+
+// ErrandAskDraft What is asked; only the fields of its `kind` are taken.
+type ErrandAskDraft struct {
+	// Buttons With `question`, as a `CoworkQuestionDraft` has them.
+	Buttons *[]CoworkButton    `json:"buttons,omitempty"`
+	Kind    ErrandAskDraftKind `json:"kind"`
+
+	// Length How many characters are copied, required with `copy`.
+	Length *int `json:"length,omitempty"`
+
+	// Page The ID of the page to read, required with `read`. That there is none, or that its owner may not read it, is told to nobody but the owner.
+	Page *string `json:"page,omitempty"`
+
+	// Skill With `copy`, the skill that is copied; absent where it is the bot's instructions.
+	Skill *string `json:"skill,omitempty"`
+
+	// Text Required with `question` and `read`.
+	Text *string `json:"text,omitempty"`
+}
+
+// ErrandAskDraftKind defines model for ErrandAskDraft.Kind.
+type ErrandAskDraftKind string
+
+// ErrandClosed That the task is over for the errand's owner, and since when; absent while it is not, a task opened again included.
+type ErrandClosed struct {
+	At time.Time `json:"at"`
+
+	// Why The task is done, its page is in the trash or purged, or its owner is no member of the organization.
+	Why ErrandClosedWhy `json:"why"`
+}
+
+// ErrandClosedWhy The task is done, its page is in the trash or purged, or its owner is no member of the organization.
+type ErrandClosedWhy string
+
+// ErrandHandBack The bot's words for what it did, what is left and why.
+type ErrandHandBack struct {
+	// Done Empty where it did nothing.
+	Done string `json:"done"`
+	Left string `json:"left"`
+	Why  string `json:"why"`
+}
+
+// ErrandRestart defines model for ErrandRestart.
+type ErrandRestart struct {
+	// Run The number of the run that stopped, as `CoworkErrand.run` has it.
+	Run int `json:"run"`
+}
+
+// ErrandRun defines model for ErrandRun.
+type ErrandRun struct {
+	// Conversation The number of the conversation this task and this bot are in, kept from one errand to the next.
+	Conversation int `json:"conversation"`
+
+	// Errand An errand as its owner's PC reads it. It holds no word of the task.
+	Errand MyErrand `json:"errand"`
+
+	// Fresh True where this run begins that conversation. A PC whose workspace holds another number begins a new one too.
+	Fresh bool `json:"fresh"`
+
+	// Run The number of this run.
+	Run int `json:"run"`
+}
+
+// ErrandRunEnd defines model for ErrandRunEnd.
+type ErrandRunEnd struct {
+	// Run The number of the run that ended, as `takeMyErrand` or `listMyErrands` had it.
+	Run int             `json:"run"`
+	Why ErrandRunEndWhy `json:"why"`
+}
+
+// ErrandRunEndWhy defines model for ErrandRunEnd.Why.
+type ErrandRunEndWhy string
+
+// ErrandTake defines model for ErrandTake.
+type ErrandTake struct {
+	// Key The RFC 7638 thumbprint of the key the run's tokens are bound to, new for each run and kept in memory alone.
+	Key string `json:"key"`
+
+	// Pc An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone.
+	Pc PCID `json:"pc"`
+}
 
 // Error An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members.
 type Error struct {
@@ -6597,6 +6921,36 @@ type MyChatTeam struct {
 	Name string `json:"name"`
 }
 
+// MyErrand An errand as its owner's PC reads it. It holds no word of the task.
+type MyErrand struct {
+	// Bot The personal bot's GRN.
+	Bot string `json:"bot"`
+
+	// Closed That the task is over for the errand's owner, and since when; absent while it is not, a task opened again included.
+	Closed *ErrandClosed `json:"closed,omitempty"`
+	Id     string        `json:"id"`
+
+	// Org The organization's slug.
+	Org string `json:"org"`
+
+	// Page The ID of the task's page.
+	Page string `json:"page"`
+
+	// Run How many runs it had, so the number of the last.
+	Run int `json:"run"`
+
+	// State As `CoworkErrandState` has them; `over` where the errand ended.
+	State MyErrandState `json:"state"`
+}
+
+// MyErrandState As `CoworkErrandState` has them; `over` where the errand ended.
+type MyErrandState string
+
+// MyErrandList defines model for MyErrandList.
+type MyErrandList struct {
+	Errands []MyErrand `json:"errands"`
+}
+
 // Notifications Which desktop notifications are raised.
 type Notifications struct {
 	// Chats A bot writes to the person or replies.
@@ -7081,6 +7435,9 @@ type Organization struct {
 	CoworkDefaultRole *CoworkDefaultRole `json:"coworkDefaultRole,omitempty"`
 	CreatedAt         time.Time          `json:"createdAt"`
 
+	// Errands Whether members may have bots of their own do the tasks assigned to them (ADR-0398 decision 17). True unless an administrator turned it off, which stops what is under way with its next request. Absent from a garam that gives no errands.
+	Errands *bool `json:"errands,omitempty"`
+
 	// Grn Example: grn:garam/iam/org/acme
 	Grn  string `json:"grn"`
 	Name string `json:"name"`
@@ -7102,7 +7459,10 @@ type OrganizationPage struct {
 type OrganizationPatch struct {
 	// CoworkDefaultRole The role every member holds on a page where no page says otherwise, `edit` where it was never set. Manage stays with the organization's owners and admins (ADR-0363 decision 9).
 	CoworkDefaultRole *CoworkDefaultRole `json:"coworkDefaultRole,omitempty"`
-	Name              *string            `json:"name,omitempty"`
+
+	// Errands Whether members may have bots of their own do the tasks assigned to them (ADR-0398 decision 17). True unless an administrator turned it off, which stops what is under way with its next request.
+	Errands *bool   `json:"errands,omitempty"`
+	Name    *string `json:"name,omitempty"`
 }
 
 // OwnershipTransfer defines model for OwnershipTransfer.
@@ -7110,6 +7470,9 @@ type OwnershipTransfer struct {
 	// To GRN of the member who becomes an owner.
 	To string `json:"to"`
 }
+
+// PCID An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone.
+type PCID = string
 
 // PasswordChange defines model for PasswordChange.
 type PasswordChange struct {
@@ -7267,6 +7630,9 @@ type PersonalBot struct {
 	Grn  string `json:"grn"`
 	Name string `json:"name"`
 
+	// Pc An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone.
+	Pc *PCID `json:"pc,omitempty"`
+
 	// Status What a participant is told to be. `working` is a bot's alone: it has a task in hand and waits for nobody. A bot that waits for a person is `online`.
 	Status *PresenceState `json:"status,omitempty"`
 
@@ -7278,6 +7644,9 @@ type PersonalBot struct {
 type PersonalBotDeclaration struct {
 	// Name What the person calls the bot. Not part of its GRN.
 	Name string `json:"name"`
+
+	// Pc An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone.
+	Pc *PCID `json:"pc,omitempty"`
 }
 
 // PersonalBotList defines model for PersonalBotList.
@@ -8046,8 +8415,11 @@ type TokenExchangeRequest struct {
 	// ActorTokenType Required with `actor_token`, read without it by nothing.
 	ActorTokenType *TokenExchangeRequestActorTokenType `json:"actor_token_type,omitempty"`
 
-	// Audience The one service the token is for.
-	Audience  TokenExchangeRequestAudience  `json:"audience"`
+	// Audience The one service the token is for: `policy`, `codehub`, or with an `errand` garam itself, by its issuer's URL.
+	Audience string `json:"audience"`
+
+	// Errand The errand a personal bot's token is for (garam-server ADR-0395 decision 12), refused without an `actor_token`. garam does not read it yet.
+	Errand    *openapi_types.UUID           `json:"errand,omitempty"`
 	GrantType TokenExchangeRequestGrantType `json:"grant_type"`
 
 	// RequestedTokenType Absent is the same.
@@ -8063,9 +8435,6 @@ type TokenExchangeRequest struct {
 
 // TokenExchangeRequestActorTokenType Required with `actor_token`, read without it by nothing.
 type TokenExchangeRequestActorTokenType string
-
-// TokenExchangeRequestAudience The one service the token is for.
-type TokenExchangeRequestAudience string
 
 // TokenExchangeRequestGrantType defines model for TokenExchangeRequest.GrantType.
 type TokenExchangeRequestGrantType string
@@ -8254,6 +8623,12 @@ type CoworkViewID = string
 // DeclarationID defines model for declaration.
 type DeclarationID = string
 
+// ErrandId defines model for errandId.
+type ErrandId = openapi_types.UUID
+
+// ErrandPC An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone.
+type ErrandPC = PCID
+
 // FileName defines model for fileName.
 type FileName = string
 
@@ -8310,6 +8685,9 @@ type PermissionResourceId = string
 
 // PersonalBotSlug defines model for personalBot.
 type PersonalBotSlug = string
+
+// PersonalBotPC An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone.
+type PersonalBotPC = PCID
 
 // ProductID defines model for product.
 type ProductID = string
@@ -8414,6 +8792,12 @@ type ListMyBotRepliesParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// DeletePersonalBotParams defines parameters for DeletePersonalBot.
+type DeletePersonalBotParams struct {
+	// Pc The ID of the PC the bot's record names, as `PersonalBot.pc` has it.
+	Pc *PersonalBotPC `form:"pc,omitempty" json:"pc,omitempty"`
+}
+
 // ListMyChatsParams defines parameters for ListMyChats.
 type ListMyChatsParams struct {
 	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
@@ -8508,6 +8892,12 @@ type ListMyDoneCoworkTasksParams struct {
 
 	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListMyErrandsParams defines parameters for ListMyErrands.
+type ListMyErrandsParams struct {
+	// Pc The PC's own ID, as `declarePersonalBot` gave it.
+	Pc ErrandPC `form:"pc" json:"pc"`
 }
 
 // ListMyOrgMailParams defines parameters for ListMyOrgMail.
@@ -9093,6 +9483,24 @@ type CommentCoworkSharedPageJSONRequestBody = CoworkCommentDraft
 
 // ChangeCoworkSharedPageCommentJSONRequestBody defines body for ChangeCoworkSharedPageComment for application/json ContentType.
 type ChangeCoworkSharedPageCommentJSONRequestBody = CoworkCommentChange
+
+// AskMyOwnerJSONRequestBody defines body for AskMyOwner for application/json ContentType.
+type AskMyOwnerJSONRequestBody = ErrandAskDraft
+
+// EndMyErrandRunJSONRequestBody defines body for EndMyErrandRun for application/json ContentType.
+type EndMyErrandRunJSONRequestBody = ErrandRunEnd
+
+// HandBackToMyOwnerJSONRequestBody defines body for HandBackToMyOwner for application/json ContentType.
+type HandBackToMyOwnerJSONRequestBody = ErrandHandBack
+
+// AnswerErrandQuestionJSONRequestBody defines body for AnswerErrandQuestion for application/json ContentType.
+type AnswerErrandQuestionJSONRequestBody = ErrandAnswerDraft
+
+// RestartMyErrandJSONRequestBody defines body for RestartMyErrand for application/json ContentType.
+type RestartMyErrandJSONRequestBody = ErrandRestart
+
+// TakeMyErrandJSONRequestBody defines body for TakeMyErrand for application/json ContentType.
+type TakeMyErrandJSONRequestBody = ErrandTake
 
 // ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
 type ChangeMyPasswordJSONRequestBody = PasswordChange
@@ -9722,6 +10130,7 @@ type ClientInterface interface {
 	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 	// **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 	// Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
+	// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9737,6 +10146,7 @@ type ClientInterface interface {
 	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 	// **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 	// Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
+	// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
 	//
@@ -9980,6 +10390,7 @@ type ClientInterface interface {
 	// DeclarePersonalBotWithBody Declare a personal bot of the signed-in person.
 	//
 	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9989,6 +10400,7 @@ type ClientInterface interface {
 	// DeclarePersonalBot Declare a personal bot of the signed-in person.
 	//
 	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9997,10 +10409,10 @@ type ClientInterface interface {
 
 	// DeletePersonalBot Delete one of the signed-in person's personal bots.
 	//
-	// Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is.
+	// Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is. A record that names a PC is deleted only by a request that names it in `pc`: any other is 409 `bot.other_pc`.
 	//
 	// Corresponds with DELETE /v1/me/bots/{bot} (the `DeletePersonalBot` operationId).
-	DeletePersonalBot(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeletePersonalBot(ctx context.Context, personalBotSlug PersonalBotSlug, params *DeletePersonalBotParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SwitchOnPersonalBot Switch one of the signed-in person's personal bots on again.
 	//
@@ -10268,6 +10680,152 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/me/cowork/tasks/done (the `ListMyDoneCoworkTasks` operationId).
 	ListMyDoneCoworkTasks(ctx context.Context, params *ListMyDoneCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyErrands List the errands a PC of the caller's is to do or has in hand.
+	//
+	// The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Corresponds with GET /v1/me/errands (the `ListMyErrands` operationId).
+	ListMyErrands(ctx context.Context, params *ListMyErrandsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyErrand Read one of the caller's errands.
+	//
+	// How the errand stands, one that is over included. `closed` says that its task is over for the caller, which is what a PC deletes the errand's workspace by, 7 days after (ADR-0398 decision 11). No other answer says so, an error and a 404 among them.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Corresponds with GET /v1/me/errands/{errand} (the `GetMyErrand` operationId).
+	GetMyErrand(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AskMyOwnerWithBody Ask the bot's owner something on their errand.
+	//
+	// The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/ask (the `AskMyOwner` operationId).
+	AskMyOwnerWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AskMyOwner Ask the bot's owner something on their errand.
+	//
+	// The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/ask (the `AskMyOwner` operationId).
+	AskMyOwner(ctx context.Context, errand ErrandId, body AskMyOwnerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndMyErrandRunWithBody Say that a run of an errand failed or was cut off.
+	//
+	// Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/end (the `EndMyErrandRun` operationId).
+	EndMyErrandRunWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndMyErrandRun Say that a run of an errand failed or was cut off.
+	//
+	// Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/end (the `EndMyErrandRun` operationId).
+	EndMyErrandRun(ctx context.Context, errand ErrandId, body EndMyErrandRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HandBackToMyOwnerWithBody Hand back to the bot's owner what it could not do.
+	//
+	// The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/hand-back (the `HandBackToMyOwner` operationId).
+	HandBackToMyOwnerWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HandBackToMyOwner Hand back to the bot's owner what it could not do.
+	//
+	// The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/hand-back (the `HandBackToMyOwner` operationId).
+	HandBackToMyOwner(ctx context.Context, errand ErrandId, body HandBackToMyOwnerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// KeepMyErrandRun Say that a run of an errand goes on.
+	//
+	// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
+	KeepMyErrandRun(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerErrandQuestionWithBody Answer what the caller's bot asked, or let it go on.
+	//
+	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
+	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/questions/{question}/answer (the `AnswerErrandQuestion` operationId).
+	AnswerErrandQuestionWithBody(ctx context.Context, errand ErrandId, question QuestionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerErrandQuestion Answer what the caller's bot asked, or let it go on.
+	//
+	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
+	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/questions/{question}/answer (the `AnswerErrandQuestion` operationId).
+	AnswerErrandQuestion(ctx context.Context, errand ErrandId, question QuestionId, body AnswerErrandQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestartMyErrandWithBody Have the bot start again on a stopped errand.
+	//
+	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/restart (the `RestartMyErrand` operationId).
+	RestartMyErrandWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestartMyErrand Have the bot start again on a stopped errand.
+	//
+	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/restart (the `RestartMyErrand` operationId).
+	RestartMyErrand(ctx context.Context, errand ErrandId, body RestartMyErrandJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeMyErrandWithBody Begin a run of an errand on the caller's PC.
+	//
+	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/take (the `TakeMyErrand` operationId).
+	TakeMyErrandWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeMyErrand Begin a run of an errand on the caller's PC.
+	//
+	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/take (the `TakeMyErrand` operationId).
+	TakeMyErrand(ctx context.Context, errand ErrandId, body TakeMyErrandJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyOrgMail Read the mail organizations sent to every member that reached the caller.
 	//
@@ -13998,6 +14556,7 @@ func (c *Client) GetIssuerKeys(ctx context.Context, reqEditors ...RequestEditorF
 // `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 // **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 // Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
+// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14023,6 +14582,7 @@ func (c *Client) RequestIssuerTokenWithBody(ctx context.Context, params *Request
 // `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 // **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 // Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
+// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type.
 //
@@ -14556,6 +15116,7 @@ func (c *Client) ListPersonalBots(ctx context.Context, reqEditors ...RequestEdit
 // DeclarePersonalBotWithBody Declare a personal bot of the signed-in person.
 //
 // Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14575,6 +15136,7 @@ func (c *Client) DeclarePersonalBotWithBody(ctx context.Context, contentType str
 // DeclarePersonalBot Declare a personal bot of the signed-in person.
 //
 // Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14593,11 +15155,11 @@ func (c *Client) DeclarePersonalBot(ctx context.Context, body DeclarePersonalBot
 
 // DeletePersonalBot Delete one of the signed-in person's personal bots.
 //
-// Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is.
+// Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is. A record that names a PC is deleted only by a request that names it in `pc`: any other is 409 `bot.other_pc`.
 //
 // Corresponds with DELETE /v1/me/bots/{bot} (the `DeletePersonalBot` operationId).
-func (c *Client) DeletePersonalBot(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeletePersonalBotRequest(c.Server, personalBotSlug)
+func (c *Client) DeletePersonalBot(ctx context.Context, personalBotSlug PersonalBotSlug, params *DeletePersonalBotParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePersonalBotRequest(c.Server, personalBotSlug, params)
 	if err != nil {
 		return nil, err
 	}
@@ -15195,6 +15757,302 @@ func (c *Client) ListMyCoworkTasks(ctx context.Context, params *ListMyCoworkTask
 // Corresponds with GET /v1/me/cowork/tasks/done (the `ListMyDoneCoworkTasks` operationId).
 func (c *Client) ListMyDoneCoworkTasks(ctx context.Context, params *ListMyDoneCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListMyDoneCoworkTasksRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyErrands List the errands a PC of the caller's is to do or has in hand.
+//
+// The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Corresponds with GET /v1/me/errands (the `ListMyErrands` operationId).
+func (c *Client) ListMyErrands(ctx context.Context, params *ListMyErrandsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyErrandsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyErrand Read one of the caller's errands.
+//
+// How the errand stands, one that is over included. `closed` says that its task is over for the caller, which is what a PC deletes the errand's workspace by, 7 days after (ADR-0398 decision 11). No other answer says so, an error and a 404 among them.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Corresponds with GET /v1/me/errands/{errand} (the `GetMyErrand` operationId).
+func (c *Client) GetMyErrand(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyErrandRequest(c.Server, errand)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AskMyOwnerWithBody Ask the bot's owner something on their errand.
+//
+// The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/ask (the `AskMyOwner` operationId).
+func (c *Client) AskMyOwnerWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAskMyOwnerRequestWithBody(c.Server, errand, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AskMyOwner Ask the bot's owner something on their errand.
+//
+// The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/ask (the `AskMyOwner` operationId).
+func (c *Client) AskMyOwner(ctx context.Context, errand ErrandId, body AskMyOwnerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAskMyOwnerRequest(c.Server, errand, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndMyErrandRunWithBody Say that a run of an errand failed or was cut off.
+//
+// Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/end (the `EndMyErrandRun` operationId).
+func (c *Client) EndMyErrandRunWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndMyErrandRunRequestWithBody(c.Server, errand, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndMyErrandRun Say that a run of an errand failed or was cut off.
+//
+// Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/end (the `EndMyErrandRun` operationId).
+func (c *Client) EndMyErrandRun(ctx context.Context, errand ErrandId, body EndMyErrandRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndMyErrandRunRequest(c.Server, errand, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// HandBackToMyOwnerWithBody Hand back to the bot's owner what it could not do.
+//
+// The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/hand-back (the `HandBackToMyOwner` operationId).
+func (c *Client) HandBackToMyOwnerWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHandBackToMyOwnerRequestWithBody(c.Server, errand, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// HandBackToMyOwner Hand back to the bot's owner what it could not do.
+//
+// The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/hand-back (the `HandBackToMyOwner` operationId).
+func (c *Client) HandBackToMyOwner(ctx context.Context, errand ErrandId, body HandBackToMyOwnerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHandBackToMyOwnerRequest(c.Server, errand, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// KeepMyErrandRun Say that a run of an errand goes on.
+//
+// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
+func (c *Client) KeepMyErrandRun(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewKeepMyErrandRunRequest(c.Server, errand)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerErrandQuestionWithBody Answer what the caller's bot asked, or let it go on.
+//
+// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
+// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/questions/{question}/answer (the `AnswerErrandQuestion` operationId).
+func (c *Client) AnswerErrandQuestionWithBody(ctx context.Context, errand ErrandId, question QuestionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerErrandQuestionRequestWithBody(c.Server, errand, question, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerErrandQuestion Answer what the caller's bot asked, or let it go on.
+//
+// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
+// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/questions/{question}/answer (the `AnswerErrandQuestion` operationId).
+func (c *Client) AnswerErrandQuestion(ctx context.Context, errand ErrandId, question QuestionId, body AnswerErrandQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerErrandQuestionRequest(c.Server, errand, question, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestartMyErrandWithBody Have the bot start again on a stopped errand.
+//
+// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/restart (the `RestartMyErrand` operationId).
+func (c *Client) RestartMyErrandWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestartMyErrandRequestWithBody(c.Server, errand, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestartMyErrand Have the bot start again on a stopped errand.
+//
+// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/restart (the `RestartMyErrand` operationId).
+func (c *Client) RestartMyErrand(ctx context.Context, errand ErrandId, body RestartMyErrandJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestartMyErrandRequest(c.Server, errand, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeMyErrandWithBody Begin a run of an errand on the caller's PC.
+//
+// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/take (the `TakeMyErrand` operationId).
+func (c *Client) TakeMyErrandWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeMyErrandRequestWithBody(c.Server, errand, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeMyErrand Begin a run of an errand on the caller's PC.
+//
+// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/take (the `TakeMyErrand` operationId).
+func (c *Client) TakeMyErrand(ctx context.Context, errand ErrandId, body TakeMyErrandJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeMyErrandRequest(c.Server, errand, body)
 	if err != nil {
 		return nil, err
 	}
@@ -24323,7 +25181,7 @@ func NewDeclarePersonalBotRequestWithBody(server string, contentType string, bod
 }
 
 // NewDeletePersonalBotRequest constructs an http.Request for the DeletePersonalBot method
-func NewDeletePersonalBotRequest(server string, personalBotSlug PersonalBotSlug) (*http.Request, error) {
+func NewDeletePersonalBotRequest(server string, personalBotSlug PersonalBotSlug, params *DeletePersonalBotParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -24346,6 +25204,33 @@ func NewDeletePersonalBotRequest(server string, personalBotSlug PersonalBotSlug)
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Pc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pc", *params.Pc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -25682,6 +26567,413 @@ func NewListMyDoneCoworkTasksRequest(server string, params *ListMyDoneCoworkTask
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListMyErrandsRequest constructs an http.Request for the ListMyErrands method
+func NewListMyErrandsRequest(server string, params *ListMyErrandsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/errands"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pc", params.Pc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMyErrandRequest constructs an http.Request for the GetMyErrand method
+func NewGetMyErrandRequest(server string, errand ErrandId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "errand", errand, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/errands/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAskMyOwnerRequest calls the generic AskMyOwner builder with application/json body
+func NewAskMyOwnerRequest(server string, errand ErrandId, body AskMyOwnerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAskMyOwnerRequestWithBody(server, errand, "application/json", bodyReader)
+}
+
+// NewAskMyOwnerRequestWithBody constructs an http.Request for the AskMyOwner method, with any body, and a specified content type
+func NewAskMyOwnerRequestWithBody(server string, errand ErrandId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "errand", errand, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/errands/" + pathParam0 + "/ask"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewEndMyErrandRunRequest calls the generic EndMyErrandRun builder with application/json body
+func NewEndMyErrandRunRequest(server string, errand ErrandId, body EndMyErrandRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewEndMyErrandRunRequestWithBody(server, errand, "application/json", bodyReader)
+}
+
+// NewEndMyErrandRunRequestWithBody constructs an http.Request for the EndMyErrandRun method, with any body, and a specified content type
+func NewEndMyErrandRunRequestWithBody(server string, errand ErrandId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "errand", errand, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/errands/" + pathParam0 + "/end"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewHandBackToMyOwnerRequest calls the generic HandBackToMyOwner builder with application/json body
+func NewHandBackToMyOwnerRequest(server string, errand ErrandId, body HandBackToMyOwnerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewHandBackToMyOwnerRequestWithBody(server, errand, "application/json", bodyReader)
+}
+
+// NewHandBackToMyOwnerRequestWithBody constructs an http.Request for the HandBackToMyOwner method, with any body, and a specified content type
+func NewHandBackToMyOwnerRequestWithBody(server string, errand ErrandId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "errand", errand, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/errands/" + pathParam0 + "/hand-back"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewKeepMyErrandRunRequest constructs an http.Request for the KeepMyErrandRun method
+func NewKeepMyErrandRunRequest(server string, errand ErrandId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "errand", errand, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/errands/" + pathParam0 + "/keep"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAnswerErrandQuestionRequest calls the generic AnswerErrandQuestion builder with application/json body
+func NewAnswerErrandQuestionRequest(server string, errand ErrandId, question QuestionId, body AnswerErrandQuestionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAnswerErrandQuestionRequestWithBody(server, errand, question, "application/json", bodyReader)
+}
+
+// NewAnswerErrandQuestionRequestWithBody constructs an http.Request for the AnswerErrandQuestion method, with any body, and a specified content type
+func NewAnswerErrandQuestionRequestWithBody(server string, errand ErrandId, question QuestionId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "errand", errand, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "question", question, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/errands/" + pathParam0 + "/questions/" + pathParam1 + "/answer"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRestartMyErrandRequest calls the generic RestartMyErrand builder with application/json body
+func NewRestartMyErrandRequest(server string, errand ErrandId, body RestartMyErrandJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRestartMyErrandRequestWithBody(server, errand, "application/json", bodyReader)
+}
+
+// NewRestartMyErrandRequestWithBody constructs an http.Request for the RestartMyErrand method, with any body, and a specified content type
+func NewRestartMyErrandRequestWithBody(server string, errand ErrandId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "errand", errand, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/errands/" + pathParam0 + "/restart"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTakeMyErrandRequest calls the generic TakeMyErrand builder with application/json body
+func NewTakeMyErrandRequest(server string, errand ErrandId, body TakeMyErrandJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTakeMyErrandRequestWithBody(server, errand, "application/json", bodyReader)
+}
+
+// NewTakeMyErrandRequestWithBody constructs an http.Request for the TakeMyErrand method, with any body, and a specified content type
+func NewTakeMyErrandRequestWithBody(server string, errand ErrandId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "errand", errand, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/errands/" + pathParam0 + "/take"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -42207,6 +43499,7 @@ type ClientWithResponsesInterface interface {
 	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 	// **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 	// Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
+	// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42222,6 +43515,7 @@ type ClientWithResponsesInterface interface {
 	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 	// **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 	// Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
+	// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42489,6 +43783,7 @@ type ClientWithResponsesInterface interface {
 	// DeclarePersonalBotWithBodyWithResponse Declare a personal bot of the signed-in person.
 	//
 	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42498,6 +43793,7 @@ type ClientWithResponsesInterface interface {
 	// DeclarePersonalBotWithResponse Declare a personal bot of the signed-in person.
 	//
 	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42506,12 +43802,12 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePersonalBotWithResponse Delete one of the signed-in person's personal bots.
 	//
-	// Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is.
+	// Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is. A record that names a PC is deleted only by a request that names it in `pc`: any other is 409 `bot.other_pc`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /v1/me/bots/{bot} (the `DeletePersonalBot` operationId).
-	DeletePersonalBotWithResponse(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*DeletePersonalBotResponse, error)
+	DeletePersonalBotWithResponse(ctx context.Context, personalBotSlug PersonalBotSlug, params *DeletePersonalBotParams, reqEditors ...RequestEditorFn) (*DeletePersonalBotResponse, error)
 
 	// SwitchOnPersonalBotWithResponse Switch one of the signed-in person's personal bots on again.
 	//
@@ -42813,6 +44109,158 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/me/cowork/tasks/done (the `ListMyDoneCoworkTasks` operationId).
 	ListMyDoneCoworkTasksWithResponse(ctx context.Context, params *ListMyDoneCoworkTasksParams, reqEditors ...RequestEditorFn) (*ListMyDoneCoworkTasksResponse, error)
+
+	// ListMyErrandsWithResponse List the errands a PC of the caller's is to do or has in hand.
+	//
+	// The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/errands (the `ListMyErrands` operationId).
+	ListMyErrandsWithResponse(ctx context.Context, params *ListMyErrandsParams, reqEditors ...RequestEditorFn) (*ListMyErrandsResponse, error)
+
+	// GetMyErrandWithResponse Read one of the caller's errands.
+	//
+	// How the errand stands, one that is over included. `closed` says that its task is over for the caller, which is what a PC deletes the errand's workspace by, 7 days after (ADR-0398 decision 11). No other answer says so, an error and a 404 among them.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/errands/{errand} (the `GetMyErrand` operationId).
+	GetMyErrandWithResponse(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*GetMyErrandResponse, error)
+
+	// AskMyOwnerWithBodyWithResponse Ask the bot's owner something on their errand.
+	//
+	// The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/ask (the `AskMyOwner` operationId).
+	AskMyOwnerWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AskMyOwnerResponse, error)
+
+	// AskMyOwnerWithResponse Ask the bot's owner something on their errand.
+	//
+	// The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/ask (the `AskMyOwner` operationId).
+	AskMyOwnerWithResponse(ctx context.Context, errand ErrandId, body AskMyOwnerJSONRequestBody, reqEditors ...RequestEditorFn) (*AskMyOwnerResponse, error)
+
+	// EndMyErrandRunWithBodyWithResponse Say that a run of an errand failed or was cut off.
+	//
+	// Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/end (the `EndMyErrandRun` operationId).
+	EndMyErrandRunWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EndMyErrandRunResponse, error)
+
+	// EndMyErrandRunWithResponse Say that a run of an errand failed or was cut off.
+	//
+	// Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/end (the `EndMyErrandRun` operationId).
+	EndMyErrandRunWithResponse(ctx context.Context, errand ErrandId, body EndMyErrandRunJSONRequestBody, reqEditors ...RequestEditorFn) (*EndMyErrandRunResponse, error)
+
+	// HandBackToMyOwnerWithBodyWithResponse Hand back to the bot's owner what it could not do.
+	//
+	// The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/hand-back (the `HandBackToMyOwner` operationId).
+	HandBackToMyOwnerWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HandBackToMyOwnerResponse, error)
+
+	// HandBackToMyOwnerWithResponse Hand back to the bot's owner what it could not do.
+	//
+	// The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/hand-back (the `HandBackToMyOwner` operationId).
+	HandBackToMyOwnerWithResponse(ctx context.Context, errand ErrandId, body HandBackToMyOwnerJSONRequestBody, reqEditors ...RequestEditorFn) (*HandBackToMyOwnerResponse, error)
+
+	// KeepMyErrandRunWithResponse Say that a run of an errand goes on.
+	//
+	// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
+	KeepMyErrandRunWithResponse(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*KeepMyErrandRunResponse, error)
+
+	// AnswerErrandQuestionWithBodyWithResponse Answer what the caller's bot asked, or let it go on.
+	//
+	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
+	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/questions/{question}/answer (the `AnswerErrandQuestion` operationId).
+	AnswerErrandQuestionWithBodyWithResponse(ctx context.Context, errand ErrandId, question QuestionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerErrandQuestionResponse, error)
+
+	// AnswerErrandQuestionWithResponse Answer what the caller's bot asked, or let it go on.
+	//
+	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
+	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/questions/{question}/answer (the `AnswerErrandQuestion` operationId).
+	AnswerErrandQuestionWithResponse(ctx context.Context, errand ErrandId, question QuestionId, body AnswerErrandQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerErrandQuestionResponse, error)
+
+	// RestartMyErrandWithBodyWithResponse Have the bot start again on a stopped errand.
+	//
+	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/restart (the `RestartMyErrand` operationId).
+	RestartMyErrandWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestartMyErrandResponse, error)
+
+	// RestartMyErrandWithResponse Have the bot start again on a stopped errand.
+	//
+	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/restart (the `RestartMyErrand` operationId).
+	RestartMyErrandWithResponse(ctx context.Context, errand ErrandId, body RestartMyErrandJSONRequestBody, reqEditors ...RequestEditorFn) (*RestartMyErrandResponse, error)
+
+	// TakeMyErrandWithBodyWithResponse Begin a run of an errand on the caller's PC.
+	//
+	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/take (the `TakeMyErrand` operationId).
+	TakeMyErrandWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TakeMyErrandResponse, error)
+
+	// TakeMyErrandWithResponse Begin a run of an errand on the caller's PC.
+	//
+	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/take (the `TakeMyErrand` operationId).
+	TakeMyErrandWithResponse(ctx context.Context, errand ErrandId, body TakeMyErrandJSONRequestBody, reqEditors ...RequestEditorFn) (*TakeMyErrandResponse, error)
 
 	// ListMyOrgMailWithResponse Read the mail organizations sent to every member that reached the caller.
 	//
@@ -48179,16 +49627,25 @@ func (r ListPersonalBotsResponse) ContentType() string {
 type DeclarePersonalBotResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PersonalBot
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *PersonalBot
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeclarePersonalBotResponse) GetJSON200() *PersonalBot {
+	return r.JSON200
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -48204,6 +49661,11 @@ func (r DeclarePersonalBotResponse) GetApplicationproblemJSON400() *Error {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r DeclarePersonalBotResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeclarePersonalBotResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -48248,12 +49710,21 @@ func (r DeclarePersonalBotResponse) ContentType() string {
 type DeletePersonalBotResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeletePersonalBotResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
@@ -48264,6 +49735,11 @@ func (r DeletePersonalBotResponse) GetApplicationproblemJSON401() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r DeletePersonalBotResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeletePersonalBotResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -50019,6 +51495,669 @@ func (r ListMyDoneCoworkTasksResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListMyDoneCoworkTasksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyErrandsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MyErrandList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyErrandsResponse) GetJSON200() *MyErrandList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyErrandsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyErrandsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyErrandsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyErrandsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyErrandsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyErrandsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyErrandsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyErrandResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MyErrand
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyErrandResponse) GetJSON200() *MyErrand {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetMyErrandResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetMyErrandResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetMyErrandResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyErrandResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyErrandResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyErrandResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyErrandResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AskMyOwnerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AskMyOwnerResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AskMyOwnerResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AskMyOwnerResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AskMyOwnerResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AskMyOwnerResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r AskMyOwnerResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AskMyOwnerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AskMyOwnerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AskMyOwnerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AskMyOwnerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EndMyErrandRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MyErrand
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EndMyErrandRunResponse) GetJSON200() *MyErrand {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r EndMyErrandRunResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r EndMyErrandRunResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r EndMyErrandRunResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r EndMyErrandRunResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r EndMyErrandRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndMyErrandRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndMyErrandRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndMyErrandRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type HandBackToMyOwnerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r HandBackToMyOwnerResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r HandBackToMyOwnerResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r HandBackToMyOwnerResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r HandBackToMyOwnerResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r HandBackToMyOwnerResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r HandBackToMyOwnerResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r HandBackToMyOwnerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r HandBackToMyOwnerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r HandBackToMyOwnerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r HandBackToMyOwnerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type KeepMyErrandRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r KeepMyErrandRunResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r KeepMyErrandRunResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r KeepMyErrandRunResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r KeepMyErrandRunResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r KeepMyErrandRunResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r KeepMyErrandRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r KeepMyErrandRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r KeepMyErrandRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r KeepMyErrandRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AnswerErrandQuestionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkTask
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AnswerErrandQuestionResponse) GetJSON200() *CoworkTask {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AnswerErrandQuestionResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AnswerErrandQuestionResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AnswerErrandQuestionResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AnswerErrandQuestionResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AnswerErrandQuestionResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r AnswerErrandQuestionResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AnswerErrandQuestionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AnswerErrandQuestionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AnswerErrandQuestionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AnswerErrandQuestionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestartMyErrandResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkTask
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestartMyErrandResponse) GetJSON200() *CoworkTask {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RestartMyErrandResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RestartMyErrandResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RestartMyErrandResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RestartMyErrandResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RestartMyErrandResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r RestartMyErrandResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RestartMyErrandResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestartMyErrandResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestartMyErrandResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestartMyErrandResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeMyErrandResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ErrandRun
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TakeMyErrandResponse) GetJSON200() *ErrandRun {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r TakeMyErrandResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TakeMyErrandResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TakeMyErrandResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r TakeMyErrandResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r TakeMyErrandResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r TakeMyErrandResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeMyErrandResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeMyErrandResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeMyErrandResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeMyErrandResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -73521,6 +75660,7 @@ func (c *ClientWithResponses) GetIssuerKeysWithResponse(ctx context.Context, req
 // `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 // **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 // Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
+// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -73542,6 +75682,7 @@ func (c *ClientWithResponses) RequestIssuerTokenWithBodyWithResponse(ctx context
 // `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 // **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 // Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
+// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -73983,6 +76124,7 @@ func (c *ClientWithResponses) ListPersonalBotsWithResponse(ctx context.Context, 
 // DeclarePersonalBotWithBodyWithResponse Declare a personal bot of the signed-in person.
 //
 // Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -73998,6 +76140,7 @@ func (c *ClientWithResponses) DeclarePersonalBotWithBodyWithResponse(ctx context
 // DeclarePersonalBotWithResponse Declare a personal bot of the signed-in person.
 //
 // Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -74012,13 +76155,13 @@ func (c *ClientWithResponses) DeclarePersonalBotWithResponse(ctx context.Context
 
 // DeletePersonalBotWithResponse Delete one of the signed-in person's personal bots.
 //
-// Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is.
+// Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is. A record that names a PC is deleted only by a request that names it in `pc`: any other is 409 `bot.other_pc`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /v1/me/bots/{bot} (the `DeletePersonalBot` operationId).
-func (c *ClientWithResponses) DeletePersonalBotWithResponse(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*DeletePersonalBotResponse, error) {
-	rsp, err := c.DeletePersonalBot(ctx, personalBotSlug, reqEditors...)
+func (c *ClientWithResponses) DeletePersonalBotWithResponse(ctx context.Context, personalBotSlug PersonalBotSlug, params *DeletePersonalBotParams, reqEditors ...RequestEditorFn) (*DeletePersonalBotResponse, error) {
+	rsp, err := c.DeletePersonalBot(ctx, personalBotSlug, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -74522,6 +76665,248 @@ func (c *ClientWithResponses) ListMyDoneCoworkTasksWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseListMyDoneCoworkTasksResponse(rsp)
+}
+
+// ListMyErrandsWithResponse List the errands a PC of the caller's is to do or has in hand.
+//
+// The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/errands (the `ListMyErrands` operationId).
+func (c *ClientWithResponses) ListMyErrandsWithResponse(ctx context.Context, params *ListMyErrandsParams, reqEditors ...RequestEditorFn) (*ListMyErrandsResponse, error) {
+	rsp, err := c.ListMyErrands(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyErrandsResponse(rsp)
+}
+
+// GetMyErrandWithResponse Read one of the caller's errands.
+//
+// How the errand stands, one that is over included. `closed` says that its task is over for the caller, which is what a PC deletes the errand's workspace by, 7 days after (ADR-0398 decision 11). No other answer says so, an error and a 404 among them.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/errands/{errand} (the `GetMyErrand` operationId).
+func (c *ClientWithResponses) GetMyErrandWithResponse(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*GetMyErrandResponse, error) {
+	rsp, err := c.GetMyErrand(ctx, errand, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyErrandResponse(rsp)
+}
+
+// AskMyOwnerWithBodyWithResponse Ask the bot's owner something on their errand.
+//
+// The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/ask (the `AskMyOwner` operationId).
+func (c *ClientWithResponses) AskMyOwnerWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AskMyOwnerResponse, error) {
+	rsp, err := c.AskMyOwnerWithBody(ctx, errand, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAskMyOwnerResponse(rsp)
+}
+
+// AskMyOwnerWithResponse Ask the bot's owner something on their errand.
+//
+// The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/ask (the `AskMyOwner` operationId).
+func (c *ClientWithResponses) AskMyOwnerWithResponse(ctx context.Context, errand ErrandId, body AskMyOwnerJSONRequestBody, reqEditors ...RequestEditorFn) (*AskMyOwnerResponse, error) {
+	rsp, err := c.AskMyOwner(ctx, errand, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAskMyOwnerResponse(rsp)
+}
+
+// EndMyErrandRunWithBodyWithResponse Say that a run of an errand failed or was cut off.
+//
+// Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/end (the `EndMyErrandRun` operationId).
+func (c *ClientWithResponses) EndMyErrandRunWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EndMyErrandRunResponse, error) {
+	rsp, err := c.EndMyErrandRunWithBody(ctx, errand, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndMyErrandRunResponse(rsp)
+}
+
+// EndMyErrandRunWithResponse Say that a run of an errand failed or was cut off.
+//
+// Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/end (the `EndMyErrandRun` operationId).
+func (c *ClientWithResponses) EndMyErrandRunWithResponse(ctx context.Context, errand ErrandId, body EndMyErrandRunJSONRequestBody, reqEditors ...RequestEditorFn) (*EndMyErrandRunResponse, error) {
+	rsp, err := c.EndMyErrandRun(ctx, errand, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndMyErrandRunResponse(rsp)
+}
+
+// HandBackToMyOwnerWithBodyWithResponse Hand back to the bot's owner what it could not do.
+//
+// The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/hand-back (the `HandBackToMyOwner` operationId).
+func (c *ClientWithResponses) HandBackToMyOwnerWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HandBackToMyOwnerResponse, error) {
+	rsp, err := c.HandBackToMyOwnerWithBody(ctx, errand, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHandBackToMyOwnerResponse(rsp)
+}
+
+// HandBackToMyOwnerWithResponse Hand back to the bot's owner what it could not do.
+//
+// The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/hand-back (the `HandBackToMyOwner` operationId).
+func (c *ClientWithResponses) HandBackToMyOwnerWithResponse(ctx context.Context, errand ErrandId, body HandBackToMyOwnerJSONRequestBody, reqEditors ...RequestEditorFn) (*HandBackToMyOwnerResponse, error) {
+	rsp, err := c.HandBackToMyOwner(ctx, errand, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHandBackToMyOwnerResponse(rsp)
+}
+
+// KeepMyErrandRunWithResponse Say that a run of an errand goes on.
+//
+// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
+func (c *ClientWithResponses) KeepMyErrandRunWithResponse(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*KeepMyErrandRunResponse, error) {
+	rsp, err := c.KeepMyErrandRun(ctx, errand, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseKeepMyErrandRunResponse(rsp)
+}
+
+// AnswerErrandQuestionWithBodyWithResponse Answer what the caller's bot asked, or let it go on.
+//
+// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
+// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/questions/{question}/answer (the `AnswerErrandQuestion` operationId).
+func (c *ClientWithResponses) AnswerErrandQuestionWithBodyWithResponse(ctx context.Context, errand ErrandId, question QuestionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerErrandQuestionResponse, error) {
+	rsp, err := c.AnswerErrandQuestionWithBody(ctx, errand, question, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerErrandQuestionResponse(rsp)
+}
+
+// AnswerErrandQuestionWithResponse Answer what the caller's bot asked, or let it go on.
+//
+// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
+// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/questions/{question}/answer (the `AnswerErrandQuestion` operationId).
+func (c *ClientWithResponses) AnswerErrandQuestionWithResponse(ctx context.Context, errand ErrandId, question QuestionId, body AnswerErrandQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerErrandQuestionResponse, error) {
+	rsp, err := c.AnswerErrandQuestion(ctx, errand, question, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerErrandQuestionResponse(rsp)
+}
+
+// RestartMyErrandWithBodyWithResponse Have the bot start again on a stopped errand.
+//
+// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/restart (the `RestartMyErrand` operationId).
+func (c *ClientWithResponses) RestartMyErrandWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestartMyErrandResponse, error) {
+	rsp, err := c.RestartMyErrandWithBody(ctx, errand, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestartMyErrandResponse(rsp)
+}
+
+// RestartMyErrandWithResponse Have the bot start again on a stopped errand.
+//
+// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/restart (the `RestartMyErrand` operationId).
+func (c *ClientWithResponses) RestartMyErrandWithResponse(ctx context.Context, errand ErrandId, body RestartMyErrandJSONRequestBody, reqEditors ...RequestEditorFn) (*RestartMyErrandResponse, error) {
+	rsp, err := c.RestartMyErrand(ctx, errand, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestartMyErrandResponse(rsp)
+}
+
+// TakeMyErrandWithBodyWithResponse Begin a run of an errand on the caller's PC.
+//
+// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/take (the `TakeMyErrand` operationId).
+func (c *ClientWithResponses) TakeMyErrandWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TakeMyErrandResponse, error) {
+	rsp, err := c.TakeMyErrandWithBody(ctx, errand, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeMyErrandResponse(rsp)
+}
+
+// TakeMyErrandWithResponse Begin a run of an errand on the caller's PC.
+//
+// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/take (the `TakeMyErrand` operationId).
+func (c *ClientWithResponses) TakeMyErrandWithResponse(ctx context.Context, errand ErrandId, body TakeMyErrandJSONRequestBody, reqEditors ...RequestEditorFn) (*TakeMyErrandResponse, error) {
+	rsp, err := c.TakeMyErrand(ctx, errand, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeMyErrandResponse(rsp)
 }
 
 // ListMyOrgMailWithResponse Read the mail organizations sent to every member that reached the caller.
@@ -82281,6 +84666,13 @@ func ParseDeclarePersonalBotResponse(rsp *http.Response) (*DeclarePersonalBotRes
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PersonalBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
 		var dest PersonalBot
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -82301,6 +84693,13 @@ func ParseDeclarePersonalBotResponse(rsp *http.Response) (*DeclarePersonalBotRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest Error
@@ -82338,6 +84737,13 @@ func ParseDeletePersonalBotResponse(rsp *http.Response) (*DeletePersonalBotRespo
 	case rsp.StatusCode == 204:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -82351,6 +84757,13 @@ func ParseDeletePersonalBotResponse(rsp *http.Response) (*DeletePersonalBotRespo
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -83713,6 +86126,543 @@ func ParseListMyDoneCoworkTasksResponse(rsp *http.Response) (*ListMyDoneCoworkTa
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyErrandsResponse parses an HTTP response from a ListMyErrandsWithResponse call
+func ParseListMyErrandsResponse(rsp *http.Response) (*ListMyErrandsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyErrandsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MyErrandList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyErrandResponse parses an HTTP response from a GetMyErrandWithResponse call
+func ParseGetMyErrandResponse(rsp *http.Response) (*GetMyErrandResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyErrandResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MyErrand
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAskMyOwnerResponse parses an HTTP response from a AskMyOwnerWithResponse call
+func ParseAskMyOwnerResponse(rsp *http.Response) (*AskMyOwnerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AskMyOwnerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndMyErrandRunResponse parses an HTTP response from a EndMyErrandRunWithResponse call
+func ParseEndMyErrandRunResponse(rsp *http.Response) (*EndMyErrandRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndMyErrandRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MyErrand
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseHandBackToMyOwnerResponse parses an HTTP response from a HandBackToMyOwnerWithResponse call
+func ParseHandBackToMyOwnerResponse(rsp *http.Response) (*HandBackToMyOwnerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &HandBackToMyOwnerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseKeepMyErrandRunResponse parses an HTTP response from a KeepMyErrandRunWithResponse call
+func ParseKeepMyErrandRunResponse(rsp *http.Response) (*KeepMyErrandRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &KeepMyErrandRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAnswerErrandQuestionResponse parses an HTTP response from a AnswerErrandQuestionWithResponse call
+func ParseAnswerErrandQuestionResponse(rsp *http.Response) (*AnswerErrandQuestionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AnswerErrandQuestionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkTask
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestartMyErrandResponse parses an HTTP response from a RestartMyErrandWithResponse call
+func ParseRestartMyErrandResponse(rsp *http.Response) (*RestartMyErrandResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestartMyErrandResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkTask
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeMyErrandResponse parses an HTTP response from a TakeMyErrandWithResponse call
+func ParseTakeMyErrandResponse(rsp *http.Response) (*TakeMyErrandResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeMyErrandResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ErrandRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

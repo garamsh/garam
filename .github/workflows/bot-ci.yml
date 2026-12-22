@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: true
 
 # Every job names its runner image rather than taking `ubuntu-latest`, because
-# what the privileged job and the user-namespace cases in `make ci` observe is
+# what the privileged suite and the user-namespace cases in `make ci` observe is
 # the host kernel's: the clone and unshare calls ADR 0008 and ADR 0010 rest on,
 # under the image's AppArmor and the container runtime's seccomp. A label that
 # moves on GitHub's schedule would move that with no change here, and the next
@@ -48,7 +48,6 @@ jobs:
     outputs:
       bot: ${{ steps.read.outputs.bot }}
       operator: ${{ steps.read.outputs.operator }}
-      browser: ${{ steps.read.outputs.browser }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,12 +55,11 @@ jobs:
       - id: read
         run: |
           files="$(git diff --name-only HEAD^1 HEAD --)"
-          bot=false operator=false browser=false
+          bot=false operator=false
           while IFS= read -r f; do
             case $f in
-            .github/workflows/bot-ci.yml) bot=true operator=true browser=true ;;
+            .github/workflows/bot-ci.yml) bot=true operator=true ;;
             .github/actions/restore-cache/* | tooling/ci/cache-key.sh) bot=true operator=true ;;
-            bot/browser/chrome-for-testing.json) bot=true browser=true ;;
             .github/workflows/operator-checks.yml | .github/workflows/operator-test-e2e.yml | bot/operator/* | bot/api/*) bot=true operator=true ;;
             bot/*) bot=true ;;
             esac
@@ -70,7 +68,6 @@ jobs:
           EOF
           echo "bot=$bot" >>"$GITHUB_OUTPUT"
           echo "operator=$operator" >>"$GITHUB_OUTPUT"
-          echo "browser=$browser" >>"$GITHUB_OUTPUT"
 
   ci:
     needs: changes
@@ -106,7 +103,10 @@ jobs:
       # The browser sandbox's tests (pkg/hostworkspace, bot ADR 0106) run the
       # real chrome-headless-shell that browser/chrome-for-testing.json pins,
       # in that sandbox, so the build is fetched here and its sha256 checked
-      # against the file's before anything runs it. GARAM_BOT_BROWSER names it
+      # against the file's before anything runs it. The browser target's pin
+      # is made from that file at each release (ADR-0368), so a version or a
+      # digest that was mistyped, or that names a build that is not there,
+      # fails here and not on a PC. GARAM_BOT_BROWSER names it
       # to the tests, which fail rather than skip without it under
       # GARAM_BOT_REQUIRE_USERNS below.
       - name: Fetch the pinned browser build
@@ -132,70 +132,6 @@ jobs:
         env:
           GARAM_BOT_REQUIRE_USERNS: "1"
 
-  # The browser target's pin is made from bot/browser/chrome-for-testing.json
-  # at each release (ADR-0368), and only a pull request moves it. This
-  # downloads the zip the file names from Chrome for Testing and compares its
-  # sha256 with the file's, so a version or a digest that was mistyped, or
-  # that names a build that is not there, fails here and not on a PC.
-  browser-source:
-    needs: changes
-    if: needs.changes.outputs.browser == 'true'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: |
-          version="$(node -p 'require("./browser/chrome-for-testing.json").version')"
-          want="$(node -p 'require("./browser/chrome-for-testing.json").sha256')"
-          zip="$RUNNER_TEMP/chrome-headless-shell.zip"
-          curl --fail --silent --show-error --location --retry 3 --output "$zip" \
-            "https://storage.googleapis.com/chrome-for-testing-public/$version/linux64/chrome-headless-shell-linux64.zip"
-          got="$(sha256sum "$zip" | cut -d' ' -f1)"
-          if [ "$got" != "$want" ]; then
-            echo "the zip of $version has sha256 $got, and browser/chrome-for-testing.json says $want" >&2
-            exit 1
-          fi
-
-  # The image the privileged job runs in, read out of the Dockerfile that owns
-  # the pin. A job's `container.image` cannot read a file, but it can read the
-  # `needs` context, so the read happens in a job ahead of it — the one place
-  # Actions makes that value computable. `make toolchain-image` is the same
-  # command a contributor runs, and it refuses to emit an empty or doubled
-  # read, so a Dockerfile this can no longer parse stops the job below rather
-  # than pointing it somewhere else (#633).
-  toolchain:
-    needs: changes
-    if: needs.changes.outputs.bot == 'true'
-    runs-on: ubuntu-24.04
-    outputs:
-      image: ${{ steps.read.outputs.image }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: read
-        run: |
-          image="$(make -s toolchain-image)"
-          echo "image=$image" >> "$GITHUB_OUTPUT"
-
-  # The shell and shipped-binary families (ADR 0008, ADR 0010) assert the drop to
-  # the exec UID and the empty network namespace. Neither can be observed
-  # without euid 0 and CAP_SYS_ADMIN, so on the default runner every one of
-  # those cases skips and `go test` still prints ok — which is how deleting
-  # the drop left the suite green (#604). A step cannot ask for a capability,
-  # so the job runs in a container that holds one.
-  privileged:
-    needs: toolchain
-    runs-on: ubuntu-24.04
-    container:
-      image: ${{ needs.toolchain.outputs.image }}
-      options: --cap-add=SYS_ADMIN
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The image carries the toolchain, so no setup step runs here; the
-      # target refuses to run at all without root, refuses to run wider than
-      # the deployment, and the family reports an unreachable boundary instead
-      # of skipping past it.
-      - name: Exercise shell and shipped-binary privileged Exec
-        run: make test-privileged
-
   docker:
     needs: changes
     if: needs.changes.outputs.bot == 'true'
@@ -213,12 +149,23 @@ jobs:
       # run its checks; the step fails if the workspace does not.
       - run: deploy/local/smoke.sh
 
-  # The ACP bridge against the real Codex and opencode (internal/acpadapter,
-  # ADR 0048): each engine runs the agent interface's conformance suite and a
-  # chat through the bridge's proxies, against stand-ins of its provider and of
-  # an MCP server, so no login or key is needed (garam#2477). The runner's own
-  # Node installs the engines' npm packages at the versions the Makefile pins.
-  acp-engines:
+  # Two suites too short for a runner each. The ACP bridge runs against the
+  # real Codex and opencode (internal/acpadapter, ADR 0048): each engine runs
+  # the agent interface's conformance suite and a chat through the bridge's
+  # proxies, against stand-ins of its provider and of an MCP server, so no
+  # login or key is needed (garam#2477). The runner's own Node installs the
+  # engines' npm packages at the versions the Makefile pins.
+  #
+  # The shell and shipped-binary families (ADR 0008, ADR 0010) assert the drop
+  # to the exec UID and the empty network namespace. Neither can be observed
+  # without euid 0 and CAP_SYS_ADMIN, so on the runner itself every one of
+  # those cases skips and `go test` still prints ok — which is how deleting
+  # the drop left the suite green (#604). `test-privileged-container` runs
+  # them in a container that holds the capability, of the image the workspace
+  # is built from; the target refuses to run without root or wider than the
+  # deployment. `make -k` runs the second suite when the first failed, and
+  # names each one that did.
+  engines-privileged:
     needs: changes
     if: needs.changes.outputs.bot == 'true'
     runs-on: ubuntu-24.04
@@ -231,7 +178,7 @@ jobs:
       - uses: ./.github/actions/restore-cache
         with:
           name: go-bot
-      - run: make test-acp-engines
+      - run: make -k test-acp-engines test-privileged-container
 
   operator-checks:
     needs: changes
@@ -254,10 +201,10 @@ jobs:
   # this one waits for that.
   bot-ok:
     if: ${{ !cancelled() }}
-    needs: [changes, browser-source, ci, toolchain, privileged, docker, acp-engines, operator-checks, operator-e2e]
+    needs: [changes, ci, docker, engines-privileged, operator-checks, operator-e2e]
     runs-on: ubuntu-24.04
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ needs.changes.outputs.browser != 'true' && 'browser-source,' || '' }}${{ needs.changes.outputs.bot != 'true' && 'ci,toolchain,privileged,docker,acp-engines,' || '' }}${{ needs.changes.outputs.operator != 'true' && 'operator-checks,operator-e2e' || '' }}
+          allowed-skips: ${{ needs.changes.outputs.bot != 'true' && 'ci,docker,engines-privileged,' || '' }}${{ needs.changes.outputs.operator != 'true' && 'operator-checks,operator-e2e' || '' }}
           jobs: ${{ toJSON(needs) }}

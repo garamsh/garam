@@ -99,3 +99,10 @@ decided by the PM on 2026-12-21.
 - A PC's browser is off for a gap between tags that nobody can shorten.
 - A PC reads a pin and its signature that do not match more than once a
   release, which means the two writes are not close enough.
+
+## Errata
+
+- 2026-12-23 — §Decision names the job `bot-ci.yml`, `browser-source`.
+  The job is gone: `bot-ci.yml`'s `ci` job fetches the same zip and
+  compares the same sha256 before its tests, on every change that ran
+  `browser-source`.

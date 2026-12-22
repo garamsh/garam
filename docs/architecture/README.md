@@ -2876,6 +2876,10 @@ ADRs:
   drawer starts with no access of its own, and a move offers Undo to
   whoever may take it back; supersedes 0363 in part and extends 0387;
   accepted, not built
+- [0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
+  — the Cowork's column holds its pins and pages alone; the trash, the
+  home and new nodes are reached from its row, the palette and a page's
+  command menu; supersedes 0291 in part; accepted
 - [0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)
   — the desktop's Chat rows and menu row are marked unread with a dot
   from read state the core keeps and a chat starts in a dialog; amends

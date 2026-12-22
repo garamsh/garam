@@ -17,6 +17,7 @@ export const stubHub: HubCore = {
   waiting: async () => [],
   conversationBetween: async () => [],
   send: async () => {},
+  sendAgain: async () => {},
   checkTasks: async () => {},
   sendWithFiles: async () => {},
   messageFile: async () => ({ name: "", type: "", data: "" }),

@@ -36,6 +36,7 @@ export const ko: Record<Word, string> = {
   "shell.closeTab": "{name} 닫기",
   "shell.newTab": "새 탭",
   "commands.title": "명령",
+  "commands.findInCowork": "찾기, 이동, 만들기…",
   "commands.find": "페이지·봇·사람·설정 찾기",
   "commands.found": "찾은 것",
   "commands.none": "찾은 것이 없어요",
@@ -45,7 +46,6 @@ export const ko: Record<Word, string> = {
   "commands.settings": "설정",
   "commands.goTo": "바로 가기",
   "commands.closeTab": "탭 닫기",
-  "commands.open": "열기",
 
   "account.signIn": "로그인",
   "account.account": "계정",

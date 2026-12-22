@@ -114,6 +114,11 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 	case !v1alpha1.SameData(held, spec):
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s: %s", v1alpha1.ErrConflict, name, v1alpha1.DataDifference(held, spec))
 	}
+	if !v1alpha1.SameSpec(held, spec) {
+		if err := p.refuseAnotherDataVolume(name, existing); err != nil {
+			return v1alpha1.Workspace{}, false, err
+		}
+	}
 	// The policy is written again even for the same spec, so one a failed Create left unwritten is
 	// written by the next.
 	if err := p.putPolicy(ctx, existing, boundRoutes(spec), spec.GatewayHosts); err != nil {
@@ -133,6 +138,29 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 	ws, err := p.Get(ctx, name)
 
 	return ws, false, err
+}
+
+// refuseAnotherDataVolume refuses to replace the workload of a Sandbox made under the other data
+// volume. A Sandbox's claim templates cannot be changed, so the new template would either mount a claim
+// the Sandbox does not have, or leave the claim it has unmounted, and ending the Pod of one made without
+// a claim deletes the files in its emptyDir. The Sandbox is left as it is, running, for whoever moves
+// the files.
+func (p *Provider) refuseAnotherDataVolume(name v1alpha1.Name, existing *unstructured.Unstructured) error {
+	held := DataVolumeNone
+	claims, _, _ := unstructured.NestedSlice(existing.Object, "spec", "volumeClaimTemplates")
+	for _, c := range claims {
+		m, _ := c.(map[string]any)
+		if template, _, _ := unstructured.NestedString(m, "metadata", "name"); template == dataClaim {
+			held = DataVolumeClaim
+		}
+	}
+	if held == p.cfg.DataVolume {
+		return nil
+	}
+
+	return fmt.Errorf("%w: %s was made under data volume %q and the place now sets %q, so its workload is not replaced: "+
+		"copy the files under its data path out, delete the Sandbox and copy them into the one made in its place, "+
+		"or set data volume %q back", v1alpha1.ErrUnsupported, name, held, p.cfg.DataVolume, held)
 }
 
 // replace gives the workspace a workload of spec and keeps its data volume (LIFE-7). agent-sandbox

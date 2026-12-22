@@ -15,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu";
+import { FLAT_SHADE } from "../env/design";
 import { Face, useEnv, useName, useT } from "../env/env";
 import { Shut } from "../page/shut";
 import { type Grant, type Page, type Role, ROLES } from "../port/model";
@@ -156,6 +157,7 @@ export function ShareDialog({
       <DialogContent
         className="sm:max-w-md"
         showCloseButton={false}
+        overlayClassName={FLAT_SHADE}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
           closed();

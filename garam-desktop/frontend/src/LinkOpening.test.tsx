@@ -14,14 +14,12 @@ import {
   Kind as MessageKind,
   State,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
-import { App } from "./App";
 import { Chat } from "./Chat";
-import { MEMORY, NodeType } from "./cowork";
+import { NodeType } from "./cowork";
 import { Cowork } from "./Cowork";
 import { Kind, TaskState } from "./hub";
 import { Inbox } from "./Inbox";
 import { LinkOpener } from "./linkOpener";
-import { toMenu } from "./shellTesting";
 import { stubCore } from "./stubCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { stubHub } from "./stubHub";
@@ -158,26 +156,4 @@ test("a link in a room's meeting notes opens outside the app", async () => {
   );
 
   await follows(opened);
-});
-
-test("a link in a bot's memory opens outside the app", async () => {
-  const space = fakeCowork(
-    [
-      coworkNode(MEMORY, NodeType.NodeDrawer),
-      coworkNode(`${MEMORY}/Kept`, NodeType.NodePage, { body }),
-    ],
-    "pc",
-  );
-  const openLink = vi.fn();
-  render(<App core={stubCore({ coworkSpace: () => space, openLink })} />);
-  await screen.findByRole("button", { name: "Account" });
-  toMenu("Cowork");
-  fireEvent.click(await screen.findByRole("button", { name: "Bot memory" }));
-  fireEvent.click(
-    within(await screen.findByRole("list", { name: "Bot memory" })).getByRole(
-      "button",
-    ),
-  );
-
-  await follows(openLink);
 });

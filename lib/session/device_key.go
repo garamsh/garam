@@ -130,14 +130,27 @@ func (n *nonces) set(nonce string) {
 	n.last = nonce
 }
 
-// post sends form to target proved by key. It sends it once more, with
-// a proof made anew, where the issuer answers use_dpop_nonce and names
+// post sends form to target proved by key, as postMade does, for a
+// form that holds nothing that lapses.
+func (s *Session) post(ctx context.Context, target string, form url.Values, key *ecdsa.PrivateKey) (*http.Response, error) {
+	return s.postMade(ctx, target, func() (url.Values, error) { return form, nil }, key)
+}
+
+// postMade sends the form made answers to target proved by key, asking
+// for it anew at each send, so that what it holds is as young as the
+// proof. It sends it once more, with a proof made anew, where the issuer answers use_dpop_nonce and names
 // a nonce, and once more where it answers invalid_dpop_proof: a proof
 // that left late, as across the PC's sleep, is outside the issuer's
 // window, and the issuer spends nothing for a proof it refuses.
-func (s *Session) post(ctx context.Context, target string, form url.Values, key *ecdsa.PrivateKey) (*http.Response, error) {
+func (s *Session) postMade(
+	ctx context.Context, target string, made func() (url.Values, error), key *ecdsa.PrivateKey,
+) (*http.Response, error) {
 	nonced, reproved := false, false
 	for {
+		form, err := made()
+		if err != nil {
+			return nil, err
+		}
 		signed, err := proof(key, target, s.nonces.get(), s.Now())
 		if err != nil {
 			return nil, err

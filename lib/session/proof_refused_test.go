@@ -103,3 +103,44 @@ func TestComplete_RedeemsTheCodeWithANewProofWhereTheFirstArrivedLate(t *testing
 
 	require.NoError(t, s.Complete(bounded(t), a), "the code was not spent by the refused proof")
 }
+
+// asleep is a PC that sleeps between making a token request and sending
+// it: both clocks move on past what the request was signed with.
+type asleep struct {
+	next http.RoundTripper
+
+	mu    sync.Mutex
+	naps  int
+	slept time.Duration
+}
+
+func (a *asleep) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Header.Get("DPoP") != "" {
+		a.mu.Lock()
+		if a.naps > 0 {
+			a.naps--
+			a.slept += 2 * time.Minute
+		}
+		a.mu.Unlock()
+	}
+	return a.next.RoundTrip(r)
+}
+
+func (a *asleep) now() time.Time {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return time.Now().Add(a.slept)
+}
+
+func TestExchangeForBot_SignsItsAssertionAnewForARequestThatWaitedOutASleep(t *testing.T) {
+	s, issuer := vaultSession(t, session.NewMemoryVault())
+	pc := &asleep{next: s.HTTP.Transport}
+	s.HTTP = &http.Client{Transport: pc}
+	s.Now, issuer.Now = pc.now, pc.now
+	pc.naps = 1
+
+	_, err := s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", proofKey(t), "codehub", []string{"read"})
+
+	require.NoError(t, err)
+	require.Len(t, issuer.Exchanges, 1)
+}

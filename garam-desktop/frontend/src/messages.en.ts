@@ -35,6 +35,7 @@ export const en = {
   "shell.closeTab": "Close {name}",
   "shell.newTab": "New tab",
   "commands.title": "Commands",
+  "commands.findInCowork": "Find, go, create…",
   "commands.find": "Find a page, bot, person or setting",
   "commands.found": "Found",
   "commands.none": "Nothing found",
@@ -44,7 +45,6 @@ export const en = {
   "commands.settings": "Settings",
   "commands.goTo": "Go to",
   "commands.closeTab": "Close tab",
-  "commands.open": "Open",
 
   "account.signIn": "Sign in",
   "account.account": "Account",

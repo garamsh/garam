@@ -1,3 +1,5 @@
+import { Button } from "@garam/design/ui/button";
+import { RotateCwIcon } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 
 import type { MessageTasks } from "./ChatTasks";
@@ -6,6 +8,7 @@ import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { Markdown } from "./Markdown";
 import type { Names } from "./names";
+import type { Unanswered } from "./unanswered";
 
 // The messages of a chat in order: left's on the left under its face
 // and name, the other one's in a bubble on the right. Each day opens
@@ -20,6 +23,9 @@ export function Transcript({
   tasks,
   above,
   below,
+  marks,
+  again,
+  resent,
 }: {
   entries: Entry[];
   left: string;
@@ -31,6 +37,13 @@ export function Transcript({
   // What is said of the bot's work before a message and after it.
   above?: (entry: Entry) => ReactNode;
   below?: (entry: Entry) => ReactNode;
+  // Which messages got no answer; where absent, those whose tasks
+  // failed.
+  marks?: Unanswered["marks"];
+  // Sends a marked message again, where the reader wrote these.
+  again?: (entry: Entry) => void;
+  // The messages already sent again, whose button takes no second press.
+  resent?: ReadonlySet<string>;
 }) {
   const t = useT();
   const format = useFormat();
@@ -47,6 +60,11 @@ export function Transcript({
             {format.time(entry.sentAt, { hour: "numeric", minute: "2-digit" })}
           </time>
         );
+        const mark = marks
+          ? marks.get(entry.id)
+          : entry.task === "failed"
+            ? "failed"
+            : undefined;
         return (
           <li
             key={entry.id}
@@ -109,10 +127,29 @@ export function Transcript({
                     ))}
                   </ul>
                 )}
-                {entry.task === "failed" && (
-                  <span className="text-xs text-danger">
-                    {t("transcript.failed", { name: names(entry.recipient) })}
+                {mark && (
+                  <span
+                    className={`text-xs ${mark === "failed" ? "text-danger" : "text-muted-foreground"}`}
+                  >
+                    {mark === "failed"
+                      ? t("transcript.failed", { name: names(entry.recipient) })
+                      : mark === "lost"
+                        ? t("transcript.noAnswer")
+                        : t("transcript.noAnswerYet")}
                   </span>
+                )}
+                {/* Words alone are sent again, so none with files; nor one
+                  queued, which would then be done twice. */}
+                {mark && mark !== "queued" && again && !entry.files?.length && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={resent?.has(entry.id)}
+                    onClick={() => again(entry)}
+                  >
+                    <RotateCwIcon aria-hidden />
+                    {t("transcript.sendAgain")}
+                  </Button>
                 )}
                 {task?.cards}
                 {task?.menu}

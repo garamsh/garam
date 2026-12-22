@@ -2,20 +2,24 @@ package kube
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
+// startedAt is when every running container of these tests started.
+var startedAt = time.Unix(1_800_000_000, 0)
+
 func podWith(statuses ...corev1.ContainerStatus) *corev1.Pod {
 	return &corev1.Pod{Status: corev1.PodStatus{ContainerStatuses: statuses}}
 }
 
 func status(name, id string, running bool) corev1.ContainerStatus {
-	s := corev1.ContainerStatus{Name: name, ContainerID: id}
+	s := corev1.ContainerStatus{Name: name, ContainerID: id, RestartCount: 2}
 	if running {
-		s.State.Running = &corev1.ContainerStateRunning{}
+		s.State.Running = &corev1.ContainerStateRunning{StartedAt: metav1.NewTime(startedAt)}
 	}
 	return s
 }
@@ -38,6 +42,13 @@ func TestRuntimeContainer(t *testing.T) {
 		"no status yet":         {podWith(), ""},
 		"the Pod being deleted": {deleting, ""},
 	} {
-		t.Run(name, func(t *testing.T) { assert.Equal(t, test.want, runtimeContainer(test.pod)) })
+		t.Run(name, func(t *testing.T) {
+			id, started, restarts := runtimeContainer(test.pod)
+			assert.Equal(t, test.want, id)
+			if test.want != "" {
+				assert.Equal(t, startedAt, started)
+				assert.EqualValues(t, 2, restarts)
+			}
+		})
 	}
 }

@@ -1,6 +1,6 @@
 # ADR 0097: Give a garam-owned Bot's process its token from the connector, over TLS the connector makes, on its projected ServiceAccount token
 
-> Status: accepted; the connector that serves interface 6 is garam's connector by ADR-0107, from garam-bot#1368; "A restart makes a new one" and the serving key held in the process alone superseded by ADR-0124; the exchange it makes for the process is the delegation exchange with the process's key as `cnf` by bot ADR 0108
+> Status: accepted; the connector that serves interface 6 is garam's connector by ADR-0107, from garam-bot#1368; "A restart makes a new one" and the serving key held in the process alone superseded by ADR-0124; decision 2's spent tokens held in memory alone superseded by ADR-0131; the exchange it makes for the process is the delegation exchange with the process's key as `cnf` by bot ADR 0108
 > Date: 2026-11-28
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

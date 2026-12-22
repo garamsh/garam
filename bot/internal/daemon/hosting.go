@@ -301,6 +301,12 @@ func (s *hostingServer) environment(w http.ResponseWriter, r *http.Request, sess
 		refuseHost(w, http.StatusBadRequest, hosting.CodeInvalid, "the message's identifier is not of MSG-1's form")
 		return
 	}
+	// The last call before the message's task starts, so the login is looked at here.
+	if why := session.Place.LoginWaits(r.Context(), name); why != "" {
+		w.Header().Set("Retry-After", "1")
+		refuseHost(w, http.StatusServiceUnavailable, hosting.CodeTemporarilyUnavailable, why)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, http.StatusOK, hosting.MessageEnvironment{Environment: session.Place.MessageEnvironment(name, message)})
 }

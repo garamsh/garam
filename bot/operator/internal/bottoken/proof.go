@@ -26,6 +26,8 @@ const (
 	proofMemory = 2 * proofWindow
 	// nonceWindow is how long one nonce is the current one. The one before it is still accepted.
 	nonceWindow = 5 * time.Minute
+	// sweepEvery is how often the jti past proofMemory are dropped.
+	sweepEvery = time.Minute
 )
 
 // proofKey is the key a verified proof was signed with.

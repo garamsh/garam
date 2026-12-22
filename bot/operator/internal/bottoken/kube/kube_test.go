@@ -56,6 +56,7 @@ var (
 const (
 	record        = "grn:acme/iam/cluster/c-1"
 	connectorHost = "garam-connector.garam.svc"
+	declarationID = "decl-mira"
 )
 
 func TestMain(m *testing.M) {
@@ -100,7 +101,7 @@ func TestService_AnswersAProjectedServiceAccountTokenOfTheBotsPod(t *testing.T) 
 	createWorkload(t, namespace, "local", true)
 	createPod(t, namespace, "stray", miraName, nil)
 	s := startService(t, namespace, applied{
-		{Namespace: namespace, Name: miraName}: {DeclarationID: "decl-mira", UID: botUID},
+		{Namespace: namespace, Name: miraName}: {DeclarationID: declarationID, UID: botUID},
 	})
 
 	refused := s.call(t, podToken(t, namespace, "local", "local-0", bottoken.DefaultAudience), "")
@@ -160,7 +161,7 @@ func TestService_RefusesATokenBoundToASecret(t *testing.T) {
 	miraUID := createWorkload(t, namespace, miraName, true)
 	createBotSecret(t, namespace, "mira-machine", miraName, miraUID)
 	s := startService(t, namespace, applied{
-		{Namespace: namespace, Name: miraName}: {DeclarationID: "decl-mira", UID: miraUID},
+		{Namespace: namespace, Name: miraName}: {DeclarationID: declarationID, UID: miraUID},
 	})
 
 	refused := s.call(t, secretToken(t, namespace, "mira-machine"), "")

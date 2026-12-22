@@ -38,9 +38,9 @@ type credentials struct {
 	keys     Keys
 	audience string
 	now      func() time.Time
-	// startedAt is when this process started. A credential issued before it is refused, as a pin
-	// held before a restart is lost (PIN-1).
-	startedAt time.Time
+	// since answers when the Bot's pins began to be kept. A credential issued before it is refused, as its
+	// instance may have been pinned to a key that is not held (PIN-1).
+	since func(ctx context.Context, bot Bot) (time.Time, error)
 
 	reads singleflight.Group
 
@@ -49,9 +49,10 @@ type credentials struct {
 	readAt time.Time
 }
 
-func newCredentials(keys Keys, audience string, now func() time.Time) *credentials {
-	// A credential's iat is in whole seconds.
-	return &credentials{keys: keys, audience: audience, now: now, startedAt: now().Truncate(time.Second)}
+func newCredentials(keys Keys, audience string, now func() time.Time,
+	since func(ctx context.Context, bot Bot) (time.Time, error),
+) *credentials {
+	return &credentials{keys: keys, audience: audience, now: now, since: since}
 }
 
 // bound is what a verified credential names: the Bot whose ServiceAccount it is, and the Pod it was
@@ -59,32 +60,44 @@ func newCredentials(keys Keys, audience string, now func() time.Time) *credentia
 type bound struct {
 	bot    Bot
 	object placebinding.Object
+	issued time.Time
+	// since is when the Bot's pins began to be kept, and zero for a subject, which pins nothing.
+	since time.Time
 }
 
 // verify answers what raw names, or errCredential where it does not verify against the API server's
 // keys, has expired, names another audience, lives longer than an hour, carries no iat, was issued
-// before this process started, or is bound to no Pod of its ServiceAccount (CRED-2).
+// before the pins were kept, or is bound to no Pod of its ServiceAccount (CRED-2). It answers another
+// error where the pins cannot be read.
 func (c *credentials) verify(ctx context.Context, raw string) (bound, error) {
 	if raw == "" || len(raw) > maxCredential {
 		return bound{}, fmt.Errorf("%w: it is missing or too long", errCredential)
 	}
-	verified, err := c.check(ctx, raw, c.audience, c.startedAt)
+	verified, err := c.check(ctx, raw, c.audience)
 	if err != nil {
 		return bound{}, fmt.Errorf("%w: %w", errCredential, err)
 	}
+	since, err := c.since(ctx, verified.bot)
+	if err != nil {
+		return bound{}, err
+	}
+	if verified.issued.Before(since) {
+		return bound{}, fmt.Errorf("%w: it was issued before its instance's pin was kept", errCredential)
+	}
+	verified.since = since
 	return verified, nil
 }
 
 // subject answers what raw, a Bot's own token for a federated tool, names, or an error where it does
 // not verify against the API server's keys, names an audience other than audience alone, carries no
 // exp or no iat, has expired, lives longer than an hour, or is bound to no Pod of its Bot, as
-// the credential is checked (TOK-1). A subject issued before this process started is taken: it pins
+// the credential is checked (TOK-1). A subject issued before the pins were kept is taken: it pins
 // nothing.
 func (c *credentials) subject(ctx context.Context, raw, audience string) (bound, error) {
 	if raw == "" || len(raw) > access.MaxSubjectBytes {
 		return bound{}, fmt.Errorf("it is missing or above %d bytes", access.MaxSubjectBytes)
 	}
-	return c.check(ctx, raw, audience, time.Time{})
+	return c.check(ctx, raw, audience)
 }
 
 // issuerURL answers the iss the API server's ServiceAccount tokens carry, as last read.
@@ -99,9 +112,8 @@ func (c *credentials) issuerURL(ctx context.Context) (string, error) {
 	return issuer.URL, err
 }
 
-// check answers what raw names, where it verifies as a token of audience alone issued no earlier than
-// issuedAfter.
-func (c *credentials) check(ctx context.Context, raw, audience string, issuedAfter time.Time) (bound, error) {
+// check answers what raw names, where it verifies as a token of audience alone.
+func (c *credentials) check(ctx context.Context, raw, audience string) (bound, error) {
 	token, err := jwt.ParseSigned(raw, []jose.SignatureAlgorithm{jose.RS256, jose.ES256})
 	if err != nil {
 		return bound{}, errors.New("not a signed JWT")
@@ -133,8 +145,6 @@ func (c *credentials) check(ctx context.Context, raw, audience string, issuedAft
 		return bound{}, errors.New("it has expired")
 	case claims.Expiry.Time().Sub(claims.IssuedAt.Time()) > access.MaxCredentialLife:
 		return bound{}, fmt.Errorf("it lives longer than %v", access.MaxCredentialLife)
-	case claims.IssuedAt.Time().Before(issuedAfter):
-		return bound{}, errors.New("it was issued before this process started")
 	}
 	bot, err := botOf(claims.Subject)
 	if err != nil {
@@ -144,7 +154,7 @@ func (c *credentials) check(ctx context.Context, raw, audience string, issuedAft
 	if err != nil {
 		return bound{}, err
 	}
-	return bound{bot: bot, object: object}, nil
+	return bound{bot: bot, object: object, issued: claims.IssuedAt.Time()}, nil
 }
 
 // issuerFor answers the issuer, read again where kid names no key held and the last read is old enough.

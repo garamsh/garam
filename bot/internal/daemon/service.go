@@ -57,6 +57,9 @@ type Service interface {
 	// MessageEnvironment answers the variables held for the message id of the Bot name, none where it
 	// holds none (interface 9's ENV-1). A message whose task is done has none, and is forgotten.
 	MessageEnvironment(name, id string) map[string]string
+	// LoginWaits answers why the Bot does no work on its engine account's login now, and nothing where
+	// it may or runs on no login folder.
+	LoginWaits(ctx context.Context, name string) string
 	// Message is one message of a Bot, with its task's end once it has one (MSG-3).
 	Message(name, id string) (v1alpha1.Message, error)
 	// TakeMessage drops a message whose task has ended (MSG-7).
@@ -190,6 +193,9 @@ type Service interface {
 	// SetAccountSwitchers records the providers that seed a running workspace from another engine
 	// account.
 	SetAccountSwitchers(switchers []AccountSwitcher)
+	// SetLoginGuard has the place's Bots run on login folders under guard, and serves the sign-ins to
+	// them.
+	SetLoginGuard(guard *LoginGuard)
 	// SetProvider records a workspace provider the daemon links, and whether it answers (PLACE-1).
 	SetProvider(provider v1alpha1.Provider)
 	// SetHost records the host child's state and, while one runs, its instance (PLACE-1).
@@ -258,6 +264,8 @@ type service struct {
 	ranOn map[string]taskAccount
 	// switchers are the providers whose running workspaces move to the next account.
 	switchers []AccountSwitcher
+	// guard is set where the place's Bots run on login folders (SetLoginGuard).
+	guard *LoginGuard
 	// signer signs Claude Code in inside a Bot's workspace, nil where the daemon links no provider
 	// (LOGIN-11).
 	signer WorkspaceSigner

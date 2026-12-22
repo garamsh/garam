@@ -73,7 +73,7 @@ func TestSwitchAccount_MovesTheClaudeWorkspacesOfTheBotToTheNextFolderAndStopsTh
 	p.log = slog.New(slog.DiscardHandler)
 	p.live = map[v1alpha1.Name]*process{}
 	save := func(name v1alpha1.Name, bot, account string) {
-		labels := map[string]string{labelBotName: bot}
+		labels := map[string]string{LabelBotName: bot}
 		if account != "" {
 			labels[LabelAccount] = account
 		}

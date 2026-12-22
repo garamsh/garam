@@ -24,6 +24,7 @@ import (
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/operator/internal/keypins"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
@@ -173,6 +174,7 @@ type workspaceEnv struct {
 	bots       workspaceaccess.Bots
 	liveBots   workspaceaccess.LiveBots
 	pods       workspaceaccess.Pods
+	pins       keypins.Stores
 	// pluginStatus writes the Bots' plugin states (bot ADR 0098).
 	pluginStatus workspaceaccess.PluginStatusWriter
 	// routes reads the cluster's model routes, which the agent-sandbox place binds (operator ADR 0120).
@@ -244,7 +246,8 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	return workspaceaccess.NewService(workspaceaccess.Config{
 		Release: env.release, Namespaces: env.namespaces, Audience: o.audience, Origins: origins,
 		PlaceAudiences: placeAudiences(o, env),
-		Keys:           env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Places: places, Images: images,
+		Keys:           env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Pins: env.pins,
+		Places: places, Images: images,
 		MaxDials: o.maxDials, Log: env.log, PluginStatus: env.pluginStatus, Principal: env.principal,
 	})
 }

@@ -173,6 +173,18 @@ Changing `workspaces.agentSandbox.dataVolume` moves no files. A Sandbox made und
 
 Where `workspaces.agentSandbox.dataVolume` is `none`, an upgrade that changes the workspace image or the workspace helper image empties each bot's `/workspace`. On mvmd, set `dataVolume` to `none` rather than `claim`: mvmd ignores a PersistentVolumeClaim with no error (garamsh/mica#833), so the files are written to the VM's disk and go with the VM.
 
+**After a rollback to a release that keeps no key pins, empty them before you upgrade again.** The connector keeps the keys its bots' credentials are pinned to in the Secrets `garam-connector-key-pins-0` to `-15` (operator ADR 0131), and a release without them does not write what it pins there. `helm rollback` deletes the Secrets, so the next upgrade makes them empty. A tool that applies the chart and prunes nothing leaves them, so empty them yourself while the earlier release runs:
+
+```sh
+for n in $(seq 0 15); do
+  kubectl -n garam-system patch secret "garam-connector-key-pins-$n" --type merge --patch '{"data":null}'
+done
+```
+
+Empty them the same way after you restore the release namespace from a backup, then restart the connector. A start that finds the Secrets empty refuses the credentials issued before it and in its first 30 seconds, so bots wait up to 8 minutes for their next one.
+
+**A bot that stays refused with `invalid_key` after its container restarted** runs on a node whose clock was set back or whose container state was lost, so the connector cannot tell its new container from an earlier one. Delete the bot's Pod: the one made in its place is pinned anew.
+
 The cluster keeps its key: the chart never rewrites the identity Secret. The connector is replaced, not rolled, so the live tunnel drops for a moment while bots keep running.
 
 ## Removing

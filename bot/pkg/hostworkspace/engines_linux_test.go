@@ -46,25 +46,31 @@ type provider struct {
 	access  map[string]bool // the access tokens it answers a model's call to
 	renewed int
 	refused int
+	// others are the persons other than the owner whose tokens it knows, by renewal or access token.
+	others  map[string]string
+	down    bool   // it answers nothing but that it is not there
 	onRenew func() // run once a renewal token was taken, before it is answered
 }
 
 // fakeToken is a JWT of nothing, in the shape Codex reads its account and its token's end from.
-func fakeToken(n int, expires time.Time) string {
+func fakeToken(n int, expires time.Time) string { return tokenOf("", n, expires) }
+
+// tokenOf is fakeToken of a person, the owner where person is empty.
+func tokenOf(person string, n int, expires time.Time) string {
 	part := func(v any) string {
 		raw, _ := json.Marshal(v)
 		return base64.RawURLEncoding.EncodeToString(raw)
 	}
 
 	return part(map[string]string{"alg": "RS256", "typ": "JWT"}) + "." + part(map[string]any{
-		"exp": expires.Unix(), "n": n, "email": "fake@example.invalid", "sub": "u",
-		"https://api.openai.com/auth": map[string]string{"chatgpt_plan_type": "pro", "chatgpt_account_id": "acct", "chatgpt_user_id": "u", "user_id": "u"},
+		"exp": expires.Unix(), "n": n, "email": "fake" + person + "@example.invalid", "sub": "u" + person,
+		"https://api.openai.com/auth": map[string]string{"chatgpt_plan_type": "pro", "chatgpt_account_id": "acct" + person, "chatgpt_user_id": "u" + person, "user_id": "u" + person},
 	}) + ".c2ln"
 }
 
 func aProvider(t *testing.T) *provider {
 	t.Helper()
-	p := &provider{renewal: "renewal-0", access: map[string]bool{}}
+	p := &provider{renewal: "renewal-0", access: map[string]bool{}, others: map[string]string{}}
 	// Codex takes no CA's own certificate for a server's.
 	root, rootKey := aCertificate(t, &x509.Certificate{IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}, nil, nil)
 	leaf, key := aCertificate(t, &x509.Certificate{
@@ -121,6 +127,13 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	body, _ := io.ReadAll(r.Body)
 	bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	p.mu.Lock()
+	person, down, known := p.others[bearer], p.down, p.access[bearer]
+	p.mu.Unlock()
+	if down {
+		answer(http.StatusServiceUnavailable, map[string]string{})
+		return
+	}
 	switch path := r.URL.Path; {
 	case strings.HasSuffix(path, "/oauth/token"):
 		var asked map[string]any
@@ -132,7 +145,9 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(300 * time.Millisecond)
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		if asked["grant_type"] != "authorization_code" && asked["refresh_token"] != p.renewal {
+		given, _ := asked["refresh_token"].(string)
+		person, other := p.others[given]
+		if asked["grant_type"] != "authorization_code" && given != p.renewal && !other {
 			p.refused++
 			answer(http.StatusBadRequest, map[string]string{"error": "invalid_grant", "error_description": "Refresh token not found or invalid"})
 			return
@@ -141,11 +156,16 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 		if p.onRenew != nil {
 			p.onRenew()
 		}
-		p.renewal = fmt.Sprintf("renewal-%d", p.renewed)
-		access := fakeToken(p.renewed, time.Now().Add(8*time.Hour))
+		renewal := fmt.Sprintf("renewal-%d", p.renewed)
+		access := tokenOf(person, p.renewed, time.Now().Add(8*time.Hour))
 		p.access[access] = true
+		if other {
+			p.others[renewal], p.others[access] = person, person
+		} else {
+			p.renewal = renewal
+		}
 		answer(http.StatusOK, map[string]any{
-			"access_token": access, "refresh_token": p.renewal, "id_token": access, "expires_in": 28800, "token_type": "Bearer",
+			"access_token": access, "refresh_token": renewal, "id_token": access, "expires_in": 28800, "token_type": "Bearer",
 			"scope": "user:inference user:profile", "account": map[string]string{"uuid": "a", "email_address": "fake@example.invalid"}, "organization": map[string]string{"uuid": "o"},
 		})
 	case strings.HasSuffix(path, "/deviceauth/usercode"):
@@ -153,9 +173,6 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(path, "/deviceauth/token"):
 		answer(http.StatusOK, map[string]string{"authorization_code": "c", "code_challenge": "c", "code_verifier": "v"})
 	case strings.HasSuffix(path, "/messages"), strings.HasSuffix(path, "/responses"):
-		p.mu.Lock()
-		known := p.access[bearer]
-		p.mu.Unlock()
 		if !known {
 			answer(http.StatusUnauthorized, map[string]any{"type": "error", "error": map[string]string{"type": "authentication_error", "message": "OAuth token has expired"}})
 			return
@@ -166,13 +183,17 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event["type"], raw)
 		}
 	case strings.Contains(path, "profile"):
+		if !known {
+			answer(http.StatusUnauthorized, map[string]any{"type": "error", "error": map[string]string{"type": "authentication_error", "message": "Invalid authentication credentials"}})
+			return
+		}
 		answer(http.StatusOK, map[string]any{
-			"account":      map[string]string{"uuid": "a", "email": "fake@example.invalid", "display_name": "fake"},
-			"organization": map[string]string{"uuid": "o", "name": "fake", "organization_type": "claude_max"},
+			"account":      map[string]string{"uuid": "a", "email": "fake" + person + "@example.invalid", "display_name": "fake"},
+			"organization": map[string]string{"uuid": "o" + person, "name": "fake", "organization_type": "claude_max"},
 		})
 	case strings.HasSuffix(path, "/wham/accounts/check"):
 		answer(http.StatusOK, map[string]any{"accounts": []any{map[string]string{
-			"id": "acct", "workspace_backend_origin": "https://chatgpt.com", "account_routing_override": "NO_CONSTRAINT",
+			"id": "acct" + person, "workspace_backend_origin": "https://chatgpt.com", "account_routing_override": "NO_CONSTRAINT",
 		}}})
 	case strings.Contains(path, "models"):
 		answer(http.StatusNotFound, map[string]string{})

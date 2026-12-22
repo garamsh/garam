@@ -167,7 +167,7 @@ test("lists the bots by name, a green dot on the one working, and opens the firs
 });
 
 test("holds the place of the chats and the conversation while they are read, and says once that nothing was said", async () => {
-  let answer = (_: Entry[]) => {};
+  let answer: ((entries: Entry[]) => void) | undefined;
   render(
     <Chat
       finding={false}
@@ -177,10 +177,7 @@ test("holds the place of the chats and the conversation while they are read, and
       signInToClaude={() => {}}
       core={hubOf({
         conversations: () => new Promise(() => {}),
-        conversation: () =>
-          new Promise((resolve) => {
-            answer = resolve;
-          }),
+        conversation: () => new Promise(() => {}),
       })}
     />,
   );
@@ -209,7 +206,9 @@ test("holds the place of the chats and the conversation while they are read, and
   );
   await screen.findByRole("heading", { name: "Ada" });
   expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
-  await act(async () => answer([]));
+  // The heading stands a moment before the messages are asked for.
+  await waitFor(() => expect(answer).toBeDefined());
+  await act(async () => answer?.([]));
   expect(screen.queryByRole("status")).toBeNull();
   expect(screen.getByText("Nothing said yet.")).toBeTruthy();
   expect(screen.queryByText(/Write to Ada/)).toBeNull();

@@ -64,6 +64,7 @@ export function SpaceMenu({
   pick,
   waiting,
   yours,
+  yoursPartial = false,
   unread,
   action,
   search,
@@ -95,6 +96,8 @@ export function SpaceMenu({
   waiting: number;
   // How many tasks wait for the person, shown beside Inbox.
   yours: number;
+  // An organization's are missing, so the count is not the whole.
+  yoursPartial?: boolean;
   // How many chat messages are unread, marked on Chat while its list is
   // not out.
   unread: number;
@@ -182,7 +185,7 @@ export function SpaceMenu({
                 aria-label={t(counted, { count })}
                 className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground"
               >
-                {count}
+                {item === "inbox" && yoursPartial ? `${count}+` : count}
               </span>
             ) : null}
             {item === "chat" && unread > 0 && !out && (

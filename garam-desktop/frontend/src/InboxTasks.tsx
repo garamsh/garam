@@ -73,6 +73,8 @@ function useViewers(cowork: CoworkCore | undefined, orgs: string) {
 export function useInboxTasks(
   calls: TaskCalls | undefined,
   cowork: CoworkCore | undefined,
+  // Tasks listed besides those read here, whose readers are named too.
+  also: readonly document.Task[] = [],
 ) {
   const [doneOpen, setDoneOpen] = useState(false);
   const read = useCallback(
@@ -95,9 +97,11 @@ export function useInboxTasks(
     cowork,
     [
       ...new Set(
-        [...(open.data?.tasks ?? []), ...(done.data?.tasks ?? [])].flatMap(
-          (one) => (one.org ? [one.org] : []),
-        ),
+        [
+          ...(open.data?.tasks ?? []),
+          ...(done.data?.tasks ?? []),
+          ...also,
+        ].flatMap((one) => (one.org ? [one.org] : [])),
       ),
     ]
       .sort()
@@ -151,7 +155,8 @@ export function TaskRows({
   current,
   open,
 }: {
-  tasks: Tasks;
+  // narrowed says the list is one organization's.
+  tasks: Tasks & { narrowed?: boolean };
   current?: string;
   open: (key: string, byPointer: boolean) => void;
 }) {
@@ -179,6 +184,7 @@ export function TaskRows({
           title={task.title || t("inbox.untitled")}
           sender={name}
           organization={spaceName(task)}
+          org={task.org}
           reason={state}
           sentAt={at}
           when={at && sentWhen(at, new Date(), format)}
@@ -239,9 +245,12 @@ export function TaskRows({
           action={
             tasks.doneOpen
               ? t("inbox.hideDone")
-              : list?.counts.done
-                ? t("inbox.showDone", { n: list.counts.done })
-                : undefined
+              : tasks.narrowed
+                ? // Only every organization's done tasks are counted.
+                  t("inbox.show")
+                : list?.counts.done
+                  ? t("inbox.showDone", { n: list.counts.done })
+                  : undefined
           }
         />
       </button>

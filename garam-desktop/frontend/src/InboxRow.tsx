@@ -2,7 +2,9 @@ import {
   InboxInitial,
   inboxRow,
   InboxRowBody,
+  OrgBadge,
 } from "@garam/design/components/inbox";
+import { orgColor } from "@garam/design/lib/org-color";
 
 import { HubAvatar } from "./HubAvatar";
 import type { Standing } from "./hub";
@@ -18,6 +20,7 @@ export function Row({
   title,
   sender,
   organization,
+  org,
   note,
   standing,
   reason,
@@ -32,6 +35,8 @@ export function Row({
   title: string;
   sender?: string;
   organization?: string;
+  // The organization's ID, which its mark is tinted by.
+  org?: string;
   note?: string;
   standing?: Standing;
   reason?: string;
@@ -68,6 +73,8 @@ export function Row({
             <StandingMark standing={standing} />
           ) : !organization && note ? (
             <Affiliation note={note} />
+          ) : org && organization && organization !== sender ? (
+            <OrgBadge name={organization} tint={orgColor(org)} />
           ) : undefined
         }
         reason={reason}

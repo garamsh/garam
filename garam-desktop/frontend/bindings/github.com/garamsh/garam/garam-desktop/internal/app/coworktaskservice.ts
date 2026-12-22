@@ -74,6 +74,15 @@ export function Notices(): $CancellablePromise<$models.TaskNoticeInbox> {
 }
 
 /**
+ * OfOrg reads one organization's tasks and notices alone, which "Try
+ * again" reads where the lists of every organization lack it
+ * (ADR-0398 decision 7). The personal Cowork adds nothing.
+ */
+export function OfOrg(org: string): $CancellablePromise<$models.OrgInbox> {
+    return $Call.ByID(270015408, org);
+}
+
+/**
  * PageTasks answers the tasks the body of the page draws a line for.
  */
 export function PageTasks(space: string, page: string): $CancellablePromise<document$0.Task[] | null> {

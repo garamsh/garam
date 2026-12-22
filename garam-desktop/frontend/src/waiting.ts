@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { type HubCore, OWNER } from "./hub";
+import { unreadOrg } from "./orgReads";
 import type { Core } from "./place";
 import { answeredInTime, TASK_CHANGED, type TaskCalls } from "./tasks";
 
@@ -50,11 +51,14 @@ export function useWaitingCount(
 export function useYoursCount(
   calls: TaskCalls | undefined,
   shown: string | undefined,
+  // Told whether an organization's tasks are missing from the count.
+  partial?: (missing: boolean) => void,
 ) {
-  const read = useCallback(
-    async () => (await answeredInTime(calls!.inbox())).counts.yours,
-    [calls],
-  );
+  const read = useCallback(async () => {
+    const list = await answeredInTime(calls!.inbox());
+    partial?.(list.orgsUnread || !!list.orgs?.some(unreadOrg));
+    return list.counts.yours;
+  }, [calls, partial]);
   return useMenuCount(calls && read, shown);
 }
 

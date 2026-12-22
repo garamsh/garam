@@ -83,6 +83,12 @@ func (a *tasksAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		page["org"], page["orgName"] = "acme", "Acme"
 		out["tasks"] = []any{page}
+		// acme answers the first page and not the second; bolt does both.
+		state := map[bool]string{true: "read", false: "slow"}[first]
+		out["orgs"] = []any{
+			map[string]any{"org": "acme", "name": "Acme", "state": state},
+			map[string]any{"org": "bolt", "name": "Bolt", "state": "read"},
+		}
 		answer(http.StatusOK, out)
 	case path == "/v1/me/cowork/notices/read":
 		w.WriteHeader(http.StatusNoContent)
@@ -167,13 +173,25 @@ func TestOrgCreateTask_RefusesADayThatIsNone(t *testing.T) {
 func TestMyOrgTasks_ReadsEveryPage(t *testing.T) {
 	c := (&tasksAPI{}).client(t)
 
-	list, err := c.MyOrgTasks(t.Context())
+	list, err := c.MyOrgTasks(t.Context(), "")
 
 	require.NoError(t, err)
 	require.Len(t, list.Tasks, 2)
 	assert.Equal(t, []string{"a", "b"}, []string{list.Tasks[0].Page, list.Tasks[1].Page})
 	assert.Equal(t, "Acme", list.Tasks[0].OrgName)
 	assert.Equal(t, 2, list.Counts.Yours)
+}
+
+func TestMyOrgTasks_AnOrganizationOnePageCouldNotReadStaysUnread(t *testing.T) {
+	c := (&tasksAPI{}).client(t)
+
+	list, err := c.MyOrgTasks(t.Context(), "")
+
+	require.NoError(t, err)
+	assert.Equal(t, []document.OrgRead{
+		{Org: "acme", Name: "Acme", State: "slow"},
+		{Org: "bolt", Name: "Bolt", State: "read"},
+	}, list.Orgs)
 }
 
 func TestReadOrgNotice_NamesTheNotice(t *testing.T) {

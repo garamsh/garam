@@ -650,6 +650,15 @@ export interface Offer {
 }
 
 /**
+ * OrgInbox is one organization's part of the lists of the Inbox.
+ */
+export interface OrgInbox {
+    "tasks": TaskInbox;
+    "done": TaskInbox;
+    "notices": TaskNoticeInbox;
+}
+
+/**
  * OrgKeys is one organization's API keys. Failure is why they could not
  * be read, the others' still shown; Keys is then empty.
  */
@@ -877,6 +886,11 @@ export interface TaskInbox {
      * list holds the personal tasks alone.
      */
     "orgsUnread": boolean;
+
+    /**
+     * Orgs is how each organization went, where garam says.
+     */
+    "orgs"?: document$0.OrgRead[] | null;
 }
 
 /**
@@ -885,6 +899,7 @@ export interface TaskInbox {
 export interface TaskNoticeInbox {
     "notices": document$0.TaskNotice[] | null;
     "orgsUnread": boolean;
+    "orgs"?: document$0.OrgRead[] | null;
 }
 
 /**

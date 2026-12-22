@@ -325,7 +325,8 @@ function Screens({ core }: { core: Core }) {
   const admin = role?.org === screenOrgId && administers(role?.role);
   // With no organization there is nothing of one to be on.
   const shown = ofOrganization(view) && !screenOrg ? "bots" : view;
-  const yours = useYoursCount(core.tasks, shown);
+  const [yoursPartial, setYoursPartial] = useState(false);
+  const yours = useYoursCount(core.tasks, shown, setYoursPartial);
   const held = useHeldCount(core, shown);
   const unread = useUnreadChats(core, shown);
 
@@ -965,6 +966,7 @@ function Screens({ core }: { core: Core }) {
                   }}
                   waiting={org ? waiting : 0}
                   yours={yours + held}
+                  yoursPartial={yoursPartial}
                   unread={unread}
                   search={() => setCommandsOpen(true)}
                   store={signedIn ? () => enter(tabOf("store")) : undefined}
@@ -1190,6 +1192,7 @@ function Screens({ core }: { core: Core }) {
                   // Signed out, there is no organization mail to read.
                   orgMail={signedIn ? orgMailCore.list : undefined}
                   olderOrgMail={signedIn ? orgMailCore.older : undefined}
+                  orgMailOf={signedIn ? orgMailCore.ofOrg : undefined}
                   organizations={orgNames}
                   registrations={core.registrations}
                   cowork={core}

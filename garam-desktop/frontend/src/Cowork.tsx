@@ -14,13 +14,7 @@ import type { Page } from "@garam/design/cowork/port/model";
 import { PageTree } from "@garam/design/cowork/tree/page-tree";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import { Button } from "@garam/design/ui/button";
-import {
-  BrainIcon,
-  FileTextIcon,
-  PlusIcon,
-  SearchIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { BrainIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { CanvasImages } from "./canvasImages";
@@ -34,7 +28,7 @@ import {
 import { AgendaCards } from "./CoworkAgenda";
 import { Memory, Trash } from "./CoworkDesk";
 import { follows, PageScreen } from "./CoworkPageScreen";
-import { TypePicker } from "./CoworkPicker";
+import { kindIcon, TypePicker } from "./CoworkPicker";
 import { coworkPort, type Port, withoutTasks } from "./coworkPort";
 import { useLanguage, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
@@ -522,20 +516,23 @@ function SpaceCowork({
                 {t("cowork.pinned")}
               </h2>
               <ul>
-                {pinned.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      onClick={() => go(p.id)}
-                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted"
-                    >
-                      <FileTextIcon aria-hidden className="size-4 shrink-0" />
-                      <span className="truncate">
-                        {p.title || t("cowork.untitled")}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                {pinned.map((p) => {
+                  const Icon = kindIcon(port.stored(p.id)?.kind);
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => go(p.id)}
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted"
+                      >
+                        <Icon aria-hidden className="size-4 shrink-0" />
+                        <span className="truncate">
+                          {p.title || t("cowork.untitled")}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}
@@ -546,6 +543,7 @@ function SpaceCowork({
             rules={{ owner: space === "" ? OWNER : "", orgDefault: "edit" }}
             onOpen={go}
             onNewPage={(parent) => void newPage(parent)}
+            iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
             onMove={({ id, parent, before }) =>
               void write(
                 port.movePage(

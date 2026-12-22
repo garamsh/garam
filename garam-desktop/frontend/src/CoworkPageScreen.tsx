@@ -167,8 +167,10 @@ export function PageScreen({
   const sharing = written ?? sharingRead.data;
   useEffect(() => shared(sharing), [sharing]);
 
+  const shown = useShownView(p.page);
   const page = p.page && {
     ...p.page,
+    ...(shown.picked && { collection: true }),
     // A drawer shows its collection before there is anything in it.
     ...(node?.type === NodeType.NodeDrawer && { collection: true }),
     ...(p.shares.length > 0 && { share: p.shares }),
@@ -187,9 +189,12 @@ export function PageScreen({
       current = false;
     };
   }, [cowork, id, version, sharing, p.shares.length, unshown, recovered]);
-  const shown = useShownView(page);
   const view = shown.view ?? "list";
   const inside = childrenOf(all, id);
+  // A page just made shows its title and its empty body alone.
+  const untouched =
+    inside.length === 0 &&
+    !!page?.blocks.every((b) => b.type === "p" && b.text === "");
 
   // A table or a board is filtered and ordered by the server.
   useEffect(() => {
@@ -396,7 +401,6 @@ export function PageScreen({
         }),
       ),
     applyTemplate: () => {},
-    askBot: () => setDialog("ask"),
     setShare: (grants) =>
       quietly(
         write(p.share(grants ?? [])).then(() => {
@@ -631,7 +635,7 @@ export function PageScreen({
             {node && (
               <Backlinks cowork={cowork} id={id} open={(n) => open(n.id)} />
             )}
-            {node && askable(node) && cowork.askBot && (
+            {node && !untouched && askable(node) && cowork.askBot && (
               <Button
                 variant="outline"
                 size="sm"

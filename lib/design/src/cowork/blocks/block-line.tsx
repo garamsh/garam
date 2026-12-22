@@ -35,6 +35,7 @@ export function BlockLine({
   onKey,
   onPasteLines,
   onPasteFiles,
+  onRefuseFiles,
   patch,
   toggle,
   placeholder,
@@ -60,6 +61,7 @@ export function BlockLine({
   onPasteLines: (lines: string[]) => void;
   // Absent where a file cannot be kept: what else was pasted is.
   onPasteFiles?: (files: File[]) => void;
+  onRefuseFiles?: () => void;
   patch: (change: Partial<Block>) => void;
   toggle: () => void;
   placeholder: string;
@@ -160,6 +162,7 @@ export function BlockLine({
       onKeyDown={onKey}
       onPasteLines={onPasteLines}
       onPasteFiles={onPasteFiles}
+      onRefuseFiles={onRefuseFiles}
       placeholder={placeholder}
       label={t(`block.${b.type}` as "block.p")}
       className={cn(

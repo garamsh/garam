@@ -59,6 +59,15 @@ export interface BlocksActions {
   focusTitle: () => void;
 }
 
+// A drag of files, as React or the browser tells it.
+type FileDrag = Pick<
+  globalThis.DragEvent,
+  "defaultPrevented" | "preventDefault" | "target"
+> & { dataTransfer: DataTransfer };
+
+// How long the page says that it took no file.
+const NO_FILES_MS = 6000;
+
 const refused4xx = (error: unknown) =>
   !!error &&
   typeof error === "object" &&
@@ -105,6 +114,8 @@ export function Blocks({
     null,
   );
   const [slash, setSlash] = useState<Slash | null>(null);
+  // Files just refused, and the line they were let go on.
+  const [noFiles, setNoFiles] = useState<{ after?: string } | null>(null);
   // The line whose menu is open from the keyboard (Ctrl+/).
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [drag, setDrag] = useState<{
@@ -745,26 +756,64 @@ export function Blocks({
   // on, or at the end.
   const takesFiles = !readOnly && !omit?.includes("file");
   const addFiles = async (files: File[], after?: string) => {
-    if (!takesFiles || !files.length) return;
+    if (readOnly || !files.length) return;
+    if (!takesFiles) return setNoFiles({ after });
     const made = await Promise.all(files.map((f) => fileBlock(f, viewer)));
     const next = [...latest.current];
     const at = after ? next.findIndex((x) => x.id === after) + 1 : next.length;
     next.splice(at || next.length, 0, ...made);
     set(next);
   };
-  const filesOver = (e: DragEvent) => {
+  const filesOver = (e: FileDrag) => {
     if (!e.dataTransfer.types.includes("Files")) return;
     // A file let go over a page that does not take it would otherwise
-    // be opened by the browser in the page's place.
+    // be opened by the browser in the page's place. With "none" the
+    // drop is never told, and nothing could say why.
     e.preventDefault();
-    e.dataTransfer.dropEffect = takesFiles ? "copy" : "none";
+    e.dataTransfer.dropEffect = readOnly ? "none" : "copy";
   };
-  const dropFiles = (e: DragEvent) => {
-    if (!e.dataTransfer.files.length) return;
+  const dropFiles = (e: FileDrag) => {
+    if (e.defaultPrevented || !e.dataTransfer.files.length) return;
     e.preventDefault();
     const row = (e.target as HTMLElement).closest<HTMLElement>("[data-block]");
     void addFiles([...e.dataTransfer.files], row?.dataset.block);
   };
+
+  // The empty space around the lines is the page too: a file let go
+  // there goes to the end.
+  const onArea = useRef({ filesOver, dropFiles });
+  useLayoutEffect(() => {
+    onArea.current = { filesOver, dropFiles };
+  });
+  useEffect(() => {
+    const area = root.current?.closest<HTMLElement>("[data-page-area]");
+    if (!area) return;
+    // The lines' own handlers run after, at React's root.
+    const outside = (e: globalThis.DragEvent) =>
+      !root.current?.contains(e.target as Node) && !!e.dataTransfer;
+    const over = (e: globalThis.DragEvent) => {
+      if (outside(e)) onArea.current.filesOver(e as FileDrag);
+    };
+    const drop = (e: globalThis.DragEvent) => {
+      if (outside(e)) onArea.current.dropFiles(e as FileDrag);
+    };
+    area.addEventListener("dragover", over);
+    area.addEventListener("drop", drop);
+    return () => {
+      area.removeEventListener("dragover", over);
+      area.removeEventListener("drop", drop);
+    };
+  }, []);
+  useEffect(() => {
+    if (!noFiles) return;
+    const timer = setTimeout(() => setNoFiles(null), NO_FILES_MS);
+    return () => clearTimeout(timer);
+  }, [noFiles]);
+  const refusal = (
+    <p role="status" className="py-1 text-sm text-muted-foreground">
+      {t("noFiles")}
+    </p>
+  );
 
   // A numbered line's count, and the line a bot's cursor names as a
   // reader counts them: the bot's own line, which holds no words of the
@@ -892,6 +941,7 @@ export function Blocks({
             onPasteFiles={
               takesFiles ? (files) => void addFiles(files, b.id) : undefined
             }
+            onRefuseFiles={() => setNoFiles({ after: b.id })}
             patch={(change) => replace(b.id, change)}
             toggle={() => replace(b.id, { checked: !b.checked })}
             placeholder={seen.length === 1 ? t("emptyLine") : t("typeSlash")}
@@ -989,10 +1039,12 @@ export function Blocks({
                 />
               )}
             </div>
+            {noFiles?.after === b.id && refusal}
             {written}
           </Fragment>
         );
       })}
+      {noFiles && !seen.some((b) => b.id === noFiles.after) && refusal}
       {(tasksUnread || drafts.unread) && taskEnv && (
         <p role="status" className="text-xs text-muted-foreground">
           {taskEnv.t("task.unread")}

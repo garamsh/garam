@@ -1,41 +1,52 @@
 import { CheckIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu";
 import { useT } from "../env/env";
-import type { Kind } from "../port/model";
+import type { Kind, PropDef } from "../port/model";
 import { KINDS, kindFromName } from "./kinds";
 
 // A property added by its name. Its kind is guessed from the name and
 // shown beside it, to change before it is made: a property's kind is
 // kept for good once made (ADR-0363 decision 4).
+//
+// Where the page has properties without a value, they are offered first
+// and a new one last.
 export function AddProp({
   add,
+  unset = [],
+  take,
   className,
 }: {
-  add: (name: string, kind: Kind) => void;
+  // Absent where no new property may be defined.
+  add?: (name: string, kind: Kind) => void;
+  unset?: PropDef[];
+  // Takes up one of `unset`.
+  take?: (prop: string) => void;
   className?: string;
 }) {
   const { t } = useT();
   const [naming, setNaming] = useState(false);
+  const next = useRef<(() => void) | null>(null);
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<Kind | null>(null);
   const kind = picked ?? kindFromName(name);
   const finish = (keep: boolean) => {
-    if (keep && name.trim()) add(name.trim(), kind);
+    if (keep && name.trim()) add?.(name.trim(), kind);
     setNaming(false);
     setName("");
     setPicked(null);
   };
   if (naming)
     return (
-      <span className={cn("flex items-center gap-1", className)}>
+      <span className="flex items-center gap-1">
         <input
           autoFocus
           value={name}
@@ -74,16 +85,56 @@ export function AddProp({
         </DropdownMenu>
       </span>
     );
+  const look = cn(
+    "flex h-7 items-center gap-1 rounded px-1.5 text-sm text-muted-foreground hover:bg-muted/70 hover:text-foreground data-[state=open]:opacity-100 touch:h-11",
+    className,
+  );
+  if (unset.length === 0)
+    return (
+      <button type="button" onClick={() => setNaming(true)} className={look}>
+        + {t("addProperty")}
+      </button>
+    );
   return (
-    <button
-      type="button"
-      onClick={() => setNaming(true)}
-      className={cn(
-        "flex h-7 items-center gap-1 rounded px-1.5 text-sm text-muted-foreground hover:bg-muted/70 hover:text-foreground touch:h-11",
-        className,
-      )}
-    >
-      + {t("addProperty")}
-    </button>
+    <DropdownMenu>
+      <DropdownMenuTrigger className={look}>
+        + {t("addProperty")}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="w-auto min-w-44"
+        onCloseAutoFocus={(e) => {
+          // The menu holds the focus until it has closed, so what was
+          // picked, which takes the focus itself, is done after.
+          if (!next.current) return;
+          e.preventDefault();
+          next.current();
+          next.current = null;
+        }}
+      >
+        {unset.map((d) => (
+          <DropdownMenuItem
+            key={d.id}
+            onSelect={() => {
+              next.current = () => take?.(d.id);
+            }}
+          >
+            {d.name}
+          </DropdownMenuItem>
+        ))}
+        {add && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => {
+                next.current = () => setNaming(true);
+              }}
+            >
+              {t("newProperty")}
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -476,6 +476,53 @@ describe("an app that cannot keep a file", () => {
     });
     expect(kept).toBe(false);
     expect(a.setBlocks).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent("noFiles");
+  });
+
+  it("lets the drop be told, which a refused drag never is", () => {
+    const { container } = body([p("a", "one")], { env: omit });
+    const dataTransfer = { types: ["Files"], dropEffect: "" };
+    fireEvent.dragOver(container.querySelector("[data-block=a]")!, {
+      dataTransfer,
+    });
+    expect(dataTransfer.dropEffect).toBe("copy");
+  });
+
+  it("says so for a file pasted alone, and stops saying it", () => {
+    vi.useFakeTimers();
+    try {
+      const { a } = body([p("a", "one")], { env: omit });
+      fireEvent.paste(line(), {
+        clipboardData: { files: [file], getData: () => "" },
+      });
+      expect(screen.getByRole("status")).toHaveTextContent("noFiles");
+      expect(a.setBlocks).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(screen.queryByRole("status")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says so for a file let go on the page beside the lines", () => {
+    mount(
+      <div data-page-area>
+        <p>beside</p>
+        <Blocks
+          page={makePage("p", { blocks: [p("a", "one")] })}
+          readOnly={false}
+          titleOf={() => undefined}
+          actions={actions()}
+          botActions={botActions()}
+        />
+      </div>,
+      omit,
+    );
+    const kept = fireEvent.drop(screen.getByText("beside"), {
+      dataTransfer: { files: [file], types: ["Files"] },
+    });
+    expect(kept).toBe(false);
+    expect(screen.getByRole("status")).toHaveTextContent("noFiles");
   });
 
   it("takes the words pasted beside a file, and not the file", () => {
@@ -487,6 +534,7 @@ describe("an app that cannot keep a file", () => {
     });
     expect(exec).toHaveBeenCalledWith("insertHTML", false, "words");
     expect(a.setBlocks).not.toHaveBeenCalled();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 

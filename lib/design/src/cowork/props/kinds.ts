@@ -60,3 +60,11 @@ export const isoDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
     d.getDate(),
   ).padStart(2, "0")}`;
+
+// Whether a property says anything on a page: an unticked box does, an
+// empty list does not.
+export const hasValue = (value: Value | undefined) =>
+  value !== undefined &&
+  value !== null &&
+  value !== "" &&
+  !(Array.isArray(value) && value.length === 0);

@@ -7,8 +7,12 @@ import type { Page, ViewType } from "../port/model";
 // lasts as long as they are on the page.
 export function useShownView(page: Pick<Page, "id" | "view"> | null) {
   const [picked, setPicked] = useState<{ id: string; view: ViewType }>();
+  const here = picked && picked.id === page?.id ? picked.view : undefined;
   return {
-    view: picked && picked.id === page?.id ? picked.view : page?.view,
+    view: here ?? page?.view,
+    // Whether they picked one here, which shows the view before the
+    // page holds any other.
+    picked: here !== undefined,
     showView: (view: ViewType) => {
       if (page) setPicked({ id: page.id, view });
     },

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -38,6 +38,25 @@ const row = (title: string | RegExp) =>
   screen.getByRole("treeitem", { name: title });
 
 describe("the tree of pages", () => {
+  it("draws the icon the app gives a row's kind", () => {
+    const Room = () => <svg data-testid="room" />;
+    const File = () => <svg data-testid="page" />;
+    mount(
+      <PageTree
+        pages={pages}
+        current={null}
+        roleOn={() => "view"}
+        rules={{ owner: "me", orgDefault: "view" }}
+        onOpen={() => {}}
+        onNewPage={() => {}}
+        onMove={() => {}}
+        iconOf={(page) => (page.id === "b" ? Room : File)}
+      />,
+    );
+    expect(within(row(/Beta/)).getByTestId("room")).toBeInTheDocument();
+    expect(within(row(/Alpha/)).queryByTestId("room")).toBeNull();
+  });
+
   it("lists the pages at the top, folds a page's own under it, and marks the one open", () => {
     tree({ current: "b" });
     expect(screen.getAllByRole("treeitem").map((r) => r.textContent)).toEqual([

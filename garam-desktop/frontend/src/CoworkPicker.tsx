@@ -44,6 +44,10 @@ export const TYPE_ICONS: Record<NodeType, LucideIcon> = {
   [NodeType.NodeCanvas]: PenToolIcon,
 };
 
+// The icon of a page's kind; one of no kind known here is a page's.
+export const kindIcon = (kind: string | undefined): LucideIcon =>
+  TYPE_ICONS[kind as NodeType] ?? FileTextIcon;
+
 export const typeWord = (type: NodeType) => `cowork.type.${type}` as Word;
 const aboutWord = (type: NodeType) => `cowork.about.${type}` as Word;
 

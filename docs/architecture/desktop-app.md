@@ -996,6 +996,10 @@ update
   for the person's password (garam-bot ADR 0078). The app reads the
   daemon again after the restart and says so where it still runs in
   developer mode because `daemon.env` gives the flag.
+- **Not built:** updating from inside the app with the bots at work.
+  [desktop-update.md](./desktop-update.md) holds its design, in which a
+  PC registered to a repository has the button as well
+  ([ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
 - The `garam` package's updates come from the repositories of ADR-0376.
   The separate `garam-desktop` AppImage's come from its update
   information, which names the repository's latest release and its
@@ -1051,6 +1055,8 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
+  — updating inside the app, not built
 - [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
   — the `.deb`'s AppArmor profile of the app
 - [ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)

@@ -181,4 +181,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.setAsideComments": "옮기고 새로 시작",
   "cowork.setAsideCommentsNote":
     "열리지 않는 댓글 파일을 지우지 않고 다른 이름으로 옮긴 뒤 새로 시작합니다. 그 파일의 댓글은 화면에 보이지 않게 됩니다. 페이지 본문, 공유 상태, 공유 사본의 댓글은 그대로입니다.",
+  "cowork.prop.status": "상태",
+  "cowork.prop.assignee": "담당자",
+  "cowork.prop.due": "기한",
+  "cowork.builtin": "모든 페이지에 있는 속성이라 바꿀 수 없습니다.",
 };

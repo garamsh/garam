@@ -61,6 +61,10 @@ type Registration struct {
 	// Disconnected says an ended registration's bot was cut off from the
 	// organization. The bot itself stays on this PC.
 	Disconnected bool `json:"disconnected"`
+	// Halted says an ended registration's bot was stopped, which is done
+	// once: its owner may start it again while the rest of the end is
+	// repeated.
+	Halted bool `json:"-"`
 }
 
 // Remote is a registration as the organization answers it.

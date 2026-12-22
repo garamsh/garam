@@ -2501,6 +2501,21 @@ func (e RegisteredBotState) Valid() bool {
 	}
 }
 
+// Defines values for RegistrationGoneRegistrationState.
+const (
+	RegistrationGoneRegistrationStateEnded RegistrationGoneRegistrationState = "ended"
+)
+
+// Valid indicates whether the value is a known member of the RegistrationGoneRegistrationState enum.
+func (e RegistrationGoneRegistrationState) Valid() bool {
+	switch e {
+	case RegistrationGoneRegistrationStateEnded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReportConnectorMode.
 const (
 	Apply      ReportConnectorMode = "apply"
@@ -7398,6 +7413,54 @@ type RegisteredBotCredential struct {
 type RegisteredBotList struct {
 	Bots []RegisteredBot `json:"bots"`
 }
+
+// RegistrationGone defines model for RegistrationGone.
+type RegistrationGone struct {
+	// Detail What went wrong, in English, for a person to read. A client shows it and never branches on it: it may be reworded at any release. A 5xx reads `internal error`.
+	Detail *string `json:"detail,omitempty"`
+
+	// Instance The path of the request this answers.
+	Instance *string `json:"instance,omitempty"`
+
+	// Kind errorx kind, e.g. `not_found`, `permission_denied`.
+	Kind string `json:"kind"`
+
+	// Left The bytes the organization's files still have room for. Present with `cowork.files_full`.
+	Left *int64 `json:"left,omitempty"`
+
+	// Limit The most bytes one file holds. Present with `cowork.file_size`.
+	Limit *int64 `json:"limit,omitempty"`
+
+	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
+	Path *string `json:"path,omitempty"`
+
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	Reason *string `json:"reason,omitempty"`
+
+	// RegistrationState The registration ended. Absent where the caller is not told there is one.
+	RegistrationState *RegistrationGoneRegistrationState `json:"registration_state,omitempty"`
+
+	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
+	Resource *string `json:"resource,omitempty"`
+
+	// Returning The bytes of deleted files that are still counted. Present with `cowork.files_full`.
+	Returning *int64 `json:"returning,omitempty"`
+
+	// ReturnsAt When the first of `returning` comes back. Present with `cowork.files_full` where `returning` is not 0.
+	ReturnsAt *time.Time `json:"returnsAt,omitempty"`
+
+	// Status The HTTP status code of this answer.
+	Status int `json:"status"`
+
+	// Title The status's reason phrase, e.g. `Not Found`.
+	Title string `json:"title"`
+
+	// Type `about:blank`: the problem is the status itself, and `kind` and `reason` say which refusal it was.
+	Type string `json:"type"`
+}
+
+// RegistrationGoneRegistrationState The registration ended. Absent where the caller is not told there is one.
+type RegistrationGoneRegistrationState string
 
 // Registry defines model for Registry.
 type Registry struct {
@@ -12741,7 +12804,7 @@ type ClientInterface interface {
 
 	// GetBotRegistration Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 	//
-	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
 	GetBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -21071,7 +21134,7 @@ func (c *Client) EndBotRegistration(ctx context.Context, org Org, registeredBotS
 
 // GetBotRegistration Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 //
-// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
 func (c *Client) GetBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -44990,7 +45053,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBotRegistrationWithResponse Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 	//
-	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -67998,8 +68061,8 @@ type GetBotRegistrationResponse struct {
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
 	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *RegistrationGone
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -68019,9 +68082,9 @@ func (r GetBotRegistrationResponse) GetApplicationproblemJSON403() *Error {
 	return r.ApplicationproblemJSON403
 }
 
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r GetBotRegistrationResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r GetBotRegistrationResponse) GetApplicationproblemJSON410() *RegistrationGone {
+	return r.ApplicationproblemJSON410
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -78319,7 +78382,7 @@ func (c *ClientWithResponses) EndBotRegistrationWithResponse(ctx context.Context
 
 // GetBotRegistrationWithResponse Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 //
-// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -97577,12 +97640,12 @@ func ParseGetBotRegistrationResponse(rsp *http.Response) (*GetBotRegistrationRes
 		}
 		response.ApplicationproblemJSON403 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest RegistrationGone
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.ApplicationproblemJSON404 = &dest
+		response.ApplicationproblemJSON410 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

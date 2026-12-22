@@ -10,7 +10,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "내 봇이 {organization}에 등록된 봇의 받은 편지함을 열었습니다. 해당 조직에서 이 기록을 볼 수 있습니다.",
   "shell.accessNoticeDismiss": "닫기",
   "shell.registrationEnded":
-    "{organization}에서 {name}을(를) 뺐습니다. 봇은 일시정지되었고, 기억과 파일, 내 대화는 이 PC에 남아 있습니다. 계속 쓰거나 지울 수 있습니다.",
+    "{name}과(와) {organization}의 연결이 끝났습니다. 봇은 일시정지되었고, 기억과 파일, 내 대화는 이 PC에 남아 있습니다. 계속 쓰거나 지울 수 있습니다.",
   "shell.accessTrouble":
     "{organization}에 {name}을(를) 연 기록을 보내지 못했습니다. 연속 {failures}번 실패했습니다({error}). 기록은 남아 있고 다시 보냅니다.",
   "shell.accessTroubleFull":

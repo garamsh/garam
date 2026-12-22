@@ -6,7 +6,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -422,4 +424,27 @@ func TestHalt_StopsABotAndLeavesAStoppedOneStopped(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, described.Stopped)
 	require.ErrorIs(t, client.Halt(t.Context(), "nobody"), place.ErrNotFound)
+}
+
+func TestHalt_LeavesABotStoppedThatANarrowingUnderWayWouldStartAgain(t *testing.T) {
+	daemon := serveOwned(t)
+	waiting := make(chan struct{})
+	var once sync.Once
+	client := place.New(func(ctx context.Context, d time.Duration) error {
+		once.Do(func() { close(waiting) })
+		return place.ClockSleep(ctx, time.Millisecond)
+	})
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+	narrowed := make(chan error, 1)
+	go func() { narrowed <- client.NarrowEgress(t.Context(), "mira", []string{"github.com"}) }()
+	<-waiting
+
+	require.NoError(t, client.Halt(t.Context(), "mira"))
+
+	require.NoError(t, <-narrowed, "the narrowing is written")
+	described, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.True(t, described.Stopped, "and the Bot does not run on")
 }

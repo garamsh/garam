@@ -10,7 +10,7 @@ export const shellEn = {
     "One of your bots opened the Inbox of a bot registered with {organization}; that organization can see it.",
   "shell.accessNoticeDismiss": "Dismiss",
   "shell.registrationEnded":
-    "{organization} removed {name}. The bot is paused, and its memory, files and your chats stay on this PC. You can go on using it or delete it.",
+    "{name}’s connection to {organization} has ended. The bot is paused, and its memory, files and your chats stay on this PC. You can go on using it or delete it.",
   "shell.accessTrouble":
     "{organization} has not been told who opened {name}: sending has failed {failures} times in a row ({error}). Nothing is lost; it is sent again.",
   "shell.accessTroubleFull":

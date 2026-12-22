@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
@@ -50,6 +51,10 @@ func NewEgressNarrower(registered registeredbot.Service, decisions orgpolicy.Ser
 // denies, or has no decision on that stands (it cannot be reached and
 // none was kept), is left out until it is allowed. One bot's failure
 // does not stop the others.
+//
+// A bot whose registration ended has what is still narrowed or
+// forbidden lifted: a narrowing that began before the end can finish
+// after the end lifted it.
 func (n *EgressNarrower) Narrow(ctx context.Context) error {
 	all, err := n.registered.List(ctx)
 	if err != nil {
@@ -57,11 +62,18 @@ func (n *EgressNarrower) Narrow(ctx context.Context) error {
 	}
 	var failed error
 	for _, r := range all {
-		if r.State != registeredbot.StateActive || r.Bot == "" {
+		if r.Bot == "" {
 			continue
 		}
-		if err := n.narrow(ctx, r.Bot); err != nil {
-			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("narrow the egress of %q", r.Name)))
+		switch r.State {
+		case registeredbot.StateActive:
+			if err := n.narrow(ctx, r.Bot); err != nil {
+				failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("narrow the egress of %q", r.Name)))
+			}
+		case registeredbot.StateEnded:
+			if err := releaseEgress(ctx, n.place, r.Bot); err != nil {
+				failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("lift the narrowing of %q", r.Name)))
+			}
 		}
 	}
 	return failed
@@ -142,6 +154,27 @@ func containEgress(ctx context.Context, p EgressPlace, bot string) error {
 		return err
 	}
 	return p.NarrowEgress(ctx, bot, checked(described))
+}
+
+// releaseWait is how long lifting an organization's narrowing waits for
+// a task of the bot, whose owner may have started it again. A task that
+// runs longer is left alone, and the next round lifts it.
+const releaseWait = 10 * time.Second
+
+// releaseEgress lifts what an organization narrowed and forbade bot. A
+// bot that carries none of it, or that the place no longer holds, is
+// left alone.
+func releaseEgress(ctx context.Context, p EgressPlace, bot string) error {
+	ctx, cancel := context.WithTimeout(ctx, releaseWait)
+	defer cancel()
+	err := p.ForbidToolCalls(ctx, bot, nil)
+	if err == nil {
+		err = p.Unnarrow(ctx, bot)
+	}
+	if errors.Is(err, place.ErrNotFound) {
+		return nil
+	}
+	return err
 }
 
 // checked is every host a bot's owner declared, for its workspace and

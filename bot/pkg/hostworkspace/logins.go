@@ -89,16 +89,22 @@ func (p *Provider) AdmitLogins(admit func(harness, account, bot string) error) {
 	p.admitLogin = admit
 }
 
-// Bounded keeps the first Left bytes written to it and drops the rest.
+// Bounded keeps the first Left bytes written to it and drops the rest. It holds its buffer in a field, since
+// io.Copy and io.WriteString write past Write to what has a bytes.Buffer's own methods.
 type Bounded struct {
-	bytes.Buffer
+	kept bytes.Buffer
 	Left int
 }
+
+// Bytes is what was kept.
+func (b *Bounded) Bytes() []byte { return b.kept.Bytes() }
+
+func (b *Bounded) String() string { return b.kept.String() }
 
 func (b *Bounded) Write(p []byte) (int, error) {
 	n := min(b.Left, len(p))
 	b.Left -= n
-	b.Buffer.Write(p[:n])
+	b.kept.Write(p[:n])
 
 	return len(p), nil
 }

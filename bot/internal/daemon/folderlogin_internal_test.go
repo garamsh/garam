@@ -450,6 +450,43 @@ func TestFolderLogin_ABotWaitsForTheAnswerThoughTheRestOfAnotherAccountEnded(t *
 	assert.Equal(t, accounts.DefaultID, account.ID, "the person signed in, and her order counts again")
 }
 
+// A limit moved her on, and then a task of another Bot fails on the account she left.
+func TestFolderLogin_ABotIsNotGivenBackARestingAccountOnceTheEngineAnswered(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	for name, waits := range map[string]func(t *testing.T, s *service) string{
+		"before her workspace starts": func(t *testing.T, s *service) string {
+			account, err := s.EngineAccount("ada")
+			if err != nil {
+				require.ErrorIs(t, err, ErrAuthExhausted)
+				return account.Message
+			}
+			return ""
+		},
+		"before her next task": func(t *testing.T, s *service) string { return s.LoginWaits(t.Context(), "ada") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, g, e, second := twoAccounts(t)
+			e.set(func() { e.running = []string{"ada"} })
+			retry := failOn(t, s, "m1", saidLimit, func() {})
+			require.Eventually(t, func() bool { return retry() == bot.RetryRun }, 5*time.Second, time.Millisecond)
+			account, err := s.EngineAccount("ada")
+			require.NoError(t, err)
+			require.Equal(t, second, account.ID)
+
+			e.set(func() { e.err = errors.New("the provider is not reached") })
+			confirm := g.Suspect(harness, accounts.DefaultID)
+			_, err = s.EngineAccount("ada")
+			require.ErrorIs(t, err, ErrAuthExhausted, "she may have changed that login")
+			e.set(func() { e.err = nil })
+			require.True(t, confirm())
+			using := func() string { s.mu.Lock(); defer s.mu.Unlock(); return s.using["ada"] }
+			require.Equal(t, accounts.DefaultID, using())
+			require.Eventually(t, func() bool { return waits(t, s) == "" }, 5*time.Second, time.Millisecond)
+			assert.Equal(t, second, using())
+		})
+	}
+}
+
 func TestFolderLogin_ATaskThatFailedOnTheOwnersLoginMovesTheBotForALimitAlone(t *testing.T) {
 	for name, tt := range map[string]struct {
 		said, retry string
@@ -493,6 +530,11 @@ func TestSetLoginGuard_RemovesWhatASignInThatWasKilledLeftOfNoAccount(t *testing
 	e.set(func() { e.left = []string{accounts.DefaultID, listed, signedIn, killed, "gone"} })
 	s.dropUnfinished(harness, g)
 	assert.True(t, store.Holds(harness, signedIn), "one that could not be listed yet stays")
+	require.False(t, store.Holds(harness, killed))
+	killed, err = store.CreatePending("")
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Join(login, killed), 0o700))
+	e.set(func() { e.left = append(e.left, killed, "gone") })
 	require.NoError(t, g.Close())
 	s.SetLoginGuard(openGuard(t, s.opts.StateDir, e))
 	assert.False(t, store.Holds(harness, killed))

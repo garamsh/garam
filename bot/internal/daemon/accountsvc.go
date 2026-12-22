@@ -371,15 +371,22 @@ func (s *service) moveBotsLocked(harness string) {
 		if !ok || bot.Spec.Agent.Harness != harness {
 			continue
 		}
-		name := bot.Name
-		if using, ok := s.using[name]; ok {
-			choice, err := s.accountChoiceLocked(bot)
-			if err == nil && choice.ID != "" && choice.ID != using {
-				s.using[name] = choice.ID
-				s.switchWorkspacesLocked(name, choice.ID)
-			}
-		}
+		s.moveBotLocked(bot)
 		s.refreshLocked(o)
+	}
+}
+
+// moveBotLocked moves the Bot that uses an account to the one it is to run on now, where that is
+// another. s.mu is held.
+func (s *service) moveBotLocked(bot *declaration.Bot) {
+	using, ok := s.using[bot.Name]
+	if !ok {
+		return
+	}
+	choice, err := s.accountChoiceLocked(bot)
+	if err == nil && choice.ID != "" && choice.ID != using {
+		s.using[bot.Name] = choice.ID
+		s.switchWorkspacesLocked(bot.Name, choice.ID)
 	}
 }
 

@@ -40,8 +40,8 @@ export function AccessStatus(bot: string): $CancellablePromise<botaccess$0.Queue
 }
 
 /**
- * End ends the registration with the organization. The bot is removed
- * from this PC: what it built belongs to the organization.
+ * End ends the registration with the organization. The bot stays on
+ * this PC, paused.
  */
 export function End(id: string): $CancellablePromise<void> {
     return $Call.ByID(928447645, id);

@@ -2,6 +2,8 @@ package account
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -75,10 +77,27 @@ func (p RegisteredBots) Get(ctx context.Context, org, slug string) (registeredbo
 	if err != nil {
 		return registeredbot.Remote{}, errorx.Wrap(err, "read the registration", errorx.KindUnavailable)
 	}
+	if ended(resp.HTTPResponse, resp.Body) {
+		return registeredbot.Remote{Slug: slug, State: registeredbot.StateEnded}, nil
+	}
 	if resp.JSON200 == nil {
 		return registeredbot.Remote{}, refusal(resp.HTTPResponse, resp.Body)
 	}
 	return remote(*resp.JSON200)
+}
+
+// ended says whether the answer is the server's word, in place of the
+// record, that the registration ended: a 410 whose problem carries
+// registration_state "ended". A 410 without it, which a registration
+// the caller cannot read is answered with too, says nothing.
+func ended(resp *http.Response, body []byte) bool {
+	if resp.StatusCode != http.StatusGone {
+		return false
+	}
+	var problem struct {
+		State string `json:"registration_state"`
+	}
+	return json.Unmarshal(body, &problem) == nil && problem.State == string(registeredbot.StateEnded)
 }
 
 // End implements registeredbot.Platform.

@@ -16,11 +16,11 @@ export const shellEn = {
     "One of your bots opened the Inbox of a bot registered with {organization}; that organization can see it.",
   "shell.accessNoticeDismiss": "Dismiss",
   "shell.registrationEnded":
-    "{organization} ended the registration of {name}. The bot was removed from this PC, and what it built belongs to {organization}.",
+    "{name}’s connection to {organization} has ended. The bot is paused, and its memory, files and your chats stay on this PC. You can go on using it or delete it.",
   "shell.accessNoticeUnnamed":
     "One of your bots opened the Inbox of a bot registered with an organization; that organization can see it.",
   "shell.registrationEndedUnnamed":
-    "An organization ended the registration of {name}.",
+    "{name}’s connection to an organization has ended. The bot is paused, and its memory, files and your chats stay on this PC. You can go on using it or delete it.",
   "shell.accessTrouble":
     "{organization} can’t see yet who opened {name}. garam keeps sending it and nothing is lost; if this stays, check the internet connection.",
   "shell.accessTroubleFull":

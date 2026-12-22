@@ -8,8 +8,10 @@ import { Dot } from "./Dot";
 import { EmptyPane } from "./EmptyPane";
 import { useFormat, useT } from "./i18n";
 import type { Bot, Core } from "./place";
+import { RegistrationState } from "./registeredBots";
 import { clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
+import { usePolled } from "./usePolled";
 
 // The bots of this PC on the person's own Bots: the list, and the
 // profile of the one opened beside it. Where the PC holds none, what
@@ -38,6 +40,14 @@ export function BotList({
 }) {
   const t = useT();
   const format = useFormat();
+  // The bots an organization's registration ended for: they stay the
+  // owner's (ADR-0394).
+  const registered = usePolled(core.registrations);
+  const left = new Set(
+    (registered.data ?? [])
+      .filter((one) => one.state === RegistrationState.StateEnded)
+      .map((one) => one.bot),
+  );
   const notice = <PersonalBotNotice core={core} bots={bots} />;
   if (!bots.length) {
     return (
@@ -60,6 +70,7 @@ export function BotList({
       avatar: bot.name,
       word: t(`state.${kind}`),
       dot: <Dot kind={kind} />,
+      note: left.has(bot.name) ? t("botList.left") : undefined,
       bot,
     };
   });
@@ -85,7 +96,13 @@ export function BotList({
             paused={paused}
             close={() => open(undefined)}
             chat={() => chat(selected)}
-          />
+          >
+            {left.has(selected) && (
+              <p className="text-xs text-muted-foreground">
+                {t("botList.leftLine")}
+              </p>
+            )}
+          </BotProfile>
         )}
       </BotTable>
     </>

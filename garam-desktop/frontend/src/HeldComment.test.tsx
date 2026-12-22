@@ -35,6 +35,8 @@ const held = (over: Partial<HeldComment> = {}): HeldComment => ({
   title: "Plan",
   thread: "",
   quote: "by Friday",
+  before: "",
+  after: "",
   body: "<b>Kim</b>, is this right?",
   mentions: ["kim"],
   scope: TaskScope.ScopeRecipient,
@@ -93,6 +95,26 @@ test("shows whom a comment mentions, its words as text and the words it is on", 
     ["c1", true],
   ]);
   expect(refuseComment).toHaveBeenCalledWith("c1");
+});
+
+test("shows what stands on each side of the words, as text", async () => {
+  await show({
+    heldComments: async () => [
+      held({ before: "Ship <i>it</i> ", after: " at the latest" }),
+    ],
+  });
+
+  const place = screen.getByText("by Friday").parentElement!;
+  expect(place.textContent).toBe("Ship <i>it</i> by Friday at the latest");
+  expect(place.querySelector("i")).toBeNull();
+});
+
+test("says an unknown comment may only be one whose page can't be read", async () => {
+  await show({
+    heldComments: async () => [held({ state: TaskState.TaskUnknown })],
+  });
+
+  expect(screen.getByText(/or its page can’t be read now/)).toBeTruthy();
 });
 
 test("says a comment with no quote is on the whole page", async () => {
@@ -199,7 +221,9 @@ test("keeps saying why a comment was not made after it has left the list", async
 
   await act(async () => press("Approve"));
 
-  const said = await screen.findByText(/have changed, so it wasn’t made/);
+  const said = await screen.findByText(
+    /or beside, has changed, so it wasn’t made/,
+  );
   expect(said.textContent).toContain("Plan");
   expect(said.textContent).not.toContain("Couldn’t approve");
 });

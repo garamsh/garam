@@ -120,6 +120,8 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "heldComment.to": "{name}이(가) 시작한 대화에 답글: “{body}”",
   "heldComment.toDeleted": "첫 댓글이 지워진 대화에 답글",
   "heldComment.readFailed": "대화를 읽지 못했습니다: {reason}",
+  "heldComment.unknown":
+    "댓글이 달렸는지 알 수 없거나 지금 페이지를 읽을 수 없습니다. 지우기 전에 Cowork에서 확인하세요.",
   "heldComment.leftNote": "멘션하는 사람 중 이제 조직에 없는 사람이 있습니다.",
   "heldComment.unnamedNote":
     "누구를 멘션하는지 읽지 못해 아직 승인할 수 없습니다. 다시 읽는 중입니다.",

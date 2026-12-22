@@ -57,6 +57,7 @@ export function HeldCommentRequest({
           ? t("heldTask.alwaysOrganization")
           : t("heldTask.alwaysRecipient", { to })
       }
+      unknownNote={t("heldComment.unknown")}
       covers={t("heldComment.alwaysCovers")}
       failed={{
         approve: "heldComment.approveFailed",
@@ -71,7 +72,7 @@ export function HeldCommentRequest({
       {held.thread ? (
         <Conversation comments={comments} space={space} held={held} />
       ) : held.quote ? (
-        <Quote words={held.quote} />
+        <Quote words={held.quote} before={held.before} after={held.after} />
       ) : (
         <p className="text-sm text-muted-foreground">
           {t("heldComment.onPage")}
@@ -81,10 +82,22 @@ export function HeldCommentRequest({
   );
 }
 
-function Quote({ words }: { words: string }) {
+// The words of the page a comment is on, between what stands beside
+// them, dimmed, which tells which place of the page they are.
+function Quote({
+  words,
+  before,
+  after,
+}: {
+  words: string;
+  before?: string;
+  after?: string;
+}) {
   return (
-    <blockquote className="border-l-2 pl-3 text-sm break-words whitespace-pre-wrap text-muted-foreground">
-      {words}
+    <blockquote className="border-l-2 pl-3 text-sm break-words whitespace-pre-wrap">
+      <span className="text-muted-foreground">{before}</span>
+      <span className="font-semibold">{words}</span>
+      <span className="text-muted-foreground">{after}</span>
     </blockquote>
   );
 }

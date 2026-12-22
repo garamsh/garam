@@ -170,7 +170,7 @@ export const shellEn = {
     "The comment was made, but “always allow” couldn’t be saved.",
   "error.held_comment.unknown": "This comment is no longer held.",
   "error.held_comment.moved":
-    "The conversation or the words it is on have changed, so it wasn’t made.",
+    "The conversation, or the text it is on or beside, has changed, so it wasn’t made.",
   "error.held_comment.nobody":
     "The bot, or someone it mentions, is no longer there, so it wasn’t made.",
   "error.held_comment.no_page":

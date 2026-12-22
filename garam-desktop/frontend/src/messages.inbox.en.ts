@@ -119,6 +119,8 @@ export const inboxEn = {
   "heldComment.toDeleted":
     "Replying in a conversation whose first comment was deleted",
   "heldComment.readFailed": "Couldn’t read the conversation: {reason}",
+  "heldComment.unknown":
+    "It isn’t known whether this was made, or its page can’t be read now. Look in Cowork before you delete it.",
   "heldComment.leftNote":
     "Someone it mentions is no longer in the organization.",
   "heldComment.unnamedNote":

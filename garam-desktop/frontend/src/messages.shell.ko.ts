@@ -165,7 +165,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.held_comment.not_allowed":
     "댓글은 달았지만 항상 허용은 저장하지 못했습니다.",
   "error.held_comment.unknown": "이 댓글은 더 이상 보류되어 있지 않습니다.",
-  "error.held_comment.moved": "대화나 댓글을 단 글이 바뀌어 달지 않았습니다.",
+  "error.held_comment.moved":
+    "대화가 바뀌었거나 댓글을 달 글이나 그 앞뒤가 바뀌어 달지 않았습니다.",
   "error.held_comment.nobody": "봇이나 멘션한 상대가 없어져 달지 않았습니다.",
   "error.held_comment.no_page":
     "페이지가 없어졌거나 휴지통에 있어 댓글을 달지 않았습니다.",

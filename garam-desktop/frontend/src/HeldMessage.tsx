@@ -123,6 +123,7 @@ export function HeldRequest({
   to,
   unsendable,
   alwaysLabel,
+  unknownNote,
   covers,
   failed,
   approve: make,
@@ -145,6 +146,8 @@ export function HeldRequest({
   // What approving for good is called, and what it covers.
   alwaysLabel: string;
   covers: string;
+  // What an unknown one says, where it is not a task's words.
+  unknownNote?: string;
   // What says that a decision failed.
   failed: { approve: Word; refuse: Word };
   approve: (forGood: boolean) => Promise<void>;
@@ -207,7 +210,7 @@ export function HeldRequest({
         state === TaskState.TaskRunning
           ? t("heldTask.running")
           : state === TaskState.TaskUnknown
-            ? t("heldTask.unknown")
+            ? (unknownNote ?? t("heldTask.unknown"))
             : t("heldTask.noRule")
       }
       actions={

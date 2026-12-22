@@ -692,11 +692,23 @@ once the registered bot's record carries the value (#2779;
   start none. A run that failed, or that the app's restart cut off, is
   told to garam. It waits for the engine's folder to be divided between
   bots, and a PC in developer mode runs none.
-- **Decided, not built: the core tells garam what its bots are doing**
-  when that changes, in one request for all of them, and every 30
-  seconds that it is still there (ADR-0398 decisions 5 and 6). A daemon
-  that has not answered for 15 seconds makes them offline. An
-  organization is told what is done in its own workspace alone.
+- **The core tells garam what its bots are doing** (ADR-0398 decisions
+  5 and 6): one function reads each bot's state off the daemon
+  (`internal/presence`), and `reportMyRunner` carries what changed, at
+  most once in 2 seconds, or every 30 seconds that the PC is still
+  there. Quitting says it runs no bot. A daemon that has not answered
+  for 15 seconds makes its bots offline. An organization is told what
+  is done in its own workspace alone: a registered bot is `working` to
+  it for what the hub recorded as its work
+  (`messages.for_organization`: mail it carried, and the owner's Check
+  tasks now) and `online` for the rest. A bot waits for its owner
+  where the hub holds a mail, a task, a comment, a permission or an
+  application of its own, asked since the task in hand was sent. No
+  word of the work is sent, and no page: the daemon names none. A call
+  to garam is waited for 10 seconds, and a bot garam refused is sent
+  again after the bots are next listed. A garam without the route (404)
+  is told each registered bot by itself as `online`, at once and every
+  30 seconds, until the app starts or signs in again.
 - Mail garam carries here keeps the mark the message server put on it
   (`messages.standing`: `in_org`, `out_of_org` or `unknown`), which the
   hub stores and never works out. The Inbox shows it on each message

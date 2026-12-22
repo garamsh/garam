@@ -336,6 +336,27 @@ func TestSend_AgainKeepsWhatTheOriginalWas(t *testing.T) {
 	assert.False(t, again.Own, "the owner did not write what an automation sent")
 }
 
+// What is an organization's work stays so as the hub keeps it: mail it
+// carried, and the owner's chat that asked for that work, sent again.
+func TestSend_AnOrganizationsWorkIsKeptAsSuch(t *testing.T) {
+	h := team(t)
+	ctx := t.Context()
+	require.NoError(t, h.participants.EnsureCorrespondent(ctx, "acme", "Acme"))
+	_, err := h.Receive(ctx, "mira", "acme", "hello", "")
+	require.NoError(t, err)
+	first, err := h.Service.Send(ctx, message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira",
+		Body: "look at your tasks", ForOrganization: true,
+	})
+	require.NoError(t, err)
+
+	again, err := h.Service.Send(ctx, message.Draft{Sender: participant.OwnerID, Recipient: "mira", Again: first.ID})
+
+	require.NoError(t, err)
+	assert.True(t, h.inbox(t, "mira")[0].ForOrganization, "mail the organization carried")
+	assert.True(t, again.ForOrganization, "what the first was asked for")
+}
+
 func TestSend_AgainRefusesAMessageTheOwnerDidNotSendThatBot(t *testing.T) {
 	h := team(t)
 	first, err := h.post(t, message.KindChat, participant.OwnerID, "mira", "report", "")

@@ -194,6 +194,7 @@ func (s *MessageService) CheckTasks(ctx context.Context, bot, instruction string
 	}
 	return s.messages.Send(ctx, message.Draft{
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot, Body: instruction,
+		ForOrganization: true,
 	})
 }
 

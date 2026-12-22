@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Block } from "../../port/model";
+import { rebase } from "../../page/rebase";
 import { block } from "../blocks";
 import { fromMarkdown, rereadMarkdown, toMarkdown } from "../markdown";
 
@@ -185,5 +186,64 @@ describe("a body changed as Markdown", () => {
   it("drops the line that was taken out alone", () => {
     const next = rereadMarkdown(md.replace("two\n", ""), held, title, "me");
     expect(next).toEqual(held.filter((_, i) => i !== 2));
+  });
+});
+
+describe("the IDs of lines much like each other", () => {
+  const read = (md: string) => fromMarkdown(md, "me");
+  const page = (blocks: Block[]) => ({ title: "", blocks });
+  const words = (blocks: Block[] | undefined) => blocks?.map((b) => b.text);
+
+  it("does not give a new task the ID of the one it was put above and which was ticked", () => {
+    const base = read("intro\n- [ ] ship task 1");
+    const theirs = rereadMarkdown(
+      "intro\n- [ ] ship task 2\n- [x] ship task 1",
+      base,
+      title,
+      "minji",
+    );
+    expect(theirs[2]).toMatchObject({ id: base[1].id, checked: true });
+    expect(theirs[1].id).not.toBe(base[1].id);
+    const mine = [base[0], { ...base[1], text: "ship task 1, by me" }];
+    const r = rebase(page(base), { blocks: mine }, page(theirs));
+    expect(words(r.take("mine").blocks)).toEqual([
+      "intro",
+      "ship task 2",
+      "ship task 1, by me",
+    ]);
+  });
+
+  it.each([
+    ["ship task 2", "ship task 3"],
+    ["ship task 2", "ship task 1 today"],
+    ["ship task 2", "ship task 1 together with everything else on the list"],
+  ])(
+    "takes neither for the old line where %s and %s are both like it",
+    (one, other) => {
+      const base = read("intro\n- [ ] ship task 1");
+      const theirs = rereadMarkdown(
+        `intro\n- [ ] ${one}\n- [x] ${other}`,
+        base,
+        title,
+        "minji",
+      );
+      expect(theirs.map((b) => b.id)).not.toContain(base[1].id);
+      const mine = [base[0], { ...base[1], text: "ship task 1, by me" }];
+      const r = rebase(page(base), { blocks: mine }, page(theirs));
+      expect(words(r.take("mine").blocks)).toEqual(
+        expect.arrayContaining([one, other, "ship task 1, by me"]),
+      );
+    },
+  );
+
+  it("gives each of two changed lines its own ID, in their order", () => {
+    const base = read("the first line here\nanother thing entirely");
+    const next = rereadMarkdown(
+      "the first line here now\nanother thing entirely now",
+      base,
+      title,
+      "me",
+    );
+    expect(next.map((b) => b.id)).toEqual(base.map((b) => b.id));
   });
 });

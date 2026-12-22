@@ -44,6 +44,9 @@ interface Session {
   // The writing that goes on now, and the try to write again.
   running: Promise<void> | null;
   trying: Promise<void> | null;
+  // Where the person asked to go, until what they wrote is kept, they
+  // write on or they say to stay.
+  leaving: { go: () => void } | null;
   // A later opening has taken over what this one could not keep.
   taken: boolean;
 }
@@ -59,6 +62,7 @@ const opened = (id: string): Session => ({
   found: null,
   running: null,
   trying: null,
+  leaving: null,
   taken: false,
 });
 
@@ -150,7 +154,7 @@ export function usePage(port: CoworkPort, id: string) {
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [leaving, setLeaving] = useState<{
     id: string;
-    go: () => void;
+    session: Session;
   } | null>(null);
   const ses = useRef<Session | null>(null);
 
@@ -220,6 +224,15 @@ export function usePage(port: CoworkPort, id: string) {
     [port, say, settle],
   );
 
+  // All is kept: goes where the person asked to while it was not.
+  const depart = useCallback((s: Session) => {
+    const to = s.leaving;
+    if (!to || ses.current !== s) return;
+    s.leaving = null;
+    setLeaving(null);
+    to.go();
+  }, []);
+
   const flush = useCallback(
     (s: Session): Promise<void> => {
       if (s.failed || s.found) return Promise.resolve();
@@ -228,11 +241,12 @@ export function usePage(port: CoworkPort, id: string) {
         // Written after the last answer and before this.
         if (s.pending && !s.failed && !s.found) return flush(s);
         if (ses.current !== s) park(port, s);
+        else if (!unkept(s)) depart(s);
         return undefined;
       });
       return s.running;
     },
-    [port, send],
+    [port, send, depart],
   );
 
   // Sends again what the port would not keep, over the page as it is
@@ -296,6 +310,7 @@ export function usePage(port: CoworkPort, id: string) {
     return () => {
       ses.current = null;
       watch.close();
+      setLeaving(null);
       // A write still out goes on. One that was not kept waits, and is
       // tried once more behind the next page.
       if (!s.failed && !s.found) return;
@@ -317,6 +332,10 @@ export function usePage(port: CoworkPort, id: string) {
     (change: Change) => {
       const s = ses.current;
       if (!s?.latest) return;
+      if (s.leaving) {
+        s.leaving = null;
+        setLeaving(null);
+      }
       show(s, applied(s.latest, change));
       if (s.found) {
         s.found.typed = { ...s.found.typed, ...change };
@@ -366,23 +385,29 @@ export function usePage(port: CoworkPort, id: string) {
   );
 
   // Goes elsewhere once what the person wrote is kept. Where it cannot
-  // be, the person is asked first (`leaving`).
+  // be, or not soon, the person is asked (`leaving`), and goes by itself
+  // if it is kept before they answer.
   const leave = useCallback(
     async (go: () => void) => {
       const s = ses.current;
       if (!s || !unkept(s)) return go();
+      const to = (s.leaving = { go });
       let wait: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([
         s.failed ? again(s) : flush(s),
         new Promise((done) => (wait = setTimeout(done, LEAVE_WAIT))),
       ]);
       clearTimeout(wait);
-      if (ses.current !== s) return;
-      if (unkept(s)) setLeaving({ id: s.id, go });
-      else go();
+      if (ses.current !== s || s.leaving !== to) return;
+      if (unkept(s)) setLeaving({ id: s.id, session: s });
+      else depart(s);
     },
-    [again, flush],
+    [again, flush, depart],
   );
+  const stay = (s: Session) => {
+    s.leaving = null;
+    setLeaving(null);
+  };
 
   // Who may reach the page changes at once on the screen, and the port
   // keeps it; where the port refuses, the screen shows what the server
@@ -413,13 +438,10 @@ export function usePage(port: CoworkPort, id: string) {
     // where there is nothing to ask.
     leave,
     leaving:
-      leaving?.id === id && save !== "saved"
+      leaving?.id === id
         ? {
-            stay: () => setLeaving(null),
-            go: () => {
-              setLeaving(null);
-              leaving.go();
-            },
+            stay: () => stay(leaving.session),
+            go: () => depart(leaving.session),
           }
         : null,
     resolve,

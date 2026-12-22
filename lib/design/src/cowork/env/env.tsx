@@ -41,8 +41,11 @@ export interface CoworkEnv {
   find?: Pick<CoworkPort, "findPages" | "findPeople">;
   // The title of a page a property names.
   titleOf?: (id: string) => string | undefined;
-  // The kinds of line the app cannot keep: the menu does not offer
-  // them, and with "file" a dropped or pasted file is not taken.
+  // The kinds of line the app cannot keep. Every kind is offered unless
+  // it is named here, so an app must name each one it cannot save: a
+  // line it leaves out is written, shown as saved and lost. The menu
+  // does not offer them, and with "file" a dropped or pasted file is
+  // not taken.
   omit?: BlockType[];
   // The roles a grant may hold, where the app keeps fewer than four.
   shareRoles?: readonly Role[];

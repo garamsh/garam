@@ -146,7 +146,7 @@ export function Editable({
         "[&_a]:cursor-pointer [&_a]:underline [&_a]:decoration-muted-foreground [&_a]:underline-offset-4 hover:[&_a]:decoration-foreground",
         "[&_[data-chip]]:rounded [&_[data-chip]]:px-1 [&_[data-chip]]:font-medium",
         "[&_[data-chip=node]]:bg-primary/10 [&_[data-chip=node]]:text-primary [&_[data-chip=node]]:no-underline",
-        "[&_[data-chip=person]]:bg-violet-500/10 [&_[data-chip=person]]:text-violet-700 dark:[&_[data-chip=person]]:text-violet-300",
+        "[&_[data-chip=person]]:bg-accent [&_[data-chip=person]]:text-accent-foreground",
         "[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.875em]",
         className,
       )}

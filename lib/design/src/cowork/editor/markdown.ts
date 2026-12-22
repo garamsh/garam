@@ -190,14 +190,13 @@ function commonLines(a: string[], b: string[]): Map<number, number> {
   return pairs;
 }
 
-// How much of the shorter of two lines the other begins and ends with,
-// their Markdown markers left out: from 0 to 1.
+// What a line says without the marker that makes its kind.
 const MARKER = /^(#{1,3}|[-*]( \[[ x]\])?|\d+[.)]|>)\s/;
-function likeness(one: string, other: string): number {
-  const a = one.replace(MARKER, "");
-  const b = other.replace(MARKER, "");
+const unmarked = (line: string) => line.replace(MARKER, "").trim();
+
+// How many characters two lines both begin and end with.
+function shared(a: string, b: string): number {
   const least = Math.min(a.length, b.length);
-  if (!least) return a === b ? 1 : 0;
   let head = 0;
   while (head < least && a[head] === b[head]) head++;
   let tail = 0;
@@ -206,9 +205,72 @@ function likeness(one: string, other: string): number {
     a[a.length - 1 - tail] === b[b.length - 1 - tail]
   )
     tail++;
-  return (head + tail) / least;
+  return head + tail;
 }
+
+// How much of both lines is shared for one to be the other changed, and
+// how far ahead that is to be of any other line it may be instead.
 const ALIKE = 0.5;
+const AHEAD = 0.2;
+
+// Which of the lines `now` is which of the lines `was`, where nothing
+// but their place among others tells: first those that say the same
+// under another marker, then between those the ones most alike, all in
+// order. A line that could as well be another is left out: taken for
+// the wrong one, it would be overwritten by a change to that one.
+function sameLinesOf(was: string[], now: string[]): Map<number, number> {
+  const old = was.map(unmarked);
+  const made = now.map(unmarked);
+  // Empty lines all say the same, so they say nothing.
+  const pairs = commonLines(
+    old.map((x, k) => x || `was ${k}\n`),
+    made.map((x, j) => x || `now ${j}\n`),
+  );
+  const between = (from: number, to: number, first: number, end: number) => {
+    if ((to - from) * (end - first) > LARGE) return;
+    const alike: { k: number; j: number; score: number }[] = [];
+    // The most any pair holds of the shorter line, by either line: what
+    // another pair has to be ahead of.
+    const best = new Map<string, { score: number; next: number }>();
+    const note = (key: string, score: number) => {
+      const b = best.get(key) ?? { score: 0, next: 0 };
+      if (score > b.score) best.set(key, { score, next: b.score });
+      else best.set(key, { score: b.score, next: Math.max(b.next, score) });
+    };
+    for (let k = from; k < to; k++)
+      for (let j = first; j < end; j++) {
+        const n = shared(old[k], made[j]);
+        if (!n) continue;
+        const part = n / Math.min(old[k].length, made[j].length);
+        note(`k${k}`, part);
+        note(`j${j}`, part);
+        const score = (2 * n) / (old[k].length + made[j].length);
+        if (score >= ALIKE) alike.push({ k, j, score });
+      }
+    alike.sort((a, b) => b.score - a.score);
+    for (const { k, j, score } of alike) {
+      const part =
+        shared(old[k], made[j]) / Math.min(old[k].length, made[j].length);
+      const rival = [`k${k}`, `j${j}`].some((key) => {
+        const b = best.get(key)!;
+        return score < (part === b.score ? b.next : b.score) + AHEAD;
+      });
+      const crosses = [...pairs].some(
+        ([x, y]) => x === k || y === j || x < k !== y < j,
+      );
+      if (!rival && !crosses) pairs.set(k, j);
+    }
+  };
+  const anchors = [...pairs].sort(([a], [b]) => a - b);
+  let k = 0;
+  let j = 0;
+  for (const [x, y] of [...anchors, [was.length, now.length]]) {
+    between(k, x, j, y);
+    k = x + 1;
+    j = y + 1;
+  }
+  return pairs;
+}
 
 // A body read again over the lines held of it. A line that stands as it
 // was keeps its block whole, one changed where it stood keeps its ID,
@@ -253,15 +315,17 @@ export function rereadMarkdown(
   const out: Block[] = [];
   let next = 0;
   // Gives the changed lines before a line that stayed the IDs of the
-  // held ones there, each to the first it is like.
+  // held ones there that they are.
   const settle = (made: Block[], until: number) => {
-    for (const b of made) {
-      let found = -1;
-      for (let k = next; k < until && found < 0; k++)
-        if (likeness(written[k], b.source!.markdown) >= ALIKE) found = k;
-      if (found >= 0) next = found + 1;
-      out.push(found >= 0 ? { ...b, id: held[found].id } : b);
-    }
+    const pairs = sameLinesOf(
+      written.slice(next, until),
+      made.map((b) => b.source!.markdown),
+    );
+    const from = new Map([...pairs].map(([k, j]) => [j, held[next + k].id]));
+    made.forEach((b, j) => {
+      const id = from.get(j);
+      out.push(id === undefined ? b : { ...b, id });
+    });
     next = until + 1;
   };
   let gap: Block[] = [];

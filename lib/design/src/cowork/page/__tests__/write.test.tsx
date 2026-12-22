@@ -69,7 +69,9 @@ const line = (id: string, text: string) => ({
 });
 
 const open = async (port: CoworkPort) => {
-  const hook = renderHook(() => usePage(port, "p"));
+  const hook = renderHook(({ id }) => usePage(port, id), {
+    initialProps: { id: "p" },
+  });
   await waitFor(() => expect(hook.result.current.page).not.toBeNull());
   return hook;
 };
@@ -556,6 +558,71 @@ describe("leaving a page that holds an edit not yet kept", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // A write that takes longer than leaving waits for, and the question
+  // that comes of it.
+  const slow = async () => {
+    const all = portFor([first, makePage("q")]);
+    const { result, rerender } = await open(all.port);
+    const go = vi.fn();
+    vi.useFakeTimers();
+    try {
+      all.hold();
+      act(() => result.current.setTitle("Mine"));
+      await act(async () => {
+        const left = result.current.leave(go);
+        await vi.runAllTimersAsync();
+        await left;
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(result.current.leaving).not.toBeNull();
+    return { ...all, result, rerender, go };
+  };
+
+  it("goes by itself once a slow write is kept, and does not ask again", async () => {
+    const { result, go, release, server } = await slow();
+    await act(async () => release());
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(server.get("p")?.title).toBe("Mine");
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(result.current.leaving).toBeNull();
+    act(() => result.current.setTitle("Mine too"));
+    expect(result.current.leaving).toBeNull();
+    await waitFor(() => expect(server.get("p")?.title).toBe("Mine too"));
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays where the person went on writing before a slow write was kept", async () => {
+    const { result, go, release, server } = await slow();
+    act(() => result.current.setTitle("Mine too"));
+    expect(result.current.leaving).toBeNull();
+    await act(async () => release());
+    await waitFor(() => expect(server.get("p")?.title).toBe("Mine too"));
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(go).not.toHaveBeenCalled();
+    expect(result.current.leaving).toBeNull();
+  });
+
+  it("stays where the person said so, even once a slow write is kept", async () => {
+    const { result, go, release } = await slow();
+    act(() => result.current.leaving?.stay());
+    await act(async () => release());
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("does not ask again on coming back to a page left another way", async () => {
+    const { result, rerender, go, release } = await slow();
+    rerender({ id: "q" });
+    await act(async () => release());
+    await waitFor(() => expect(result.current.page?.id).toBe("q"));
+    rerender({ id: "p" });
+    await waitFor(() => expect(result.current.page?.id).toBe("p"));
+    expect(result.current.leaving).toBeNull();
+    expect(go).not.toHaveBeenCalled();
   });
 
   it("holds the edit when the page is left all the same, and brings it back over what others wrote", async () => {

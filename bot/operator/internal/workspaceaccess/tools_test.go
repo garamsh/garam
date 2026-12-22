@@ -289,6 +289,9 @@ func times(issued time.Time, expiry *jwt.NumericDate) claimChange {
 // taskEntry is the controller-mode entry the place of these tests serves.
 const taskEntry = "hub"
 
+// taskEntryURL is where the tool proxy of these tests serves taskEntry.
+const taskEntryURL = "https://tools.invalid/tool-proxy/v1alpha1/controller/" + taskEntry
+
 // controllers serves the entries it names for every Bot, and counts the tokens it issues.
 type controllers struct {
 	served   []string
@@ -353,7 +356,7 @@ func TestWorkspaceAndTokens_AnswerAControllerModeToolThePlaceServesAtTheRelayWit
 	tools := workspaceOf(t, p.call(http.MethodGet, mainPath, nil)).Tools
 	assert.Equal(t, []access.Tool{
 		{Name: githubTool, URL: toolsBaseURL + githubTool},
-		{Name: taskEntry, URL: "https://tools.invalid/tool-proxy/v1alpha1/controller/hub"},
+		{Name: taskEntry, URL: taskEntryURL},
 	}, tools, "the entry the place serves, and no other")
 
 	answer := p.tokensWith(nil)
@@ -384,7 +387,7 @@ func TestWorkspaceAndTokens_AnswerThePlacesEntryToABotThatDeclaresNoTool(t *test
 	tools := workspaceOf(t, p.call(http.MethodGet, mainPath, nil)).Tools
 
 	assert.Equal(t, []access.Tool{
-		{Name: taskEntry, URL: "https://tools.invalid/tool-proxy/v1alpha1/controller/hub"},
+		{Name: taskEntry, URL: taskEntryURL},
 	}, tools)
 	answer := p.tokensWith(nil)
 	require.Equal(t, http.StatusOK, answer.status, answer.raw)
@@ -411,7 +414,7 @@ func TestWorkspace_KeepsAReservedNameFromADeclaredServer(t *testing.T) {
 
 	assert.Equal(t, []access.Tool{
 		{Name: githubTool, URL: toolsBaseURL + githubTool},
-		{Name: taskEntry, URL: "https://tools.invalid/tool-proxy/v1alpha1/controller/hub"},
+		{Name: taskEntry, URL: taskEntryURL},
 	}, toolsNow(), "one entry of the name, the place's")
 
 	entries.served = nil

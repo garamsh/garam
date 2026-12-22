@@ -1670,13 +1670,13 @@ export interface paths {
         };
         /**
          * Read the mail waiting for the registered bot. Presents the bot's credential.
-         * @description The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+         * @description The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
          */
         get: operations["listRegisteredBotMail"];
         put?: never;
         /**
-         * Mail a registered bot. Requires the `member` role.
-         * @description Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+         * Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
+         * @description Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
          */
         post: operations["sendRegisteredBotMail"];
         delete?: never;
@@ -1780,7 +1780,7 @@ export interface paths {
         put?: never;
         /**
          * Mark mail the registered bot read as taken. Presents the bot's credential.
-         * @description Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
+         * @description Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found.
          */
         post: operations["takeRegisteredBotMail"];
         delete?: never;
@@ -1800,7 +1800,7 @@ export interface paths {
         put?: never;
         /**
          * Answer mail as the registered bot. Presents the bot's credential.
-         * @description Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+         * @description Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
          */
         post: operations["replyRegisteredBotMail"];
         delete?: never;
@@ -7200,14 +7200,14 @@ export interface components {
         };
         BotMail: {
             /**
-             * @description Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member of the organization the bot is registered with, or by the bot, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
+             * @description Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
              * @enum {string}
              */
             standing: "in_org" | "out_of_org" | "unknown";
             id: string;
             /** @description The registered bot's GRN. */
             bot: string;
-            /** @description The member who wrote it, or who it answers. */
+            /** @description The member or the other bot who wrote it, or who it answers. */
             person: string;
             /** @enum {string} */
             direction: "in" | "out";

@@ -2849,7 +2849,7 @@ ADRs:
   — the desktop's account path and its hub may import
   `bot/api/tasktool`, that package alone, which imports the standard
   library alone, so that what quotes others' words to a bot is one code;
-  adds an exception to 0202 and 0219; accepted
+  adds an exception to 0202 and 0219; added to by 0389; accepted
 - [0382](./adr/0382-a-bot-of-a-pc-reads-what-is-said-on-a-shared-personal-pages-copy-and-writes-on-its-pc-alone.md)
   — a bot reads what is said on a shared personal page's copy and on the
   PC, and writes on the PC alone, since the copy has no field for a bot
@@ -2859,8 +2859,9 @@ ADRs:
   — a bot declared on a cluster is an assignee and works tasks by the
   nine tools, which its connector serves with a delegated token bound to
   its own key, the workspace holding a ten-minute tool token relayed by
-  the tool proxy; supersedes 0377 decision 11 in part; accepted, the
-  server's rule not built; superseded in part by 0386
+  the tool proxy; supersedes 0377 decision 11 in part; added to by
+  0389; accepted, the server's rule not built; superseded in part by
+  0386
 - [0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
   — the `.deb` attaches an AppArmor profile to `/usr/bin/garam-desktop`
   that allows user namespaces and confines nothing, so the app's
@@ -2892,6 +2893,13 @@ ADRs:
   drawer starts with no access of its own, and a move offers Undo to
   whoever may take it back; supersedes 0363 in part and extends 0387;
   accepted, not built
+- [0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)
+  — a bot on a cluster gets a registered bot's hub tools for messages,
+  the Cowork, comments and its memory, from `bot/api/hubtool`, which the
+  desktop and the connector share; mail to a bot goes by the registered
+  bots' mail and wakes none, nothing waits for approval, and one limit
+  of thirty an hour counts all that reaches someone; adds to 0381 and
+  0383; accepted; needs garam-server ADR-0388
 - [0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
   — the Cowork's column holds its pins and pages alone; the trash, the
   home and new nodes are reached from its row, the palette and a page's
@@ -2917,6 +2925,16 @@ ADRs:
   organization's; the desktop's allows of connectors and secrets move
   beside them, and messages between a PC's bots need none; amends 0227,
   0321 and 0365 in part; accepted, not built
+- [0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
+  — an organization keeps a seat with a job, an address, teams and
+  instructions, that it asks a member to fill or a member applies for;
+  the member's acceptance on one PC fills it; the bot leaves with its
+  owner, and the seat, its tasks and what waits for it stay; rights pass
+  only as an administrator confirms them; the bot works apart from its
+  owner's own; a PC signs in to an engine once, in a login folder its
+  bots share while each has its own engine folder; no server's answer
+  deletes a bot; every bot shows its AI and where it runs; supersedes
+  0335 and 0251 in part, amends 0295; accepted, not built
 - [0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — garam updates inside the app: each bot's workspace is run by a
   runner in a unit of its own that a new daemon takes over, versions lie
@@ -2936,3 +2954,16 @@ ADRs:
   an introduction and a name are material, and a name alone is no close
   match; what a policy forbids is not shown or counted; bounds on what a
   bot sends; supersedes 0258 in part; accepted, not built
+- [0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
+  — the menu's upper group is the person's own and the same whichever
+  organization is chosen (Chat, Inbox, My bots, My documents) and its
+  lower the chosen organization's (Teams, Cowork, Manage); one mark in
+  `lib/design` shows online, working and offline, which a PC tells when
+  it changes and which ends 90 seconds after the PC's last word; every
+  organization is read apart and fails alone; a task's assignee picks a
+  personal bot of theirs, which starts, works in a workspace of that
+  task and that bot with its role and skills and no memory and no shell,
+  on the engines a table lists, reads what every reader of the task may
+  read and more only by its owner's press, and stops when it is let go;
+  one press is one run; a personal bot belongs to one PC; supersedes
+  0362, 0365, 0373 and 0377 in part; accepted, not built

@@ -274,6 +274,20 @@ again with growing pauses and, after five refusals, is shown as not saved, the
 writing kept in the editor until the next edit tries it once more. This editor no
 longer writes the body whole, while bots, the CLI and import still do.
 
+**Not built: the menu in two groups, Teams, and one mark of what a bot
+is doing** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+The switch keeps the organizations alone. Under it Chat, Inbox, My bots
+and My documents are the person's own and stay the same whichever
+organization is chosen; under a rule are the chosen one's Teams, Cowork
+and Manage. Teams takes the place of Bots and People. Chat and the Inbox
+hold every organization's in one list, joined with what this PC keeps,
+and name one that could not be read above the rest. A face carries a
+green dot, a turning ring or a grey dot from one component of
+`lib/design`, which one function of the core decides for this PC's bots
+from what the daemon says. A task whose assignee is the person has
+"Assign to my bot", which lists their personal bots and starts the one
+picked.
+
 Settings holds the person's sections (profile, AI accounts, notifications,
 look), this PC's (connectors, secrets, automations, workspaces, bot-to-bot
 limits, advanced) and, with no organization or when asked for, Join /
@@ -1112,6 +1126,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
+  — the menu in two groups, the mark, every organization in one list and
+  a task done by a bot of one's own, not built
 - [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — updating inside the app, not built
 - [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)

@@ -26,7 +26,7 @@ const maxTokensBody = 64*access.MaxSubjectBytes + 64<<10
 // the place's tool issuer is not asked.
 func (s *service) toolsOf(ctx context.Context, c caller, t target) ([]PlaceTool, error) {
 	if t.place.Tools == nil {
-		var tools []PlaceTool
+		tools := make([]PlaceTool, 0, len(c.declared.Tools))
 		for _, name := range slices.Sorted(slices.Values(c.declared.Tools)) {
 			tools = append(tools, PlaceTool{Name: name})
 		}

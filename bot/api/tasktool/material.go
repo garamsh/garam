@@ -204,8 +204,8 @@ func questionMaterial(q Question) []material {
 	return out
 }
 
-// written is value as JSON with HTML's characters as they are, so a page's markup costs no escapes.
-func written(value any) (string, error) {
+// Encode is value as JSON with HTML's characters as they are, so a page's markup costs no escapes.
+func Encode(value any) (string, error) {
 	var b strings.Builder
 	encoder := json.NewEncoder(&b)
 	encoder.SetEscapeHTML(false)
@@ -220,7 +220,7 @@ func renderList(l List) (string, error) {
 	for _, t := range l.Tasks {
 		tasks = append(tasks, titled(t))
 	}
-	return written(struct {
+	return Encode(struct {
 		Tasks []taskFact `json:"tasks"`
 		More  bool       `json:"more,omitempty"`
 		Note  string     `json:"note"`
@@ -229,7 +229,7 @@ func renderList(l List) (string, error) {
 
 // Render is the task as a write that left it so is answered.
 func Render(t Task) (string, error) {
-	return written(struct {
+	return Encode(struct {
 		Task taskFact `json:"task"`
 		Note string   `json:"note"`
 	}{titled(t), Note})
@@ -292,7 +292,7 @@ func renderPage(p Page) (string, error) {
 			t.Material = append(t.Material, n)
 		}
 	}
-	return written(struct {
+	return Encode(struct {
 		Task             taskFact       `json:"task"`
 		Questions        []questionFact `json:"questions"`
 		EarlierQuestions int            `json:"earlierQuestions,omitempty"`

@@ -15,13 +15,13 @@ on:
 
 permissions: read-all
 
-# No concurrency group, and the absence is the guard rather than a
-# `cancel-in-progress: false` that would read like one. A group cancels
-# a pending run of that group when a newer one queues behind it,
-# whichever way that key is set, so a release tag could publish
-# nothing; and a run cancelled between two pushes leaves the version
-# half-published, which only the next version repairs (ADR-0039
-# §Consequences).
+# The workflow has no concurrency group. A group cancels a pending run
+# of that group when a newer one queues behind it unless it says
+# `queue: max`, so a release tag could publish nothing; and a run
+# cancelled between two pushes leaves the version half-published, which
+# only the next version repairs (ADR-0039 §Consequences). The two jobs
+# that write the storage share one job group that queues and cancels
+# nothing (ADR-0376).
 
 jobs:
   # The release's version and marks, read once for the jobs after it.
@@ -73,6 +73,12 @@ jobs:
     needs: version
     runs-on: ubuntu-24.04
     environment: releases
+    # One writer of the storage at a time: two tags rewriting
+    # garam/index.json at once would lose one's entry (ADR-0376).
+    concurrency:
+      group: release-storage
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
     env:
@@ -175,18 +181,16 @@ jobs:
   # garam/rpm and garam/arch of the release storage, built from the
   # releases already listed, after this one's packages are there.
   # tooling/repo-publish.sh uploads packages and hashed metadata first
-  # and the file a reader starts from last. One run at a time: a
-  # group keeps one run waiting and cancels an older one, which loses
-  # nothing, because a run lists every release the storage holds and not
-  # its tag's alone. The group is the job's and not the workflow's, for
-  # the reason stated above `jobs`.
+  # and the file a reader starts from last. One run at a time, in the
+  # group `packages` writes the storage under.
   repositories:
     needs: [version, packages]
     runs-on: ubuntu-24.04
     environment: releases
     concurrency:
-      group: release-repositories
+      group: release-storage
       cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
     steps:

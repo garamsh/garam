@@ -59,7 +59,7 @@ registers and installs:
 - Fedora:
   `sudo curl -fsSLo /etc/yum.repos.d/garam.repo https://dl.garam.sh/garam/rpm/garam.repo && sudo dnf install garam`
 - Arch:
-  `curl -fsSL https://dl.garam.sh/signing-key.asc | sudo pacman-key --add - && sudo pacman-key --lsign-key 316A510DE4AEFE154CBD340202891D015243F346 && printf '\n[garam]\nSigLevel = Required\nServer = https://dl.garam.sh/garam/arch/$arch\n' | sudo tee -a /etc/pacman.conf && sudo pacman -Syu garam`
+  `curl -fsSL https://dl.garam.sh/signing-key.asc | sudo pacman-key --add - && sudo pacman-key --lsign-key 316A510DE4AEFE154CBD340202891D015243F346 && { grep -q '^\[garam\]' /etc/pacman.conf || printf '\n[garam]\nSigLevel = Required\nServer = https://dl.garam.sh/garam/arch/$arch\n' | sudo tee -a /etc/pacman.conf; } && sudo pacman -Syu garam`
 
 An older release is `sudo apt install garam=0:<version>`,
 `sudo dnf downgrade garam-<version>`, or `sudo pacman -U` with the

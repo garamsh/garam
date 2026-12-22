@@ -25,4 +25,7 @@ installed '0.1.0~rc.1'
 
 dnf downgrade 'garam-0.1.0~dev.1'
 installed '0.1.0~dev.1'
+# Where the app reads that a person switched the repository off.
+command dnf config-manager setopt garam.enabled=0
+grep -qx 'enabled=0' /etc/dnf/repos.override.d/99-config_manager.repo
 echo 'repositories test: dnf passed'

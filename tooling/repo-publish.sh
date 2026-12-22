@@ -288,6 +288,9 @@ name=garam-$newest-x86_64.pkg.tar.zst
 package "$newest" "$name"
 repo-add --quiet "$arch/garam.db.tar.gz" "$work/pkg/$name" >/dev/null
 gpg --batch --quiet --yes --detach-sign --output "$arch/garam.db.sig" "$arch/garam.db.tar.gz"
+# repo-add writes the file lists beside the database: pacman -Fy reads
+# them.
+gpg --batch --quiet --yes --detach-sign --output "$arch/garam.files.sig" "$arch/garam.files.tar.gz"
 
 # The listings: each set's files that are new by name first, and the one
 # a reader starts from last.
@@ -311,10 +314,13 @@ baseurl=$RELEASES_PUBLIC/$rpmdir
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1
+metadata_expire=1h
 gpgkey=$RELEASES_PUBLIC/signing-key.asc
 EOF
 put "$dnf/garam.repo" garam/rpm/garam.repo "$mutable"
 
+put "$arch/garam.files.sig" "$archdir/garam.files.sig" "$mutable"
+put "$arch/garam.files.tar.gz" "$archdir/garam.files" "$mutable"
 put "$arch/garam.db.sig" "$archdir/garam.db.sig" "$mutable"
 put "$arch/garam.db.tar.gz" "$archdir/garam.db" "$mutable"
 

@@ -27,7 +27,30 @@ func TestFromRepository(t *testing.T) {
 		"dnf":                   {app, map[string]string{"etc/yum.repos.d/garam.repo": rpm}, true},
 		"dnf off":               {app, map[string]string{"etc/yum.repos.d/garam.repo": "[garam]\nbaseurl=" + releases + "/rpm/x86_64\nenabled=0\n"}, false},
 		"dnf off after another": {app, map[string]string{"etc/yum.repos.d/garam.repo": "[garam]\nenabled=0\nbaseurl=" + releases + "/rpm/x86_64\n[other]\nenabled=1\n"}, false},
-		"pacman":                {app, map[string]string{"etc/pacman.conf": pacman}, true},
+		"apt deb822 false":      {app, map[string]string{"etc/apt/sources.list.d/garam.sources": deb822 + "Enabled: False\n"}, false},
+		"apt deb822 zero":       {app, map[string]string{"etc/apt/sources.list.d/garam.sources": deb822 + "Enabled: 0\n"}, false},
+		"apt deb822 OFF":        {app, map[string]string{"etc/apt/sources.list.d/garam.sources": deb822 + "Enabled: OFF\n"}, false},
+		"dnf no":                {app, map[string]string{"etc/yum.repos.d/garam.repo": rpm + "enabled=No\n"}, false},
+		"dnf false":             {app, map[string]string{"etc/yum.repos.d/garam.repo": rpm + "enabled=FALSE\n"}, false},
+		"dnf word off":          {app, map[string]string{"etc/yum.repos.d/garam.repo": rpm + "enabled=off\n"}, false},
+		"dnf overridden off": {app, map[string]string{
+			"etc/yum.repos.d/garam.repo":                      rpm,
+			"etc/dnf/repos.override.d/99-config_manager.repo": "[garam]\nenabled=0\n",
+		}, false},
+		"dnf overridden off by a pattern": {app, map[string]string{
+			"etc/yum.repos.d/garam.repo":         rpm,
+			"etc/dnf/repos.override.d/50-a.repo": "[gar*]\nenabled=false\n",
+		}, false},
+		"dnf a later override wins": {app, map[string]string{
+			"etc/yum.repos.d/garam.repo":         rpm,
+			"etc/dnf/repos.override.d/10-a.repo": "[garam]\nenabled=0\n",
+			"etc/dnf/repos.override.d/20-b.repo": "[garam]\nenabled=1\n",
+		}, true},
+		"dnf another repository overridden": {app, map[string]string{
+			"etc/yum.repos.d/garam.repo":         rpm,
+			"etc/dnf/repos.override.d/10-a.repo": "[other]\nenabled=0\n",
+		}, true},
+		"pacman": {app, map[string]string{"etc/pacman.conf": pacman}, true},
 		"pacman included": {app, map[string]string{
 			"etc/pacman.conf":         "[options]\nInclude = /etc/pacman.d/*.conf\n",
 			"etc/pacman.d/garam.conf": pacman,

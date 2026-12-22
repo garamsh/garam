@@ -1,6 +1,6 @@
 # ADR 0376: Each release tag publishes signed apt, dnf and pacman repositories under `garam/` on the release storage, built from what they list and checked before they are signed
 
-> Status: accepted
+> Status: accepted; supersedes decision 3 of [ADR-0368](./0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md) in part
 > Date: 2026-12-22
 
 Drafted for the package repositories the owner decided on 2026-12-21,
@@ -22,6 +22,10 @@ which the PM relayed with this number.
   The release key puts under `garam/` alone and cannot list or delete
   ([ADR-0242](./0242-a-release-upload-sends-a-large-file-as-multipart-and-marks-each-object-with-its-cache-lifetime.md)).
   The workflow has no concurrency group.
+- **One overwritten path was decided.**
+  [ADR-0368](./0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md)
+  makes the browser target's pin the one path the release storage
+  overwrites, which a repository's listings cannot keep to.
 
 ## Decision
 
@@ -34,7 +38,7 @@ which the PM relayed with this number.
    - `garam/rpm/`: `garam.repo`, and `x86_64/` with the `.rpm` files and
      `repodata/`, `repomd.xml.asc` included.
    - `garam/arch/x86_64/`: every release's `.pkg.tar.zst` and `.sig`,
-     `garam.db` and `garam.db.sig`.
+     `garam.db`, `garam.files` and their `.sig` files.
 2. **One channel.** Every release the storage holds is listed,
    pre-releases included, which is every release there is until launch
    ([ADR-0157](./0157-until-launch-a-release-is-v0-1-0-dev-n-or-v0-1-0-rc-n-and-no-development-build-takes-those-tags.md)).
@@ -52,25 +56,36 @@ which the PM relayed with this number.
    of its file name. A listing altered in the storage does not verify
    and is built again from the packages.
 5. **Signing** is with the packages key: apt's `InRelease` is
-   clearsigned, dnf's `repomd.xml` and pacman's `garam.db` have detached
-   signatures. The packages keep the signatures of ADR-0322, and both
-   dnf and pacman check packages and listings.
+   clearsigned, dnf's `repomd.xml` and pacman's `garam.db` and
+   `garam.files` have detached signatures.
+   The packages keep the signatures of ADR-0322, and both dnf and pacman
+   check packages and listings.
 6. **Order.** Packages and files named by their hash go first; the file
    a reader starts from goes last (`InRelease`, `repomd.xml`,
    `garam.db`). A reader never sees a listing that names a missing file.
    Files replaced in place are served `no-cache` and purged from the
-   edge; every other file is immutable for a year.
+   edge; every other file is immutable for a year. The listings
+   replaced in place, and `garam.repo`, are with ADR-0368's pin the
+   paths the release storage overwrites beside `garam/index.json`.
+   `garam.repo` sets `metadata_expire=1h`, so that dnf asks again
+   within the hour.
 7. **A run stopped partway** leaves apt as it was: `InRelease` is one
    object and it names its `Packages` by hash. dnf and pacman each keep
    a listing and its signature in two objects, so a run stopped between
    the two leaves a pair that clients refuse until the next run. That
    run finds it unverifiable and builds it again from every release.
    Running the job again is the repair.
-8. **Two tags at once.** The job alone has a concurrency group, so one
-   run writes at a time. GitHub keeps one run waiting and cancels an
-   older waiting one; the run that replaced it lists every release, the
-   cancelled one's included. The group is not the workflow's, where a
-   cancelled run would publish no packages.
+8. **Two tags at once.** The `packages` job, which rewrites
+   `garam/index.json`, and the `repositories` job are in one
+   concurrency group, `release-storage`, with `queue: max` and no
+   cancelling, so one job writes the storage at a time and a waiting one
+   is not cancelled by a newer one. Each reads what the one before it
+   wrote through the public address, where the index is cached for a
+   minute and purged by the job that wrote it. GitHub keeps up to 100 jobs
+   waiting and does not promise their order, which a repository does not
+   depend on: a run lists every release. A run of the same tag again
+   copies no package a repository already holds, and purges every file
+   it writes.
 9. **Old versions stay installable.** apt and dnf list every release.
    pacman keeps one version of a name in a database, so `garam.db` lists
    the newest and an older one is installed from its own address with
@@ -80,7 +95,13 @@ which the PM relayed with this number.
     the package's `/usr/bin/garam-desktop` and apt's sources, a dnf
     `.repo` file or `pacman.conf` names a repository under the release
     address. The update notice then says to get the release through the
-    system update and offers no download. Otherwise it is unchanged.
+    system update and offers no download. A repository switched off
+    does not count: apt's `Enabled` or dnf's `enabled` set to `0`, `no`,
+    `false` or `off` in any case, dnf's override files included.
+    Otherwise the notice is unchanged.
+11. **A bad release is undone by releasing a higher version.** There is
+    no list of versions to leave out and no run by hand: every release
+    stays listed.
 
 ## Consequences
 

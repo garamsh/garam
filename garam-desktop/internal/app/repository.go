@@ -2,6 +2,7 @@ package app
 
 import (
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -77,34 +78,69 @@ func aptNames(system fs.FS, url string) bool {
 			case "uris":
 				uris = names(value)
 			case "enabled":
-				enabled = !strings.EqualFold(strings.TrimSpace(value), "no")
+				enabled = !off(value)
 			}
 		}
 	}
 	return false
 }
 
+// dnfSection is one repository's section of a dnf file.
+type dnfSection struct {
+	id     string
+	fields map[string]string
+}
+
+func dnfSections(system fs.FS, name string) []dnfSection {
+	var found []dnfSection
+	for _, line := range lines(system, name) {
+		if id, ok := strings.CutPrefix(line, "["); ok {
+			found = append(found, dnfSection{strings.TrimSuffix(id, "]"), map[string]string{}})
+			continue
+		}
+		if key, value, ok := strings.Cut(line, "="); ok && len(found) > 0 {
+			found[len(found)-1].fields[strings.TrimSpace(key)] = strings.TrimSpace(value)
+		}
+	}
+	return found
+}
+
+// off says whether a switch of apt's or dnf's is set to no.
+func off(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "0", "no", "false", "off":
+		return true
+	}
+	return false
+}
+
+// dnfNames reads the .repo files and then dnf5's override files, in name
+// order, whose sections name repositories by id or by a pattern of ids.
+// `dnf config-manager setopt` writes there.
 func dnfNames(system fs.FS, url string) bool {
+	enabled := map[string]bool{}
 	for _, file := range glob(system, "etc/yum.repos.d/*.repo") {
-		named, enabled := false, true
-		for _, line := range append(lines(system, file), "[") {
-			if strings.HasPrefix(line, "[") {
-				if named && enabled {
-					return true
-				}
-				named, enabled = false, true
-				continue
-			}
-			key, value, _ := strings.Cut(line, "=")
-			switch strings.TrimSpace(key) {
-			case "baseurl":
-				named = sameURL(strings.TrimSpace(value), url)
-			case "enabled":
-				enabled = strings.TrimSpace(value) != "0"
+		for _, section := range dnfSections(system, file) {
+			if sameURL(section.fields["baseurl"], url) {
+				enabled[section.id] = !off(section.fields["enabled"])
 			}
 		}
 	}
-	return false
+	for _, file := range glob(system, "etc/dnf/repos.override.d/*.repo") {
+		for _, section := range dnfSections(system, file) {
+			value, set := section.fields["enabled"]
+			if !set {
+				continue
+			}
+			for id := range enabled {
+				// A malformed pattern names no repository.
+				if named, _ := path.Match(section.id, id); named {
+					enabled[id] = !off(value)
+				}
+			}
+		}
+	}
+	return slices.Contains(slices.Collect(maps.Values(enabled)), true)
 }
 
 // pacmanNames reads pacman.conf and the files it includes.

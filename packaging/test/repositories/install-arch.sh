@@ -22,6 +22,12 @@ installed() {
 }
 pacman -Sy --noconfirm garam
 installed 0.1.0dev.1
+# The file lists, signature required.
+pacman -Fy --noconfirm
+pacman -Fl garam | grep -q . || {
+	echo 'install test: pacman -Fl lists no file of garam' >&2
+	exit 1
+}
 
 ln -sfn /last /repo
 pacman -Syyu --noconfirm

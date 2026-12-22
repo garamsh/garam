@@ -58,6 +58,7 @@ release() {
 }
 publish() {
 	: >/tmp/uploads
+	: >/tmp/purge
 	tooling/repo-publish.sh "$1"
 }
 # The versions each repository lists.
@@ -84,13 +85,23 @@ for pair in \
 	'apt/dists/stable/main/binary-amd64/by-hash/ apt/dists/stable/InRelease' \
 	'rpm/x86_64/garam- rpm/x86_64/repodata/repomd.xml$' \
 	'rpm/x86_64/repodata/[0-9a-f]\{64\} rpm/x86_64/repodata/repomd.xml$' \
-	'arch/x86_64/garam- arch/x86_64/garam.db$'; do
+	'arch/x86_64/garam- arch/x86_64/garam.db$' \
+	'arch/x86_64/garam.files$ arch/x86_64/garam.db$'; do
 	last_part=$(grep -n "garam/${pair% *}" /tmp/uploads | tail -n 1 | cut -d: -f1)
 	pointer=$(grep -n "garam/${pair#* }" /tmp/uploads | tail -n 1 | cut -d: -f1)
 	test -n "$last_part" && test -n "$pointer" && test "$last_part" -lt "$pointer" ||
 		fail "${pair% *} was not uploaded before ${pair#* }"
 done
 grep -qx 'http://127.0.0.1:8000/garam/apt/dists/stable/InRelease' /tmp/purge || fail 'InRelease is not to be purged'
+grep -qx 'metadata_expire=1h' /storage/garam/rpm/garam.repo || fail 'garam.repo keeps metadata for dnf5 default'
+# A run again copies no package a repository already holds, and every
+# file it writes, new ones included, is to be purged.
+publish 0.1.0-dev.1
+grep -E '\.(deb|rpm|zst|zst\.sig)$' /tmp/uploads && fail 'a package already there was uploaded again'
+sed "s|^|$RELEASES_PUBLIC/|" /tmp/uploads | cmp -s - /tmp/purge || fail 'what was uploaded is not what is to be purged'
+for f in rpm/garam.repo arch/x86_64/garam.files arch/x86_64/garam.files.sig; do
+	grep -qx "$RELEASES_PUBLIC/garam/$f" /tmp/purge || fail "$f is not to be purged"
+done
 cp -a /storage /out/first
 
 # A run stopped before apt's InRelease leaves the listing as it was and

@@ -1,6 +1,6 @@
 # ADR 0368: The browser target's pin is made from a version file in the repository, signed by each release tag, and is the one path the release storage overwrites
 
-> Status: accepted; supersedes decision 2 of [ADR-0231](./0231-releases-are-published-on-garam-sh-from-a-release-storage-that-ci-writes-and-the-site-lists.md) in part
+> Status: accepted; supersedes decision 2 of [ADR-0231](./0231-releases-are-published-on-garam-sh-from-a-release-storage-that-ci-writes-and-the-site-lists.md) in part; decision 3 superseded in part by [ADR-0376](./0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)
 > Date: 2026-12-21
 
 Drafted for the PR that follows #3243, which reads the pin. The number

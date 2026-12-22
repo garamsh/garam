@@ -1,4 +1,4 @@
-# ADR 0377: A desktop Inbox row says its sender, organization and reason in plain text and carries no badge
+# ADR 0378: A desktop Inbox row says its sender, organization and reason in plain text and carries no badge
 
 > Status: accepted; amends ADR-0289 and ADR-0308
 > Date: 2026-12-22

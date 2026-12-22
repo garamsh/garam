@@ -2784,7 +2784,7 @@ ADRs:
   work needs it; supersedes
   0255, 0276, 0279 and 0346 in part; accepted
 
-- [0377](./adr/0377-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
+- [0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
   — a desktop Inbox row is the title and time over the sender, their
   organization and the reason; no standing chip or "Checks later"; a
   sender the server did not find in the organization shows a mark and no

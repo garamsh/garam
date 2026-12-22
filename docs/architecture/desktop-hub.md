@@ -155,7 +155,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   came; no chip says a sender is of the organization, and one the server
   did not find there shows "Unverified" or "Outside your organization"
   and no organization
-  ([ADR-0377](./adr/0377-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)).
+  ([ADR-0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)).
   The screens say
   "message", never "mail". A settings screen changes the settings of
   decision 13. All of it reads the core again 2 seconds after each

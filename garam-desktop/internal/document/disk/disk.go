@@ -138,22 +138,33 @@ func (s *Store) loadCowork(ctx context.Context) error {
 
 // Unlock asks the keychain for the key of a locked store again, and
 // where it answers opens what is on the disk. An open store is left as
-// it is.
+// it is. The store is not held while the keychain waits for its owner,
+// so its reads answer that it is locked meanwhile.
 func (s *Store) Unlock(ctx context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var opened *Store
+	// held is set once what was opened is in place, and mu is then kept
+	// until the Vault is open.
+	held := false
+	defer func() {
+		if held {
+			s.mu.Unlock()
+		}
+	}()
 	err := s.vault.Unlock(ctx, func(vault *page.Vault) error {
-		opened = &Store{
+		opened := &Store{
 			root: s.root, now: s.now, vault: vault, unlink: s.unlink,
 			pages: map[string]page.Page{}, said: map[string]*conversations{},
 		}
-		return opened.loadCowork(ctx)
+		if err := opened.loadCowork(ctx); err != nil {
+			return err
+		}
+		s.mu.Lock()
+		held = true
+		s.pages, s.said, s.damaged, s.kids = opened.pages, opened.said, opened.damaged, nil
+		return nil
 	})
-	if err != nil || opened == nil {
+	if err != nil || !held {
 		return err
 	}
-	s.pages, s.said, s.damaged, s.kids = opened.pages, opened.said, opened.damaged, nil
 	return s.left.apply(s.Unsent())
 }
 

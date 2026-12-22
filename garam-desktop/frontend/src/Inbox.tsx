@@ -55,6 +55,7 @@ import {
 } from "./organizationTags";
 import { type Registration, RegistrationState } from "./registeredBots";
 import { answeredInTime, type InboxNotices } from "./tasks";
+import { useOwnLock } from "./useOwnLock";
 import type {
   HeldComment,
   HeldTask,
@@ -358,6 +359,7 @@ export function Inbox({
     connectors?.find((one) => one.id === id)?.name ?? id;
   const calls = cowork?.tasks;
   const tasks = useInboxTasks(calls);
+  const lock = useOwnLock(cowork);
   const pageNotices = usePolled(
     useCallback(() => (calls ? calls.notices() : noNotices()), [calls]),
   );
@@ -723,6 +725,12 @@ export function Inbox({
                   </button>
                 ))}
               </div>
+            )}
+            {/* A locked personal Cowork adds no task and nothing held. */}
+            {mine && lock.locked && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t(`error.${lock.locked}` as Word)}
+              </p>
             )}
             {taskSaid && (
               <p role="alert" className="text-xs text-danger">

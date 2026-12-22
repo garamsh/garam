@@ -40,7 +40,7 @@ import { useLanguage, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { RowsLoading } from "./Loading";
 import type { Word } from "./messages.en";
-import { message } from "./message";
+import { codeOf, message } from "./message";
 import { Toast, type Undoable } from "./Toast";
 import type { Core } from "./place";
 import { useRead } from "./useRead";
@@ -239,7 +239,15 @@ function OwnCowork(props: Parameters<typeof SpaceCowork>[0]) {
     setFailure(undefined);
     cowork.pages
       .unlock()
-      .catch((error: unknown) => setFailure(message(error, t)))
+      .catch((error: unknown) =>
+        // The line above already asks for the keyring: this says that
+        // asking did not open it.
+        setFailure(
+          codeOf(error)?.code === "cowork.locked"
+            ? t("cowork.stillLocked")
+            : message(error, t),
+        ),
+      )
       .finally(() => {
         notices.refresh();
         setAsking(false);

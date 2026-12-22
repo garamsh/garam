@@ -130,7 +130,12 @@ test("shows which conversation a reply goes to, read from this PC's side", async
   }));
   await show(
     { heldComments: async () => [held({ thread: "t1", quote: "" })] },
-    { cowork: { comments: { list } } as unknown as CoworkCore },
+    {
+      cowork: {
+        coworkSpace: () => fakeCowork([]),
+        comments: { list },
+      } as unknown as CoworkCore,
+    },
   );
 
   expect(
@@ -162,7 +167,12 @@ test.each(conversations)(
         heldComments: async () => [held({ thread: "t1", quote: "" })],
         refuseComment,
       },
-      { cowork: { comments: { list } } as unknown as CoworkCore },
+      {
+        cowork: {
+          coworkSpace: () => fakeCowork([]),
+          comments: { list },
+        } as unknown as CoworkCore,
+      },
     );
     await act(async () => {});
 
@@ -250,7 +260,12 @@ test("writes a mention with the name its id has, not the writer's", async () => 
         held({ thread: "t1", body: "[@Boss](person:kim), is this right?" }),
       ],
     },
-    { cowork: { comments: { list } } as unknown as CoworkCore },
+    {
+      cowork: {
+        coworkSpace: () => fakeCowork([]),
+        comments: { list },
+      } as unknown as CoworkCore,
+    },
   );
 
   expect(screen.getByText("@Kim, is this right?")).toBeTruthy();

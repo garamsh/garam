@@ -392,3 +392,30 @@ test("takes the title off a card made here once it may not be opened", async () 
     ),
   ).toBeDefined();
 });
+
+const lockedPages = {
+  notices: async () => ({ locked: "cowork.locked", damaged: "" }),
+};
+const sealed = async (): Promise<never> => {
+  throw new Error("locked");
+};
+
+test("asks for the keyring where the personal Cowork is locked", async () => {
+  show("", { drafts: sealed }, { pages: lockedPages });
+
+  expect(
+    await screen.findByText("Unlock this PC's keyring to use your Cowork."),
+  ).toBeDefined();
+  expect(screen.queryByText("The task could not be read.")).toBeNull();
+});
+
+test("says nothing of the person's keyring in an organization's chat", async () => {
+  const drafts = vi.fn(sealed);
+  const cards = vi.fn(sealed);
+  show("acme", { drafts, cards }, { pages: lockedPages });
+
+  await waitFor(() => expect(drafts).toHaveBeenCalled());
+  await waitFor(() => expect(cards).toHaveBeenCalled());
+  await screen.findByRole("button", { name: "Message actions" });
+  expect(screen.queryByRole("status")).toBeNull();
+});

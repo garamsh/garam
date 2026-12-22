@@ -107,3 +107,57 @@ func TestStore_AnAccountSignedInWhileLockedReadsNoOthersRecordsAfterwards(t *tes
 	require.NoError(t, err)
 	assert.Empty(t, reply)
 }
+
+// While the keychain waits for its owner the store answers that it is
+// locked rather than making its readers wait too.
+func TestStore_ReadsAreAnsweredWhileTheKeychainWaitsForItsOwner(t *testing.T) {
+	s := newTasks(t)
+	s.ring.Shut = true
+	s.open(t, time.Now)
+	asked, answer := make(chan struct{}), make(chan struct{})
+	s.ring.Asked = func() {
+		close(asked)
+		<-answer
+	}
+	s.ring.Shut = false
+	unlocked := make(chan error, 1)
+	go func() { unlocked <- s.store.Unlock(t.Context()) }()
+	<-asked
+
+	read := make(chan error, 1)
+	go func() {
+		_, err := s.store.Pages(t.Context(), false)
+		read <- err
+	}()
+	select {
+	case err := <-read:
+		assert.ErrorIs(t, err, page.ErrLocked)
+	case <-time.After(5 * time.Second):
+		assert.Fail(t, "the read waits for the keychain")
+	}
+
+	close(answer)
+	require.NoError(t, <-unlocked)
+	_, err := s.store.Pages(t.Context(), false)
+	assert.NoError(t, err)
+}
+
+// A sign-out while locked is remembered only while the app runs. The
+// next account is still given none of the one that left, as it is told
+// to the store each time it is read.
+func TestStore_ASignOutWhileLockedThenAQuitShowsTheNextAccountNothing(t *testing.T) {
+	s := newTasks(t)
+	require.NoError(t, s.store.Unsent().KeepFor("first"))
+	require.NoError(t, s.store.Unsent().KeepReply("acme", "k", "the first one's"))
+
+	s.ring.Shut = true
+	s.open(t, time.Now)
+	require.NoError(t, s.store.Unsent().ForgetOrganizations())
+	s.ring.Shut = false
+	s.open(t, time.Now)
+	require.NoError(t, s.store.Unsent().KeepFor("second"))
+
+	reply, err := s.store.Unsent().Reply("acme", "k")
+	require.NoError(t, err)
+	assert.Empty(t, reply)
+}

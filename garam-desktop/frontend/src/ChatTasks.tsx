@@ -31,6 +31,7 @@ import type { Entry } from "./hub";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";
 import { answeredInTime, type TaskCalls } from "./tasks";
+import { useOwnLock } from "./useOwnLock";
 import { usePolled } from "./usePolled";
 import { useTaskScreenEnv } from "./useTaskScreenEnv";
 
@@ -111,6 +112,10 @@ function Messages({
   const port = env.tasks?.port;
   const page = `chat/${other}`;
   const drafts = useDrafts(page);
+  // What is written and not sent is sealed with the person's own Cowork,
+  // so none of it is read while that is locked.
+  const lock = useOwnLock(chat.cowork);
+  const readable = lock.known && !lock.locked;
   // The tasks made here, by message, until a read names them.
   const [made, setMade] = useState<ReadonlyMap<string, Card[]>>(new Map());
   const [unkept, setUnkept] = useState(false);
@@ -231,12 +236,18 @@ function Messages({
 
   return (
     <>
-      {drafts.unread && (
+      {/* The person's keyring is no part of an organization's chat. */}
+      {space === "" && lock.locked && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t(`error.${lock.locked}` as Word)}
+        </p>
+      )}
+      {readable && drafts.unread && (
         <p role="status" className="text-xs text-muted-foreground">
           {t("cowork.task.task.unread" as Word)}
         </p>
       )}
-      {kept.failure && (
+      {readable && kept.failure && (
         <p role="status" className="text-xs text-muted-foreground">
           {t("inbox.orgTasksUnread")}
         </p>

@@ -471,7 +471,9 @@ the words are `canvas.problem.*` and `canvas.image.*` in
 An error the core returns reaches the page worded by a code. The core
 names the refusal with `errorx.NewWithCode(kind, code, message, params)`
 (or `WrapWithCode`); `app.MarshalError` sends `{code, params}` as the
-error's `cause` through the Wails binding, and `message(error, t)` words
+error's `cause` through the Wails binding, to which every service is
+bound with `app.Bound` (Wails gives a bound method's error to its
+service's marshaler only), and `message(error, t)` words
 `error.<code>` where `messages.shell.en.ts` has it. An error with no
 code, or a code with no words, shows the core's English message. To add
 a code: give the sentinel or call site a code, add `error.<code>` to
@@ -764,7 +766,11 @@ keyring, and calls the connectors' servers itself.
   Cowork is locked: a person and a bot are refused every read and write,
   nothing on disk is read, written or removed, and the screen says so in
   one line with a button that asks the keychain again, which opens the
-  files without a restart. An organization's Cowork and the chat go on
+  files without a restart. A personal chat and the Inbox say the same
+  line, and an organization's chat says nothing of the person's keyring,
+  though what is written there and not sent is then held only while the
+  app runs. Reads are answered as locked while the keychain waits for
+  its owner. An organization's Cowork and the chat go on
   ([ADR-0385](./adr/0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)).
   A damaged file is named in one line. The screens reach pages by ID.
   The rest of the desktop still reaches them through a projection onto nodes by path (`.trash` and `.memory` are

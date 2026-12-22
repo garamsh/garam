@@ -165,6 +165,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.copyOf": "{name} (사본)",
   "cowork.movedToTrash": "“{name}”을(를) 휴지통으로 옮겼습니다.",
   "cowork.unlock": "키링 잠금 해제",
+  "cowork.stillLocked":
+    "키링이 열리지 않았습니다. 이 PC에 키링이 있는지 확인하고 다시 눌러 주세요.",
   "cowork.damaged": "열지 못한 노트가 있습니다: {reason}",
   "cowork.onlyYou": "나만",
   "cowork.youAnd": "나 외 {n}명",

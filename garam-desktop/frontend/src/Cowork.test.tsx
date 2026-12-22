@@ -268,6 +268,24 @@ test("a locked Cowork says so, takes no writing and asks the keyring again", asy
   expect(screen.queryByRole("button", { name: "Unlock keyring" })).toBeNull();
 });
 
+test("an unlock the keyring refuses is said in the person's words", async () => {
+  const space = sample();
+  space.pages.notices = async () => ({ locked: "cowork.locked", damaged: "" });
+  space.pages.unlock = async () => {
+    throw new Error("the keyring of this PC gives no key", {
+      cause: { code: "cowork.locked", status: 0 },
+    });
+  };
+  show(space);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Unlock keyring" }),
+  );
+
+  expect(await screen.findByText(/The keyring did not open/)).toBeTruthy();
+  expect(screen.queryByText(/gives no key/)).toBeNull();
+});
+
 test("the Cowork is in Korean", async () => {
   localStorage.setItem("garam-desktop:language", "ko");
   render(

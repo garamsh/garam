@@ -16,6 +16,9 @@ import (
 type Keyring struct {
 	Down bool
 	Shut bool
+	// Asked, where set, is called as a value is asked for, before any
+	// answer: a test's stand for a keychain waiting on its owner.
+	Asked func()
 
 	mu     sync.Mutex
 	values map[string]secret.Value
@@ -33,6 +36,9 @@ func (k *Keyring) Available(context.Context) error {
 
 // Get implements secret.Keyring.
 func (k *Keyring) Get(_ context.Context, ref string) (secret.Value, error) {
+	if k.Asked != nil {
+		k.Asked()
+	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.Shut {

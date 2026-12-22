@@ -8,6 +8,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // codedError is what a bound call's error carries to the page as its
@@ -69,4 +70,12 @@ func MarshalError(err error) []byte {
 		return nil
 	}
 	return out
+}
+
+// Bound binds service to the page with MarshalError. Wails gives a bound
+// method's error only to its service's marshaler, never to the
+// application's, so a service bound without it reaches the page with
+// neither code nor status.
+func Bound[T any](service *T) application.Service {
+	return application.NewServiceWithOptions(service, application.ServiceOptions{MarshalError: MarshalError})
 }

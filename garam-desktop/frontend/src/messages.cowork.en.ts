@@ -164,6 +164,8 @@ export const coworkEn = {
   "cowork.copyOf": "{name} (copy)",
   "cowork.movedToTrash": "Moved “{name}” to trash.",
   "cowork.unlock": "Unlock keyring",
+  "cowork.stillLocked":
+    "The keyring did not open. Check that this PC has a keyring, then try again.",
   "cowork.damaged": "Some notes could not be opened: {reason}",
   "cowork.onlyYou": "Only you",
   "cowork.youAnd": "You and {n} more",

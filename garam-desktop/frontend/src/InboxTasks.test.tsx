@@ -423,3 +423,16 @@ test("an answer that comes after the Inbox is left moves no screen", async () =>
 
   expect(openCowork).not.toHaveBeenCalled();
 });
+
+test("says a locked keyring keeps the personal tasks out of the Inbox", async () => {
+  const space = fakeCowork([]);
+  space.pages.notices = async () => ({
+    locked: "cowork.locked",
+    damaged: "",
+  });
+  show({}, undefined, space);
+
+  expect(
+    await screen.findByText("Unlock this PC's keyring to use your Cowork."),
+  ).toBeDefined();
+});

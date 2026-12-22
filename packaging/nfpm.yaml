@@ -147,7 +147,9 @@ scripts:
 # workspace in the host sandbox (ADR-0220), the engine a bot whose
 # class is `container` runs in, and pkexec, through which a desktop
 # sets developer mode and moves an earlier release's system service
-# (ADR 0100), as garam-bot-daemon recommends them. Replaces and
+# (ADR 0100), as garam-bot-daemon recommends them; and Noto's CJK fonts,
+# which the app does not carry and without which a PDF that embeds none
+# of its Chinese, Japanese or Korean letters draws them blank. Replaces and
 # Conflicts: the separate packages, so installing the bundle removes
 # any of them already present — deb `Replaces`/`Conflicts`, rpm
 # `Obsoletes` and Arch `replaces` — and the bundle and one of them are
@@ -167,6 +169,7 @@ overrides:
       - bubblewrap
       - docker.io | docker-ce
       - pkexec
+      - fonts-noto-cjk
     replaces:
       - garam-desktop
       - garam-connector
@@ -186,6 +189,7 @@ overrides:
       - bubblewrap
       - (moby-engine or docker-ce)
       - polkit
+      - google-noto-sans-cjk-fonts
     replaces:
       - garam-desktop
       - garam-connector
@@ -205,6 +209,7 @@ overrides:
       - "bubblewrap: run a bot's workspace in the host sandbox"
       - "docker: run a bot's workspace in a container"
       - "polkit: let a desktop set developer mode, or move an earlier system service, through pkexec"
+      - "noto-fonts-cjk: draw Chinese, Japanese and Korean in a PDF that lacks their fonts"
     replaces:
       - garam-desktop
       - garam-connector

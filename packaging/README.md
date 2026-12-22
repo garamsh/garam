@@ -121,6 +121,11 @@ It carries the daemon's files as `garam-bot-daemon` does: the
 in the host sandbox (ADR-0220), and both WorkspaceClasses, `standard`
 and `container`. It recommends bubblewrap, which that sandbox needs.
 
+It also recommends Noto's CJK fonts (`fonts-noto-cjk`,
+`google-noto-sans-cjk-fonts`, and `noto-fonts-cjk` as an Arch
+optdepend). The app carries no CJK font, so a PDF that embeds none of
+its Chinese, Japanese or Korean letters is drawn with the computer's.
+
 An upgrade from a release that ran the daemon as the system account
 `garam-bot` leaves that account and its state in
 `/var/lib/garam-bot-daemon`; the desktop app offers to move the state

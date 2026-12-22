@@ -33,8 +33,10 @@ contents:
     dst: /usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
 # Depends: the libraries the default build links, GTK 4, WebKitGTK 6.0
 # and libsoup 3. Recommends, or Arch's optdepends: the daemon's
-# package, which a computer holding no bots does without. No host
-# connector's package is recommended: none is built (ADR-0331).
+# package, which a computer holding no bots does without, and Noto's CJK
+# fonts, which the app does not carry and without which a PDF that embeds
+# none of its Chinese, Japanese or Korean letters draws them blank. No
+# host connector's package is recommended: none is built (ADR-0331).
 overrides:
   deb:
     depends:
@@ -43,6 +45,7 @@ overrides:
       - libsoup-3.0-0
     recommends:
       - garam-bot-daemon
+      - fonts-noto-cjk
   rpm:
     depends:
       - gtk4
@@ -50,6 +53,7 @@ overrides:
       - libsoup3
     recommends:
       - garam-bot-daemon
+      - google-noto-sans-cjk-fonts
   archlinux:
     depends:
       - gtk4
@@ -57,3 +61,4 @@ overrides:
       - libsoup3
     recommends:
       - "garam-bot-daemon: run this PC's bots"
+      - "noto-fonts-cjk: draw Chinese, Japanese and Korean in a PDF that lacks their fonts"

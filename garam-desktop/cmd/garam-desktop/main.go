@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -32,6 +33,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
+	"github.com/garamsh/garam/garam-desktop/internal/fileserve"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	secretkeyring "github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
@@ -123,7 +125,13 @@ func main() {
 			return app.MoveDocuments(ctx, hub.Documents, cowork)
 		}), ask)
 	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() })
-	wails = application.New(application.Options{
+	// The files of Cowork are served beside the app's own assets, and a
+	// document framed from there reaches nothing of the app.
+	files, err := fileserve.Listen(fileserve.AppOrigin(runtime.GOOS), time.Now)
+	if err != nil {
+		log.Fatal(err)
+	}
+	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
 		// sign-in's code is one: the app never logs at debug (LOGIN-7).
@@ -193,8 +201,11 @@ func main() {
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
 		},
-	})
+	}
+	handKey := fileserve.Shut(&options, files.Origin())
+	wails = application.New(options)
 	window = wails.Window.NewWithOptions(windowOptions())
+	handKey(window)
 	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if closing.Hold() {
 			e.Cancel()
@@ -217,6 +228,9 @@ func main() {
 		})
 	}
 	err = wails.Run()
+	if closeErr := files.Close(); closeErr != nil {
+		log.Print(closeErr)
+	}
 	if closeErr := db.Close(); closeErr != nil {
 		log.Print(closeErr)
 	}

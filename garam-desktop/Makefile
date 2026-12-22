@@ -17,11 +17,17 @@ include ../tooling/make/test-images.mk
 
 ci: system-deps format lint test build check-gen
 
+# The last three lines of packages are what the fileserve scenario
+# runs the web view with: a virtual display, a session bus of its own
+# and the decoders of the videos it plays.
+#
 # The packages Wails v3.1.0 links on Linux by default: GTK 4,
 # WebKitGTK 6.0 and libsoup 3 (build tag gtk3 selects GTK 3 and
 # WebKitGTK 4.1 instead, which the app does not use). On a runner the
 # gate installs what is missing; elsewhere it names it.
-SYSTEM_PACKAGES := build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev
+SYSTEM_PACKAGES := build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev \
+	xvfb dbus-daemon \
+	gstreamer1.0-plugins-good gstreamer1.0-libav
 PKG_CONFIG_MODULES := gtk4 webkitgtk-6.0 libsoup-3.0
 
 system-deps:

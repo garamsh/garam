@@ -796,6 +796,14 @@ keyring, and calls the connectors' servers itself.
   those onto IDs is unbuilt
   ([ADR-0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md),
   which supersedes ADR-0290).
+- The core serves a Cowork file's bytes on its own port of `127.0.0.1`
+  (`internal/fileserve`), an origin that is not the app's, at unguessable
+  addresses: one to read by range, open to the app's origin alone; one
+  to draw an HTML or SVG file, whose answer carries a policy that lets
+  its script run and reach no address; one to take a file's bytes. A
+  frame of the app reaches no bound call: a runtime call needs a key
+  the core hands the top page as it loads, and the page's `frame-src`
+  is the file port alone. No screen mints an address yet.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,

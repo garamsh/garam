@@ -1,3 +1,5 @@
+// First, so that every call into the core carries its key.
+import "./runtimeKey.js";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "@fontsource-variable/geist-mono";
 import "@garam/design/styles/globals.css";

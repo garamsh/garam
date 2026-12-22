@@ -1,7 +1,9 @@
 # ADR 0227: A desktop secret is a keyring value with its sites, and a bot sends with it through the hub or is given it as an unprotected environment variable
 
 > Status: accepted; decision 5 (the environment variable) superseded by
-> [ADR-0324](./0324-a-personal-secret-is-kept-only-in-its-pcs-keychain-and-reaches-a-bot-only-as-a-stand-in-and-the-desktop-reads-an-organizations-api-keys-by-name-alone.md)
+> [ADR-0324](./0324-a-personal-secret-is-kept-only-in-its-pcs-keychain-and-reaches-a-bot-only-as-a-stand-in-and-the-desktop-reads-an-organizations-api-keys-by-name-alone.md);
+> where a bot's secrets are shown and set, amended by
+> [ADR-0393](./0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
 > Date: 2026-12-11
 
 Drafted for #2478. 0225 and 0226 are taken by #2505 and #2506 when

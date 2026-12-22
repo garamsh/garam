@@ -182,6 +182,18 @@ export function stranded(port: CoworkPort): Stranded[] {
   return [...out.values()];
 }
 
+// The page `id` is no longer the person's to read: what a screen left
+// behind of it is stranded, and is written nowhere. A host calls it
+// where it turns the person away from a page without opening it.
+export function lose(port: CoworkPort, id: string) {
+  const s = leftOn(port).get(id);
+  if (!s) return;
+  const was = strand(s);
+  if (was) lostOn(port).set(id, was);
+  forsake(s);
+  leftOn(port).delete(id);
+}
+
 // Ends an opening: nothing of it is written or counted as unwritten.
 const forsake = (s: Session) => {
   s.taken = true;
@@ -480,10 +492,10 @@ export function usePage(port: CoworkPort, id: string) {
           // screen or waiting to be written.
           (error) => {
             if (ses.current !== s) return;
+            lose(port, id);
             const was = strand(s);
             if (was) lostOn(port).set(id, was);
             forsake(s);
-            leftOn(port).delete(id);
             setPage(null);
             setPack(null);
             setConflict(null);
@@ -493,6 +505,7 @@ export function usePage(port: CoworkPort, id: string) {
         watch.close = live.close;
       })
       .catch((e: unknown) => {
+        if (unreachable(e)) lose(port, id);
         if (ses.current === s)
           setFault({
             id,

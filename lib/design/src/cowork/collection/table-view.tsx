@@ -88,10 +88,13 @@ export function TableView({
             {page.sheet.map((d) => (
               <th
                 key={d.id}
-                draggable={!readOnly}
+                draggable={!readOnly && !d.builtin}
                 onDragStart={() => setDrag({ kind: "prop", id: d.id })}
                 onDragOver={(e) => {
                   if (drag?.kind !== "prop") return;
+                  // The built-in columns stand first, so nothing is
+                  // dropped among them.
+                  if (d.builtin) return setColOver(null);
                   e.preventDefault();
                   const box = e.currentTarget.getBoundingClientRect();
                   const after = e.clientX > box.left + box.width / 2;

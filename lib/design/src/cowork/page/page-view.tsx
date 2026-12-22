@@ -77,14 +77,19 @@ export interface PageActions {
   // What starting from a built-in template writes. Absent where the
   // page takes no lines: none is offered there.
   starts?: {
-    // The title and the lines, as one change.
-    write: (change: { title?: string; blocks?: Block[] }) => void;
+    // The title and the lines, as one change, made from the page as it
+    // is when written, which may not be drawn yet.
+    write: (make: (now: Page) => { title?: string; blocks?: Block[] }) => void;
     // Makes the page show the pages inside it, opening as a table, once
-    // what was written is kept. Answers what puts its views back, unless
-    // they were changed again since. Rejects where they could not be
-    // changed: with NotSaved where what was written is not kept, else
-    // with why, in the person's words.
-    gather: () => Promise<() => void>;
+    // what was written is kept, and then writes what `make` answers of
+    // the page as it then is, though the person has left it. Answers what
+    // puts its views back, unless they were changed again since. Rejects,
+    // writing nothing, where they could not be changed: with NotSaved
+    // where what was written is not kept, else with why, in the person's
+    // words.
+    gather: (
+      make: (now: Page) => { title?: string; blocks?: Block[] },
+    ) => Promise<() => void>;
   };
   setShare: (grants: Grant[] | undefined, restricted?: boolean) => void;
   // Absent where the app has no role for the organization at large, or
@@ -283,31 +288,39 @@ export function PageView({
     sameLines(page.blocks, started.after.blocks)
       ? started
       : undefined;
-  // The page as it is once a write that was waited for is done; none
-  // once this screen is gone.
-  const latest = useRef<Page | null>(page);
-  useLayoutEffect(() => {
-    latest.current = page;
-  });
-  useLayoutEffect(
-    () => () => {
-      latest.current = null;
-    },
-    [],
-  );
-  const applying = useRef(false);
+  // The page a view is being written for.
+  const applying = useRef<string | null>(null);
   const [refused, setRefused] = useState<{ page: string; why: string }>();
   const start = async (template: BuiltinTemplate) => {
     const starts = actions.starts;
-    if (!starts || applying.current) return;
+    if (!starts || applying.current === page.id) return;
     setRefused(undefined);
+    // What the page said as the template was written over it.
+    let written: Pick<Started, "before" | "after"> | undefined;
+    const make = (now: Page) => {
+      const untouched = now.blocks.every(
+        (b) => b.type === "hidden" || (b.type === "p" && b.text === ""),
+      );
+      const lines = templateLines(template, t, viewer);
+      const change = {
+        ...(!now.title.trim() && { title: t(template.name) }),
+        // Lines written since the template was picked stay, below.
+        ...(lines.length > 0 && {
+          blocks: untouched ? lines : [...lines, ...now.blocks],
+        }),
+      };
+      const before = { title: now.title, blocks: now.blocks };
+      written = { before, after: { ...before, ...change } };
+      return change;
+    };
     let putBack: (() => void) | undefined;
-    // The view goes first: where it cannot be written nothing is, and
-    // the templates stay to be picked again.
-    if (template.gathers) {
-      applying.current = true;
+    if (!template.gathers) starts.write(make);
+    else {
+      // The view goes first: where it cannot be written nothing is, and
+      // the templates stay to be picked again.
+      applying.current = page.id;
       try {
-        putBack = await starts.gather();
+        putBack = await starts.gather(make);
       } catch (error) {
         const why =
           error instanceof NotSaved
@@ -318,31 +331,10 @@ export function PageView({
         setRefused({ page: page.id, why });
         return;
       } finally {
-        applying.current = false;
+        applying.current = null;
       }
     }
-    const now = latest.current;
-    // The person went elsewhere: the lines would be another page's.
-    if (now?.id !== page.id) return putBack?.();
-    const untouched = now.blocks.every(
-      (b) => b.type === "hidden" || (b.type === "p" && b.text === ""),
-    );
-    const lines = templateLines(template, t, viewer);
-    const change = {
-      ...(!now.title.trim() && { title: t(template.name) }),
-      // What was typed while the view was written stays, below.
-      ...(lines.length > 0 && {
-        blocks: untouched ? lines : [...lines, ...now.blocks],
-      }),
-    };
-    const before = { title: now.title, blocks: now.blocks };
-    if (Object.keys(change).length > 0) starts.write(change);
-    setStarted({
-      page: page.id,
-      before,
-      after: { ...before, ...change },
-      putBack,
-    });
+    if (written) setStarted({ page: page.id, ...written, putBack });
   };
   const takeBack =
     unstarted &&
@@ -353,7 +345,7 @@ export function PageView({
         after.title !== before.title ||
         !sameLines(after.blocks, before.blocks)
       )
-        actions.starts?.write(before);
+        actions.starts?.write(() => before);
       putBack?.();
     });
   const offered = [

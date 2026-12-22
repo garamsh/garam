@@ -328,6 +328,7 @@ export function PageScreen({
   const builtins: PropDef[] = BUILTINS.map((b) => ({
     ...b,
     name: t(b.name),
+    builtin: true,
   }));
   // A collection lists its pages by the built-in properties too, and
   // each of its pages has them.
@@ -382,21 +383,21 @@ export function PageScreen({
   // puts its views back, which leaves views changed again since alone.
   // Both wait for what was typed to be kept, since a view is written
   // over the page's version too.
+  // The page as the write left it, for what is written after it.
   const setSheet = async (change: (sheet: Sheet) => Sheet) => {
     const stored = await cowork.pages.get(id);
     const next = change(stored.sheet);
-    if (next === stored.sheet) return stored.sheet;
+    if (next === stored.sheet) return stored;
     const answered = await cowork.pages.setSheet(id, next, stored.version);
-    p.adopt(port.page(answered));
     changed();
-    return answered.sheet;
+    return answered;
   };
-  const gather = async () => {
+  const gather: NonNullable<PageActions["starts"]>["gather"] = async (make) => {
     let before: Sheet["views"] = null;
     let wrote: Sheet;
     try {
-      wrote = await p.afterSaves(() =>
-        setSheet((sheet) => {
+      await p.afterSaves(async () => {
+        const answered = await setSheet((sheet) => {
           before = sheet.views;
           const views = sheet.views ?? [];
           const table = views.find((v) => String(v.layout) === "table");
@@ -409,24 +410,30 @@ export function PageScreen({
               ...views.filter((v) => v !== table),
             ] as Sheet["views"],
           };
-        }),
-      );
+        });
+        wrote = answered.sheet;
+        return port.page(answered);
+      }, make);
     } catch (error) {
       if (error instanceof NotSaved) throw error;
       throw new Error(message(error, t));
     }
-    return () =>
-      quietly(
-        write(
-          p.afterSaves(() =>
-            setSheet((sheet) =>
+    const putBack = () =>
+      p
+        .afterSaves(async () =>
+          port.page(
+            await setSheet((sheet) =>
               JSON.stringify(sheet) === JSON.stringify(wrote)
                 ? { ...sheet, views: before }
                 : sheet,
             ),
           ),
-        ),
-      );
+        )
+        .catch((error: unknown) => {
+          if (!(error instanceof NotSaved)) throw error;
+          throw new Error(t("cowork.ui.templateUnsaved"));
+        });
+    return () => quietly(write(putBack()));
   };
   const actions: PageActions = {
     go: open,

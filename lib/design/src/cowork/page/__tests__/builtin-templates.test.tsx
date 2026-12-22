@@ -39,6 +39,14 @@ function server(at: Partial<Page> = {}, role: Role = "edit") {
     };
     return kept;
   };
+  // Another writer puts a line on the page.
+  const writeOther = (text: string) => {
+    kept = {
+      ...kept,
+      blocks: [{ id: "theirs", type: "p", text, by: "them" }],
+      version: kept.version + 1,
+    };
+  };
   const port = {
     getPage: async () => kept,
     roleOn: async () => role,
@@ -46,7 +54,7 @@ function server(at: Partial<Page> = {}, role: Role = "edit") {
     openLive: () => ({ close: () => {} }),
     changePage,
   } as unknown as CoworkPort;
-  return { port, changePage, writeView, kept: () => kept };
+  return { port, changePage, writeView, writeOther, kept: () => kept };
 }
 
 const own = [
@@ -55,7 +63,16 @@ const own = [
 ];
 
 const putBack = vi.fn();
-const gather = vi.fn(async () => putBack);
+type Make = Parameters<NonNullable<PageActions["starts"]>["gather"]>[0];
+type Gathering = (
+  p: ReturnType<typeof usePage>,
+  make: Make,
+) => Promise<() => void>;
+// Writes the view the page already has, and what follows it.
+const gather = vi.fn<Gathering>(async (p, make) => {
+  await p.afterSaves(async () => p.page as Page, make);
+  return putBack;
+});
 
 function Screen({
   port,
@@ -69,7 +86,7 @@ function Screen({
   templates?: typeof own;
   apply?: (id: string) => void;
   takesLines?: boolean;
-  gathering?: (p: ReturnType<typeof usePage>) => Promise<() => void>;
+  gathering?: Gathering;
   // The lines are drawn by the editor, to be typed in.
   editor?: boolean;
 }) {
@@ -90,7 +107,7 @@ function Screen({
     duplicate: none,
     applyTemplate: apply ?? none,
     ...(takesLines && {
-      starts: { write: p.write, gather: () => gathering(p) },
+      starts: { write: p.write, gather: (make) => gathering(p, make) },
     }),
     setShare: none,
     retrySave: none,
@@ -261,24 +278,24 @@ describe("the built-in templates", () => {
     let release = () => {};
     const held = new Promise<void>((done) => (release = done));
     const started = vi.fn();
-    const gathering = (p: ReturnType<typeof usePage>) =>
-      p.afterSaves(async () => {
+    const gathering = vi.fn<Gathering>(async (p, make) => {
+      await p.afterSaves(async () => {
         const over = s.kept().version;
         started();
         await held;
         if (s.kept().version !== over) throw new Error("stale view");
-        p.adopt(s.writeView("table"));
-        return putBack;
-      });
+        return s.writeView("table");
+      }, make);
+      return putBack;
+    });
     return { gathering, started, release: () => release() };
   };
 
   it("keeps the templates and says why where the views cannot be written", async () => {
     const s = server();
     const gathering = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("The server said no."))
-      .mockResolvedValue(putBack);
+      .fn<Gathering>(gather.getMockImplementation() as Gathering)
+      .mockRejectedValueOnce(new Error("The server said no."));
     mount(<Screen port={s.port} gathering={gathering} />);
     await waitFor(() => expect(offered()).not.toBeNull());
     await press("template.project");
@@ -298,8 +315,16 @@ describe("the built-in templates", () => {
   it("writes no view while what was typed cannot be kept", async () => {
     const s = server();
     s.changePage.mockRejectedValue(new Error("offline"));
-    const wrote = vi.fn(async () => putBack);
-    mount(<Screen port={s.port} gathering={(p) => p.afterSaves(wrote)} />);
+    const wrote = vi.fn(async () => s.writeView("table"));
+    mount(
+      <Screen
+        port={s.port}
+        gathering={async (p, make) => {
+          await p.afterSaves(wrote, make);
+          return putBack;
+        }}
+      />,
+    );
     await waitFor(() => expect(offered()).not.toBeNull());
     const field = screen.getByRole("textbox", { name: "title" });
     field.textContent = "Mine";
@@ -328,6 +353,57 @@ describe("the built-in templates", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("keeps a line another wrote as the view was written", async () => {
+    const s = server();
+    mount(
+      <Screen
+        port={s.port}
+        gathering={async (p, make) => {
+          await p.afterSaves(async () => {
+            s.writeOther("theirs");
+            return s.writeView("table");
+          }, make);
+          return putBack;
+        }}
+      />,
+    );
+    await waitFor(() => expect(offered()).not.toBeNull());
+    await press("template.project");
+    await waitFor(() => expect(s.changePage).toHaveBeenCalled());
+    expect(s.kept().blocks.at(-1)?.text).toBe("theirs");
+    expect(s.kept().blocks).toHaveLength(9);
+  });
+
+  it("finishes on a page the person leaves as the view is written", async () => {
+    const s = server();
+    const view = slowly(s);
+    const { unmount } = mount(
+      <Screen port={s.port} gathering={view.gathering} />,
+    );
+    await waitFor(() => expect(offered()).not.toBeNull());
+    await press("template.project");
+    await waitFor(() => expect(view.started).toHaveBeenCalled());
+    unmount();
+    view.release();
+    await waitFor(() => expect(s.kept().blocks).toHaveLength(8));
+    expect(s.kept().title).toBe("template.project");
+    expect(s.kept().view).toBe("table");
+  });
+
+  it("applies once where a template is pressed twice", async () => {
+    const s = server();
+    const view = slowly(s);
+    mount(<Screen port={s.port} gathering={view.gathering} />);
+    await waitFor(() => expect(offered()).not.toBeNull());
+    await press("template.project");
+    await press("template.project");
+    await press("template.meeting");
+    view.release();
+    await waitFor(() => expect(s.kept().blocks).toHaveLength(8));
+    expect(view.gathering).toHaveBeenCalledTimes(1);
+    expect(s.changePage).toHaveBeenCalledTimes(1);
+  });
+
   it("lets go of Ctrl+Z once a view was changed since", async () => {
     putBack.mockClear();
     const s = server({ title: "Mine" });
@@ -337,7 +413,7 @@ describe("the built-in templates", () => {
         port={s.port}
         gathering={async (p) => {
           adopt = p.adopt;
-          p.adopt(s.writeView("table"));
+          await p.afterSaves(async () => s.writeView("table"));
           return putBack;
         }}
       />,

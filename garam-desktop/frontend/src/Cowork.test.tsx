@@ -975,6 +975,7 @@ test("Ctrl+Z leaves views another writer changed, and a built-in column is not m
 
   const setSheet = vi.spyOn(space.pages, "setSheet");
   const [, status, , due] = screen.getAllByRole("columnheader");
+  expect(due.getAttribute("draggable")).toBe("false");
   fireEvent.dragStart(due);
   fireEvent.dragOver(status);
   fireEvent.drop(status);

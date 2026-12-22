@@ -3,6 +3,7 @@ import { Button } from "@garam/design/ui/button";
 import { BotIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 
+import { declaredAI, toldAt, useAIWords } from "./botAI";
 import { BotProfile, ClusterProfile, RegistrationProfile } from "./BotProfile";
 import { OfferForm, RegistrationCard, stateWord } from "./BotRegistration";
 import { type BotRow, BotTable } from "./BotTable";
@@ -61,6 +62,7 @@ function Bots({
 }: OrgBotsProps) {
   const t = useT();
   const format = useFormat();
+  const words = useAIWords(core);
   const read = useCallback(async () => {
     // What the organization last answered, then what is there to read.
     await core.refreshRegistrations().catch(() => {});
@@ -110,6 +112,7 @@ function Bots({
         avatar: bot.name,
         word: t(`state.${kind}`),
         dot: <Dot kind={kind} />,
+        ai: words(declaredAI(bot)),
         bot,
       };
     }),
@@ -119,6 +122,7 @@ function Bots({
       avatar: r.slug,
       word: t(stateWord(r.state)),
       dot: <Dot kind="notReady" />,
+      ai: words(r.ai),
     })),
     ...(placed.data ?? []).map(({ bot, state }): BotRow => ({
       id: bot.grn,
@@ -131,6 +135,7 @@ function Bots({
           className={`size-2.5 shrink-0 rounded-full ${state === "notChecked" ? TONE_DOT.neutral : TONE_DOT[BOT_STATUS[state].tone]}`}
         />
       ),
+      ai: words(bot.ai),
       where: bot.instanceName,
     })),
   ];
@@ -145,6 +150,7 @@ function Bots({
           core={core}
           name={bot.name}
           bot={bot}
+          told={toldAt(bot, data ?? [])}
           now={Date.now()}
           changed={botsChanged}
           paused={paused}

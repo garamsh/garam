@@ -111,7 +111,6 @@ export const ko: Record<Word, string> = {
   "settings.members": "구성원",
   "settings.connectors": "커넥터",
   "settings.advanced": "고급",
-  "settings.thisPc": "이 PC",
 
   "look.theme": "테마",
   "look.system": "시스템",

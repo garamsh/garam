@@ -1,6 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { BotIcon } from "lucide-react";
 
+import { declaredAI, toldAt, useAIWords } from "./botAI";
 import { BotProfile } from "./BotProfile";
 import { PersonalBotNotice } from "./PersonalBotNotice";
 import { type BotRow, BotTable } from "./BotTable";
@@ -40,6 +41,7 @@ export function BotList({
 }) {
   const t = useT();
   const format = useFormat();
+  const words = useAIWords(core);
   // The bots an organization's registration ended for: they stay the
   // owner's (ADR-0394).
   const registered = usePolled(core.registrations);
@@ -70,10 +72,12 @@ export function BotList({
       avatar: bot.name,
       word: t(`state.${kind}`),
       dot: <Dot kind={kind} />,
+      ai: words(declaredAI(bot)),
       note: left.has(bot.name) ? t("botList.left") : undefined,
       bot,
     };
   });
+  const opened = bots.find((bot) => bot.name === selected);
   return (
     <>
       {notice}
@@ -90,7 +94,8 @@ export function BotList({
             key={selected}
             core={core}
             name={selected}
-            bot={bots.find((bot) => bot.name === selected)}
+            bot={opened}
+            told={opened && toldAt(opened, registered.data ?? [])}
             now={Date.now()}
             changed={changed}
             paused={paused}

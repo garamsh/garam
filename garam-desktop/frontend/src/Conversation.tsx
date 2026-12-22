@@ -63,7 +63,7 @@ export function Conversation({
   draft,
   setDraft,
   where,
-  engine,
+  ai,
   profile,
   profiled = false,
   sent,
@@ -82,8 +82,8 @@ export function Conversation({
   setDraft: Dispatch<SetStateAction<string>>;
   // Where the other runs, once the core says.
   where?: string;
-  // The engine the other runs on, by name, where the catalog has it.
-  engine?: string;
+  // The company and model the other runs on, in words.
+  ai?: string;
   profile?: () => void;
   // The other's profile is open beside the chat.
   profiled?: boolean;
@@ -422,15 +422,15 @@ export function Conversation({
                 </Button>
               </>
             )}
-            {engine && (
+            {ai && (
               <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
-                {engine}
+                {ai}
               </span>
             )}
             <Button
               type="submit"
               size="icon"
-              className={engine ? "" : "ml-auto"}
+              className={ai ? "" : "ml-auto"}
               aria-label={t("conversation.send")}
               title={t("conversation.send")}
               disabled={sending || !sendable}

@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { declaredAI, useAIWords } from "./botAI";
 import { BotScreen } from "./BotScreen";
 import { BotSettings } from "./BotSettings";
 import { BotWork } from "./BotWork";
@@ -43,7 +44,7 @@ const startable = (bot: Bot) =>
   bot.available?.status !== "True" &&
   STARTED_ON_A_WORD.includes(bot.available?.reason ?? "");
 
-// Where a bot runs, as one small tag: this PC, or a cluster of the
+// Where a bot runs, as one small tag: its owner's PC, or a cluster of the
 // organization, which where names.
 export function PlaceTag({ where }: { where?: string }) {
   const t = useT();
@@ -54,7 +55,7 @@ export function PlaceTag({ where }: { where?: string }) {
       className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground"
     >
       <Icon aria-hidden className="size-3" />
-      {where === undefined ? t("settings.thisPc") : t("place.cluster")}
+      {where === undefined ? t("place.personalPc") : t("place.cluster")}
     </span>
   );
 }
@@ -136,13 +137,15 @@ function Panel({
   );
 }
 
-// The top of a profile: the bot drawn large, its name, how it is and
-// where it runs, and what can be done with it.
+// The top of a profile: the bot drawn large, its name, how it is,
+// where it runs and on which AI, and what can be done with it.
 function Top({
   avatar,
   name,
   state,
   where,
+  ai,
+  source,
   children,
 }: {
   avatar: string;
@@ -150,6 +153,9 @@ function Top({
   state: ReactNode;
   // The cluster it runs on; absent for this PC.
   where?: string;
+  // The company and model it runs on, in words, and who says so.
+  ai?: string;
+  source?: string;
   children: ReactNode;
 }) {
   return (
@@ -160,6 +166,8 @@ function Top({
         {state}
         <PlaceTag where={where} />
       </p>
+      {ai && <p className="text-[13px]">{ai}</p>}
+      {source && <p className="text-xs text-muted-foreground">{source}</p>}
       <div className="mt-2 flex flex-wrap justify-center gap-2">{children}</div>
     </div>
   );
@@ -183,6 +191,7 @@ export function BotProfile({
   core,
   name,
   bot,
+  told,
   now,
   changed,
   paused,
@@ -195,6 +204,8 @@ export function BotProfile({
   name: string;
   // Absent where the latest list no longer holds the Bot.
   bot?: Bot;
+  // When the bot's organization was told the AI it runs on now.
+  told?: string;
   now: number;
   // The Bot was changed: the list is read again.
   changed: () => void;
@@ -207,6 +218,7 @@ export function BotProfile({
 }) {
   const t = useT();
   const format = useFormat();
+  const words = useAIWords(core);
   const [asking, setAsking] = useState<
     "pause" | "stop-now" | "restart" | "delete"
   >();
@@ -279,6 +291,18 @@ export function BotProfile({
             <Dot kind={state.kind} />
             {t(`state.${state.kind}`)}
           </span>
+        }
+        ai={words(declaredAI(bot))}
+        source={
+          bot.harness &&
+          (told
+            ? t("ai.byPcAt", {
+                at: format.dateTime(told, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                }),
+              })
+            : t("ai.byPc"))
         }
       >
         {chat && <ChatButton chat={chat} />}
@@ -398,7 +422,7 @@ export function BotProfile({
 }
 
 // The profile of a bot an organization placed on one of its clusters:
-// how garam judges it and where it runs. This PC holds nothing more of
+// how garam judges it, where it runs and on which AI. This PC holds nothing more of
 // it (ADR-0303).
 export function ClusterProfile({
   core,
@@ -406,12 +430,14 @@ export function ClusterProfile({
   close,
   chat,
 }: {
-  core: Pick<HubCore, "chatBotAvailability" | "checkTasks">;
+  core: Pick<HubCore, "chatBotAvailability" | "checkTasks"> &
+    Pick<Core, "engines">;
   bot: ChatBot;
   close: () => void;
   chat?: () => void;
 }) {
   const t = useT();
+  const words = useAIWords(core);
   const read = useCallback(
     () =>
       core.chatBotAvailability(bot).then(
@@ -429,6 +455,7 @@ export function ClusterProfile({
         avatar={bot.grn}
         name={bot.name}
         where={bot.instanceName}
+        ai={words(bot.ai)}
         state={
           state && (
             <span className="flex items-center gap-1.5">

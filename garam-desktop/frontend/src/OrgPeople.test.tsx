@@ -191,7 +191,7 @@ test("People lists the bots on the organization's clusters with the others, and 
   expect(
     [...document.querySelectorAll("[aria-current]")].map((e) => e.textContent),
   ).toEqual(["CleoBot"]);
-  expect(screen.getByTitle("lab-1").textContent).toBe("Org cluster");
+  expect(screen.getByTitle("lab-1").textContent).toBe("Organization cluster");
   fireEvent.click(screen.getByRole("button", { name: "People" }));
   expect(screen.queryByRole("button", { name: /^CleoBot$/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "All" }));

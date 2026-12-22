@@ -49,6 +49,8 @@ const busy: Bot = {
   origin: Origin.OriginFile,
   revision: "",
   role: "Reviews pull requests",
+  harness: "claude-code",
+  model: "",
   stopped: false,
   stopping: false,
   available: { status: "True", reason: "Available", since: AT },

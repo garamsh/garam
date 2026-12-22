@@ -13,12 +13,6 @@ import (
 const (
 	// MaxTaskNoteRunes is the longest the note of a move is.
 	MaxTaskNoteRunes = 2000
-	// MaxQuestionRunes is the longest the question of an ask is.
-	MaxQuestionRunes = 200
-	// MaxAskOptions is how many answers an ask offers.
-	MaxAskOptions = 4
-	// MaxAskOptionRunes is the longest an answer an ask offers is.
-	MaxAskOptionRunes = 50
 )
 
 // The refusals of a move on a task.
@@ -32,7 +26,7 @@ var (
 	ErrTaskTo = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.task_to",
 		"the move names who the task goes to, and that is not whoever makes it", nil)
 	ErrTaskNote = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.task_note",
-		"the move says why in a note, or asks one question with up to 4 answers", nil)
+		"the move says why in a note, and only an assign and an ask carry a question", nil)
 	ErrOrigin = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.origin",
 		"an origin names a message, a comment or a page", nil)
 )
@@ -85,10 +79,10 @@ const (
 	MoveProgress Move = "progress"
 	// MoveWait is the assignee waiting on something outside.
 	MoveWait Move = "wait"
-	// MoveAsk is the assignee needing someone's answer to go on.
+	// MoveAsk is the assignee needing someone's answer to go on. Any
+	// later move out of the review it leaves, but the answer, goes on
+	// without one: its keeper withdraws what the assignee asked.
 	MoveAsk Move = "ask"
-	// MoveAnswer is whoever was asked answering.
-	MoveAnswer Move = "answer"
 	// MoveReturn is the assignee giving it back, with the reason.
 	MoveReturn Move = "return"
 	// MoveFinish is the task being done.
@@ -103,7 +97,6 @@ type party uint8
 const (
 	partyAssignee party = 1 << iota
 	partyRequester
-	partyNext
 )
 
 // moveRule is what a move asks of the task and of whoever makes it.
@@ -120,11 +113,10 @@ var open = []Status{StatusPlanned, StatusDoing, StatusWaiting}
 // moves are the rules of every move but assign, which any writer of the
 // page makes.
 var moves = map[Move]moveRule{
-	MoveTake:     {from: []Status{StatusPlanned, StatusWaiting}, by: partyAssignee, to: StatusDoing},
+	MoveTake:     {from: []Status{StatusPlanned, StatusWaiting, StatusReview}, by: partyAssignee, to: StatusDoing},
 	MoveProgress: {from: []Status{StatusDoing}, by: partyAssignee, to: StatusDoing, note: true},
 	MoveWait:     {from: []Status{StatusPlanned, StatusDoing}, by: partyAssignee, to: StatusWaiting, note: true},
 	MoveAsk:      {from: open, by: partyAssignee, to: StatusReview},
-	MoveAnswer:   {from: []Status{StatusReview}, by: partyNext | partyRequester, to: StatusPlanned, note: true},
 	MoveReturn:   {from: open, by: partyAssignee, to: StatusReview, note: true},
 	MoveFinish:   {from: append(slices.Clone(open), StatusReview), by: partyAssignee | partyRequester, to: StatusDone},
 	MoveReopen:   {from: []Status{StatusDone}, by: partyAssignee | partyRequester, to: StatusPlanned},
@@ -132,7 +124,7 @@ var moves = map[Move]moveRule{
 
 // Moves are the moves, in the order a client offers them.
 var Moves = []Move{
-	MoveTake, MoveProgress, MoveWait, MoveAsk, MoveAnswer, MoveReturn, MoveFinish, MoveReopen, MoveAssign,
+	MoveTake, MoveProgress, MoveWait, MoveAsk, MoveReturn, MoveFinish, MoveReopen, MoveAssign,
 }
 
 // Is reports whether the page is a task: it has an assignee.
@@ -178,6 +170,15 @@ func (t Task) StageFor(viewer string) Stage {
 	}
 }
 
+// Calls reports whether the task counts in viewer's number: it is their
+// turn, and it is not one they gave themselves and have yet to begin.
+// asked is that a question the viewer answers is open, which counts
+// whoever gave the task.
+func (t Task) Calls(viewer string, asked bool) bool {
+	return t.StageFor(viewer) == StageYours &&
+		(asked || t.status() != StatusPlanned || t.RequestedBy != viewer)
+}
+
 // parties is what who is to the task. Whoever answers for it is a party
 // as whoever asked for it is.
 func (t Task) parties(who string) party {
@@ -191,16 +192,13 @@ func (t Task) parties(who string) party {
 	if who == t.RequestedBy || who == t.Accountable {
 		p |= partyRequester
 	}
-	if who == t.Next {
-		p |= partyNext
-	}
 	return p
 }
 
 // MaySetNext reports whether who may name whoever the task waits on: a
 // party to it. Whoever manages the page may too, which its keeper asks.
 func (t Task) MaySetNext(who string) bool {
-	return t.parties(who) != 0
+	return t.parties(who) != 0 || who != "" && who == t.Next
 }
 
 // MovesOf are the moves who may make now, in the order of [Moves].
@@ -270,45 +268,68 @@ func (t Task) assign(who, to string) (Task, error) {
 	return t, nil
 }
 
-// Ask is what an ask asks: one question, what helps answer it, and the
-// answers it offers. An answer is not held to them.
-type Ask struct {
-	Question string   `json:"question"`
-	Detail   string   `json:"detail,omitempty"`
-	Options  []string `json:"options,omitempty"`
+// Answers reports whether who may answer an open question askedBy asked
+// with the task: in review, whoever it waits on answers what the
+// assignee asked, and otherwise the assignee answers what others asked.
+// They need only read the page, nobody answers in their place, and
+// nobody answers their own question or one of a task that is done.
+func (t Task) Answers(who, askedBy string) bool {
+	if !t.Is() || who == "" || who == askedBy {
+		return false
+	}
+	switch t.status() {
+	case StatusDone:
+		return false
+	case StatusReview:
+		return who == t.Next && askedBy == t.Assignee
+	default:
+		return who == t.Assignee
+	}
 }
 
-func (a Ask) check() error {
-	if !phrase(a.Question, MaxQuestionRunes) || utf8.RuneCountInString(a.Detail) > MaxTaskNoteRunes || !text(a.Detail) ||
-		len(a.Options) > MaxAskOptions {
-		return ErrTaskNote
+// Answered is the task after who answered askedBy's question and no
+// other one who [Task.Answers] is open: the assignee's turn again where
+// they had asked, and otherwise the turn of whoever asked for the task,
+// or of askedBy where the assignee asked for it themselves.
+func (t Task) Answered(who, askedBy string) (Task, error) {
+	if !t.Is() {
+		return Task{}, ErrTask
 	}
-	seen := map[string]bool{}
-	for _, o := range a.Options {
-		if seen[o] || !phrase(o, MaxAskOptionRunes) {
-			return ErrTaskNote
-		}
-		seen[o] = true
+	if !t.Answers(who, askedBy) {
+		return Task{}, ErrTaskParty
 	}
-	return nil
+	if t.status() == StatusReview {
+		t.Status, t.Next = StatusPlanned, ""
+		return t, nil
+	}
+	t.Status, t.Next = StatusReview, t.RequestedBy
+	if t.Next == "" || t.Next == who {
+		t.Next = askedBy
+	}
+	return t, nil
 }
 
-// phrase says whether s is 1 to limit characters of text on one line,
-// not only spaces.
-func phrase(s string, limit int) bool {
-	return strings.TrimSpace(s) != "" && utf8.RuneCountInString(s) <= limit && line(s)
+// Withdrawn is the task after askedBy took back a question nobody had
+// answered: an assignee who no longer asks goes on with it, and any
+// other question leaves the task where it was.
+func (t Task) Withdrawn(askedBy string) Task {
+	if t.Is() && t.status() == StatusReview && askedBy == t.Assignee {
+		t.Status, t.Next = StatusDoing, ""
+	}
+	return t
 }
 
 // CheckSaid refuses what a move says where it says too much or too
-// little: an ask carries a question and no other move does, and a move
-// that must say why carries a note.
-func (m Move) CheckSaid(note string, ask *Ask) error {
-	if utf8.RuneCountInString(note) > MaxTaskNoteRunes || !text(note) || (ask != nil) != (m == MoveAsk) ||
+// little: an ask asks a question, an assign may, and no other move
+// does, and a move that must say why carries a note.
+func (m Move) CheckSaid(note string, ask *Question) error {
+	if utf8.RuneCountInString(note) > MaxTaskNoteRunes || !text(note) ||
+		m == MoveAsk && ask == nil || ask != nil && m != MoveAsk && m != MoveAssign ||
 		moves[m].note && strings.TrimSpace(note) == "" {
 		return ErrTaskNote
 	}
 	if ask != nil {
-		return ask.check()
+		return ask.Check()
 	}
 	return nil
 }

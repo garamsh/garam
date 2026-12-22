@@ -46,7 +46,18 @@ func TestTaskStageFor_SaysWhoseTurnItIs(t *testing.T) {
 	}
 }
 
-func TestTaskApply_AsksAnswersAndFinishes(t *testing.T) {
+func TestTaskCalls_LeavesOutWhatOneGaveOneself(t *testing.T) {
+	assert.True(t, given(cowork.StatusPlanned, "").Calls(jin, false))
+	assert.False(t, given(cowork.StatusPlanned, "").Calls(hana, false))
+	own := cowork.Task{Status: cowork.StatusPlanned, Assignee: hana, RequestedBy: hana}
+	assert.Equal(t, cowork.StageYours, own.StageFor(hana))
+	assert.False(t, own.Calls(hana, false))
+	assert.True(t, own.Calls(hana, true), "a bot asks its owner in the owner's own task")
+	own.Status, own.Next = cowork.StatusReview, hana
+	assert.True(t, own.Calls(hana, false))
+}
+
+func TestTaskApply_AsksWaitsAndFinishes(t *testing.T) {
 	task, err := cowork.Task{}.Apply(cowork.MoveAssign, hana, jin)
 	require.NoError(t, err)
 	assert.Equal(t, given(cowork.StatusPlanned, ""), task)
@@ -60,9 +71,9 @@ func TestTaskApply_AsksAnswersAndFinishes(t *testing.T) {
 		{cowork.MoveTake, jin, "", given(cowork.StatusDoing, "")},
 		{cowork.MoveProgress, jin, "", given(cowork.StatusDoing, "")},
 		{cowork.MoveAsk, jin, "", given(cowork.StatusReview, hana)},
-		{cowork.MoveAnswer, hana, "", given(cowork.StatusPlanned, "")},
+		{cowork.MoveTake, jin, "", given(cowork.StatusDoing, "")},
 		{cowork.MoveAsk, jin, mina, given(cowork.StatusReview, mina)},
-		{cowork.MoveAnswer, mina, "", given(cowork.StatusPlanned, "")},
+		{cowork.MoveTake, jin, "", given(cowork.StatusDoing, "")},
 		{cowork.MoveWait, jin, "", given(cowork.StatusWaiting, "")},
 		{cowork.MoveReturn, jin, "", given(cowork.StatusReview, hana)},
 		{cowork.MoveFinish, hana, "", given(cowork.StatusDone, "")},
@@ -89,9 +100,7 @@ func TestTaskApply_RefusesAMoveThatIsNotTheirs(t *testing.T) {
 		{"the requester takes it up", given(cowork.StatusPlanned, ""), cowork.MoveTake, hana, "", cowork.ErrTaskParty},
 		{"a stranger finishes it", given(cowork.StatusDoing, ""), cowork.MoveFinish, mina, "", cowork.ErrTaskParty},
 		{"nobody finishes it", given(cowork.StatusDoing, ""), cowork.MoveFinish, "", "", cowork.ErrTaskParty},
-		{"the assignee answers their own ask", given(cowork.StatusReview, hana), cowork.MoveAnswer, jin, "", cowork.ErrTaskParty},
 		{"whoever was asked finishes it", given(cowork.StatusReview, mina), cowork.MoveFinish, mina, "", cowork.ErrTaskParty},
-		{"an answer to nothing", given(cowork.StatusDoing, ""), cowork.MoveAnswer, hana, "", cowork.ErrTaskMove},
 		{"a done task taken up", given(cowork.StatusDone, ""), cowork.MoveTake, jin, "", cowork.ErrTaskMove},
 		{"an unknown move", given(cowork.StatusDoing, ""), "steal", jin, "", cowork.ErrTaskMove},
 		{"an ask of oneself", given(cowork.StatusDoing, ""), cowork.MoveAsk, jin, jin, cowork.ErrTaskTo},
@@ -124,7 +133,7 @@ func TestTaskAssign_KeepsWhoFirstAskedAndATaskThatIsDone(t *testing.T) {
 }
 
 func TestTaskMovesOf_AreTheOnesApplyTakes(t *testing.T) {
-	assert.Equal(t, []cowork.Move{cowork.MoveAnswer, cowork.MoveFinish}, given(cowork.StatusReview, hana).MovesOf(hana))
+	assert.Equal(t, []cowork.Move{cowork.MoveFinish}, given(cowork.StatusReview, hana).MovesOf(hana))
 	for _, status := range cowork.Statuses {
 		for _, who := range []string{hana, jin, mina, "user/nobody", ""} {
 			task := given(status, "")
@@ -160,32 +169,68 @@ func TestTaskMaySetNext_IsAPartys(t *testing.T) {
 	}
 }
 
-func TestMoveCheckSaid_HoldsWhatTheMoveSays(t *testing.T) {
-	ask := &cowork.Ask{Question: "Two minutes or thirty seconds?", Options: []string{"Two minutes", "Thirty seconds"}}
-	require.NoError(t, cowork.MoveAsk.CheckSaid("", ask))
-	require.NoError(t, cowork.MoveReturn.CheckSaid("not mine to change", nil))
-	require.NoError(t, cowork.MoveFinish.CheckSaid("", nil))
-
+func TestTaskAnswered_HandsTheTurnBack(t *testing.T) {
+	own := cowork.Task{Status: cowork.StatusPlanned, Assignee: hana, RequestedBy: hana}
+	asked := own
+	asked.Status, asked.Next = cowork.StatusReview, jin
 	tests := []struct {
-		name string
-		move cowork.Move
-		note string
-		ask  *cowork.Ask
+		name    string
+		task    cowork.Task
+		who     string
+		askedBy string
+		want    cowork.Task
 	}{
-		{"a return with no reason", cowork.MoveReturn, " ", nil},
-		{"an answer that says nothing", cowork.MoveAnswer, "", nil},
-		{"an ask with no question", cowork.MoveAsk, "help", nil},
-		{"a question on a finish", cowork.MoveFinish, "", ask},
-		{"a note too long", cowork.MoveFinish, strings.Repeat("x", cowork.MaxTaskNoteRunes+1), nil},
-		{"a question on two lines", cowork.MoveAsk, "", &cowork.Ask{Question: "one\ntwo"}},
-		{"five answers", cowork.MoveAsk, "", &cowork.Ask{Question: "which?", Options: []string{"1", "2", "3", "4", "5"}}},
-		{"one answer twice", cowork.MoveAsk, "", &cowork.Ask{Question: "which?", Options: []string{"1", "1"}}},
+		{"whoever the assignee asked", given(cowork.StatusReview, mina), mina, jin, given(cowork.StatusPlanned, "")},
+		{"the assignee of a task sent with one", given(cowork.StatusPlanned, ""), jin, hana, given(cowork.StatusReview, hana)},
+		{"the assignee while doing it", given(cowork.StatusDoing, ""), jin, hana, given(cowork.StatusReview, hana)},
+		{"the assignee another writer asked", given(cowork.StatusPlanned, ""), jin, mina, given(cowork.StatusReview, hana)},
+		{"the assignee of their own task", own, hana, jin, asked},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.ErrorIs(t, tt.move.CheckSaid(tt.note, tt.ask), cowork.ErrTaskNote)
+			got, err := tt.task.Answered(tt.who, tt.askedBy)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
 		})
 	}
+	for name, refused := range map[string]struct {
+		task    cowork.Task
+		who     string
+		askedBy string
+		want    error
+	}{
+		"the assignee their own question":         {given(cowork.StatusReview, hana), jin, jin, cowork.ErrTaskParty},
+		"whoever sent it their own question":      {given(cowork.StatusReview, hana), hana, hana, cowork.ErrTaskParty},
+		"the next what the assignee is to answer": {given(cowork.StatusReview, mina), mina, hana, cowork.ErrTaskParty},
+		"whoever asked for a task not theirs":     {given(cowork.StatusDoing, ""), hana, mina, cowork.ErrTaskParty},
+		"anyone once it is done":                  {given(cowork.StatusDone, ""), jin, hana, cowork.ErrTaskParty},
+		"nobody":                                  {given(cowork.StatusReview, ""), "", jin, cowork.ErrTaskParty},
+		"a page nobody was given":                 {cowork.Task{}, hana, jin, cowork.ErrTask},
+	} {
+		_, err := refused.task.Answered(refused.who, refused.askedBy)
+		assert.ErrorIs(t, err, refused.want, name)
+	}
+}
+
+func TestTaskWithdrawn_LetsTheAssigneeGoOn(t *testing.T) {
+	assert.Equal(t, given(cowork.StatusDoing, ""), given(cowork.StatusReview, mina).Withdrawn(jin))
+	assert.Equal(t, given(cowork.StatusPlanned, ""), given(cowork.StatusPlanned, "").Withdrawn(hana))
+	assert.Equal(t, given(cowork.StatusReview, hana), given(cowork.StatusReview, hana).Withdrawn(hana))
+}
+
+func TestMoveCheckSaid_HoldsWhatTheMoveSays(t *testing.T) {
+	ask := &cowork.Question{Text: "Two minutes?", Buttons: buttons("Yes")}
+	require.NoError(t, cowork.MoveAsk.CheckSaid("", ask))
+	require.NoError(t, cowork.MoveAssign.CheckSaid("", ask))
+	require.NoError(t, cowork.MoveAssign.CheckSaid("", nil))
+	require.NoError(t, cowork.MoveReturn.CheckSaid("not mine to change", nil))
+	require.NoError(t, cowork.MoveFinish.CheckSaid("", nil))
+
+	assert.ErrorIs(t, cowork.MoveReturn.CheckSaid(" ", nil), cowork.ErrTaskNote)
+	assert.ErrorIs(t, cowork.MoveAsk.CheckSaid("help", nil), cowork.ErrTaskNote)
+	assert.ErrorIs(t, cowork.MoveFinish.CheckSaid("", ask), cowork.ErrTaskNote)
+	assert.ErrorIs(t, cowork.MoveFinish.CheckSaid(strings.Repeat("x", cowork.MaxTaskNoteRunes+1), nil), cowork.ErrTaskNote)
+	assert.ErrorIs(t, cowork.MoveAsk.CheckSaid("", &cowork.Question{}), cowork.ErrQuestion)
 }
 
 func TestParseOrigin_ReadsWhatStringWrites(t *testing.T) {

@@ -1,6 +1,9 @@
 # ADR 0320: An automation is a resource with a spec and a status, kept as a markdown file whose head is the spec, and its signals come in a CloudEvents envelope
 
-> Status: accepted
+> Status: accepted; amended by
+> [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
+> (an automation of a bot signed in with a subscription is kept and does
+> not run)
 > Date: 2026-12-15
 
 Drafted for #2950, under the decision of #2465 (section 2 of its

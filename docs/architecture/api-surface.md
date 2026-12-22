@@ -883,11 +883,15 @@ The browser listener's contract is versioned by its paths
   ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
   `listMyCoworkTasks`, `listMyDoneCoworkTasks` and
   `listMyCoworkNotices` read every organization of the caller at once,
-  `createCoworkTask` and `moveCoworkTask` change a task, and
-  `pageOnly` on a share names one page without those under it.
+  `createCoworkTask` and `moveCoworkTask` change a task and send a
+  question with it, `listCoworkQuestions`, `answerCoworkQuestion` and
+  `withdrawCoworkQuestion` are what becomes of one,
+  `listCoworkPageTasks` reads the tasks a body links to,
+  `withoutTasks` leaves tasks out of the tree, and `pageOnly` on a
+  share names one page without those under it.
   garam-server answers 404 on them until it pins the revision that
   carries them and serves them. A task's rules are
-  `lib/cowork/task.go`'s.
+  `lib/cowork/task.go`'s and a question's `lib/cowork/question.go`'s.
 - **A refusal is an RFC 9457 problem**, `application/problem+json`:
   `type` `about:blank`, `title` the reason phrase, `status`, `detail`
   for a person and `instance` the request's path, with `kind`,

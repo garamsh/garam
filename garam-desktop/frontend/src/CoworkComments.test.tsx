@@ -116,25 +116,30 @@ test("a page opened at a comment shows its conversation", async () => {
 });
 
 test.each([
-  ["a page not shared", false, true],
+  ["a page never shared", false, true],
   ["a page shared from this PC", true, false],
-])("a task is offered of a comment on %s: %s", async (_, shared, offered) => {
-  const space = sample();
-  const sharing = await space.sharing("n-Readme");
-  space.sharing = async () => ({ ...sharing, shared });
-  page(space, async () => conversations(), {
-    id: "n-Readme",
-    comment: "c1",
-  });
+])(
+  "signed out, a task is offered of a comment on %s: %s",
+  async (_, shared, offered) => {
+    const space = sample();
+    space.sharing = async () => {
+      throw new Error("signed out");
+    };
+    space.shared = async () => shared;
+    page(space, async () => conversations(), {
+      id: "n-Readme",
+      comment: "c1",
+    });
 
-  const window = await screen.findByRole("dialog", { name: "All comments" });
-  await within(window).findByText("Ship it on Friday");
-  await waitFor(() =>
-    expect(
-      !!within(window).queryByRole("button", { name: "Make a task" }),
-    ).toBe(offered),
-  );
-});
+    const window = await screen.findByRole("dialog", { name: "All comments" });
+    await within(window).findByText("Ship it on Friday");
+    await waitFor(() =>
+      expect(
+        !!within(window).queryByRole("button", { name: "Make a task" }),
+      ).toBe(offered),
+    );
+  },
+);
 
 test("a missing copy is said in a line, what was read stays, and the sharing is forgotten only once confirmed", async () => {
   const forgetShare = vi.fn(async () => {});
@@ -153,7 +158,9 @@ test("a missing copy is said in a line, what was read stays, and the sharing is 
   fireEvent.click(await button("Forget the sharing"));
   const ask = within(await screen.findByRole("alertdialog"));
   expect(
-    ask.getByText(/If another account shared it, that sharing goes on/),
+    ask.getByText(
+      /do not forget it here: sign in with that account and end the sharing/,
+    ),
   ).toBeTruthy();
   fireEvent.click(ask.getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());

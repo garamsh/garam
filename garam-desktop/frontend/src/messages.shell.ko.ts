@@ -162,6 +162,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.server_property":
     "태스크가 누구를 기다리는지, 누가 맡겼는지, 무엇에서 만들었는지는 태스크의 단계로만 바뀝니다.",
   "error.cowork.task_moved": "읽은 뒤에 태스크가 바뀌었습니다.",
+  "error.held_task.not_allowed":
+    "태스크는 보냈지만 항상 허용은 저장하지 못했습니다.",
   "error.held_task.unknown": "이 태스크는 더 이상 보류되어 있지 않습니다.",
   "error.held_task.moved":
     "봇이 쓴 뒤에 태스크나 페이지가 바뀌어 보내지 않았습니다.",

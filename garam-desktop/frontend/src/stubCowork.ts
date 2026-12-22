@@ -369,6 +369,9 @@ export function fakeCowork(
     >(),
     sharings: new Map<string, PageSharing>(),
     sharing: async (id: string) => ({ ...sharingOf(id) }),
+    ...(storage === "pc" && {
+      shared: async (id: string) => !!sharingOf(id).shared,
+    }),
     setShares: async (
       id: string,
       shares: Parameters<CoworkSpace["setShares"]>[1],

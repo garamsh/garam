@@ -1,8 +1,10 @@
 package daemon
 
 import (
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -177,9 +179,9 @@ func TestHandler_ServesTheLoginsNewsToTheOwnerAlone(t *testing.T) {
 		for _, tt := range []struct {
 			owners []int
 			code   int
-		}{{[]int{1000}, http.StatusOK}, {nil, http.StatusForbidden}} {
-			h := NewHandler(s, func() []int { return []int{1000} }, tt.owners, nil)
-			r := httptest.NewRequestWithContext(v1alpha1.WithPeer(t.Context(), 1000), http.MethodGet, "/daemon/v1alpha1/accounts/claude-code"+path, http.NoBody)
+		}{{[]int{os.Geteuid()}, http.StatusOK}, {nil, http.StatusForbidden}} {
+			h := NewHandler(s, func() []int { return []int{os.Geteuid()} }, tt.owners, slog.New(slog.DiscardHandler))
+			r := httptest.NewRequestWithContext(screenPeer(t), http.MethodGet, "/daemon/v1alpha1/accounts/claude-code"+path, http.NoBody)
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, r)
 			assert.Equal(t, tt.code, w.Code, path)

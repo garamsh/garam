@@ -11,7 +11,11 @@
 > superseded in part by
 > [ADR-0385](./0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)
 > (nothing of the personal Cowork is held in memory where no keychain
-> answers)
+> answers);
+> superseded in part by
+> [ADR-0398](./0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
+> (decision 18's last sentence: a personal bot does an organization's
+> task as its assignee's errand, not built)
 > Date: 2026-12-22
 
 Drafted for the task and Inbox bundle of the first release. sauce

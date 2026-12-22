@@ -669,6 +669,20 @@ once the registered bot's record carries the value (#2779;
   rows, with its owner and the owner's other bots, and garam answers a
   bot in an organization, which is shown none of them. What an entry
   says of itself is material.
+- **Decided, not built: a personal bot does a task its owner is the
+  assignee of** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+  The owner's pick starts a chat of garam's fixed words and the task's
+  ID, as "check now" does; the task's words reach the bot as material
+  alone. It runs in a second local bot kept for that organization, with
+  a memory of its own and none of the person's connectors, secrets,
+  documents or chats, and its tools hold that one task. One press is one
+  run: a failure, a comment, a schedule and another bot start none. It
+  waits for the engine's folder to be divided between bots, and a PC in
+  developer mode runs none.
+- **Decided, not built: the core tells garam what its bots are doing**
+  when that changes, in one request for all of them, and every 30
+  seconds that it is still there (ADR-0398 decisions 5 and 6). A daemon
+  that has not answered for 15 seconds makes them offline.
 - Mail garam carries here keeps the mark the message server put on it
   (`messages.standing`: `in_org`, `out_of_org` or `unknown`), which the
   hub stores and never works out. The Inbox shows it on each message
@@ -1090,6 +1104,10 @@ signs.
   entries go: the desktop keeps and reads none, and deletes the entries
   an earlier release wrote at each start (ADR-0374).
 - The desktop declares a bot to garam when it makes one.
+- **Decided, not built:** a declaration names the PC by an ID it drew,
+  and a PC binds, replaces and deletes its own records alone. A personal
+  bot's token for garam's own routes names the errand it is for
+  (ADR-0398 decisions 12 and 14).
 - Three switches stop a bot: its owner, this PC's session, and the one
   bot, which is apart from the daemon's stop flag.
 
@@ -1100,6 +1118,9 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
+  — not built: a personal bot does its owner's task in an organization,
+  apart from the person's things
 - [ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
   — not built: what a bot may do to other bots is switches on its
   profile, a PC's kept in `hub.db`

@@ -36,13 +36,22 @@ export function useTaskScreenEnv({
   >([]);
   useEffect(() => {
     let current = true;
-    // Names fall back to the ones a task carries.
-    cowork.people().then(
-      (all) => current && setPeople(all),
-      () => undefined,
-    );
+    // Names fall back to the ones a task carries, and one not read is
+    // read again as the person comes back.
+    const read = () =>
+      void cowork.people().then(
+        (all) => {
+          if (!current) return;
+          removeEventListener("focus", read);
+          setPeople(all);
+        },
+        () => undefined,
+      );
+    addEventListener("focus", read);
+    read();
     return () => {
       current = false;
+      removeEventListener("focus", read);
     };
   }, [cowork]);
   const open = useRef<(page: string) => void>(() => {});

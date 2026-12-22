@@ -171,8 +171,8 @@ export function Inbox({
   openLink = () => {},
 }: {
   core: HubCore;
-  // The Cowork the tasks and the notices of pages are read from; without
-  // tasks in it, neither is shown.
+  // The Cowork the tasks and the notices of pages are read from;
+  // without tasks in it, neither is shown.
   cowork?: CoworkCore;
   // Who is signed in.
   account?: string;
@@ -855,7 +855,10 @@ export function Inbox({
                       size="sm"
                       className="self-start"
                       onClick={() =>
-                        openCowork(notice.cowork.org ?? "", notice.cowork.page!)
+                        openCowork(
+                          notice.cowork.org ?? "",
+                          notice.cowork.page ?? "",
+                        )
                       }
                     >
                       {t("inbox.openInCowork")}

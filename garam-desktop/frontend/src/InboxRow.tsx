@@ -3,8 +3,9 @@ import type { Standing } from "./hub";
 import { Affiliation, folded, StandingMark } from "./InboxThread";
 
 // One row of the column: what it says and when; under that who sent it,
-// their organization or what stands in its place, and why it came, which
-// a plain message does not say. The organization's name gives way first where the row is narrow.
+// their organization or what stands in its place, and why it came,
+// which a plain message does not say. The organization's name gives way
+// first where the row is narrow.
 export function Row({
   current,
   open,

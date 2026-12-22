@@ -29,8 +29,8 @@ const unsentBlob = "unsent"
 // Unsent answers what is kept unsent beside this Cowork's pages.
 func (s *Store) Unsent() *Unsent { return &Unsent{vault: s.vault} }
 
-// unsent is the record, keyed inside it since a reply's key holds spaces
-// and slashes and names no file.
+// unsent is the record, keyed inside it since a reply's key holds
+// spaces and slashes and names no file.
 type unsent struct {
 	Drafts  map[string]unsentDraft `json:"drafts"`
 	Replies map[string]string      `json:"replies"`

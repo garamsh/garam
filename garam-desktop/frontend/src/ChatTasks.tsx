@@ -25,12 +25,14 @@ import type { Entry } from "./hub";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";
 import { cardsMade, type Card } from "./cardsMade";
+import type { TaskCalls } from "./tasks";
 import { usePolled } from "./usePolled";
 import { useTaskScreenEnv } from "./useTaskScreenEnv";
 
 export interface ChatTasksProps {
-  // One whose tasks is there; a chat is given none otherwise.
+  // A chat is given none of this where the Cowork keeps no tasks.
   cowork: CoworkCore;
+  calls: TaskCalls;
   // The organization whose chat it is, empty for the person's own.
   space: string;
   account?: string;
@@ -50,10 +52,10 @@ const firstLine = (text: string) =>
     .find((line) => line.trim() !== "")
     ?.trim() ?? "";
 
-// The tasks of one chat: a task is made from a message's menu, and drawn
-// under the message as a card that opens the shared small window. A
-// message this PC alone keeps gives an organization's task no origin, so
-// that card is known to this run of the app alone.
+// The tasks of one chat: a task is made from a message's menu, and
+// drawn under the message as a card that opens the shared small window.
+// A message this PC alone keeps gives an organization's task no origin,
+// so that card is known to this run of the app alone.
 export function ChatTasks({
   chat,
   other,
@@ -84,10 +86,9 @@ function Messages({
   children: (of: (entry: Entry) => MessageTasks) => ReactNode;
 }) {
   const t = useT();
-  const { cowork, space, account } = chat;
+  const { calls, space, account } = chat;
   const env = useEnv();
-  const calls = cowork.tasks!;
-  const port = env.tasks!.port;
+  const port = env.tasks?.port;
   const page = `chat/${other}`;
   const drafts = useDrafts(page);
   const made = cardsMade.of(calls, space, account);
@@ -102,7 +103,7 @@ function Messages({
   const byMessage = useMemo(() => {
     const out = new Map<string, Card[]>();
     for (const task of personal.data ?? []) {
-      const message = task.origin!.slice("chat/".length);
+      const message = task.origin?.slice("chat/".length) ?? "";
       out.set(message, [
         ...(out.get(message) ?? []),
         { page: task.page, title: task.title, stage: task.stage },
@@ -112,7 +113,7 @@ function Messages({
   }, [personal.data]);
 
   const send = async (draft: TaskDraft) => {
-    if (!takeToSend(draft.id)) return;
+    if (!port || !takeToSend(draft.id)) return;
     try {
       const task = await port.createTask({
         ...taskOf(draft),
@@ -139,10 +140,10 @@ function Messages({
         .filter((one) => !known.some((k) => k.page === one.page)),
     ];
     const kept = drafts.drafts.find((d) => d.after.id === entry.id);
-    const start = (on: HTMLElement) => {
+    const start = (on: HTMLElement, writer: string) => {
       const draft = kept ?? {
         id: crypto.randomUUID(),
-        writer: drafts.writer!,
+        writer,
         page,
         after: { id: entry.id, text: "", at: 0 },
         title: cut(firstLine(entry.body), MAX_TITLE),
@@ -155,10 +156,12 @@ function Messages({
     };
     // A task is made by someone known: who is signed in, and who they
     // are in the space.
-    const can = !!drafts.writer && env.viewer !== "";
+    const writer = env.viewer === "" ? undefined : drafts.writer;
     const open = writing && kept?.id === writing.id ? writing : undefined;
     return {
-      menu: can && <MessageMenu kept={!!kept} start={start} />,
+      menu: writer && (
+        <MessageMenu kept={!!kept} start={(on) => start(on, writer)} />
+      ),
       cards: (
         <>
           {cards.map((card) => (

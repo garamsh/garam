@@ -46,8 +46,8 @@ export function Forget(): $CancellablePromise<void> {
 }
 
 /**
- * KeepDraft keeps a task being written, whole: the page reads it back as
- * it gave it.
+ * KeepDraft keeps a task being written, whole: the page reads it back
+ * as it gave it.
  */
 export function KeepDraft(space: string, draft: json$0.RawMessage): $CancellablePromise<void> {
     return $Call.ByID(2748348497, space, draft);

@@ -161,9 +161,12 @@ export function Conversation({
     );
   };
 
-  const transcript = (of?: (entry: Entry) => MessageTasks) => (
+  const transcript = (
+    shownEntries: Entry[],
+    of?: (entry: Entry) => MessageTasks,
+  ) => (
     <Transcript
-      entries={entries!}
+      entries={shownEntries}
       left={other.id}
       names={(id) => (id === other.id ? other.name : t("conversation.you"))}
       marked={shown?.message}
@@ -237,10 +240,10 @@ export function Conversation({
           {entries &&
             (tasks ? (
               <ChatTasks chat={tasks} other={other.id}>
-                {transcript}
+                {(of) => transcript(entries, of)}
               </ChatTasks>
             ) : (
-              transcript()
+              transcript(entries)
             ))}
           {events && events.length > 0 && (
             <section>

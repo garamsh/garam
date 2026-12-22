@@ -249,7 +249,8 @@ export function taskPort(
       );
       if (answered.settled)
         throw new QuestionSettled(questionModel(answered.settled));
-      return taskModel(answered.task!);
+      if (!answered.task) throw new Error("the answer carried no task");
+      return taskModel(answered.task);
     },
     withdrawQuestion: (page, question) =>
       task(calls.withdraw(space, page, question)),

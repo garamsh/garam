@@ -22,8 +22,8 @@ export const taskKey = (task: document.Task) =>
 
 const nothingRead = async () => undefined;
 
-// The tasks that name the person, in every space: the open ones, and the
-// done ones once they are asked for. Without tasks, none are read.
+// The tasks that name the person, in every space: the open ones, and
+// the done ones once they are asked for. Without tasks, none are read.
 export function useInboxTasks(calls: TaskCalls | undefined) {
   const [doneOpen, setDoneOpen] = useState(false);
   const read = useCallback(
@@ -115,7 +115,7 @@ export function TaskRows({
           </li>
         )}
         {stages.map((stage) => {
-          const of = list!.tasks.filter((one) => one.stage === stage);
+          const of = (list?.tasks ?? []).filter((one) => one.stage === stage);
           const word = t(`cowork.task.stage.${stage}` as Word);
           return (
             <li key={stage}>
@@ -236,10 +236,11 @@ export function TaskPane({
   const [moving, setMoving] = useState(false);
   const [refused, setRefused] = useState<Refusal>();
   const reopen = async () => {
+    if (!tasks) return;
     setMoving(true);
     setRefused(undefined);
     try {
-      await tasks!.port.moveTask(task.page, {
+      await tasks.port.moveTask(task.page, {
         move: "reopen",
         over: task.last.id,
       });

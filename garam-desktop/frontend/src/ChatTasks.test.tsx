@@ -84,7 +84,7 @@ const show = (space: string, over: Partial<TaskCalls>) => {
   };
   render(
     <ChatTasks
-      chat={{ cowork, space, account: "u1", openLink: () => {} }}
+      chat={{ cowork, calls, space, account: "u1", openLink: () => {} }}
       other="ada"
     >
       {(of) => (

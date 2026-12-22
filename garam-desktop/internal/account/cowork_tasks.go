@@ -28,8 +28,8 @@ func taskRefusal(resp *http.Response, body []byte) error {
 	return &document.Refused{Status: resp.StatusCode, Err: err}
 }
 
-// taskAnswer carries what a task call answered into T, or reads why there
-// is no answer.
+// taskAnswer carries what a task call answered into T, or reads why
+// there is no answer.
 func taskAnswer[T any](err error, resp *http.Response, body []byte, got any, ok bool) (T, error) {
 	var out T
 	switch {

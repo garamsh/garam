@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"log/slog"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -35,8 +36,8 @@ func (s *CoworkUnsentService) Drafts(space, page string) ([]json.RawMessage, err
 	return s.store.Drafts(space, page)
 }
 
-// KeepDraft keeps a task being written, whole: the page reads it back as
-// it gave it.
+// KeepDraft keeps a task being written, whole: the page reads it back
+// as it gave it.
 func (s *CoworkUnsentService) KeepDraft(space string, draft json.RawMessage) error {
 	var named struct {
 		ID   string `json:"id"`
@@ -68,4 +69,11 @@ func (s *CoworkUnsentService) DropReply(space, key string) error {
 
 // Forget forgets what the account being left wrote for its
 // organizations. The person's own space keeps its own.
-func (s *CoworkUnsentService) Forget() error { return s.store.ForgetOrganizations() }
+func (s *CoworkUnsentService) Forget() error {
+	err := s.store.ForgetOrganizations()
+	if err != nil {
+		// The page goes on leaving the account whatever this answers.
+		slog.Error("what an account left unsent was not forgotten", "error", err)
+	}
+	return err
+}

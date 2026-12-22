@@ -20,8 +20,8 @@ import (
 
 // tasksAPI is the platform's task routes as far as the desktop reaches
 // them: organization acme's task "p", whose question "old" is already
-// answered; a move refused with a code; the person's tasks on two pages.
-// The sign-in routes are shopAPI's.
+// answered; a move refused with a code; the person's tasks on two
+// pages. The sign-in routes are shopAPI's.
 type tasksAPI struct {
 	signIn shopAPI
 	sent   []string

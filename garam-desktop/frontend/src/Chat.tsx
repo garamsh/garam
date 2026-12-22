@@ -348,6 +348,7 @@ export function Chat({
             cowork?.tasks &&
             openLink && {
               cowork,
+              calls: cowork.tasks,
               space: scope?.id ?? "",
               account,
               openCowork,

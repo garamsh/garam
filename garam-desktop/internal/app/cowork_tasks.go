@@ -15,8 +15,8 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// OrgTasks is the organizations' tasks as the signed-in person reads and
-// moves them.
+// OrgTasks is the organizations' tasks as the signed-in person reads
+// and moves them.
 type OrgTasks interface {
 	OrgPageTasks(ctx context.Context, org, page string) ([]document.Task, error)
 	OrgTask(ctx context.Context, org, page string) (document.Task, error)

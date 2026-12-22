@@ -33,10 +33,25 @@ export function Change(space: string, id: string, edit: document$0.CoworkPageEdi
 }
 
 /**
+ * Children answers the pages under parent alone, in their order,
+ * without their bodies.
+ */
+export function Children(space: string, parent: string): $CancellablePromise<document$0.CoworkPage[] | null> {
+    return $Call.ByID(1076605394, space, parent);
+}
+
+/**
  * Create makes a blank page under parent after the sibling after.
  */
 export function Create(space: string, parent: string, after: string): $CancellablePromise<document$0.CoworkPage> {
     return $Call.ByID(2514551133, space, parent, after);
+}
+
+/**
+ * CreateDrawer makes a blank drawer at the top after the sibling after.
+ */
+export function CreateDrawer(space: string, after: string): $CancellablePromise<document$0.CoworkPage> {
+    return $Call.ByID(2821198856, space, after);
 }
 
 /**
@@ -71,7 +86,7 @@ export function Page(space: string, id: string): $CancellablePromise<document$0.
  * Pages answers every page of space outside the trash, or those in it,
  * without their bodies.
  */
-export function Pages(space: string, trashed: boolean): $CancellablePromise<document$0.CoworkPage[] | null> {
+export function Pages(space: string, trashed: boolean): $CancellablePromise<document$0.CoworkPageList> {
     return $Call.ByID(1482509791, space, trashed);
 }
 
@@ -84,10 +99,11 @@ export function Purge(id: string): $CancellablePromise<void> {
 }
 
 /**
- * QueryView answers a page's children as its view of layout has them.
+ * QueryView answers a page's children as its view of layout has them,
+ * in the order of sort where one is given.
  */
-export function QueryView(space: string, id: string, layout: cowork$0.Layout): $CancellablePromise<document$0.CoworkPage[] | null> {
-    return $Call.ByID(2982714214, space, id, layout);
+export function QueryView(space: string, id: string, layout: cowork$0.Layout, sort: cowork$0.SortKey | null): $CancellablePromise<document$0.CoworkPage[] | null> {
+    return $Call.ByID(2982714214, space, id, layout, sort);
 }
 
 /**

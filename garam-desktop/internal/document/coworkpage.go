@@ -38,6 +38,23 @@ type CoworkPage struct {
 	Role string `json:"role"`
 	// CommentsState is nil where nothing tells of the page's comments.
 	CommentsState *CommentsState `json:"commentsState,omitempty"`
+	// File is set on a file page.
+	File *CoworkPageFile `json:"file,omitempty"`
+}
+
+// CoworkPageList is the pages of a space, and what was read of the
+// space with them.
+type CoworkPageList struct {
+	Pages []CoworkPage `json:"pages"`
+	// Drawers says the space is known to keep drawers: this PC's always,
+	// an organization's where its server says so.
+	Drawers bool `json:"drawers"`
+}
+
+// CoworkPageFile is what a list tells of a file page's file.
+type CoworkPageFile struct {
+	Type string `json:"type"`
+	Size int64  `json:"size"`
 }
 
 // CoworkPageEdit is a change of a page's title, its body or both, over

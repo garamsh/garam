@@ -20,6 +20,13 @@ exclude:
   streamCoworkLive: a server-sent event stream the editor renders, not an answer a command prints
   streamPresence: a server-sent event stream the apps draw, not an answer a command prints
   reportMyRunner: a PC's word for the bots it runs, which only the app that runs them knows
+  listMyErrands: the errands a PC is to run, by the ID the app drew for it (ADR-0398)
+  getMyErrand: what a PC deletes an errand's workspace by (ADR-0398)
+  takeMyErrand: the app begins a run with a key it holds in memory (ADR-0398)
+  keepMyErrandRun: a run's own word with its token, which only the app that runs it holds (ADR-0398)
+  endMyErrandRun: a PC's word for a run it had, which only the app that ran it knows (ADR-0398)
+  askMyOwner: a bot's call with its errand's token, which the CLI never holds (ADR-0398)
+  handBackToMyOwner: a bot's call with its errand's token, which the CLI never holds (ADR-0398)
   getIssuerConfiguration: the OIDC discovery document a service reads, which the CLI never calls (ADR-0141)
   getIssuerKeys: the key set a service verifies tokens against, which the CLI never calls (ADR-0141)
   requestIssuerToken: a registered client's or a service's call at the issuer; the CLI signs in by the device grant and exchanges no token (ADR-0141, ADR-0340)

@@ -13,6 +13,7 @@ import type {
   Span,
   Value,
   Version,
+  ViewSort,
   ViewType,
 } from "@garam/design/cowork/port/model";
 import type { CoworkPort, Named } from "@garam/design/cowork/port/port";
@@ -144,9 +145,38 @@ export const withoutTasks = (pages: Page[]) => {
   return pages.filter((page) => !ofTask(page));
 };
 
+// The pages that are neither a file under a page nor under one
+// (ADR-0388 decision 4). A file at the top stays.
+export const withoutFiles = (pages: Page[]) => {
+  const under = new Map(pages.map((page) => [page.id, page]));
+  const inFile = (page: Page | undefined): boolean =>
+    !!page &&
+    ((!!page.file && !!page.parent) || inFile(under.get(page.parent ?? "")));
+  return pages.filter((page) => !inFile(page));
+};
+
+// The facts of a page a list sorts by, as the core names them.
+const SORTS = {
+  title: "title",
+  changed: ".changed",
+  type: ".type",
+  size: ".size",
+} as const;
+
+const sortKey = (sort: ViewSort | undefined) =>
+  sort && sort.by !== "order"
+    ? {
+        property: SORTS[sort.by],
+        direction: sort.desc ? ("descending" as const) : ("ascending" as const),
+      }
+    : undefined;
+
 export interface Port extends CoworkPort {
   // Every page outside the trash, or in it, without its lines.
   all: (trashed?: boolean) => Promise<Page[]>;
+  // Whether the space is known to keep drawers, as the pages last read
+  // outside the trash said; false before any were.
+  drawers: () => boolean;
   // The page as the core last answered it.
   stored: (id: string) => StoredPage | undefined;
   // How a page shows the pages inside it on this PC.
@@ -226,6 +256,11 @@ export function coworkPort(
       collection,
       ...choice,
       order: stored.order,
+      drawer:
+        stored.kind === "page" &&
+        !stored.parent &&
+        stored.sheet?.drawer === true,
+      ...(stored.file && { file: stored.file }),
       ...(stored.commentsState && { commentsState: stored.commentsState }),
       by: stored.editor,
       at: Date.parse(stored.changedAt),
@@ -270,9 +305,12 @@ export function coworkPort(
     return page;
   };
 
+  let drawers = false;
   const all = async (trashed = false) => {
     const known = [...held.values()].filter((p) => !!p.trashedAt === trashed);
-    const listed = await cowork.pages.list(trashed);
+    const read = await cowork.pages.list(trashed);
+    const listed = read.pages;
+    if (!trashed) drawers = read.drawers;
     // A list is every page the person may read: one held that it no
     // longer names is held no more.
     const named = new Set(listed.map((p) => p.id));
@@ -287,6 +325,17 @@ export function coworkPort(
       held.set(stored.id, merged);
       return model(merged);
     });
+  };
+
+  // A server that knows no drawers answers a sheet without the mark;
+  // the page it made or changed stays.
+  const marked = (stored: StoredPage, on: boolean) => {
+    const page = keep(stored);
+    if (on && stored.sheet?.drawer !== true)
+      throw Object.assign(new Error("no drawers"), {
+        code: "cowork.drawer_unknown",
+      });
+    return page;
   };
 
   const versionAt = (id: string, at: number) => {
@@ -325,6 +374,7 @@ export function coworkPort(
         .filter((one) => has(one.name, query))
         .map((one) => ({ id: one.id, name: one.name }))
         .sort(startsFirst(query)),
+    drawers: () => drawers,
     stored: (id) => held.get(id),
     page: keep,
     choose: (id, choice) => {
@@ -339,14 +389,30 @@ export function coworkPort(
     },
     listPages: async (parent, options) => {
       const pages = await all(options?.trashed);
-      const asked = options?.withoutTasks ? withoutTasks(pages) : pages;
+      const worked = options?.withoutTasks ? withoutTasks(pages) : pages;
+      const asked = options?.withoutFiles ? withoutFiles(worked) : worked;
       return options?.trashed
         ? asked
         : asked.filter((p) => p.parent === parent);
     },
     getPage,
-    createPage: async (parent, after) =>
-      keep(await call(cowork.pages.create(parent ?? "", after ?? ""))),
+    createPage: async (parent, after, options) =>
+      options?.drawer
+        ? marked(await call(cowork.pages.createDrawer(after ?? "")), true)
+        : keep(await call(cowork.pages.create(parent ?? "", after ?? ""))),
+    setDrawer: async (id, on) => {
+      const now = await call(cowork.pages.get(id));
+      return marked(
+        await call(
+          cowork.pages.setSheet(
+            id,
+            { ...now.sheet, drawer: on } as Sheet,
+            now.version,
+          ),
+        ),
+        on,
+      );
+    },
     changePage: async (id, change, version) => {
       // A canvas's body is drawn, not written in lines.
       const written =
@@ -429,14 +495,18 @@ export function coworkPort(
         },
       };
     },
-    queryView: async (id, view) => ({
-      pages:
-        // The core answers a calendar every page inside, so the days it
-        // shows are not asked for.
-        view === "list"
-          ? (await call(all())).filter((p) => p.parent === id)
-          : (await call(cowork.pages.queryView(id, view))).map(keep),
-    }),
+    queryView: async (id, view, options) => {
+      // The core answers a calendar every page inside, so the days it
+      // shows are not asked for; a list in its own order is the pages
+      // held.
+      const sort = sortKey(options?.sort);
+      return {
+        pages:
+          view === "list" && !sort
+            ? (await call(all())).filter((p) => p.parent === id)
+            : (await call(cowork.pages.queryView(id, view, sort))).map(keep),
+      };
+    },
     roleOn: async (id) =>
       ((held.get(id) ?? (await cowork.pages.get(id))).role as Role) || null,
     listShares: async (id) => {

@@ -47,6 +47,7 @@ export function CommentBox({
     setText: setHtml,
     sent,
     unkept,
+    unread,
   } = useUnsent(about, store, initial);
   // By what it is about: a window closed and opened again meanwhile
   // sends it no second time.
@@ -88,7 +89,12 @@ export function CommentBox({
   };
   const why = long
     ? "comment.tooLong"
-    : (failed ?? (unkept ? "comment.unkept" : undefined));
+    : (failed ??
+      (unread
+        ? "comment.unsentUnread"
+        : unkept
+          ? "comment.unkept"
+          : undefined));
 
   return (
     <div

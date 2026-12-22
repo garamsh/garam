@@ -376,6 +376,9 @@ export interface Thread {
   count: number;
   lastAt: number;
   place?: Place;
+  // Set on one that is on this PC alone while its page is shared
+  // (ADR-0379 decision 12). garam knows of none.
+  unshared?: true;
 }
 
 export interface CommentList {

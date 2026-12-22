@@ -31,6 +31,12 @@ export type CommentWord =
   | "comment.wordsGone"
   | "comment.unsaved"
   | "comment.unkept"
+  | "comment.unsent"
+  | "comment.unsentUnread"
+  | "comment.copy"
+  | "comment.discard"
+  | "comment.unshared"
+  | "comment.openOrigin"
   | "comment.unreached"
   | "comment.notFound"
   | `comment.failed.${Refusal}`;

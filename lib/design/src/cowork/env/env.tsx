@@ -39,7 +39,8 @@ export interface TaskEnv {
 
 // An app's comments (ADR-0379), given as its tasks are.
 export interface CommentEnv {
-  port: CommentPort;
+  // `roleOn` tells whether the page of a task takes the person's reply.
+  port: CommentPort & Pick<CoworkPort, "roleOn">;
   t: (word: CommentWord, vars?: Record<string, string | number>) => string;
 }
 

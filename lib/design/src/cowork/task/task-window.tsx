@@ -9,7 +9,7 @@ import { SaidBy } from "../comments/said";
 import { plain } from "../editor/blocks";
 import { inlineIn } from "../editor/inline";
 import { useEnv, useT } from "../env/env";
-import type { Block, Comment, Question, Task } from "../port/model";
+import type { Block, Comment, Question, Role, Task } from "../port/model";
 import { refusalOf } from "../port/port";
 import { type Opener, SmallWindow } from "../window/small-window";
 import { useTaskEnv } from "./env";
@@ -39,11 +39,25 @@ const drawnOf = (questions: Question[]) => {
 
 // A reply on a task is a comment about its page as a whole (ADR-0379
 // decision 10). What is sent here is shown over the box; the rest is on
-// the page.
+// the page. There is no box for someone who may not comment on that
+// page, or while it is not known whether they may.
 function Reply({ page }: { page: string }) {
   const { comments } = useEnv();
   const [sent, setSent] = useState<Comment>();
-  if (!comments) return null;
+  const [role, setRole] = useState<Role | null>(null);
+  const roles = comments?.port;
+  useEffect(() => {
+    if (!roles) return;
+    let current = true;
+    roles.roleOn(page).then(
+      (role) => current && setRole(role),
+      () => current && setRole(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [roles, page]);
+  if (!comments || role === null || role === "view") return null;
   const { t, port } = comments;
   return (
     <>
@@ -70,6 +84,38 @@ function Reply({ page }: { page: string }) {
         }}
       />
     </>
+  );
+}
+
+// The way back to the conversation a task was made from (ADR-0379
+// decision 10), for someone who may read its page.
+function FromComment({ origin }: { origin: string }) {
+  const { comments } = useEnv();
+  const { port } = useTaskEnv();
+  const [, page, thread] = /^comment\/([^/]+)\/([^/]+)$/.exec(origin) ?? [];
+  const [readable, setReadable] = useState<string>();
+  useEffect(() => {
+    if (!page) return;
+    let current = true;
+    port.getPage(page).then(
+      () => current && setReadable(page),
+      // Not read or not to be read: the way is not offered.
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [port, page]);
+  if (!comments || !page || !thread || readable !== page) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => comments.port.openComment(page, thread)}
+      className="-ml-2 self-start text-muted-foreground touch:h-11"
+    >
+      {comments.t("comment.openOrigin")}
+    </Button>
   );
 }
 
@@ -159,6 +205,7 @@ export function TaskWindow({
               {read.beginning}
             </p>
           )}
+          {task.origin && <FromComment origin={task.origin} />}
           {drawn.map((q) => (
             <QuestionCard
               key={q.id}

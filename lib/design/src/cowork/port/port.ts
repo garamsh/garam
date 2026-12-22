@@ -61,6 +61,8 @@ export interface CommentPort extends ReplyStore {
     thread: string,
     resolved: boolean,
   ): Promise<Comment>;
+  // Goes to the page with a conversation open in it.
+  openComment(page: string, thread: string): void;
 }
 
 // What the screens of tasks (ADR-0377) reach. An app that has them gives

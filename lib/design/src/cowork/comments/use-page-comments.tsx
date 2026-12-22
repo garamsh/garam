@@ -19,7 +19,14 @@ import {
   stretchOf,
 } from "../editor/places";
 import { useEnv } from "../env/env";
-import type { Comment, Page, PlaceDraft, Role, Thread } from "../port/model";
+import type {
+  Block,
+  Comment,
+  Page,
+  PlaceDraft,
+  Role,
+  Thread,
+} from "../port/model";
 import { canEdit, type Pages } from "../tree/tree";
 import { type Opener, SmallWindow } from "../window/small-window";
 import { CommentBox } from "./box";
@@ -42,10 +49,17 @@ export interface PageDoor {
   // A comment to open the page at, as a notice names it. Another object
   // opens it again.
   openAt?: { comment: string };
+  // False on a page whose comments no task is made of: the copy of a
+  // personal page, and that page while it is shared (ADR-0379 decision
+  // 10).
+  makesTasks?: boolean;
 }
 
 // The most characters a conversation is on (ADR-0379 decision 1).
 const MAX_QUOTE = 2000;
+
+const onWords = (read?: OpenThreads) =>
+  !!read?.threads.some((x) => x.place?.start !== undefined);
 
 // The words a new conversation is on, and the body they are in.
 interface Chosen {
@@ -142,27 +156,31 @@ export function usePageComments({
   const [view, setView] = useState<View | null>(null);
   const mayComment = on && current && role !== null && role !== "view";
 
-  const laid = useMemo(
-    () =>
-      layOut(
-        on ? page.blocks : [],
-        (id) => pages[id]?.title || say("untitled"),
-      ),
-    [on, page.blocks, pages, say],
-  );
-
   // The list that was read, with the body its places are in. The page on
   // the screen may be ahead of it, so it is taken when the two are the
   // same version, and followed from there.
   const [held, setHeld] = useState<{ read: OpenThreads; body: string }>();
-  if (read && saved && read.version === page.version && held?.read !== read)
-    setHeld({ read, body: laid.markdown });
-
   const shown = view?.page === page.id ? view : null;
   const begun = shown?.kind === "begin" ? shown.chosen : undefined;
+
+  const lay = useCallback(
+    (blocks: Block[]) =>
+      layOut(blocks, (id) => pages[id]?.title || say("untitled")),
+    [pages, say],
+  );
+  // Where each line stands is worked out with every letter typed, so
+  // only while there are words to find by it.
+  const sought = on && (onWords(read) || onWords(held?.read) || !!begun);
+  const laid = useMemo(
+    () => (sought ? lay(page.blocks) : undefined),
+    [sought, lay, page.blocks],
+  );
+  if (read && saved && read.version === page.version && held?.read !== read)
+    setHeld({ read, body: laid?.markdown ?? "" });
+
   const marked = useMemo(() => {
     const out: Marked = new Map();
-    if (!current) return out;
+    if (!current || !laid) return out;
     const add = (
       id: string,
       at: { start: number; end: number },
@@ -261,7 +279,7 @@ export function usePageComments({
       kind: "begin",
       page: page.id,
       words: range,
-      chosen: saved ? chosenIn(page, laid, range) : undefined,
+      chosen: saved ? chosenIn(page, lay(page.blocks), range) : undefined,
       opener: {
         element: line,
         back: line.isContentEditable ? undefined : (bubble ?? undefined),
@@ -281,11 +299,7 @@ export function usePageComments({
       // What was typed just before is part of the body they are in.
       const kept = await door.saved();
       if (!kept) return "comment.unsaved";
-      chosen = chosenIn(
-        kept,
-        layOut(kept.blocks, (id) => pages[id]?.title || say("untitled")),
-        was.words,
-      );
+      chosen = chosenIn(kept, lay(kept.blocks), was.words);
       if (!chosen) return "comment.wordsGone";
     }
     if ([...chosen.place.quote].length > MAX_QUOTE) return "comment.wordsLong";
@@ -320,7 +334,8 @@ export function usePageComments({
   const takeTasks = useCallback((begin: typeof beginTask.current) => {
     beginTask.current = begin;
   }, []);
-  const mayMakeTask = !!tasks && current && canEdit(role);
+  const mayMakeTask =
+    !!tasks && door?.makesTasks !== false && current && canEdit(role);
   const makeTask = useCallback(
     (thread: string, first: Comment) => {
       setView(null);

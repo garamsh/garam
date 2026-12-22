@@ -45,8 +45,10 @@ export function useComments(page: Page) {
   const { id, version } = page;
   const revision = page.commentsState?.revision;
 
+  // The page shown now: a call made on another one may end after it.
+  const shown = useRef<string>(undefined);
   const reread = useCallback(async () => {
-    if (!port) return;
+    if (!port || shown.current !== id) return;
     const mine = ++turn.current;
     try {
       const list = await wholeList(port, id, {});
@@ -59,11 +61,10 @@ export function useComments(page: Page) {
     }
   }, [port, id]);
 
-  const first = useRef<string>(undefined);
   useEffect(() => {
     const again = () => void reread();
-    const wait = setTimeout(again, first.current === id ? REST : 0);
-    first.current = id;
+    const wait = setTimeout(again, shown.current === id ? REST : 0);
+    shown.current = id;
     addEventListener("focus", again);
     return () => {
       clearTimeout(wait);

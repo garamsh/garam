@@ -337,6 +337,56 @@ describe("a task's window", () => {
     expect(screen.queryByRole("textbox", { name: "comment.reply" })).toBeNull();
   });
 
+  it.each([
+    ["may only view its page", async () => "view" as const],
+    ["may not open its page", async () => null],
+    [
+      "is not known to have a role there",
+      async () => {
+        throw new TypeError("offline");
+      },
+    ],
+  ])("takes no reply from someone who %s", async (_, role) => {
+    const comments = commentEnv();
+    comments.port.roleOn.mockImplementation(role);
+    show("[](node:t1)", taskEnv({ tasks: [makeTask("t1")] }), {
+      env: { comments },
+    });
+    await userEvent.click(await line(/Task t1/));
+    await screen.findByText("How it begins");
+    await waitFor(() =>
+      expect(comments.port.roleOn).toHaveBeenCalledWith("t1"),
+    );
+    await act(async () => {});
+    expect(screen.queryByRole("textbox", { name: "comment.reply" })).toBeNull();
+  });
+
+  it("goes back to the conversation it was made from, where that can be read", async () => {
+    const comments = commentEnv();
+    const made = makeTask("t1", { origin: "comment/plan/c-1" });
+    show("[](node:t1)", taskEnv({ tasks: [made] }), { env: { comments } });
+    await userEvent.click(await line(/Task t1/));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "comment.openOrigin" }),
+    );
+    expect(comments.port.openComment).toHaveBeenCalledWith("plan", "c-1");
+    cleanup();
+    const shut = taskEnv({ tasks: [made] });
+    const read = shut.port.getPage.getMockImplementation()!;
+    shut.port.getPage.mockImplementation(async (id) => {
+      if (id === "plan") throw Object.assign(new Error("no"), { status: 403 });
+      return read(id);
+    });
+    show("[](node:t1)", shut, { env: { comments } });
+    await userEvent.click(await line(/Task t1/));
+    await screen.findByText("How it begins");
+    await act(async () => {});
+    expect(shut.port.getPage).toHaveBeenCalledWith("plan");
+    expect(
+      screen.queryByRole("button", { name: "comment.openOrigin" }),
+    ).toBeNull();
+  });
+
   it("closes where its line is pressed again", async () => {
     show("[](node:t1)", taskEnv({ tasks: [makeTask("t1")] }));
     await userEvent.click(await line(/Task t1/));

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "../../ui/button";
+import { plain } from "../editor/blocks";
 import { ago, useEnv, useName, useT } from "../env/env";
 import type { Comment, Thread } from "../port/model";
+import { LeftWords } from "../window/left-words";
+import { useUnsent } from "../window/unsent";
 import { CommentBox } from "./box";
 import { useCalled, useCommentEnv, whyNot } from "./env";
 import { Said } from "./said";
@@ -33,6 +36,21 @@ export function Unreached({ comment }: { comment: Comment }) {
           .join(", "),
       })}
     </p>
+  );
+}
+
+// The reply that was being written in a conversation that takes none.
+function LeftReply({ id }: { id: string }) {
+  const { t, port } = useCommentEnv();
+  const { text, setText } = useUnsent(`reply/${id}`, port);
+  return (
+    <LeftWords
+      text={plain(text.replace(/<br>/g, "\n"))}
+      label={t("comment.unsent")}
+      copy={t("comment.copy")}
+      discard={t("comment.discard")}
+      drop={() => setText("")}
+    />
   );
 }
 
@@ -114,7 +132,12 @@ export function Conversation({
   const thread = read ? read.thread : known;
   const comments = read?.comments ?? (known ? [known.first] : []);
   if (read && !thread)
-    return <p className="text-muted-foreground">{t("comment.notFound")}</p>;
+    return (
+      <>
+        <p className="text-muted-foreground">{t("comment.notFound")}</p>
+        <LeftReply id={id} />
+      </>
+    );
   const first = thread?.first;
   const resolved = first?.resolved;
   const resolve = async () => {
@@ -129,6 +152,7 @@ export function Conversation({
       <div className="flex items-center text-muted-foreground">
         <span className="flex-1">
           {t("comment.count", { n: thread?.count ?? comments.length })}
+          {thread?.unshared && ` · ${t("comment.unshared")}`}
         </span>
         {makeTask && first && !first.deleted && (
           <Button
@@ -175,12 +199,15 @@ export function Conversation({
         </p>
       )}
       {resolved ? (
-        <p className="text-xs text-muted-foreground">
-          {t("comment.resolvedBy", {
-            who: called(resolved.by),
-            when: ago(say, resolved.at),
-          })}
-        </p>
+        <>
+          <p className="text-xs text-muted-foreground">
+            {t("comment.resolvedBy", {
+              who: called(resolved.by),
+              when: ago(say, resolved.at),
+            })}
+          </p>
+          <LeftReply id={id} />
+        </>
       ) : (
         mayComment &&
         thread && (

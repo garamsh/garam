@@ -69,12 +69,14 @@ function Screen({
   port,
   id,
   openAt,
+  makesTasks,
   preview,
 }: {
   port: CoworkPort;
   id: string;
   preview?: boolean;
   openAt?: PageDoor["openAt"];
+  makesTasks?: boolean;
 }) {
   const held = usePage(port, id);
   if (!held.page) return null;
@@ -99,7 +101,7 @@ function Screen({
       actions={
         { go: none, setBlocks: held.setBlocks } as unknown as PageActions
       }
-      comments={{ saved: held.saved, reread: held.reread, openAt }}
+      comments={{ saved: held.saved, reread: held.reread, openAt, makesTasks }}
       body={(blocks, readOnly) => (
         <Blocks
           page={{ ...page, blocks }}
@@ -134,6 +136,7 @@ async function show(
     held?: Parameters<typeof commentEnv>[0];
     env?: Partial<CoworkEnv>;
     openAt?: PageDoor["openAt"];
+    makesTasks?: boolean;
     preview?: boolean;
   } = {},
 ) {
@@ -150,6 +153,7 @@ async function show(
       port={page.port}
       id={id}
       openAt={over.openAt}
+      makesTasks={over.makesTasks}
       preview={over.preview}
     />,
     {
@@ -259,6 +263,16 @@ describe("beginning a conversation on some words", () => {
     expect(lines().map((l) => l.innerHTML)).toEqual(before);
     expect(page.calls.changePage).not.toHaveBeenCalled();
     expect(md(page.now().blocks)).toBe(BODY);
+  });
+
+  it("marks the words while it is begun, also as the first of its page", async () => {
+    await show();
+    choose("month");
+    expect(marks()).toEqual([]);
+    await userEvent.click(button(/comment\.make/));
+    expect(marks()).toEqual([""]);
+    await userEvent.keyboard("{Escape}");
+    expect(marks()).toEqual([]);
   });
 
   it("is the one thing offered to someone who may comment and not write", async () => {
@@ -675,6 +689,61 @@ describe("a conversation", () => {
         title: "First words",
       }),
     );
+  });
+
+  it("offers no task on a page whose comments make none", async () => {
+    await show({
+      held: two(),
+      env: { tasks: taskEnv() },
+      makesTasks: false,
+    });
+    await open();
+    expect(
+      screen.queryByRole("button", { name: "comment.makeTask" }),
+    ).toBeNull();
+  });
+
+  it("leaves what was being written to read and copy where it was deleted", async () => {
+    const user = userEvent.setup();
+    const { comments } = await show({ held: two() });
+    await open();
+    write(box("comment.reply"), "My answer");
+    await comments.deleteComment("", "t");
+    comments.addComment.mockRejectedValue(refused(404));
+    fireEvent.keyDown(box("comment.reply"), { key: "Enter" });
+    expect(await screen.findByText("comment.notFound")).toBeVisible();
+    const mine = box("comment.unsent");
+    expect(mine).toHaveValue("My answer");
+    expect(mine).toHaveAttribute("readonly");
+    await user.click(button("comment.copy"));
+    expect(await navigator.clipboard.readText()).toBe("My answer");
+    await user.click(button("comment.discard"));
+    expect(
+      screen.queryByRole("textbox", { name: "comment.unsent" }),
+    ).toBeNull();
+  });
+
+  it("says it is on this device alone, in the list and in itself", async () => {
+    await show({
+      held: {
+        threads: [
+          makeThread("t", "Mine alone", {
+            place: at("every"),
+            unshared: true,
+          }),
+          makeThread("u", "For all", {}),
+        ],
+      },
+    });
+    await userEvent.click(bubble());
+    expect(
+      await screen.findByRole("button", { name: /Mine alone/ }),
+    ).toHaveTextContent("comment.unshared");
+    expect(button(/For all/)).not.toHaveTextContent("comment.unshared");
+    await userEvent.click(button(/Mine alone/));
+    expect(
+      await within(shown()!).findByText(/comment\.count.*comment\.unshared/),
+    ).toBeVisible();
   });
 
   it("offers no task to someone who cannot write its line", async () => {

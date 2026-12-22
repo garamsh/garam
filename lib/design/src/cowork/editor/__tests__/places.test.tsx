@@ -115,6 +115,44 @@ describe("words chosen in a page, as its Markdown holds them", () => {
     expect(markdown.slice(at!.start, at!.end)).toBe("**it**");
   });
 
+  it("finds the words of a line the browser keeps spaces apart in", () => {
+    const blocks = [
+      block("p", "me", "one&nbsp; two <b>three</b>&nbsp;"),
+      block("p", "me", "next"),
+    ];
+    const { lines, markdown } = layOut(blocks, title);
+    const [one, next] = blocks.map((b) => b.id);
+    const quote = (from: [string, number], to: [string, number]) => {
+      const at = stretchOf(
+        lines,
+        { block: from[0], at: from[1] },
+        { block: to[0], at: to[1] },
+      );
+      return at && markdown.slice(at.start, at.end);
+    };
+    expect(quote([one, 5], [one, 8])).toBe("two");
+    expect(quote([one, 5], [next, 4])).toBe("two **three** \nnext");
+  });
+
+  it("answers nothing for words of which some are not found, and never the rest", () => {
+    // The star that is drawn could be one of the marks'.
+    const blocks = [
+      block("p", "me", "<b>a</b>*_a_"),
+      block("p", "me", "next"),
+      block("p", "me", "<b>c</b>*_c_"),
+    ];
+    const { lines } = layOut(blocks, title);
+    const [first, next, last] = blocks.map((b) => b.id);
+    const from = (block: string, at: number, to: string, until: number) =>
+      stretchOf(lines, { block, at }, { block: to, at: until });
+    expect(from(first, 0, next, 4)).toBeUndefined();
+    expect(from(next, 0, last, 1)).toBeUndefined();
+    expect(from(next, 0, last, 0)).toBeDefined();
+    // Past the end of what is known of a line.
+    expect(from(next, 0, next, 9)).toBeUndefined();
+    expect(from(next, 9, last, 0)).toBeUndefined();
+  });
+
   it("answers nothing for no words", () => {
     const { lines, blocks } = laid("one");
     const spot = { block: blocks[0].id, at: 1 };

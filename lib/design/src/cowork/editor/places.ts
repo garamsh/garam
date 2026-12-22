@@ -25,9 +25,14 @@ function runAt(line: LaidLine, at: number) {
   return undefined;
 }
 
+const lengthOf = (line: LaidLine) =>
+  line.runs.reduce((n, r) => n + r.text.length, 0);
+
 // Where the words chosen from one point to another stand. They begin at
 // the first character and end at the last, so a mark around the whole
-// of them is left out and one that begins among them is in.
+// of them is left out and one that begins among them is in. Nothing
+// where either point is in a line whose words were not found: the rest
+// alone would be other words than those chosen.
 export function stretchOf(
   lines: LaidLine[],
   from: Spot,
@@ -40,8 +45,12 @@ export function stretchOf(
   // Words chosen down to the start of a line hold nothing of it.
   while (until === 0 && last > first) {
     last--;
-    until = lines[last].runs.reduce((n, r) => n + r.text.length, 0);
+    until = lengthOf(lines[last]);
+    if (lines[last].lost) break;
   }
+  if (lines[first].lost || lines[last].lost) return undefined;
+  if (from.at > lengthOf(lines[first]) || until > lengthOf(lines[last]))
+    return undefined;
   const head = runAt(lines[first], from.at);
   const tail = runAt(lines[last], until - 1);
   const start = head

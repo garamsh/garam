@@ -6,6 +6,7 @@ import type {
   CommentDraft,
   CommentList,
   Party,
+  Role,
   Thread,
 } from "../cowork/port/model";
 
@@ -44,6 +45,8 @@ export function commentEnv(
     replies?: Comment[];
     version?: () => number;
     kept?: Record<string, string>;
+    // The person's role on the page of a task.
+    role?: Role;
   } = {},
 ) {
   let threads = [...(held.threads ?? [])];
@@ -132,6 +135,8 @@ export function commentEnv(
         return first;
       },
     ),
+    openComment: vi.fn(),
+    roleOn: vi.fn(async (): Promise<Role | null> => held.role ?? "edit"),
     readReply: vi.fn(async (about: string) => held.kept?.[about] ?? ""),
     keepReply: vi.fn(async () => {}),
     dropReply: vi.fn(async () => {}),

@@ -14,7 +14,7 @@ const STATES: ErrandState[] = [
 ];
 
 // What stands of an errand, under its task: the bot's face and a line
-// saying where it is, with its owner's name to anybody else (ADR-0398
+// saying where it is, which names its owner to anybody else (ADR-0398
 // decision 9). A stopped one is started again by its owner.
 export function ErrandLine({
   errand,
@@ -48,8 +48,11 @@ export function ErrandLine({
         t={t}
       />
       <span className="min-w-0 wrap-anywhere">
-        {t(`errand.state.${state}`, { name, ga: particles(name).ga })}
-        {!mine && ` · ${t("errand.owner", { owner: errand.owner.name })}`}
+        {t(`errand.${mine ? "state" : "others"}.${state}`, {
+          name,
+          ga: particles(name).ga,
+          owner: errand.owner.name,
+        })}
       </span>
       {state === "stopped" && mine && restart && (
         <Button

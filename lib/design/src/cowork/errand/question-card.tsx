@@ -96,21 +96,9 @@ export function ErrandQuestionCard({
         </span>
       </p>
       {handed && handedBack && (
-        <>
-          {(["done", "why"] as const).map(
-            (part) =>
-              handedBack[part] && (
-                <div key={part} className="flex flex-col gap-0.5">
-                  <p className="text-xs text-muted-foreground">
-                    {t(`errand.handedBack.${part}`)}
-                  </p>
-                  <p className="wrap-anywhere whitespace-pre-wrap">
-                    {handedBack[part]}
-                  </p>
-                </div>
-              ),
-          )}
-        </>
+        <p className="wrap-anywhere whitespace-pre-wrap">
+          {[handedBack.done, handedBack.why].filter(Boolean).join(" ")}
+        </p>
       )}
       {!hidden && (question.pages?.length ?? 0) > 0 && (
         <ul className="flex flex-col gap-1">

@@ -145,7 +145,7 @@ export function AssignMenu({
               <CommandPrimitive.Input
                 placeholder={t("assign.find")}
                 aria-describedby={why}
-                className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground"
+                className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground focus-visible:ring-0"
               />
             </div>
             {/* The keys pass over a bot that cannot be picked, so why

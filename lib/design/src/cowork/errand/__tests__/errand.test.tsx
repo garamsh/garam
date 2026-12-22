@@ -108,7 +108,7 @@ describe("an errand's question", () => {
       chat,
     );
     expect(screen.getByText("Not the rate")).toBeInTheDocument();
-    expect(screen.getByText("No shell")).toBeInTheDocument();
+    expect(screen.getByText("21 lines No shell")).toBeInTheDocument();
     await press("errand.handedBack.chat Haru 와(과)");
     expect(chat).toHaveBeenCalled();
   });
@@ -166,7 +166,7 @@ describe("what stands of an errand", () => {
       />,
     );
     expect(
-      screen.getByText("errand.state.stopped Haru 이(가) · errand.owner Sam"),
+      screen.getByText("errand.others.stopped Haru 이(가) Sam"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });

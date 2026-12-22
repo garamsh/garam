@@ -21,8 +21,8 @@ export type ErrandWord =
   | `errand.bot.${ErrandBotStatus}`
   // `{name}` of the bot and `{ga}` after it (`josa.ts`).
   | `errand.state.${ErrandState}`
-  // `{owner}`, to whoever is not the owner.
-  | "errand.owner"
+  // The same to anybody else, naming `{owner}` in one sentence.
+  | `errand.others.${ErrandState}`
   | "errand.restart"
   // `{bot}`, `{ga}` after it, `{owner}` and `{eul}` after them.
   | "errand.wrote"
@@ -43,8 +43,6 @@ export type ErrandWord =
   // `{count}`.
   | "errand.copy.length"
   | "errand.copy.let"
-  | "errand.handedBack.done"
-  | "errand.handedBack.why"
   // `{bot}` and `{wa}` after it.
   | "errand.handedBack.chat"
   | "errand.handedBack.onPc"

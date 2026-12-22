@@ -96,7 +96,9 @@ const namespaceFlag = "--namespace"
 
 func helmTemplate(t *testing.T, args ...string) {
 	t.Helper()
-	cmd := exec.Command(helm, append([]string{"template", releaseName, chartDir, namespaceFlag, releaseNamespace}, args...)...)
+	all := make([]string, 0, 5+len(args))
+	all = append(all, "template", releaseName, chartDir, namespaceFlag, releaseNamespace)
+	cmd := exec.Command(helm, append(all, args...)...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("helm template of the documented install: %v\n%s", err, out)

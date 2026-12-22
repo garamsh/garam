@@ -45,8 +45,10 @@ func NewPluginStatus(cfg *rest.Config) (PluginStatus, error) {
 
 // withServices answers the Bot's conditions with its ServicesAvailable one set from report, or removed
 // where report is nil, and whether that changed them (STA-3).
-func withServices(bot botv1.Bot, report *workspaceaccess.ServicesReport) ([]metav1.Condition, bool) {
-	conditions := slices.Clone(bot.Status.Conditions)
+func withServices(
+	generation int64, held []metav1.Condition, report *workspaceaccess.ServicesReport,
+) ([]metav1.Condition, bool) {
+	conditions := slices.Clone(held)
 	if report == nil {
 		before := len(conditions)
 		conditions = slices.DeleteFunc(conditions, func(c metav1.Condition) bool { return c.Type == botv1.ConditionServicesAvailable })
@@ -54,7 +56,7 @@ func withServices(bot botv1.Bot, report *workspaceaccess.ServicesReport) ([]meta
 	}
 	want := metav1.Condition{
 		Type: botv1.ConditionServicesAvailable, Status: metav1.ConditionTrue, Reason: botv1.ReasonServicesReached,
-		ObservedGeneration: bot.Generation,
+		ObservedGeneration: generation,
 	}
 	if len(report.Unavailable) > 0 {
 		want.Status, want.Reason = metav1.ConditionFalse, report.Reason
@@ -91,7 +93,7 @@ func (p PluginStatus) WritePlugins(ctx context.Context, bot workspaceaccess.Bot,
 	if !report.RestartObserved.IsZero() {
 		observed = &metav1.Time{Time: report.RestartObserved}
 	}
-	conditions, conditionsChanged := withServices(held, report.Services)
+	conditions, conditionsChanged := withServices(held.Generation, held.Status.Conditions, report.Services)
 	if equality.Semantic.DeepEqual(held.Status.Plugins, report.Plugins) &&
 		equality.Semantic.DeepEqual(held.Status.WorkspaceRestartObserved, observed) && !conditionsChanged {
 		return nil

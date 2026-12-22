@@ -352,6 +352,45 @@ export interface Org {
 }
 
 /**
+ * OrgChat is one of the signed-in person's conversations in an
+ * organization.
+ */
+export interface OrgChat {
+    "org": string;
+
+    /**
+     * With is the GRN of the other member or bot, or of the group.
+     */
+    "with": string;
+    "group": boolean;
+
+    /**
+     * LastID is empty, and LastAt zero, where nothing was said.
+     */
+    "lastId"?: string;
+    "lastBody"?: string;
+    "lastSender"?: string;
+    "lastAt": string;
+    "unread": number;
+
+    /**
+     * Teams are the teams the other one is in there, by name, at most
+     * three of those the person may read, and MoreTeams how many more.
+     */
+    "teams"?: string[] | null;
+    "moreTeams"?: number;
+}
+
+/**
+ * OrgChats is the person's conversations in every organization, and how
+ * reading each went.
+ */
+export interface OrgChats {
+    "chats": OrgChat[] | null;
+    "orgs"?: document$0.OrgRead[] | null;
+}
+
+/**
  * OrgKey is an organization's model route as the desktop shows it: its
  * name, its provider, the cluster that holds it, the models it allows
  * and whether the cluster has its key. The route and its key are

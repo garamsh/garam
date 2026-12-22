@@ -12,7 +12,7 @@ export type OrgPart = Partial<OrgInbox> & { mail?: OrgMailPage };
 // The organizations asked for again, each read alone as often as the
 // lists are, until the list of every organization holds it (ADR-0398
 // decision 7). read must keep its identity between renders.
-export function useOrgsAlone(read: (org: string) => Promise<OrgPart>) {
+export function useOrgsAlone<P = OrgPart>(read: (org: string) => Promise<P>) {
   const [asked, setAsked] = useState<string[]>([]);
   const readAsked = useCallback(
     () =>

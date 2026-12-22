@@ -3,6 +3,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -16,6 +17,7 @@ import {
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { Chat } from "./Chat";
+import { useUnreadChats } from "./waiting";
 import { TASK_WAIT, type TaskCalls, taskCalls } from "./tasks";
 import {
   type Entry,
@@ -161,11 +163,14 @@ test("lists the bots by name, marks the one with something unread, and opens the
 
   const list = await screen.findByRole("list", { name: "Chats" });
 
-  // A row is the name alone, with a mark on a chat not open.
+  // A row is the name, when it was said and whose it is, with a mark on a
+  // chat not open.
   await waitFor(() => expect(list.children).toHaveLength(2));
   // The chat opens after the rows are first drawn.
-  await waitFor(() => expect(list.children[0].textContent).toBe("Ada"));
-  expect(list.children[1].textContent).toBe("Bo2 unread");
+  await waitFor(() =>
+    expect(list.children[0].textContent).toMatch(/^Ada(?!.*unread).*My bot$/),
+  );
+  expect(list.children[1].textContent).toMatch(/^Bo2 unread.*My bot$/);
   expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
     "Ada",
   );
@@ -764,7 +769,11 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
   });
   expect(await headerLine("Idle· Personal PC")).toBeDefined();
 
-  fireEvent.click(screen.getByRole("button", { name: /^Bo/ }));
+  fireEvent.click(
+    within(screen.getByRole("list", { name: "Chats" })).getByRole("button", {
+      name: /Bo/,
+    }),
+  );
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Bo" }),
@@ -1772,4 +1781,102 @@ test("holds the place of the conversation while the latest chat's organization i
   expect(
     screen.getByRole("status", { hidden: true }).getAttribute("aria-busy"),
   ).toBe("true");
+});
+
+// An organization's chat with the bot placed on its cluster.
+const clusterChat = {
+  org: "acme",
+  with: placed.grn,
+  group: false,
+  lastId: "m9",
+  lastAt: "2099-01-01T00:00:00Z",
+  unread: 3,
+  teams: ["Platform"],
+  moreTeams: 1,
+};
+
+const acmeChats = (over: Partial<Core>) =>
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      organizations={[{ id: "acme", name: "Acme" }]}
+      core={hubOf({
+        conversations: said("ada"),
+        chatBots: async () => [placed],
+        ...over,
+      })}
+    />,
+  );
+
+const rowsOf = async (count: number) => {
+  const list = await screen.findByRole("list", { name: "Chats" });
+  await waitFor(() => expect(list.children).toHaveLength(count));
+  return list;
+};
+
+test("lists an organization's chats with this PC's, the latest first, with their team, status and unread", async () => {
+  const readOrgChat = vi.fn(async () => {});
+  acmeChats({
+    orgChats: async () => ({
+      chats: [
+        clusterChat,
+        // A person's chat and a group's are not opened on the desktop.
+        { ...clusterChat, with: "grn:acme/iam/user/sam" },
+        { ...clusterChat, with: "grn:acme/iam/group/g", group: true },
+      ],
+      orgs: [{ org: "acme", name: "Acme", state: "read" }],
+    }),
+    presence: async () => [{ who: placed.grn, status: "working" }],
+    conversation: async () => [entry({ id: "m9" })],
+    readOrgChat,
+  });
+
+  const list = await rowsOf(2);
+
+  const first = within(list.children[0] as HTMLElement);
+  expect(list.children[0].textContent).toMatch(/Cleo.*Acme Platform \+1$/);
+  expect(await first.findByRole("img", { name: "In progress" })).toBeDefined();
+  expect(list.children[1].textContent).toMatch(/^Ada/);
+  // The latest chat opens, and is read up to its last message.
+  await waitFor(() =>
+    expect(readOrgChat).toHaveBeenCalledWith(placed.grn, "m9"),
+  );
+});
+
+test("says an organization whose chats were not read, and reads it alone again", async () => {
+  const chatsOfOrg = vi.fn(async () => ({
+    chats: [{ ...clusterChat, unread: 0 }],
+    orgs: [{ org: "acme", name: "Acme", state: "read" }],
+  }));
+  acmeChats({
+    orgChats: async () => ({
+      chats: [],
+      orgs: [{ org: "acme", name: "Acme", state: "unavailable" }],
+    }),
+    chatsOfOrg,
+  });
+  await rowsOf(1);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+  await rowsOf(2);
+  expect(chatsOfOrg).toHaveBeenCalledWith("acme");
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull(),
+  );
+});
+
+test("counts the unread of this PC's chats and of the organizations' bots together", async () => {
+  const core = hubOf({
+    conversations: async () =>
+      (await said("ada")("owner")).map((one) => ({ ...one, unread: 2 })),
+    orgChats: async () => ({ chats: [clusterChat] }),
+  });
+  const { result } = renderHook(() => useUnreadChats(core, undefined, "acme"));
+
+  await waitFor(() => expect(result.current).toBe(5));
 });

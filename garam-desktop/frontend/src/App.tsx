@@ -328,7 +328,11 @@ function Screens({ core }: { core: Core }) {
   const [yoursPartial, setYoursPartial] = useState(false);
   const yours = useYoursCount(core.tasks, shown, setYoursPartial);
   const held = useHeldCount(core, shown);
-  const unread = useUnreadChats(core, shown);
+  const unread = useUnreadChats(
+    core,
+    shown,
+    orgs.map((one) => one.id).join(" "),
+  );
 
   useEffect(() => {
     let current = true;

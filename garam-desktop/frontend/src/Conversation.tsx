@@ -140,16 +140,21 @@ export function Conversation({
   // not mark stays marked unread in the list, and the next message tries
   // again.
   const inUse = useWindowInUse();
+  // A cluster's chat is read on the platform, up to a message of it.
+  const upTo = cluster ? entries?.at(-1)?.id : undefined;
   useEffect(() => {
     if (!count || !inUse) return;
-    core.markChatRead(other.id).then(
+    (upTo
+      ? core.readOrgChat(other.id, upTo)
+      : core.markChatRead(other.id)
+    ).then(
       () => {
         dispatchEvent(new Event(CHAT_READ));
         sent();
       },
       () => {},
     );
-  }, [core, other.id, count, inUse]);
+  }, [core, other.id, count, inUse, upTo]);
 
   const [now, setNow] = useState(Date.now);
   const { marks, waiting, next } = unanswered(entries ?? [], cluster, now);

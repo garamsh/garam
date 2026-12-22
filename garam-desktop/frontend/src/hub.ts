@@ -12,6 +12,7 @@ import {
   SettingsService,
   UpdateService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import { orgChatsOf } from "./orgChats";
 import type * as account from "../bindings/github.com/garamsh/garam/garam-desktop/internal/account";
 import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 import type * as connectors from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
@@ -118,6 +119,16 @@ export const hubCore = {
   // Every chat the participant takes part in, the latest first.
   conversations: async (participant: string) =>
     (await MessageService.Conversations(participant)) ?? [],
+  // The owner's chats in every organization of orgs, or of org alone
+  // as "Try again" on it asks, and how reading each went (ADR-0398).
+  orgChats: async (orgs: string[]) =>
+    orgChatsOf(await MessageService.OrgChats(orgs)),
+  chatsOfOrg: async (org: string) =>
+    orgChatsOf(await MessageService.ChatsOfOrg(org)),
+  // Marks read a chat with a cluster's bot up to a message of it.
+  readOrgChat: async (bot: string, upTo: string) => {
+    await MessageService.ReadOrgChat(bot, upTo);
+  },
   // Marks read what the bot chatted to the owner.
   markChatRead: async (bot: string) => {
     await MessageService.MarkChatRead(bot);

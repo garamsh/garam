@@ -13,7 +13,7 @@ import {
 import { ClaudeInstall } from "./ClaudeInstall";
 import type { CoworkCore } from "./cowork";
 import { useT } from "./i18n";
-import { ChatList } from "./ChatList";
+import { type ChatRow, ChatList } from "./ChatList";
 import { declaredAI, useAIWords } from "./botAI";
 import { Conversation } from "./Conversation";
 import { EmptyPane } from "./EmptyPane";
@@ -28,6 +28,10 @@ import {
 import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import { NewChat } from "./NewChat";
+import { filled, useKept, useOrgsAlone } from "./orgAlone";
+import { botChats, latestChat, type OrgChats } from "./orgChats";
+import { OrgUnread } from "./OrgFilter";
+import { unreadOrg } from "./orgReads";
 import { PlacedStatus } from "./PlacedStatus";
 import {
   type Core,
@@ -37,7 +41,7 @@ import {
   SignInKind,
 } from "./place";
 import { PlaceStateContext } from "./PlaceState";
-import { atWork } from "./state";
+import { atWork, stateOf } from "./state";
 import { answeredInTime } from "./tasks";
 import { usePolled } from "./usePolled";
 
@@ -45,7 +49,10 @@ import { usePolled } from "./usePolled";
 // work, where each runs and on which engine, and whether this PC's
 // bots are signed in to Claude.
 export type ChatCore = HubCore &
-  Pick<Core, "listBots" | "readBot" | "engines" | "login" | "daemonStatus">;
+  Pick<
+    Core,
+    "listBots" | "readBot" | "engines" | "login" | "daemonStatus" | "presence"
+  >;
 
 // The chats of the owner, one with each bot it runs, and the one
 // opened: a person, or a bot another runs, gets a message in the
@@ -58,6 +65,7 @@ export type ChatCore = HubCore &
 type Answer = { bots: ChatBot[] } | { error: unknown };
 type Placed = ChatBot & { organization: string };
 const NONE: readonly { id: string; name: string }[] = [];
+const STATUSES = ["online", "away", "offline", "working"] as const;
 
 // The chats are every one of the person's (ADR-0398): the bots this PC
 // runs, and the bots each organization placed on its clusters that the
@@ -330,14 +338,79 @@ export function Chat({
       ),
     [chatsRead.data],
   );
+  // The chats kept by the platform, of every organization in one read;
+  // one it could not read is asked again by itself (ADR-0398).
+  const readOrgChats = useCallback(
+    async (): Promise<OrgChats> =>
+      asked
+        ? answeredInTime(core.orgChats(asked.split(" ")))
+        : { chats: [], orgs: [] },
+    [core, asked],
+  );
+  const orgChats = usePolled(readOrgChats);
+  const readOne = useCallback(
+    (org: string) => answeredInTime(core.chatsOfOrg(org)),
+    [core],
+  );
+  const alone = useOrgsAlone(readOne);
+  useKept(alone.keep, orgChats.data?.orgs ?? []);
+  const placedChats = useMemo(
+    () =>
+      botChats(
+        alone.parts.reduce<OrgChats | undefined>(
+          (all, part) => filled(all, [part], "chats", latestChat),
+          orgChats.data,
+        ),
+      ),
+    [orgChats.data, alone.parts],
+  );
+  const orgsUnread = (orgChats.data?.orgs ?? []).filter(
+    (one) =>
+      unreadOrg(one) &&
+      !alone.parts.some((part) =>
+        part.orgs?.some((o) => o.org === one.org && !unreadOrg(o)),
+      ),
+  );
+  // When each chat was last said, the latest first: this PC's and the
+  // organizations' in one order.
+  const recent = useMemo(() => {
+    const at = [...last].map(
+      ([id, sent]) => [id, sent.sentAt as string] as const,
+    );
+    for (const one of placedChats)
+      if (one.lastId) at.push([one.with, one.lastAt as string]);
+    return new Map(at.sort((a, b) => Date.parse(b[1]) - Date.parse(a[1])));
+  }, [last, placedChats]);
+  const allUnread = useMemo(
+    () =>
+      new Map([
+        ...unread,
+        ...placedChats.map((one) => [one.with, one.unread] as const),
+      ]),
+    [unread, placedChats],
+  );
+  // What the members and bots of each organization last reported; one
+  // that does not answer draws no mark.
+  const readPresence = useCallback(
+    async () =>
+      (
+        await Promise.all(
+          (asked ? asked.split(" ") : []).map((org) =>
+            answeredInTime(core.presence(org)).catch(() => []),
+          ),
+        )
+      ).flat(),
+    [core, asked],
+  );
+  const presence = usePolled(readPresence);
   const chats = useMemo(() => {
-    const had = [...last.keys()]
+    const had = [...recent.keys()]
       .map((id) => bots?.find((one) => one.id === id))
       .filter((one) => one !== undefined);
     return open && !had.some((one) => one.id === open.id)
       ? [open, ...had]
       : had;
-  }, [last, bots, open]);
+  }, [recent, bots, open]);
   const working = useMemo(
     () => new Set(listing.data?.bots?.filter(atWork).map((bot) => bot.name)),
     [listing.data],
@@ -345,16 +418,69 @@ export function Chat({
   // Whether the last read of the place says which bots work.
   const placeRead =
     !listing.failure && listing.data?.state === ListingState.ListingRead;
+  const rows = useMemo(() => {
+    const reported = new Map(
+      (presence.data ?? []).map((one) => [one.who, one.status] as const),
+    );
+    const here = new Map(
+      (listing.data?.bots ?? []).map((one) => [one.name, one] as const),
+    );
+    return new Map(
+      (bots ?? []).map((one): [string, ChatRow] => {
+        const at = recent.get(one.id);
+        const placed = onCluster.get(one.id);
+        if (placed) {
+          const chat = placedChats.find((each) => each.with === one.id);
+          return [
+            one.id,
+            {
+              at,
+              status: STATUSES.find((s) => s === reported.get(one.id)),
+              org: organizations.find((o) => o.id === placed.organization),
+              teams: chat?.teams ?? [],
+              moreTeams: chat?.moreTeams,
+            },
+          ];
+        }
+        const bot = here.get(one.id);
+        const kind = bot && placeRead ? stateOf(bot, t, String).kind : "";
+        return [
+          one.id,
+          {
+            at,
+            status:
+              !kind || kind === "unreported"
+                ? undefined
+                : kind === "working"
+                  ? "working"
+                  : kind === "ready"
+                    ? "online"
+                    : "offline",
+          },
+        ];
+      }),
+    );
+  }, [
+    bots,
+    recent,
+    onCluster,
+    placedChats,
+    presence.data,
+    organizations,
+    listing.data,
+    placeRead,
+    t,
+  ]);
   // With nothing named, the latest chat shows, or the first bot where
   // there is none yet.
   useEffect(() => {
     if (open || opened || !bots || !chatsRead.data) return;
     // The latest chat may be with a bot still to be answered for.
-    const latest = chatsRead.data[0]?.with;
+    const latest = recent.keys().next().value;
     if (latest && pending && !bots.some((one) => one.id === latest)) return;
     const first = chats[0] ?? bots[0];
     if (first) setOpen(first);
-  }, [open, opened, bots, chatsRead.data, chats, pending]);
+  }, [open, opened, bots, chatsRead.data, recent, chats, pending]);
   useEffect(() => {
     if (!opened || !bots || acted.current === opened) return;
     const other = bots.find((one) => one.id === opened.participant);
@@ -420,7 +546,10 @@ export function Chat({
             open.kind === "bot" ? () => setProfiled(!profiled) : undefined
           }
           profiled={profiled}
-          sent={chatsRead.refresh}
+          sent={() => {
+            chatsRead.refresh();
+            orgChats.refresh();
+          }}
           tasks={
             cowork?.tasks &&
             openLink && {
@@ -499,7 +628,8 @@ export function Chat({
       <ChatList
         chats={chats}
         everyone={bots ?? []}
-        unread={unread}
+        unread={allUnread}
+        rows={rows}
         open={open?.id}
         choose={choose}
         reading={
@@ -552,12 +682,33 @@ export function Chat({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => readCluster(one.id)}
+                onClick={() => {
+                  readCluster(one.id);
+                  alone.retry(one.id);
+                }}
               >
                 {t("chat.tryAgain")}
               </Button>
             </div>
           ))}
+          {orgChats.failure && (
+            <p role="alert" className="px-7 pt-3 text-xs text-danger">
+              {t("chat.chatsFailed", { reason: orgChats.failure })}
+            </p>
+          )}
+          {orgsUnread
+            .filter((one) => !failed.some((each) => each.id === one.org))
+            .map((one) => (
+              <div key={one.org} className="px-7 pt-3">
+                <OrgUnread
+                  name={
+                    organizations.find((o) => o.id === one.org)?.name ??
+                    one.name
+                  }
+                  retry={() => alone.retry(one.org)}
+                />
+              </div>
+            ))}
           {failure && (
             <div className="flex flex-col items-start gap-2 px-7 pt-3">
               <p role="alert" className="text-xs text-danger">

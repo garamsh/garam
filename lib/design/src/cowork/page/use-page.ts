@@ -129,6 +129,10 @@ function unkept(s: Session): Unkept | null {
   return nothing(change) ? null : { base: s.base, change };
 }
 
+// Whether something of it is still to reach the server: an edit not kept,
+// or a write of the app's own with what follows it.
+const owes = (s: Session) => s.held || !!unkept(s);
+
 // The openings that ended with an edit the port would not keep, by the
 // page: the next opening of that page takes the edit over.
 const left = new WeakMap<CoworkPort, Map<string, Session>>();
@@ -139,7 +143,7 @@ const leftOn = (port: CoworkPort) => {
 };
 const park = (port: CoworkPort, s: Session) => {
   const pages = leftOn(port);
-  if ((unkept(s) || s.held) && !s.taken) pages.set(s.id, s);
+  if (owes(s) && !s.taken) pages.set(s.id, s);
   else if (pages.get(s.id) === s) pages.delete(s.id);
 };
 const takeOver = (port: CoworkPort, id: string): Unkept | null => {
@@ -214,6 +218,7 @@ export function lose(port: CoworkPort, id: string) {
 // Ends an opening: nothing of it is written or counted as unwritten.
 const forsake = (s: Session) => {
   s.taken = true;
+  s.held = false;
   s.base = s.latest = null;
   s.pending = s.out = s.found = null;
 };
@@ -238,7 +243,7 @@ export function dropAll(port: CoworkPort) {
 
 // Whether anything written through the port is not kept.
 export const holdsAny = (port: CoworkPort): boolean =>
-  lostOn(port).size > 0 || sessionsOf(port).some((s) => !!unkept(s));
+  lostOn(port).size > 0 || sessionsOf(port).some(owes);
 
 // Whether the port still holds something of a page that is not kept: a
 // host opens that page again where it would otherwise forget the place.
@@ -251,10 +256,10 @@ export const holdsUnkept = (port: CoworkPort, id: string): boolean =>
 // or one left behind, and says whether all of them are now: an app asks
 // before it closes. It waits no longer than leaving a page does.
 export async function keepAll(port: CoworkPort): Promise<boolean> {
-  const held = () => sessionsOf(port).filter((s) => unkept(s));
+  const owing = () => sessionsOf(port).filter(owes);
   let wait: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
-    Promise.all(held().map((s) => s.keep?.())),
+    Promise.all(owing().map((s) => s.keep?.())),
     new Promise((done) => (wait = setTimeout(done, LEAVE_WAIT))),
   ]);
   clearTimeout(wait);
@@ -550,7 +555,7 @@ export function usePage(port: CoworkPort, id: string) {
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if ((ses.current && unkept(ses.current)) || leftOn(port).size)
+      if ((ses.current && owes(ses.current)) || leftOn(port).size)
         e.preventDefault();
     };
     addEventListener("beforeunload", warn);

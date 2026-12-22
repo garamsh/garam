@@ -14,6 +14,7 @@ import { ClaudeInstall } from "./ClaudeInstall";
 import type { CoworkCore } from "./cowork";
 import { useT } from "./i18n";
 import { type ChatRow, ChatList } from "./ChatList";
+import type { Whose } from "./ChatWhose";
 import { declaredAI, useAIWords } from "./botAI";
 import { Conversation } from "./Conversation";
 import { EmptyPane } from "./EmptyPane";
@@ -38,7 +39,6 @@ import {
 import { useOrgPresence } from "./orgPresence";
 import { OrgUnread } from "./OrgFilter";
 import { unreadOrg } from "./orgReads";
-import { PlacedStatus } from "./PlacedStatus";
 import {
   type Core,
   ListingState,
@@ -135,6 +135,8 @@ export function Chat({
   // The opened last acted on, so a later read of the participants
   // does not open it again.
   const acted = useRef<OpenedChat>(undefined);
+  // Counts the chats asked for by name, for the list to show its row.
+  const [asks, setAsks] = useState(0);
 
   const words = useAIWords(core);
   // Where each bot runs, once the core says.
@@ -417,29 +419,43 @@ export function Chat({
   // Whether the last read of the place says which bots work.
   const placeRead =
     !listing.failure && listing.data?.state === ListingState.ListingRead;
+  // Whose each cluster's bot was last known to be, kept while its
+  // organization is asked again or does not answer.
+  const whose = useRef(new Map<string, Whose>());
   const rows = useMemo(() => {
     const chatOf = new Map(placedChats.map((one) => [one.with, one] as const));
     const here = new Map(
       (listing.data?.bots ?? []).map((one) => [one.name, one] as const),
     );
+    const every = bots ?? [];
+    // The open chat has its row while its bot's organization is silent.
+    const shownToo =
+      open && !every.some((one) => one.id === open.id) ? [open] : [];
     return new Map(
-      (bots ?? []).map((one): [string, ChatRow] => {
+      [...every, ...shownToo].map((one): [string, ChatRow] => {
         const at = recent.get(one.id);
         const placed = onCluster.get(one.id);
         if (placed) {
           const chat = chatOf.get(one.id);
           // A bot an organization that was read says nothing of is off.
           const standing = presence.get(placed.organization);
+          const was = whose.current.get(one.id);
+          const known: Whose = {
+            org:
+              organizations.find((o) => o.id === placed.organization) ??
+              was?.org,
+            teams: chat ? (chat.teams ?? []) : (was?.teams ?? []),
+            moreTeams: chat ? chat.moreTeams : was?.moreTeams,
+          };
+          whose.current.set(one.id, known);
           return [
             one.id,
             {
+              ...known,
               at,
               status:
                 standing &&
                 (STATUSES.find((s) => s === standing.get(one.id)) ?? "offline"),
-              org: organizations.find((o) => o.id === placed.organization),
-              teams: chat?.teams ?? [],
-              moreTeams: chat?.moreTeams,
             },
           ];
         }
@@ -452,7 +468,8 @@ export function Chat({
             status:
               !kind || kind === "unreported"
                 ? undefined
-                : kind === "working"
+                : // A bot that pauses after its task still works on it.
+                  kind === "working" || kind === "pausing"
                   ? "working"
                   : kind === "ready"
                     ? "online"
@@ -471,6 +488,7 @@ export function Chat({
     listing.data,
     placeRead,
     t,
+    open,
   ]);
   // Long enough for the organizations to answer where they are going
   // to at once; a chat of this PC is not kept waiting for longer.
@@ -520,6 +538,7 @@ export function Chat({
     setUnchosen(undefined);
     setOpen(other);
     setShown(other && opened);
+    setAsks((n) => n + 1);
     setMissing(other ? undefined : opened.participant);
   }, [opened, bots, pending]);
   // Opens one as the owner chooses, with no message a click named.
@@ -528,6 +547,7 @@ export function Chat({
     setMissing(undefined);
     setUnchosen(undefined);
     setOpen(one);
+    setAsks((n) => n + 1);
     setFinding(false);
   };
 
@@ -570,11 +590,8 @@ export function Chat({
                 typeof next === "function" ? next(now[open.id] ?? "") : next,
             }))
           }
-          where={where.get(open.id)}
+          row={rows.get(open.id)}
           ai={aiOf(open)}
-          status={
-            placed && <PlacedStatus core={core} bot={onCluster.get(open.id)!} />
-          }
           profile={
             open.kind === "bot" ? () => setProfiled(!profiled) : undefined
           }
@@ -667,6 +684,7 @@ export function Chat({
         unread={allUnread}
         rows={rows}
         open={open?.id}
+        asks={asks}
         choose={choose}
         reading={
           !failure &&

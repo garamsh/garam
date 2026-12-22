@@ -151,7 +151,7 @@ test("draws a bot at work with the mark that turns", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "dev" }));
 
   const rows = await screen.findByRole("list", { name: "Members" });
-  const mark = await within(rows).findByRole("img", { name: "In progress" });
+  const mark = await within(rows).findByRole("img", { name: "Working" });
   expect(mark.dataset.status).toBe("working");
 });
 

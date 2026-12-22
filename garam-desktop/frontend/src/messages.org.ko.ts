@@ -136,7 +136,7 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "team.status.online": "온라인",
   "team.status.away": "자리 비움",
   "team.status.offline": "오프라인",
-  "team.status.working": "진행 중",
+  "team.status.working": "작업 중",
   "team.under": "하위 팀",
   "team.under.all": "모두 보기",
   "team.under.fewer": "접기",

@@ -19,6 +19,9 @@ import (
 // garam-server ADR-0374).
 type RegisteredBots struct {
 	Client *Client
+	// PC is the ID this PC drew, which garam's record of a personal bot
+	// names (ADR-0398 decision 15). Only the personal bots read it.
+	PC string
 }
 
 var _ registeredbot.Platform = RegisteredBots{}

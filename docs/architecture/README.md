@@ -2983,4 +2983,4 @@ ADRs:
 - [0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)
   — a personal bot's record answers the `device_name` of the session
   that last declared it with its PC, to its owner alone, as a label that
-  decides nothing; adds to 0398; accepted, not built
+  decides nothing; adds to 0398; accepted

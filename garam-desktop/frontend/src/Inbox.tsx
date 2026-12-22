@@ -1238,6 +1238,7 @@ function InboxOf({
             changed={tasks.refresh}
             participants={participants ?? []}
             newBot={newBot}
+            openChat={openChat && ((bot) => openChat(bot, ""))}
           />
         ) : thread ? (
           <InboxThread

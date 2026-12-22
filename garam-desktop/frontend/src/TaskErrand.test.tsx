@@ -1,3 +1,4 @@
+import { CoworkProvider, type CoworkEnv } from "@garam/design/cowork/env/env";
 import {
   cleanup,
   fireEvent,
@@ -60,7 +61,18 @@ const here = [
   { id: "bot-2", name: "나루", kind: Kind.KindBot, harness: "codex" },
 ] as Participant[];
 
-function show(of: core.Task, over: Partial<TaskCalls> = {}) {
+// What the box for words to a bot asks of the screens around it.
+const env = {
+  tasks: {
+    port: { readReply: async () => "", keepReply: async () => {} },
+  },
+} as unknown as CoworkEnv;
+
+function show(
+  of: core.Task,
+  over: Partial<TaskCalls> = {},
+  openChat?: (participant: string) => void,
+) {
   const calls: TaskCalls = {
     ...taskCalls,
     errandBots: vi.fn(async () => [
@@ -79,14 +91,17 @@ function show(of: core.Task, over: Partial<TaskCalls> = {}) {
   };
   const changed = vi.fn();
   const view = render(
-    <TaskErrand
-      calls={calls}
-      task={of}
-      participants={here}
-      buttonAt={document.body}
-      newBot={vi.fn()}
-      changed={changed}
-    />,
+    <CoworkProvider env={env}>
+      <TaskErrand
+        calls={calls}
+        task={of}
+        participants={here}
+        buttonAt={document.body}
+        newBot={vi.fn()}
+        changed={changed}
+        openChat={openChat}
+      />
+    </CoworkProvider>,
   );
   return { calls, changed, ...view };
 }
@@ -267,5 +282,164 @@ test("says so where the task could not be taken back", async () => {
   fireEvent.click(screen.getByText("Take it back"));
   expect((await screen.findByRole("alert")).textContent).toBe(
     "That did not go through. Try again.",
+  );
+});
+
+const asking = (
+  question: Partial<core.ErrandQuestion> = {},
+  bot = errand().bot,
+) =>
+  errand({
+    state: "asking",
+    bot,
+    question: {
+      id: "q1",
+      kind: "question",
+      text: "Is the fee right?",
+      buttons: [{ label: "It is", kind: "primary" }] as NonNullable<
+        core.ErrandQuestion["buttons"]
+      >,
+      by: bot,
+      at: "2026-12-22T05:00:00Z",
+      yours: true,
+      ...question,
+    },
+  });
+const press = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+
+test("answers the bot's question with its button or in other words", async () => {
+  const answerErrand = vi.fn(async () => task());
+  show(task({ errand: asking() }), { answerErrand });
+  expect(screen.getByText("Is the fee right?")).toBeTruthy();
+  press("It is");
+  await waitFor(() =>
+    expect(answerErrand).toHaveBeenCalledWith("e1", "q1", { button: 0 }),
+  );
+  const box = screen.getByRole("textbox", { name: "Answer loa" });
+  fireEvent.change(box, { target: { value: "Ask the carrier" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await waitFor(() =>
+    expect(answerErrand).toHaveBeenLastCalledWith("e1", "q1", {
+      words: "Ask the carrier",
+    }),
+  );
+});
+
+test("lets the bot read what it asked to", async () => {
+  const answerErrand = vi.fn(async () => task());
+  show(
+    task({
+      errand: asking({
+        kind: "read",
+        buttons: null,
+        pages: [{ id: "p2", title: "Price list" }],
+      }),
+    }),
+    { answerErrand },
+  );
+  expect(screen.getByText("Price list")).toBeTruthy();
+  press("Let it read");
+  await waitFor(() =>
+    expect(answerErrand).toHaveBeenCalledExactlyOnceWith("e1", "q1", {
+      press: "let",
+    }),
+  );
+});
+
+test("starts over, and takes no words, where more would read", async () => {
+  const answerErrand = vi.fn(async () => task());
+  show(task({ errand: asking({ kind: "readers", buttons: null }) }), {
+    answerErrand,
+  });
+  expect(screen.queryByRole("textbox")).toBeNull();
+  press("Start over");
+  await waitFor(() =>
+    expect(answerErrand).toHaveBeenCalledExactlyOnceWith("e1", "q1", {
+      press: "start_over",
+    }),
+  );
+});
+
+test("tells who is not the owner that the owner was asked", () => {
+  show(
+    task({
+      mayErrand: "not_assignee",
+      errand: asking({ kind: "read", yours: false, buttons: null }),
+    }),
+  );
+  expect(screen.getByText("The owner has been asked")).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+const handedBack = {
+  kind: "handed_back",
+  buttons: null,
+  handedBack: {
+    done: "Checked the lines.",
+    left: "The rate",
+    why: "No shell.",
+  },
+};
+
+test("opens the chat of this PC's bot that handed the task back", () => {
+  const openChat = vi.fn();
+  const bot = { id: "grn:naru", name: "bot-2", bot: true };
+  show(task({ errand: asking(handedBack, bot) }), {}, openChat);
+  press("Continue with 나루 in chat");
+  expect(openChat).toHaveBeenCalledExactlyOnceWith("bot-2");
+});
+
+test("says to go on at the PC of a bot that is not of this one", () => {
+  show(task({ errand: asking(handedBack) }), {}, vi.fn());
+  expect(
+    screen.getByText("Continue with loa in chat on the PC it runs on."),
+  ).toBeTruthy();
+});
+
+test("starts a stopped errand again at the run it was at", async () => {
+  const restartErrand = vi.fn(async () => task());
+  show(task({ errand: errand({ state: "stopped", run: 3 }) }), {
+    restartErrand,
+  });
+  press("Start again");
+  await waitFor(() =>
+    expect(restartErrand).toHaveBeenCalledExactlyOnceWith("e1", 3),
+  );
+});
+
+test("says the task moved where the question was answered already", async () => {
+  show(task({ errand: asking() }), {
+    answerErrand: vi.fn(async () => {
+      throw new Error("refused", { cause: { code: "cowork.answered" } });
+    }),
+  });
+  press("It is");
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "The task changed meanwhile. Look at it again.",
+  );
+});
+
+test.each([
+  ["yes", "나루"],
+  ["not_assignee", "bot-2"],
+] as const)("says who wrote once the errand is over (%s)", (may, name) => {
+  show(
+    task({
+      mayErrand: may,
+      last: {
+        id: "m2",
+        move: "finish",
+        by: { id: "grn:naru", name: "bot-2", bot: true },
+        for: { id: "u-1", name: "Sam", bot: false },
+        at: "2026-12-22T06:00:00Z",
+        note: "Same as November.",
+      } as core.Task["last"],
+    }),
+  );
+  expect(screen.getByText("Same as November.")).toBeTruthy();
+  expect(screen.getByText(name).parentElement?.textContent).toBe(
+    `${name} wrote this for Sam`,
   );
 });

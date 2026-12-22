@@ -202,8 +202,12 @@ export function TaskRows({
   // What a bot of the person's is at on a task says more than its stage.
   const errandWord = ({ errand }: document.Task) => {
     if (!errand || errand.state === "given") return undefined;
+    const state =
+      errand.question?.kind === "handed_back" && errand.state === "asking"
+        ? "handed_back"
+        : errand.state;
     const name = ownBot(participants, errand.bot.name)?.name ?? errand.bot.name;
-    return t(`errand.row.${errand.state}` as "errand.row.asking", {
+    return t(`errand.row.${state}` as "errand.row.asking", {
       name,
       ga: particles(name).ga,
     });
@@ -347,11 +351,14 @@ export function TaskPane({
   changed,
   participants,
   newBot,
+  openChat,
 }: {
   core: CoworkCore & { tasks: TaskCalls };
   task: document.Task;
   participants: readonly Participant[];
   newBot: () => void;
+  // Opens a bot's own chat, by its participant's ID.
+  openChat?: (participant: string) => void;
   // Who is signed in; an organization's unsent words are kept by them.
   account?: string;
   openCowork?: (space: string, page: string, comment?: string) => void;
@@ -410,6 +417,13 @@ export function TaskPane({
   const mine = shown.find(
     (q) => q.yours && !q.answer && q.withdrawnAt === undefined,
   );
+  // The bot of an errand that waits for this person's words.
+  const botAsks =
+    task.errand?.state === "asking" &&
+    task.errand.question?.yours &&
+    task.errand.question.kind !== "readers"
+      ? task.errand.question
+      : undefined;
   const who = mine?.by ?? partyOf(task, env.viewer || undefined);
   const name = who ? who.name || t("inbox.unknownSender") : organization;
   const replyTo = who && t("cowork.task.task.replyTo" as Word, { name });
@@ -418,8 +432,9 @@ export function TaskPane({
   // that question takes its answer under its own buttons.
   const [writing, setWriting] = useState(false);
   const [keptFor, setKeptFor] = useState<string>();
-  if (writing && mine && keptFor !== mine.id) setKeptFor(mine.id);
-  const answersBelow = !!mine && !writing && keptFor !== mine.id;
+  const waits = mine?.id ?? botAsks?.id;
+  if (writing && waits && keptFor !== waits) setKeptFor(waits);
+  const answersBelow = !!waits && !writing && keptFor !== waits;
 
   return (
     <CoworkProvider env={env}>
@@ -487,7 +502,7 @@ export function TaskPane({
                   // Another question that waits for them takes its
                   // words under its own buttons.
                   answerIn={
-                    answersBelow && question.id === mine.id
+                    answersBelow && question.id === mine?.id
                       ? { place: replyAt, label: replyTo ?? "" }
                       : undefined
                   }
@@ -502,6 +517,8 @@ export function TaskPane({
             newBot={newBot}
             changed={changed}
             buttonAt={errandAt}
+            openChat={openChat}
+            answerIn={answersBelow && !mine && botAsks ? replyAt : undefined}
           />
           {problem && (
             <p role="alert" className="mt-3 text-xs text-destructive">

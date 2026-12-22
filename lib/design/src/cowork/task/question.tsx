@@ -97,7 +97,7 @@ export function QuestionCard({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="break-words whitespace-pre-wrap">{question.text}</p>
+      <p className="wrap-anywhere whitespace-pre-wrap">{question.text}</p>
       {over(question) ? (
         <>
           <p
@@ -108,7 +108,7 @@ export function QuestionCard({
           >
             {answer ? (
               <>
-                <span className="font-medium break-words whitespace-pre-wrap">
+                <span className="font-medium wrap-anywhere whitespace-pre-wrap">
                   {"label" in answer ? answer.label : answer.words}
                 </span>
                 <span className="text-xs text-muted-foreground">
@@ -154,9 +154,9 @@ export function QuestionCard({
                     TONE[b.kind],
                   )}
                 >
-                  <span className="max-w-full break-words">{b.label}</span>
+                  <span className="max-w-full wrap-anywhere">{b.label}</span>
                   {b.note && (
-                    <span className="max-w-full text-xs font-normal break-words opacity-80">
+                    <span className="max-w-full text-xs font-normal wrap-anywhere opacity-80">
                       {b.note}
                     </span>
                   )}

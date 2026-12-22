@@ -174,7 +174,10 @@ is not approved, and has the members read once a minute. A held comment
 ([desktop-hub.md](./desktop-hub.md)) is drawn and decided as a held task
 is, saying whom it mentions, with the words of the page it is on or what
 opened the conversation it replies in; every one it mentions is named
-before it is approved. A bot's mailbox, chosen at the head,
+before it is approved, and a reply's conversation is on the screen. A
+mention in its words is written with the name its ID has, never the
+label the bot wrote. A held mail says that allowing it for good also
+covers tasks and comment mentions. A bot's mailbox, chosen at the head,
 is read only: opening it marks nothing read and offers no reply.
 Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),

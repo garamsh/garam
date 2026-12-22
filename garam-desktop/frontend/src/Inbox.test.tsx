@@ -855,11 +855,28 @@ test("allows the two of a held message for good", async () => {
   );
   await openHeld();
 
+  // Its permission is chat's own, which covers no task.
+  expect(screen.queryByText(/covers the sender’s tasks/)).toBeNull();
   fireEvent.click(
     screen.getByRole("button", { name: "Always allow these two" }),
   );
 
   await waitFor(() => expect(approveMessage).toHaveBeenCalledWith("h1", true));
+});
+
+test("says allowing a held mail for good covers tasks and mentions", async () => {
+  render(
+    <Inbox
+      core={chatOf({
+        heldMessages: async () => [{ ...held, kind: MessageKind.KindMail }],
+      })}
+    />,
+  );
+  await openHeld();
+
+  expect(
+    screen.getByText(/covers the sender’s tasks and comment mentions/),
+  ).toBeTruthy();
 });
 
 test("shows the organization of a message as a chip, once it is one this PC joined", async () => {

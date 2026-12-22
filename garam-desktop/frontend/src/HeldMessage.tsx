@@ -9,6 +9,7 @@ import {
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/bottool";
 import { Move } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import type { HubCore, Sent } from "./hub";
+import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { useT } from "./i18n";
 import { codeOf, message } from "./message";
 import type { Word } from "./messages.en";
@@ -16,6 +17,10 @@ import type { Names } from "./names";
 import { answeredInTime, TASK_CHANGED } from "./tasks";
 import { Transcript } from "./Transcript";
 import { usePolled } from "./usePolled";
+
+// A button's words go onto a second line where the pane is too narrow
+// for one.
+const WRAPS = "h-auto min-h-8 shrink py-1 whitespace-normal wrap-anywhere";
 
 // A message no permission rule allows, and what the owner can do about it.
 // done is told when the message is no longer waiting here.
@@ -65,6 +70,7 @@ export function HeldMessage({
       actions={
         <>
           <Button
+            className={WRAPS}
             disabled={busy}
             onClick={() =>
               answer("held.allowFailed", () =>
@@ -76,6 +82,7 @@ export function HeldMessage({
           </Button>
           <Button
             variant="outline"
+            className={WRAPS}
             disabled={busy}
             onClick={() =>
               answer("held.allowFailed", () =>
@@ -87,7 +94,7 @@ export function HeldMessage({
           </Button>
           <Button
             variant="outline"
-            className="text-danger"
+            className={`${WRAPS} text-danger`}
             disabled={busy}
             onClick={() =>
               answer("held.denyFailed", () => core.refuseMessage(held.id))
@@ -95,12 +102,22 @@ export function HeldMessage({
           >
             {t("held.deny")}
           </Button>
-          <Button variant="ghost" disabled={busy} onClick={leave}>
+          <Button
+            variant="ghost"
+            className={WRAPS}
+            disabled={busy}
+            onClick={leave}
+          >
             {t("held.leave")}
           </Button>
         </>
       }
     >
+      {held.kind === Kind.KindMail && (
+        <p className="text-xs text-muted-foreground">
+          {t("held.alwaysCovers")}
+        </p>
+      )}
       <Context core={core} held={held} names={names} />
     </Held>
   );
@@ -189,7 +206,7 @@ export function HeldRequest({
   const drop = (words: Word) => (
     <Button
       variant="outline"
-      className="text-danger"
+      className={`${WRAPS} text-danger`}
       disabled={busy}
       onClick={() => decide(failed.refuse, refuse)}
     >
@@ -218,18 +235,28 @@ export function HeldRequest({
           drop("heldTask.delete")
         ) : state === TaskState.TaskHeld ? (
           <>
-            <Button disabled={busy || !!unsendable} onClick={approve(false)}>
+            <Button
+              className={WRAPS}
+              disabled={busy || !!unsendable}
+              onClick={approve(false)}
+            >
               {t("heldTask.approve")}
             </Button>
             <Button
               variant="outline"
+              className={WRAPS}
               disabled={busy || !!unsendable}
               onClick={approve(true)}
             >
               {alwaysLabel}
             </Button>
             {drop("heldTask.refuse")}
-            <Button variant="ghost" disabled={busy} onClick={leave}>
+            <Button
+              variant="ghost"
+              className={WRAPS}
+              disabled={busy}
+              onClick={leave}
+            >
               {t("held.leave")}
             </Button>
           </>
@@ -317,11 +344,11 @@ export function HeldTaskRequest({
       )}
       {held.question && (
         <div className="flex flex-col gap-1 text-sm">
-          <p className="break-words whitespace-pre-wrap">
+          <p className="wrap-anywhere whitespace-pre-wrap">
             {t("heldTask.question", { text: held.question.text })}
           </p>
           {held.question.buttons?.map((button, at) => (
-            <p key={at} className="break-words text-muted-foreground">
+            <p key={at} className="wrap-anywhere text-muted-foreground">
               {button.label}
               {button.note && ` — ${button.note}`}
             </p>
@@ -357,9 +384,9 @@ function Held({
 }) {
   return (
     <div className="flex flex-col items-start gap-4">
-      <h1 className="screen-title break-words">{title}</h1>
-      {subject && <p className="font-semibold break-words">{subject}</p>}
-      <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">
+      <h1 className="screen-title wrap-anywhere">{title}</h1>
+      {subject && <p className="font-semibold wrap-anywhere">{subject}</p>}
+      <p className="text-[15px] leading-relaxed wrap-anywhere whitespace-pre-wrap">
         {body}
       </p>
       <div className="flex w-full max-w-2xl flex-col items-start gap-3 rounded-xl border bg-card p-4">
@@ -383,7 +410,7 @@ function Held({
 
 function Chip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-md bg-muted px-2 py-0.5 font-semibold">
+    <span className="min-w-0 rounded-md bg-muted px-2 py-0.5 font-semibold wrap-anywhere">
       {children}
     </span>
   );

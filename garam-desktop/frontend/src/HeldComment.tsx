@@ -8,6 +8,7 @@ import type { CommentCalls } from "./comments";
 import { HeldRequest } from "./HeldMessage";
 import type { HubCore } from "./hub";
 import { useT } from "./i18n";
+import { named } from "./mentions";
 import { answeredInTime } from "./tasks";
 import { usePolled } from "./usePolled";
 
@@ -20,6 +21,7 @@ export function HeldCommentRequest({
   bot,
   to,
   unsendable,
+  mention,
   said,
   done,
   leave,
@@ -34,11 +36,14 @@ export function HeldCommentRequest({
   bot: string;
   to: string;
   unsendable?: string;
+  // The name of whom a body mentions by ID.
+  mention: (id: string) => string;
   said: (words?: string) => void;
   done: () => void;
   leave: () => void;
 }) {
   const t = useT();
+  const conversation = useConversation(comments, space, held);
   return (
     <HeldRequest
       id={held.id}
@@ -48,10 +53,16 @@ export function HeldCommentRequest({
         to,
       })}
       subject={held.title || t("inbox.untitled")}
-      body={held.body}
+      body={named(held.body, mention)}
       from={bot}
       to={to}
-      unsendable={unsendable}
+      unsendable={
+        unsendable ??
+        // Nobody approves a reply to they know not what.
+        (held.thread && !conversation.first
+          ? t("heldComment.unshownNote")
+          : undefined)
+      }
       alwaysLabel={
         held.scope === TaskScope.ScopeOrganization
           ? t("heldTask.alwaysOrganization")
@@ -70,7 +81,7 @@ export function HeldCommentRequest({
       leave={leave}
     >
       {held.thread ? (
-        <Conversation comments={comments} space={space} held={held} />
+        <Conversation {...conversation} mention={mention} />
       ) : held.quote ? (
         <Quote words={held.quote} before={held.before} after={held.after} />
       ) : (
@@ -94,7 +105,7 @@ function Quote({
   after?: string;
 }) {
   return (
-    <blockquote className="border-l-2 pl-3 text-sm break-words whitespace-pre-wrap">
+    <blockquote className="border-l-2 pl-3 text-sm wrap-anywhere whitespace-pre-wrap">
       <span className="text-muted-foreground">{before}</span>
       <span className="font-semibold">{words}</span>
       <span className="text-muted-foreground">{after}</span>
@@ -102,21 +113,16 @@ function Quote({
   );
 }
 
-// The conversation a reply goes to: the words it is on and what opened
-// it.
-function Conversation({
-  comments,
-  space,
-  held,
-}: {
-  comments?: CommentCalls;
-  space?: string;
-  held: HeldComment;
-}) {
-  const t = useT();
+// What a reply goes to: what opened the conversation and the words it
+// is on, neither until both are read.
+function useConversation(
+  comments: CommentCalls | undefined,
+  space: string | undefined,
+  held: HeldComment,
+) {
   const read = useCallback(
     async () =>
-      comments && space !== undefined
+      held.thread && comments && space !== undefined
         ? await answeredInTime(
             comments.list(
               // A bot replies on the person's own page only in
@@ -129,6 +135,22 @@ function Conversation({
     [comments, space, held.page, held.thread],
   );
   const { data, failure } = usePolled(read);
+  if (failure) return { failure };
+  return {
+    first: data?.comments?.find((one) => one.id === held.thread),
+    quote: data?.threads?.find((one) => one.id === held.thread)?.place?.quote,
+  };
+}
+
+function Conversation({
+  first,
+  quote,
+  failure,
+  mention,
+}: ReturnType<typeof useConversation> & {
+  mention: (id: string) => string;
+}) {
+  const t = useT();
   if (failure) {
     return (
       <p role="alert" className="text-xs text-danger">
@@ -136,17 +158,17 @@ function Conversation({
       </p>
     );
   }
-  const first = data?.comments?.find((one) => one.id === held.thread);
-  const quote = data?.threads?.find((one) => one.id === held.thread)?.place
-    ?.quote;
   return (
     first && (
       <>
         {quote && <Quote words={quote} />}
-        <p className="text-sm break-words whitespace-pre-wrap">
+        <p className="text-sm wrap-anywhere whitespace-pre-wrap">
           {first.deleted
             ? t("heldComment.toDeleted")
-            : t("heldComment.to", { name: first.name, body: first.body })}
+            : t("heldComment.to", {
+                name: first.name,
+                body: named(first.body, mention),
+              })}
         </p>
       </>
     )

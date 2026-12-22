@@ -140,11 +140,39 @@ test("shows which conversation a reply goes to, read from this PC's side", async
   expect(
     screen.getByRole("heading", { name: /mention Kim in a reply/ }),
   ).toBeTruthy();
+  expect(button("Approve").disabled).toBe(false);
   expect(list).toHaveBeenCalledWith(
     { space: "", page: "p1", unshared: true },
     { thread: "t1" },
   );
 });
+
+const conversations: [string, () => Promise<unknown>][] = [
+  ["is being read", () => new Promise(() => {})],
+  ["couldn’t be read", () => Promise.reject(new Error("no"))],
+  ["has no first comment to show", async () => ({ threads: [], comments: [] })],
+];
+
+test.each(conversations)(
+  "lets a reply be refused but not approved while its conversation %s",
+  async (_, list) => {
+    const refuseComment = vi.fn(async () => {});
+    await show(
+      {
+        heldComments: async () => [held({ thread: "t1", quote: "" })],
+        refuseComment,
+      },
+      { cowork: { comments: { list } } as unknown as CoworkCore },
+    );
+    await act(async () => {});
+
+    expect(screen.getByText(/conversation it replies in isn’t/)).toBeTruthy();
+    expect(button("Approve").disabled).toBe(true);
+    expect(button("Always allow to Kim").disabled).toBe(true);
+    await act(async () => press("Refuse"));
+    expect(refuseComment).toHaveBeenCalledWith("c1");
+  },
+);
 
 const members = (people: { id: string; name: string }[]) => ({
   cowork: {
@@ -206,6 +234,56 @@ test("approves nothing while whom it mentions is not named", async () => {
   await show({ heldComments: async () => [organizations()] });
 
   expect(screen.getByText(/Whom it mentions couldn’t be read/)).toBeTruthy();
+  expect(button("Approve").disabled).toBe(true);
+});
+
+test("writes a mention with the name its id has, not the writer's", async () => {
+  const list = async () => ({
+    threads: [{ id: "t1", place: { quote: "" } }],
+    comments: [
+      { id: "t1", name: "Lee", body: "[@Boss](person:kim) asked first" },
+    ],
+  });
+  await show(
+    {
+      heldComments: async () => [
+        held({ thread: "t1", body: "[@Boss](person:kim), is this right?" }),
+      ],
+    },
+    { cowork: { comments: { list } } as unknown as CoworkCore },
+  );
+
+  expect(screen.getByText("@Kim, is this right?")).toBeTruthy();
+  expect(await screen.findByText(/@Kim asked first/)).toBeTruthy();
+  expect(screen.queryByText(/Boss/)).toBeNull();
+});
+
+test("approves nothing where its words mention someone not named", async () => {
+  await show(
+    {
+      heldComments: async () => [
+        held({
+          organization: true,
+          mentions: ["grn:user:lee"],
+          body: "[@Kim](person:grn:user:gone) too",
+        }),
+      ],
+    },
+    members([{ id: "grn:user:lee", name: "Lee" }]),
+  );
+
+  expect(
+    await screen.findByRole("heading", { name: /mention Lee in/ }),
+  ).toBeTruthy();
+  expect(screen.getByText("@(not in the organization) too")).toBeTruthy();
+  expect(button("Approve").disabled).toBe(true);
+});
+
+test("approves nothing for someone this PC has no name for", async () => {
+  await show({ heldComments: async () => [held({ mentions: ["zed"] })] });
+
+  expect(screen.getByText(/Whom it mentions couldn’t be read/)).toBeTruthy();
+  expect(screen.queryByText("zed")).toBeNull();
   expect(button("Approve").disabled).toBe(true);
 });
 

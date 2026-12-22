@@ -77,6 +77,8 @@ export const inboxEn = {
   "ask.failed": "Couldn’t answer the ask: {reason}",
   "held.wants": "{sender} wants to message {recipient}",
   "held.allowAlways": "Always allow these two",
+  "held.alwaysCovers":
+    "Always allowing covers the sender’s tasks and comment mentions to them as well as its mail.",
   "held.noRule": "No rule allows this message.",
   "held.allowOnce": "Allow once",
   "held.deny": "Deny",
@@ -105,7 +107,7 @@ export const inboxEn = {
   "heldTask.alwaysRecipient": "Always allow to {to}",
   "heldTask.alwaysOrganization": "Always allow to anyone in this organization",
   "heldTask.alwaysCovers":
-    "Always allowing covers this bot’s mail as well as its tasks.",
+    "Always allowing covers this bot’s mail and comment mentions as well as its tasks.",
   "heldTask.refuse": "Refuse",
   "heldTask.delete": "Delete",
   "heldTask.noAnswer":
@@ -119,6 +121,8 @@ export const inboxEn = {
   "heldComment.toDeleted":
     "Replying in a conversation whose first comment was deleted",
   "heldComment.readFailed": "Couldn’t read the conversation: {reason}",
+  "heldComment.unshownNote":
+    "The conversation it replies in isn’t shown, so it can’t be approved yet.",
   "heldComment.unknown":
     "It isn’t known whether this was made, or its page can’t be read now. Look in Cowork before you delete it.",
   "heldComment.leftNote":

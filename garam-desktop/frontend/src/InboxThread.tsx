@@ -168,7 +168,7 @@ export function InboxThread({
             >
               <StandingMark standing={mail.standing} />
               <div
-                className={`rounded-2xl px-3.5 py-2 text-[15px] leading-relaxed break-words ${mine ? "rounded-br-sm bg-primary/10" : "rounded-bl-sm border bg-card"}`}
+                className={`max-w-full rounded-2xl px-3.5 py-2 text-[15px] leading-relaxed break-words ${mine ? "rounded-br-sm bg-primary/10" : "rounded-bl-sm border bg-card"}`}
               >
                 {folded(mail.standing) ? (
                   <details>

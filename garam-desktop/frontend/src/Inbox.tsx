@@ -6,6 +6,7 @@ import { sentWhen } from "./ChatList";
 import type { CoworkCore } from "./cowork";
 import { GrantAsk, grantAsk } from "./GrantAsk";
 import { HeldCommentRequest } from "./HeldComment";
+import { mentionedIn } from "./mentions";
 import { HeldMessage, HeldTaskRequest } from "./HeldMessage";
 import type { OrgMail, OrgMailPage } from "./orgMail";
 import {
@@ -252,6 +253,12 @@ function useMembers(
   return { names, gone };
 }
 
+// Everyone a held comment names: those it brings in, and those its
+// words mention who are in the conversation already.
+const namedIn = (one: HeldComment) => [
+  ...new Set([...(one.mentions ?? []), ...mentionedIn(one.body)]),
+];
+
 // Without tasks there are no notices of a page.
 const noNotices = async (): Promise<InboxNotices | undefined> => undefined;
 
@@ -447,7 +454,7 @@ export function Inbox({
     ...(heldTasks.data ?? []).map((one) => ({ ...one, to: [one.to] })),
     ...(heldComments.data ?? []).map((one) => ({
       ...one,
-      to: one.mentions ?? [],
+      to: namedIn(one),
     })),
   ]);
   // Whom something held is for or mentions: a member of the bot's
@@ -457,7 +464,7 @@ export function Inbox({
       ? members.names.get(id)
       : id === OWNER
         ? t("inbox.you")
-        : names(id);
+        : participants?.find((one) => one.id === id)?.name;
   const hasLeft = (organization: boolean, id: string) =>
     organization && members.gone.has(id);
   // What stands for one with no name here.
@@ -473,7 +480,7 @@ export function Inbox({
       )
       .join(", ");
   const unmentionable = (one: HeldComment) => {
-    const all = one.mentions ?? [];
+    const all = namedIn(one);
     if (all.some((id) => hasLeft(one.organization, id)))
       return t("heldComment.leftNote");
     if (all.some((id) => !nameHeld(one.organization, id)))
@@ -967,7 +974,7 @@ export function Inbox({
         ref={pane}
         tabIndex={-1}
         aria-label={t("inbox.opened")}
-        className={`flex min-h-0 flex-1 flex-col outline-none ${byPointer ? "focus-visible:ring-0" : ""}`}
+        className={`flex min-h-0 min-w-0 flex-1 flex-col outline-none ${byPointer ? "focus-visible:ring-0" : ""}`}
         // Escape puts a new message away, as a dialog's would; not one
         // that cancels an input method's composition, nor one a popup
         // inside already took.
@@ -1109,6 +1116,10 @@ export function Inbox({
                   bot={names(notice.heldComment.bot)}
                   to={mentioned(notice.heldComment)}
                   unsendable={unmentionable(notice.heldComment)}
+                  mention={(id) =>
+                    nameHeld(notice.heldComment.organization, id) ??
+                    noName(notice.heldComment.organization, id)
+                  }
                   said={setTaskSaid}
                   done={heldComments.refresh}
                   leave={() => setSelected(undefined)}
@@ -1118,7 +1129,7 @@ export function Inbox({
               {"answer" in notice && <Answer last={notice.answer.last} />}
               {"cowork" in notice && (
                 <>
-                  <h1 className="screen-title break-words">
+                  <h1 className="screen-title wrap-anywhere">
                     {notice.cowork.title || t("inbox.untitled")}
                   </h1>
                   {openCowork && notice.cowork.page && (
@@ -1248,7 +1259,7 @@ function OrgMailRead({ mail }: { mail: OrgMail }) {
       <p className="text-xs text-muted-foreground">
         {format.dateTime(mail.sentAt)}
       </p>
-      <h1 className="screen-title break-words">{mail.subject}</h1>
+      <h1 className="screen-title wrap-anywhere">{mail.subject}</h1>
       <div className="w-full rounded-xl border bg-card px-4 py-3 text-[15px] leading-relaxed">
         <Markdown text={mail.body} />
       </div>

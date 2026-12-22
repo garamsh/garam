@@ -61,7 +61,7 @@ export function GrantAsk({
 
   return (
     <div className="flex flex-col items-start gap-4">
-      <h1 className="screen-title break-words">{title}</h1>
+      <h1 className="screen-title wrap-anywhere">{title}</h1>
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {failure}

@@ -34,7 +34,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/store/` opens `$XDG_DATA_HOME/garam/desktop/hub.db`
   (`~/.local/share` where that is unset or relative), the file 0600 in
   a 0700 directory, and applies the migrations beyond its
-  `user_version`, refusing a database a newer app wrote.
+  `user_version`, refusing a database a newer app wrote. That version
+  counts the migrations applied, so a new one takes the number after
+  dev's last, which the package's test holds.
 - `internal/participant/` holds the participant and creating a bot,
   with its SQLite code in `sqlite/` and its daemon code in `daemon/`.
   The app keeps the owner at start, and `internal/app/` binds creating

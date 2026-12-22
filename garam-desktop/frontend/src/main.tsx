@@ -12,9 +12,11 @@ import { App } from "./App";
 import { CloseGuard } from "./CloseGuard";
 import { LanguageProvider } from "./i18n";
 import { core } from "./place";
+import { refuseDrop } from "./refuse-drop";
 import { followSystemTheme } from "./theme";
 
 followSystemTheme();
+refuseDrop(window);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

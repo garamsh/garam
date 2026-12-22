@@ -125,6 +125,9 @@ export function Blocks({
     null,
   );
   const [slash, setSlash] = useState<Slash | null>(null);
+  // The file dialog the / menu opens, and the line its files go after.
+  const chooser = useRef<HTMLInputElement>(null);
+  const chooseFor = useRef<string | undefined>(undefined);
   // Files just refused, and the line they were let go on.
   const [noFiles, setNoFiles] = useState<{ after?: string } | null>(null);
   // The line whose menu is open from the keyboard (Ctrl+/).
@@ -647,6 +650,14 @@ export function Blocks({
         choice.run();
         return;
       }
+      case "file": {
+        set(base);
+        chooseFor.current = b.id;
+        // Still within the key or the click that chose the line, which
+        // the engine asks of a file dialog.
+        chooser.current?.click();
+        return;
+      }
       case "bot": {
         place(
           block("bot", viewer, "", {
@@ -1150,9 +1161,24 @@ export function Blocks({
         />
       )}
       {references.menu}
+      {takesFiles && (
+        <input
+          ref={chooser}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            const chosen = [...(e.target.files ?? [])];
+            // The same one may be chosen again.
+            e.target.value = "";
+            addFiles(chosen, chooseFor.current);
+          }}
+        />
+      )}
       {slash && (
         <SlashMenu
           omit={omit}
+          files={takesFiles}
           extras={extras}
           query={slash.query}
           rect={slash.rect}

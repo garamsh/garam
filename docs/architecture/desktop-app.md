@@ -208,8 +208,12 @@ sharing, history, the trash and the search palette with `lib/design`'s
 screens over a `CoworkPort` of the desktop's own. A page lists the
 properties that have a value and offers the others to add, and shows its
 collection where a page is inside it or someone put a view on it, not for
-the sheet every page is answered with. A file dropped or pasted on a
-page is not taken, and the page says so. Under its row of the
+the sheet every page is answered with. A file is added with the file
+line of a page's command menu (`/`), or dropped or pasted on the page,
+and becomes a page under it. WebKitGTK hands a page no file from a
+drag (WebKit bug 323277), so on Linux the command menu is the way in and
+the window refuses the drop, which the engine would otherwise open in
+the app's place. Under its row of the
 menu are the pages pinned on this PC and the tree. The row's + makes a
 page and its ⋯ goes to the home or the trash; a page's command menu
 (`/`) makes a chat room, a schedule or a canvas and asks a bot about

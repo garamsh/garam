@@ -356,6 +356,31 @@ describe("files dropped on the body", () => {
     ).toBeVisible();
   });
 
+  it("asks for files from the / menu and writes them after that line", async () => {
+    const { port } = memoryFiles();
+    const keep = vi.fn();
+    const { container } = mount(
+      <Kept start={[p("a", ""), p("b", "two")]} keep={keep} />,
+      { files: port },
+    );
+    const chooser =
+      container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const opened = vi.spyOn(chooser, "click");
+    const el = line();
+    el.focus();
+    el.textContent = "/";
+    caretAt(el, 1);
+    fireEvent.input(el);
+    await userEvent.click(
+      await screen.findByRole("option", { name: "block.file" }),
+    );
+    expect(opened).toHaveBeenCalled();
+    fireEvent.change(chooser, { target: { files: [note] } });
+    await waitFor(() =>
+      expect(written(keep)).toBe("[note.txt](node:page-u1)\ntwo"),
+    );
+  });
+
   it("writes several in the order they were chosen", async () => {
     const { port } = memoryFiles();
     const keep = vi.fn();

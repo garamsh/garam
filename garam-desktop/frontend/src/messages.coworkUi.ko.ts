@@ -215,6 +215,7 @@ export const coworkWordsKo: Record<Word, string> = {
   "block.canvas": "캔버스",
   "block.link": "페이지 연결",
   "block.subpage": "하위 페이지",
+  "block.file": "파일",
   commands: "명령",
   nothingFound: "결과 없음",
 };

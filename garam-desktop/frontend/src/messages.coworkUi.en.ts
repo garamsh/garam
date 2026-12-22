@@ -215,6 +215,7 @@ export const coworkWordsEn: Record<Word, string> = {
   "block.canvas": "Canvas",
   "block.link": "Link to a page",
   "block.subpage": "Page inside",
+  "block.file": "File",
   commands: "Commands",
   nothingFound: "Nothing found",
 };

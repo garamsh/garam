@@ -46,6 +46,9 @@ export const coworkEn = {
   "cowork.status.planned": "Planned",
   "cowork.status.doing": "Doing",
   "cowork.status.waiting": "Waiting",
+  "cowork.status.review": "In review",
+  "cowork.saveStale":
+    "This changed while you were editing. Check what it says now and make your change again.",
   "cowork.status.done": "Done",
   "cowork.you": "You",
   "cowork.nobody": "Unassigned",

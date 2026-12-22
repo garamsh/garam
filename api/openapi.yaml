@@ -8843,7 +8843,8 @@ paths:
         its kind holds (400 `cowork.property`). An editor's writes within a
         minute make one version (ADR-0356, ADR-0363). Setting `assignee`
         gives the page as a task and follows `createCoworkTask` on who may
-        be given it. `next` is set by a party to the task or by whoever
+        be given it, and changing or removing the assignee withdraws
+        every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever
         manages the page (403 `cowork.task_party`), and only in `review`
         (ADR-0377).
       parameters:
@@ -9978,7 +9979,9 @@ paths:
         has one, sends its question in the one request, kept and put
         in the body as `createCoworkTask` does;
         `answerCoworkQuestion` answers it. Any move out of `review`
-        withdraws what the assignee asked and nobody answered. An
+        withdraws what the assignee asked and nobody answered, and an
+        `assign` to someone else withdraws every open question
+        (ADR-0380). An
         `ask` that names nobody and a `return` go to `requested_by`;
         an ask of someone who may not read the page gives them view
         on that page alone where the caller holds

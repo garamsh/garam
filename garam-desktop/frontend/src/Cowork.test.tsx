@@ -619,6 +619,56 @@ test("a to-do given to a bot keeps the bot accountable, shows its runs and is ma
   expect(runs.getByText("Failed")).toBeTruthy();
 });
 
+test("a to-do changed under its screen is read again and saved over that", async () => {
+  const space = agendaSample();
+  const change = space.change;
+  let moved = false;
+  // The first save finds the to-do moved by a bot.
+  space.change = async (id, next) => {
+    if (moved) {
+      expect(next.version).toBe((await space.node(id)).version);
+      return change(id, next);
+    }
+    moved = true;
+    space.nodes = space.nodes.map((n) =>
+      n.id === id && n.todo
+        ? {
+            ...n,
+            version: n.version + 1,
+            todo: { ...n.todo, status: TodoStatus.TodoWaiting },
+          }
+        : n,
+    );
+    throw new Error("conflict", { cause: { code: "document.conflict" } });
+  };
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Open Work" }));
+  fireEvent.click(tree().getByRole("button", { name: "Ship" }));
+  fireEvent.change(await screen.findByLabelText("Assignee"), {
+    target: { value: "loa" },
+  });
+  button("Save");
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "make your change again",
+  );
+  await waitFor(() =>
+    expect((screen.getByLabelText("Status") as HTMLSelectElement).value).toBe(
+      TodoStatus.TodoWaiting,
+    ),
+  );
+  fireEvent.change(screen.getByLabelText("Assignee"), {
+    target: { value: "loa" },
+  });
+  button("Save");
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.name === "Ship")?.todo?.assignee).toBe(
+      "loa",
+    ),
+  );
+});
+
 test("a schedule's attendees and room are changed on its screen", async () => {
   const space = fakeCowork([
     coworkNode("Lobby", NodeType.NodeChatRoom),

@@ -41,7 +41,7 @@ import {
 import { useFormat, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { Markdown } from "./Markdown";
-import { message } from "./message";
+import { codeOf, message } from "./message";
 import { useRead } from "./useRead";
 
 const TOP: Place = { at: "drawer", path: "" };
@@ -763,14 +763,21 @@ function NodeScreen({
         rooms={rooms}
         change={(item) =>
           write(
-            cowork.change(n.id, {
-              body: null,
-              version: n.version,
-              properties: null,
-              drawer: null,
-              schedule: item.schedule ?? null,
-              todo: item.todo ?? null,
-            }),
+            cowork
+              .change(n.id, {
+                body: null,
+                version: n.version,
+                properties: null,
+                drawer: null,
+                schedule: item.schedule ?? null,
+                todo: item.todo ?? null,
+              })
+              // The next save is over what the node says now.
+              .catch((error: unknown) => {
+                if (codeOf(error)?.code !== "document.conflict") throw error;
+                node.refresh();
+                throw new Error(t("cowork.saveStale"));
+              }),
           )
         }
       />

@@ -1,0 +1,297 @@
+package disk
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"slices"
+
+	"github.com/google/uuid"
+
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
+	"github.com/garamsh/garam/lib/cowork"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+var _ document.TaskPages = (*Store)(nil)
+
+// taskOf is the task a page's built-in values say it is. A task from
+// before its asker was kept was asked for by the page's author.
+func taskOf(p page.Page) cowork.Task {
+	str := func(id cowork.PropertyID) string {
+		var s string
+		_ = json.Unmarshal(p.Properties[id], &s)
+		return s
+	}
+	t := cowork.Task{
+		Status: cowork.Status(str(cowork.PropertyStatus)), Assignee: str(cowork.PropertyAssignee),
+		Accountable: str(cowork.PropertyAccountable), Next: str(cowork.PropertyNext),
+		RequestedBy: str(cowork.PropertyRequestedBy),
+	}
+	if t.Is() && t.RequestedBy == "" {
+		t.RequestedBy = p.Author
+	}
+	return t
+}
+
+// setTask puts t's values on the page, taking away each it has none of.
+func setTask(p *page.Page, t cowork.Task) {
+	values := map[cowork.PropertyID]json.RawMessage{}
+	for id, v := range p.Properties {
+		values[id] = v
+	}
+	for id, v := range map[cowork.PropertyID]string{
+		cowork.PropertyStatus: string(t.Status), cowork.PropertyAssignee: t.Assignee,
+		cowork.PropertyAccountable: t.Accountable, cowork.PropertyNext: t.Next,
+		cowork.PropertyRequestedBy: t.RequestedBy,
+	} {
+		if v == "" {
+			delete(values, id)
+			continue
+		}
+		values[id] = raw(v)
+	}
+	p.Properties = values
+}
+
+// recordOf is what is kept beside the page.
+func recordOf(p page.Page) (document.TaskRecord, error) {
+	var r document.TaskRecord
+	if len(p.Tasks) == 0 {
+		return r, nil
+	}
+	if err := json.Unmarshal(p.Tasks, &r); err != nil {
+		return r, errorx.Wrap(err, "read a page's task")
+	}
+	return r, nil
+}
+
+func setRecord(p *page.Page, r document.TaskRecord) error {
+	data, err := json.Marshal(r)
+	if err != nil {
+		return errorx.Wrap(err, "keep a page's task")
+	}
+	if string(data) == "{}" {
+		data = nil
+	}
+	p.Tasks = data
+	return nil
+}
+
+// written applies what the personal Cowork's tasks say of a write of p
+// that is no move (document.TaskRecord.Written). Every write of a page's
+// values or body passes it.
+func (s *Store) written(p *page.Page) error {
+	was := s.pages[p.ID]
+	r, err := recordOf(*p)
+	if err != nil {
+		return err
+	}
+	var mentions []string
+	had := document.Mentions(was.Body)
+	for _, who := range document.Mentions(p.Body) {
+		if !slices.Contains(had, who) {
+			mentions = append(mentions, who)
+		}
+	}
+	before := taskOf(was)
+	now, err := r.Written(before, taskOf(*p), mentions, p.Editor, p.ChangedAt)
+	if err != nil {
+		return err
+	}
+	if now != taskOf(*p) {
+		setTask(p, now)
+	}
+	if v, ok := was.Properties[cowork.PropertyOrigin]; ok {
+		if p.Properties == nil {
+			p.Properties = map[cowork.PropertyID]json.RawMessage{}
+		}
+		p.Properties[cowork.PropertyOrigin] = v
+	} else {
+		delete(p.Properties, cowork.PropertyOrigin)
+	}
+	return setRecord(p, r)
+}
+
+// under says whether the page is the bots' memory, whose ID is memory,
+// or under it.
+func (s *Store) under(p page.Page, memory string) bool {
+	for range 64 {
+		if p.ID == memory {
+			return true
+		}
+		up, ok := s.pages[p.Parent]
+		if !ok {
+			return false
+		}
+		p = up
+	}
+	return false
+}
+
+// trashed says whether the page or one above it is in the trash.
+func (s *Store) trashed(p page.Page) bool {
+	for range 64 {
+		if p.TrashedAt != nil {
+			return true
+		}
+		up, ok := s.pages[p.Parent]
+		if !ok {
+			return false
+		}
+		p = up
+	}
+	return false
+}
+
+func (s *Store) taskPage(p page.Page) (document.TaskPage, error) {
+	r, err := recordOf(p)
+	if err != nil {
+		return document.TaskPage{}, err
+	}
+	out := document.TaskPage{
+		ID: p.ID, Title: p.Title, Body: p.Body, Kind: p.Kind, Task: taskOf(p), Trashed: s.trashed(p), Record: r,
+	}
+	if v, ok := p.Properties[cowork.PropertyDue]; ok {
+		var d document.TaskDate
+		if json.Unmarshal(v, &d) == nil && d.Start != "" {
+			out.Due = &d
+		}
+	}
+	_ = json.Unmarshal(p.Properties[cowork.PropertyOrigin], &out.Origin)
+	return out, nil
+}
+
+// held answers the page id a task may be on.
+func (s *Store) held(id string) (page.Page, error) {
+	p, ok := s.pages[id]
+	if !ok || p.Reserved != "" || s.under(p, s.reservedID("memory")) {
+		return page.Page{}, document.ErrUnknownNode
+	}
+	return p, nil
+}
+
+// TaskPages implements document.TaskPages.
+func (s *Store) TaskPages(_ context.Context) ([]document.TaskPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []document.TaskPage{}
+	memory := s.reservedID("memory")
+	for _, p := range s.pages {
+		if len(p.Tasks) == 0 && !taskOf(p).Is() || p.Reserved != "" || s.under(p, memory) || s.trashed(p) {
+			continue
+		}
+		t, err := s.taskPage(p)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, nil
+}
+
+// TaskPage implements document.TaskPages.
+func (s *Store) TaskPage(_ context.Context, id string) (document.TaskPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.held(id)
+	if err != nil {
+		return document.TaskPage{}, err
+	}
+	return s.taskPage(p)
+}
+
+// ChangeTaskPage implements document.TaskPages. A change of the page's
+// values or body is its next version, and one of its record alone is
+// none.
+func (s *Store) ChangeTaskPage(_ context.Context, editor, id string, change func(*document.TaskPage) error) (document.TaskPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.held(id)
+	if err != nil {
+		return document.TaskPage{}, err
+	}
+	return s.changeTask(editor, p, document.VersionEdit, change)
+}
+
+// MakeTaskPage implements document.TaskPages.
+func (s *Store) MakeTaskPage(_ context.Context, author, parent, title, body string, change func(*document.TaskPage) error) (document.TaskPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	name, err := document.NodeName(title)
+	if err != nil {
+		return document.TaskPage{}, err
+	}
+	if err := document.BodyOf(document.NodePage, body); err != nil {
+		return document.TaskPage{}, err
+	}
+	under := ""
+	if parent != "" {
+		up, err := s.held(parent)
+		if err != nil {
+			return document.TaskPage{}, err
+		}
+		if s.trashed(up) {
+			return document.TaskPage{}, document.ErrReserved
+		}
+		under = s.pathOf(parent)
+		if _, err := s.drawerAt(under); err != nil {
+			return document.TaskPage{}, err
+		}
+	}
+	if name, err = s.freeKeptName(under, name); err != nil {
+		return document.TaskPage{}, err
+	}
+	p := page.Page{
+		ID: uuid.NewString(), Parent: parent, Position: len(s.childIDs(parent)) + 1, Kind: cowork.PageKindPage,
+		Title: name, Body: body, Properties: map[cowork.PropertyID]json.RawMessage{},
+		Author: author, CreatedAt: s.now().UTC(),
+	}
+	return s.changeTask(author, p, document.VersionCreate, change)
+}
+
+// changeTask runs change on p and keeps what it leaves; the caller
+// holds the store.
+func (s *Store) changeTask(editor string, p page.Page, cause string, change func(*document.TaskPage) error) (document.TaskPage, error) {
+	t, err := s.taskPage(p)
+	if err != nil {
+		return document.TaskPage{}, err
+	}
+	was := t
+	if err := change(&t); err != nil {
+		return document.TaskPage{}, err
+	}
+	if err := setRecord(&p, t.Record); err != nil {
+		return document.TaskPage{}, err
+	}
+	versioned := t.Task != was.Task || t.Body != was.Body || t.Origin != was.Origin ||
+		!reflect.DeepEqual(t.Due, was.Due) || cause == document.VersionCreate
+	if versioned {
+		if t.Body != was.Body {
+			if err := document.BodyOf(document.NodePage, t.Body); err != nil {
+				return document.TaskPage{}, err
+			}
+			p.Body = t.Body
+		}
+		setTask(&p, t.Task)
+		if t.Due != nil {
+			p.Properties[cowork.PropertyDue] = raw(t.Due)
+		}
+		if t.Origin != "" {
+			p.Properties[cowork.PropertyOrigin] = raw(t.Origin)
+		}
+		p.Editor, p.Version, p.ChangedAt = editor, p.Version+1, s.now().UTC()
+	}
+	if err := s.seal(p); err != nil {
+		return document.TaskPage{}, err
+	}
+	if versioned {
+		v := page.Version{Page: p, Cause: cause, Path: s.pathOf(p.ID), ParentSheet: s.sheetOf(p.Parent)}
+		v.Tasks = nil
+		if err := s.vault.PutVersion(v); err != nil {
+			return document.TaskPage{}, err
+		}
+	}
+	return s.taskPage(p)
+}

@@ -167,6 +167,13 @@ func main() {
 		},
 	})
 	window = wails.Window.NewWithOptions(windowOptions())
+	if hub.Tasks != nil {
+		// A task's move changes its page, so the screens read it again.
+		hub.Tasks.OnChanged(func(page string) {
+			wails.Event.Emit(app.CoworkChanged, app.CoworkNamed{Node: page})
+			shareSync.Touch()
+		})
+	}
 	err = wails.Run()
 	if closeErr := db.Close(); closeErr != nil {
 		log.Print(closeErr)
@@ -231,7 +238,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
-		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Automations: automations,
+		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Tasks: cowork, Automations: automations,
 		EgressDir: egresssocket.DefaultDir(), TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 	})

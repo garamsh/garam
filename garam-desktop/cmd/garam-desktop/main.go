@@ -99,12 +99,12 @@ func main() {
 	if hub.Apps != nil {
 		hooks.Disconnected = hub.Apps.Unbind
 	}
-	coworkNodes := app.WakingBots(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
+	coworkNodes := app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
 		wails.Event.Emit(event, data)
 		if event == app.CoworkChanged {
 			shareSync.Touch()
 		}
-	}), hub.Messages, hub.Participants)
+	})
 	accountService := app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks)
 	closing := app.NewClosingService(func() { wails.Event.Emit(app.AppClosing) }, func() { wails.Quit() })
 	wails = application.New(application.Options{
@@ -164,7 +164,7 @@ func main() {
 			application.NewService(app.NewShopService(signedIn)),
 			application.NewService(app.NewMakerService(signedIn)),
 			application.NewService(&scheduler{automations: hub.Automations}),
-			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, time.Now, place.ClockSleep)}),
+			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders())),
 			application.NewService(botNotes),
 			application.NewService(closing),

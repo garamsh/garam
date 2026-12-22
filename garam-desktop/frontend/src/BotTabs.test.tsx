@@ -130,7 +130,13 @@ test("lists only the bot's own automations", async () => {
       allow: { tools: null, outputs: null },
     },
     instruction: `${who}'s task`,
-    status: { lastFiredAt: null, nextAt: null, error: "" },
+    status: {
+      lastFiredAt: null,
+      nextAt: null,
+      error: "",
+      held: false,
+      unchecked: false,
+    },
   });
   const core = {
     ...stubCore(),

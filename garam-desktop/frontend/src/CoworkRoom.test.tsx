@@ -38,7 +38,12 @@ const sample = () =>
 
 const show = (space: CoworkSpace) =>
   render(
-    <Cowork core={{ coworkSpace: () => space }} space="acme" title="Acme" />,
+    <Cowork
+      openLink={() => {}}
+      core={{ coworkSpace: () => space }}
+      space="acme"
+      title="Acme"
+    />,
   );
 
 const openRoom = async () => {

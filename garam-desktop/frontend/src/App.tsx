@@ -1030,6 +1030,7 @@ export function App({ core }: { core: Core }) {
                     space === YOU ? (id) => canvasImagesOf(core, id) : undefined
                   }
                   opening={opening}
+                  openLink={core.openLink}
                 />
               ) : shown === "home" && org && joined ? (
                 <OrgHome

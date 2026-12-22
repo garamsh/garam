@@ -169,6 +169,7 @@ the window or quitting is held while the page writes what is left, and
 the person is asked only where that cannot be written; an app that is
 killed is not held. A page the person may no longer read is taken off
 the screen and out of the port.
+A web or mail link in a page body opens in the person's browser.
 A row's time reads as the time today, the weekday within
 six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
 Ctrl+W closes the tab shown, and Ctrl+K lists the commands with their

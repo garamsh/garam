@@ -116,7 +116,7 @@ export interface Status {
     "lastFiredAt": string | null;
 
     /**
-     * NextAt is when it fires next on its schedule, nil for one turned
+     * NextAt is when it fires next on its schedule, nil for one held or turned
      * off or with none: its first due time after it last fired or was
      * set, or the time it was read at where that has come. The hub
      * answers it and keeps none.
@@ -128,4 +128,16 @@ export interface Status {
      * read; empty for none.
      */
     "error": string;
+
+    /**
+     * Held says it is on and sends nothing, its bot not running on an
+     * API key (ADR-0377). The hub answers it and keeps none.
+     */
+    "held": boolean;
+
+    /**
+     * Unchecked says it is held because how its bot signs in could not
+     * be read, not because the bot does not run on an API key.
+     */
+    "unchecked": boolean;
 }

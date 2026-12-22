@@ -35,9 +35,15 @@ const sample = () =>
     coworkNode("Readme", NodeType.NodePage, { body: "# Hello\n\nThere." }),
   ]);
 
+const openLink = vi.fn();
 const show = (space: CoworkSpace, title = "You", id = "") =>
   render(
-    <Cowork core={{ coworkSpace: () => space }} space={id} title={title} />,
+    <Cowork
+      openLink={openLink}
+      core={{ coworkSpace: () => space }}
+      space={id}
+      title={title}
+    />,
   );
 
 // A row of the page tree, by its page's title.
@@ -242,7 +248,12 @@ test("the Cowork is in Korean", async () => {
     <LanguageProvider
       core={{ language: async () => "ko", setLanguage: async () => "ko" }}
     >
-      <Cowork core={{ coworkSpace: () => sample() }} space="" title="나" />
+      <Cowork
+        openLink={openLink}
+        core={{ coworkSpace: () => sample() }}
+        space=""
+        title="나"
+      />
     </LanguageProvider>,
   );
 
@@ -623,7 +634,9 @@ test("what could not be saved is there on coming back, and is written once it ca
     throw new TypeError("offline");
   };
   const core = { coworkSpace: () => space };
-  const screenDown = render(<Cowork core={core} space="" title="You" />);
+  const screenDown = render(
+    <Cowork openLink={openLink} core={core} space="" title="You" />,
+  );
   fireEvent.click(await row("Readme"));
   await retitle("Kept words");
   expect(
@@ -632,7 +645,7 @@ test("what could not be saved is there on coming back, and is written once it ca
 
   // Another menu or space takes the screen down without asking.
   screenDown.unmount();
-  render(<Cowork core={core} space="" title="You" />);
+  render(<Cowork openLink={openLink} core={core} space="" title="You" />);
 
   expect(
     (await screen.findByRole("textbox", { name: "Title" })).textContent,
@@ -662,7 +675,7 @@ test("closing the app writes what is unsaved, and asks where it cannot", async (
   });
   render(
     <>
-      <Cowork core={core} space="" title="You" />
+      <Cowork openLink={openLink} core={core} space="" title="You" />
       <CloseGuard core={core} />
     </>,
   );
@@ -685,7 +698,9 @@ test("closing the app writes what is unsaved, and asks where it cannot", async (
 test("a conflict left undecided is still there on coming back", async () => {
   const space = sample();
   const core = { coworkSpace: () => space };
-  const screenDown = render(<Cowork core={core} space="" title="You" />);
+  const screenDown = render(
+    <Cowork openLink={openLink} core={core} space="" title="You" />,
+  );
   fireEvent.click(await row("Readme"));
   await screen.findByText("There.");
   // Another writer changes the same title first.
@@ -697,7 +712,7 @@ test("a conflict left undecided is still there on coming back", async () => {
   await screen.findByRole("button", { name: "Keep mine" });
 
   screenDown.unmount();
-  render(<Cowork core={core} space="" title="You" />);
+  render(<Cowork openLink={openLink} core={core} space="" title="You" />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Keep mine" }));
   await waitFor(() =>
@@ -740,4 +755,24 @@ test("a page one may only read takes no writing", async () => {
       .getByRole("textbox", { name: "Title" })
       .getAttribute("contenteditable"),
   ).toBe("false");
+});
+
+test("a link in a page opens in the browser, and only a web or mail one", async () => {
+  const space = fakeCowork([
+    coworkNode("Readme", NodeType.NodePage, {
+      body: "[site](https://garam.sh/a) [mail](mailto:a@garam.sh) [near](other/page)",
+    }),
+  ]);
+  show(space);
+  fireEvent.click(await row("Readme"));
+
+  fireEvent.click(await screen.findByText("site"));
+  fireEvent.click(screen.getByText("mail"), { ctrlKey: true });
+  // An address of no scheme stays words, with nothing to click.
+  fireEvent.click(screen.getByText(/near/));
+
+  expect(openLink.mock.calls).toEqual([
+    ["https://garam.sh/a"],
+    ["mailto:a@garam.sh"],
+  ]);
 });

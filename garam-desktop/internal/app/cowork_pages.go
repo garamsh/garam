@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/cowork"
@@ -31,8 +30,6 @@ type PageStore interface {
 	// can, and Damaged names the files that did not open.
 	Notice() string
 	Damaged() error
-	// Node is the page as the bots and the node screens read it.
-	Node(ctx context.Context, id string) (document.Node, error)
 }
 
 // OrgPages is an organization's pages as the signed-in person reads and
@@ -59,8 +56,7 @@ type OrgPages interface {
 type CoworkPageService struct {
 	own  PageStore
 	orgs OrgPages
-	// changes tells the page and wakes the bots a write of the person's
-	// own space calls on.
+	// changes tells the page of a write to the person's own space.
 	changes *CoworkService
 }
 
@@ -85,27 +81,14 @@ func (s *CoworkPageService) Notices() CoworkNotices {
 	return out
 }
 
-// written writes a page of the person's own space: it tells the page
-// and wakes the bots the write newly calls on.
-func (s *CoworkPageService) written(ctx context.Context, id string, write func() (document.CoworkPage, error)) (document.CoworkPage, error) {
-	// A page the node screens do not show, one with no title, calls on
-	// no bot.
-	before, readErr := s.own.Node(ctx, id)
+// written writes a page of the person's own space and tells the page. No
+// bot is woken by it (ADR-0377).
+func (s *CoworkPageService) written(write func() (document.CoworkPage, error)) (document.CoworkPage, error) {
 	p, err := write()
-	if err != nil {
-		return p, err
+	if err == nil {
+		s.changes.changed(p.ID, nil)
 	}
-	s.changes.changed(p.ID, nil)
-	if n, err := s.own.Node(ctx, p.ID); err == nil {
-		var was *document.Node
-		if readErr == nil {
-			was = &before
-		}
-		if s.changes.chats != nil {
-			bottool.WakePersonal(ctx, s.changes.chats, s.changes.participants, participant.OwnerID, "", n, document.Wakes(was, n))
-		}
-	}
-	return p, nil
+	return p, err
 }
 
 // Pages answers every page of space outside the trash, or those in it,
@@ -130,7 +113,7 @@ func (s *CoworkPageService) Create(ctx context.Context, space, parent, after str
 	if space != "" {
 		return s.orgs.OrgCreatePage(ctx, space, parent, after)
 	}
-	return s.written(ctx, "", func() (document.CoworkPage, error) {
+	return s.written(func() (document.CoworkPage, error) {
 		return s.own.CreatePage(ctx, participant.OwnerID, parent, after)
 	})
 }
@@ -140,7 +123,7 @@ func (s *CoworkPageService) Change(ctx context.Context, space, id string, edit d
 	if space != "" {
 		return s.orgs.OrgChangePage(ctx, space, id, edit)
 	}
-	return s.written(ctx, id, func() (document.CoworkPage, error) {
+	return s.written(func() (document.CoworkPage, error) {
 		return s.own.ChangePage(ctx, participant.OwnerID, id, edit)
 	})
 }
@@ -150,7 +133,7 @@ func (s *CoworkPageService) SetValues(ctx context.Context, space, id string, val
 	if space != "" {
 		return s.orgs.OrgSetPageValues(ctx, space, id, values)
 	}
-	return s.written(ctx, id, func() (document.CoworkPage, error) {
+	return s.written(func() (document.CoworkPage, error) {
 		return s.own.SetPageValues(ctx, participant.OwnerID, id, values)
 	})
 }
@@ -160,7 +143,7 @@ func (s *CoworkPageService) SetSheet(ctx context.Context, space, id string, shee
 	if space != "" {
 		return s.orgs.OrgSetPageSheet(ctx, space, id, sheet, version)
 	}
-	return s.written(ctx, id, func() (document.CoworkPage, error) {
+	return s.written(func() (document.CoworkPage, error) {
 		return s.own.SetPageSheet(ctx, participant.OwnerID, id, sheet, version)
 	})
 }
@@ -170,7 +153,7 @@ func (s *CoworkPageService) Move(ctx context.Context, space, id, parent, after s
 	if space != "" {
 		return s.orgs.OrgMovePage(ctx, space, id, parent, after)
 	}
-	return s.written(ctx, id, func() (document.CoworkPage, error) {
+	return s.written(func() (document.CoworkPage, error) {
 		return s.own.MovePage(ctx, participant.OwnerID, id, parent, after)
 	})
 }
@@ -225,7 +208,7 @@ func (s *CoworkPageService) Revert(ctx context.Context, space, id string, versio
 	if space != "" {
 		return s.orgs.OrgRevertPage(ctx, space, id, version, under)
 	}
-	return s.written(ctx, id, func() (document.CoworkPage, error) {
+	return s.written(func() (document.CoworkPage, error) {
 		return s.own.RevertPage(ctx, participant.OwnerID, id, version, under)
 	})
 }
@@ -235,7 +218,7 @@ func (s *CoworkPageService) TakeBack(ctx context.Context, space, id, who string,
 	if space != "" {
 		return s.orgs.OrgTakeBackPage(ctx, space, id, who, since)
 	}
-	return s.written(ctx, id, func() (document.CoworkPage, error) {
+	return s.written(func() (document.CoworkPage, error) {
 		return s.own.TakeBackPage(ctx, participant.OwnerID, id, who, since)
 	})
 }

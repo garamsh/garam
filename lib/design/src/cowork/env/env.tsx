@@ -49,6 +49,10 @@ export interface CoworkEnv {
   omit?: BlockType[];
   // The roles a grant may hold, where the app keeps fewer than four.
   shareRoles?: readonly Role[];
+  // Opens an address outside the app, where the app cannot open a tab
+  // of its own: a link to a page then opens here whatever keys are
+  // held. Without it an address opens in a new tab.
+  openExternal?: (url: string) => void;
 }
 
 const EnvContext = createContext<CoworkEnv | null>(null);

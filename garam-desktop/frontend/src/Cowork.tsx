@@ -104,8 +104,11 @@ export function Cowork({
   title,
   canvasImages,
   opening,
+  openLink,
 }: {
   core: CoworkCore;
+  // Opens an address in the person's browser.
+  openLink: (url: string) => void;
   // The organization's id, empty for the person's own space.
   space: string;
   // The space's name.
@@ -233,6 +236,10 @@ export function Cowork({
         bot: r.bot,
       });
   const env: CoworkEnv = {
+    // Only what a browser or a mail program takes leaves the app.
+    openExternal: (url) => {
+      if (/^(https?|mailto):/i.test(url)) openLink(url);
+    },
     t: (word: CoworkWord, vars) => {
       // A page of one's own that nobody is shared with reaches no
       // "everyone": there is only its owner.

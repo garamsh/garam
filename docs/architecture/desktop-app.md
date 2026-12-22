@@ -137,12 +137,23 @@ header with the status and where the bot runs, the bot's name as a
 button that opens its profile beside the chat (ADR-0365), and a menu to
 its chats with other bots; its composer takes
 files, sent with the message through `sendWithFiles`, and a Chat or Mail
-choice. Inbox is a pane, beside the message opened, of a mailbox choice (the owner's own, or one
-bot's, read only: opening it marks nothing read and offers no reply),
-the filters All, Needs you and Mail, and the rows of the choices a bot
-asks (Retry, Leave it, Reply in chat; ADR-0281), grant requests,
-held mails and mails; the screen shows the one opened. A held mail is
-allowed once, allowed for good between its two, denied, or left.
+choice. A message's menu makes a task from it
+([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)):
+the draft is kept on this PC until it is sent, and the task is drawn
+under the message as a card that opens the shared small window. A
+personal task names the message as its `origin` and is found by it
+again; an organization's gets none, since only this PC keeps the message,
+so its card lasts while the app runs and the account stays.
+Inbox is the list beside what is opened from it, under two tabs, Tasks
+and Notifications. Tasks holds the personal space's and the
+organizations' tasks of the person in one list by stage, done ones folded
+at the end, and a task unfolds beside the list with the shared question
+part; where the organizations cannot be read the personal tasks are
+listed and the screen says so. Notifications holds what needs the person
+(the choices a bot asks, ADR-0281, grant requests, held mails), then the
+notices, then the messages; a held mail is allowed once, allowed for good
+between its two, denied, or left. A bot's mailbox, chosen at the head,
+is read only: opening it marks nothing read and offers no reply.
 Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),
 [ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)),
@@ -156,6 +167,15 @@ trash. The screen opens on the person's schedule and to-dos (every one
 of the personal space, and in an organization the ones they attend, are
 assigned or answer for,
 [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)).
+A space's tasks reach the shared screens through one port of the core's,
+of one shape for both spaces: the personal tasks from this PC's pages, an
+organization's through the public API, each call ended within a bound
+time and answered with status 0 past it, and a refusal with the status
+and code the server gave. A page search leaves tasks out. A task and a
+reply not yet sent are kept on this PC by account and organization,
+sealed as the personal Cowork's pages are and held in memory alone where
+there is no keychain; leaving an account forgets its own, and the
+personal space's stay.
 The parts the shared screens do not have stay the desktop's: rooms and
 meetings, a schedule's or a to-do's fields and runs, comments, pins,
 backlinks, the bots' memory, canvases, export and publishing. The view
@@ -715,6 +735,8 @@ keyring, and calls the connectors' servers itself.
   person and the bots they run. The room screen draws the talk and,
   beside it, the meeting on now, whose page holds the notes
   ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
+  A meeting wakes no bot signed in with a subscription, and the meeting's
+  screen says so in one line where a bot attends.
 - A page's body is written in `lib/design`'s line editor and saved
   whole over the version it was read at. There, and in the one textarea
   a room's composer and a meeting's notes are edited in, `#` links a

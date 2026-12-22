@@ -111,6 +111,14 @@ const valuesOf = (stored: StoredPage): Record<string, Value> =>
 // search for a page leave out.
 export const isTask = (page: Pick<Page, "values">) => !!page.values.assignee;
 
+// The pages that are neither a task nor under one.
+const withoutTasks = (pages: Page[]) => {
+  const under = new Map(pages.map((page) => [page.id, page]));
+  const ofTask = (page: Page | undefined): boolean =>
+    !!page && (isTask(page) || ofTask(under.get(page.parent ?? "")));
+  return pages.filter((page) => !ofTask(page));
+};
+
 export interface Port extends CoworkPort {
   // Every page outside the trash, or in it, without its lines.
   all: (trashed?: boolean) => Promise<Page[]>;
@@ -289,9 +297,7 @@ export function coworkPort(
     },
     listPages: async (parent, options) => {
       const pages = await all(options?.trashed);
-      const asked = options?.withoutTasks
-        ? pages.filter((p) => !isTask(p))
-        : pages;
+      const asked = options?.withoutTasks ? withoutTasks(pages) : pages;
       return options?.trashed
         ? asked
         : asked.filter((p) => p.parent === parent);

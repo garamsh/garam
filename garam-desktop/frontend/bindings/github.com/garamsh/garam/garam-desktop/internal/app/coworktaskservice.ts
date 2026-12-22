@@ -87,11 +87,11 @@ export function Questions(space: string, page: string): $CancellablePromise<docu
 }
 
 /**
- * ReadNotice marks a notice read; org is empty for one of the personal
- * Cowork.
+ * ReadNotice marks a notice read, where it is kept: on the platform, or
+ * with the personal Cowork.
  */
-export function ReadNotice(org: string, id: string): $CancellablePromise<void> {
-    return $Call.ByID(3468828595, org, id);
+export function ReadNotice(fromServer: boolean, id: string): $CancellablePromise<void> {
+    return $Call.ByID(3468828595, fromServer, id);
 }
 
 /**

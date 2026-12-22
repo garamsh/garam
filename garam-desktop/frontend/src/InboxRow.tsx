@@ -78,7 +78,7 @@ export function Row({
             <Affiliation organization={organization} note={note} />
           )}
           {reason && (
-            <span className="ml-auto shrink-0 text-muted-foreground">
+            <span className="ml-auto max-w-[45%] shrink-0 truncate text-muted-foreground">
               {reason}
             </span>
           )}

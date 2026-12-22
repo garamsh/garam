@@ -3,7 +3,7 @@
 
 /**
  * CoworkUnsentService is what the page's task port calls to keep a task
- * being written and a reply not sent on this PC.
+ * being written, a reply not sent and a chat's cards on this PC.
  * @module
  */
 
@@ -14,6 +14,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as json$0 from "../../../../../../encoding/json/models.js";
+
+/**
+ * Cards answers the pages made from each message of an organization's
+ * chats, by the message's ID.
+ */
+export function Cards(space: string): $CancellablePromise<{ [_ in string]?: string[] | null } | null> {
+    return $Call.ByID(683711650, space);
+}
 
 /**
  * Drafts answers the tasks being written on the page, each as the page
@@ -43,6 +51,13 @@ export function DropReply(space: string, key: string): $CancellablePromise<void>
  */
 export function Forget(): $CancellablePromise<void> {
     return $Call.ByID(26011730);
+}
+
+/**
+ * KeepCard keeps that the page was made from the message.
+ */
+export function KeepCard(space: string, message: string, page: string): $CancellablePromise<void> {
+    return $Call.ByID(2041570088, space, message, page);
 }
 
 /**

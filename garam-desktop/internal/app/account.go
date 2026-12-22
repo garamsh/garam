@@ -28,6 +28,8 @@ type AccountHooks struct {
 	// Disconnected drops what the PC holds for the bots from the account,
 	// once this device is disconnected.
 	Disconnected func(context.Context) error
+	// Known is told who is signed in each time it is read.
+	Known func(account string) error
 }
 
 // NewAccountService returns the service over client, which keeps the
@@ -125,7 +127,16 @@ func (s *AccountService) DisconnectDevice(ctx context.Context) (Disconnected, er
 
 // Me reads who is signed in.
 func (s *AccountService) Me(ctx context.Context) (account.Person, error) {
-	return s.client.Me(ctx)
+	person, err := s.client.Me(ctx)
+	if err != nil || s.hooks.Known == nil {
+		return person, err
+	}
+	// Answered only once it is done: the page reads what is kept of an
+	// organization after it knows who is signed in.
+	if err := s.hooks.Known(person.ID); err != nil {
+		return account.Person{}, err
+	}
+	return person, nil
 }
 
 // Rename changes the signed-in person's nickname and answers the one

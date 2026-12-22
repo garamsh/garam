@@ -275,6 +275,9 @@ func (s *CoworkTaskService) Notices(ctx context.Context) (TaskNoticeInbox, error
 	if err != nil {
 		orgs = nil
 	}
+	for i := range orgs {
+		orgs[i].FromServer = true
+	}
 	out := TaskNoticeInbox{
 		Notices: append(append([]document.TaskNotice{}, own...), orgs...), OrgsUnread: orgsUnread(err),
 	}
@@ -284,10 +287,10 @@ func (s *CoworkTaskService) Notices(ctx context.Context) (TaskNoticeInbox, error
 	return out, nil
 }
 
-// ReadNotice marks a notice read; org is empty for one of the personal
-// Cowork.
-func (s *CoworkTaskService) ReadNotice(ctx context.Context, org, id string) error {
-	if org != "" {
+// ReadNotice marks a notice read, where it is kept: on the platform, or
+// with the personal Cowork.
+func (s *CoworkTaskService) ReadNotice(ctx context.Context, fromServer bool, id string) error {
+	if fromServer {
 		return s.orgs.ReadOrgNotice(ctx, id)
 	}
 	_, err := mine(s, func(own *document.TaskService) (struct{}, error) {

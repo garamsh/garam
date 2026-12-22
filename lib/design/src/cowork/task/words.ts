@@ -27,6 +27,7 @@ export type TaskWord =
   | `button.${ButtonKind}`
   | `task.problem.${Problem}`
   | `task.failed.${Refusal}`
+  | "task.unsure"
   | "task.unread"
   | "task.unkept"
   | "question.otherwise"

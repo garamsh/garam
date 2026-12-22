@@ -174,14 +174,17 @@ type TaskList struct {
 type TaskNotice struct {
 	ID string `json:"id"`
 	// Org and OrgName are empty for a notice of the personal Cowork.
-	Org     string     `json:"org,omitempty"`
-	OrgName string     `json:"orgName,omitempty"`
-	Page    string     `json:"page,omitempty"`
-	Title   string     `json:"title"`
-	Kind    string     `json:"kind"`
-	By      TaskPerson `json:"by"`
-	At      time.Time  `json:"at"`
-	Read    bool       `json:"read"`
+	Org     string `json:"org,omitempty"`
+	OrgName string `json:"orgName,omitempty"`
+	// FromServer says the platform keeps the notice. Org does not: one
+	// of a personal page shared with the person names none.
+	FromServer bool       `json:"fromServer,omitempty"`
+	Page       string     `json:"page,omitempty"`
+	Title      string     `json:"title"`
+	Kind       string     `json:"kind"`
+	By         TaskPerson `json:"by"`
+	At         time.Time  `json:"at"`
+	Read       bool       `json:"read"`
 }
 
 // TaskDraft is a task to be made.

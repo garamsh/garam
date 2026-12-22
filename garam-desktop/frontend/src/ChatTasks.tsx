@@ -18,14 +18,19 @@ import {
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
 import { EllipsisIcon, SquareCheckIcon } from "lucide-react";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import type { CoworkCore } from "./cowork";
 import type { Entry } from "./hub";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";
-import { cardsMade, type Card } from "./cardsMade";
-import type { TaskCalls } from "./tasks";
+import { answeredInTime, type TaskCalls } from "./tasks";
 import { usePolled } from "./usePolled";
 import { useTaskScreenEnv } from "./useTaskScreenEnv";
 
@@ -46,6 +51,20 @@ export interface MessageTasks {
   cards: ReactNode;
 }
 
+// A task as a card draws it.
+interface Seen {
+  title: string;
+  stage: string;
+}
+
+interface Card {
+  page: string;
+  // As the personal Cowork last listed it.
+  listed?: Seen;
+  // As it was made here, a moment ago.
+  made?: Seen;
+}
+
 const firstLine = (text: string) =>
   text
     .split("\n")
@@ -55,7 +74,8 @@ const firstLine = (text: string) =>
 // The tasks of one chat: a task is made from a message's menu, and
 // drawn under the message as a card that opens the shared small window.
 // A message this PC alone keeps gives an organization's task no origin,
-// so that card is known to this run of the app alone.
+// so the chat keeps the message and the page's ID (ADR-0377) and reads
+// the task as it draws the card.
 export function ChatTasks({
   chat,
   other,
@@ -86,13 +106,14 @@ function Messages({
   children: (of: (entry: Entry) => MessageTasks) => ReactNode;
 }) {
   const t = useT();
-  const { calls, space, account } = chat;
+  const { calls, space } = chat;
   const env = useEnv();
   const port = env.tasks?.port;
   const page = `chat/${other}`;
   const drafts = useDrafts(page);
-  const made = cardsMade.of(calls, space, account);
-  const [, setMade] = useState(0);
+  // The tasks made here, by message, until a read names them.
+  const [made, setMade] = useState<ReadonlyMap<string, Card[]>>(new Map());
+  const [unkept, setUnkept] = useState(false);
   // The draft whose window is open, and the element it opens from.
   const [writing, setWriting] = useState<{ id: string; on: HTMLElement }>();
   const read = useCallback(
@@ -100,17 +121,33 @@ function Messages({
     [calls, space],
   );
   const personal = usePolled(read);
-  const byMessage = useMemo(() => {
+  const readKept = useCallback(
+    async (): Promise<Record<string, string[]>> =>
+      space === "" ? {} : answeredInTime(calls.cards(space)),
+    [calls, space],
+  );
+  const kept = usePolled(readKept);
+  const listed = useMemo(() => {
     const out = new Map<string, Card[]>();
     for (const task of personal.data ?? []) {
       const message = task.origin?.slice("chat/".length) ?? "";
       out.set(message, [
         ...(out.get(message) ?? []),
-        { page: task.page, title: task.title, stage: task.stage },
+        { page: task.page, listed: task },
       ]);
     }
     return out;
   }, [personal.data]);
+  const cardsOf = (message: string) => {
+    const all = [
+      ...(listed.get(message) ?? []),
+      ...(made.get(message) ?? []),
+      ...(kept.data?.[message] ?? []).map((page): Card => ({ page })),
+    ];
+    return all.filter(
+      (card, at) => all.findIndex((one) => one.page === card.page) === at,
+    );
+  };
 
   const send = async (draft: TaskDraft) => {
     if (!port || !takeToSend(draft.id)) return;
@@ -121,27 +158,31 @@ function Messages({
         ...(space === "" && { origin: `chat/${draft.after.id}` }),
       });
       sentAs(draft.id, task.page);
-      made.add(draft.after.id, task);
+      const card = { page: task.page, made: task };
+      setMade((was) =>
+        new Map(was).set(draft.after.id, [
+          ...(was.get(draft.after.id) ?? []),
+          card,
+        ]),
+      );
       drafts.drop(draft.id);
       setWriting(undefined);
-      setMade((n) => n + 1);
       personal.refresh();
+      if (space !== "")
+        // The task is made whatever this answers; the card may be lost.
+        answeredInTime(calls.keepCard(space, draft.after.id, task.page)).catch(
+          () => setUnkept(true),
+        );
     } catch (error) {
       refuseSending(draft.id, refusalOf(error));
     }
   };
 
   const of = (entry: Entry): MessageTasks => {
-    const known = byMessage.get(entry.id) ?? [];
-    const cards = [
-      ...known,
-      ...made
-        .on(entry.id)
-        .filter((one) => !known.some((k) => k.page === one.page)),
-    ];
-    const kept = drafts.drafts.find((d) => d.after.id === entry.id);
+    const cards = cardsOf(entry.id);
+    const written = drafts.drafts.find((d) => d.after.id === entry.id);
     const start = (on: HTMLElement, writer: string) => {
-      const draft = kept ?? {
+      const draft = written ?? {
         id: crypto.randomUUID(),
         writer,
         page,
@@ -157,37 +198,29 @@ function Messages({
     // A task is made by someone known: who is signed in, and who they
     // are in the space.
     const writer = env.viewer === "" ? undefined : drafts.writer;
-    const open = writing && kept?.id === writing.id ? writing : undefined;
+    const open = writing && written?.id === writing.id ? writing : undefined;
     return {
       menu: writer && (
-        <MessageMenu kept={!!kept} start={(on) => start(on, writer)} />
+        <MessageMenu kept={!!written} start={(on) => start(on, writer)} />
       ),
       cards: (
         <>
           {cards.map((card) => (
-            <TaskCard
-              key={card.page}
-              card={card}
-              changed={(task) => {
-                if (task) made.change(task);
-                setMade((n) => n + 1);
-                personal.refresh();
-              }}
-            />
+            <TaskCard key={card.page} card={card} refresh={personal.refresh} />
           ))}
-          {open && kept && (
+          {open && written && (
             <DraftWindow
-              draft={kept}
+              draft={written}
               opener={{ element: open.on }}
               keep={drafts.keep}
               discard={() => {
-                drafts.drop(kept.id);
+                drafts.drop(written.id);
                 setWriting(undefined);
               }}
               send={send}
-              sending={drafts.sending.has(kept.id)}
-              failed={drafts.refused.get(kept.id)}
-              unkept={drafts.unkept.has(kept.id)}
+              sending={drafts.sending.has(written.id)}
+              failed={drafts.refused.get(written.id)}
+              unkept={drafts.unkept.has(written.id)}
               close={() => setWriting(undefined)}
             />
           )}
@@ -201,6 +234,16 @@ function Messages({
       {drafts.unread && (
         <p role="status" className="text-xs text-muted-foreground">
           {t("cowork.task.task.unread" as Word)}
+        </p>
+      )}
+      {kept.failure && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("inbox.orgTasksUnread")}
+        </p>
+      )}
+      {unkept && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("cowork.task.task.unkept" as Word)}
         </p>
       )}
       {children(of)}
@@ -246,13 +289,45 @@ function MessageMenu({
 
 function TaskCard({
   card,
-  changed,
+  refresh,
 }: {
   card: Card;
-  changed: Parameters<typeof TaskWindow>[0]["changed"];
+  // Reads the personal tasks again. It keeps its identity.
+  refresh: () => void;
 }) {
   const t = useT();
+  const port = useEnv().tasks?.port;
   const [open, setOpen] = useState<HTMLElement>();
+  // As this card or its window last read the task. No title is shown of
+  // one the person may no longer open.
+  const [read, setRead] = useState<Seen | "shut" | "unread">();
+  const unknown = !card.listed && !card.made;
+  useEffect(() => {
+    if (!unknown || !port) return;
+    let current = true;
+    port.getTask(card.page).then(
+      (task) => current && setRead(task),
+      (error: unknown) => {
+        if (!current) return;
+        const gone =
+          refusalOf(error) === "denied" ||
+          (error instanceof Error && "status" in error && error.status === 404);
+        setRead(gone ? "shut" : "unread");
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [unknown, port, card.page]);
+  // The window reads the task again whenever this changes identity.
+  const changed = useCallback(
+    (task?: Seen) => {
+      if (task) setRead(task);
+      refresh();
+    },
+    [refresh],
+  );
+  const seen = card.listed ?? read ?? card.made;
   return (
     <>
       <Button
@@ -261,10 +336,20 @@ function TaskCard({
         onClick={(event) => setOpen(event.currentTarget)}
       >
         <SquareCheckIcon aria-hidden />
-        <span className="truncate">{card.title || t("inbox.untitled")}</span>
-        <span className="text-xs text-muted-foreground">
-          {t(`cowork.task.stage.${card.stage}` as Word)}
-        </span>
+        {typeof seen === "object" ? (
+          <>
+            <span className="min-w-0 truncate">
+              {seen.title || t("inbox.untitled")}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {t(`cowork.task.stage.${seen.stage}` as Word)}
+            </span>
+          </>
+        ) : (
+          <span className="truncate">
+            {seen ? t(`cowork.task.task.${seen}` as Word) : "…"}
+          </span>
+        )}
       </Button>
       {open && (
         <TaskWindow

@@ -50,6 +50,18 @@ test("a call the core does not answer in time is refused with status 0", async (
   await waiting;
 });
 
+test("a call that waited too long is cancelled", async () => {
+  vi.useFakeTimers();
+  const cancel = vi.fn();
+  const work = Object.assign(new Promise<never>(() => {}), { cancel });
+  const waiting = expect(answeredInTime(work)).rejects.toThrow();
+
+  await vi.advanceTimersByTimeAsync(TASK_WAIT);
+
+  await waiting;
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
 test("an answer to a question that takes none throws it as it stands", async () => {
   const p = port({ answer: () => Promise.resolve({ settled: question }) });
 

@@ -160,9 +160,13 @@ test("a page that is a task is left out of the pages offered to # and listed wit
     coworkNode("Plan the launch", NodeType.NodeTodo, {
       properties: { assignee: "owner" },
     }),
+    coworkNode("Plan the launch/Checklist"),
   ]);
   const p = port(space);
   await p.all();
+  expect(
+    await p.listPages("n-Plan_the_launch", { withoutTasks: true }),
+  ).toEqual([]);
 
   expect(await p.findPages("plan")).toEqual([{ id: "n-Plan", name: "Plan" }]);
   const listed = await p.listPages(null, { withoutTasks: true });

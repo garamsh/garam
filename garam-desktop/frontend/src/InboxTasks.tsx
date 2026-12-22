@@ -12,7 +12,12 @@ import { useFormat, useT } from "./i18n";
 import { Avatar, Row } from "./InboxRow";
 import { RowsLoading } from "./Loading";
 import type { Word } from "./messages.en";
-import { questionModel, type InboxTasks, type TaskCalls } from "./tasks";
+import {
+  answeredInTime,
+  questionModel,
+  type InboxTasks,
+  type TaskCalls,
+} from "./tasks";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import { usePolled } from "./usePolled";
 import { useTaskScreenEnv } from "./useTaskScreenEnv";
@@ -186,7 +191,7 @@ function useQuestions(calls: TaskCalls, task: document.Task) {
   const at = `${task.last.id} ${task.questions} ${task.answered?.id ?? ""}`;
   useEffect(() => {
     let current = true;
-    calls.questions(space, task.page).then(
+    answeredInTime(calls.questions(space, task.page)).then(
       (all) => {
         if (!current) return;
         setRead({ of, questions: all.map(questionModel) });

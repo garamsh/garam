@@ -65,6 +65,7 @@ export function SpaceMenu({
   fold,
   pick,
   waiting,
+  yours,
   action,
   search,
   account,
@@ -89,6 +90,8 @@ export function SpaceMenu({
   pick: (item: MenuKey) => void;
   // How many items wait in the Store, shown beside Products.
   waiting: number;
+  // How many tasks wait for the person, shown beside Inbox.
+  yours: number;
   // What the menu shown offers beside its row, as a new chat.
   action?: React.ReactNode;
   search: () => void;
@@ -130,7 +133,10 @@ export function SpaceMenu({
 
   const row = (item: MenuKey) => {
     const Icon = MENU_ICONS[item];
-    const count = item === "products" ? waiting : 0;
+    const [count, counted] =
+      item === "products"
+        ? [waiting, "store.waitingCount" as const]
+        : [item === "inbox" ? yours : 0, "inbox.yoursCount" as const];
     const shown = item === current;
     const nests = NESTS.has(item);
     const out = shown && nests && open;
@@ -166,7 +172,7 @@ export function SpaceMenu({
             <span className="flex-1 truncate">{t(MENU_WORDS[item])}</span>
             {count ? (
               <span
-                aria-label={t("store.waitingCount", { count })}
+                aria-label={t(counted, { count })}
                 className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground"
               >
                 {count}

@@ -145,14 +145,14 @@ func TestCoworkTaskService_InboxShowsThePersonalPartWhenTheOrganizationsCannotBe
 
 func TestCoworkTaskService_ANoticeIsReadWhereItIsKept(t *testing.T) {
 	own := ownTasks(t)
-	orgs := &orgTasks{notices: []document.TaskNotice{{ID: "n1", Org: "acme", At: time.Now()}}}
+	orgs := &orgTasks{notices: []document.TaskNotice{{ID: "n1", At: time.Now()}}}
 	s := app.NewCoworkTaskService(own, orgs)
 
 	got, err := s.Notices(t.Context())
 	require.NoError(t, err)
-	require.NoError(t, s.ReadNotice(t.Context(), "acme", "n1"))
-
 	require.Len(t, got.Notices, 1)
+	require.NoError(t, s.ReadNotice(t.Context(), got.Notices[0].FromServer, "n1"))
+
 	assert.Equal(t, []string{"n1"}, orgs.read)
 }
 

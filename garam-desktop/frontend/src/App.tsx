@@ -56,7 +56,7 @@ import {
   Unsupported,
 } from "./PlaceState";
 import { OProducts } from "./OProducts";
-import { useWaitingCount } from "./waiting";
+import { useWaitingCount, useYoursCount } from "./waiting";
 import {
   SECTIONS as SETTINGS_WORDS,
   Settings,
@@ -262,6 +262,7 @@ function Screens({ core }: { core: Core }) {
         : view === "admin" && !admin
           ? "people"
           : view;
+  const yours = useYoursCount(core.tasks, shown);
   const joined = overview?.joined?.find((one) => one.id === org?.id);
 
   useEffect(() => {
@@ -835,6 +836,7 @@ function Screens({ core }: { core: Core }) {
                   fold={(out) => setFolded(!out)}
                   pick={(menu) => enter({ space, menu })}
                   waiting={space === YOU ? 0 : waiting}
+                  yours={yours}
                   search={() => setCommandsOpen(true)}
                   store={
                     signedIn ? () => enter({ space, menu: "store" }) : undefined

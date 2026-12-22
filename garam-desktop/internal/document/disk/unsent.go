@@ -14,10 +14,11 @@ import (
 )
 
 // Unsent keeps, on this PC, what the person has written of a task or of
-// a reply and not sent, apart for each space: the organization's slug,
-// empty for the person's own. It is a person's text, so it is sealed
-// with the Cowork's other files (ADR-0371), and stays in memory alone
-// where they do.
+// a reply and not sent, and which tasks of an organization a message of
+// a chat was made into (ADR-0377), apart for each space: the
+// organization's slug, empty for the person's own. It is a person's, so
+// it is sealed with the Cowork's other files (ADR-0371), and stays in
+// memory alone where they do.
 type Unsent struct {
 	vault *page.Vault
 	mu    sync.Mutex
@@ -32,6 +33,11 @@ func (s *Store) Unsent() *Unsent { return &Unsent{vault: s.vault} }
 // unsent is the record, keyed inside it since a reply's key holds
 // spaces and slashes and names no file.
 type unsent struct {
+	// Account is whose the organizations' records are.
+	Account string `json:"account,omitempty"`
+	// Cards are the IDs of the pages made from each message, and nothing
+	// else of them: a title is read as the card is drawn.
+	Cards   map[string][]string    `json:"cards"`
 	Drafts  map[string]unsentDraft `json:"drafts"`
 	Replies map[string]string      `json:"replies"`
 }
@@ -61,7 +67,9 @@ func (u *Unsent) change(change func(*unsent)) error {
 }
 
 func (u *Unsent) read() (unsent, error) {
-	all := unsent{Drafts: map[string]unsentDraft{}, Replies: map[string]string{}}
+	all := unsent{
+		Cards: map[string][]string{}, Drafts: map[string]unsentDraft{}, Replies: map[string]string{},
+	}
 	data, err := u.vault.Blob(unsentBlob)
 	if errors.Is(err, fs.ErrNotExist) {
 		return all, nil
@@ -125,12 +133,56 @@ func (u *Unsent) DropReply(space, key string) error {
 	return u.change(func(all *unsent) { delete(all.Replies, inSpace(space, key)) })
 }
 
+// Cards answers the pages made from each message of the space's chats,
+// by the message's ID.
+func (u *Unsent) Cards(space string) (map[string][]string, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	all, err := u.read()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for key, pages := range all.Cards {
+		if message, ok := strings.CutPrefix(key, inSpace(space, "")); ok {
+			out[message] = pages
+		}
+	}
+	return out, nil
+}
+
+// KeepCard keeps that page was made from the message.
+func (u *Unsent) KeepCard(space, message, page string) error {
+	return u.change(func(all *unsent) {
+		key := inSpace(space, message)
+		if !slices.Contains(all.Cards[key], page) {
+			all.Cards[key] = append(all.Cards[key], page)
+		}
+	})
+}
+
+// KeepFor keeps the organizations' records for account: those another
+// account left, as where its session lapsed, are forgotten first.
+func (u *Unsent) KeepFor(account string) error {
+	return u.change(func(all *unsent) {
+		if all.Account != "" && all.Account != account {
+			all.forgetOrganizations()
+		}
+		all.Account = account
+	})
+}
+
 // ForgetOrganizations forgets what is kept of every organization, which
 // is the account's, and keeps the person's own space.
 func (u *Unsent) ForgetOrganizations() error {
+	return u.change((*unsent).forgetOrganizations)
+}
+
+func (all *unsent) forgetOrganizations() {
 	own := inSpace("", "")
-	return u.change(func(all *unsent) {
-		maps.DeleteFunc(all.Drafts, func(_ string, d unsentDraft) bool { return d.Space != "" })
-		maps.DeleteFunc(all.Replies, func(key, _ string) bool { return !strings.HasPrefix(key, own) })
-	})
+	others := func(key string) bool { return !strings.HasPrefix(key, own) }
+	maps.DeleteFunc(all.Cards, func(key string, _ []string) bool { return others(key) })
+	maps.DeleteFunc(all.Drafts, func(key string, _ unsentDraft) bool { return others(key) })
+	maps.DeleteFunc(all.Replies, func(key, _ string) bool { return others(key) })
+	all.Account = ""
 }

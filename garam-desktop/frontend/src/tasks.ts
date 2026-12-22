@@ -53,7 +53,10 @@ export interface TaskCalls {
   // The personal tasks made from a message of a chat.
   fromChat: () => Promise<document.Task[]>;
   notices: () => Promise<InboxNotices>;
-  readNotice: (org: string, id: string) => Promise<void>;
+  readNotice: (fromServer: boolean, id: string) => Promise<void>;
+  // The pages made from each message of an organization's chats.
+  cards: (space: string) => Promise<Record<string, string[]>>;
+  keepCard: (space: string, message: string, page: string) => Promise<void>;
   // Forgets what was kept unsent of the account's organizations.
   forgetUnsent: () => Promise<void>;
 }
@@ -69,30 +72,28 @@ export interface InboxNotices {
   orgsUnread: boolean;
 }
 
+// Each call is the binding's own promise, or one chained on it: a call
+// that waited too long is then cancelled in the core too.
 export const taskCalls: TaskCalls = {
-  pageTasks: async (space, page) =>
-    (await CoworkTaskService.PageTasks(space, page)) ?? [],
-  task: async (space, page) => await CoworkTaskService.Task(space, page),
-  questions: async (space, page) =>
-    (await CoworkTaskService.Questions(space, page)) ?? [],
-  create: async (space, draft) => await CoworkTaskService.Create(space, draft),
-  move: async (space, page, draft) =>
-    await CoworkTaskService.Move(space, page, draft),
-  answer: async (space, page, question, draft) =>
-    await CoworkTaskService.Answer(space, page, question, draft),
-  withdraw: async (space, page, question) =>
-    await CoworkTaskService.Withdraw(space, page, question),
-  drafts: async (space, page) =>
-    (await CoworkUnsentService.Drafts(space, page)) ?? [],
-  keepDraft: async (space, draft) =>
-    await CoworkUnsentService.KeepDraft(space, draft),
-  dropDraft: async (space, id) =>
-    await CoworkUnsentService.DropDraft(space, id),
-  reply: async (space, key) => await CoworkUnsentService.Reply(space, key),
-  keepReply: async (space, key, text) =>
-    await CoworkUnsentService.KeepReply(space, key, text),
-  dropReply: async (space, key) =>
-    await CoworkUnsentService.DropReply(space, key),
+  pageTasks: (space, page) =>
+    CoworkTaskService.PageTasks(space, page).then((all) => all ?? []),
+  task: (space, page) => CoworkTaskService.Task(space, page),
+  questions: (space, page) =>
+    CoworkTaskService.Questions(space, page).then((all) => all ?? []),
+  create: (space, draft) => CoworkTaskService.Create(space, draft),
+  move: (space, page, draft) => CoworkTaskService.Move(space, page, draft),
+  answer: (space, page, question, draft) =>
+    CoworkTaskService.Answer(space, page, question, draft),
+  withdraw: (space, page, question) =>
+    CoworkTaskService.Withdraw(space, page, question),
+  drafts: (space, page) =>
+    CoworkUnsentService.Drafts(space, page).then((all) => all ?? []),
+  keepDraft: (space, draft) => CoworkUnsentService.KeepDraft(space, draft),
+  dropDraft: (space, id) => CoworkUnsentService.DropDraft(space, id),
+  reply: (space, key) => CoworkUnsentService.Reply(space, key),
+  keepReply: (space, key, text) =>
+    CoworkUnsentService.KeepReply(space, key, text),
+  dropReply: (space, key) => CoworkUnsentService.DropReply(space, key),
   inbox: async () => {
     const list = await CoworkTaskService.Inbox();
     return { ...list, tasks: list.tasks ?? [] };
@@ -106,8 +107,16 @@ export const taskCalls: TaskCalls = {
     const list = await CoworkTaskService.Notices();
     return { ...list, notices: list.notices ?? [] };
   },
-  readNotice: async (org, id) => await CoworkTaskService.ReadNotice(org, id),
-  forgetUnsent: async () => await CoworkUnsentService.Forget(),
+  readNotice: (fromServer, id) => CoworkTaskService.ReadNotice(fromServer, id),
+  cards: (space) =>
+    CoworkUnsentService.Cards(space).then((all) =>
+      Object.fromEntries(
+        Object.entries(all ?? {}).map(([of, pages]) => [of, pages ?? []]),
+      ),
+    ),
+  keepCard: (space, message, page) =>
+    CoworkUnsentService.KeepCard(space, message, page),
+  forgetUnsent: () => CoworkUnsentService.Forget(),
 };
 
 // How long a call waits for the core before it is told as unanswered.
@@ -127,14 +136,19 @@ const refused = (error: unknown) => {
   return error;
 };
 
-// The call's answer, or a status 0 refusal once it has waited too long.
+// Cancels a call of the core, where the promise is one that can be.
+const cancel = (work: Promise<unknown>) => {
+  if ("cancel" in work && typeof work.cancel === "function") work.cancel();
+};
+
+// The call's answer, or a status 0 refusal once it has waited too long,
+// when the call is cancelled.
 export const answeredInTime = <T>(work: Promise<T>): Promise<T> =>
   new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(
-      () =>
-        reject(Object.assign(new Error("no answer in time"), { status: 0 })),
-      TASK_WAIT,
-    );
+    const timer = setTimeout(() => {
+      reject(Object.assign(new Error("no answer in time"), { status: 0 }));
+      cancel(work);
+    }, TASK_WAIT);
     work.then(
       (value) => {
         clearTimeout(timer);

@@ -16,6 +16,7 @@ import { LanguageProvider } from "./i18n";
 import { Kind, type Participant } from "./hub";
 import { spaceMenu, toMenu, toSpace } from "./shellTesting";
 import { stubCore } from "./stubCore";
+import { taskCalls } from "./tasks";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { NodeType } from "./cowork";
 import { organizationsOf } from "./stubOrganization";
@@ -290,6 +291,21 @@ test("opens the Store from the column's foot in an organization's space", async 
     ).toBe("true"),
   );
 });
+test("shows beside Inbox how many tasks wait for the person", async () => {
+  const counts = { yours: 3, delivered: 0, doing: 0, waiting: 0, done: 0 };
+  await show({
+    ...stubCore(),
+    tasks: {
+      ...taskCalls,
+      inbox: async () => ({ tasks: [], counts, orgsUnread: false }),
+    },
+  });
+
+  expect(
+    (await screen.findByLabelText("3 tasks wait for you")).textContent,
+  ).toBe("3");
+});
+
 test("keeps the Store at the foot with no organization", async () => {
   await show();
 

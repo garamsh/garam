@@ -13,7 +13,7 @@ import { ChatTasks } from "./ChatTasks";
 import type { CoworkCore } from "./cowork";
 import type { Entry } from "./hub";
 import { fakeCowork } from "./stubCowork";
-import { type TaskCalls, taskCalls } from "./tasks";
+import { TASK_WAIT, type TaskCalls, taskCalls } from "./tasks";
 import { Transcript } from "./Transcript";
 
 afterEach(() => {
@@ -66,19 +66,22 @@ const made = (over: object = {}) =>
     ...over,
   }) as unknown as document.Task;
 
-const show = (space: string, over: Partial<TaskCalls>) => {
+const show = (space: string, over: Partial<TaskCalls>, pages = {}) => {
   const calls: TaskCalls = {
     ...taskCalls,
     fromChat: async () => [],
     drafts: async () => [],
     keepDraft: async () => {},
     dropDraft: async () => {},
+    cards: async () => ({}),
+    keepCard: async () => {},
     ...over,
   };
   const cowork: CoworkCore = {
     coworkSpace: () => ({
       ...fakeCowork([]),
       people: async () => [{ id: "u1", name: "Sam", bot: false, you: true }],
+      ...pages,
     }),
     tasks: calls,
   };
@@ -168,3 +171,101 @@ test("keeps what was written when the task is refused", async () => {
   await waitFor(() => expect(create).toHaveBeenCalled());
   expect(screen.getByDisplayValue("Ship the notes")).toBeDefined();
 });
+
+const page = {
+  id: "t1",
+  kind: "page",
+  version: 1,
+  parent: "",
+  title: "Ship the notes",
+  body: "",
+  order: 1,
+  editor: "u1",
+  changedAt: "2026-12-22T09:00:00Z",
+};
+
+const spacePages = (get: () => Promise<unknown>) => ({
+  pages: { ...fakeCowork([]).pages, get },
+});
+
+const openCard = async () =>
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Ship the notes.*Your turn/ }),
+  );
+
+test("reads the task once as its window opens", async () => {
+  const task = vi.fn(async () => made());
+  show(
+    "",
+    { fromChat: async () => [made()], task, questions: async () => [] },
+    spacePages(async () => page),
+  );
+
+  await openCard();
+  await screen.findByRole("button", { name: "Open as page" });
+  await new Promise((done) => setTimeout(done, 200));
+
+  expect(task).toHaveBeenCalledTimes(1);
+});
+
+test("says the task could not be read where its page gets no answer", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    show(
+      "",
+      {
+        fromChat: async () => [made()],
+        task: async () => made(),
+        questions: async () => [],
+      },
+      spacePages(() => new Promise(() => {})),
+    );
+
+    await openCard();
+    await vi.advanceTimersByTimeAsync(TASK_WAIT + 100);
+
+    expect(
+      await screen.findByRole("button", { name: "Try again" }),
+    ).toBeDefined();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("draws the card an organization's chat kept, read from the task", async () => {
+  const task = vi.fn(async () => made({ org: "acme", stage: "done" }));
+  show("acme", { cards: async () => ({ m7: ["t1"] }), task });
+
+  expect(
+    await screen.findByRole("button", { name: /Ship the notes.*Done/ }),
+  ).toBeDefined();
+  expect(task).toHaveBeenCalledWith("acme", "t1");
+});
+
+test("keeps the message and the page of an organization's task, not its title", async () => {
+  const keepCard = vi.fn(async () => {});
+  show("acme", { create: async () => made({ origin: "" }), keepCard });
+
+  await makeFromMessage();
+  fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+
+  await waitFor(() =>
+    expect(keepCard).toHaveBeenCalledWith("acme", "m7", "t1"),
+  );
+});
+
+test.each([403, 404])(
+  "shows no title of a kept card answered %i",
+  async (status) => {
+    show("acme", {
+      cards: async () => ({ m7: ["t1"] }),
+      task: async () => {
+        throw new Error("no", { cause: { status } });
+      },
+    });
+
+    expect(
+      await screen.findByRole("button", { name: "A task you may not open" }),
+    ).toBeDefined();
+  },
+);

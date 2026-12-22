@@ -263,7 +263,10 @@ workflows that build and test them (ADR-0334).
 
 - `.github/workflows/ci.yml` and `.github/workflows/bot-ci.yml`
   trigger on `pull_request` into `main`, `dev` or a `goal/**` branch
-  and on nothing else. `.github/workflows/release.yml` triggers on a
+  and on nothing else. `.github/workflows/cache.yml` triggers on a
+  push to `dev`, and on a pull request into `dev` that changes the
+  caching itself, and `.github/workflows/dev-packages.yml` on a push to
+  `dev`. `.github/workflows/release.yml` triggers on a
   `v*` tag (ADR-0039); `bot-release.yml` on a `bot/v*` tag and
   `operator-release.yml` on a `bot/operator/v*` tag.
   `operator-checks.yml` and `operator-test-e2e.yml` run only when
@@ -274,15 +277,23 @@ workflows that build and test them (ADR-0334).
   reports them (#1661).** `ci.yml`'s `changes` job runs
   `make affected` against the pull request's base, which prints each
   module it selects with its reason: changed, depending on a changed
-  one, or a root file changed (`tooling/ci/affected.sh`, over the
-  table `tooling/ci/modules`). One `ci (<module>)` job runs
+  one, a root file changed, or a file it does not know changed
+  (`tooling/ci/affected.sh`, over the table `tooling/ci/modules`). One
+  `ci (<module>)` job runs
   `make -C <module> ci` for each selected module, and
   `desktop-package` and `bundle-package` build and install-test the
-  packages when `garam-desktop` is selected. `ci-ok` needs all of them
-  and fails when one failed, was cancelled, or was skipped while
-  modules were selected for it. A promotion into `main` selects every
-  module. Requiring `ci-ok` is a repository setting and so the
-  account owner's.
+  packages unless the change holds only documents, tests and test
+  data, which the same script judges. `ci-ok` needs all of them and
+  fails when one failed, was cancelled, or was skipped while selected. A promotion into `main`
+  selects every module and packages, and
+  `.github/workflows/dev-packages.yml` packages after every push to
+  `dev`. Requiring `ci-ok` is a repository
+  setting and so the account owner's
+  ([ADR-0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)).
+- **Caches are saved on `dev` and restored elsewhere (ADR-0392).**
+  `.github/workflows/cache.yml` runs on a push to `dev` and saves the
+  Go caches and the pnpm store that `ci.yml` and `bot-ci.yml` restore.
+  `tooling/ci/cache-key.sh` names their folders and keys.
 - **A superseded run is cancelled; a release run is not.** `ci.yml` and
   `bot-ci.yml` each declare a concurrency group keyed on
   `github.workflow` and `github.ref` — under their one trigger that ref
@@ -2884,6 +2895,12 @@ ADRs:
   — the desktop's Chat rows and menu row are marked unread with a dot
   from read state the core keeps and a chat starts in a dialog; amends
   0264, 0292, 0362 and 0365; accepted
+- [0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)
+  — a pull request skips packaging only where it changes nothing but
+  documents, tests and test data; every push to `dev` and every
+  promotion packages; the pipeline's caches are saved on `dev` alone
+  and restored elsewhere; a package download on a runner is bounded;
+  accepted
 - [0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
   — a bot makes, changes, starts and stops, gives to, permits and
   deletes other bots by switches on its profile, off at first and done

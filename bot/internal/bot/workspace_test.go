@@ -701,8 +701,8 @@ func TestWorkspace_WritesMoreToolFilesThanOneWriteCarriesInSeveral(t *testing.T)
 	c.setTools(tools)
 	w, _ := startTrusting(t, c)
 
-	last := bot.ToolTrustPath(tools[len(tools)-1].Name)
-	require.Eventually(t, func() bool { _, ok := writtenFiles(c)[last]; return ok }, 5*time.Second, 5*time.Millisecond)
+	// The session is ready once the last of the writes has landed.
+	require.Eventually(t, func() bool { _, ready := w.Session(); return ready }, 5*time.Second, 5*time.Millisecond)
 	for _, write := range c.recorded() {
 		size := 0
 		for _, f := range write {
@@ -715,8 +715,6 @@ func TestWorkspace_WritesMoreToolFilesThanOneWriteCarriesInSeveral(t *testing.T)
 		assert.Equal(t, root, writtenFiles(c)[bot.ToolTrustPath(tool.Name)])
 		assert.Contains(t, writtenFiles(c), bot.ToolTokenPath(tool.Name))
 	}
-	_, ready := w.Session()
-	assert.True(t, ready)
 }
 
 func TestWorkspace_WritesNoTokensBesideAToolsTrustItDoesNotTake(t *testing.T) {

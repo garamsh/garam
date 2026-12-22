@@ -92,15 +92,18 @@ test("switches the space from the column's top and shows its menu, the desktop's
   expect(
     await screen.findByRole("navigation", { name: "Globex menu" }),
   ).toBeDefined();
-  expect(rows()).toEqual([
-    "Chat",
-    "Inbox",
-    "Cowork",
-    "Bots",
-    "Products",
-    "People",
-    "Admin",
-  ]);
+  // Admin is listed once the core has said the role, after the menu is.
+  await waitFor(() =>
+    expect(rows()).toEqual([
+      "Chat",
+      "Inbox",
+      "Cowork",
+      "Bots",
+      "Products",
+      "People",
+      "Admin",
+    ]),
+  );
 
   toSpace("You");
 

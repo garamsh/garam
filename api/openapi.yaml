@@ -4246,9 +4246,9 @@ paths:
         item, the latest. Its `sender` is the person or the bot that made
         the change, and its `body` links the page as
         `[title](node:<id>)`. It is listed only while the caller may read
-        the page, and nobody is told of their own change. A mention in a
-        comment is not among them: `listMyCoworkNotices` tells it
-        (ADR-0379).
+        the page, and nobody is told of their own change. A comment that
+        mentions or answers the caller is not among them:
+        `listMyCoworkNotices` tells it (ADR-0379).
       parameters:
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/pageToken'
@@ -8280,11 +8280,14 @@ paths:
         `cowork.threads`). Whoever the comment newly mentions, as
         `[@name](person:<GRN>)`, at most 50, is told once in
         `listMyCoworkNotices`, a bot in `listBotCoworkNotices`, where they may
-        read the page. Those who may not are told nothing and are named to the
-        writer in `unreached`. No comment wakes a bot. A bot that mentions
-        anyone but itself presents a token for `iam:message.send` beside
-        `iam:document.comment`, and its comments count among its writes a
-        minute. A comment counts against the organization's Cowork limit
+        read the page (`mentioned`). Those who may not are told nothing and are
+        named to the writer in `unreached`. A reply tells everyone else who has
+        a comment in the conversation and may read the page too (`replied`);
+        whoever it mentions is told as `mentioned` alone. No comment wakes a
+        bot. A bot replies with `iam:document.comment` alone, whoever that
+        tells, and presents a token for `iam:message.send` beside it where its
+        comment newly mentions anyone but itself. Its comments count among its
+        writes a minute. A comment counts against the organization's Cowork limit
         (ADR-0299, ADR-0379).
       parameters:
         - $ref: '#/components/parameters/org'
@@ -8329,7 +8332,8 @@ paths:
         Sends exactly one of the two. `body` is the writer's own to change (403
         `cowork.comment_author`): whoever the new words mention that the old
         ones did not is told, and the notice of whoever they no longer mention
-        goes. `resolved` is set on a conversation, named by its first comment,
+        goes, or stays as `replied` where a reply would tell them. A bot that
+        newly mentions anyone but itself needs `iam:message.send` here too. `resolved` is set on a conversation, named by its first comment,
         by whoever may comment: resolved, it leaves the page's text and is
         listed with `resolved`, and set back it returns. A comment of another
         page is answered as one that does not exist, 404
@@ -10091,13 +10095,13 @@ paths:
         - sessionCookie: []
         - sessionBearer: []
         - registeredBotCredential: []
-      summary: List the comments that mention a registered bot. Requires `iam:document.read`.
+      summary: List the comments that mention or answer a registered bot. Requires `iam:document.read`.
       description: >-
-        One notice for each comment that mentions the bot, the newest first, at
-        most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot
+        One notice for each comment that mentions the bot, or replies in a
+        conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot
         reads it with its own credential and its owner with a session, and it is
         not found for anyone else. A page either of the two may not read is left
-        out. A mention wakes no bot: the bot finds it here when it looks in its
+        out. Neither wakes the bot: it finds them here when it looks in its
         Inbox (ADR-0379).
       parameters:
         - $ref: '#/components/parameters/org'
@@ -10449,8 +10453,8 @@ paths:
       summary: List what others' changes in Cowork tell the caller, in every organization.
       description: >-
         One notice for each page the caller may read, its latest,
-        and one for each comment that mentions the caller, the
-        newest first, at most 100 to a page. A page whose turn
+        and one for each comment that mentions the caller or replies
+        in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn
         `listMyCoworkTasks` says is the caller's is left out, so one
         thing is not told twice; a comment on it is not. `unread` is
         of the whole list. A notice names its page and its comment
@@ -19182,10 +19186,11 @@ components:
           format: date-time
     CoworkNoticeKind:
       type: string
-      enum: [mentioned, assigned, review, done]
-      x-enum-varnames: [CoworkNoticeMentioned, CoworkNoticeAssigned, CoworkNoticeReview, CoworkNoticeDone]
+      enum: [mentioned, replied, assigned, review, done]
+      x-enum-varnames: [CoworkNoticeMentioned, CoworkNoticeReplied, CoworkNoticeAssigned, CoworkNoticeReview, CoworkNoticeDone]
       description: >-
-        What a page's change tells a person: it newly mentions them, its
+        What a change tells a person or a bot: it newly mentions them, a
+        comment replies in a conversation they wrote in (ADR-0379), a page's
         values newly name them, it is in `review` and they answer for it or
         for the bot that put it there, or a task they asked for is done.
     CoworkNotice:
@@ -19214,7 +19219,7 @@ components:
           description: The share `getCoworkSharedPage` reads the page by.
         comment:
           type: string
-          description: The comment that mentions them, on a notice of one; its kind is `mentioned`.
+          description: The comment that tells them, on a notice of one; its kind is `mentioned` or `replied`.
         thread:
           type: string
           description: The conversation that comment is in, which opening the notice opens.

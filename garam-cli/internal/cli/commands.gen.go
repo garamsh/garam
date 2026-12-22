@@ -2911,7 +2911,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "listBotCoworkNotices", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/notices",
-		Words: []string{"registered-bots", "cowork", "notices"}, Verb: "list", Short: "List the comments that mention a registered bot. Requires `iam:document.read`.",
+		Words: []string{"registered-bots", "cowork", "notices"}, Verb: "list", Short: "List the comments that mention or answer a registered bot. Requires `iam:document.read`.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "unread", In: "query", Kind: "boolean", Required: false, Help: "Lists only the notices the bot has not marked read."},

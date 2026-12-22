@@ -1923,7 +1923,7 @@ export interface paths {
         /**
          * Read the mail organizations sent to every member that reached the caller.
          * @description Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
-         *     What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A mention in a comment is not among them: `listMyCoworkNotices` tells it (ADR-0379).
+         *     What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
          */
         get: operations["listMyOrgMail"];
         put?: never;
@@ -3691,7 +3691,7 @@ export interface paths {
         put?: never;
         /**
          * Comment on a page. Requires `iam:document.comment`.
-         * @description With `thread` it replies in that conversation, and otherwise begins one: on the words `place` names, or on the page as a whole where that is absent. The page's body is not changed, so whoever may comment and not write does this too. Words the page does not hold there are 409 `cowork.place_gone`, and words it holds more than once, with nothing that says which, are 400 `cowork.place_repeated`: garam never picks one. A reply in a resolved conversation is 409 `cowork.thread_resolved`. A page holds at most 500 open conversations of 200 comments each (429 `cowork.threads`). Whoever the comment newly mentions, as `[@name](person:<GRN>)`, at most 50, is told once in `listMyCoworkNotices`, a bot in `listBotCoworkNotices`, where they may read the page. Those who may not are told nothing and are named to the writer in `unreached`. No comment wakes a bot. A bot that mentions anyone but itself presents a token for `iam:message.send` beside `iam:document.comment`, and its comments count among its writes a minute. A comment counts against the organization's Cowork limit (ADR-0299, ADR-0379).
+         * @description With `thread` it replies in that conversation, and otherwise begins one: on the words `place` names, or on the page as a whole where that is absent. The page's body is not changed, so whoever may comment and not write does this too. Words the page does not hold there are 409 `cowork.place_gone`, and words it holds more than once, with nothing that says which, are 400 `cowork.place_repeated`: garam never picks one. A reply in a resolved conversation is 409 `cowork.thread_resolved`. A page holds at most 500 open conversations of 200 comments each (429 `cowork.threads`). Whoever the comment newly mentions, as `[@name](person:<GRN>)`, at most 50, is told once in `listMyCoworkNotices`, a bot in `listBotCoworkNotices`, where they may read the page (`mentioned`). Those who may not are told nothing and are named to the writer in `unreached`. A reply tells everyone else who has a comment in the conversation and may read the page too (`replied`); whoever it mentions is told as `mentioned` alone. No comment wakes a bot. A bot replies with `iam:document.comment` alone, whoever that tells, and presents a token for `iam:message.send` beside it where its comment newly mentions anyone but itself. Its comments count among its writes a minute. A comment counts against the organization's Cowork limit (ADR-0299, ADR-0379).
          */
         post: operations["commentCoworkNode"];
         delete?: never;
@@ -3719,7 +3719,7 @@ export interface paths {
         head?: never;
         /**
          * Change a comment on a page, or resolve or reopen its conversation. Requires `iam:document.comment`.
-         * @description Sends exactly one of the two. `body` is the writer's own to change (403 `cowork.comment_author`): whoever the new words mention that the old ones did not is told, and the notice of whoever they no longer mention goes. `resolved` is set on a conversation, named by its first comment, by whoever may comment: resolved, it leaves the page's text and is listed with `resolved`, and set back it returns. A comment of another page is answered as one that does not exist, 404 `cowork.unknown_comment` (ADR-0379).
+         * @description Sends exactly one of the two. `body` is the writer's own to change (403 `cowork.comment_author`): whoever the new words mention that the old ones did not is told, and the notice of whoever they no longer mention goes, or stays as `replied` where a reply would tell them. A bot that newly mentions anyone but itself needs `iam:message.send` here too. `resolved` is set on a conversation, named by its first comment, by whoever may comment: resolved, it leaves the page's text and is listed with `resolved`, and set back it returns. A comment of another page is answered as one that does not exist, 404 `cowork.unknown_comment` (ADR-0379).
          */
         patch: operations["changeCoworkComment"];
         trace?: never;
@@ -4472,8 +4472,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the comments that mention a registered bot. Requires `iam:document.read`.
-         * @description One notice for each comment that mentions the bot, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. A mention wakes no bot: the bot finds it here when it looks in its Inbox (ADR-0379).
+         * List the comments that mention or answer a registered bot. Requires `iam:document.read`.
+         * @description One notice for each comment that mentions the bot, or replies in a conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Neither wakes the bot: it finds them here when it looks in its Inbox (ADR-0379).
          */
         get: operations["listBotCoworkNotices"];
         put?: never;
@@ -4621,7 +4621,7 @@ export interface paths {
         };
         /**
          * List what others' changes in Cowork tell the caller, in every organization.
-         * @description One notice for each page the caller may read, its latest, and one for each comment that mentions the caller, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379).
+         * @description One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379).
          */
         get: operations["listMyCoworkNotices"];
         put?: never;
@@ -8957,10 +8957,10 @@ export interface components {
             until: string;
         };
         /**
-         * @description What a page's change tells a person: it newly mentions them, its values newly name them, it is in `review` and they answer for it or for the bot that put it there, or a task they asked for is done.
+         * @description What a change tells a person or a bot: it newly mentions them, a comment replies in a conversation they wrote in (ADR-0379), a page's values newly name them, it is in `review` and they answer for it or for the bot that put it there, or a task they asked for is done.
          * @enum {string}
          */
-        CoworkNoticeKind: "mentioned" | "assigned" | "review" | "done";
+        CoworkNoticeKind: "mentioned" | "replied" | "assigned" | "review" | "done";
         /** @description What a change to a page or a comment on it tells someone. An organization's page has `org`, `orgName` and `page`; a personal page shared with the caller has `share`; and the caller's own shared personal page has `page`, its ID on their PC, and no `org`. */
         CoworkNotice: {
             id: string;
@@ -8971,7 +8971,7 @@ export interface components {
             page?: string;
             /** @description The share `getCoworkSharedPage` reads the page by. */
             share?: string;
-            /** @description The comment that mentions them, on a notice of one; its kind is `mentioned`. */
+            /** @description The comment that tells them, on a notice of one; its kind is `mentioned` or `replied`. */
             comment?: string;
             /** @description The conversation that comment is in, which opening the notice opens. */
             thread?: string;

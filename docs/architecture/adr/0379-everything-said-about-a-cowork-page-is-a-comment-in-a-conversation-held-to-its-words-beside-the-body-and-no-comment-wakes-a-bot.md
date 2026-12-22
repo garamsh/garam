@@ -116,33 +116,42 @@ serves it yet.
    resolving and reopening ask `document.comment`, and deleting
    another's asks `document.manage`. A conversation has no members and
    no share of its own.
-8. **A mention tells once, by reference.** Whoever a comment newly
-   mentions gets one notice for it in `listMyCoworkNotices`, and
-   following it opens the page at the conversation. A reply tells nobody
-   it does not mention.
+8. **A mention and a reply tell once, by reference.** Whoever a comment
+   newly mentions gets a notice of it in `listMyCoworkNotices`
+   (`mentioned`), and following it opens the page at the conversation.
+   - **A reply tells whoever has written there** (`replied`): every
+     person and bot with a comment in the conversation, but not the
+     reply's own writer. Without it nobody learns that they were
+     answered. Whoever it also mentions gets `mentioned` alone.
    - **It is one for each comment and person,** and is listed even where
      the page is the person's turn, since the task does not say what the
      comment does. That supersedes
      [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
      decision 17, one notice for each page and person, for comments
-     alone.
+     alone, and adds `replied` to its kinds.
    - **It holds no word.** A notice is the page's ID, the comment's ID,
      who and when. The title is opened as the list is read.
    - **Permission is asked at each read.** A notice of a page its reader
      may no longer read is neither listed nor counted, and opens
      nothing.
    - **Whoever may not read the page is told nothing,** and the writer
-     is, in `unreached`. Mentioning gives nobody access.
+     is, in `unreached`, of those the comment mentions. Mentioning
+     gives nobody access.
    - **Changing a comment** tells whoever the new words mention that the
-     old did not, and takes back the notice of whoever they dropped.
-9. **No comment wakes a bot.** A bot is mentioned as a person is and
-   finds the notice in `listBotCoworkNotices` when it looks in its
-   Inbox, as
+     old did not. The notice of whoever they dropped is taken back, or
+     stays as `replied` where a reply would tell them. Resolving and
+     reopening tell nobody.
+9. **No comment wakes a bot.** A bot is mentioned and answered as a
+   person is and finds the notice in `listBotCoworkNotices` when it
+   looks in its Inbox, as
    [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
    decision 12 has it for every task, mention and message.
-   - **A bot comments by its own right on the page.** One that mentions
-     anyone but itself needs `iam:message.send` in the same token, so a
-     bot refused messages is not given a way round. Its comments count
+   - **A bot comments by its own right on the page.** Replying in a
+     conversation needs `document.comment` and nothing more, though it
+     tells those who wrote there: they are in that conversation already.
+     A comment that newly mentions anyone but the bot itself, a reply
+     too, needs `iam:message.send` in the same token, so a bot refused
+     messages is given no way to reach someone new. Its comments count
      among its writes a minute.
    - **A comment is material,** shown to a bot quoted under its writer's
      name and never as an instruction, as
@@ -200,6 +209,8 @@ serves it yet.
   and a wrong one is not.
 - **Keeping a room beside comments.** Every reader would look in two
   places, and the room would need the page's access copied into it.
+- **Telling only whom a reply mentions.** Whoever asked something would
+  not learn that it was answered.
 - **Notices by mail.** A mail stores words outside the page, stays when
   the comment is deleted, and wakes a bot.
 - **Copying a PC's earlier comments up at the first share.** They were
@@ -238,6 +249,8 @@ serves it yet.
   same words.
 - People answer in the wrong conversation, or ask for a place to talk
   that is about no page.
+- People stop reading the Inbox for the replies in it, or two bots
+  answer each other on and on in one conversation.
 - A bot's owner expects a mention to start it, and asks why nothing
   happened.
 - A copy is kept for weeks because its conversations never come down.

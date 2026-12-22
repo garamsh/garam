@@ -2819,6 +2819,7 @@ ADRs:
   on some of its words or on the page; no page has a room beside it; the
   place is kept sealed beside the body, by Yjs positions or carried
   offsets, and one rule in `lib/cowork` finds it again or gives it up;
-  a mention tells by a notice that holds no word, and wakes no bot; a
-  shared personal page's conversations come home before its copy is
-  deleted; supersedes 0299, 0363 and 0377 in part; accepted, not built
+  a mention and a reply tell by a notice that holds no word, and wake no
+  bot; a shared personal page's conversations come home before its copy
+  is deleted; supersedes 0299, 0363 and 0377 in part; accepted, not
+  built

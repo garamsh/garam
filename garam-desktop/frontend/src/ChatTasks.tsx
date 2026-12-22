@@ -7,7 +7,7 @@ import {
   refuseSending,
   sentAs,
   takeToSend,
-} from "@garam/design/cowork/task/sending";
+} from "@garam/design/cowork/window/sending";
 import { TaskWindow } from "@garam/design/cowork/task/task-window";
 import { useDrafts } from "@garam/design/cowork/task/use-drafts";
 import { Button } from "@garam/design/ui/button";
@@ -36,7 +36,7 @@ export interface ChatTasksProps {
   // The organization whose chat it is, empty for the person's own.
   space: string;
   account?: string;
-  openCowork?: (space: string, page: string) => void;
+  openCowork?: (space: string, page: string, comment?: string) => void;
   openLink: (url: string) => void;
 }
 

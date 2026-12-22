@@ -160,7 +160,7 @@ function Screens({ core }: { core: Core }) {
   // Whether the list of the menu shown is folded out under its row.
   const [folded, setFolded] = useState(false);
   // What the search asked Cowork and People to open.
-  const [opening, setOpening] = useState<{ id: string }>();
+  const [opening, setOpening] = useState<{ id: string; comment?: string }>();
   const [member, setMember] = useState<{ id: string }>();
   // The screens kept open in the tab bar, besides the one shown.
   const [tabs, setTabs] = useState<OpenTab[]>([]);
@@ -564,7 +564,7 @@ function Screens({ core }: { core: Core }) {
       section?: SettingsSection;
       newTab?: boolean;
       // The page the screen opens on.
-      opening?: { id: string };
+      opening?: { id: string; comment?: string };
     } = { drill: true },
     kept = openTabs,
   ) => {
@@ -597,10 +597,10 @@ function Screens({ core }: { core: Core }) {
         .then(open);
   };
   // A task's page is read in its space's Cowork.
-  const openCowork = (at: string, page: string) =>
+  const openCowork = (at: string, page: string, comment?: string) =>
     enter(
       { space: at, menu: "cowork" },
-      { drill: true, opening: { id: page } },
+      { drill: true, opening: { id: page, comment } },
     );
   const closeTab = (key: string) => {
     const left = openTabs.filter((tab) => tabKey(tab) !== key);

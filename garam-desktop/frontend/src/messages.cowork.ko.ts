@@ -146,10 +146,6 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.export.markdown": "Markdown (.md)",
   "cowork.export.pdf": "PDF",
   "cowork.export.html": "HTML",
-  "cowork.comments": "댓글",
-  "cowork.commentsNone": "아직 댓글이 없습니다.",
-  "cowork.commentOn": "{name}에 댓글 달기",
-  "cowork.comment": "댓글 달기",
   "cowork.ask": "봇에게 묻기",
   "cowork.askTitle": "{name}에 대해 봇에게 묻기",
   "cowork.askNote": "페이지가 봇과의 채팅에 Markdown 파일로 붙어 갑니다.",
@@ -172,4 +168,5 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.damaged": "열지 못한 노트가 있습니다: {reason}",
   "cowork.onlyYou": "나만",
   "cowork.youAnd": "나 외 {n}명",
+  "cowork.earlierComments": "이전 댓글은 공유되지 않음",
 };

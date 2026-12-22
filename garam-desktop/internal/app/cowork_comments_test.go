@@ -344,7 +344,6 @@ func TestAServerWithoutConversationsKeepsTheCopy(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			d := newDesk(t, "body")
 			d.share(t)
-			d.platform.copies[d.page.ID].Comments = []document.Comment{{ID: "c1", Author: bob, Body: "old"}}
 			old(d)
 
 			err := d.unshare(t)

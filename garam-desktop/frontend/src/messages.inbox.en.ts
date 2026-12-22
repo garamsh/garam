@@ -15,6 +15,11 @@ export const inboxEn = {
   "inbox.openInCowork": "Open in Cowork",
   "inbox.reopen": "Reopen",
   "inbox.reasonCowork": "Cowork",
+  "inbox.reasonMentioned": "Mentioned",
+  "inbox.reasonReplied": "Replied",
+  "inbox.pageUnopened": "The page could not be opened: {reason}",
+  "inbox.sharedElsewhere":
+    "A page shared with you cannot be opened in this app.",
   "inbox.needs": "Needs you",
   "inbox.earlier": "Earlier",
   "inbox.unread": "Unread",

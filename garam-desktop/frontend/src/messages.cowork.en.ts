@@ -144,10 +144,6 @@ export const coworkEn = {
   "cowork.export.markdown": "Markdown (.md)",
   "cowork.export.pdf": "PDF",
   "cowork.export.html": "HTML",
-  "cowork.comments": "Comments",
-  "cowork.commentsNone": "No comments yet.",
-  "cowork.commentOn": "Comment on {name}",
-  "cowork.comment": "Comment",
   "cowork.ask": "Ask a bot",
   "cowork.askTitle": "Ask a bot about {name}",
   "cowork.askNote":
@@ -171,4 +167,5 @@ export const coworkEn = {
   "cowork.damaged": "Some notes could not be opened: {reason}",
   "cowork.onlyYou": "Only you",
   "cowork.youAnd": "You and {n} more",
+  "cowork.earlierComments": "Earlier comments are not shared.",
 } as const;

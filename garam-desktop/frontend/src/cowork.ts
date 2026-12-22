@@ -12,6 +12,7 @@ import {
 import { Events } from "@wailsio/runtime";
 
 import { type LiveCalls, type LiveEditor, openLive } from "./liveEditor";
+import { type CommentCalls, commentCalls } from "./comments";
 import { type TaskCalls, taskCalls } from "./tasks";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type { Sheet } from "../bindings/github.com/garamsh/garam/lib/cowork";
@@ -49,7 +50,6 @@ export type PageSharing = document.PageSharing;
 export type PageShare = document.Share;
 export type ShareDraft = document.ShareDraft;
 export type ShareRecipient = document.Recipient;
-export type PageComment = document.Comment;
 export type ExportFile = document.ExportFile;
 export type StoredPage = document.CoworkPage;
 export type StoredVersion = document.CoworkPageVersion;
@@ -114,7 +114,6 @@ export interface CoworkSpace {
   // personal space has no publish.
   sharing: (id: string) => Promise<PageSharing>;
   setShares: (id: string, shares: ShareDraft[]) => Promise<PageSharing>;
-  comment: (id: string, body: string) => Promise<PageSharing>;
   publish?: (id: string) => Promise<PageSharing>;
   unpublish?: (id: string) => Promise<PageSharing>;
   exportPage: (
@@ -272,8 +271,6 @@ const personal: CoworkSpace = {
   sharing: async (id) => await CoworkShareService.CoworkSharing(id),
   setShares: async (id, shares) =>
     await CoworkShareService.SetCoworkShares(id, shares),
-  comment: async (id, body) =>
-    await CoworkShareService.CommentCoworkPage(id, body),
   exportPage: async (id, format) =>
     await CoworkShareService.ExportCoworkPage(id, format),
   askableBots,
@@ -366,7 +363,6 @@ const organization = (org: string): CoworkSpace => ({
   sharing: async (id) => await OrgCoworkService.Sharing(org, id),
   setShares: async (id, shares) =>
     await OrgCoworkService.SetShares(org, id, shares),
-  comment: async (id, body) => await OrgCoworkService.Comment(org, id, body),
   publish: async (id) => await OrgCoworkService.Publish(org, id),
   unpublish: async (id) => await OrgCoworkService.Unpublish(org, id),
   exportPage: async (id, format) =>
@@ -404,12 +400,14 @@ export const coworkCore: CoworkCore = {
   coworkSpace: (space: string): CoworkSpace =>
     space === "" ? personal : organization(space),
   tasks: taskCalls,
+  comments: commentCalls,
 };
 
 export interface CoworkCore {
   coworkSpace: (space: string) => CoworkSpace;
   // The tasks of the spaces; absent, the screens draw and offer none.
   tasks?: TaskCalls;
+  comments?: CommentCalls;
 }
 
 // The depth of a path: how many names it has.

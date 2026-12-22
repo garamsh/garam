@@ -46,13 +46,6 @@ export function Children(org: string, parent: string): $CancellablePromise<docum
 }
 
 /**
- * Comment comments on a page of the organization.
- */
-export function Comment(org: string, id: string, body: string): $CancellablePromise<document$0.PageSharing> {
-    return $Call.ByID(595065777, org, id, body);
-}
-
-/**
  * Create makes a node.
  */
 export function Create(org: string, draft: document$0.NodeDraft): $CancellablePromise<document$0.Node> {
@@ -171,8 +164,8 @@ export function SetShares(org: string, id: string, shares: document$0.ShareDraft
 }
 
 /**
- * Sharing answers who a page of the organization is shared with, its
- * public link and what is said about it.
+ * Sharing answers who a page of the organization is shared with and its
+ * public link.
  */
 export function Sharing(org: string, id: string): $CancellablePromise<document$0.PageSharing> {
     return $Call.ByID(3184912264, org, id);

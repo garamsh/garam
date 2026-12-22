@@ -28,12 +28,11 @@ type OrgCoworkSharing interface {
 	SetOrgCoworkShares(ctx context.Context, org, id string, shares []document.ShareDraft) (document.PageSharing, error)
 	PublishOrgCoworkNode(ctx context.Context, org, id string) (document.PageSharing, error)
 	UnpublishOrgCoworkNode(ctx context.Context, org, id string) (document.PageSharing, error)
-	CommentOrgCoworkNode(ctx context.Context, org, id, body string) (document.PageSharing, error)
 	ExportOrgCoworkNode(ctx context.Context, org, id string, format document.ExportFormat) (document.ExportFile, error)
 }
 
-// Sharing answers who a page of the organization is shared with, its
-// public link and what is said about it.
+// Sharing answers who a page of the organization is shared with and its
+// public link.
 func (s *OrgCoworkService) Sharing(ctx context.Context, org, id string) (document.PageSharing, error) {
 	return s.cowork.OrgCoworkSharing(ctx, org, id)
 }
@@ -53,11 +52,6 @@ func (s *OrgCoworkService) Unpublish(ctx context.Context, org, id string) (docum
 	return s.cowork.UnpublishOrgCoworkNode(ctx, org, id)
 }
 
-// Comment comments on a page of the organization.
-func (s *OrgCoworkService) Comment(ctx context.Context, org, id, body string) (document.PageSharing, error) {
-	return s.cowork.CommentOrgCoworkNode(ctx, org, id, body)
-}
-
 // Export answers a page of the organization as a file to save.
 func (s *OrgCoworkService) Export(ctx context.Context, org, id string, format document.ExportFormat) (document.ExportFile, error) {
 	return s.cowork.ExportOrgCoworkNode(ctx, org, id, format)
@@ -71,7 +65,6 @@ type SharedCopies interface {
 	PutSharedCopy(ctx context.Context, source, name, body string, version int) (document.SharedCopy, error)
 	DeleteSharedCopy(ctx context.Context, source string, commentsRevision *int64) error
 	SetSharedCopyShares(ctx context.Context, source string, shares []document.ShareDraft) (document.SharedCopy, error)
-	CommentSharedCopy(ctx context.Context, source, body string) error
 	CoworkRecipients(ctx context.Context) ([]document.Recipient, error)
 	Who(ctx context.Context) (account.Person, error)
 	CommentCalls
@@ -150,7 +143,7 @@ func (s *CoworkShareService) CoworkSharing(ctx context.Context, id string) (docu
 	if err != nil {
 		return document.PageSharing{}, err
 	}
-	out := document.PageSharing{Shares: []document.Share{}, Comments: []document.Comment{}, Recipients: recipients}
+	out := document.PageSharing{Shares: []document.Share{}, Recipients: recipients}
 	c, shared, err := s.read(ctx, id)
 	if err != nil || !shared {
 		return out, err
@@ -160,7 +153,7 @@ func (s *CoworkShareService) CoworkSharing(ctx context.Context, id string) (docu
 		return document.PageSharing{}, err
 	}
 	synced := c.SyncedAt
-	out.Shared, out.SyncedAt, out.Shares, out.Comments = true, &synced, c.Shares, c.Comments
+	out.Shared, out.SyncedAt, out.Shares = true, &synced, c.Shares
 	out.Bytes, out.Limit = list.Bytes, list.Limit
 	return out, nil
 }
@@ -357,28 +350,6 @@ func (s *CoworkShareService) makeCopy(ctx context.Context, n document.Node) erro
 	return s.states.Keep(ctx, n.ID, document.ShareState{
 		Version: c.Version, Name: c.Name, Body: c.Body, Account: me.ID, AccountName: me.Name,
 	})
-}
-
-// CommentCoworkPage comments on a shared personal page as its owner.
-func (s *CoworkShareService) CommentCoworkPage(ctx context.Context, id, body string) (document.PageSharing, error) {
-	if err := s.commentCopy(ctx, id, body); err != nil {
-		return document.PageSharing{}, err
-	}
-	return s.CoworkSharing(ctx, id)
-}
-
-func (s *CoworkShareService) commentCopy(ctx context.Context, id, body string) error {
-	defer s.lock(id)()
-	state, shared, err := s.state(ctx, id)
-	if err != nil {
-		return err
-	}
-	if shared {
-		if _, err := s.sharer(ctx, id, state); err != nil {
-			return err
-		}
-	}
-	return s.copies.CommentSharedCopy(ctx, id, body)
 }
 
 // ExportCoworkPage answers a personal page as a file to save.

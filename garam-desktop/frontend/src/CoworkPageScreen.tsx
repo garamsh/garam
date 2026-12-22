@@ -43,7 +43,6 @@ import {
   askable,
   CopyUsage,
   ExportDialog,
-  PageComments,
   PublishDialog,
   shareable,
 } from "./CoworkShare";
@@ -53,7 +52,7 @@ import { useRead } from "./useRead";
 
 // One page, drawn by the shared screens (ADR-0370) with the desktop's
 // own parts below it: a schedule's or a to-do's fields, the pages that
-// link it, its comments and what a bot is asked about it.
+// link it and what a bot is asked about it.
 
 export interface PageScreenProps {
   cowork: CoworkSpace;
@@ -80,6 +79,8 @@ export interface PageScreenProps {
   // added.
   shared: (sharing: PageSharing | undefined) => void;
   canvasImages?: (id: string) => CanvasImages;
+  // A comment to open the page at; another object opens it again.
+  openAt?: { comment: string };
 }
 
 // Where a page stands among its siblings after a move before `before`,
@@ -112,6 +113,7 @@ export function PageScreen({
   pickPage,
   shared,
   canvasImages,
+  openAt,
 }: PageScreenProps) {
   const t = useT();
   const name = useName();
@@ -123,7 +125,6 @@ export function PageScreen({
   const [asked, setAsked] = useState<string>();
   const [items, setItems] = useState<Page[]>([]);
   const titleRef = useRef<HTMLDivElement>(null);
-  const comments = useRef<HTMLDivElement>(null);
   const restore = useRef<() => void>(() => {});
 
   // The node view of the page, which the desktop's own parts read; an
@@ -136,7 +137,24 @@ export function PageScreen({
   );
   const nodeRead = useRead(readNode);
   const node = nodeRead.data;
-  const readSharing = useCallback(() => cowork.sharing(id), [cowork, id]);
+  // Why the page's sharing could not be read, kept for the account it
+  // names to be signed in to.
+  const [unshown, setUnshown] = useState<unknown>();
+  const readSharing = useCallback(
+    () =>
+      cowork.sharing(id).then(
+        (read) => {
+          setUnshown(undefined);
+          return read;
+        },
+        (error: unknown) => {
+          setUnshown(() => error);
+          throw error;
+        },
+      ),
+    [cowork, id],
+  );
+  const [earlier, setEarlier] = useState(false);
   const sharingRead = useRead(readSharing);
   const [written, setWritten] = useState<PageSharing>();
   const sharing = written ?? sharingRead.data;
@@ -362,14 +380,16 @@ export function PageScreen({
     setShare: (grants) =>
       quietly(
         write(p.share(grants ?? [])).then(() => {
-          // The comments and the public link are read from the sharing.
+          if (port.tookEarlier(id)) setEarlier(true);
+          // The public link is read from the sharing.
           setWritten(undefined);
           sharingRead.refresh();
         }),
       ),
     retrySave: () => void p.retry(),
     resolveSave: p.resolve,
-    toggleChat: () => comments.current?.scrollIntoView(),
+    // The page's comments open their own list.
+    toggleChat: () => {},
   };
 
   const blockActions: BlocksActions = {
@@ -451,13 +471,25 @@ export function PageScreen({
         run: () => setDialog("publish"),
       });
   }
-  const said = sharing?.comments?.length ?? 0;
+  const otherAccount = ["cowork.other_account", "cowork.copy_missing"].includes(
+    codeOf(unshown)?.code ?? "",
+  );
 
   return (
     <>
       {failure && (
         <p role="alert" className="px-6 pt-2 text-xs text-danger">
           {failure}
+        </p>
+      )}
+      {otherAccount && (
+        <p role="alert" className="px-6 pt-2 text-xs text-danger">
+          {message(unshown, t)}
+        </p>
+      )}
+      {earlier && sharing?.shared !== false && (
+        <p role="status" className="px-6 pt-2 text-xs text-muted-foreground">
+          {t("cowork.earlierComments")}
         </p>
       )}
       <PageView
@@ -470,8 +502,16 @@ export function PageScreen({
         owner={owner}
         save={p.save}
         here={[]}
-        chats={said}
+        chats={0}
         chatOpen={false}
+        comments={{
+          saved: p.saved,
+          reread: p.reread,
+          openAt,
+          // No task is made of a comment on a page that is shared from
+          // this PC (ADR-0379 decision 10).
+          makesTasks: !owner || sharing?.shared === false,
+        }}
         preview={preview}
         openHistory={(focus) => {
           restore.current = focus;
@@ -588,16 +628,6 @@ export function PageScreen({
             {cowork.storage === "pc" && sharing?.shared && (
               <CopyUsage sharing={sharing} />
             )}
-            <div ref={comments}>
-              {node && shareable(node) && sharing && (
-                <PageComments
-                  cowork={cowork}
-                  node={node}
-                  sharing={sharing}
-                  changed={setWritten}
-                />
-              )}
-            </div>
           </div>
         }
       />

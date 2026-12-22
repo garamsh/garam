@@ -57,8 +57,8 @@ type Recipient struct {
 	Org  string `json:"org"`
 }
 
-// PageSharing is who a page is shared with, who it may be shared with
-// and what is said about it. PublicLink is where an organization's
+// PageSharing is who a page is shared with and who it may be shared
+// with. PublicLink is where an organization's
 // published page is read, empty where it is not published. Shared says
 // a personal page keeps a copy on the platform, SyncedAt when this PC
 // last brought it in step, and Bytes of Limit what the person's copies
@@ -66,7 +66,6 @@ type Recipient struct {
 type PageSharing struct {
 	Shares     []Share     `json:"shares"`
 	Recipients []Recipient `json:"recipients"`
-	Comments   []Comment   `json:"comments"`
 	PublicLink string      `json:"publicLink,omitempty"`
 	Shared     bool        `json:"shared"`
 	SyncedAt   *time.Time  `json:"syncedAt,omitempty"`
@@ -191,7 +190,6 @@ type SharedCopy struct {
 	ChangedAt time.Time `json:"changedAt"`
 	SyncedAt  time.Time `json:"syncedAt"`
 	Shares    []Share   `json:"shares"`
-	Comments  []Comment `json:"comments"`
 	// CommentsState is nil from a server that does not count them.
 	CommentsState *CommentsState `json:"commentsState,omitempty"`
 }

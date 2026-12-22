@@ -45,6 +45,7 @@ import { message } from "./message";
 import { Toast, type Undoable } from "./Toast";
 import type { Core } from "./place";
 import { useRead } from "./useRead";
+import { useCommentEnv } from "./useCommentEnv";
 import { useTaskEnv } from "./useTaskEnv";
 
 type Place =
@@ -63,7 +64,7 @@ interface Kept {
   account: string;
   port: Port;
   place: Place;
-  opened?: { id: string };
+  opened?: { id: string; comment?: string };
   // The person as the space names them, and the titles its lines name
   // pages by.
   viewer: string;
@@ -246,8 +247,9 @@ function SpaceCowork({
   // The images of a canvas node, which the hub keeps for a canvas that
   // was a document of this PC (ADR-0300); absent where none is kept.
   canvasImages?: (id: string) => CanvasImages;
-  // A node to open, as the search found it: a new object each time.
-  opening?: { id: string };
+  // A node to open, as the search found it, or a page at a comment on
+  // it, as a notice named it: a new object each time.
+  opening?: { id: string; comment?: string };
 }) {
   const t = useT();
   const { spoken } = useLanguage();
@@ -315,12 +317,16 @@ function SpaceCowork({
   };
   const show = (id: string | null) =>
     setPlace(id ? { at: "page", id } : { at: "home" });
-  const go = (id: string | null) =>
+  // The comment the page is opened at.
+  const [openAt, setOpenAt] = useState<{ page: string; comment: string }>();
+  const go = (id: string | null, comment?: string) => {
+    setOpenAt(id && comment ? { page: id, comment } : undefined);
     move(id ? { at: "page", id } : { at: "home" });
+  };
   useEffect(() => {
     if (!opening || own.opened === opening) return;
     own.opened = opening;
-    go(opening.id);
+    go(opening.id, opening.comment);
   }, [opening]);
 
   const write = (work: Promise<unknown>) => {
@@ -375,6 +381,9 @@ function SpaceCowork({
   const open = useRef<(page: string) => void>(() => {});
   open.current = go;
   const tasks = useTaskEnv(core, space, open, port.getPage);
+  const openComment = useRef<(page: string, comment: string) => void>(() => {});
+  openComment.current = go;
+  const comments = useCommentEnv(core, space, openComment, port.roleOn!);
   const env: CoworkEnv = {
     // Only what a browser or a mail program takes leaves the app.
     openExternal: (url) => {
@@ -393,6 +402,7 @@ function SpaceCowork({
     // What is typed and not sent is kept by these two.
     signedIn: { person: owner || OWNER, org: space },
     tasks,
+    comments,
     people: [...named.values()],
     teams: [],
     find: port,
@@ -569,6 +579,7 @@ function SpaceCowork({
             }
             pickPage={openPalette}
             shared={setSharing}
+            openAt={openAt?.page === place.id ? openAt : undefined}
             canvasImages={canvasImages}
           />
         ) : place.at === "trash" ? (

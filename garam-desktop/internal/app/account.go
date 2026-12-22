@@ -20,6 +20,8 @@ type AccountService struct {
 	// which belong to the account that fetched them.
 	decisions orgpolicy.Service
 	hooks     AccountHooks
+	// locked reads whether the keyring is locked, showing no prompt.
+	locked func() (bool, error)
 }
 
 // AccountHooks are what the PC does besides the account's own when the
@@ -61,6 +63,30 @@ func (s *AccountService) Notifications(ctx context.Context) (account.Notificatio
 // the person's account and answers all three as it kept them.
 func (s *AccountService) SetNotification(ctx context.Context, kind account.NotificationKind, on bool) (account.Notifications, error) {
 	return s.gate.Set(ctx, kind, on)
+}
+
+// WithKeyringRead has s read whether the keyring is locked with
+// locked. It is a function rather than a method so the page's bindings
+// do not carry it.
+func WithKeyringRead(s *AccountService, locked func() (bool, error)) *AccountService {
+	s.locked = locked
+	return s
+}
+
+// KeyringLocked reports whether the keyring is locked now, which shows
+// no prompt. A keyring that cannot be read is not said locked.
+func (s *AccountService) KeyringLocked() bool {
+	if s.locked == nil {
+		return false
+	}
+	locked, err := s.locked()
+	return err == nil && locked
+}
+
+// UnlockKeyring has the person unlock a locked keyring, and fails where
+// it stays locked.
+func (s *AccountService) UnlockKeyring(ctx context.Context) error {
+	return s.askKeyring(ctx)
 }
 
 // SignedIn reports whether the app holds a live session. It fails

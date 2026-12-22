@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
+	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 )
 
 // keyringAsker is embedded by a service whose steps of the person's own
@@ -36,31 +38,66 @@ func WithKeyringAsk[S interface {
 	return s
 }
 
-// OpenWhenUnlocked opens a locked Cowork once the keyring is unlocked,
-// in the app's prompt or outside it. While the Cowork is locked it
-// reads locked every interval, which shows no prompt, and it returns
-// when the Cowork is open, when something but a locked keyring holds it
-// shut, or when ctx ends.
-func OpenWhenUnlocked(ctx context.Context, s *CoworkPageService, locked func() (bool, error),
-	sleep func(context.Context, time.Duration) error, interval time.Duration) {
-	// tried is one try per unlocking, so a keyring that is open and
-	// still gives no key is not asked again and again.
-	tried := false
-	for errors.Is(s.own.Locked(), page.ErrLocked) {
-		if sleep(ctx, interval) != nil {
-			return
+// Waiter is work a locked keyring holds back.
+type Waiter struct {
+	// Waits reports whether the work is held back now. It reads no
+	// keyring.
+	Waits func() bool
+	// Resume does the work, without asking the person.
+	Resume func(context.Context) error
+}
+
+// CoworkWaiter opens s where a locked keyring holds it shut.
+func CoworkWaiter(s *CoworkPageService) Waiter {
+	return Waiter{
+		Waits:  func() bool { return errors.Is(s.own.Locked(), page.ErrLocked) },
+		Resume: s.open,
+	}
+}
+
+// GatewayWaiter brings the egress gateway in step where a locked
+// keyring held that back.
+func GatewayWaiter(secrets secret.Service) Waiter {
+	return Waiter{Waits: secrets.GatewayWaits, Resume: secrets.SyncGateway}
+}
+
+// WhenUnlocked resumes each waiter once the keyring is unlocked, in the
+// app's prompt or outside it. While one waits it reads locked every
+// interval, which shows no prompt. It returns when ctx ends, or where
+// there is no Secret Service to wait on.
+func WhenUnlocked(ctx context.Context, locked func() (bool, error),
+	sleep func(context.Context, time.Duration) error, interval time.Duration, waiters ...Waiter) {
+	// tried is one try per unlocking, so a waiter that an open keyring
+	// does not satisfy is not tried again and again.
+	tried := make([]bool, len(waiters))
+	for sleep(ctx, interval) == nil {
+		var waiting []int
+		for i, w := range waiters {
+			if w.Waits() {
+				waiting = append(waiting, i)
+			} else {
+				tried[i] = false
+			}
+		}
+		if len(waiting) == 0 {
+			continue
 		}
 		shut, err := locked()
+		if errors.Is(err, secretservice.ErrNoKeyring) {
+			return
+		}
 		if err != nil || shut {
-			tried = false
+			clear(tried)
 			continue
 		}
-		if tried {
-			continue
-		}
-		tried = true
-		if err := s.open(ctx); err != nil {
-			slog.WarnContext(ctx, "the unlocked keyring did not open the Cowork", "error", err)
+		for _, i := range waiting {
+			if tried[i] {
+				continue
+			}
+			tried[i] = true
+			if err := waiters[i].Resume(ctx); err != nil {
+				slog.WarnContext(ctx, "the unlocked keyring did not resume what waited for it", "error", err)
+			}
 		}
 	}
 }

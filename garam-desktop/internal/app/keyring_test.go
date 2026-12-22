@@ -11,6 +11,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	secretkeyring "github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice/secretservicetest"
@@ -49,11 +50,12 @@ func ticks(steps ...func()) func(context.Context, time.Duration) error {
 	}
 }
 
-func TestOpenWhenUnlocked_OpensTheCoworkUnlockedOutsideTheAppAndAsksNobody(t *testing.T) {
+func TestWhenUnlocked_OpensTheCoworkUnlockedOutsideTheAppAndAsksNobody(t *testing.T) {
 	fake := secretservicetest.Start(t)
 	pages, told := lockedCowork(t, fake)
 
-	app.OpenWhenUnlocked(t.Context(), pages, secretservice.Locked, ticks(func() {}, func() {}, fake.Open), time.Second)
+	app.WhenUnlocked(t.Context(), secretservice.Locked, ticks(func() {}, func() {}, fake.Open), time.Second,
+		app.CoworkWaiter(pages))
 
 	assert.Empty(t, pages.Notices().Locked)
 	listed, err := pages.Pages(t.Context(), "", false)
@@ -69,7 +71,8 @@ func TestCoworkPageService_UnlockAsksOnceMoreAfterADismissedPrompt(t *testing.T)
 
 	fake.Answer(false)
 	require.Error(t, pages.Unlock(t.Context()))
-	app.OpenWhenUnlocked(t.Context(), pages, secretservice.Locked, ticks(func() {}, func() {}), time.Second)
+	app.WhenUnlocked(t.Context(), secretservice.Locked, ticks(func() {}, func() {}), time.Second,
+		app.CoworkWaiter(pages))
 	require.Equal(t, 1, fake.Unlocks(), "the watch asks nobody")
 	require.Equal(t, "cowork.locked", pages.Notices().Locked)
 
@@ -78,4 +81,61 @@ func TestCoworkPageService_UnlockAsksOnceMoreAfterADismissedPrompt(t *testing.T)
 
 	assert.Equal(t, 2, fake.Unlocks())
 	assert.Empty(t, pages.Notices().Locked)
+}
+
+func TestWhenUnlocked_ResumesWorkThatBeganToWaitAfterAnEarlierUnlock(t *testing.T) {
+	waits, resumed, shut := true, 0, false
+	waiter := app.Waiter{
+		Waits:  func() bool { return waits },
+		Resume: func(context.Context) error { resumed++; waits = false; return nil },
+	}
+
+	app.WhenUnlocked(t.Context(), func() (bool, error) { return shut, nil },
+		ticks(func() {}, func() {}, func() { waits = true }), time.Second, waiter)
+
+	assert.Equal(t, 2, resumed)
+}
+
+func TestWhenUnlocked_EndsWhereThereIsNoSecretService(t *testing.T) {
+	secretservicetest.Bus(t)
+	reads, sleeps := 0, 0
+
+	app.WhenUnlocked(t.Context(), func() (bool, error) {
+		reads++
+		return secretservice.Locked()
+	}, func(context.Context, time.Duration) error {
+		sleeps++
+		if sleeps > 3 {
+			return context.Canceled
+		}
+		return nil
+	}, time.Second, app.Waiter{Waits: func() bool { return true }, Resume: func(context.Context) error { return nil }})
+
+	assert.Equal(t, 1, reads)
+	assert.Equal(t, 1, sleeps)
+}
+
+// heldGateway is secrets whose gateway a locked keyring held back.
+type heldGateway struct {
+	secret.Service
+	synced int
+}
+
+func (h *heldGateway) GatewayWaits() bool { return h.synced == 0 }
+
+func (h *heldGateway) SyncGateway(context.Context) error {
+	h.synced++
+	return nil
+}
+
+func TestWhenUnlocked_BringsTheGatewayInStepOnceTheKeyringIsUnlocked(t *testing.T) {
+	fake := secretservicetest.Start(t)
+	fake.Lock()
+	secrets := &heldGateway{}
+
+	app.WhenUnlocked(t.Context(), secretservice.Locked, ticks(func() {}, fake.Open, func() {}), time.Second,
+		app.GatewayWaiter(secrets))
+
+	assert.Equal(t, 1, secrets.synced)
+	assert.Zero(t, fake.Unlocks())
 }

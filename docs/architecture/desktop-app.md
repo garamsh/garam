@@ -744,7 +744,8 @@ on a desktop connected to it, with no default cluster offered
   A locked keyring is read as locked and not as signed out, and the
   session it holds is neither written over nor deleted. The keyring's
   password prompt is shown once at start and then only for a step of
-  the person's own
+  the person's own, and while it is locked the account's place says so
+  with a button that unlocks it
   ([ADR-0385](./adr/0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)).
 - The page holds no credential and calls no address: the core holds
   both. It reads garam's browser address only to have it opened.

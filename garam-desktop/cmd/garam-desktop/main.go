@@ -114,7 +114,9 @@ func main() {
 		}
 	})
 	ask := secretkeyring.Keyring{}.Unlock
-	accountService := app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask)
+	keyringLocked := secretservice.Reader(secretservice.Locked)
+	accountService := app.WithKeyringRead(
+		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes),
 		func(ctx context.Context) error {
 			// A locked Cowork took none of the hub's documents at start.
@@ -198,7 +200,8 @@ func main() {
 			e.Cancel()
 		}
 	})
-	go app.OpenWhenUnlocked(context.Background(), pages, secretservice.Locked, place.ClockSleep, keyringWatch)
+	go app.WhenUnlocked(context.Background(), keyringLocked, place.ClockSleep, keyringWatch,
+		app.CoworkWaiter(pages), app.GatewayWaiter(hub.Secrets))
 	signals := make(chan os.Signal, 2)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {
@@ -222,8 +225,8 @@ func main() {
 	}
 }
 
-// keyringWatch is how often a locked Cowork reads whether the keyring
-// has been unlocked.
+// keyringWatch is how often what a locked keyring holds back reads
+// whether it has been unlocked.
 const keyringWatch = 5 * time.Second
 
 // windowOptions is the app's one window.

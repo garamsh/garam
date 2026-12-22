@@ -51,6 +51,14 @@ export function FinishSignIn(): $CancellablePromise<void> {
 }
 
 /**
+ * KeyringLocked reports whether the keyring is locked now, which shows
+ * no prompt. A keyring that cannot be read is not said locked.
+ */
+export function KeyringLocked(): $CancellablePromise<boolean> {
+    return $Call.ByID(1361517213);
+}
+
+/**
  * Language reads the language the person chose, as their account keeps
  * it.
  */
@@ -132,6 +140,14 @@ export function StartSignIn(): $CancellablePromise<account$0.SignIn> {
  */
 export function StartWorkspace(org: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(817323335, org, id);
+}
+
+/**
+ * UnlockKeyring has the person unlock a locked keyring, and fails where
+ * it stays locked.
+ */
+export function UnlockKeyring(): $CancellablePromise<void> {
+    return $Call.ByID(2865530815);
 }
 
 /**

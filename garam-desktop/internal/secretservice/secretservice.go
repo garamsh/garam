@@ -30,6 +30,8 @@ const (
 	promptInterface     = "org.freedesktop.Secret.Prompt"
 	lockedError         = "org.freedesktop.Secret.Error.IsLocked"
 	unknownServiceError = "org.freedesktop.DBus.Error.ServiceUnknown"
+	busInterface        = "org.freedesktop.DBus"
+	ownerChanged        = "NameOwnerChanged"
 )
 
 // notUnlocked starts go-keyring's error for an unlock prompt the owner
@@ -69,6 +71,10 @@ func Locked() (bool, error) {
 		return false, errorx.Wrap(ErrNoKeyring, err.Error())
 	}
 	value, err := svc.Object(busName, svc.GetLoginCollection().Path()).GetProperty(lockedProperty)
+	var dbusErr dbus.Error
+	if errors.As(err, &dbusErr) && dbusErr.Name == unknownServiceError {
+		return false, errorx.Wrap(ErrNoKeyring, err.Error())
+	}
 	if err != nil {
 		return false, errorx.Wrap(err, "read whether the keyring is locked")
 	}
@@ -77,6 +83,33 @@ func Locked() (bool, error) {
 		return false, errorx.New(errorx.KindInternal, "the keyring's Locked property is not a boolean")
 	}
 	return locked, nil
+}
+
+// Reader returns read for one that reads again and again. Where no
+// Secret Service has answered yet, its first ErrNoKeyring is final and
+// read is not called again, as each call on a computer with no session
+// bus starts dbus-launch. Once one has answered, its going away is an
+// error of another kind.
+func Reader(read func() (bool, error)) func() (bool, error) {
+	var mu sync.Mutex
+	var answered, none bool
+	return func() (bool, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if none {
+			return false, ErrNoKeyring
+		}
+		locked, err := read()
+		switch {
+		case err == nil:
+			answered = true
+		case errors.Is(err, ErrNoKeyring) && answered:
+			return false, errorx.New(errorx.KindUnavailable, "the Secret Service keyring stopped answering")
+		case errors.Is(err, ErrNoKeyring):
+			none = true
+		}
+		return locked, err
+	}
 }
 
 // asking is the prompt on the screen, shared by everyone who asks while
@@ -136,6 +169,15 @@ func show() error {
 	if err != nil {
 		return errorx.Wrap(ErrLocked, err.Error())
 	}
+	// Watched from before the unlock, so that a keyring that goes away
+	// with its prompt is not waited on for ever.
+	err = conn.AddMatchSignal(dbus.WithMatchInterface(busInterface), dbus.WithMatchMember(ownerChanged),
+		dbus.WithMatchArg(0, busName))
+	if err != nil {
+		return errorx.Wrap(ErrLocked, err.Error())
+	}
+	signals := make(chan *dbus.Signal, 8)
+	conn.Signal(signals)
 	var unlocked []dbus.ObjectPath
 	var path dbus.ObjectPath
 	err = conn.Object(busName, servicePath).
@@ -145,7 +187,7 @@ func show() error {
 		return errorx.Wrap(ErrLocked, err.Error())
 	}
 	if path != "/" {
-		if err := answered(conn, path); err != nil {
+		if err := answered(conn, signals, path); err != nil {
 			return errorx.Wrap(ErrLocked, err.Error())
 		}
 	}
@@ -155,14 +197,14 @@ func show() error {
 	return nil
 }
 
-// answered shows the prompt at path and returns once it completes.
-func answered(conn *dbus.Conn, path dbus.ObjectPath) error {
+// answered shows the prompt at path and returns once it completes, or
+// with an error once the keyring's owner leaves the bus. It waits on the
+// person for as long as they take.
+func answered(conn *dbus.Conn, signals <-chan *dbus.Signal, path dbus.ObjectPath) error {
 	err := conn.AddMatchSignal(dbus.WithMatchObjectPath(path), dbus.WithMatchInterface(promptInterface))
 	if err != nil {
 		return err
 	}
-	signals := make(chan *dbus.Signal, 8)
-	conn.Signal(signals)
 	if err := conn.Object(busName, path).Call(promptInterface+".Prompt", 0, "").Err; err != nil {
 		return err
 	}
@@ -170,8 +212,22 @@ func answered(conn *dbus.Conn, path dbus.ObjectPath) error {
 		if signal.Path == path && signal.Name == promptInterface+".Completed" {
 			return nil
 		}
+		if lostOwner(signal) {
+			return errors.New("the keyring went away while its prompt was shown")
+		}
 	}
 	return errors.New("the session bus closed while the prompt was shown")
+}
+
+// lostOwner reports whether signal says the keyring's name left the one
+// that owned it.
+func lostOwner(signal *dbus.Signal) bool {
+	if signal.Name != busInterface+"."+ownerChanged || len(signal.Body) != 3 {
+		return false
+	}
+	name, _ := signal.Body[0].(string)
+	old, _ := signal.Body[1].(string)
+	return name == busName && old != ""
 }
 
 // refuseLocked answers ErrLocked for a locked keyring, before go-keyring

@@ -160,6 +160,21 @@ func (f *Fake) Prompts() <-chan struct{} { return f.prompts }
 // screen or the next one.
 func (f *Fake) Answer(unlock bool) { f.answers <- unlock }
 
+// Quit has the keyring leave the bus, as a daemon that dies does.
+func (f *Fake) Quit() error {
+	_, err := f.conn.ReleaseName("org.freedesktop.secrets")
+	return err
+}
+
+// Return has a keyring that left the bus own its name again.
+func (f *Fake) Return(t *testing.T) {
+	t.Helper()
+	reply, err := f.conn.RequestName("org.freedesktop.secrets", dbus.NameFlagDoNotQueue)
+	if err != nil || reply != dbus.RequestNameReplyPrimaryOwner {
+		t.Fatalf("own the Secret Service's name again: %v %v", reply, err)
+	}
+}
+
 // Values are the values held, by the reference of each.
 func (f *Fake) Values() map[string]string {
 	f.mu.Lock()

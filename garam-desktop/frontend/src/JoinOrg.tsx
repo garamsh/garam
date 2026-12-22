@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { NEW_ORGANIZATION } from "./account";
 import { useT } from "./i18n";
+import { KeyringNotice } from "./KeyringNotice";
 import { message } from "./message";
 import type { Overview } from "./organization";
 import type { Core } from "./place";
@@ -60,7 +61,8 @@ export function JoinOrg({
           </Button>
         )}
       </div>
-      {overview && !overview.signedIn && (
+      {overview?.keyringLocked && <KeyringNotice core={core} done={changed} />}
+      {overview && !overview.signedIn && !overview.keyringLocked && (
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm text-muted-foreground">
             {t("join.signInFirst")}

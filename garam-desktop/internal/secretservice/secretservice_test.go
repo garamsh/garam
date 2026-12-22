@@ -121,3 +121,68 @@ func TestGet_UnlockedOutsideTheAppTheNextReadAnswers(t *testing.T) {
 	assert.Equal(t, "kept", value)
 	assert.Zero(t, fake.Unlocks())
 }
+
+func TestUnlock_AKeyringThatGoesAwayEndsItsPromptAndTheNextAskPromptsAgain(t *testing.T) {
+	fake := secretservicetest.Start(t)
+	fake.Lock()
+	first := make(chan error, 1)
+	go func() { first <- secretservice.Unlock(t.Context()) }()
+	<-fake.Prompts()
+
+	require.NoError(t, fake.Quit())
+
+	select {
+	case err := <-first:
+		require.ErrorIs(t, err, secretservice.ErrLocked)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the prompt of a keyring that went away is still waited on")
+	}
+	// The dead keyring's prompt takes an answer of its own, so that the
+	// next one is the next prompt's.
+	fake.Answer(false)
+	fake.Return(t)
+	fake.Answer(true)
+	require.NoError(t, secretservice.Unlock(t.Context()))
+	assert.Equal(t, 2, fake.Unlocks())
+}
+
+func TestReader_WithNoKeyringReadsOnceAndNoMore(t *testing.T) {
+	reads := 0
+	read := secretservice.Reader(func() (bool, error) {
+		reads++
+		return false, secretservice.ErrNoKeyring
+	})
+
+	for range 3 {
+		_, err := read()
+		assert.ErrorIs(t, err, secretservice.ErrNoKeyring)
+	}
+
+	assert.Equal(t, 1, reads)
+}
+
+func TestReader_AKeyringThatAnsweredAndWentAwayIsReadAgain(t *testing.T) {
+	answers := []error{nil, secretservice.ErrNoKeyring, nil}
+	read := secretservice.Reader(func() (bool, error) {
+		err := answers[0]
+		answers = answers[1:]
+		return err == nil, err
+	})
+
+	_, err := read()
+	require.NoError(t, err)
+	_, err = read()
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, secretservice.ErrNoKeyring)
+	locked, err := read()
+	require.NoError(t, err)
+	assert.True(t, locked)
+}
+
+func TestLocked_ABusWithNoSecretServiceIsNoKeyring(t *testing.T) {
+	secretservicetest.Bus(t)
+
+	_, err := secretservice.Locked()
+
+	assert.ErrorIs(t, err, secretservice.ErrNoKeyring)
+}

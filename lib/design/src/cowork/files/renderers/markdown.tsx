@@ -1,0 +1,101 @@
+import { useLayoutEffect, useRef, type MouseEvent } from "react";
+
+import { cn } from "../../../lib/utils";
+import { STYLE } from "../../blocks/kinds";
+import { plain } from "../../editor/blocks";
+import { safeHref } from "../../editor/caret";
+import { fromMarkdown } from "../../editor/markdown";
+import { drawLine } from "../../editor/safe-html";
+import { useEnv } from "../../env/env";
+import type { Block } from "../../port/model";
+import type { FileViewProps } from "../registry";
+import { Rest, useStart } from "./start";
+
+const MOST = 1024 * 1024;
+
+// The number each line of a numbered list shows.
+function numbered(blocks: Block[]) {
+  let number = 0;
+  return blocks.map((b) => {
+    number = b.type === "number" ? number + 1 : 0;
+    return { b, number };
+  });
+}
+
+// One line's words, drawn as the editor draws them.
+function Words({ html }: { html: string }) {
+  const el = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => drawLine(el.current!, html), [html]);
+  return <span ref={el} className="min-w-0 break-words" />;
+}
+
+// The editor's own box, which here only shows what the file says.
+function Box({ b }: { b: Block }) {
+  return (
+    <span className="flex h-[1.7rem] w-6 shrink-0 items-center justify-center self-start">
+      <input
+        type="checkbox"
+        checked={!!b.checked}
+        readOnly
+        tabIndex={-1}
+        aria-label={plain(b.text)}
+        className="pointer-events-none size-4 accent-primary"
+      />
+    </span>
+  );
+}
+
+function Line({ b, number }: { b: Block; number: number }) {
+  if (b.type === "divider") return <hr className="my-3 border-border" />;
+  const mark =
+    b.type === "number" ? `${number}.` : b.type === "bullet" ? "•" : "";
+  return (
+    <div
+      className={cn(
+        "flex gap-2",
+        STYLE[b.type],
+        b.type === "quote" && "border-l-[3px] border-foreground/70 pl-3",
+      )}
+    >
+      {mark && <span className="w-5 shrink-0 text-center">{mark}</span>}
+      {b.type === "todo" && <Box b={b} />}
+      <Words html={b.text} />
+    </div>
+  );
+}
+
+export function Markdown({ file, port, large, fail }: FileViewProps) {
+  const { openExternal } = useEnv();
+  const start = useStart(port, file, MOST, fail);
+  if (!start) return null;
+  // A link leaves the app and never moves it: a file's words may name
+  // any address.
+  const follow = (e: MouseEvent) => {
+    const a = (e.target as HTMLElement).closest("a");
+    if (!a) return;
+    e.preventDefault();
+    const href = a.getAttribute("href") ?? "";
+    if (!safeHref(href) || href.startsWith("#")) return;
+    if (openExternal) openExternal(href);
+    else open(href, "_blank", "noopener");
+  };
+  return (
+    <>
+      <div
+        onClick={follow}
+        tabIndex={0}
+        aria-label={file.name}
+        role="document"
+        className={cn(
+          "overflow-auto rounded-md bg-muted/50 p-3 [&_a]:underline [&_code]:font-mono",
+          large ? "max-h-[70vh]" : "max-h-80",
+        )}
+      >
+        {numbered(fromMarkdown(start.text, "")).map(({ b, number }) => (
+          <Line key={b.id} b={b} number={number} />
+        ))}
+      </div>
+      <Rest cut={start.cut} />
+    </>
+  );
+}

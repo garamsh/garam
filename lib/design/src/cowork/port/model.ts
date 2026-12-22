@@ -101,9 +101,9 @@ export interface Block {
   rows?: string[][];
   // A canvas: what was drawn on it, one SVG path a stroke.
   strokes?: string[];
-  // A file dropped on the page. An image small enough keeps its
-  // picture here; the platform keeps a file's bytes as the file node.
-  file?: { name: string; size: number; type: string; data?: string };
+  // A file line of an older body, which holds no bytes: only its name
+  // is drawn. A file kept now is a page line (ADR-0387 decision 1).
+  file?: { name: string };
   // The bot writing this line now: the server's few-minute mark that
   // keeps a second bot off it. A person sees it and is not stopped.
   writing?: string;

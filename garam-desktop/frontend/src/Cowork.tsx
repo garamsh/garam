@@ -465,7 +465,7 @@ function SpaceCowork({
     teams: [],
     find: port,
     titleOf: (id) => pages[id]?.title,
-    omit: ["canvas", "file"],
+    omit: ["canvas"],
     // A copy of a personal page is shared to comment or edit alone; an
     // organization's page takes all four roles.
     ...(space === "" && { shareRoles: ["comment", "edit"] }),

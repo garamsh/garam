@@ -270,3 +270,17 @@ describe("the IDs of lines much like each other", () => {
     expect(next.map((b) => b.id)).toEqual(base.map((b) => b.id));
   });
 });
+
+describe("a file line of an older body", () => {
+  const old = "before\n[plan.pdf](file:block-7)\n[](file:x)\nafter";
+
+  it("is read as a name alone, and written back as it stood", () => {
+    const blocks = fromMarkdown(old, "me");
+    expect(blocks[1]).toMatchObject({
+      type: "file",
+      text: "",
+      file: { name: "plan.pdf" },
+    });
+    expect(toMarkdown(blocks, () => "")).toBe(old);
+  });
+});

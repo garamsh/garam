@@ -1,4 +1,4 @@
-import { FileTextIcon, LockIcon } from "lucide-react";
+import { FileIcon, FileTextIcon, LockIcon } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 
 import { cn } from "../../lib/utils";
@@ -8,7 +8,9 @@ import { safeHref } from "../editor/caret";
 import { Editable } from "../editor/editable";
 import { pageOf } from "../editor/inline";
 import { useEnv, useName } from "../env/env";
-import { Canvas, FileLine } from "../media/media";
+import { FileLine } from "../files/file-line";
+import type { FileAbout } from "../files/port";
+import { Canvas } from "../media/media";
 import type { Block } from "../port/model";
 import type { BlocksActions } from "./blocks";
 import { STYLE } from "./kinds";
@@ -43,9 +45,12 @@ export function BlockLine({
   close,
   titleOf,
   shut,
+  file,
   actions,
   botActions,
 }: {
+  // The file the page of a page line holds, where it holds one.
+  file?: FileAbout;
   titleOf: (id: string) => string | undefined;
   // Whether a page line names a page the port says the person may not
   // read.
@@ -68,12 +73,13 @@ export function BlockLine({
   alwaysHint: boolean;
   close: () => void;
 }) {
-  const { t, tasks, openExternal } = useEnv();
+  const { t, tasks, files, openExternal } = useEnv();
   // Ctrl or Cmd keeps this page and opens another in a tab, where the
   // app has tabs to open.
   const inTab = (e: MouseEvent) => !openExternal && (e.ctrlKey || e.metaKey);
   if (b.type === "divider") return <hr className="my-3 border-border" />;
   if (b.type === "page") {
+    if (file && files) return <FileLine file={file} port={files} />;
     if (shut && tasks)
       return (
         <p className="flex items-center gap-2 py-1 text-page text-muted-foreground">
@@ -110,7 +116,13 @@ export function BlockLine({
         set={(strokes) => patch({ strokes })}
       />
     );
-  if (b.type === "file" && b.file) return <FileLine file={b.file} />;
+  if (b.type === "file")
+    return (
+      <p className="flex items-center gap-2 py-1 text-page">
+        <FileIcon aria-hidden className="size-4 text-muted-foreground" />
+        {b.file?.name}
+      </p>
+    );
   if (b.type === "table" && b.rows?.length) {
     const [head, ...rows] = b.rows;
     return (

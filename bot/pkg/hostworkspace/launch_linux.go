@@ -20,25 +20,27 @@ func supported() error { return nil }
 
 // layOut makes the workspace's folders ready for a run of spec. It is called with p.mu released, since
 // a Bot that filled a folder makes it take long, and by one caller at a time for a workspace.
-func (p *Provider) layOut(name v1alpha1.Name, spec v1alpha1.Spec) error {
+// The function it answers is never nil, and is called once the run ended.
+func (p *Provider) layOut(name v1alpha1.Name, spec v1alpha1.Spec) (func(), error) {
+	unused := func() {}
 	l := p.layout(name, p.sendsOut(spec))
 	dir := p.cfg.dir(name)
 	if err := os.RemoveAll(filepath.Join(dir, "scratch")); err != nil {
-		return err
+		return unused, err
 	}
 	for _, d := range []string{l.data, l.tmp, filepath.Join(l.run, filepath.Base(agentRunDir))} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
-			return err
+			return unused, err
 		}
 	}
 	// A run that ended without its cleanup, such as with the provider killed, left the mount points
 	// of its missing configuration entries on the host.
 	removePlaceholders(readPlaceholders(filepath.Join(dir, placeholdersFile)))
 	if err := emptyEntries(l.empty); err != nil {
-		return err
+		return unused, err
 	}
 	if p.cfg.Logins == "" {
-		return nil
+		return unused, nil
 	}
 
 	return p.readyFolders(spec, l)

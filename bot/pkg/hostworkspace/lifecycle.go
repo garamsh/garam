@@ -252,13 +252,21 @@ func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (boo
 	if err != nil {
 		return false, err
 	}
-	ready := p.layOut(name, spec)
+	release, ready := p.layOut(name, spec)
+	started := false
+	defer func() {
+		if !started {
+			release()
+		}
+	}()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	rec, err = p.cfg.load(name)
 	switch {
 	case err != nil:
 		return false, err
+	case p.closed:
+		return false, errors.New("the provider is closed")
 	case !rec.Running:
 		return true, nil
 	case !v1alpha1.SameSpec(rec.Spec, spec):
@@ -272,6 +280,12 @@ func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (boo
 		p.log.Error("the workspace's sandbox did not start", "workspace", name, "error", ready)
 		proc = &process{done: make(chan struct{}), err: ready}
 		close(proc.done)
+	} else {
+		started = true
+		go func() {
+			<-proc.done
+			release()
+		}()
 	}
 	p.live[name] = proc
 

@@ -62,6 +62,8 @@ type AccountLogin struct {
 	// Kept are the engine's own files beside the login, such as one it writes before it renames it
 	// over the login, relative to the account's folder, as patterns of filepath.Match.
 	Kept []string
+	// LockFiles are the files the engine locks, as Kept has files. They hold nothing.
+	LockFiles []string
 	// Locks are the folders the engine makes as locks, as Kept has files: Claude Code holds a lock by
 	// an empty folder.
 	Locks []string
@@ -74,6 +76,9 @@ type AccountLogin struct {
 	// Settings are the contents of configuration entries the engine is given read-only, by name.
 	Settings map[string]string
 }
+
+// claudeTemp is what Claude Code ends the name of a file with before it renames it.
+const claudeTemp = "[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]"
 
 // Profiles are the engines' profiles, by harness. The paths are those of the engines' documentation
 // at the versions bot ADR 0099 names.
@@ -94,7 +99,7 @@ var Profiles = map[string]Profile{
 			Folder: "login",
 			File:   ".credentials.json",
 			Kept: []string{
-				"login/.credentials.json.tmp.*", "login/.oauth_refresh.lock.owner", "login/.oauth_refresh.lock.owner.tmp.*",
+				"login/.credentials.json.tmp." + claudeTemp, "login/.oauth_refresh.lock.owner", "login/.oauth_refresh.lock.owner.tmp." + claudeTemp,
 			},
 			Locks:    []string{"login.lock", "login/.oauth_refresh.lock", "login/.storage-write.lock"},
 			Variable: "CLAUDE_SECURESTORAGE_CONFIG_DIR",
@@ -107,9 +112,9 @@ var Profiles = map[string]Profile{
 		OwnConfig: []string{"AGENTS.override.md", "hooks.json", "rules/"},
 		Hosts:     []string{"api.openai.com", "auth.openai.com", "chatgpt.com"},
 		Account: &AccountLogin{
-			File: "auth.json",
-			Kept: []string{"auth.json.lock", "auth.lock", ".auth-*"},
-
+			File:           "auth.json",
+			Kept:           []string{".auth-??????"},
+			LockFiles:      []string{"auth.json.lock", "auth.lock"},
 			SignInVariable: "CODEX_HOME",
 			Settings: map[string]string{
 				// Codex otherwise asks the system's keyring first, which no sandbox shows.

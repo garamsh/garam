@@ -39,15 +39,22 @@ func (e ErrandState) ownersTurn() bool {
 }
 
 // underErrand reports whether the errand has a say in where the task
-// stands: a task in review or done stands as the move left it.
+// stands. A task that is done has none, and one in review stands as the
+// move left it unless the bot waits on the assignee.
 func (t Task) underErrand(e ErrandState) bool {
-	return e.Live() && t.Is() && t.status() != StatusReview && t.status() != StatusDone
+	if !e.Live() || !t.Is() || t.status() == StatusDone {
+		return false
+	}
+	return t.status() != StatusReview || e.ownersTurn()
 }
 
 // ErrandStage is where the task stands for viewer with its errand in
 // state e. While the bot waits for its PC or works, the task is being
 // done; when it asks or has stopped, it is its assignee's turn. A bot's
-// question moves nothing on the task, so others see it as it was.
+// question moves nothing on the task, so whoever it waits on in review
+// keeps their turn, and a task nobody has taken up is waiting and not
+// delivered to others again. A bot's return leaves the errand neither
+// asking nor stopped, which its keeper sees to.
 func (t Task) ErrandStage(e ErrandState, viewer string) Stage {
 	switch {
 	case !t.underErrand(e):
@@ -56,6 +63,8 @@ func (t Task) ErrandStage(e ErrandState, viewer string) Stage {
 		return StageDoing
 	case viewer == t.Assignee:
 		return StageYours
+	case t.status() == StatusPlanned:
+		return StageWaiting
 	default:
 		return t.StageFor(viewer)
 	}
@@ -63,12 +72,13 @@ func (t Task) ErrandStage(e ErrandState, viewer string) Stage {
 
 // ErrandCalls is [Task.Calls] for a task with its errand in state e. A
 // bot that waits on its owner counts even in a task they gave
-// themselves.
+// themselves, and so does an open question the assignee answers while
+// the bot works.
 func (t Task) ErrandCalls(e ErrandState, viewer string, asked bool) bool {
-	if !t.underErrand(e) {
+	if !t.underErrand(e) || viewer != t.Assignee {
 		return t.Calls(viewer, asked)
 	}
-	return e.ownersTurn() && viewer == t.Assignee
+	return e.ownersTurn() || asked
 }
 
 // EndsErrand reports whether the change that left t as after ends its

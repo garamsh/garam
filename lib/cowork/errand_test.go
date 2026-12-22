@@ -48,7 +48,12 @@ func TestTaskErrandStage_GivesEveryStage(t *testing.T) {
 		{"yours while the bot asks", errandOf(cowork.StatusDoing, ""), cowork.ErrandAsking, mina, cowork.StageYours},
 		{"delivered once the errand is over", errandOf(cowork.StatusPlanned, ""), cowork.ErrandOver, hana, cowork.StageDelivered},
 		{"doing while the errand is not yet taken", errandOf(cowork.StatusPlanned, ""), cowork.ErrandWaiting, mina, cowork.StageDoing},
-		{"waiting once the bot returned it", errandOf(cowork.StatusReview, hana), cowork.ErrandAsking, mina, cowork.StageWaiting},
+		{"waiting once the bot returned it", errandOf(cowork.StatusReview, hana), cowork.ErrandOver, mina, cowork.StageWaiting},
+		{"yours while the bot asks in review", errandOf(cowork.StatusReview, hana), cowork.ErrandAsking, mina, cowork.StageYours},
+		{"yours where the bot stopped in review", errandOf(cowork.StatusReview, hana), cowork.ErrandStopped, mina, cowork.StageYours},
+		{"still the turn of whoever review waits on", errandOf(cowork.StatusReview, hana), cowork.ErrandStopped, hana, cowork.StageYours},
+		{"waiting and not delivered again where the bot asks before the task was taken", errandOf(cowork.StatusPlanned, ""), cowork.ErrandAsking, hana, cowork.StageWaiting},
+		{"waiting and not delivered again where the bot stopped before the task was taken", errandOf(cowork.StatusPlanned, ""), cowork.ErrandStopped, hana, cowork.StageWaiting},
 		{"yours for whoever it was returned to", errandOf(cowork.StatusReview, hana), cowork.ErrandWorking, hana, cowork.StageYours},
 		{"done", errandOf(cowork.StatusDone, ""), cowork.ErrandWorking, mina, cowork.StageDone},
 		{"waiting outside after the bot stopped", errandOf(cowork.StatusWaiting, ""), cowork.ErrandStopped, hana, cowork.StageWaiting},
@@ -66,9 +71,19 @@ func TestTaskErrandCalls_CountsABotThatWaitsOnItsOwner(t *testing.T) {
 	assert.True(t, own.ErrandCalls(cowork.ErrandAsking, mina, false))
 	assert.True(t, own.ErrandCalls(cowork.ErrandStopped, mina, false))
 	assert.False(t, own.ErrandCalls(cowork.ErrandStopped, hana, false))
-	assert.False(t, own.ErrandCalls(cowork.ErrandWorking, mina, true))
+	assert.False(t, own.ErrandCalls(cowork.ErrandWorking, mina, false))
+	assert.True(t, own.ErrandCalls(cowork.ErrandWorking, mina, true), "a question put to the assignee")
 	assert.False(t, own.ErrandCalls(cowork.ErrandOver, mina, false), "given to oneself and not begun")
 	assert.True(t, own.ErrandCalls("", mina, true))
+}
+
+func TestTaskErrandCalls_KeepsTheTurnOfWhoeverReviewWaitsOn(t *testing.T) {
+	inReview := errandOf(cowork.StatusReview, hana)
+	for _, state := range []cowork.ErrandState{cowork.ErrandAsking, cowork.ErrandStopped} {
+		assert.True(t, inReview.ErrandCalls(state, mina, false), state)
+		assert.True(t, inReview.ErrandCalls(state, hana, false), state)
+	}
+	assert.False(t, inReview.ErrandCalls(cowork.ErrandWorking, mina, false))
 }
 
 func TestTaskEndsErrand_WhereTheTaskLeavesTheAssigneeOrIsDone(t *testing.T) {

@@ -82,10 +82,6 @@ export function RegistrationCard({
                 ? t("orgBots.isolated")
                 : t("orgBots.onThisPc")}
             </dd>
-            <dt className="text-muted-foreground">{t("orgBots.key")}</dt>
-            <dd>
-              {r.credentialed ? t("orgBots.keyHeld") : t("orgBots.keyWaiting")}
-            </dd>
           </dl>
           <Button
             variant="outline"

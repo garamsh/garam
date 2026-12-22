@@ -81,6 +81,7 @@ type Session struct {
 	HTTP     *http.Client
 	Now      func() time.Time
 	nonces   nonces
+	bots     botTokens
 	// SlowDown is what a slow_down adds to the polling interval.
 	SlowDown time.Duration
 	// Device is what the session opened at the issuer is named, the
@@ -287,6 +288,7 @@ func (s *Session) Disconnect(ctx context.Context) (revoked bool, err error) {
 
 // forget drops this endpoint's tokens, keeping its saved organization.
 func (s *Session) forget() error {
+	s.bots.reset()
 	return s.Store.Update(func(f *File) (bool, error) {
 		e := f.Endpoints[s.Endpoint]
 		if e == nil {

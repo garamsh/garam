@@ -24,7 +24,7 @@ func New(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
-const columns = "id, organization, slug, name, soul, soul_version, state, COALESCE(bot, ''), has_credential, isolation, workspace_kind, removed, created_at, ended_at"
+const columns = "id, organization, slug, name, soul, soul_version, state, COALESCE(bot, ''), isolation, workspace_kind, removed, created_at, ended_at"
 
 // Add implements registeredbot.Repository.
 func (r *Repository) Add(ctx context.Context, g registeredbot.Registration) error {
@@ -91,8 +91,8 @@ func (r *Repository) Save(ctx context.Context, g registeredbot.Registration) err
 		ended = g.EndedAt.UnixNano()
 	}
 	res, err := r.db.ExecContext(ctx, "UPDATE registered_bots SET name = ?, soul = ?, soul_version = ?, state = ?, "+
-		"bot = ?, has_credential = ?, isolation = ?, workspace_kind = ?, removed = ?, ended_at = ? WHERE id = ?",
-		g.Name, g.SOUL, g.SoulVersion, string(g.State), bot, g.Credentialed, g.Isolation, g.WorkspaceKind, g.Removed, ended, g.ID)
+		"bot = ?, isolation = ?, workspace_kind = ?, removed = ?, ended_at = ? WHERE id = ?",
+		g.Name, g.SOUL, g.SoulVersion, string(g.State), bot, g.Isolation, g.WorkspaceKind, g.Removed, ended, g.ID)
 	if err != nil {
 		return errorx.Wrap(err, "keep the registration")
 	}
@@ -158,14 +158,13 @@ func scan(s scanner) (registeredbot.Registration, error) {
 		state   string
 		created int64
 		ended   sql.NullInt64
-		hasCred int
 		removed int
 	)
 	if err := s.Scan(&g.ID, &g.Organization, &g.Slug, &g.Name, &g.SOUL, &g.SoulVersion, &state,
-		&g.Bot, &hasCred, &g.Isolation, &g.WorkspaceKind, &removed, &created, &ended); err != nil {
+		&g.Bot, &g.Isolation, &g.WorkspaceKind, &removed, &created, &ended); err != nil {
 		return registeredbot.Registration{}, err
 	}
-	g.State, g.Credentialed, g.Removed = registeredbot.State(state), hasCred != 0, removed != 0
+	g.State, g.Removed = registeredbot.State(state), removed != 0
 	g.CreatedAt = time.Unix(0, created).UTC()
 	if ended.Valid {
 		g.EndedAt = time.Unix(0, ended.Int64).UTC()

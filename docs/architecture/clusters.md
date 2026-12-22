@@ -244,9 +244,9 @@ garam-server's `clusters.md`.
   0600 in the gateway's folder, which no bot's sandbox binds, names the
   registered bot from the Sandbox it wrote for that bot's workspace in
   sluice's table, and asks garam by
-  `issueRegisteredBotConnectionToken` with that bot's own credential.
-  garam answers only for the active registration the credential stands
-  for, whom the connection's allow list names, and records each issue
+  `issueRegisteredBotConnectionToken` with that bot's delegated token
+  for `iam:bot.secret-use`. garam answers only for the active
+  registration the token stands for, whom the connection's allow list names, and records each issue
   and refusal with no token. The desktop's side is
   [desktop-hub.md](./desktop-hub.md) §Organizations.
 - **garam has no connector of a PC.** A PC is not a place garam

@@ -40,11 +40,6 @@ export interface Registration {
      * registration ended.
      */
     "removed": boolean;
-
-    /**
-     * Credentialed says the bot's own credential is in the keyring.
-     */
-    "credentialed": boolean;
 }
 
 /**

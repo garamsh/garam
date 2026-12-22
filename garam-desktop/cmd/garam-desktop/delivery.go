@@ -49,7 +49,7 @@ func (d *delivery) ServiceStartup(ctx context.Context, _ application.ServiceOpti
 
 // carry reads where each registration stands, binds each registered
 // bot's app connections, carries each registered bot's mail with the
-// bot's own credential and tells the organizations of the opens they
+// bot's delegated token and tells the organizations of the opens they
 // have not been told of, until ctx ends. A failure is
 // logged and the next round tries again: a PC that cannot reach garam.sh
 // keeps its mail waiting.
@@ -60,7 +60,7 @@ func (d *delivery) carry(ctx context.Context) {
 		run func(context.Context) error
 		// signedOut is whether a refusal for want of a sign-in is no news:
 		// a PC signed out of garam.sh is refused by these every round. The
-		// trace is told with the bot's own credential, so a refusal of that
+		// trace is told with the bot's delegated token, so a refusal of that
 		// is logged.
 		signedOut bool
 	}

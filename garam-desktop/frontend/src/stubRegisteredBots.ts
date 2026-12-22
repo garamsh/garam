@@ -15,7 +15,6 @@ export const registrationOf = (over: Partial<Registration>): Registration => ({
   isolation: "on_this_pc",
   workspaceKind: "",
   removed: false,
-  credentialed: false,
   ...over,
 });
 

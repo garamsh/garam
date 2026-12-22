@@ -15,26 +15,22 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// registrations are ann's and bea's with acme, cy's with acme whose
-// credential this PC lost, dee's ended with acme and eve's with globex.
+// registrations are ann's and bea's with acme, dee's ended with acme and eve's with globex.
 type registrations struct{}
 
 func (registrations) List(context.Context) ([]registeredbot.Registration, error) {
 	return []registeredbot.Registration{
-		{ID: "REG1", Organization: "acme", Slug: "ann", Bot: "ann-local", State: registeredbot.StateActive, Credentialed: true},
-		{ID: "REG2", Organization: "acme", Slug: "bea", Bot: "bea-local", State: registeredbot.StateActive, Credentialed: true},
-		{ID: "REG3", Organization: "acme", Slug: "cy", Bot: "cy-local", State: registeredbot.StateActive},
-		{ID: "REG4", Organization: "acme", Slug: "dee", Bot: "dee-local", State: registeredbot.StateEnded, Credentialed: true},
-		{ID: "REG5", Organization: "globex", Slug: "eve", Bot: "eve-local", State: registeredbot.StateActive, Credentialed: true},
+		{ID: "REG1", Organization: "acme", Slug: "ann", Bot: "ann-local", State: registeredbot.StateActive},
+		{ID: "REG2", Organization: "acme", Slug: "bea", Bot: "bea-local", State: registeredbot.StateActive},
+		{ID: "REG4", Organization: "acme", Slug: "dee", Bot: "dee-local", State: registeredbot.StateEnded},
+		{ID: "REG5", Organization: "globex", Slug: "eve", Bot: "eve-local", State: registeredbot.StateActive},
 	}, nil
 }
 
 func (registrations) Acting(_ context.Context, bot string) (registeredbot.Acting, error) {
 	switch bot {
 	case "ann-local":
-		return registeredbot.Acting{Organization: "acme", Slug: "ann", Token: "ann-credential"}, nil
-	case "cy-local":
-		return registeredbot.Acting{}, registeredbot.ErrNoCredential
+		return registeredbot.Acting{Organization: "acme", Slug: "ann"}, nil
 	}
 	return registeredbot.Acting{}, registeredbot.ErrNotRegistered
 }
@@ -69,7 +65,7 @@ func (a *apps) SetApps(_ context.Context, set []egress.App) error {
 	return nil
 }
 
-func TestBind_BindsEachCredentialedRegisteredBotTheConnectionsItsAllowListsGrant(t *testing.T) {
+func TestBind_BindsEachActiveRegisteredBotTheConnectionsItsAllowListsGrant(t *testing.T) {
 	gw := &apps{}
 	p := &platform{}
 	b := tokenbroker.NewBinder(registrations{}, p, gw)
@@ -83,9 +79,8 @@ func TestBind_BindsEachCredentialedRegisteredBotTheConnectionsItsAllowListsGrant
 		{Bot: "eve-local", Registration: "REG5", Organization: "globex", Connection: "crm", Hosts: []string{"api.crm.example"}},
 	}
 	require.Len(t, gw.set, 1)
-	assert.Equal(t, want, gw.set[0], "an allow list names a bot by its organization's GRN; a bot with no credential or an ended registration is bound none")
+	assert.Equal(t, want, gw.set[0], "an allow list names a bot by its organization's GRN; an ended registration is bound none")
 	assert.Equal(t, want[:2], b.Of("ann-local"))
-	assert.Empty(t, b.Of("cy-local"))
 
 	p.fail = errorx.New(errorx.KindUnavailable, "garam.sh did not answer")
 	err := b.Bind(t.Context())
@@ -108,7 +103,7 @@ func TestPrincipalFor_NamesTheActiveRegisteredBotOfTheSandboxAlone(t *testing.T)
 	acting, held, err := principal.Acting(t.Context())
 	require.NoError(t, err)
 	require.True(t, held)
-	assert.Equal(t, registeredbot.Acting{Organization: "acme", Slug: "ann", Token: "ann-credential"}, acting)
+	assert.Equal(t, registeredbot.Acting{Organization: "acme", Slug: "ann"}, acting)
 
 	for name, sandbox := range map[string][2]string{
 		"another registration's id":  {egresssocket.ID("ann-local"), "REG2"},
@@ -119,13 +114,6 @@ func TestPrincipalFor_NamesTheActiveRegisteredBotOfTheSandboxAlone(t *testing.T)
 		require.NoError(t, err, name)
 		assert.False(t, ok, name)
 	}
-
-	lost, ok, err := b.PrincipalFor(t.Context(), egresssocket.ID("cy-local"), "REG3")
-	require.NoError(t, err)
-	require.True(t, ok, "a bot whose credential this PC lost is still a bot of this PC")
-	_, held, err = lost.Acting(t.Context())
-	require.NoError(t, err)
-	assert.False(t, held, "and holds no credential to ask garam with")
 }
 
 // personal is the personal bots of a PC: pat, unless bots is set. err
@@ -176,7 +164,7 @@ func TestBind_BindsTheServicesToEveryBotOfThisPCPersonalOnesIncluded(t *testing.
 		return names
 	}
 	assert.Equal(t, []string{"garam", "mail", "drive"}, bound("ann-local"))
-	assert.Equal(t, []string{"garam"}, bound("cy-local"), "a bot with no credential on this PC is bound the services, which need none")
+	assert.Equal(t, []string{"garam", "drive"}, bound("bea-local"))
 	assert.Equal(t, []string{"garam"}, bound("pat-local"))
 	assert.Empty(t, bound("dee-local"), "an ended registration is bound nothing")
 	assert.Contains(t, gw.set[0], egress.App{Bot: "pat-local", Registration: "grn:root/iam/bot/p1", Organization: "root",

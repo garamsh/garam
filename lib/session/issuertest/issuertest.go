@@ -64,6 +64,9 @@ type Issuer struct {
 	// the answer around it before they are sent, so a test can answer
 	// what the client must refuse.
 	Exchanged func(claims map[string]any, answer map[string]any)
+	// Refuses, where set, names the bots whose exchange is refused, as
+	// garam refuses a bot that is switched off or revoked.
+	Refuses func(bot string) bool
 	// Exchanges are the bot assertions the token endpoint accepted, in
 	// order.
 	Exchanges []Exchange
@@ -284,6 +287,10 @@ func (i *Issuer) exchange(w http.ResponseWriter, r *http.Request, base string, p
 		len(claims.Audience) != 1 || claims.Audience[0] != base+"/oauth/token" || claims.Subject == "" ||
 		claims.Expiry == nil || claims.IssuedAt == nil || claims.Expiry.Time().Sub(claims.IssuedAt.Time()) > time.Minute ||
 		i.now().Sub(claims.IssuedAt.Time()).Abs() > time.Minute {
+		refuse()
+		return
+	}
+	if i.Refuses != nil && i.Refuses(claims.Subject) {
 		refuse()
 		return
 	}

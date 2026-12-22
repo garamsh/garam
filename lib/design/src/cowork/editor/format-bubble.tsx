@@ -6,6 +6,7 @@ import {
   GlobeIcon,
   ItalicIcon,
   LinkIcon,
+  MessageCircleIcon,
   StrikethroughIcon,
 } from "lucide-react";
 import {
@@ -19,6 +20,7 @@ import { createPortal } from "react-dom";
 
 import { safeHref } from "./caret";
 import { composing } from "./composing";
+import { keyLabel } from "../page/more";
 
 // The words the bubble says, in the reader's language.
 export type FormatWord =
@@ -46,6 +48,12 @@ export interface Marks {
 
 // What the bubble makes of the words chosen, beside marking them.
 interface Making {
+  // Begins a comment on the words, wherever in the lines of the page
+  // they are and whether the person may write there or not.
+  comment?: {
+    label: string;
+    begin: (words: Range) => void;
+  };
   // Makes a task of the words, which are in `line`.
   task?: {
     label: string;
@@ -65,11 +73,23 @@ interface Linking {
 // the selection is. Ctrl+B and Ctrl+I do the same without it. A link
 // names a page by its title or the web by an address. An app that has no
 // words for the marks leaves them out.
-export function FormatBubble({ t, findPages, task }: Partial<Marks> & Making) {
+export function FormatBubble({
+  t,
+  findPages,
+  task,
+  comment,
+}: Partial<Marks> & Making) {
   const words: Marks | undefined = t && findPages && { t, findPages };
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [at, setAt] = useState<{
+    x: number;
+    y: number;
+    // Whether the words are in one line that is written in.
+    writes: boolean;
+  } | null>(null);
   const [linking, setLinking] = useState<Linking | null>(null);
   const holding = useRef(false);
+  const makes = !!words || !!task;
+  const comments = !!comment;
 
   useEffect(() => {
     const follow = () => {
@@ -79,15 +99,44 @@ export function FormatBubble({ t, findPages, task }: Partial<Marks> & Making) {
       if (composing.on) return composing.after(follow, follow);
       const sel = getSelection();
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) return setAt(null);
-      const node = sel.anchorNode;
-      const el = node instanceof Element ? node : node?.parentElement;
-      const line = el?.closest("[data-marks][contenteditable=true]");
-      if (!line || !line.contains(sel.focusNode)) return setAt(null);
+      const lineOf = (node: Node | null) =>
+        (node instanceof Element ? node : node?.parentElement)?.closest(
+          "[data-marks]",
+        );
+      const line = lineOf(sel.anchorNode);
+      // The box of a comment is a line too, and no line of the page.
+      if (!line || line.closest("[role=dialog]")) return setAt(null);
+      const writes =
+        makes &&
+        line.matches("[contenteditable=true]") &&
+        line.contains(sel.focusNode);
+      const end = lineOf(sel.focusNode);
+      if (!writes && !(comments && end?.closest("[data-block]")))
+        return setAt(null);
       const rect = sel.getRangeAt(0).getBoundingClientRect();
-      setAt({ x: rect.left + rect.width / 2, y: rect.top });
+      setAt({ x: rect.left + rect.width / 2, y: rect.top, writes });
     };
     document.addEventListener("selectionchange", follow);
     return () => document.removeEventListener("selectionchange", follow);
+  }, [makes, comments]);
+
+  const beginComment = () => {
+    const sel = getSelection();
+    if (!comment || !sel?.rangeCount) return;
+    setAt(null);
+    comment.begin(sel.getRangeAt(0));
+  };
+  // The comment's key, which needs no pointer: Ctrl+Alt+C on the words.
+  const press = useEffectEvent((e: globalThis.KeyboardEvent) => {
+    if (!at || !comment || e.isComposing) return;
+    if (!(e.ctrlKey || e.metaKey) || !e.altKey || e.code !== "KeyC") return;
+    e.preventDefault();
+    beginComment();
+  });
+  useEffect(() => {
+    const keys = (e: globalThis.KeyboardEvent) => press(e);
+    addEventListener("keydown", keys);
+    return () => removeEventListener("keydown", keys);
   }, []);
 
   // The words, while the focus is on the buttons.
@@ -175,14 +224,15 @@ export function FormatBubble({ t, findPages, task }: Partial<Marks> & Making) {
     sel?.addRange(was.range);
     if (href) document.execCommand("createLink", false, href);
   };
-  const marks = words
-    ? ([
-        ["bold", BoldIcon, words.t("bold")],
-        ["italic", ItalicIcon, words.t("italic")],
-        ["strikeThrough", StrikethroughIcon, words.t("strike")],
-        ["code", CodeIcon, words.t("code")],
-      ] as const)
-    : [];
+  const marks =
+    words && at.writes
+      ? ([
+          ["bold", BoldIcon, words.t("bold")],
+          ["italic", ItalicIcon, words.t("italic")],
+          ["strikeThrough", StrikethroughIcon, words.t("strike")],
+          ["code", CodeIcon, words.t("code")],
+        ] as const)
+      : [];
   const makeTask = () => {
     const sel = getSelection();
     const node = sel?.anchorNode;
@@ -219,7 +269,19 @@ export function FormatBubble({ t, findPages, task }: Partial<Marks> & Making) {
         <LinkField done={endLink} {...words} />
       ) : (
         <>
-          {task && (
+          {comment && (
+            <button
+              type="button"
+              onClick={beginComment}
+              aria-keyshortcuts="Control+Alt+C"
+              title={`${comment.label} (${keyLabel("c")})`}
+              className="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-muted touch:h-11"
+            >
+              <MessageCircleIcon className="size-4" />
+              {comment.label}
+            </button>
+          )}
+          {at.writes && task && (
             <button
               type="button"
               onClick={makeTask}
@@ -242,7 +304,7 @@ export function FormatBubble({ t, findPages, task }: Partial<Marks> & Making) {
               <Icon className="size-4" />
             </button>
           ))}
-          {words && (
+          {words && at.writes && (
             <button
               type="button"
               aria-label={words.t("link.make")}

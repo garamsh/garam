@@ -2,9 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "../../ui/button";
 import { TEXTUAL } from "../blocks/kinds";
+import { CommentBox } from "../comments/box";
+import { Unreached } from "../comments/conversation";
+import { whyNot } from "../comments/env";
+import { SaidBy } from "../comments/said";
 import { plain } from "../editor/blocks";
-import { useT } from "../env/env";
-import type { Block, Question, Task } from "../port/model";
+import { inlineIn } from "../editor/inline";
+import { useEnv, useT } from "../env/env";
+import type { Block, Comment, Question, Role, Task } from "../port/model";
 import { refusalOf } from "../port/port";
 import { type Opener, SmallWindow } from "../window/small-window";
 import { useTaskEnv } from "./env";
@@ -31,6 +36,92 @@ const drawnOf = (questions: Question[]) => {
     .toSorted((a, b) => (settledAt(a) ?? 0) - (settledAt(b) ?? 0))
     .slice(-1);
 };
+
+// A reply on a task is a comment about its page as a whole (ADR-0379
+// decision 10). What is sent here is shown over the box; the rest is on
+// the page. There is no box for someone who may not comment on that
+// page, or while it is not known whether they may.
+function Reply({ page }: { page: string }) {
+  const { comments } = useEnv();
+  const [sent, setSent] = useState<Comment>();
+  const [role, setRole] = useState<Role | null>(null);
+  const roles = comments?.port;
+  useEffect(() => {
+    if (!roles) return;
+    let current = true;
+    roles.roleOn(page).then(
+      (role) => current && setRole(role),
+      () => current && setRole(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [roles, page]);
+  if (!comments || role === null || role === "view") return null;
+  const { t, port } = comments;
+  return (
+    <>
+      {sent && (
+        <SaidBy comment={sent}>
+          <p className="break-words whitespace-pre-wrap">
+            {plain(inlineIn(sent.body).replace(/<br>/g, "\n"))}
+          </p>
+          <Unreached comment={sent} />
+        </SaidBy>
+      )}
+      <CommentBox
+        about={`page/${page}`}
+        store={port}
+        label={t("comment.reply")}
+        sendLabel={t("comment.send")}
+        send={async (body) => {
+          try {
+            setSent(await port.addComment(page, { body }));
+            return undefined;
+          } catch (error) {
+            return whyNot(error);
+          }
+        }}
+      />
+    </>
+  );
+}
+
+// The way back to the conversation a task was made from (ADR-0379
+// decision 10), for someone who may read its page.
+function FromComment({ origin, close }: { origin: string; close: () => void }) {
+  const { comments } = useEnv();
+  const { port } = useTaskEnv();
+  const [, page, comment] = /^comment\/([^/]+)\/([^/]+)$/.exec(origin) ?? [];
+  const [readable, setReadable] = useState<string>();
+  useEffect(() => {
+    if (!page) return;
+    let current = true;
+    port.getPage(page).then(
+      () => current && setReadable(page),
+      // Not read or not to be read: the way is not offered.
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [port, page]);
+  if (!comments || !page || !comment || readable !== page) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => {
+        // The conversation may open on this very page.
+        close();
+        comments.port.openComment(page, comment);
+      }}
+      className="-ml-2 self-start text-muted-foreground touch:h-11"
+    >
+      {comments.t("comment.openOrigin")}
+    </Button>
+  );
+}
 
 interface Read {
   task: Task;
@@ -118,6 +209,7 @@ export function TaskWindow({
               {read.beginning}
             </p>
           )}
+          {task.origin && <FromComment origin={task.origin} close={close} />}
           {drawn.map((q) => (
             <QuestionCard
               key={q.id}
@@ -126,6 +218,8 @@ export function TaskWindow({
               changed={() => void load()}
             />
           ))}
+          {/* Another answer to a question is a move, and has its box. */}
+          {read && !drawn.some((q) => q.yours) && <Reply page={page} />}
         </>
       )}
       {failed && (

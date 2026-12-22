@@ -56,11 +56,16 @@ bytes are kept, sealed, counted and deleted.
    | `putCoworkUploadPart`, `PUT …/uploads/{upload}/parts/{part}` | Keeps one part. Sending a part again replaces it |
    | `getCoworkUpload`, `GET …/uploads/{upload}` | Lists the parts kept, which is what an interrupted client sends the rest from |
    | `finishCoworkUpload`, `POST …/uploads/{upload}/finish` | Makes the page or its version, once every part is there. Asked again, it answers the same page |
-   | `cancelCoworkUpload`, `DELETE …/uploads/{upload}` | Gives the room back |
+   | `cancelCoworkUpload`, `DELETE …/uploads/{upload}` | Deletes what was sent and gives the room back |
 
    Each asks `document.write` on the page the file goes to, and only who
    started an upload continues it. An upload lapses 24 hours after its
    last part. `putCoworkPageFile` stays for a file of up to 8 MiB.
+
+   What a deleted file took is still counted for seven days.
+   `getCoworkUsage` and a refusal for lack of room say how much of it is
+   to come back and when, and a client words it: "The room of deleted
+   files comes back after 7 days."
 3. **`getCoworkFile` answers a range and a version.**
    - It takes a single `Range`, `If-Range` and `version`, and answers an
      `ETag` that changes with the bytes. Several ranges in one request
@@ -95,12 +100,22 @@ bytes are kept, sealed, counted and deleted.
 6. **HTML and SVG are shown in a frame of another origin.**
    - **The origin** is one host of the deployment's that serves this and
      nothing else, `GARAM_COWORK_VIEW_HOST`. It is neither the
-     console's, the site's nor the API's. Every answer carries the CSP
-     directive
+     console's, the site's nor the API's. Every answer it gives,
+     a 404 and an error among them, carries the CSP directive
      [`sandbox allow-scripts`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox)
      without `allow-same-origin`, so each document has an opaque origin
      of its own, with no cookie and no storage, even opened outside the
      frame. One name and one certificate are therefore enough.
+   - **The host may be of the console's site**, as
+     `cowork-view.garam.sh` is in garam's own deployment. `SameSite`
+     does not tell two such hosts apart, so two conditions hold. The
+     sandbox header is put on before a request of that host is routed,
+     and a test asks it of every kind of answer. And the console's
+     session and sign-in cookies name no `Domain` and are called
+     [`__Host-`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#cookie_prefixes),
+     which no other host of the site can set. They have no such prefix
+     today; garam-server's ADR 0385 decides the change, which comes
+     before the host is set.
    - **The address** comes from `viewCoworkFile`,
      `POST …/pages/{page}/file/view`, which asks `document.read`. It
      holds 32 random bytes, serves that one version for a minute, and
@@ -207,7 +222,8 @@ bytes are kept, sealed, counted and deleted.
 
 ## Consequences
 
-- A deployment gains a name to serve, and the console a CSP.
+- A deployment gains a name to serve, and the console a CSP. Everyone
+  signs in once more when the cookies are renamed.
 - HTML that loads a script or a style from a CDN is drawn without it.
 - `api/openapi.yaml` gains six operations and two answers' headers, and
   the CLI their commands.

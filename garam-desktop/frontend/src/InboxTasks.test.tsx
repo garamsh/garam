@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -65,12 +66,15 @@ const calls = (over: Partial<TaskCalls>): TaskCalls => ({
 const show = (
   over: Partial<TaskCalls>,
   openCowork: (space: string, page: string) => void = () => {},
+  space = fakeCowork([coworkNode("Plan", NodeType.NodePage)]),
 ) => {
   const cowork: CoworkCore = {
-    coworkSpace: () => fakeCowork([coworkNode("Plan", NodeType.NodePage)]),
+    coworkSpace: () => space,
     tasks: calls(over),
   };
-  render(<Inbox core={stubCore({})} cowork={cowork} openCowork={openCowork} />);
+  return render(
+    <Inbox core={stubCore({})} cowork={cowork} openCowork={openCowork} />,
+  );
 };
 
 const rowOf = async (name: RegExp) =>
@@ -320,8 +324,9 @@ const commentNotice = (over: object) => ({
 const pressNotice = async (
   notice: object,
   openCowork: (space: string, page: string, comment?: string) => void,
+  space?: ReturnType<typeof fakeCowork>,
 ) => {
-  show(
+  const screened = show(
     {
       notices: async () => ({
         notices: [notice as never],
@@ -330,9 +335,11 @@ const pressNotice = async (
       readNotice: async () => {},
     },
     openCowork,
+    space,
   );
   fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
   fireEvent.click(await rowOf(/Launch plan/));
+  return screened;
 };
 
 test.each([
@@ -360,5 +367,20 @@ test("a notice of a page that cannot be read says so and opens nothing", async (
   await pressNotice(commentNotice({ page: "n-gone" }), openCowork);
 
   expect(await screen.findByText(/could not be opened/i)).toBeTruthy();
+  expect(openCowork).not.toHaveBeenCalled();
+});
+
+test("an answer that comes after the Inbox is left moves no screen", async () => {
+  const openCowork = vi.fn();
+  const space = fakeCowork([coworkNode("Plan", NodeType.NodePage)]);
+  const get = space.pages.get;
+  let answer = () => {};
+  space.pages.get = (id) =>
+    new Promise((done) => (answer = () => done(get(id))));
+  const screened = await pressNotice(commentNotice({}), openCowork, space);
+
+  screened.unmount();
+  await act(async () => answer());
+
   expect(openCowork).not.toHaveBeenCalled();
 });

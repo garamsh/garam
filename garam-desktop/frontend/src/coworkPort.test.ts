@@ -5,6 +5,7 @@ import { expect, test, vi } from "vitest";
 import { NodeType } from "./cowork";
 import { COMMENTS_POLL, coworkPort } from "./coworkPort";
 import { coworkNode, fakeCowork } from "./stubCowork";
+import { TASK_WAIT } from "./tasks";
 
 const port = (space: ReturnType<typeof fakeCowork>) =>
   coworkPort(
@@ -186,6 +187,12 @@ test.each([
       ...(await get(id)),
       commentsState: { open: 1, revision },
     });
+    const list = space.pages.list;
+    space.pages.list = async (trashed) =>
+      (await list(trashed)).map((one) => ({
+        ...one,
+        commentsState: { open: 1, revision },
+      }));
     const p = port(space);
     await p.getPage("n-Plan");
     const changed = vi.fn();
@@ -194,6 +201,8 @@ test.each([
     await vi.advanceTimersByTimeAsync(COMMENTS_POLL);
     expect(changed).not.toHaveBeenCalled();
     revision = 2;
+    // The tree read again first must not take the news from the page.
+    await p.listPages(null);
     await vi.advanceTimersByTimeAsync(COMMENTS_POLL);
     expect(changed).toHaveBeenCalledTimes(told);
 
@@ -201,6 +210,32 @@ test.each([
     revision = 3;
     await vi.advanceTimersByTimeAsync(COMMENTS_POLL);
     expect(changed).toHaveBeenCalledTimes(told);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("an open page is not asked again while the read before is out", async () => {
+  vi.useFakeTimers();
+  try {
+    const space = fakeCowork([coworkNode("Plan", NodeType.NodePage)], "server");
+    const p = port(space);
+    await p.getPage("n-Plan");
+    const get = vi.fn(() => new Promise<never>(() => {}));
+    space.pages.get = get;
+    const live = p.openLive!(
+      "n-Plan",
+      () => {},
+      () => {},
+    );
+
+    await vi.advanceTimersByTimeAsync(COMMENTS_POLL * 2);
+    expect(get).toHaveBeenCalledTimes(1);
+    // A read that waited too long is given up and the next is asked.
+    await vi.advanceTimersByTimeAsync(TASK_WAIT + COMMENTS_POLL);
+    expect(get).toHaveBeenCalledTimes(2);
+
+    live.close();
   } finally {
     vi.useRealTimers();
   }

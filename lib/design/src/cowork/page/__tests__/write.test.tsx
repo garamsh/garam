@@ -153,6 +153,32 @@ describe("writing a page through the port", () => {
     expect(result.current.page?.title).toBe("Mine");
   });
 
+  it("reads again, once what was typed is kept, what it was told of meanwhile", async () => {
+    const { port, hold, release, server } = portFor();
+    let push: (p: Page) => void = () => {};
+    (port.openLive as ReturnType<typeof vi.fn>).mockImplementation(
+      (_id: string, onChange: (p: Page) => void) => {
+        push = onChange;
+        return { close: vi.fn() };
+      },
+    );
+    const { result } = await open(port);
+    hold();
+    act(() => result.current.setTitle("Mine"));
+    act(() => push({ ...first, commentsState: { open: 1, revision: 2 } }));
+    const get = vi.mocked(port.getPage);
+    get.mockImplementation(async (id) => ({
+      ...server.get(id)!,
+      commentsState: { open: 1, revision: 2 },
+    }));
+    act(() => release());
+
+    await waitFor(() =>
+      expect(result.current.page?.commentsState?.revision).toBe(2),
+    );
+    expect(result.current.page?.title).toBe("Mine");
+  });
+
   it("keeps both a title and lines typed while a write is out, for the one write after it", async () => {
     const { port, changePage, hold, release } = portFor();
     const { result } = await open(port);

@@ -172,7 +172,7 @@ export const coworkEn = {
   "cowork.ownUnread": "The comments on this PC could not be read.",
   "cowork.forgetShare": "Forget the sharing",
   "cowork.forgetShareNote":
-    "This forgets only that this PC shared the page. The page and the comments on this PC stay, and the page becomes a personal page that is not shared. Comments not yet read from the copy are not brought over. If another account shared it, that sharing goes on. Sign in with that account to end it.",
+    "This forgets only that this PC shared the page. The page and the comments on this PC stay, and the page becomes a personal page that is not shared. Comments not yet read from the copy are not brought over. If another account shared it, do not forget it here: sign in with that account and end the sharing. Forgetting leaves that sharing going on.",
   "cowork.setAsideComments": "Move it aside and start over",
   "cowork.setAsideCommentsNote":
     "The comments file that does not open is renamed, not deleted, and a new one is started. The comments in it are no longer shown. The page, its sharing and the comments on the shared copy stay as they are.",

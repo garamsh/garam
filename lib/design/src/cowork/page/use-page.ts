@@ -39,6 +39,9 @@ interface Session {
   out: Change | null;
   // A later state of the page that came while a write was out.
   arrived: Page | null;
+  // The port told of a state while something written here was not kept,
+  // so the page is read again once it is.
+  missed: boolean;
   failed: SaveState | null;
   found: Found | null;
   // The writing that goes on now, and the try to write again.
@@ -65,6 +68,7 @@ const opened = (id: string): Session => ({
   pending: null,
   out: null,
   arrived: null,
+  missed: false,
   failed: null,
   found: null,
   running: null,
@@ -347,6 +351,36 @@ export function usePage(port: CoworkPort, id: string) {
     to.go();
   }, []);
 
+  // Shows what another writer left, over which nothing here waits.
+  const heard = useCallback(
+    (s: Session, next: Page) => {
+      if (ses.current !== s) return;
+      // The person's own writing is ahead of what the server says until
+      // it has been kept.
+      if (unkept(s)) {
+        s.missed = true;
+        return;
+      }
+      if (s.latest && next.version < s.latest.version) return;
+      settle(s, null, next);
+    },
+    [settle],
+  );
+  const catchUp = useCallback(
+    (s: Session) => {
+      if (!s.missed || ses.current !== s || unkept(s)) return;
+      s.missed = false;
+      port.getPage(s.id).then(
+        (next) => heard(s, next),
+        // Read again after the next write.
+        () => {
+          s.missed = true;
+        },
+      );
+    },
+    [port, heard],
+  );
+
   const flush = useCallback(
     (s: Session): Promise<void> => {
       if (s.failed || s.found) return Promise.resolve();
@@ -355,12 +389,15 @@ export function usePage(port: CoworkPort, id: string) {
         // Written after the last answer and before this.
         if (s.pending && !s.failed && !s.found && !s.taken) return flush(s);
         if (ses.current !== s) park(port, s);
-        else if (!unkept(s)) depart(s);
+        else if (!unkept(s)) {
+          catchUp(s);
+          depart(s);
+        }
         return undefined;
       });
       return s.running;
     },
-    [port, send, depart],
+    [port, send, depart, catchUp],
   );
 
   // Sends again what the port would not keep, over the page as it is
@@ -438,13 +475,7 @@ export function usePage(port: CoworkPort, id: string) {
         void flush(s);
         const live = port.openLive(
           id,
-          (next) => {
-            // The person's own writing is ahead of what the server says
-            // until it has been kept.
-            if (ses.current !== s || unkept(s)) return;
-            if (s.latest && next.version < s.latest.version) return;
-            settle(s, null, next);
-          },
+          (next) => heard(s, next),
           // Nothing of a page the person may no longer read stays, on the
           // screen or waiting to be written.
           (error) => {
@@ -478,7 +509,7 @@ export function usePage(port: CoworkPort, id: string) {
       screensOf(port).delete(s);
       if (s.failed && !s.taken) void again(s);
     };
-  }, [port, id, opening, settle, flush, again]);
+  }, [port, id, opening, settle, flush, again, heard]);
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {

@@ -966,3 +966,67 @@ func (d *desk) addOn(t *testing.T, on document.CommentedPage, draft document.Com
 	require.NoError(t, err)
 	return out
 }
+
+// A comment a person writes, whomever it mentions or answers, is a
+// comment and nothing more: no task is made of it and no bot is called
+// but by its notice (garam#3296).
+func TestCoworkCommentService_StartsNoTaskOrRun(t *testing.T) {
+	t.Run("on a personal page", func(t *testing.T) {
+		d := newDesk(t, "words")
+		tasks := document.NewTaskService(d.home.Store, ownerAndBots{}, nil, time.Now)
+		asked, err := d.home.AddComment(t.Context(), "bot", d.page.ID, document.CommentDraft{Body: "which?"})
+		require.NoError(t, err)
+
+		d.add(t, document.CommentDraft{Body: "[@bot](person:bot) look"})
+		d.add(t, document.CommentDraft{Body: "[@bot](person:bot) do it", Thread: asked.Thread})
+
+		noTasks(t, tasks, d.page.ID)
+		// The control: the mention and the reply did reach the bot.
+		told, err := tasks.Notices(t.Context(), "bot")
+		require.NoError(t, err)
+		assert.Len(t, told, 2)
+	})
+
+	t.Run("on an organization's page", func(t *testing.T) {
+		d := newDesk(t, "words")
+		tasks := document.NewTaskService(d.home.Store, ownerAndBots{}, nil, time.Now)
+		on := document.CommentedPage{Space: "acme", Page: "p1"}
+
+		_, err := d.comments.AddCoworkComment(t.Context(), on, document.CommentDraft{Body: "[@bot](person:bot) look"})
+		require.NoError(t, err)
+
+		require.Len(t, d.platform.sent, 1, "the comment is the one call made")
+		assert.Contains(t, d.platform.sent[0], "person:bot")
+		noTasks(t, tasks, "")
+	})
+}
+
+// noTasks fails where the bot or the owner has a task, on page too where
+// one is named.
+func noTasks(t *testing.T, tasks *document.TaskService, page string) {
+	t.Helper()
+	for _, who := range []string{participant.OwnerID, "bot"} {
+		list, err := tasks.Tasks(t.Context(), who)
+		require.NoError(t, err)
+		assert.Empty(t, list.Tasks, who)
+		if page != "" {
+			on, err := tasks.PageTasks(t.Context(), who, page)
+			require.NoError(t, err)
+			assert.Empty(t, on, who)
+		}
+	}
+}
+
+func TestCoworkShareService_SaysSignedOutWhetherThisPCSharesAPage(t *testing.T) {
+	d := newDesk(t, "words")
+	before, err := d.shares.CoworkShared(t.Context(), d.page.ID)
+	require.NoError(t, err)
+	d.share(t)
+	d.platform.before = func(string) error { return errors.New("offline") }
+
+	after, err := d.shares.CoworkShared(t.Context(), d.page.ID)
+
+	require.NoError(t, err)
+	assert.False(t, before)
+	assert.True(t, after)
+}

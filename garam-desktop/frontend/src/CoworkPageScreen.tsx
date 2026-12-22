@@ -174,6 +174,19 @@ export function PageScreen({
     ...(p.shares.length > 0 && { share: p.shares }),
   };
   const all = page ? { ...pages, [id]: page } : pages;
+  // Whether this PC shares the page, which its own record says: the
+  // sharing read from the platform is not there signed out or offline.
+  const [record, setRecord] = useState<{ id: string; shared: boolean }>();
+  useEffect(() => {
+    let current = true;
+    cowork.shared?.(id).then(
+      (shared) => current && setRecord({ id, shared }),
+      () => current && setRecord(undefined),
+    );
+    return () => {
+      current = false;
+    };
+  }, [cowork, id, version, sharing, p.shares.length, unshown, recovered]);
   const shown = useShownView(page);
   const view = shown.view ?? "list";
   const inside = childrenOf(all, id);
@@ -521,7 +534,7 @@ export function PageScreen({
           openAt,
           // No task is made of a comment on a page that is shared from
           // this PC (ADR-0379 decision 10).
-          makesTasks: !owner || sharing?.shared === false,
+          makesTasks: !owner || (record?.id === id && !record.shared),
         }}
         preview={preview}
         openHistory={(focus) => {

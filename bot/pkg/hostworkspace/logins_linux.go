@@ -137,6 +137,45 @@ func (p *Provider) prepare(ctx context.Context, binds []string, req guest.Prepar
 	return answer, nil
 }
 
+// checkFollowsNoLink refuses a place whose sandbox does not keep the kernel from following a link in a
+// login folder, with ErrFollowsLinks. Found at a start alone, it would read as an engine's own exit.
+func (p *Provider) checkFollowsNoLink() error {
+	ctx, cancel := context.WithTimeout(context.Background(), readyTimeout)
+	defer cancel()
+	dir, err := os.MkdirTemp(p.cfg.RuntimeDir, "links-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(dir)
+	spec := sandboxSpec{
+		hostname: checkHostname,
+		home:     "/tmp",
+		folders:  []string{"--tmpfs", "/tmp", "--tmpfs", "/run"},
+		workdir:  "/tmp",
+		stage:    []string{"run", "--workdir", "/tmp"},
+		writable: []string{"/tmp"},
+		argv:     []string{"true"},
+	}
+	run := func(login string) error {
+		spec.login = login
+		stderr := &bounded{left: maxLine}
+		code, err := p.bubblewrap.once(ctx, spec, streams{err: stderr})
+		if err == nil && code != 0 {
+			err = fmt.Errorf("exit %d: %s", code, strings.TrimSpace(stderr.String()))
+		}
+
+		return err
+	}
+	if err := run(""); err != nil {
+		return fmt.Errorf("hostworkspace: the sandbox of a login: %w", err)
+	}
+	if err := run(dir); err != nil {
+		return fmt.Errorf("%w: %w", ErrFollowsLinks, err)
+	}
+
+	return nil
+}
+
 // folderCommand runs one of the guest helper's folder commands in a sandbox that shows the folders of
 // binds and no other, reaches no network, and writes in those folders alone.
 func (p *Provider) folderCommand(ctx context.Context, name string, binds []string, request, answer any) error {
@@ -247,8 +286,9 @@ const signInGrace = 10 * time.Second
 // which no Bot has seen. Where it exits 0 and left a login, the workspaces of the account are
 // stopped, and once each has ended that folder takes the account's place whole, so that each next
 // start is on the new login; otherwise, and where one does not end, the account's folder is as it was.
-// It answers the exit code.
-func (p *Provider) SignIn(ctx context.Context, c EngineCommand) (int, error) {
+// It answers the exit code. others are the place's other providers, whose workspaces of the account are
+// stopped too, and only then: a sign-in takes the person minutes and may fail.
+func (p *Provider) SignIn(ctx context.Context, c EngineCommand, others ...*Provider) (int, error) {
 	if Profiles[c.Harness].Account == nil || !accountID.MatchString(c.Account) {
 		return 0, fmt.Errorf("the place keeps no login folder %q for %s", c.Account, c.Harness)
 	}
@@ -285,13 +325,18 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand) (int, error) {
 		return 0, fmt.Errorf("the %s sign-in ended and left no login", c.Harness)
 	}
 	// No workspace of the account starts between the stop and the change.
-	account := p.accounts.of(c.Harness + "/" + c.Account)
-	account.Lock()
-	defer account.Unlock()
-	if err := p.StopAccount(ctx, c.Harness, c.Account, signInGrace); err != nil {
-		return 0, err
+	providers := append([]*Provider{p}, others...)
+	for _, each := range providers {
+		account := each.accounts.of(c.Harness + "/" + c.Account)
+		account.Lock()
+		defer account.Unlock()
 	}
-	// The place's other provider may run a workspace of the account, which its own StopAccount stops.
+	for _, each := range providers {
+		if err := each.StopAccount(ctx, c.Harness, c.Account, signInGrace); err != nil {
+			return 0, err
+		}
+	}
+	// A provider the caller did not name may run one.
 	wait, cancel := context.WithTimeout(ctx, signInGrace)
 	defer cancel()
 	used, _, err := lockLogin(wait, filepath.Join(accounts, c.Account), true)
@@ -413,7 +458,12 @@ func (p *Provider) engineSandbox(c EngineCommand, dir, scratch string, signIn bo
 	for _, path := range p.cfg.ReadOnly {
 		s.binds = append(s.binds, "--ro-bind", path, path)
 	}
-	s.binds = append(s.binds, "--bind", dir, loginMount)
+	if signIn {
+		// No Bot has seen this folder, and an engine may follow links of its own in it.
+		s.binds = append(s.binds, "--bind", dir, loginMount)
+	} else {
+		s.login = dir
+	}
 	switch {
 	case account.Variable != "":
 		s.binds = append(s.binds, account.settings(settings, target)...)

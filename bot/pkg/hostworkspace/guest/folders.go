@@ -43,7 +43,8 @@ type LoginFolder struct {
 	LockFiles []string `json:"lockFiles,omitempty"`
 	// Locks are the patterns, relative to Path, of the folders the engine makes as locks. One may be
 	// held now, so it stays, emptied: the engine puts nothing in it. One dated ahead of now, which
-	// an engine would never take for a lock left behind, is dated now.
+	// no engine dates so and would never take for a lock left behind, is dated an hour ago, so that
+	// the next engine takes it over.
 	Locks []string `json:"locks,omitempty"`
 }
 

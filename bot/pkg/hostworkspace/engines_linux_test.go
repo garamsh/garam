@@ -46,6 +46,7 @@ type provider struct {
 	access  map[string]bool // the access tokens it answers a model's call to
 	renewed int
 	refused int
+	onRenew func() // run once a renewal token was taken, before it is answered
 }
 
 // fakeToken is a JWT of nothing, in the shape Codex reads its account and its token's end from.
@@ -137,6 +138,9 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p.renewed++
+		if p.onRenew != nil {
+			p.onRenew()
+		}
 		p.renewal = fmt.Sprintf("renewal-%d", p.renewed)
 		access := fakeToken(p.renewed, time.Now().Add(8*time.Hour))
 		p.access[access] = true
@@ -374,6 +378,62 @@ func TestEngines_ClaudeSaysWhoIsSignedInNow(t *testing.T) {
 	answer := ask()
 	assert.Contains(t, answer, `"loggedIn": true`)
 	assert.Contains(t, answer, "fake@example.invalid")
+}
+
+// TestEngines_RenewsThroughNoLinkToAnotherWorkspacesFile holds against the engine itself what
+// TestLogins_NoLinkInTheSharedFolderIsFollowedWhileWorkspacesRun does against a shell: Codex writes
+// its login in place, and would write it over whatever a link there leads to.
+func TestEngines_RenewsThroughNoLinkToAnotherWorkspacesFile(t *testing.T) {
+	for _, harness := range []string{ClaudeHarness, "codex"} {
+		for _, during := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s during a renewal %t", harness, during), func(t *testing.T) {
+				e := realEngineOf(t, harness)
+				own := aProvider(t)
+				p := e.aPlaceOf(t, harness, own)
+				raw, err := json.Marshal(e.expired)
+				require.NoError(t, err)
+				login := filepath.Join(p.cfg.Logins, harness, DefaultAccount, e.file)
+				writeFiles(t, filepath.Dir(login), map[string]string{filepath.Base(login): string(raw)})
+				running(t, p, "w", engineSpec(harness, DefaultAccount))
+				note := filepath.Join(p.cfg.dir("w"), "data", "note")
+				require.NoError(t, os.WriteFile(note, raw, 0o600))
+				swap := func() {
+					assert.NoError(t, os.Remove(login))
+					assert.NoError(t, os.Symlink(v1alpha1.DataPath+"/note", login))
+				}
+				if during {
+					own.onRenew = swap
+				} else {
+					swap()
+				}
+				assert.Error(t, e.answers(t, p, "w"))
+				got, err := os.ReadFile(note)
+				require.NoError(t, err)
+				assert.Equal(t, string(raw), string(got))
+			})
+		}
+	}
+}
+
+// TestEngines_ClaudeRenewsAtOnceAfterALockDatedAheadWasReadied holds that a lock a Bot dates ahead
+// while others run keeps the account from its renewal no longer than to the next LoginFile.
+func TestEngines_ClaudeRenewsAtOnceAfterALockDatedAheadWasReadied(t *testing.T) {
+	e := realEngineOf(t, ClaudeHarness)
+	own := aProvider(t)
+	p := e.aPlaceOf(t, ClaudeHarness, own)
+	raw, err := json.Marshal(e.expired)
+	require.NoError(t, err)
+	account := filepath.Join(p.cfg.Logins, ClaudeHarness, DefaultAccount)
+	writeFiles(t, account, map[string]string{e.file: string(raw)})
+	running(t, p, "w", engineSpec(ClaudeHarness, DefaultAccount))
+	lock, ahead := filepath.Join(account, "login.lock"), time.Now().Add(24*time.Hour)
+	require.NoError(t, os.Mkdir(lock, 0o700))
+	require.NoError(t, os.Chtimes(lock, ahead, ahead))
+	_, err = p.LoginFile(t.Context(), ClaudeHarness, DefaultAccount)
+	require.NoError(t, err)
+
+	assert.NoError(t, e.answers(t, p, "w"))
+	assert.Equal(t, 1, own.renewed)
 }
 
 // spoken is what a command wrote so far, read while it runs.

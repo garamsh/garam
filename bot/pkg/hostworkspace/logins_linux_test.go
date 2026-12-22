@@ -268,6 +268,32 @@ func TestLogins_FollowsNoLinkAWorkspaceLeft(t *testing.T) {
 	}
 }
 
+// TestLogins_NoLinkInTheSharedFolderIsFollowedWhileWorkspacesRun has one workspace put links in the
+// login folder that lead to another's own files, by the paths they have there.
+func TestLogins_NoLinkInTheSharedFolderIsFollowedWhileWorkspacesRun(t *testing.T) {
+	requireSandbox(t)
+	for _, harness := range []string{ClaudeHarness, "codex"} {
+		t.Run(harness, func(t *testing.T) {
+			p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+			running(t, p, "one", engineSpec(harness, DefaultAccount))
+			running(t, p, "other", engineSpec(harness, DefaultAccount))
+			code, out := run(t, p, "other", "sh", "-c", "echo mine > /workspace/note")
+			require.Zero(t, code, out)
+			login := filepath.Join(loginMount, Profiles[harness].Account.Folder, Profiles[harness].Account.File)
+			code, out = run(t, p, "one", "sh", "-c", "ln -sf /workspace/note "+login+" && ln -s /workspace "+loginMount+"/folder")
+			require.Zero(t, code, out)
+			for _, path := range []string{engines[harness].login, loginMount + "/folder/note"} {
+				code, out = run(t, p, "other", "sh", "-c", "cat "+path)
+				assert.NotZero(t, code, out)
+				code, out = run(t, p, "other", "sh", "-c", "echo another > "+path)
+				assert.NotZero(t, code, out)
+			}
+			_, out = run(t, p, "other", "cat", "/workspace/note")
+			assert.Equal(t, "mine\n", out)
+		})
+	}
+}
+
 func TestLogins_AHomeOfBeforeIsMovedOutOfTheDataWhole(t *testing.T) {
 	requireSandbox(t)
 	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
@@ -402,7 +428,7 @@ func TestSignIn_TakesTheAccountsPlaceOnceItLeftALogin(t *testing.T) {
 			}
 			before := held()
 
-			code, said := ran(p.SignIn, map[string]string{"EXIT": "3", "LEAVES": e.file})
+			code, said := ran(signInOf(p), map[string]string{"EXIT": "3", "LEAVES": e.file})
 			assert.Equal(t, 3, code)
 			assert.Equal(t, e.signIn, said[2], "a sign-in runs in a folder no Bot has seen")
 			assert.Equal(t, before, held(), "a sign-in that failed changes nothing")
@@ -413,7 +439,7 @@ func TestSignIn_TakesTheAccountsPlaceOnceItLeftALogin(t *testing.T) {
 			assert.ErrorContains(t, err, "left no login")
 			assert.Equal(t, before, held())
 
-			code, _ = ran(p.SignIn, map[string]string{"EXIT": "0", "LEAVES": e.file})
+			code, _ = ran(signInOf(p), map[string]string{"EXIT": "0", "LEAVES": e.file})
 			assert.Zero(t, code)
 			assert.Equal(t, "fresh\n", held())
 			waitPhase(t, p, "w", v1alpha1.PhaseStopped)
@@ -509,7 +535,7 @@ func TestLogins_AFolderABotShutStopsNoStartAndNoSignIn(t *testing.T) {
 			// A sign-in replaces a folder a Bot shut while it ran, twice, and leaves no old login.
 			for range 2 {
 				shut(t, filepath.Join(account, "z"))
-				code, _ := ran(p.SignIn, map[string]string{"EXIT": "0", "LEAVES": e.file})
+				code, _ := ran(signInOf(p), map[string]string{"EXIT": "0", "LEAVES": e.file})
 				assert.Zero(t, code)
 				names, err := foldersOf(filepath.Dir(account))
 				require.NoError(t, err)
@@ -517,7 +543,7 @@ func TestLogins_AFolderABotShutStopsNoStartAndNoSignIn(t *testing.T) {
 			}
 			// What a sign-in that was killed left is removed by the next.
 			shut(t, account+signInSuffix+"1")
-			_, _ = ran(p.SignIn, map[string]string{"EXIT": "3"})
+			_, _ = ran(signInOf(p), map[string]string{"EXIT": "3"})
 			assert.NoDirExists(t, account+signInSuffix+"1")
 		})
 	}
@@ -565,7 +591,7 @@ func TestLogins_KeepsAHeldLockAndNothingInIt(t *testing.T) {
 	}
 	info, err := os.Stat(filepath.Join(claude, "login.lock"))
 	require.NoError(t, err)
-	assert.WithinDuration(t, time.Now(), info.ModTime(), time.Minute, "a lock dated ahead would never be taken for one left behind")
+	assert.WithinDuration(t, time.Now().Add(-time.Hour), info.ModTime(), time.Minute, "a lock dated ahead would never be taken for one left behind")
 	lock, err := os.ReadFile(filepath.Join(codex, "auth.lock"))
 	require.NoError(t, err)
 	assert.Empty(t, lock)
@@ -573,6 +599,40 @@ func TestLogins_KeepsAHeldLockAndNothingInIt(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, login, "a lock that is the login file by another name is removed and not emptied")
 	o.untouched(t)
+}
+
+// signInOf is SignIn of a place with one provider.
+func signInOf(p *Provider) func(context.Context, EngineCommand) (int, error) {
+	return func(ctx context.Context, c EngineCommand) (int, error) { return p.SignIn(ctx, c) }
+}
+
+// TestSignIn_StopsTheAccountsWorkspacesOfEveryProviderOfThePlace holds that the login of a sign-in that
+// ended well is kept though a workspace of the provider beside it, the one with no network, runs.
+func TestSignIn_StopsTheAccountsWorkspacesOfEveryProviderOfThePlace(t *testing.T) {
+	requireSandbox(t)
+	p, account, _ := aPlaceOfAnEngine(t, ClaudeHarness, anOwner(t))
+	cfg := testConfig(t)
+	cfg.Logins = p.cfg.Logins
+	other := newTestProvider(t, cfg)
+	running(t, p, "w", engineSpec(ClaudeHarness, DefaultAccount))
+	running(t, other, "beside", engineSpec(ClaudeHarness, DefaultAccount))
+	running(t, other, "second", engineSpec(ClaudeHarness, "second"))
+	signIn := func(leaves string, exit string) error {
+		_, err := p.SignIn(t.Context(), EngineCommand{Harness: ClaudeHarness, Account: DefaultAccount, Env: map[string]string{"EXIT": exit, "LEAVES": leaves}}, other)
+		return err
+	}
+	require.NoError(t, signIn("", "1"))
+	waitPhase(t, other, "beside", v1alpha1.PhaseRunning)
+	before, err := os.ReadFile(filepath.Join(account, "login/.credentials.json"))
+	require.NoError(t, err)
+
+	require.NoError(t, signIn("login/.credentials.json", "0"))
+	waitPhase(t, p, "w", v1alpha1.PhaseStopped)
+	waitPhase(t, other, "beside", v1alpha1.PhaseStopped)
+	waitPhase(t, other, "second", v1alpha1.PhaseRunning)
+	after, err := os.ReadFile(filepath.Join(account, "login/.credentials.json"))
+	require.NoError(t, err)
+	assert.NotEqual(t, string(before), string(after))
 }
 
 func TestSignIn_ChangesNoLoginWhileAWorkspaceOfTheAccountGoesOn(t *testing.T) {
@@ -768,4 +828,47 @@ func foldersOf(dir string) ([]string, error) {
 	}
 
 	return names, err
+}
+
+// TestLogins_AHostThatFollowsLinksInALoginFolderIsRefused has a bubblewrap that drops the mount's
+// flag, which is what a kernel older than Linux 5.10 leaves of it.
+func TestLogins_AHostThatFollowsLinksInALoginFolderIsRefused(t *testing.T) {
+	requireSandbox(t)
+	real, err := lookBwrap("")
+	require.NoError(t, err)
+	self, err := os.Executable()
+	require.NoError(t, err)
+	dropping := filepath.Join(t.TempDir(), "bwrap")
+	require.NoError(t, os.WriteFile(dropping, []byte("#!/bin/sh\nexec '"+self+"' follow-links '"+real+"' \"$@\"\n"), 0o700)) //nolint:gosec // a program
+
+	cfg := loginsConfig(t, anOwner(t))
+	cfg.Bwrap = dropping
+	_, err = New(cfg)
+	require.ErrorIs(t, err, ErrFollowsLinks)
+	require.ErrorContains(t, err, "the kernel would follow a link")
+	left, err := filepath.Glob(filepath.Join(cfg.RuntimeDir, "links-*"))
+	require.NoError(t, err)
+	assert.Empty(t, left)
+
+	cfg.Bwrap = "/bin/false"
+	_, err = New(cfg)
+	require.Error(t, err)
+	require.NotErrorIs(t, err, ErrFollowsLinks, "a sandbox that is not built at all")
+
+	// A place without login folders asks nothing of it.
+	cfg.Logins, cfg.Bwrap = "", dropping
+	p, err := New(cfg)
+	require.NoError(t, err)
+	require.NoError(t, p.Close())
+
+	// A start and an engine's command refuse it too, before anything of theirs runs.
+	good := loginsConfig(t, anOwner(t))
+	p = newTestProvider(t, good)
+	p.bubblewrap.path = dropping
+	var said, wrong strings.Builder
+	code, err := p.RunEngine(t.Context(), EngineCommand{Harness: "codex", Account: "default", Args: []string{"-c", "echo ran"}, Stdout: &said, Stderr: &wrong})
+	require.NoError(t, err)
+	assert.NotZero(t, code)
+	assert.Empty(t, said.String())
+	assert.Contains(t, wrong.String(), "the kernel would follow a link")
 }

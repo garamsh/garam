@@ -113,6 +113,9 @@ type sandboxSpec struct {
 	folders []string
 	// binds are laid over everything else, after the egress proxy's folder.
 	binds []string
+	// login is the host's login folder it shows at loginMount, empty for none. Every workspace of the
+	// account writes there, so no link in it is followed.
+	login string
 	// workdir is the folder its command starts in, and stage the helper's stage, serve or run, with
 	// the stage's own flags; writable are the folders Landlock lets it write under.
 	workdir  string
@@ -174,7 +177,11 @@ func (b bubblewrap) args(s sandboxSpec) []string {
 		"--", b.helper,
 	}
 	outer = append(outer, b.helperArgs...)
-	outer = append(outer, "net", "--", b.path)
+	outer = append(outer, "net")
+	if s.login != "" {
+		outer = append(outer, "--no-links", s.login)
+	}
+	outer = append(outer, "--", b.path)
 
 	inner := []string{
 		"--unshare-user", "--uid", strconv.Itoa(os.Getuid()), "--gid", strconv.Itoa(os.Getgid()),
@@ -198,12 +205,18 @@ func (b bubblewrap) args(s sandboxSpec) []string {
 	if s.egressDir != "" {
 		inner = append(inner, "--ro-bind", s.egressDir, egressMount)
 	}
+	if s.login != "" {
+		inner = append(inner, "--bind", s.login, loginMount)
+	}
 	inner = append(inner, s.binds...)
 	inner = append(inner, "--ro-bind", b.helper, guestHelperPath, "--chdir", s.workdir, "--", guestHelperPath)
 	inner = append(inner, b.helperArgs...)
 	inner = append(inner, s.stage...)
 	for _, path := range s.writable {
 		inner = append(inner, "--writable", path)
+	}
+	if s.login != "" {
+		inner = append(inner, "--no-links", loginMount)
 	}
 	if s.noLandlock {
 		inner = append(inner, "--landlock=false")

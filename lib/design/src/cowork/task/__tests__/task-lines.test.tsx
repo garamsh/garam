@@ -11,6 +11,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expectTouchSized, makePage, mount } from "../../../testing/cowork";
+import { commentEnv } from "../../../testing/cowork-comments";
 import {
   makeQuestion,
   makeTask,
@@ -291,6 +292,31 @@ describe("a task's window", () => {
     await userEvent.click(await line(/Task t1/));
     await userEvent.click(button("task.openPage"));
     expect(tasks.port.openTask).toHaveBeenCalledWith("t1");
+  });
+
+  it("takes a reply where the app has comments, and none beside a question to answer", async () => {
+    const comments = commentEnv();
+    show("[](node:t1)", taskEnv({ tasks: [makeTask("t1")] }), {
+      env: { comments },
+    });
+    await userEvent.click(await line(/Task t1/));
+    const box = await screen.findByRole("textbox", { name: "comment.reply" });
+    box.textContent = "On it";
+    fireEvent.input(box);
+    await userEvent.click(button("comment.send"));
+    expect(comments.port.addComment).toHaveBeenCalledWith("t1", {
+      body: "On it",
+    });
+    expect(await within(shown()!).findByText("On it")).toBeVisible();
+    cleanup();
+    const asked = taskEnv({
+      tasks: [makeTask("t2")],
+      questions: [makeQuestion("q9")],
+    });
+    show("[](node:t2)", asked, { env: { comments } });
+    await userEvent.click(await line(/Task t2/));
+    await screen.findByRole("textbox", { name: "question.otherwise" });
+    expect(screen.queryByRole("textbox", { name: "comment.reply" })).toBeNull();
   });
 
   it("closes where its line is pressed again", async () => {

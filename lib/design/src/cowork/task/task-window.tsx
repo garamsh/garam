@@ -2,9 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "../../ui/button";
 import { TEXTUAL } from "../blocks/kinds";
+import { CommentBox } from "../comments/box";
+import { Unreached } from "../comments/conversation";
+import { whyNot } from "../comments/env";
+import { SaidBy } from "../comments/said";
 import { plain } from "../editor/blocks";
-import { useT } from "../env/env";
-import type { Block, Question, Task } from "../port/model";
+import { inlineIn } from "../editor/inline";
+import { useEnv, useT } from "../env/env";
+import type { Block, Comment, Question, Task } from "../port/model";
 import { refusalOf } from "../port/port";
 import { type Opener, SmallWindow } from "../window/small-window";
 import { useTaskEnv } from "./env";
@@ -31,6 +36,42 @@ const drawnOf = (questions: Question[]) => {
     .toSorted((a, b) => (settledAt(a) ?? 0) - (settledAt(b) ?? 0))
     .slice(-1);
 };
+
+// A reply on a task is a comment about its page as a whole (ADR-0379
+// decision 10). What is sent here is shown over the box; the rest is on
+// the page.
+function Reply({ page }: { page: string }) {
+  const { comments } = useEnv();
+  const [sent, setSent] = useState<Comment>();
+  if (!comments) return null;
+  const { t, port } = comments;
+  return (
+    <>
+      {sent && (
+        <SaidBy comment={sent}>
+          <p className="break-words whitespace-pre-wrap">
+            {plain(inlineIn(sent.body).replace(/<br>/g, "\n"))}
+          </p>
+          <Unreached comment={sent} />
+        </SaidBy>
+      )}
+      <CommentBox
+        about={`page/${page}`}
+        store={port}
+        label={t("comment.reply")}
+        sendLabel={t("comment.send")}
+        send={async (body) => {
+          try {
+            setSent(await port.addComment(page, { body }));
+            return undefined;
+          } catch (error) {
+            return whyNot(error);
+          }
+        }}
+      />
+    </>
+  );
+}
 
 interface Read {
   task: Task;
@@ -126,6 +167,8 @@ export function TaskWindow({
               changed={() => void load()}
             />
           ))}
+          {/* Another answer to a question is a move, and has its box. */}
+          {read && !drawn.some((q) => q.yours) && <Reply page={page} />}
         </>
       )}
       {failed && (

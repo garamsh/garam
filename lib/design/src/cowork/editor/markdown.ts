@@ -1,7 +1,7 @@
 import { linkTo } from "../../lib/references";
 import type { Block, BlockType } from "../port/model";
-import { block } from "./blocks";
-import { inlineIn, inlineOut } from "./inline";
+import { block, plain } from "./blocks";
+import { inlineIn, inlineOut, type Run, runsIn } from "./inline";
 
 // A page's body as the server keeps it: one Markdown text (garam-server
 // ADR 0356 decision 8, a Y.Text). The editor's lines are a view of that
@@ -150,6 +150,68 @@ function writeLines(blocks: Block[], title: (id: string) => string): string[] {
     place = b.type === "number" ? place + 1 : 0;
     return writeLine(b, place, title);
   });
+}
+
+// A line of a page and where it stands in the body.
+export interface LaidLine {
+  block: Block;
+  at: number;
+  end: number;
+  // What its drawn characters are in the body; none for a line that
+  // draws no words of its own.
+  runs: Run[];
+}
+
+// The runs of one line of the body, from the start of that line.
+function runsOf(b: Block, markdown: string): Run[] {
+  // Where each character that is read stands: a return is not one.
+  const read = [...markdown.matchAll(/[^\r]/g)].map((m) => m.index);
+  const line = markdown.replace(/\r/g, "");
+  const worded = b.type === "p" || LINE.some(([, type]) => type === b.type);
+  if (!worded) return [];
+  const m = LINE.find(([, type]) => type === b.type)?.[0].exec(line);
+  const words = m ? m[m.length - 1] : line;
+  const from = line.length - words.length;
+  const drawn = plain(b.text);
+  let runs = runsIn(words);
+  // A line typed here and not read since shows its marks as they were
+  // typed: its characters are found in the Markdown one after another.
+  if (runs.map((r) => r.text).join("") !== drawn) {
+    let next = 0;
+    runs = [];
+    for (const text of drawn.split("")) {
+      const at = words.indexOf(text, next);
+      if (at < 0) return [];
+      runs.push({ text, at });
+      next = at + 1;
+    }
+  }
+  const place = (at: number) => read[from + at];
+  return runs.map((r) => ({
+    text: r.text,
+    at: place(r.at),
+    ...(r.end !== undefined && { end: place(r.end - 1) + 1 }),
+  }));
+}
+
+// The body as toMarkdown writes it, with where each line stands in it.
+export function layOut(
+  blocks: Block[],
+  title: (id: string) => string,
+): { markdown: string; lines: LaidLine[] } {
+  const written = writeLines(blocks, title);
+  let at = 0;
+  const lines = blocks.map((block, i) => {
+    const line = {
+      block,
+      at,
+      end: at + written[i].length,
+      runs: runsOf(block, written[i]),
+    };
+    at = line.end + 1;
+    return line;
+  });
+  return { markdown: written.join("\n"), lines };
 }
 
 export const toMarkdown = (

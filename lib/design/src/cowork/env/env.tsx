@@ -4,9 +4,10 @@ import { BotAvatar } from "../../components/bot-avatar";
 import type { BotLook } from "../../lib/bot-look";
 import { cn } from "../../lib/utils";
 import type { Marks } from "../editor/format-bubble";
+import type { CommentWord } from "../comments/words";
 import { DEFAULT_DESIGN, type Design } from "./design";
 import type { BlockType, Role } from "../port/model";
-import type { CoworkPort, TaskPort } from "../port/port";
+import type { CommentPort, CoworkPort, TaskPort } from "../port/port";
 import type { TaskWord } from "../task/words";
 import type { Word } from "./words";
 
@@ -34,6 +35,12 @@ export interface Team {
 export interface TaskEnv {
   port: TaskPort & Pick<CoworkPort, "getPage">;
   t: (word: TaskWord, vars?: Record<string, string | number>) => string;
+}
+
+// An app's comments (ADR-0379), given as its tasks are.
+export interface CommentEnv {
+  port: CommentPort;
+  t: (word: CommentWord, vars?: Record<string, string | number>) => string;
 }
 
 // What a screen asks of the app that mounts it (ADR-0370 decision 3):
@@ -71,13 +78,17 @@ export interface SignedIn {
   org: string;
 }
 
-// An app with tasks says who is signed in, and says undefined while it
-// does not know: nothing unsent is kept or shown then. One without them
-// draws and offers no task.
+// An app with tasks or comments says who is signed in, and says
+// undefined while it does not know: nothing unsent is kept or shown
+// then. One without either draws and offers none of it.
 export type CoworkEnv = ScreenEnv &
   (
-    | { tasks?: undefined; signedIn?: SignedIn }
-    | { tasks: TaskEnv | undefined; signedIn: SignedIn | undefined }
+    | { tasks?: undefined; comments?: undefined; signedIn?: SignedIn }
+    | {
+        tasks?: TaskEnv;
+        comments?: CommentEnv;
+        signedIn: SignedIn | undefined;
+      }
   );
 
 const EnvContext = createContext<CoworkEnv | null>(null);

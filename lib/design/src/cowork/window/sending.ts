@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from "react";
 
-// The drafts on their way, by ID, and the task each was sent as where
-// its page was left before the answer came. It is held by the draft and
-// not by the window or the page it is written in: either may close and
-// open again meanwhile, and the draft is still sent once.
+// The task drafts on their way, by ID, and the comments, by what they are
+// about, with the task a draft was sent as where its page was left
+// before the answer came. It is held by these and not by the window or
+// the page they are written in: either may close and open again
+// meanwhile, and each is still sent once.
 type Sending = ReadonlyMap<string, { made?: string }>;
 
 let sending: Sending = new Map();

@@ -8,15 +8,20 @@ const textNodes = (el: HTMLElement) => {
   return nodes;
 };
 
+// How many characters of the element stand before a point in it.
+export function offsetIn(el: HTMLElement, node: Node, offset: number): number {
+  const before = document.createRange();
+  before.selectNodeContents(el);
+  before.setEnd(node, offset);
+  return before.toString().length;
+}
+
 export function caretOffset(el: HTMLElement): number {
   const sel = getSelection();
   if (!sel || !sel.rangeCount) return 0;
   const range = sel.getRangeAt(0);
   if (!el.contains(range.startContainer)) return 0;
-  const before = range.cloneRange();
-  before.selectNodeContents(el);
-  before.setEnd(range.startContainer, range.startOffset);
-  return before.toString().length;
+  return offsetIn(el, range.startContainer, range.startOffset);
 }
 
 export const textLength = (el: HTMLElement) => (el.textContent ?? "").length;

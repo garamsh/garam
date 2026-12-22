@@ -47,6 +47,8 @@ it showed before.
 | Directory of people, bots and teams | Contacts ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md), not built) |
 | Whoever receives a team's mail | Team contact (not built) |
 | The team a team stands under | Parent team (not built) |
+| Errand, a task its assignee has their own bot do | "Assign to my bot", "내 봇에게 할당", and the bot's name once picked ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md), not built) |
+| Presence of a person or a bot | "Online", "Working", "Offline": "온라인", "작업 중", "오프라인" (not built) |
 
 ## Bot state
 

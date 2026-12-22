@@ -58,6 +58,19 @@ How garam-server stores, wakes and judges these is garam-server's
   above it, or the organization's administrators. A member's bot is
   written to at its seat's address, which outlives the bot. garam-server
   ADR-0394 decides what is shown and keeps the mail.
+- **Decided, not built: a person has a personal bot of theirs do a task
+  of an organization**
+  ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+  The person stays the assignee and picks the bot, which starts at once
+  or when its PC is on. It acts within what the person may do, on that
+  task alone, until it is done or let go of. The organization sees its
+  name and its owner on what it wrote. It keeps its role, instructions
+  and skills and uses no memory. An organization can refuse this in its
+  settings or by a policy.
+- **Decided, not built: a bot is online, working or offline**, by what
+  runs it: a PC for its bots, a process for a cluster's. That tells a
+  change and a sign of life, and without the sign the bot is offline
+  after 90 seconds (ADR-0398 decisions 4 to 6, garam-server ADR-0395).
 - **No plan and no limit counted in bot run time**
   ([ADR-0326](./adr/0326-garam-has-no-plan-or-limit-counted-in-bot-run-time.md)).
   No bot-hour is counted and no run-time limit, plan's cap or machine

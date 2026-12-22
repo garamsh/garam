@@ -83,7 +83,7 @@ func main() {
 		window.Focus()
 		wails.Event.Emit(event, data)
 	}}
-	shares := app.NewCoworkShareService(cowork, signedIn, cowork.Shares(), func(event string, data any) {
+	shares := app.NewCoworkShareService(cowork, signedIn, cowork.Shares(), cowork, func(event string, data any) {
 		wails.Event.Emit(event, data)
 	})
 	shareSync := app.NewCoworkShareSync(shares)
@@ -150,6 +150,7 @@ func main() {
 			application.NewService(coworkNodes),
 			application.NewService(app.NewCoworkPageService(cowork, signedIn, coworkNodes)),
 			application.NewService(shares),
+			application.NewService(app.NewCoworkCommentService(shares)),
 			application.NewService(&coworkShares{sync: shareSync}),
 			application.NewService(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
 				wails.Event.Emit(event, data)

@@ -90,6 +90,7 @@ func (s *Store) coworkPage(p page.Page, body bool) document.CoworkPage {
 	if body {
 		out.Body = &p.Body
 	}
+	out.CommentsState = s.commentsState(p.ID)
 	return out
 }
 
@@ -138,6 +139,18 @@ func (s *Store) Page(_ context.Context, id string) (document.CoworkPage, error) 
 		return document.CoworkPage{}, err
 	}
 	return s.coworkPage(p, true), nil
+}
+
+// PageNode answers the page id as a node, one without a title among
+// them, which no path names.
+func (s *Store) PageNode(_ context.Context, id string) (document.Node, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return document.Node{}, err
+	}
+	return s.nodeOf(p), nil
 }
 
 // keepPage keeps p as its next version, made by cause.
@@ -384,6 +397,7 @@ func (s *Store) PurgePage(_ context.Context, id string) error {
 			return err
 		}
 		delete(s.pages, id)
+		delete(s.said, id)
 	}
 	s.kids = nil
 	return nil

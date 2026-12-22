@@ -54,6 +54,9 @@ type Store struct {
 	// kids are the IDs of the pages in each page by its ID, the top by
 	// "", read from pages and made again after a change.
 	kids map[string][]string
+	// said is what was read of the pages' comments, by page ID, nil for
+	// a page with none.
+	said map[string]*conversations
 	// purging is told of the pages a delete for good is about to take.
 	purging func(ctx context.Context, ids []string) error
 }
@@ -82,7 +85,7 @@ func open(ctx context.Context, root string, ring secret.Keyring, now func() time
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{root: root, now: now, vault: vault, unlink: os.Remove, pages: map[string]page.Page{}}
+	s := &Store{root: root, now: now, vault: vault, unlink: os.Remove, pages: map[string]page.Page{}, said: map[string]*conversations{}}
 	if before != nil {
 		before(s)
 	}
@@ -173,6 +176,7 @@ func (s *Store) seal(p page.Page) error {
 	}
 	s.pages[p.ID] = p
 	s.kids = nil
+	s.follow(p)
 	return nil
 }
 
@@ -507,6 +511,7 @@ func (s *Store) remove(ctx context.Context, cur document.Node) error {
 	}
 	for _, id := range ids {
 		delete(s.pages, id)
+		delete(s.said, id)
 	}
 	s.kids = nil
 	return nil

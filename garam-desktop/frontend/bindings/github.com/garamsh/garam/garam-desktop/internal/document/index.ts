@@ -15,6 +15,17 @@ export {
 export type {
     ActionItem,
     Comment,
+    CommentChange,
+    CommentDraft,
+    CommentList,
+    CommentPerson,
+    CommentPlace,
+    CommentPlaceDraft,
+    CommentQuery,
+    CommentResolution,
+    CommentThread,
+    CommentedPage,
+    CommentsState,
     CoworkPage,
     CoworkPageEdit,
     CoworkPageVersion,
@@ -45,5 +56,6 @@ export type {
     TaskButton,
     TaskQuestionDraft,
     Todo,
-    TodoRun
+    TodoRun,
+    Unread
 } from "./models.js";

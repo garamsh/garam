@@ -1,6 +1,6 @@
 # ADR 0109: An engine account has one login folder on the PC, and each bot an engine folder of its own
 
-> Status: accepted; the host sandbox's side is built (`pkg/hostworkspace`), and so is the daemon's move of a place to it (`internal/daemon`), its sign-ins and its watch over whose login a folder holds; a task that lost its login does not wait for the next one yet, and no daemon turns any of it on
+> Status: accepted; the host sandbox's side is built (`pkg/hostworkspace`), and so is the daemon's move of a place to it (`internal/daemon`), its sign-ins, its watch over whose login a folder holds, and the wait of a task that lost its login; no daemon turns any of it on yet
 > Date: 2026-12-23
 
 Follows [garam ADR-0394](../../../../docs/architecture/adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md) decision 8. It changes [ADR 0099](./0099-a-desktop-bots-engine-runs-unmodified-on-the-pcs-own-login-with-the-whole-process-in-an-os-sandbox.md) decisions 1 and 3 in what the login folder is, and [ADR 0077](./0077-a-claude-account-is-a-claude-code-configuration-folder-the-person-signs-in-to-and-the-daemon-never-reads-or-copies-a-token.md) in what an account's folder holds and in its default account.
@@ -29,6 +29,8 @@ Follows [garam ADR-0394](../../../../docs/architecture/adr/0394-an-organization-
 
 14. **A Bot runs on a login only while the engine says that it is the login the person signed in to.** The daemon asks the engine once after a sign-in, and again before a workspace's start and before each message's task where the login file changed since: Claude Code by `auth status`, Codex by `account/read` of its app server, renewed first, by the user and by the workspace that its tokens reach, since the user alone is of a token the runs do not send. It keeps a digest of the answer under a key of the place's, so neither an email nor an identity is written down. The answer counts for a file that was the same before the question and after it. Where the login is gone, is not taken, or is another account's, every workspace of the account is stopped and none starts until the person signs in, even should the file be put back. Where the engine does not answer, nothing is stopped or refused and the Bots wait, and it is asked again. Every change is kept in `<state>/accounts/logins.json` with its time, what it was, and the Bots that ran since the login was last seen, all of them, since which one did it cannot be told.
 15. **A sign-in takes a code or shows one.** No browser reaches a sandbox's loopback, so Claude Code's sign-in takes the code its page shows (`LOGIN-6`) and Codex's is its device sign-in (`LOGIN-10`). A code Claude Code does not take ends the sign-in, which otherwise waits for another.
+16. **A task that lost its login runs again after the sign-in, unless it had called a tool.** Where the provider refuses the login, the account needs a sign-in, no Bot is given a task on it, and the host is answered `run` ([ADR 0072](./0072-a-task-that-failed-at-an-engine-accounts-limit-runs-again-on-the-next-account-in-the-same-turn.md)) and held at the call it makes before each task until the person signed in. A refusal of the login before that sign-in says nothing of the new one. A workspace stopped over its login, by a sign-in, a refused login or a move to another account, cuts its task short: the daemon keeps beside the Bot's messages that it stops one, before it does, and the host keeps there that the task called a tool, at the first call it reads. With both, the message ends failed and says so, and the person asks for the rest; otherwise the task is given again in the workspace's next session. A restart for any other reason runs its task again as before.
+17. **A tool's server that refuses its token is no sign-in for the engine.** Claude Code writes an MCP server that answers 401 into the login file, which every such refusal would then change. The workspace's proxy answers 502 in its place, and a model's 401 as it is, since that is how a refused login is known.
 
 ## Consequences
 
@@ -40,6 +42,9 @@ Follows [garam ADR-0394](../../../../docs/architecture/adr/0394-an-organization-
 - That Codex's change of account is seen was shown with a fake provider alone, for want of a test account. Its answer that a login names a workspace its tokens do not reach is told by its text; another text would leave the Bots waiting with no word that a sign-in is needed.
 - Each start of a workspace builds one more sandbox, which takes some tens of milliseconds.
 - Codex sends the renewal token it read before it looks whether another run renewed it. With the fake provider each late one is refused, reads the file again and answers; it does the same in a folder shared whole, as before this record. Whether OpenAI ends a login for it is not known, since no test account was at hand.
+
+- A tool call whose event the host had not read when its workspace was stopped is not known, and its task runs again. The host holds a call for the next event all the while, so this is the time one event takes to reach it.
+- After a sign-in a waiting Bot goes on at its host's next try, at most a minute later, as with every other wait of a host.
 
 ## Rejected
 

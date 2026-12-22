@@ -81,13 +81,14 @@ if [ -n "$first" ]; then
 	systemctl --global enable garam-bot-daemon.service
 fi
 
-# The profile that lets the copy of bubblewrap make a user namespace where
-# AppArmor refuses it (the .deb carries it). A load that fails leaves the
-# profile in place for the next boot and the install done.
+# The profiles that let the copy of bubblewrap and the app make a user
+# namespace where AppArmor refuses it (the .deb carries them). A load that
+# fails leaves the profile in place for the next boot and the install done.
 refresh_bwrap_copy
-if [ -e /etc/apparmor.d/garam-bwrap ] && [ -d /sys/kernel/security/apparmor ] &&
-	command -v apparmor_parser >/dev/null 2>&1; then
-	apparmor_parser -r -W /etc/apparmor.d/garam-bwrap || true
+if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null 2>&1; then
+	for profile in /etc/apparmor.d/garam-bwrap /etc/apparmor.d/garam-desktop; do
+		[ ! -e "$profile" ] || apparmor_parser -r -W "$profile" || true
+	done
 fi
 
 if [ -d /run/systemd/system ]; then

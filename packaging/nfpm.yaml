@@ -104,6 +104,14 @@ contents:
     packager: deb
     file_info:
       mode: 0644
+  # The app's WebKitGTK starts bubblewrap too; this profile lets the app
+  # make a user namespace (ADR-0384).
+  - src: packaging/apparmor/garam-desktop
+    dst: /etc/apparmor.d/garam-desktop
+    type: config|noreplace
+    packager: deb
+    file_info:
+      mode: 0644
   # The daemon runs bubblewrap as /usr/lib/garam/bwrap, the copy the profile
   # is attached to (ADR-0361). A drop-in names it, so that the unit the
   # other formats install is the same one.

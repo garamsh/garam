@@ -12,23 +12,30 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 )
 
 // The scopes a call asks its token for: what its routes need and no more (garam root ADR-0377 decision 13).
-// message.send is beside write only where a task or a question goes to someone new.
+// message.send is beside write only where a task or a question goes to someone new, and beside comment only
+// where a comment mentions someone else.
 const (
-	scopeRead  = "iam:document.read"
-	scopeWrite = "iam:document.write"
-	scopeSend  = "iam:message.send"
+	scopeRead    = "iam:document.read"
+	scopeWrite   = "iam:document.write"
+	scopeComment = "iam:document.comment"
+	scopeSend    = "iam:message.send"
 )
+
+// pageSize is the query that says how many a list answers at most.
+const pageSize = "pageSize"
 
 // maxAnswerBytes bounds an answer of garam's read: a page's body is at most 1 MiB, and a list 100 tasks.
 const maxAnswerBytes = 8 << 20
 
 var (
 	errNotReached = errors.New("garam could not be reached, so nothing was done: try again shortly")
-	// errUnsure is a write garam was sent and answered nothing that settles it. It is never sent again here.
+	// errUnsure is a task's write garam was sent and answered nothing that settles it, and hubtool.ErrUnsure any
+	// other's. It is never sent again here.
 	errUnsure = errors.New("it is not known whether it was done: read it again with list_tasks and read_task, " +
 		"and send it again only if it was not done")
 )
@@ -36,7 +43,7 @@ var (
 // segment is id as one segment of a path. It refuses an identifier of a call's arguments that would name another route than its own.
 func segment(id string) (string, error) {
 	if id == "" || id == "." || id == ".." {
-		return "", errors.New("that is no identifier of a task or a question")
+		return "", errors.New("that is no identifier garam gave")
 	}
 	return url.PathEscape(id), nil
 }
@@ -49,14 +56,33 @@ type call struct {
 	query url.Values
 	scope []string
 	body  any
+	// by is who a refusal is said to be of, and unsure what a write nothing settles is told as. Empty is the
+	// organization's Cowork and hubtool.ErrUnsure.
+	by     string
+	unsure error
 }
 
-// send makes c as bot and reads a success's answer into out. A call that writes and may have reached garam
-// answers errUnsure where no answer settles it.
-func (s *Service) send(ctx context.Context, bot string, c call, out any) error {
-	token, err := s.token(ctx, bot, c.scope)
-	if err != nil {
-		return err
+// tokens are the delegated tokens of one tool call, by their scope. A tool call that reads many pages asks for
+// one token, and the next tool call for another.
+type tokens map[string]string
+
+// send makes c as bot with a token of held, and reads a success's answer into out, nil for an answer of no
+// body. A call that writes and may have reached garam answers c.unsure where no answer settles it.
+func (s *Service) send(ctx context.Context, bot string, held tokens, c call, out any) error {
+	if c.by == "" {
+		c.by = "the organization's Cowork"
+	}
+	if c.unsure == nil {
+		c.unsure = hubtool.ErrUnsure
+	}
+	of := strings.Join(c.scope, " ")
+	token, ok := held[of]
+	if !ok {
+		var err error
+		if token, err = s.token(ctx, bot, c.scope); err != nil {
+			return err
+		}
+		held[of] = token
 	}
 	var body io.Reader
 	if c.body != nil {
@@ -86,21 +112,28 @@ func (s *Service) send(ctx context.Context, bot string, c call, out any) error {
 	writes := c.method != http.MethodGet
 	response, err := s.cfg.HTTP.Do(request)
 	if err != nil {
-		s.cfg.Log.Warn("garam gave a task call no answer", "bot", bot, "method", c.method, "error", err)
+		// The URL of the error holds the call's arguments.
+		if failed, ok := errors.AsType[*url.Error](err); ok {
+			err = failed.Err
+		}
+		s.cfg.Log.Warn("garam gave a tool call no answer", "bot", bot, "method", c.method, "error", err)
 		// A connection never made reached nobody.
 		var op *net.OpError
 		if !writes || errors.As(err, &op) && op.Op == "dial" {
 			return errNotReached
 		}
-		return errUnsure
+		return c.unsure
 	}
 	defer func() { _ = response.Body.Close() }()
 	read, err := io.ReadAll(io.LimitReader(response.Body, maxAnswerBytes))
 	switch {
 	case response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices:
+		if out == nil {
+			return nil
+		}
 		if err != nil || json.Unmarshal(read, out) != nil {
 			if writes {
-				return errUnsure
+				return c.unsure
 			}
 			return errors.New("garam's answer could not be read")
 		}
@@ -111,16 +144,16 @@ func (s *Service) send(ctx context.Context, bot string, c call, out any) error {
 			Detail string `json:"detail"`
 		}
 		_ = json.Unmarshal(read, &problem)
-		why := refused(response.StatusCode, problem.Reason, problem.Detail)
+		why := hubtool.Refused(c.by, response.StatusCode, problem.Reason, problem.Detail)
 		// Only a refusal says nothing was written.
 		if writes && (response.StatusCode < http.StatusBadRequest || response.StatusCode >= http.StatusInternalServerError) {
-			return fmt.Errorf("%w\n\n%w", why, errUnsure)
+			return fmt.Errorf("%w\n\n%w", why, c.unsure)
 		}
 		return why
 	}
 }
 
-// token is bot's delegated token for scope, bound to the connector's key. A token is asked for each call, so
+// token is bot's delegated token for scope, bound to the connector's key. A token is asked for each tool call, so
 // a bot garam has switched off is refused at once.
 func (s *Service) token(ctx context.Context, bot string, scope []string) (string, error) {
 	delegated, err := s.cfg.Delegation.Exchange(ctx, bot, s.key.public, s.key.thumbprint, s.cfg.Garam, scope)
@@ -129,7 +162,7 @@ func (s *Service) token(ctx context.Context, bot string, scope []string) (string
 	case errors.As(err, &failed) && failed.Refused():
 		return "", errors.New("garam refused this bot a token for that, so nothing was done")
 	case err != nil:
-		s.cfg.Log.Warn("a bot's token could not be had for a task call", "bot", bot, "error", err)
+		s.cfg.Log.Warn("a bot's token could not be had for a tool call", "bot", bot, "error", err)
 		return "", errNotReached
 	}
 	return delegated.AccessToken, nil

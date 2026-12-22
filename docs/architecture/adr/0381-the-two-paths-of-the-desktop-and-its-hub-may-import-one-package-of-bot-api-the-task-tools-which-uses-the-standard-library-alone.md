@@ -1,6 +1,7 @@
 # ADR 0381: The two paths of the desktop and its hub may import one package of bot/api, the task tools, which uses the standard library alone
 
-> Status: accepted
+> Status: accepted; decision 1 added to by
+> [ADR-0389](./0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)
 > Date: 2026-12-22
 
 Adds an exception to

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,12 +15,15 @@ import (
 )
 
 const (
-	place   = "github.com/garamsh/garam/garam-desktop/internal/place"
-	account = "github.com/garamsh/garam/garam-desktop/internal/account"
-	// tasktool is the one package of bot either path and the hub may use:
-	// it holds nothing to share a token through (ADR-0381).
+	place    = "github.com/garamsh/garam/garam-desktop/internal/place"
+	account  = "github.com/garamsh/garam/garam-desktop/internal/account"
 	tasktool = "github.com/garamsh/garam/bot/api/tasktool"
+	hubtool  = "github.com/garamsh/garam/bot/api/hubtool"
 )
+
+// shared are the packages of bot either path and the hub may use: they
+// hold nothing to share a token through (ADR-0381, ADR-0389).
+var shared = []string{tasktool, hubtool}
 
 // read opens every source file of the package in dir, which the test
 // cache tracks: go list's answer is not an input it sees, and a new
@@ -43,11 +47,11 @@ func deps(t *testing.T, pkg string) []string {
 	return strings.Fields(string(out))
 }
 
-// has reports whether any of deps but tasktool itself is prefix or lies
+// has reports whether any of deps but those of shared is prefix or lies
 // under it.
 func has(deps []string, prefix string) (string, bool) {
 	for _, d := range deps {
-		if d == tasktool {
+		if slices.Contains(shared, d) {
 			continue
 		}
 		if d == prefix || strings.HasPrefix(d, prefix+"/") {
@@ -75,21 +79,23 @@ func TestPaths_ShareNoCode(t *testing.T) {
 	}
 }
 
-// TestTaskTool_UsesTheStandardLibraryAlone holds why the boundaries may
-// let tasktool through: no token, connection or type of the daemon can
-// come with it (ADR-0381).
-func TestTaskTool_UsesTheStandardLibraryAlone(t *testing.T) {
-	read(t, filepath.Join("..", "..", "bot", "api", "tasktool"))
-	out, err := exec.Command("go", "list", "-deps", "-f", "{{if not .Standard}}{{.ImportPath}}{{end}}", tasktool).Output()
-	require.NoError(t, err)
-	require.Equal(t, []string{tasktool}, strings.Fields(string(out)))
+// TestSharedTools_UseTheStandardLibraryAlone holds why the boundaries
+// may let them through: no token, connection or type of the daemon can
+// come with them (ADR-0381).
+func TestSharedTools_UseTheStandardLibraryAlone(t *testing.T) {
+	for pkg, uses := range map[string][]string{tasktool: {tasktool}, hubtool: {tasktool, hubtool}} {
+		read(t, filepath.Join("..", "..", "bot", "api", filepath.Base(pkg)))
+		out, err := exec.Command("go", "list", "-deps", "-f", "{{if not .Standard}}{{.ImportPath}}{{end}}", pkg).Output()
+		require.NoError(t, err)
+		require.Equal(t, uses, strings.Fields(string(out)))
+	}
 }
 
-func TestHas_LetsTheTaskToolThroughAndNothingBesideIt(t *testing.T) {
+func TestHas_LetsTheSharedToolsThroughAndNothingBesideThem(t *testing.T) {
 	const root = "github.com/garamsh/garam/bot"
-	_, found := has([]string{tasktool}, root)
+	_, found := has(shared, root)
 	require.False(t, found)
-	for _, d := range []string{root, root + "/api", tasktool + "/more", tasktool + "s"} {
+	for _, d := range []string{root, root + "/api", tasktool + "/more", tasktool + "s", hubtool + "/more"} {
 		_, found := has([]string{tasktool, d}, root)
 		require.True(t, found, d)
 	}

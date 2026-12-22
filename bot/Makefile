@@ -1,4 +1,4 @@
-.PHONY: packages test-packages test-package-arch local-images lint format format-fix test test-privileged test-podworkspace test-containerworkspace test-claude-code test-acp-engines build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
+.PHONY: packages test-packages test-package-arch local-images lint format format-fix test test-privileged test-privileged-container test-podworkspace test-containerworkspace test-claude-code test-acp-engines build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
 
 # The toolchain floor every go command below runs under: `go install tool@version`
 # and `go run tool@version` take the toolchain from the tool's own `go.mod` rather
@@ -425,6 +425,12 @@ toolchain_image = $(shell sed -n 's/^FROM \([^ ]*\) AS build$$/\1/p' $(TOOLCHAIN
 toolchain-image:
 	@test "$(words $(toolchain_image))" = 1 || { echo "$(TOOLCHAIN_DOCKERFILE): want exactly one 'FROM <image> AS build' line, read [$(toolchain_image)]"; exit 1; }
 	@echo "$(toolchain_image)"
+
+# `test-privileged` in a container of that image holding the one
+# capability it needs, which is how CI runs it: the tree is mounted read
+# only, so nothing root writes is left in it.
+test-privileged-container: toolchain-image
+	docker run --rm --cap-add=SYS_ADMIN -v '$(abspath $(CURDIR)/..):/src:ro' -w /src/bot '$(toolchain_image)' make test-privileged
 
 # Interface 6's server suite against its reference server
 # (api/bot-token/v1alpha1/conformance.md), which serves from a directory of

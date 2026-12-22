@@ -198,10 +198,11 @@ func (r *MessageRecords) CutShort(id string) (stopped, acted bool, err error) {
 		return false, false, fmt.Errorf("read why the workspace stopped: %w", err)
 	}
 	held, err := os.ReadFile(filepath.Join(r.dir, actedFile))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return false, false, fmt.Errorf("read whether the task called a tool: %w", err)
+	if err != nil {
+		// What cannot be read may say that it did.
+		return true, !errors.Is(err, fs.ErrNotExist), nil
 	}
-	return true, err == nil && string(held) == id, nil
+	return true, string(held) == id, nil
 }
 
 // LoginStopSeen forgets the stop CutShort answered.

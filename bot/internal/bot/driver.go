@@ -80,8 +80,12 @@ type DriverConfig struct {
 	// RetryWait is how long the driver waits for the daemon's answer when a task failed with nothing done
 	// that a second run could not repeat (ADR 0072). Zero, a failed task is not asked about.
 	RetryWait time.Duration
-	Sleep     func(ctx context.Context, d time.Duration) error
-	Logger    *slog.Logger
+	// LoginFolders is set where the place's Bots run on login folders (bot ADR 0109): the daemon then
+	// says in Records that it stops the workspace over its engine's login, and the driver keeps there that
+	// a task called a tool.
+	LoginFolders bool
+	Sleep        func(ctx context.Context, d time.Duration) error
+	Logger       *slog.Logger
 	// TracerProvider makes each task's span. Nil, it is the process's (otel.GetTracerProvider).
 	TracerProvider trace.TracerProvider
 }
@@ -148,6 +152,11 @@ type Driver struct {
 	// current run had said in the session before.
 	fresh bool
 	lost  []string
+	// called is set once a run of the current message called a tool, in this session or one before.
+	called bool
+	// cutAt is when the current run was first seen to have failed in a workspace that is being stopped
+	// over its login, zero where it was not.
+	cutAt time.Time
 	// items are the workers and subagents the current run's harness runs, oldest first (interface 9's
 	// ITEM-2).
 	items []*runItem
@@ -328,7 +337,10 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 	for {
 		if err := d.step(ctx, progressed); err != nil {
 			var unavailable *messageUnavailable
-			if ctx.Err() == nil && !errors.As(err, &unavailable) {
+			switch {
+			case errors.Is(err, errNotReady):
+				d.setReason(ReasonWaitingForWorkspace)
+			case ctx.Err() == nil && !errors.As(err, &unavailable):
 				d.setReason(ReasonAdapterUnavailable)
 			}
 			return err
@@ -465,6 +477,12 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 	if outcome, ok := d.ended[d.run]; ok {
 		// The session ended the task before: given by an earlier process, or ended while another
 		// task was current.
+		if cut, err := d.cutByLogin(ctx, outcome); err != nil || cut {
+			return err
+		}
+		if !d.cutAt.IsZero() {
+			return d.settle(ctx, outcome)
+		}
 		return d.finish(ctx, outcome)
 	}
 	if d.fresh {
@@ -493,10 +511,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 	if err != nil {
 		return err
 	}
-	// Kept before the events count as read, so a failure reads them again.
-	if err := d.noteActed(events); err != nil {
-		return err
-	}
+	d.noteActed(events)
 	d.next = next
 	if len(events) > 0 {
 		progressed()
@@ -521,46 +536,98 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		}
 	}
 	if outcome, ok := d.ended[d.run]; ok && d.given {
+		if cut, err := d.cutByLogin(ctx, outcome); err != nil || cut {
+			return err
+		}
 		return d.settle(ctx, outcome)
 	}
 	return nil
 }
 
-// noteActed keeps on disk that the current run called a tool, at its first call.
-func (d *Driver) noteActed(events []agent.Event) error {
-	if d.cfg.Records == nil || !ValidTaskID(d.current.ID) || d.acted[d.run] {
-		return nil
+// noteActed keeps that the current message called a tool, at its first call, and on disk for a later
+// host too. A record that cannot be written stops no task.
+func (d *Driver) noteActed(events []agent.Event) {
+	if d.called || !slices.ContainsFunc(events, func(e agent.Event) bool {
+		return e.Task == d.run && (e.Type == agent.EventToolCall || e.Type == agent.EventToolResult)
+	}) {
+		return
 	}
-	for _, event := range events {
-		if event.Task == d.run && (event.Type == agent.EventToolCall || event.Type == agent.EventToolResult) {
-			return d.cfg.Records.Acted(d.current.ID)
-		}
+	d.called = true
+	if !d.watchesLogin() {
+		return
 	}
-	return nil
+	if err := d.cfg.Records.Acted(d.current.ID); err != nil {
+		d.cfg.Logger.Error("that a task called a tool was not kept; a host started anew may run it again where its login ends", "task", d.current.ID, "error", err)
+	}
+}
+
+// watchesLogin reports whether the daemon may stop the current message's run over its engine's login.
+func (d *Driver) watchesLogin() bool {
+	return d.cfg.LoginFolders && d.cfg.Records != nil && ValidTaskID(d.current.ID)
 }
 
 // loginEnded is what the result of a task says that its engine's login cut short.
 const loginEnded = "The sign-in of this bot's AI account ended or changed while the task ran, so the task stopped here. It had already used tools, so it is not run again by itself."
 
-// cutShort ends the current message where its run called a tool before the daemon stopped the workspace
-// over the engine's login: run again, it would do that twice (bot ADR 0109). It answers whether it did. A
-// run that called none is given again, once the login is there.
-func (d *Driver) cutShort(ctx context.Context) (bool, error) {
-	if d.cfg.Records == nil || !ValidTaskID(d.current.ID) {
+// loginStopWait is how long a failed run waits for the end of a workspace that the daemon said it stops.
+// Past it the workspace was not stopped after all, and the failure is the run's own.
+const loginStopWait = time.Minute
+
+// cutByLogin answers whether the current run failed because the daemon stops the workspace over the
+// engine's login: the engine ends with the workspace, and its adapter reports a failure before it does.
+// A run that called a tool ends there. For one that called none it answers errNotReady until the
+// session of the workspace's next start, where the task is given again.
+func (d *Driver) cutByLogin(ctx context.Context, outcome agent.Outcome) (bool, error) {
+	if outcome != agent.OutcomeFailed {
 		return false, nil
 	}
-	stopped, acted, err := d.cfg.Records.CutShort(d.current.ID)
+	stopped, acted, err := d.loginStopped()
 	if err != nil || !stopped {
 		return false, err
 	}
 	if acted {
-		d.cfg.Logger.Warn("task stopped with its engine's login after it called a tool; not run again", "task", d.current.ID)
-		d.said[d.run] = append(d.lost, loginEnded)
-		if err := d.finish(ctx, agent.OutcomeFailed); err != nil {
-			return false, err
-		}
+		return true, d.endByLogin(ctx, d.said[d.run])
 	}
-	return acted, d.cfg.Records.LoginStopSeen()
+	if d.cutAt.IsZero() {
+		d.cutAt = d.cfg.Now()
+	}
+	if d.cfg.Now().Sub(d.cutAt) >= loginStopWait {
+		return false, d.cfg.Records.LoginStopSeen()
+	}
+	return false, errNotReady
+}
+
+// cutShort ends the current message in a session opened anew where its run called a tool before the
+// daemon stopped the workspace over the engine's login: run again, it would do that twice (bot ADR
+// 0109). It answers whether it did. A run that called none is given again, once the login is there.
+func (d *Driver) cutShort(ctx context.Context) (bool, error) {
+	stopped, acted, err := d.loginStopped()
+	if err != nil || !stopped {
+		return false, err
+	}
+	d.cutAt = time.Time{}
+	if acted {
+		return true, d.endByLogin(ctx, d.lost)
+	}
+	return false, d.cfg.Records.LoginStopSeen()
+}
+
+func (d *Driver) loginStopped() (stopped, acted bool, err error) {
+	if !d.watchesLogin() {
+		return false, false, nil
+	}
+	stopped, acted, err = d.cfg.Records.CutShort(d.current.ID)
+	return stopped, acted || d.called, err
+}
+
+// endByLogin ends the current message as one its engine's login cut short, having said said.
+func (d *Driver) endByLogin(ctx context.Context, said []string) error {
+	d.cfg.Logger.Warn("task stopped with its engine's login after it called a tool; not run again", "task", d.current.ID)
+	d.said[d.run] = append(said, loginEnded)
+	if err := d.finish(ctx, agent.OutcomeFailed); err != nil {
+		return err
+	}
+	return d.cfg.Records.LoginStopSeen()
 }
 
 // keepsSaid answers whether the text of a task's message events is kept: where Records keeps it, or
@@ -799,6 +866,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	delete(d.acted, d.run)
 	endTask(d.span, outcome)
 	d.current, d.span, d.given, d.refused, d.run, d.attempt, d.reported = nil, nil, false, 0, "", 0, false
+	d.called, d.cutAt = false, time.Time{}
 	return nil
 }
 

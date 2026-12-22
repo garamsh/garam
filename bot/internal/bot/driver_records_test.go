@@ -108,7 +108,7 @@ func TestDriver_RunsAFailedTaskAgainWhenTheDaemonSaysSoAndKeepsOneResult(t *test
 	starts := &taskLog{}
 	driver, err := bot.NewDriver(bot.DriverConfig{
 		Bot: driverBot(agentfake.Harness), Place: p, Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
-		Records: records, Tasks: starts, RetryWait: time.Minute, Sleep: waits.sleep, Logger: logger,
+		Records: records, Tasks: starts, RetryWait: time.Minute, LoginFolders: true, Sleep: waits.sleep, Logger: logger,
 	})
 	require.NoError(t, err)
 	p.failFirst(1)
@@ -141,7 +141,7 @@ func TestDriver_EndsAFailedTaskTheDaemonWillNotRunAgain(t *testing.T) {
 	starts := &taskLog{}
 	driver, err := bot.NewDriver(bot.DriverConfig{
 		Bot: driverBot(agentfake.Harness), Place: p, Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
-		Records: records, Tasks: starts, RetryWait: time.Minute, Sleep: waits.sleep, Logger: logger,
+		Records: records, Tasks: starts, RetryWait: time.Minute, LoginFolders: true, Sleep: waits.sleep, Logger: logger,
 	})
 	require.NoError(t, err)
 	p.failFirst(1)
@@ -230,7 +230,7 @@ func runFailingOn(t *testing.T, records *bot.MessageRecords, text string, n int3
 	starts := &taskLog{}
 	driver, err := bot.NewDriver(bot.DriverConfig{
 		Bot: driverBot(agentfake.Harness), Place: p, Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
-		Records: records, Tasks: starts, RetryWait: time.Minute, Sleep: waits.sleep, Logger: logger,
+		Records: records, Tasks: starts, RetryWait: time.Minute, LoginFolders: true, Sleep: waits.sleep, Logger: logger,
 	})
 	require.NoError(t, err)
 	p.failFirst(n)
@@ -332,7 +332,7 @@ func TestDriver_ARunThatLostItsLoginRunsAgainOnlyWhereItCalledNoTool(t *testing.
 			logger := slog.New(slog.NewTextHandler(&logs{}, nil))
 			driver, err := bot.NewDriver(bot.DriverConfig{
 				Bot: driverBot(agentfake.Harness), Place: p, Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
-				Records: records, RetryWait: time.Minute, Sleep: waits.sleep, Logger: logger,
+				Records: records, RetryWait: time.Minute, LoginFolders: true, Sleep: waits.sleep, Logger: logger,
 			})
 			require.NoError(t, err)
 			runUntilCleanup(t, driver)
@@ -364,6 +364,94 @@ func TestDriver_ARunThatLostItsLoginRunsAgainOnlyWhereItCalledNoTool(t *testing.
 				stopped, _, err := records.CutShort("001")
 				return err == nil && !stopped
 			}, 5*time.Second, time.Millisecond, "the stop is dealt with once")
+		})
+	}
+}
+
+// The daemon says that it stops the workspace, the engine ends with it and the adapter reports the task
+// failed, and only then is the adapter gone.
+func TestDriver_ATaskThatFailsAsItsWorkspaceIsStoppedOverItsLoginRunsAgainOnlyWhereItCalledNoTool(t *testing.T) {
+	for name, c := range map[string]struct {
+		text       string
+		unwritable bool // the records take no note of a tool call
+		off        bool // the place has no login folders
+		stays      bool // the workspace is not stopped after all
+		runAgain   bool
+		want       string
+	}{
+		"it called no tool":                          {text: "write the release notes", runAgain: true},
+		"it called a tool":                           {text: agentfake.BuiltinToolText, want: "not run again"},
+		"it called one and that could not be kept":   {text: agentfake.BuiltinToolText, unwritable: true, want: "not run again"},
+		"the workspace goes on":                      {text: "write the release notes", stays: true},
+		"it called a tool, and there are no folders": {text: agentfake.BuiltinToolText, off: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := startAdapter(t)
+			calls, fails := make(chan struct{}, 8), make(chan struct{})
+			var once atomic.Bool
+			model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if once.CompareAndSwap(false, true) {
+					calls <- struct{}{}
+					<-fails
+					w.WriteHeader(http.StatusInternalServerError)
+				}
+			}))
+			t.Cleanup(model.Close)
+			p.failFirst(0)
+			p.space.Model.BaseURL = model.URL
+			dir := t.TempDir()
+			records := bot.NewMessageRecords(dir)
+			inbox := t.TempDir()
+			writeFile(t, filepath.Join(inbox, "001"), c.text)
+			require.NoError(t, records.Create("001", time.Now()))
+			var ahead atomic.Int64
+			waits := &sleeps{}
+			driver, err := bot.NewDriver(bot.DriverConfig{
+				Bot: driverBot(agentfake.Harness), Place: p, Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, slog.New(slog.DiscardHandler)),
+				Records: records, RetryWait: time.Second, LoginFolders: !c.off, Sleep: waits.sleep,
+				Now: func() time.Time { return time.Now().Add(time.Duration(ahead.Load())) },
+			})
+			require.NoError(t, err)
+			runUntilCleanup(t, driver)
+			<-calls
+			require.NoError(t, records.LoginStops())
+			if c.unwritable {
+				require.NoError(t, os.Chmod(dir, 0o500)) //nolint:gosec // a folder of the test's own
+			}
+			close(fails)
+			if c.unwritable {
+				require.Eventually(t, func() bool { return driver.Status().Reason == bot.ReasonAdapterUnavailable }, 5*time.Second, time.Millisecond)
+				require.NoError(t, os.Chmod(dir, 0o700)) //nolint:gosec // as above
+				require.NoFileExists(t, filepath.Join(dir, ".acted"))
+			}
+			record := func() bot.MessageRecord {
+				r, err := records.Get("001")
+				require.NoError(t, err)
+				return r
+			}
+			if c.runAgain || c.stays {
+				require.Eventually(t, func() bool { return driver.Status().Reason == bot.ReasonWaitingForWorkspace }, 5*time.Second, time.Millisecond)
+				assert.Empty(t, record().Outcome)
+				assert.Empty(t, record().Retry, "nor is the daemon asked of a failure it made")
+			}
+			if c.runAgain {
+				p.restart("restarted-adapter-token-0123456789abcdef")
+				require.Eventually(t, func() bool { return record().Outcome != "" }, 5*time.Second, time.Millisecond)
+				assert.Equal(t, agent.OutcomeCompleted, record().Outcome)
+				assert.Equal(t, c.text, record().Result)
+				return
+			}
+			ahead.Store(int64(time.Minute))
+			require.Eventually(t, func() bool { return driver.Status().Failed == 1 }, 5*time.Second, time.Millisecond)
+			assert.Equal(t, agent.OutcomeFailed, record().Outcome)
+			if c.want == "" {
+				assert.NotContains(t, record().Result, "not run again")
+			} else {
+				assert.Contains(t, record().Result, c.want)
+			}
+			if c.off {
+				assert.NoFileExists(t, filepath.Join(dir, ".acted"))
+			}
 		})
 	}
 }

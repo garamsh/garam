@@ -69,6 +69,9 @@ edges no workspace file declares.
 - **`lib/`**, the code libraries:
   - `lib/errorx/` and `lib/grn/`, a library module each
     ([grn-model.md](./grn-model.md));
+  - `lib/contacts/`, how a contact is found by its name or its work and
+    in what order, for the platform and the desktop app
+    ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md));
   - `lib/cowork/`, the rules of a Cowork page the platform and the
     desktop app's personal store both apply: the kinds of a property
     and their checks, a page's sheet, the filter, sort and grouping

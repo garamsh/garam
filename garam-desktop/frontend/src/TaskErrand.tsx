@@ -7,13 +7,11 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
-import {
-  Kind,
-  type Participant,
-} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
+import type { Participant } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 
 import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
+import { ownBot } from "./ownBot";
 import { answeredInTime, type TaskCalls } from "./tasks";
 
 // The engine that does a task given to a bot; the others take none yet.
@@ -125,18 +123,17 @@ export function TaskErrand({
 
   // The names garam has for personal bots are the ids of this PC's, so
   // a bot of this PC is shown by its own name and face.
-  const here = (name: string) =>
-    participants.find(
-      (p) => p.kind === Kind.KindBot && !!p.harness && p.id === name,
-    );
+  const here = (name: string) => ownBot(participants, name);
   const botOf = (one: document.ErrandBot): AssignBot => {
     const own = here(one.name);
+    // A role nobody gave says nothing of the bot.
+    const role = own?.role !== "assistant" ? own?.role : undefined;
     const engine = own?.harness ?? ERRAND_ENGINE;
     return {
       id: one.grn,
       name: own?.name ?? one.name,
       face: own?.id,
-      line: one.pc ?? "",
+      line: role || one.pc || "",
       status:
         one.status === "working" ||
         one.status === "online" ||
@@ -159,7 +156,8 @@ export function TaskErrand({
   // The bot that has the task stands even where the list lacks it.
   let holder = bots.find((bot) => bot.id === errand?.bot.id);
   if (errand && !holder) {
-    const own = here(errand.bot.name);
+    // Another's bot may have the id of one of this PC's.
+    const own = may ? here(errand.bot.name) : undefined;
     holder = {
       id: errand.bot.id,
       name: own?.name ?? errand.bot.name,
@@ -216,11 +214,6 @@ export function TaskErrand({
             t={words}
           />
         </div>
-      )}
-      {unread && (
-        <p role="alert" className="mt-3 shrink-0 text-xs text-destructive">
-          {t("errand.unread")}
-        </p>
       )}
       {problem && (
         <p role="alert" className="mt-3 shrink-0 text-xs text-destructive">

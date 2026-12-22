@@ -4,6 +4,10 @@ import { particles } from "./josa";
 import type { Errand, ErrandBotStatus, ErrandState } from "./model";
 import type { ErrandT } from "./words";
 
+// The bot's name stands apart in the sentence, wherever the language
+// puts it.
+const HERE = "\u0000";
+
 // A newer server's state is told as no more than that the bot has it.
 const STATES: ErrandState[] = [
   "waiting",
@@ -38,6 +42,11 @@ export function ErrandLine({
 }) {
   const state = STATES.includes(errand.state) ? errand.state : "given";
   const { name } = errand.bot;
+  const [before, after] = t(`errand.${mine ? "state" : "others"}.${state}`, {
+    name: HERE,
+    ga: particles(name).ga,
+    owner: errand.owner.name,
+  }).split(HERE);
   return (
     <div className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
       <ErrandFace
@@ -48,11 +57,13 @@ export function ErrandLine({
         t={t}
       />
       <span className="min-w-0 wrap-anywhere">
-        {t(`errand.${mine ? "state" : "others"}.${state}`, {
-          name,
-          ga: particles(name).ga,
-          owner: errand.owner.name,
-        })}
+        {before}
+        {after !== undefined && (
+          <>
+            <span className="font-semibold text-foreground">{name}</span>
+            {after}
+          </>
+        )}
       </span>
       {state === "stopped" && mine && restart && (
         <Button

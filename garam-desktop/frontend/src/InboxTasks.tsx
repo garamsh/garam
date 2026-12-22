@@ -13,10 +13,12 @@ import { type Refusal, refusalOf } from "@garam/design/cowork/port/port";
 import { QuestionCard } from "@garam/design/cowork/task/question";
 import { StageIcon } from "@garam/design/cowork/task/stage";
 import { TaskFrame } from "@garam/design/cowork/task/task-frame";
+import { particles } from "@garam/design/cowork/errand/josa";
 import { beginningOf, TaskReply } from "@garam/design/cowork/task/task-window";
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useState } from "react";
 
+import { ownBot } from "./ownBot";
 import { sentWhen } from "./sentWhen";
 import { OWNER } from "./hub";
 import type { CoworkCore } from "./cowork";
@@ -156,7 +158,9 @@ export function TaskRows({
   tasks,
   current,
   open,
+  participants,
 }: {
+  participants: readonly Participant[];
   // narrowed says the list is one organization's.
   tasks: Tasks & { narrowed?: boolean };
   current?: string;
@@ -195,6 +199,16 @@ export function TaskRows({
     );
   };
 
+  // What a bot of the person's is at on a task says more than its stage.
+  const errandWord = ({ errand }: document.Task) => {
+    if (!errand || errand.state === "given") return undefined;
+    const name = ownBot(participants, errand.bot.name)?.name ?? errand.bot.name;
+    return t(`errand.row.${errand.state}` as "errand.row.asking", {
+      name,
+      ga: particles(name).ga,
+    });
+  };
+
   const stages = [...new Set((list?.tasks ?? []).map((one) => one.stage))];
   return (
     <>
@@ -228,7 +242,11 @@ export function TaskRows({
               />
               <ul aria-label={word} className="flex flex-col">
                 {of.map((one) =>
-                  row(one, one.last.id ? one.last.at : undefined, word),
+                  row(
+                    one,
+                    one.last.id ? one.last.at : undefined,
+                    errandWord(one) ?? word,
+                  ),
                 )}
               </ul>
             </li>

@@ -941,6 +941,7 @@ function InboxOf({
               tasks={listedTasks}
               current={composing ? undefined : selected}
               open={open}
+              participants={participants ?? []}
             />
           ) : (
             <>

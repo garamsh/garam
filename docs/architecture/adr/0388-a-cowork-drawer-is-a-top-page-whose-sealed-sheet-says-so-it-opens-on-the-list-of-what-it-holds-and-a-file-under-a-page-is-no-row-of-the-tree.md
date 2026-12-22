@@ -3,9 +3,11 @@
 > Status: accepted; supersedes
 > [ADR-0363](./0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)
 > in part (decision 9, Undo after every move that changes access) and
-> extends it (decision 8, how a page is made and its views) and
+> extends it (decision 8, how a page is made and its views);
+> supersedes
 > [ADR-0387](./0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)
-> (decisions 1, 2, 3 and 5)
+> in part (decision 1, the link line of a file dropped on a drawer) and
+> extends it (decisions 2, 3 and 5)
 > Date: 2026-12-22
 
 sauce asked for drawers: places a person makes and tells apart, which
@@ -43,8 +45,9 @@ included; its own ADR records what it builds of it.
      in the same field of the same type, sealed under the PC's key.
    - `createCoworkPage` takes `drawer` and makes the page and its mark
      in one write. `changeCoworkPageSheet` sets and clears it on a page
-     that stands. Both ask what they ask today: `document.write` on the
-     organization, or on the page.
+     that stands. Making a standing page a drawer adds a `list` view as
+     its first where its sheet has none. Both ask what they ask today:
+     `document.write` on the organization, or on the page.
    - **A sheet written without the field leaves the mark as it is,** so
      a released desktop that does not know it cannot clear it. `false`
      clears it.
@@ -90,9 +93,10 @@ included; its own ADR records what it builds of it.
      some, and a reader sees none, so the list comes first. A page with
      words that is made a drawer keeps them where they were.
    - **The views are the page's four,** and `list` becomes a layout a
-     sheet holds. A new drawer opens on its list. A row shows an icon or
-     a small picture, the title, up to three values, and for a file its
-     size.
+     sheet holds. The sorts by `.changed`, `.size` and `.type`
+     (decision 7) are for looking only and no sheet stores one. A new
+     drawer opens on its list. A row shows an icon or a small picture,
+     the title, up to three values, and for a file its size.
    - **An empty drawer says "Empty drawer"** in one line. "New page" and
      "Add files" end the list whether or not it is empty; the second
      opens the file chooser, for whoever does not drag.
@@ -101,7 +105,8 @@ included; its own ADR records what it builds of it.
      to another drawer.
 6. **Files dropped anywhere on a drawer, or on its row in the tree,
    become its last children,** one page each, in the order they were
-   dropped. No line is written in its words.
+   dropped. No line is written in its words: on a drawer this
+   supersedes ADR-0387 decision 1's link line for a dropped file.
    - Three are sent at once and the rest wait in line. Each has a row
      with its progress, Cancel and Try again. One that fails stops no
      other.
@@ -118,7 +123,8 @@ included; its own ADR records what it builds of it.
      the person's, kept on their device, and is not written in the
      sheet. Rows are dragged only under Order.
    - 200 rows are read at a time, and the next as the person asks. A
-     page holds at most 5,000 children, a drawer too.
+     page holds at most 5,000 children, a drawer too, which is past the
+     2,000 a revert with the pages under it takes (decision 11).
    - **Finding inside a drawer** is the palette narrowed to it, over
      `searchCoworkPages` with `under`. It finds titles and words of
      pages, and of a file its name alone. `under` reads what is below a
@@ -128,11 +134,13 @@ included; its own ADR records what it builds of it.
      Pictures do so first. The client draws at most 160 pixels a side as
      a JPEG of at most 32 KiB, which holds none of the photograph's own
      metadata, and sends it with `finishCoworkUpload`.
-   - The server checks that it is a JPEG of that size, seals it under
-     the page's key in a column of the file's row, and counts it as the
-     page's bytes. `getCoworkFile` answers it with `small`, under the
-     same check and headers. `CoworkFile` says whether there is one. The
-     personal Cowork keeps it sealed in a file beside the pieces.
+   - The server checks that it is a JPEG of that size and keeps it with
+     the file. The column it is kept in, its sealing, and that it counts
+     toward the organization's room for files, not a page's bytes, are
+     decided by garam-server's ADR for the drawers bundle. `getCoworkFile`
+     answers it with `small`, under the same check and headers.
+     `CoworkFile` says whether there is one. The personal Cowork keeps it
+     sealed in a file beside the pieces.
    - A file sent without one, a bot's among them, has its icon. The
      server opens no picture to make one.
 9. **A drawer is where access is set, and starts with none of its own.**
@@ -147,6 +155,9 @@ included; its own ADR records what it builds of it.
      be refused, the line says that a manager can move it back. This
      holds for the tree and for "Move…", in the console and the desktop.
      A refused move says that it would give someone more than they have.
+     The answer of a move says whether access changed and which page the
+     moved one now follows, without that page's name for someone who may
+     not see it.
    - **A drawer a person may not read is not there:** no row, no count
      and no name, and its address answers 404 as an unknown one does. A
      page in it cannot be shared past it, since a narrowed page above
@@ -172,7 +183,11 @@ included; its own ADR records what it builds of it.
       refused. The room of its files comes back seven days after it is
       deleted for good.
     - **Versions.** A revert brings the mark back with the rest of the
-      sheet. "With the pages under it" does what it does on any page.
+      sheet. "With the pages under it" does what it does on any page,
+      and takes at most 2,000 pages (`MaxRevertPages`): a drawer past
+      that is refused, and the refusal is shown. The limit is not raised.
+    - **Duplicate.** A copy of a drawer has the mark and the sheet, and
+      none of the pages in it. A file page does not offer Duplicate yet.
     - **A public link, a shared personal page and an export carry the
       drawer's own words** and neither the names nor the contents of
       what it holds. The window for each says so in one line.
@@ -205,8 +220,8 @@ included; its own ADR records what it builds of it.
 
 ## Consequences
 
-- The mark needs no migration. garam-server gains one column, for the
-  small picture, in the table its ADR 0385 adds.
+- The mark needs no migration. Keeping the small picture needs one in
+  garam-server, which its ADR for the drawers bundle decides.
 - A server of the release before drops the mark from a sheet it writes.
   After going back to it, a drawer whose sheet was changed is a page
   until someone marks it again.
@@ -216,8 +231,8 @@ included; its own ADR records what it builds of it.
   drawer, as it does for any page.
 - A page with files costs one more read when it is opened.
 - `api/openapi.yaml` gains a field on the sheet and the draft, a layout,
-  three sort names, a query parameter on two operations, and the small
-  picture.
+  three sort names, a query parameter on two operations, the access a
+  move's answer reports, and the small picture.
 
 ## Not decided
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { block } from "../blocks";
-import { toMarkdown } from "../markdown";
+import { fromMarkdown, toMarkdown } from "../markdown";
 import type { Page, Pages } from "../../port/model";
 import { applyStep, changedPages, pageBack } from "../undo";
 
@@ -97,6 +97,20 @@ describe("undo", () => {
     );
     expect(toMarkdown(out.blocks, () => "A secret")).toBe(
       `[](node:t1)\n${a.text}`,
+    );
+  });
+
+  it("brings back no title that was read of a page nobody asked about", () => {
+    const [titled] = fromMarkdown("[A secret](node:t1)", "me");
+    const out = pageBack(
+      page("x", { blocks: [a] }),
+      page("x", { blocks: [titled, a] }),
+      page("x", { blocks: [a] }),
+    );
+    // The app's tree holds no task.
+    expect(toMarkdown(out.blocks, () => "")).toBe(`[](node:t1)\n${a.text}`);
+    expect(toMarkdown(out.blocks, () => "A page")).toBe(
+      `[A page](node:t1)\n${a.text}`,
     );
   });
 

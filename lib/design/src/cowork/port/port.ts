@@ -40,10 +40,15 @@ export interface ReplyStore {
 
 // What the screens of tasks (ADR-0377) reach. An app that has them gives
 // them all, in `CoworkEnv.tasks` too; one that does not draws no task.
+// A call garam refuses rejects with an Error that holds garam's `code`
+// beside its `status`. Every call ends: one that gets no answer in the
+// time the app gives it rejects with status 0, since a screen waits for
+// it with what was sent held shut.
 export interface TaskPort extends ReplyStore {
   // The tasks the page's body names. One the person may not read is
   // left out, and its line drawn as a page they may not open.
   listPageTasks(page: string): Promise<Task[]>;
+  // Rejects with 400 `cowork.task` for a page that is no task.
   getTask(page: string): Promise<Task>;
   // Every question of the page's task, the first first, those answered
   // and withdrawn included.
@@ -107,7 +112,8 @@ export interface CoworkPort extends Partial<TaskPort> {
 
   // What # offers as a page's name is typed in a line, and @ as a
   // person's or a bot's: the best few first. Without them the two are
-  // letters like any other.
+  // letters like any other. No task is among the pages: the title of one
+  // named in a line would be written in the body (ADR-0377 decision 9).
   findPages?(query: string): Promise<Named[]>;
   findPeople?(query: string): Promise<Named[]>;
 
@@ -149,6 +155,15 @@ export function refusalOf(error: unknown): Refusal {
     return "offline";
   return "failed";
 }
+
+// garam's own name for why it refused a call, where it gave one.
+export const codeOf = (error: unknown): string | undefined =>
+  error &&
+  typeof error === "object" &&
+  "code" in error &&
+  typeof error.code === "string"
+    ? error.code
+    : undefined;
 
 // An answer refused because the question has one already or was
 // withdrawn, with the question as it stands.

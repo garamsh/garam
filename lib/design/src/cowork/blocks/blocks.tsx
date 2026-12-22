@@ -31,11 +31,11 @@ import { typing, useTyping } from "../editor/typing";
 import { useEnv } from "../env/env";
 import { fileBlock } from "../media/media";
 import type { Block, Page, TaskDraft, ViewType } from "../port/model";
-import { type Refusal, refusalOf } from "../port/port";
+import { codeOf, refusalOf } from "../port/port";
 import { cut, MAX_TITLE, taskOf } from "../task/draft";
 import { QuestionCard } from "../task/question";
 import { DraftLine, TaskLine } from "../task/task-line";
-import { doneSending, sentAs, takeToSend } from "../task/sending";
+import { refuseSending, sentAs, takeToSend } from "../task/sending";
 import { useDrafts } from "../task/use-drafts";
 import { useOpened } from "../task/use-opened";
 import { usePageTasks } from "../task/use-page-tasks";
@@ -154,8 +154,8 @@ export function Blocks({
     try {
       put(await taskEnv.port.getTask(ref));
     } catch (error) {
-      if (!(error instanceof Error && "status" in error)) return;
-      if (error.status !== 404 || writable.current !== page.id) return;
+      if (codeOf(error) !== "cowork.task" || writable.current !== page.id)
+        return;
       const next = latest.current.map((b) =>
         b.type === "page" && b.ref === ref && b.task
           ? { ...b, task: undefined, source: undefined }
@@ -260,8 +260,8 @@ export function Blocks({
   useLayoutEffect(() => {
     settle.current = settleDraft;
   });
-  const sendTask = async (draft: TaskDraft): Promise<Refusal | undefined> => {
-    if (!taskEnv || !takeToSend(draft.id)) return undefined;
+  const sendTask = async (draft: TaskDraft) => {
+    if (!taskEnv || !takeToSend(draft.id)) return;
     try {
       const task = await taskEnv.port.createTask(taskOf(draft));
       // The page was left, or shows an old version, by the time it was
@@ -269,15 +269,13 @@ export function Blocks({
       if (writable.current !== draft.page) {
         drafts.keep({ ...draft, sent: task.page });
         sentAs(draft.id, task.page);
-        return undefined;
+        return;
       }
       put(task);
       setOpened(null);
       focusTask.current = settle.current(draft, task.page);
-      return undefined;
     } catch (error) {
-      doneSending(draft.id);
-      return refusalOf(error);
+      refuseSending(draft.id, refusalOf(error));
     }
   };
   const sent = drafts.drafts.find((d) => d.sent !== undefined);
@@ -722,6 +720,7 @@ export function Blocks({
               }}
               send={sendTask}
               sending={drafts.sending.has(d.id)}
+              failed={drafts.refused.get(d.id)}
               unkept={drafts.unkept.has(d.id)}
             />
           ));

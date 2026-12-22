@@ -20,7 +20,7 @@ export function useOpened(refs: string[]): Map<string, string | null> {
     let current = true;
     const answer = (ref: string, title: string | null) =>
       setAnswers((was) => new Map(was).set(ref, title));
-    void (async () => {
+    const ask = async () => {
       // One after another: a body may name many.
       for (const ref of wanted.split(" ")) {
         if (!current) return;
@@ -36,9 +36,14 @@ export function useOpened(refs: string[]): Map<string, string | null> {
           else asked.current.delete(ref);
         }
       }
-    })();
+    };
+    // One that was not read is asked for as the person comes back.
+    const again = () => void ask();
+    addEventListener("focus", again);
+    void ask();
     return () => {
       current = false;
+      removeEventListener("focus", again);
     };
   }, [port, wanted]);
   return answers;

@@ -102,6 +102,7 @@ export function DraftLine({
   discard,
   send,
   sending,
+  failed,
   unkept,
 }: {
   draft: TaskDraft;
@@ -109,8 +110,9 @@ export function DraftLine({
   setOpen: (open: boolean) => void;
   keep: (draft: TaskDraft) => void;
   discard: () => void;
-  send: (draft: TaskDraft) => Promise<Refusal | undefined>;
+  send: (draft: TaskDraft) => Promise<void>;
   sending: boolean;
+  failed?: Refusal;
   unkept: boolean;
 }) {
   const { t } = useTaskEnv();
@@ -130,6 +132,7 @@ export function DraftLine({
           discard={discard}
           send={send}
           sending={sending}
+          failed={failed}
           unkept={unkept}
           close={() => setOpen(false)}
         />

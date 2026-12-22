@@ -58,6 +58,7 @@ export function QuestionCard({
     text: written,
     setText: setWritten,
     unkept,
+    unread,
   } = useUnsent(`answer/${given.id}`, port);
   const end = useRef<HTMLParagraphElement>(null);
 
@@ -218,6 +219,11 @@ export function QuestionCard({
             </Button>
           )}
         </>
+      )}
+      {unread && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("question.unsentUnread")}
+        </p>
       )}
       {unkept && (
         <p role="status" className="text-xs text-muted-foreground">

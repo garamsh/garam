@@ -11,6 +11,8 @@ const unsent = new Map<string, string>();
 const asked = new Set<string>();
 // Those the store could not keep as they are now.
 const unkept = new Set<string>();
+// Those whose store could not say what it holds.
+const unread = new Set<string>();
 // Moves each time everything is forgotten.
 let forgotten = 0;
 
@@ -29,6 +31,7 @@ export function forgetUnsent() {
   unsent.clear();
   asked.clear();
   unkept.clear();
+  unread.clear();
 }
 
 // Two texts written about one thing: neither is dropped for the other.
@@ -38,6 +41,13 @@ const both = (one: string, other: string) =>
 async function put(key: string, text: string, store?: ReplyStore) {
   unsent.set(key, text);
   const since = forgotten;
+  // What the store holds is read before it is written over.
+  if (store && unread.has(key)) {
+    await bring(key, store);
+    if (since !== forgotten) return;
+    if (unread.has(key)) return void unkept.add(key);
+    text = unsent.get(key) ?? "";
+  }
   try {
     await (text ? store?.keepReply(key, text) : store?.dropReply(key));
     unkept.delete(key);
@@ -51,6 +61,7 @@ async function put(key: string, text: string, store?: ReplyStore) {
 async function bring(key: string, store: ReplyStore) {
   if (asked.has(key)) return;
   asked.add(key);
+  unread.delete(key);
   const since = forgotten;
   try {
     const kept = await store.readReply(key);
@@ -59,8 +70,10 @@ async function bring(key: string, store: ReplyStore) {
     if (now === undefined) unsent.set(key, kept);
     else if (now) await put(key, both(kept, now), store);
   } catch {
-    // It is asked again by the next window.
-    if (since === forgotten) asked.delete(key);
+    // It is asked again as something is written, or by the next window.
+    if (since !== forgotten) return;
+    asked.delete(key);
+    unread.add(key);
   }
 }
 
@@ -77,6 +90,8 @@ export function useUnsent(
   setText: (text: string) => void;
   // Whether the store failed to keep it.
   unkept: boolean;
+  // Whether what it holds from before could not be read.
+  unread: boolean;
 } {
   const [, redraw] = useState(0);
   const [loose, setLoose] = useState("");
@@ -108,5 +123,6 @@ export function useUnsent(
       redraw((n) => n + 1);
     },
     unkept: !!key && unkept.has(key),
+    unread: !!key && unread.has(key),
   };
 }

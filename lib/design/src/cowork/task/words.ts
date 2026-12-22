@@ -18,6 +18,7 @@ export type TaskWord =
   | "task.text"
   | "task.discard"
   | "task.send"
+  | "task.sending"
   | "task.buttons"
   | "task.button"
   | "task.buttonKind"
@@ -34,5 +35,6 @@ export type TaskWord =
   | "question.answered"
   | "question.withdrawn"
   | "question.unsent"
+  | "question.unsentUnread"
   | "question.copy"
   | "question.withdraw";

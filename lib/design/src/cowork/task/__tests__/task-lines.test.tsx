@@ -153,6 +153,22 @@ describe("a task's line in a body", () => {
     expect(go).toHaveBeenLastCalledWith("under");
   });
 
+  it("is asked for again, where it was not read, as the person comes back", async () => {
+    const tasks = taskEnv();
+    tasks.port.getPage.mockRejectedValueOnce(
+      Object.assign(new Error("offline"), { status: 0 }),
+    );
+    show("[](node:under)", tasks);
+    await waitFor(() => expect(tasks.port.getPage).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(screen.queryByText("under")).toBeNull();
+    fireEvent.focus(window);
+    expect(await line(/^under$/)).toBeVisible();
+    fireEvent.focus(window);
+    await act(async () => {});
+    expect(tasks.port.getPage).toHaveBeenCalledTimes(2);
+  });
+
   it("claims nothing of a line while the tasks could not be read", async () => {
     const tasks = taskEnv();
     tasks.port.listPageTasks.mockRejectedValue(new TypeError("offline"));
@@ -230,6 +246,8 @@ describe("a page picked for a line", () => {
   it.each([
     new TypeError("offline"),
     Object.assign(new Error("no"), { status: 403 }),
+    Object.assign(new Error("none"), { status: 404 }),
+    Object.assign(new Error("bad"), { status: 400, code: "invalid" }),
   ])("is written with no title where nobody can say (%s)", async (error) => {
     const tasks = taskEnv();
     tasks.port.getTask.mockRejectedValue(error);
@@ -434,6 +452,7 @@ describe("a new task", () => {
     await userEvent.click(button(/Deploy/));
     expect(button("task.send")).toBeDisabled();
     expect(button("task.discard")).toBeDisabled();
+    expect(screen.getByText("task.sending")).toBeVisible();
     await act(async () => answer());
     await waitFor(() => expect(body()).toBe("first\n[](node:made)\nlast"));
     expect(tasks.port.createTask).toHaveBeenCalledTimes(1);
@@ -513,6 +532,27 @@ describe("a new task", () => {
     );
     expect(field("task.title")).toHaveValue("Deploy");
     expect(body()).toBe("first\n\nlast");
+  });
+
+  it("says why it was refused also in a window opened after that", async () => {
+    let refuse = () => {};
+    const tasks = taskEnv();
+    tasks.port.createTask.mockImplementationOnce(
+      () =>
+        new Promise((_, no) => {
+          refuse = () => no(Object.assign(new Error("late"), { status: 0 }));
+        }),
+    );
+    await drafted(tasks);
+    await userEvent.type(field("task.title"), "Deploy");
+    await userEvent.click(button("task.send"));
+    await userEvent.keyboard("{Escape}");
+    await act(async () => refuse());
+    await userEvent.click(button(/Deploy/));
+    expect(screen.getByRole("alert")).toHaveTextContent("task.failed.offline");
+    expect(screen.queryByText("task.sending")).toBeNull();
+    await userEvent.click(button("task.send"));
+    await waitFor(() => expect(body()).toBe("first\n[](node:made)\nlast"));
   });
 
   it("is not sent past its limits, and says why", async () => {

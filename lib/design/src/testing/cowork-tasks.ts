@@ -53,7 +53,11 @@ export function taskEnv(
     listPageTasks: vi.fn(async () => tasks),
     getTask: vi.fn(async (page: string) => {
       const task = tasks.find((x) => x.page === page);
-      if (!task) throw Object.assign(new Error("none"), { status: 404 });
+      if (!task)
+        throw Object.assign(new Error("not a task"), {
+          status: 400,
+          code: "cowork.task",
+        });
       return task;
     }),
     listQuestions: vi.fn(async () => questions),

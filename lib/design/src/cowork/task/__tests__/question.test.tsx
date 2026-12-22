@@ -92,6 +92,13 @@ describe("a question", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
+  it("says what was written in it before could not be read", async () => {
+    const tasks = taskEnv();
+    tasks.port.readReply.mockRejectedValue(new Error("busy"));
+    card(makeQuestion("q-unread"), tasks);
+    expect(await screen.findByText("question.unsentUnread")).toBeVisible();
+  });
+
   it.each(["answered", "withdrawn"])(
     "keeps what was being written where it was %s meanwhile, to copy or throw away",
     async (how) => {

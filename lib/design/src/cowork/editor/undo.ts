@@ -106,11 +106,15 @@ export function pageBack(now: Page, want: Page, had: Page): Page {
       b.task && b.ref ? [b.ref] : [],
     ),
   );
-  out.blocks = linesBack(now.blocks, want.blocks, had.blocks).map((b) =>
-    b.type === "page" && !b.task && tasks.has(b.ref ?? "")
-      ? { ...b, task: true }
-      : b,
-  );
+  const stood = new Set(now.blocks.map((b) => b.id));
+  out.blocks = linesBack(now.blocks, want.blocks, had.blocks).map((b) => {
+    if (b.type !== "page" || b.task) return b;
+    if (tasks.has(b.ref ?? "")) return { ...b, task: true };
+    // One brought back is not written as it was read: nobody may have
+    // asked yet whether it is a task. It takes the title the app has for
+    // it, whose tree holds no task.
+    return stood.has(b.id) ? b : { ...b, source: undefined };
+  });
   return out;
 }
 

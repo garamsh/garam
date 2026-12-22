@@ -173,7 +173,12 @@ and Notifications. Tasks holds the personal space's and the
 organizations' tasks of the person in one list by stage, done ones folded
 at the end, and a task unfolds beside the list with the shared question
 part; where the organizations cannot be read the personal tasks are
-listed, the screen says so, and a task already open stays open. The
+listed, the screen says so, and a task already open stays open. A
+task's row, head and reply box name whom it is with and never the
+person: whoever asks where a question makes it their turn, whoever gave
+it where it was given to them, and whoever has it where they gave it. A
+comment being written keeps the box at the foot when a question comes,
+which then takes its answer under its own buttons. The
 Inbox's row of the menu counts the tasks that are the person's turn and
 the held tasks and comments, read again as one is answered, moved or
 decided.

@@ -8,8 +8,11 @@ export function usePartyName() {
   const { viewer } = useEnv();
   const { t } = useTaskEnv();
   const name = useName();
-  return (who: Party) =>
-    who.id === viewer ? t("task.me") : who.name || name(who.id);
+  return (who: Party) => {
+    const own = who.name || name(who.id);
+    // The word for "me" takes the name, for an app that shows both.
+    return who.id === viewer ? t("task.me", { name: own }) : own;
+  };
 }
 
 export function PartyChip({ who, size }: { who: Party; size?: number }) {

@@ -84,6 +84,11 @@ type Message struct {
 	// none: the task it gives may call only what that automation allows
 	// (ADR-0320).
 	Automation string `json:"-"`
+	// Own says the owner wrote the message themselves in the app. What
+	// the hub sends as the owner, a meeting's start, an automation's
+	// firing or the fixed words of Check tasks now among it, is not: that
+	// is the default (ADR-0377 decision 6).
+	Own bool `json:"-"`
 	// Standing is where the sender stands to the recipient's
 	// organization, as the message server marked mail it carried here:
 	// one of the Standing values, and empty for a message no server
@@ -151,6 +156,9 @@ type Draft struct {
 	// Automation is the automation whose firing this is, empty for
 	// none. Only the hub's automations set it.
 	Automation string
+	// Own says the owner wrote the message themselves. Only the app's own
+	// screen sets it, and it holds for the owner's messages alone.
+	Own bool
 }
 
 // Mail is one mail of an inbox.

@@ -40,6 +40,11 @@ type Service interface {
 	// sender: the owner from none, a bot from the task it has in hand.
 	// Else it answers ErrNoTask.
 	InHand(ctx context.Context, who, task string) error
+	// OwnersChat says whether the task bot acts from, which it has in
+	// hand, is a chat the owner wrote it themselves (Draft.Own): one the
+	// hub sent as the owner, an automation's firing or a meeting's start,
+	// is not. Any other task is ErrNoTask.
+	OwnersChat(ctx context.Context, bot, task string) (bool, error)
 	// Conversation answers the default chat between the two
 	// participants, a task's result to a bot, which is mail, included.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
@@ -86,6 +91,12 @@ type Service interface {
 	// secret's own sites decide for the PC, and an organization the bot
 	// is shown to may refuse a host.
 	ReachSite(ctx context.Context, bot, host string) error
+	// ReachInTask says whether what bot gives or asks the participant to
+	// in a task may go now, as its mail to them would: held is one that
+	// waits for the owner first, and ErrDenied one that never goes. Each
+	// call answered counts to the bot's limit of mail in an hour, held or
+	// not, as a mail does.
+	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
 	// Requests answers the grant requests waiting for the owner.
 	Requests(ctx context.Context) ([]Request, error)
 	// Grant adds the grant the request id asks for.
@@ -96,15 +107,10 @@ type Service interface {
 	// without a grant.
 	DeclineAll(ctx context.Context, action permission.Action, resource string) error
 
-	// AskOwner keeps a choice bot asks the owner: the question and the
-	// choices it offers, leave and reply where none are named. A retry is
-	// offered only to a bot with a task in hand, which it runs again.
-	AskOwner(ctx context.Context, bot, question string, choices []Choice) (Ask, error)
 	// Asks answers the asks the owner has not answered, oldest first.
 	Asks(ctx context.Context) ([]Ask, error)
-	// AnswerAsk closes the open ask id with a choice it offers; a retry
-	// gives the bot its task again as the owner's chat. An ask answered
-	// before is ErrUnknown.
+	// AnswerAsk closes the open ask id with a choice it offers. An ask
+	// answered before is ErrUnknown.
 	AnswerAsk(ctx context.Context, id string, choice Choice) (Ask, error)
 	// AskToRegister keeps bot's ask that the owner send o, an
 	// application to register one of the owner's bots with an
@@ -199,6 +205,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 
 	m := s.message(d.Kind, sender.ID, recipient.ID, d.Body, d.RepliedTo)
 	m.Uploads, m.Automation = uploads, d.Automation
+	m.Own = d.Own && sender.ID == participant.OwnerID
 	for _, u := range uploads {
 		m.Files = append(m.Files, FileInfo{Name: u.Name, Type: u.Type, Size: int64(len(u.Data))})
 	}
@@ -272,6 +279,16 @@ func (s *service) InHand(ctx context.Context, who, task string) error {
 	}
 	_, err := s.inHand(ctx, who, task, "act")
 	return err
+}
+
+// OwnersChat implements Service.
+func (s *service) OwnersChat(ctx context.Context, bot, task string) (bool, error) {
+	running, err := s.inHand(ctx, bot, task, "act")
+	if err != nil {
+		return false, err
+	}
+	m := running.Message
+	return m.Kind == KindChat && m.Sender == participant.OwnerID && m.Own && m.Automation == "", nil
 }
 
 // inHand answers bot's task in hand where task names it, and else

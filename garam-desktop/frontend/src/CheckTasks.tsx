@@ -5,14 +5,15 @@ import type { HubCore } from "./hub";
 import { useT } from "./i18n";
 import { message } from "./message";
 
-// Has a bot look at its tasks now (ADR 0377): the owner's chat with a
-// fixed instruction. It is the owner's own press, so it reaches a bot
-// whatever it is signed in with.
+// Has a bot look at its tasks now (ADR 0377): a chat with a fixed
+// instruction. It is the owner's own press, so it reaches a bot whatever
+// it is signed in with, and not their own words, so what the bot gives
+// another for it is held as from any other task.
 export function CheckTasks({
   core,
   to,
 }: {
-  core: Pick<HubCore, "send">;
+  core: Pick<HubCore, "checkTasks">;
   // A bot of this PC by its name, or a cluster's by its grn.
   to: string;
 }) {
@@ -22,7 +23,7 @@ export function CheckTasks({
   const check = () => {
     setState("sending");
     setFailure(undefined);
-    core.send(to, t("checkTasks.instruction")).then(
+    core.checkTasks(to, t("checkTasks.instruction")).then(
       () => setState("sent"),
       (error: unknown) => {
         setState("idle");

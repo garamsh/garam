@@ -89,6 +89,10 @@ func TestMessageService_ChatsWithAClusterBotOnThePlatformAndNotInTheHub(t *testi
 	assert.Equal(t, clusterHelper, got[1].Sender, "the bot's answer is the bot's")
 	assert.Equal(t, participant.OwnerID, got[1].Recipient)
 
+	_, err = s.CheckTasks(t.Context(), clusterHelper, "look at your tasks")
+	require.NoError(t, err)
+	assert.Equal(t, "look at your tasks", chat.said[2].Body)
+
 	_, err = s.SendMessageWithFiles(t.Context(), clusterHelper, "with a file", []message.Upload{{Name: "a.txt"}})
 	assert.ErrorIs(t, err, app.ErrClusterBotFiles)
 }

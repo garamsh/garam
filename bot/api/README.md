@@ -19,3 +19,5 @@ This directory is a Go module of its own, so a consumer imports an interface wit
 
 `publicaddr/` is no interface and states no requirement: it is the function that decides whether an address is a public destination, which implementations of interface 3's NET-1 and interface 8's SEC-4 in garam-bot decide it with.
 
+`tasktool/` is no interface and states no requirement either: it is the task tools a bot is served (garam ADR-0377 decision 13), their names, schemas, calls and the form of their answers, which each program that serves a bot its tools calls with the tasks of its own Cowork.
+

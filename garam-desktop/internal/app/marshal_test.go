@@ -39,6 +39,7 @@ func TestMarshalError_RefusalsTheScreensTellApartCarryTheirStatus(t *testing.T) 
 		"may not":     {errorx.New(errorx.KindPermissionDenied, "no"), `{"status":403}`},
 		"moved on":    {errorx.New(errorx.KindFailedPrecondition, "moved on"), `{"status":409}`},
 		"stale here":  {document.ErrStalePage, `{"code":"cowork.stale","status":409}`},
+		"gone":        {errorx.New(errorx.KindNotFound, "no such page"), `{"status":404}`},
 		"not reached": {errorx.Wrap(errors.New("dial"), "reach", errorx.KindUnavailable), `{"status":0}`},
 	}
 	for name, c := range cases {

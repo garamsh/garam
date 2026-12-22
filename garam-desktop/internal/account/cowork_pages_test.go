@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 func TestOrgPages_WalksEveryLevelAndLeavesTheReservedOut(t *testing.T) {
@@ -42,4 +43,17 @@ func TestOrgTrashPage_ReadsARefusal(t *testing.T) {
 	c := api.client(t)
 
 	assert.Error(t, c.OrgTrashPage(t.Context(), "acme", "a"))
+}
+
+// A server without the route says nothing to read: the person is told so,
+// and it is not taken for the network being down.
+func TestOrgRestorePage_ReadsABare404AsAServerWithoutTheRoute(t *testing.T) {
+	api := &coworkAPI{bare: true}
+	c := api.client(t)
+
+	err := c.OrgRestorePage(t.Context(), "acme", "a")
+
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, "server.unsupported", code, "%v", err)
+	assert.False(t, errorx.IsKind(err, errorx.KindUnavailable))
 }

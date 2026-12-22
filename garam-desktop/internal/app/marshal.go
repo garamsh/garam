@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -18,8 +19,8 @@ type codedError struct {
 }
 
 // statusOf answers the status the shared screens' port reads: 403 where
-// the person may not, 409 where the page has moved on, 0 where the
-// platform was not reached, and nil for any other error.
+// the person may not, 404 where there is no such thing to read, 409 where
+// the page has moved on, 0 where the platform was not reached, and nil for any other error.
 func statusOf(err error) *int {
 	var status int
 	switch errorx.KindOf(err) {
@@ -27,6 +28,13 @@ func statusOf(err error) *int {
 		status = http.StatusForbidden
 	case errorx.KindFailedPrecondition:
 		status = http.StatusConflict
+	case errorx.KindNotFound:
+		// Only a Cowork read is told by it: a coded error of another
+		// domain says itself what was not found.
+		if code, _, ok := errorx.CodeOf(err); ok && !strings.HasPrefix(code, "cowork.") {
+			return nil
+		}
+		status = http.StatusNotFound
 	case errorx.KindUnavailable:
 		status = 0
 	default:

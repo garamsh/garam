@@ -46,6 +46,21 @@ func (s *Store) visible(p page.Page) bool {
 	return true
 }
 
+// inTrash says whether p, or a page it is under, is in the trash.
+func (s *Store) inTrash(p page.Page) bool {
+	for range 64 {
+		if p.TrashedAt != nil {
+			return true
+		}
+		up, ok := s.pages[p.Parent]
+		if !ok {
+			return false
+		}
+		p = up
+	}
+	return false
+}
+
 // pageByID answers the page id the page operations may write.
 func (s *Store) pageByID(id string) (page.Page, error) {
 	p, ok := s.pages[id]
@@ -93,13 +108,18 @@ func (s *Store) siblings(parent string) []page.Page {
 }
 
 // Pages answers every page outside the trash and the bots' memory, or
-// those in the trash, without their bodies, in their order.
+// those in the trash, without their bodies, in their order. A page under
+// one in the trash is in neither: it goes and comes with that one.
 func (s *Store) Pages(_ context.Context, trashed bool) ([]document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []document.CoworkPage{}
 	for _, p := range s.pages {
-		if (p.TrashedAt != nil) == trashed && s.visible(p) {
+		listed := !s.inTrash(p)
+		if trashed {
+			listed = p.TrashedAt != nil
+		}
+		if listed && s.visible(p) {
 			out = append(out, s.coworkPage(p, false))
 		}
 	}

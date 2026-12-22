@@ -640,6 +640,12 @@ func lastSegment(g string) string { return g[strings.LastIndex(g, "/")+1:] }
 func refusal(resp *http.Response, body []byte) error {
 	var e platformsdk.Error
 	if json.Unmarshal(body, &e) != nil || e.Detail == nil || *e.Detail == "" {
+		// A server without the route answers 404 with no problem to
+		// read: it was reached, so it is not the outage the others are.
+		if resp.StatusCode == http.StatusNotFound {
+			return errorx.NewWithCode(errorx.KindUnknown, "server.unsupported",
+				"the server does not have this yet", nil)
+		}
 		return errorx.New(errorx.KindUnavailable, fmt.Sprintf("the API answered %s", resp.Status))
 	}
 	kind := errorx.KindUnknown

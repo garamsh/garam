@@ -89,6 +89,21 @@ func TestTrashPage_IsRestoredOrPurgedWithWhatItHolds(t *testing.T) {
 	assert.ErrorIs(t, err, document.ErrUnknownNode)
 }
 
+func TestPages_LeavesOutWhatIsUnderAPageInTheTrash(t *testing.T) {
+	s, _ := open(t)
+	a := createPage(t, s, "", "", "a")
+	b := createPage(t, s, a.ID, "", "b")
+	createPage(t, s, b.ID, "", "c")
+
+	require.NoError(t, s.TrashPage(t.Context(), "owner", a.ID))
+
+	kept, err := s.Pages(t.Context(), false)
+	require.NoError(t, err)
+	assert.Empty(t, kept)
+	require.NoError(t, s.RestorePage(t.Context(), "owner", a.ID))
+	assert.Equal(t, []string{"b"}, titles(t, s, a.ID))
+}
+
 func TestSetPageValues_ChecksAgainstTheParentsProperties(t *testing.T) {
 	s, _ := open(t)
 	parent := createPage(t, s, "", "", "plans")

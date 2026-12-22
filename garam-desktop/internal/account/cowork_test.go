@@ -24,6 +24,7 @@ import (
 // for "rev"; and a purge, refused for "m". The
 // sign-in routes are shopAPI's.
 type coworkAPI struct {
+	bare    bool
 	signIn  shopAPI
 	created string
 	changed string
@@ -55,6 +56,9 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api")
 	w.Header().Set("Content-Type", "application/json")
 	switch {
+	case c.bare && !strings.HasPrefix(path, "/v1/auth/") && !issuertest.Handles(path):
+		// A server without the route: no problem to read.
+		http.NotFound(w, r)
 	case strings.HasPrefix(path, "/v1/auth/") || issuertest.Handles(path):
 		c.signIn.ServeHTTP(w, r)
 	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/nodes":

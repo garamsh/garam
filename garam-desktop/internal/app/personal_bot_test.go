@@ -32,16 +32,12 @@ type garamBots struct {
 	serial int
 }
 
-func (g *garamBots) PersonalBotGRNs(context.Context) (map[string]string, error) {
-	if g.down != nil {
-		return nil, g.down
-	}
-	return g.held, nil
-}
-
 func (g *garamBots) DeclarePersonalBot(_ context.Context, name string) (string, error) {
 	if g.down != nil {
 		return "", g.down
+	}
+	if held, ok := g.held[name]; ok {
+		return held, nil
 	}
 	g.serial++
 	g.held[name] = fmt.Sprintf("grn:root/iam/bot/%s-%d", name, g.serial)
@@ -54,7 +50,7 @@ func (g *garamBots) PersonalBots(context.Context) ([]account.PersonalBot, error)
 	}
 	var bots []account.PersonalBot
 	for name, grn := range g.held {
-		bots = append(bots, account.PersonalBot{Name: name, GRN: grn})
+		bots = append(bots, account.PersonalBot{Name: name, GRN: grn, PC: "this-pc"})
 	}
 	return bots, nil
 }

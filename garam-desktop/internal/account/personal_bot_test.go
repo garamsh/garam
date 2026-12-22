@@ -2,8 +2,10 @@ package account_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,7 +50,7 @@ func (h *personalHost) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // personalAPI is a fake garam whose personal bots routes are host's.
-func personalAPI(t *testing.T, host *personalHost) (account.RegisteredBots, *httptest.Server) {
+func personalAPI(t *testing.T, host http.Handler) (account.RegisteredBots, *httptest.Server) {
 	t.Helper()
 	garam := newFake()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -103,4 +105,136 @@ func TestPersonalBots_RefuseAGRNThatIsNoPersonalBots(t *testing.T) {
 		assert.True(t, errorx.IsKind(err, errorx.KindInvalidArgument), grn)
 	}
 	assert.Empty(t, host.seen, "nothing reached garam")
+}
+
+// recordHost is garam's records of the person's bots, as
+// declarePersonalBot and deletePersonalBot say it keeps them. before
+// makes it a garam that reads no PC.
+type recordHost struct {
+	bots   []map[string]any
+	before bool
+	serial int
+}
+
+func (h *recordHost) add(name, pc string) string {
+	h.serial++
+	grn := fmt.Sprintf("grn:root/iam/bot/b%d", h.serial)
+	bot := map[string]any{"grn": grn, "name": name, "createdAt": time.Unix(int64(h.serial), 0).UTC()}
+	if pc != "" {
+		bot["pc"] = pc
+	}
+	h.bots = append(h.bots, bot)
+	return grn
+}
+
+func (h *recordHost) grns() []string {
+	grns := []string{}
+	for _, b := range h.bots {
+		grns = append(grns, b["grn"].(string))
+	}
+	return grns
+}
+
+func (h *recordHost) declare(name, pc string) (map[string]any, int) {
+	if h.before {
+		h.add(name, "")
+		return h.bots[len(h.bots)-1], http.StatusCreated
+	}
+	for _, want := range []any{pc, nil} {
+		for _, b := range h.bots {
+			if b["name"] == name && b["pc"] == want {
+				b["pc"] = pc
+				return b, http.StatusOK
+			}
+		}
+	}
+	h.add(name, pc)
+	return h.bots[len(h.bots)-1], http.StatusCreated
+}
+
+func (h *recordHost) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	switch r.Method {
+	case http.MethodGet:
+		_ = json.NewEncoder(w).Encode(map[string]any{"bots": h.bots})
+	case http.MethodPost:
+		var said struct{ Name, PC string }
+		_ = json.NewDecoder(r.Body).Decode(&said)
+		bot, status := h.declare(said.Name, said.PC)
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(bot)
+	case http.MethodDelete:
+		slug := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+		i := slices.IndexFunc(h.bots, func(b map[string]any) bool { return b["grn"] == "grn:root/iam/bot/"+slug })
+		if pc := h.bots[i]["pc"]; pc != nil && pc != r.URL.Query().Get("pc") {
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"code":"bot.other_pc","message":"the bot is of another PC"}`))
+			return
+		}
+		h.bots = slices.Delete(h.bots, i, i+1)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+const (
+	thisPC  = "this-0123456789abcdef"
+	otherPC = "other-0123456789abcdef"
+)
+
+func recordsOf(t *testing.T, host *recordHost) account.RegisteredBots {
+	t.Helper()
+	bots, srv := personalAPI(t, host)
+	signIn(t, bots.Client, srv)
+	bots.PC = thisPC
+	return bots
+}
+
+func TestPersonalBots_AreThoseOfThisPCAndOnesThatNameNone(t *testing.T) {
+	host := &recordHost{}
+	others := host.add("pat", otherPC)
+	host.add("pat", "")
+	own := host.add("pat", thisPC)
+	free := host.add("kim", "")
+	host.add("lee", otherPC)
+	bots := recordsOf(t, host)
+
+	listed, err := bots.PersonalBots(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []account.PersonalBot{
+		{Name: "pat", GRN: own, PC: thisPC}, {Name: "kim", GRN: free},
+	}, listed, "one that names no PC is not this PC's where it has its own of the name")
+
+	require.NoError(t, bots.DeletePersonalBot(t.Context(), own))
+	assert.Error(t, bots.DeletePersonalBot(t.Context(), others), "another PC's is refused")
+	assert.Contains(t, host.grns(), others)
+}
+
+func TestDeclarePersonalBot_IsOneRecordForThisPCAndTakesOneThatNamesNone(t *testing.T) {
+	host := &recordHost{}
+	others, free := host.add("pat", otherPC), host.add("kim", "")
+	bots := recordsOf(t, host)
+
+	first, err := bots.DeclarePersonalBot(t.Context(), "pat")
+	require.NoError(t, err)
+	assert.NotEqual(t, others, first, "a bot of the name on another PC is another bot")
+	again, err := bots.DeclarePersonalBot(t.Context(), "pat")
+	require.NoError(t, err)
+	assert.Equal(t, first, again)
+	taken, err := bots.DeclarePersonalBot(t.Context(), "kim")
+	require.NoError(t, err)
+	assert.Equal(t, free, taken)
+	assert.Equal(t, []string{others, free, first}, host.grns())
+}
+
+func TestDeclarePersonalBot_LeavesNoSecondRecordAtAGaramThatReadsNoPC(t *testing.T) {
+	host := &recordHost{before: true}
+	bots := recordsOf(t, host)
+
+	first, err := bots.DeclarePersonalBot(t.Context(), "pat")
+	require.NoError(t, err)
+	again, err := bots.DeclarePersonalBot(t.Context(), "pat")
+	require.NoError(t, err)
+
+	assert.Equal(t, first, again)
+	assert.Equal(t, []string{first}, host.grns())
 }

@@ -1161,10 +1161,11 @@ signs.
   bind, which keeps the list the token requests are answered from; a
   GRN two local bots hold is bound to neither.
 - A personal bot is declared to garam as it is made, from the bot form
-  and the participants' service, and never over a record garam held
-  before: that one is deleted first. Its record is deleted with it,
-  and a deletion that fails is kept in a list and retried at the next
-  start and sign-in (`internal/app/personal_bot.go`). Its on/off switch is garam's alone,
+  and the participants' service, and never over a record garam held for
+  this PC before: that one is deleted first. Its record is deleted with
+  it, and a deletion that fails is kept in a list and retried at the
+  next start and sign-in (`internal/app/personal_bot.go`). Its on/off
+  switch is garam's alone,
   read from the list and set with the switch routes. "Disconnect this
   device" revokes the session and empties the keychain of the session
   and the device key whether or not garam answers
@@ -1180,14 +1181,16 @@ signs.
 - A registered bot's credential and its `registered-bot/<id>` keyring
   entries go: the desktop keeps and reads none, and deletes the entries
   an earlier release wrote at each start (ADR-0374).
-- The desktop declares a bot to garam when it makes one.
-- **Decided, not built:** a declaration names the PC by an ID it drew,
-  and a PC binds, replaces and deletes its own records alone. The record
-  keeps the name the PC signed in with, to be shown to the owner and to
-  decide nothing
+- The desktop declares a bot to garam when it makes one, and every
+  personal bot again at each start and sign-in.
+- A declaration names the PC by an ID it drew once and keeps in the
+  hub's database (`internal/store/pc.go`), and a PC binds, replaces and
+  deletes its own records alone (ADR-0398 decision 15). It takes a
+  record of the name that names no PC. The record keeps the name the PC
+  signed in with, to be shown to the owner and to decide nothing
   ([ADR-0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)).
-  A personal bot's token for garam's own routes names the errand it is
-  for (ADR-0398 decisions 13 and 15).
+- **Decided, not built:** a personal bot's token for garam's own routes
+  names the errand it is for (ADR-0398 decision 13).
 - Three switches stop a bot: its owner, this PC's session, and the one
   bot, which is apart from the daemon's stop flag.
 

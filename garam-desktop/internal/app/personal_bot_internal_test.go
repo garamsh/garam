@@ -183,6 +183,16 @@ func TestPersonalBotService_KeepsADeletionMadeSignedOutAndDeletesItAtTheNextSign
 
 func removedPath(r *PersonalRemovals) string { return r.path }
 
+func TestPersonalBotService_DeclaresEveryBotAgainAfterASignInSoTheRecordTakesTheSessionsName(t *testing.T) {
+	i := &identity{held: map[string]string{"pat": "grn:root/iam/bot/p1"}}
+	s := personalService(i, place.Bot{Name: "pat"}, place.Bot{Name: "ann-local"})
+
+	s.Retry(t.Context())
+
+	assert.Equal(t, []string{"pat"}, i.declared, "a registered bot is the organization's")
+	assert.Equal(t, "grn:root/iam/bot/p1", i.held["pat"])
+}
+
 func TestPersonalBotService_ShowsADeletionThatFailedAndTheBotsNotDeclared(t *testing.T) {
 	i := &identity{held: map[string]string{"gone": "grn:root/iam/bot/g1"}}
 	local := &madeLocal{bots: []place.Bot{{Name: "late"}}}

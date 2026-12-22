@@ -101,7 +101,12 @@ func main() {
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))
 	hub.Applications.Through(registeredBots)
-	personalBots := app.NewPersonalBotService(local, hub.Registered, account.RegisteredBots{Client: signedIn}, hub.PersonalRemovals)
+	pc, err := store.PC(context.Background(), db)
+	if err != nil {
+		log.Fatal(err)
+	}
+	garam := account.RegisteredBots{Client: signedIn, PC: pc}
+	personalBots := app.NewPersonalBotService(local, hub.Registered, garam, hub.PersonalRemovals)
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
 	go personalBots.Retry(context.Background())
@@ -112,12 +117,13 @@ func main() {
 		log.Fatal(err)
 	}
 	unsent := cowork.Unsent()
-	garam := account.RegisteredBots{Client: signedIn}
 	reporter := presence.NewService(local, app.NewPresenceRoster(hub.Registered, garam, hub.PersonalRemovals),
 		app.NewPresenceWork(hub.Messages, hub.HeldTasks), app.NewPresenceRunner(garam), hub.Registered, place.ClockSleep, time.Now)
 	hooks := app.AccountHooks{SignedIn: func(ctx context.Context) {
 		reporter.Again()
-		personalBots.Retry(ctx)
+		// It asks garam once for each bot, which the sign-in does not
+		// wait for.
+		go personalBots.Retry(ctx)
 	}, Known: unsent.KeepFor, SignedOut: files.EndOrganizations}
 	if hub.Apps != nil {
 		hooks.Disconnected = hub.Apps.Unbind
@@ -306,6 +312,10 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err
 	}
+	pc, err := store.PC(ctx, db)
+	if err != nil {
+		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
+	}
 	// The start asks for a locked keyring once. Dismissed, it is asked
 	// again by a step of the person's own alone, and what needs it
 	// meanwhile is refused as locked.
@@ -324,7 +334,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
-		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
+		Registered: account.RegisteredBots{Client: signedIn, PC: pc}, Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
 		EgressDir: egresssocket.DefaultDir(), TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),

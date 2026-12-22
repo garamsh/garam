@@ -27,7 +27,6 @@ type appPlatform interface {
 // PC's personal bots are known to it. account.RegisteredBots is it.
 type botIdentity interface {
 	ExchangeForBot(ctx context.Context, bot string, proofJWK json.RawMessage, audience string, scope []string) (account.BotToken, error)
-	PersonalBotGRNs(ctx context.Context) (map[string]string, error)
 	DeclarePersonalBot(ctx context.Context, name string) (string, error)
 	PersonalBots(ctx context.Context) ([]account.PersonalBot, error)
 	DeletePersonalBot(ctx context.Context, grn string) error
@@ -121,21 +120,34 @@ func (p personalBots) names(ctx context.Context) ([]string, error) {
 	return names, nil
 }
 
-// Declare has garam hold each personal bot it holds none for. One bot
-// that cannot be declared leaves the others declared; the error names
-// each.
+// held answers the personal bots garam holds for this PC, by name.
+func (p personalBots) held(ctx context.Context) (map[string]account.PersonalBot, error) {
+	bots, err := p.account.PersonalBots(ctx)
+	if err != nil {
+		return nil, err
+	}
+	held := make(map[string]account.PersonalBot, len(bots))
+	for _, b := range bots {
+		held[b.Name] = b
+	}
+	return held, nil
+}
+
+// Declare has garam hold each personal bot it holds none for on this
+// PC, and names this PC on a record that names none. One bot that
+// cannot be declared leaves the others declared; the error names each.
 func (p personalBots) Declare(ctx context.Context) error {
 	names, err := p.names(ctx)
 	if err != nil {
 		return err
 	}
-	held, err := p.account.PersonalBotGRNs(ctx)
+	held, err := p.held(ctx)
 	if err != nil {
 		return err
 	}
 	var failed []error
 	for _, name := range names {
-		if _, ok := held[name]; ok || p.removed.holds(name) {
+		if held[name].PC != "" || p.removed.holds(name) {
 			continue
 		}
 		if _, err := p.account.DeclarePersonalBot(ctx, name); err != nil {
@@ -153,22 +165,23 @@ func (p personalBots) PersonalBots(ctx context.Context) ([]tokenbroker.PersonalB
 	if err != nil {
 		return nil, err
 	}
-	held, err := p.account.PersonalBotGRNs(ctx)
+	held, err := p.held(ctx)
 	if err != nil {
 		return nil, err
 	}
 	owners := map[string][]string{}
 	for _, name := range names {
-		if id, ok := held[name]; ok && !p.removed.holds(name) {
-			owners[id] = append(owners[id], name)
+		if b, ok := held[name]; ok && !p.removed.holds(name) {
+			owners[b.GRN] = append(owners[b.GRN], name)
 		}
 	}
 	var out []tokenbroker.PersonalBot
 	for _, name := range names {
-		id, ok := held[name]
+		record, ok := held[name]
 		if !ok || p.removed.holds(name) {
 			continue
 		}
+		id := record.GRN
 		if len(owners[id]) > 1 {
 			p.log.Error("a personal bot is left out: another local bot has the same GRN", "bot", name, "grn", id, "others", len(owners[id])-1)
 			continue

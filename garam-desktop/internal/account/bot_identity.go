@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,12 +52,36 @@ type PersonalBot struct {
 	GRN  string
 	// Off says the bot is switched off: garam answers no exchange for it.
 	Off bool
+	// PC is the ID of the PC the record names, empty for a record of
+	// before, which the first PC that declares the name takes.
+	PC string
 }
 
-// PersonalBots answers the personal bots garam holds for the person,
-// oldest first. It declares nothing. garam keeps the record, so this PC
-// keeps none of its own.
+// PersonalBots answers the personal bots garam holds for the person
+// that are this PC's, oldest first: those whose record names it, and
+// one that names no PC where this PC has none of that name. Another
+// PC's are left out, so nothing here binds, replaces or deletes one. It
+// declares nothing. garam keeps the record, so this PC keeps none of
+// its own.
 func (p RegisteredBots) PersonalBots(ctx context.Context) ([]PersonalBot, error) {
+	listed, err := p.listPersonal(ctx)
+	if err != nil {
+		return nil, err
+	}
+	own := map[string]bool{}
+	for _, b := range listed {
+		if b.PC != "" && b.PC == p.PC {
+			own[b.Name] = true
+		}
+	}
+	return slices.DeleteFunc(listed, func(b PersonalBot) bool {
+		return (b.PC != "" && b.PC != p.PC) || (b.PC == "" && own[b.Name])
+	}), nil
+}
+
+// listPersonal answers every personal bot garam holds for the person,
+// of whichever PC.
+func (p RegisteredBots) listPersonal(ctx context.Context) ([]PersonalBot, error) {
 	api, err := p.Client.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err
@@ -76,7 +101,11 @@ func (p RegisteredBots) PersonalBots(ctx context.Context) ([]PersonalBot, error)
 }
 
 func personalBot(b platformsdk.PersonalBot) PersonalBot {
-	return PersonalBot{Name: b.Name, GRN: b.Grn, Off: b.SwitchedOffAt != nil}
+	bot := PersonalBot{Name: b.Name, GRN: b.Grn, Off: b.SwitchedOffAt != nil}
+	if b.Pc != nil {
+		bot.PC = *b.Pc
+	}
+	return bot
 }
 
 // personalSlug is the id a personal bot's GRN, grn:root/iam/bot/<id>,
@@ -91,40 +120,47 @@ func personalSlug(grn string) (string, error) {
 
 const personalPrefix = "grn:root/iam/bot/"
 
-// PersonalBotGRNs answers the GRN garam holds each of the person's
-// personal bots by under root, by the bot's name. It declares nothing.
-func (p RegisteredBots) PersonalBotGRNs(ctx context.Context) (map[string]string, error) {
-	bots, err := p.PersonalBots(ctx)
-	if err != nil {
-		return nil, err
-	}
-	grns := make(map[string]string, len(bots))
-	for _, b := range bots {
-		grns[b.Name] = b.GRN
-	}
-	return grns, nil
-}
-
 // DeclarePersonalBot has garam hold a personal bot of the name for the
-// person and answers its GRN.
+// person on this PC and answers its GRN. Where this PC has declared it
+// before, or a record of the name names no PC, garam answers that one.
 func (p RegisteredBots) DeclarePersonalBot(ctx context.Context, name string) (string, error) {
 	api, err := p.Client.session.SignedIn(ctx)
 	if err != nil {
 		return "", err
 	}
-	declared, err := api.DeclarePersonalBotWithResponse(ctx, platformsdk.PersonalBotDeclaration{Name: name})
-	if err != nil {
+	declared, err := api.DeclarePersonalBotWithResponse(ctx, platformsdk.PersonalBotDeclaration{Name: name, Pc: &p.PC})
+	switch {
+	case err != nil:
 		return "", errorx.Wrap(err, "declare the personal bot", errorx.KindUnavailable)
-	}
-	if declared.JSON201 == nil {
+	case declared.JSON200 != nil:
+		return declared.JSON200.Grn, nil
+	case declared.JSON201 == nil:
 		return "", refusal(declared.HTTPResponse, declared.Body)
+	case declared.JSON201.Pc == nil:
+		return p.declaredBefore(ctx, personalBot(*declared.JSON201))
 	}
 	return declared.JSON201.Grn, nil
 }
 
+// declaredBefore answers the bot's GRN at a garam that reads no PC,
+// which records another bot at every declaration: where it held one of
+// the name already, that one stays the bot's and the new one, made, is
+// deleted.
+func (p RegisteredBots) declaredBefore(ctx context.Context, made PersonalBot) (string, error) {
+	held, err := p.listPersonal(ctx)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(held, func(b PersonalBot) bool { return b.Name == made.Name && b.GRN != made.GRN })
+	if i < 0 {
+		return made.GRN, nil
+	}
+	return held[i].GRN, p.DeletePersonalBot(ctx, made.GRN)
+}
+
 // DeletePersonalBot has garam delete the personal bot of grn, so no
 // exchange is answered for it again. A bot garam holds none of is
-// already deleted.
+// already deleted. A record that names another PC is refused.
 func (p RegisteredBots) DeletePersonalBot(ctx context.Context, grn string) error {
 	slug, err := personalSlug(grn)
 	if err != nil {
@@ -134,7 +170,7 @@ func (p RegisteredBots) DeletePersonalBot(ctx context.Context, grn string) error
 	if err != nil {
 		return err
 	}
-	deleted, err := api.DeletePersonalBotWithResponse(ctx, slug, nil)
+	deleted, err := api.DeletePersonalBotWithResponse(ctx, slug, &platformsdk.DeletePersonalBotParams{Pc: &p.PC})
 	if err != nil {
 		return errorx.Wrap(err, "delete the personal bot", errorx.KindUnavailable)
 	}

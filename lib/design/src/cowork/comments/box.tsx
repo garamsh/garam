@@ -77,7 +77,7 @@ export function CommentBox({
     setFailed(why);
     // What was written on while it was sent is not sent yet, and a change
     // that was kept is ended by whoever began it.
-    if (!why && initial === undefined) sent(html);
+    if (!why) sent(html);
   };
   const keys = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;

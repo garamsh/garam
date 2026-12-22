@@ -577,6 +577,55 @@ describe("a conversation", () => {
     expect(box("comment.reply")).toHaveTextContent("Still here");
   });
 
+  it("is answered once, also from a window opened again while the reply is on its way", async () => {
+    const { comments } = await show({ held: two() });
+    await open();
+    const add = comments.addComment.getMockImplementation()!;
+    let answer = () => {};
+    comments.addComment.mockImplementation(async (...sent) => {
+      await new Promise<void>((done) => (answer = done));
+      return add(...sent);
+    });
+    write(box("comment.reply"), "And so");
+    fireEvent.keyDown(box("comment.reply"), { key: "Enter" });
+    await userEvent.keyboard("{Escape}");
+    await pressAt(14);
+    await within(shown()!).findByText("Mine");
+    expect(button("comment.send")).toBeDisabled();
+    fireEvent.keyDown(box("comment.reply"), { key: "Enter" });
+    expect(comments.addComment).toHaveBeenCalledTimes(1);
+    await act(async () => answer());
+    // What was sent is not in the box of either window.
+    await waitFor(() => expect(box("comment.reply")).toHaveTextContent(""));
+  });
+
+  it("keeps what is written on while a reply is on its way", async () => {
+    const { comments } = await show({ held: two() });
+    await open();
+    const add = comments.addComment.getMockImplementation()!;
+    let answer = () => {};
+    comments.addComment.mockImplementation(async (...sent) => {
+      await new Promise<void>((done) => (answer = done));
+      return add(...sent);
+    });
+    write(box("comment.reply"), "And so");
+    fireEvent.keyDown(box("comment.reply"), { key: "Enter" });
+    write(box("comment.reply"), "And so on");
+    await act(async () => answer());
+    expect(box("comment.reply")).toHaveTextContent("And so on");
+    await waitFor(() => expect(button("comment.send")).toBeEnabled());
+  });
+
+  it("says a reply could not be kept on this device", async () => {
+    const { comments } = await show({ held: two() });
+    await open();
+    comments.keepReply.mockRejectedValue(new Error("full"));
+    write(box("comment.reply"), "And so");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "comment.unkept",
+    );
+  });
+
   it("is read again when its revision moves, with the reply left as it is", async () => {
     const { page, comments } = await show({ held: two() });
     await open();

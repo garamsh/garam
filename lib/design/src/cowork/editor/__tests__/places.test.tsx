@@ -69,6 +69,7 @@ describe("words chosen in a page, as its Markdown holds them", () => {
     ],
     ["a line of a list", "x\n- [x] do **it** now", "do it", "do **it"],
     ["a line with returns", "a\r\nb c\r\nd", "c", "c"],
+    ["a word after a break with a return", "a  \r\nb c", "c", "c"],
     ["words over a line break", "- one  \ntwo three", "onetwo", "one  \ntwo"],
     [
       "what looks like markup",
@@ -85,6 +86,7 @@ describe("words chosen in a page, as its Markdown holds them", () => {
   it("keeps a break out of words that end or begin beside it", () => {
     expect(chosen("one  \ntwo", "one")).toEqual({ quote: "one", at: 0 });
     expect(chosen("one  \ntwo", "two")).toEqual({ quote: "two", at: 6 });
+    expect(chosen("a  \nb c d", " c")).toEqual({ quote: " c", at: 5 });
   });
 
   it("sends words over several lines with what makes each its kind", () => {
@@ -192,5 +194,6 @@ describe("a place in a body that is written on", () => {
   );
   it("is gone with its words", () => {
     expect(now("one two three", "one  three", "two")).toBeUndefined();
+    expect(now("a two b", "a   b", "two")).toBeUndefined();
   });
 });

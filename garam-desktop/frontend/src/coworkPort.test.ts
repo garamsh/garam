@@ -225,11 +225,16 @@ test.each([
       commentsState: { open: 1, revision },
     });
     const list = space.pages.list;
-    space.pages.list = async (trashed) =>
-      (await list(trashed)).map((one) => ({
-        ...one,
-        commentsState: { open: 1, revision },
-      }));
+    space.pages.list = async (trashed) => {
+      const read = await list(trashed);
+      return {
+        ...read,
+        pages: read.pages.map((one) => ({
+          ...one,
+          commentsState: { open: 1, revision },
+        })),
+      };
+    };
     const p = port(space);
     await p.getPage("n-Plan");
     const changed = vi.fn();

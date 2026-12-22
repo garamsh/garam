@@ -169,10 +169,12 @@ function fakePages(space: {
     space.nodes = rest;
   };
   return {
-    list: async (inTrash) =>
-      space.nodes
+    list: async (inTrash) => ({
+      pages: space.nodes
         .filter((n) => (inTrash ? trashed(n) : !hidden(n)))
         .map((n) => stored(n, false)),
+      drawers: true,
+    }),
     get: async (id) => stored(find(id)),
     createDrawer: async (after) => {
       made += 1;

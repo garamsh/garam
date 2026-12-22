@@ -31,6 +31,7 @@ export type {
     CoworkPage,
     CoworkPageEdit,
     CoworkPageFile,
+    CoworkPageList,
     CoworkPageVersion,
     CoworkUpload,
     CoworkUploadStart,

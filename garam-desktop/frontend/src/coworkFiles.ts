@@ -46,9 +46,9 @@ export const filePort = (space: string): FilePort => {
     download: (page) => call(CoworkFileService.Download(space, page)),
     room: () => call(CoworkFileService.Room(space)),
     listChildren: async (parent) =>
-      ((await call(CoworkPageService.Pages(space, false))) ?? [])
-        .filter((page) => page.parent === parent)
-        .map((page) => page.id),
+      ((await call(CoworkPageService.Children(space, parent))) ?? []).map(
+        (page) => page.id,
+      ),
     movePage: async (page, parent, after) => {
       await call(CoworkPageService.Move(space, page, parent, after));
     },

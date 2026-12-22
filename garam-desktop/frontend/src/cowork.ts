@@ -149,8 +149,11 @@ export interface SortKey {
 }
 
 export interface CoworkPages {
-  // Every page outside the trash, or those in it, without bodies.
-  list: (trashed: boolean) => Promise<StoredPage[]>;
+  // Every page outside the trash, or those in it, without bodies, and
+  // whether the space is known to keep drawers.
+  list: (
+    trashed: boolean,
+  ) => Promise<{ pages: StoredPage[]; drawers: boolean }>;
   get: (id: string) => Promise<StoredPage>;
   create: (parent: string, after: string) => Promise<StoredPage>;
   // A null title or body is left as it is.
@@ -190,8 +193,10 @@ export interface CoworkPages {
 
 // The page calls every space answers the same way.
 const pagesOf = (space: string) => ({
-  list: async (trashed: boolean) =>
-    (await CoworkPageService.Pages(space, trashed)) ?? [],
+  list: async (trashed: boolean) => {
+    const listed = await CoworkPageService.Pages(space, trashed);
+    return { pages: listed.pages ?? [], drawers: listed.drawers };
+  },
   get: (id: string) => CoworkPageService.Page(space, id),
   create: async (parent: string, after: string) =>
     await CoworkPageService.Create(space, parent, after),

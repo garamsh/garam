@@ -33,6 +33,14 @@ export function Change(space: string, id: string, edit: document$0.CoworkPageEdi
 }
 
 /**
+ * Children answers the pages under parent alone, in their order, without
+ * their bodies.
+ */
+export function Children(space: string, parent: string): $CancellablePromise<document$0.CoworkPage[] | null> {
+    return $Call.ByID(1076605394, space, parent);
+}
+
+/**
  * Create makes a blank page under parent after the sibling after.
  */
 export function Create(space: string, parent: string, after: string): $CancellablePromise<document$0.CoworkPage> {
@@ -78,7 +86,7 @@ export function Page(space: string, id: string): $CancellablePromise<document$0.
  * Pages answers every page of space outside the trash, or those in it,
  * without their bodies.
  */
-export function Pages(space: string, trashed: boolean): $CancellablePromise<document$0.CoworkPage[] | null> {
+export function Pages(space: string, trashed: boolean): $CancellablePromise<document$0.CoworkPageList> {
     return $Call.ByID(1482509791, space, trashed);
 }
 

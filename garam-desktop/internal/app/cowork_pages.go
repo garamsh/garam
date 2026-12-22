@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -41,7 +42,8 @@ type PageStore interface {
 // OrgPages is an organization's pages as the signed-in person reads and
 // writes them.
 type OrgPages interface {
-	OrgPages(ctx context.Context, org string, trashed bool) ([]document.CoworkPage, error)
+	OrgPages(ctx context.Context, org string, trashed bool) (document.CoworkPageList, error)
+	OrgPageChildren(ctx context.Context, org, parent string) ([]document.CoworkPage, error)
 	OrgPage(ctx context.Context, org, id string) (document.CoworkPage, error)
 	OrgCreatePage(ctx context.Context, org, parent, after string) (document.CoworkPage, error)
 	OrgChangePage(ctx context.Context, org, id string, edit document.CoworkPageEdit) (document.CoworkPage, error)
@@ -143,11 +145,22 @@ func (s *CoworkPageService) written(write func() (document.CoworkPage, error)) (
 
 // Pages answers every page of space outside the trash, or those in it,
 // without their bodies.
-func (s *CoworkPageService) Pages(ctx context.Context, space string, trashed bool) ([]document.CoworkPage, error) {
+func (s *CoworkPageService) Pages(ctx context.Context, space string, trashed bool) (document.CoworkPageList, error) {
 	if space == "" {
-		return s.own.Pages(ctx, trashed)
+		pages, err := s.own.Pages(ctx, trashed)
+		return document.CoworkPageList{Pages: pages, Drawers: true}, err
 	}
 	return s.orgs.OrgPages(ctx, space, trashed)
+}
+
+// Children answers the pages under parent alone, in their order, without
+// their bodies.
+func (s *CoworkPageService) Children(ctx context.Context, space, parent string) ([]document.CoworkPage, error) {
+	if space != "" {
+		return s.orgs.OrgPageChildren(ctx, space, parent)
+	}
+	pages, err := s.own.Pages(ctx, false)
+	return slices.DeleteFunc(pages, func(p document.CoworkPage) bool { return p.Parent != parent }), err
 }
 
 // Page answers a page with its body.

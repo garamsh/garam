@@ -19845,6 +19845,11 @@ components:
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
+        drawers:
+          type: boolean
+          description: >-
+            Sent `true` by a server that knows drawers (ADR-0388). Absent
+            means it is not known whether the server does.
     CoworkPageDraft:
       type: object
       description: A new page; every field may be left out.

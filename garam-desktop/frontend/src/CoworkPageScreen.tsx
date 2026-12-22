@@ -155,7 +155,8 @@ export function PageScreen({
   const [preview, setPreview] = useState<Version | null>(null);
   const [dialog, setDialog] = useState<"export" | "publish" | "ask">();
   const [asked, setAsked] = useState<string>();
-  const [items, setItems] = useState<Page[]>([]);
+  // The rows the server last answered, and of which page.
+  const [items, setItems] = useState<{ of: string; rows: Page[] }>();
   const titleRef = useRef<HTMLDivElement>(null);
   const restore = useRef<() => void>(() => {});
 
@@ -238,7 +239,7 @@ export function PageScreen({
     if (view === "list" && !sorted) return;
     let current = true;
     port.queryView(id, view, { sort }).then(
-      ({ pages: rows }) => current && setItems(rows),
+      ({ pages: rows }) => current && setItems({ of: id, rows }),
       (error: unknown) => current && setFailure(message(error, t)),
     );
     return () => {
@@ -573,14 +574,29 @@ export function PageScreen({
     focusTitle: () => titleRef.current?.focus(),
   };
 
-  const rows = view === "list" && !sorted ? inside : items;
+  // Until the server answers an order just picked, the rows before stay:
+  // the ones it answered of this page, or else the page's own.
+  const answered = items?.of === id ? items.rows : undefined;
+  const rows =
+    view === "list"
+      ? sorted
+        ? (answered ?? inside)
+        : inside
+      : (answered ?? []);
+  // A calendar and a board draw every row; a list and a table draw more
+  // as asked.
+  const cut = view === "list" || view === "table";
   const collection: CollectionActions = {
     go: open,
-    kept: changed,
+    mayWrite: (child) => {
+      const role = port.stored(child.id)?.role;
+      return role === "edit" || role === "manage";
+    },
     sortBy,
-    ...(rows.length > shownRows && {
-      showMore: () => setShownRows((n) => n + ROWS),
-    }),
+    ...(cut &&
+      rows.length > shownRows && {
+        showMore: () => setShownRows((n) => n + ROWS),
+      }),
     trash: (child) =>
       quietly(
         write(port.trashPage(child)).then(() =>
@@ -796,7 +812,7 @@ export function PageScreen({
             page={listed}
             view={view}
             sort={sort}
-            items={rows.slice(0, shownRows)}
+            items={cut ? rows.slice(0, shownRows) : rows}
             counts={Object.fromEntries(
               inside.map((c) => [c.id, childrenOf(all, c.id).length]),
             )}

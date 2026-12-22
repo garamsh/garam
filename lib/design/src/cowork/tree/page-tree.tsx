@@ -430,24 +430,27 @@ export function PageTree({
       {tops.map((p) => row(p, 1))}
     </ul>
   );
-  if (!onNewDrawer) return rows;
+  // The tree keeps its place as the head line comes, which an app learns
+  // of after it drew the rows.
   return (
     <>
-      <div className="group/head flex items-center justify-between pr-1 pl-2">
-        <h2 className="text-xs text-muted-foreground">{t("pages")}</h2>
-        <button
-          type="button"
-          aria-label={t("newDrawer")}
-          title={t("newDrawer")}
-          onClick={onNewDrawer}
-          className={cn(
-            "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:size-11",
-            reveal(design, "head"),
-          )}
-        >
-          <ArchiveIcon aria-hidden className="size-3.5" />
-        </button>
-      </div>
+      {onNewDrawer && (
+        <div className="group/head flex items-center justify-between pr-1 pl-2">
+          <h2 className="text-xs text-muted-foreground">{t("pages")}</h2>
+          <button
+            type="button"
+            aria-label={t("newDrawer")}
+            title={t("newDrawer")}
+            onClick={onNewDrawer}
+            className={cn(
+              "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:size-11",
+              reveal(design, "head"),
+            )}
+          >
+            <ArchiveIcon aria-hidden className="size-3.5" />
+          </button>
+        </div>
+      )}
       {rows}
     </>
   );

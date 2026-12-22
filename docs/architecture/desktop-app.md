@@ -952,10 +952,13 @@ keyring, and calls the connectors' servers itself.
   the core marks, keeps and orders them in both spaces, the tree makes
   one and takes files let go on its row, a file under a page is no row,
   "Move…" and the trash stand in a list's rows, and a move says what it
-  changed. The order picked for a list lasts while the page is open. The
-  palette offers no drawer command and no search inside a drawer, and an
-  organization's pages are still read a level at a time. The web does not
-  build drawers yet.
+  changed. An organization's pages are read as one tree, a level at a
+  time where the server answers none or a tree at its bound, and the two
+  controls that make a drawer are drawn only where the listing says the
+  server knows drawers. The pages are read once more after files sent
+  into a drawer are all kept. The order picked for a list lasts while
+  the page is open. The palette offers no drawer command and no search
+  inside a drawer. The web does not build drawers yet.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,

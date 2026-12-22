@@ -367,6 +367,9 @@ function SpaceCowork({
   }>();
   // The page just made, whose title takes the focus.
   const [made, setMade] = useState<string>();
+  // Whether the space keeps drawers: nothing that makes one is drawn
+  // until it is known to.
+  const [drawers, setDrawers] = useState(false);
   // The + is open, at the drawer's default type or the one asked for.
   const [adding, setAdding] = useState<{ type?: NodeType }>();
   const [gone, setGone] = useState<Undoable>();
@@ -374,9 +377,14 @@ function SpaceCowork({
 
   const load = useCallback(() => {
     port.all().then(
-      (list) => setPages(Object.fromEntries(list.map((p) => [p.id, p]))),
-      (error: unknown) =>
-        setFailure(t("cowork.readFailed", { reason: message(error, t) })),
+      (list) => {
+        setPages(Object.fromEntries(list.map((p) => [p.id, p])));
+        setDrawers(port.drawers());
+      },
+      (error: unknown) => {
+        setDrawers(false);
+        setFailure(t("cowork.readFailed", { reason: message(error, t) }));
+      },
     );
   }, [port]);
   const changed = () => {
@@ -388,16 +396,17 @@ function SpaceCowork({
   };
   useEffect(load, [load]);
   // A file sent into a drawer is a new page, and the drawer may not be
-  // the one open: the pages are read as one is made, and again once the
-  // order of a batch is mended and its lines go.
-  const filed = useUploads(keptFor(core, space, owner).files).filter(
-    (s) => s.drawer && s.state === "done",
-  ).length;
-  const readAt = useRef(filed);
+  // the one open. The pages are read once, when nothing is on its way
+  // any more: a finished file keeps its line until the order of its
+  // batch is mended.
+  const sending = useUploads(keptFor(core, space, owner).files).some(
+    (s) => s.drawer && s.state !== "failed" && s.state !== "cancelFailed",
+  );
+  const sent = useRef(sending);
   useEffect(() => {
-    if (filed !== readAt.current) load();
-    readAt.current = filed;
-  }, [filed, load]);
+    if (sent.current && !sending) changed();
+    sent.current = sending;
+  });
   // The person's own Cowork says when a bot or another screen writes it.
   useEffect(
     () =>
@@ -506,7 +515,8 @@ function SpaceCowork({
           (port.stored(id)?.role as Role) || null,
           parent ? pages[parent]?.title || t("cowork.untitled") : title,
         );
-        if (notice)
+        if (notice) {
+          setGone(undefined);
           setMoved({
             name: id,
             says: notice.text,
@@ -514,6 +524,7 @@ function SpaceCowork({
               ? () => void write(port.movePage(id, from, after))
               : undefined,
           });
+        }
       })(),
     );
   };
@@ -657,11 +668,17 @@ function SpaceCowork({
             onNewPage={(parent) => void newPage(parent)}
             iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
             onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
-            onNewDrawer={() => void newDrawer()}
-            onDrawer={(id, on) =>
-              port.setDrawer &&
-              void write(port.setDrawer(id, on).catch(drawerRefused))
+            onNewDrawer={drawers ? () => void newDrawer() : undefined}
+            onDrawer={
+              drawers
+                ? (id, on) =>
+                    port.setDrawer &&
+                    void write(port.setDrawer(id, on).catch(drawerRefused))
+                : undefined
             }
+            // What the core marks: a page of that kind, not a file, a
+            // room or a canvas.
+            mayBeDrawer={(p) => port.stored(p.id)?.kind === "page"}
             onFiles={(id, files, folder) => {
               if (folder) setFailure(env.t("drawer.noFolders"));
               sendToDrawer(env, id, files);
@@ -712,14 +729,15 @@ function SpaceCowork({
             go={show}
             guard={(leave) => (leaving.current = leave)}
             changed={changed}
-            trashed={(id, name) =>
+            trashed={(id, name) => {
+              setMoved(undefined);
               setGone({
                 name: id,
                 says: t("cowork.movedToTrash", {
                   name: name || t("cowork.untitled"),
                 }),
-              })
-            }
+              });
+            }}
             pickPage={openPalette}
             move={(id, parent) => moveAndSay(id, parent, null)}
             offerViews={offerViews}

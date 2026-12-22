@@ -174,6 +174,9 @@ const sortKey = (sort: ViewSort | undefined) =>
 export interface Port extends CoworkPort {
   // Every page outside the trash, or in it, without its lines.
   all: (trashed?: boolean) => Promise<Page[]>;
+  // Whether the space is known to keep drawers, as the pages last read
+  // outside the trash said; false before any were.
+  drawers: () => boolean;
   // The page as the core last answered it.
   stored: (id: string) => StoredPage | undefined;
   // How a page shows the pages inside it on this PC.
@@ -302,9 +305,12 @@ export function coworkPort(
     return page;
   };
 
+  let drawers = false;
   const all = async (trashed = false) => {
     const known = [...held.values()].filter((p) => !!p.trashedAt === trashed);
-    const listed = await cowork.pages.list(trashed);
+    const read = await cowork.pages.list(trashed);
+    const listed = read.pages;
+    if (!trashed) drawers = read.drawers;
     // A list is every page the person may read: one held that it no
     // longer names is held no more.
     const named = new Set(listed.map((p) => p.id));
@@ -368,6 +374,7 @@ export function coworkPort(
         .filter((one) => has(one.name, query))
         .map((one) => ({ id: one.id, name: one.name }))
         .sort(startsFirst(query)),
+    drawers: () => drawers,
     stored: (id) => held.get(id),
     page: keep,
     choose: (id, choice) => {

@@ -288,6 +288,20 @@ export interface CoworkPageFile {
 }
 
 /**
+ * CoworkPageList is the pages of a space, and what was read of the space
+ * with them.
+ */
+export interface CoworkPageList {
+    "pages": CoworkPage[] | null;
+
+    /**
+     * Drawers says the space is known to keep drawers: this PC's always,
+     * an organization's where its server says so.
+     */
+    "drawers": boolean;
+}
+
+/**
  * CoworkPageVersion is a page as one version left it.
  */
 export interface CoworkPageVersion {

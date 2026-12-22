@@ -283,7 +283,7 @@ var _ = Describe("Bot Controller", func() {
 
 		trust := getIn(namespace, "mira-connector-trust", &corev1.ConfigMap{})
 		expectControlledByBot(trust, bot)
-		Expect(trust.Data).To(Equal(map[string]string{"ca.crt": botTrustBundle, "controller-trust.crt": botControllerCA}))
+		Expect(trust.Data).To(Equal(map[string]string{trustKeyForTest: botTrustBundle, "controller-trust.crt": botControllerCA}))
 
 		set := getIn(namespace, "mira", &appsv1.StatefulSet{})
 		expectControlledByBot(set, bot)
@@ -331,7 +331,7 @@ var _ = Describe("Bot Controller", func() {
 		Expect(projectedTokens(set.Spec.Template.Spec)).To(Equal([]corev1.ServiceAccountTokenProjection{
 			{Audience: botWorkspaceAud, ExpirationSeconds: ptr.To[int64](600), Path: "workspace-token"},
 		}), "no token of interface 6's audience is projected")
-		Expect(getIn(namespace, "local-connector-trust", &corev1.ConfigMap{}).Data).To(Equal(map[string]string{"ca.crt": botTrustBundle}))
+		Expect(getIn(namespace, "local-connector-trust", &corev1.ConfigMap{}).Data).To(Equal(map[string]string{trustKeyForTest: botTrustBundle}))
 	})
 
 	It("builds a Bot's Pod that reaches no connector, and waits for no trust, where the manager has none", func() {
@@ -521,7 +521,7 @@ var _ = Describe("Bot Controller", func() {
 
 		reconcileBot(r, bot)
 
-		Expect(getIn(namespace, "mira-connector-trust", &corev1.ConfigMap{}).Data["ca.crt"]).To(Equal(replaced))
+		Expect(getIn(namespace, "mira-connector-trust", &corev1.ConfigMap{}).Data[trustKeyForTest]).To(Equal(replaced))
 		source := getIn(botReleaseNS, botTrustConfigMap, &corev1.ConfigMap{})
 		Expect(r.botsOfTrust(ctx, source)).To(ContainElement(reconcile.Request{NamespacedName: client.ObjectKeyFromObject(bot)}),
 			"a change of the connector's bundle wakes the Bot")

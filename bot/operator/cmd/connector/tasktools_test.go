@@ -142,14 +142,17 @@ func TestTaskTools_TellTheBotWhoItIsAsTheServersInstructions(t *testing.T) {
 	require.NoError(t, err)
 	initialize := func() string {
 		answer := asked(t, tasks, interface8.ControllerPath+bottasks.Tool, token.Token,
-			`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`)
+			`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",`+
+				`"capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`)
 		require.Equal(t, http.StatusOK, answer.Code, answer.Body.String())
 		return answer.Body.String()
 	}
 
 	said := initialize()
 
-	for _, value := range []string{brokerBot, "release manager", "Acme", "the bot cluster seoul", "list_tasks", "no tool that makes a new bot"} {
+	for _, value := range []string{
+		brokerBot, "release manager", "Acme", "the bot cluster seoul", "list_tasks", "no tool that makes a new bot",
+	} {
 		assert.Contains(t, said, value)
 	}
 	assert.NotContains(t, said, "garam.invalid", "no address of the server")

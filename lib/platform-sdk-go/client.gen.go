@@ -3738,26 +3738,78 @@ type CoworkBotReadCheckRequest struct {
 	Bot *string `json:"bot,omitempty"`
 }
 
-// CoworkComment defines model for CoworkComment.
+// CoworkComment One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321).
 type CoworkComment struct {
 	At     time.Time `json:"at"`
 	Author string    `json:"author"`
-	Body   string    `json:"body"`
-	Bot    bool      `json:"bot"`
-	Id     string    `json:"id"`
+
+	// Body Markdown, with a mention as `[@name](person:<GRN>)`; empty where it was deleted.
+	Body string `json:"body"`
+	Bot  bool   `json:"bot"`
+
+	// Deleted Set on the first comment of a conversation that was deleted and still has replies.
+	Deleted *bool `json:"deleted,omitempty"`
+
+	// EditedAt When its writer last changed it; absent where they did not.
+	EditedAt *time.Time `json:"editedAt,omitempty"`
+	Id       string     `json:"id"`
 
 	// Name The author's nickname or the bot's name, empty where neither is kept.
 	Name string `json:"name"`
+
+	// Resolved On the first comment of a conversation, who resolved it; absent while it is open.
+	Resolved *CoworkResolution `json:"resolved,omitempty"`
+
+	// Thread The conversation it is in, by its first comment's ID, which is this one's own where it began one. garam answers it on every comment once it serves ADR-0379.
+	Thread *string `json:"thread,omitempty"`
+
+	// Unreached Whom it mentions that may not read the page, by GRN, so they were not told. Only the answer to the write that newly mentions them carries it, and it is kept nowhere.
+	Unreached *[]string `json:"unreached,omitempty"`
+}
+
+// CoworkCommentChange Exactly one of the two.
+type CoworkCommentChange struct {
+	Body *string `json:"body,omitempty"`
+
+	// Resolved Refused with 400 `cowork.thread` on a comment that began no conversation.
+	Resolved *bool `json:"resolved,omitempty"`
 }
 
 // CoworkCommentDraft defines model for CoworkCommentDraft.
 type CoworkCommentDraft struct {
 	Body string `json:"body"`
+
+	// Place Some words of a page's body, exactly as its markdown holds them, markers and line breaks included. What says which of several is meant is `at` with `version` for a screen, or `block`, or the text beside them for a bot (ADR-0379).
+	Place *CoworkPlaceDraft `json:"place,omitempty"`
+
+	// Thread The conversation it replies in, by its first comment's ID; refused with `place`.
+	Thread *string `json:"thread,omitempty"`
 }
 
 // CoworkCommentList defines model for CoworkCommentList.
 type CoworkCommentList struct {
 	Comments []CoworkComment `json:"comments"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// Revision The `revision` of the page's `CoworkCommentsState` this was read at.
+	Revision *int64 `json:"revision,omitempty"`
+
+	// Threads The conversations. garam answers it once it serves ADR-0379.
+	Threads *[]CoworkThread `json:"threads,omitempty"`
+
+	// Version The page's version whose body the places are in.
+	Version *int `json:"version,omitempty"`
+}
+
+// CoworkCommentsState What a reader of a page needs to know its comments changed (ADR-0379).
+type CoworkCommentsState struct {
+	// Open How many conversations are open.
+	Open int `json:"open"`
+
+	// Revision Moves with every comment made, changed or deleted and every conversation resolved or reopened.
+	Revision int64 `json:"revision"`
 }
 
 // CoworkCondition One test of a filter. `value` is of the property's kind, one person for people, and `me` stands for whoever queries where a person is named.
@@ -3771,9 +3823,14 @@ type CoworkCondition struct {
 // CoworkCopy defines model for CoworkCopy.
 type CoworkCopy struct {
 	// Body Absent in a list.
-	Body      *string         `json:"body,omitempty"`
-	ChangedAt time.Time       `json:"changedAt"`
-	Comments  []CoworkComment `json:"comments"`
+	Body      *string   `json:"body,omitempty"`
+	ChangedAt time.Time `json:"changedAt"`
+
+	// Comments Its latest 200, the oldest first.
+	Comments []CoworkComment `json:"comments"`
+
+	// CommentsState What a reader of a page needs to know its comments changed (ADR-0379).
+	CommentsState *CoworkCommentsState `json:"commentsState,omitempty"`
 
 	// Editor Who wrote its latest version, the owner or a recipient.
 	Editor string        `json:"editor"`
@@ -4141,23 +4198,32 @@ type CoworkNodeVersionList struct {
 	Versions []CoworkNodeVersion `json:"versions"`
 }
 
-// CoworkNotice defines model for CoworkNotice.
+// CoworkNotice What a change to a page or a comment on it tells someone. An organization's page has `org`, `orgName` and `page`; a personal page shared with the caller has `share`; and the caller's own shared personal page has `page`, its ID on their PC, and no `org`.
 type CoworkNotice struct {
 	At time.Time        `json:"at"`
 	By CoworkTaskPerson `json:"by"`
-	Id string           `json:"id"`
+
+	// Comment The comment that mentions them, on a notice of one; its kind is `mentioned`.
+	Comment *string `json:"comment,omitempty"`
+	Id      string  `json:"id"`
 
 	// Kind What a page's change tells a person: it newly mentions them, its values newly name them, it is in `review` and they answer for it or for the bot that put it there, or a task they asked for is done.
 	Kind CoworkNoticeKind `json:"kind"`
 
 	// Org The organization's slug.
-	Org     string `json:"org"`
-	OrgName string `json:"orgName"`
+	Org     *string `json:"org,omitempty"`
+	OrgName *string `json:"orgName,omitempty"`
 
-	// Page The page's ID. A task made from the notice names it as `page/<page>`.
-	Page  string `json:"page"`
-	Read  bool   `json:"read"`
-	Title string `json:"title"`
+	// Page The page's ID. A task made from the notice names it as `page/<page>`, or as `comment/<page>/<comment>`.
+	Page *string `json:"page,omitempty"`
+	Read bool    `json:"read"`
+
+	// Share The share `getCoworkSharedPage` reads the page by.
+	Share *string `json:"share,omitempty"`
+
+	// Thread The conversation that comment is in, which opening the notice opens.
+	Thread *string `json:"thread,omitempty"`
+	Title  string  `json:"title"`
 }
 
 // CoworkNoticeKind What a page's change tells a person: it newly mentions them, its values newly name them, it is in `review` and they answer for it or for the bot that put it there, or a task they asked for is done.
@@ -4202,7 +4268,10 @@ type CoworkPage struct {
 	// Body Its markdown body, or a canvas; absent in a list.
 	Body      *string   `json:"body,omitempty"`
 	ChangedAt time.Time `json:"changedAt"`
-	CreatedAt time.Time `json:"createdAt"`
+
+	// CommentsState What a reader of a page needs to know its comments changed (ADR-0379).
+	CommentsState *CoworkCommentsState `json:"commentsState,omitempty"`
+	CreatedAt     time.Time            `json:"createdAt"`
 
 	// Editor The GRN of whoever last changed it.
 	Editor string      `json:"editor"`
@@ -4514,6 +4583,42 @@ type CoworkPageView struct {
 	Sort   []CoworkSortKey  `json:"sort"`
 }
 
+// CoworkPlace The words a conversation is on; absent on one about the page as a whole. Where `start` is absent the place is lost: the words were deleted, or what the body holds now is not surely them. The conversation then stays in the list with its `quote` (ADR-0379).
+type CoworkPlace struct {
+	// Block The ID of the block they start in, as `listCoworkPageBlocks` names it; absent on a copy, which has none.
+	Block *string `json:"block,omitempty"`
+
+	// End Where they end now.
+	End *int `json:"end,omitempty"`
+
+	// Quote The words as the body's markdown held them when the conversation began.
+	Quote string `json:"quote"`
+
+	// Start Where they start now in the body, in UTF-16 code units.
+	Start *int `json:"start,omitempty"`
+}
+
+// CoworkPlaceDraft Some words of a page's body, exactly as its markdown holds them, markers and line breaks included. What says which of several is meant is `at` with `version` for a screen, or `block`, or the text beside them for a bot (ADR-0379).
+type CoworkPlaceDraft struct {
+	// After What stands right after them.
+	After *string `json:"after,omitempty"`
+
+	// At Where they start in that version's body, in UTF-16 code units. garam carries it to the latest.
+	At *int `json:"at,omitempty"`
+
+	// Before What stands right before them.
+	Before *string `json:"before,omitempty"`
+
+	// Block The ID of the block they start in, for an organization's page.
+	Block *string `json:"block,omitempty"`
+
+	// Quote Not all of it blank (400 `cowork.place`).
+	Quote string `json:"quote"`
+
+	// Version The version of the page the caller was shown, which `at` is in.
+	Version *int `json:"version,omitempty"`
+}
+
 // CoworkProperties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
 //
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -4584,6 +4689,12 @@ type CoworkRecipient struct {
 // CoworkRecipientList defines model for CoworkRecipientList.
 type CoworkRecipientList struct {
 	Recipients []CoworkRecipient `json:"recipients"`
+}
+
+// CoworkResolution On the first comment of a conversation, who resolved it; absent while it is open.
+type CoworkResolution struct {
+	At time.Time        `json:"at"`
+	By CoworkTaskPerson `json:"by"`
 }
 
 // CoworkRoom defines model for CoworkRoom.
@@ -4723,9 +4834,14 @@ type CoworkSharedChange struct {
 // CoworkSharedPage defines model for CoworkSharedPage.
 type CoworkSharedPage struct {
 	// Body Absent in a list.
-	Body      *string         `json:"body,omitempty"`
-	ChangedAt time.Time       `json:"changedAt"`
-	Comments  []CoworkComment `json:"comments"`
+	Body      *string   `json:"body,omitempty"`
+	ChangedAt time.Time `json:"changedAt"`
+
+	// Comments Its latest 200, the oldest first.
+	Comments []CoworkComment `json:"comments"`
+
+	// CommentsState What a reader of a page needs to know its comments changed (ADR-0379).
+	CommentsState *CoworkCommentsState `json:"commentsState,omitempty"`
 
 	// Kind An organization's page, or a personal page's copy.
 	Kind CoworkSharedPageKind `json:"kind"`
@@ -4957,6 +5073,24 @@ type CoworkTaskQuestion struct {
 
 // CoworkTaskStage Where a task stands for whoever reads it, worked out from the page's values and stored nowhere (ADR-0377): `yours` where its turn is the reader's, as the assignee of a `planned` one or the `next` of one in `review`; `delivered` for another's `planned` one, `doing`, `waiting` for a `waiting` one and for a `review` on someone else, and `done`.
 type CoworkTaskStage string
+
+// CoworkThread A conversation on a page (ADR-0379).
+type CoworkThread struct {
+	// Count How many comments it holds, one that was deleted not counted unless it is `first`.
+	Count int `json:"count"`
+
+	// First One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321).
+	First CoworkComment `json:"first"`
+
+	// Id Its first comment's ID.
+	Id string `json:"id"`
+
+	// LastAt When something was last said in it.
+	LastAt time.Time `json:"lastAt"`
+
+	// Place The words a conversation is on; absent on one about the page as a whole. Where `start` is absent the place is lost: the words were deleted, or what the body holds now is not surely them. The conversation then stays in the list with its `quote` (ADR-0379).
+	Place *CoworkPlace `json:"place,omitempty"`
+}
 
 // CoworkTodo What a to-do node says of itself, beside its drawer's properties (ADR-0294).
 //
@@ -7403,6 +7537,9 @@ type ConnectionName = string
 // ContractVersion defines model for contractVersion.
 type ContractVersion = string
 
+// CoworkCommentID defines model for coworkComment.
+type CoworkCommentID = string
+
 // CoworkCopySource defines model for coworkCopySource.
 type CoworkCopySource = string
 
@@ -7415,8 +7552,14 @@ type CoworkNodeID = string
 // CoworkPageID defines model for coworkPage.
 type CoworkPageID = string
 
+// CoworkResolved defines model for coworkResolved.
+type CoworkResolved = bool
+
 // CoworkShareID defines model for coworkShare.
 type CoworkShareID = string
+
+// CoworkThreadOf defines model for coworkThreadOf.
+type CoworkThreadOf = string
 
 // CoworkViewID defines model for coworkView.
 type CoworkViewID = string
@@ -7572,8 +7715,44 @@ type ListMyBotRepliesParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// DeleteCoworkCopyParams defines parameters for DeleteCoworkCopy.
+type DeleteCoworkCopyParams struct {
+	// CommentsRevision The revision of the copy's comments the PC has kept. Absent, the copy is deleted whatever was said on it, as a page deleted for good is.
+	CommentsRevision *int64 `form:"commentsRevision,omitempty" json:"commentsRevision,omitempty"`
+}
+
+// ListCoworkCopyCommentsParams defines parameters for ListCoworkCopyComments.
+type ListCoworkCopyCommentsParams struct {
+	// Thread Reads the one conversation this comment began, open or resolved.
+	Thread *CoworkThreadOf `form:"thread,omitempty" json:"thread,omitempty"`
+
+	// Resolved Lists the resolved conversations in place of the open ones.
+	Resolved *CoworkResolved `form:"resolved,omitempty" json:"resolved,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // ListMyCoworkNoticesParams defines parameters for ListMyCoworkNotices.
 type ListMyCoworkNoticesParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListCoworkSharedPageCommentsParams defines parameters for ListCoworkSharedPageComments.
+type ListCoworkSharedPageCommentsParams struct {
+	// Thread Reads the one conversation this comment began, open or resolved.
+	Thread *CoworkThreadOf `form:"thread,omitempty" json:"thread,omitempty"`
+
+	// Resolved Lists the resolved conversations in place of the open ones.
+	Resolved *CoworkResolved `form:"resolved,omitempty" json:"resolved,omitempty"`
+
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
@@ -7745,6 +7924,21 @@ type ListCoworkMemoryParams struct {
 type ListCoworkNodesParams struct {
 	// Parent The path of a drawer, names joined by `/`.
 	Parent *string `form:"parent,omitempty" json:"parent,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListCoworkCommentsParams defines parameters for ListCoworkComments.
+type ListCoworkCommentsParams struct {
+	// Thread Reads the one conversation this comment began, open or resolved.
+	Thread *CoworkThreadOf `form:"thread,omitempty" json:"thread,omitempty"`
+
+	// Resolved Lists the resolved conversations in place of the open ones.
+	Resolved *CoworkResolved `form:"resolved,omitempty" json:"resolved,omitempty"`
 
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
@@ -8003,6 +8197,33 @@ type ListBotCoworkRoomMessagesParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// ListBotCoworkNoticesParams defines parameters for ListBotCoworkNotices.
+type ListBotCoworkNoticesParams struct {
+	// Unread Lists only the notices the bot has not marked read.
+	Unread *bool `form:"unread,omitempty" json:"unread,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListBotCoworkSharedPageCommentsParams defines parameters for ListBotCoworkSharedPageComments.
+type ListBotCoworkSharedPageCommentsParams struct {
+	// Thread Reads the one conversation this comment began, open or resolved.
+	Thread *CoworkThreadOf `form:"thread,omitempty" json:"thread,omitempty"`
+
+	// Resolved Lists the resolved conversations in place of the open ones.
+	Resolved *CoworkResolved `form:"resolved,omitempty" json:"resolved,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // ListBotCoworkTasksParams defines parameters for ListBotCoworkTasks.
 type ListBotCoworkTasksParams struct {
 	// Done List the tasks that are done in place of the open ones.
@@ -8096,6 +8317,9 @@ type PutCoworkCopyJSONRequestBody = CoworkCopyWrite
 // CommentCoworkCopyJSONRequestBody defines body for CommentCoworkCopy for application/json ContentType.
 type CommentCoworkCopyJSONRequestBody = CoworkCommentDraft
 
+// ChangeCoworkCopyCommentJSONRequestBody defines body for ChangeCoworkCopyComment for application/json ContentType.
+type ChangeCoworkCopyCommentJSONRequestBody = CoworkCommentChange
+
 // SetCoworkCopySharesJSONRequestBody defines body for SetCoworkCopyShares for application/json ContentType.
 type SetCoworkCopySharesJSONRequestBody = CoworkShareList
 
@@ -8107,6 +8331,9 @@ type ChangeCoworkSharedPageJSONRequestBody = CoworkSharedChange
 
 // CommentCoworkSharedPageJSONRequestBody defines body for CommentCoworkSharedPage for application/json ContentType.
 type CommentCoworkSharedPageJSONRequestBody = CoworkCommentDraft
+
+// ChangeCoworkSharedPageCommentJSONRequestBody defines body for ChangeCoworkSharedPageComment for application/json ContentType.
+type ChangeCoworkSharedPageCommentJSONRequestBody = CoworkCommentChange
 
 // UpdateMyPreferencesJSONRequestBody defines body for UpdateMyPreferences for application/json ContentType.
 type UpdateMyPreferencesJSONRequestBody = PreferencesPatch
@@ -8178,6 +8405,9 @@ type CheckCoworkBotReadJSONRequestBody = CoworkBotReadCheckRequest
 
 // CommentCoworkNodeJSONRequestBody defines body for CommentCoworkNode for application/json ContentType.
 type CommentCoworkNodeJSONRequestBody = CoworkCommentDraft
+
+// ChangeCoworkCommentJSONRequestBody defines body for ChangeCoworkComment for application/json ContentType.
+type ChangeCoworkCommentJSONRequestBody = CoworkCommentChange
 
 // CatchUpCoworkLiveJSONRequestBody defines body for CatchUpCoworkLive for application/json ContentType.
 type CatchUpCoworkLiveJSONRequestBody = CoworkLiveVector
@@ -8408,6 +8638,9 @@ type PostBotCoworkRoomMessageJSONRequestBody = CoworkRoomMessageDraft
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type RecordCoworkTodoRunJSONRequestBody = CoworkTodoRunReport
 
+// ReadBotCoworkNoticesJSONRequestBody defines body for ReadBotCoworkNotices for application/json ContentType.
+type ReadBotCoworkNoticesJSONRequestBody = CoworkNoticesRead
+
 // RecordCoworkPageRunJSONRequestBody defines body for RecordCoworkPageRun for application/json ContentType.
 type RecordCoworkPageRunJSONRequestBody = CoworkRunReport
 
@@ -8416,6 +8649,9 @@ type ChangeBotCoworkSharedPageJSONRequestBody = CoworkSharedChange
 
 // CommentBotCoworkSharedPageJSONRequestBody defines body for CommentBotCoworkSharedPage for application/json ContentType.
 type CommentBotCoworkSharedPageJSONRequestBody = CoworkCommentDraft
+
+// ChangeBotCoworkSharedPageCommentJSONRequestBody defines body for ChangeBotCoworkSharedPageComment for application/json ContentType.
+type ChangeBotCoworkSharedPageCommentJSONRequestBody = CoworkCommentChange
 
 // SetBotIsolationJSONRequestBody defines body for SetBotIsolation for application/json ContentType.
 type SetBotIsolationJSONRequestBody = BotIsolationBody
@@ -9012,10 +9248,10 @@ type ClientInterface interface {
 
 	// DeleteCoworkCopy Stop sharing a personal page, deleting its copy.
 	//
-	// The copy, who it was shared with and its comments are deleted (ADR-0299).
+	// The copy, who it was shared with and its comments are deleted (ADR-0299). The owner's PC first reads every conversation on the copy, open and resolved, and keeps them; it then names the `revision` those lists answered. Where something was said or changed since, nothing is deleted, 409 `cowork.copy_comments`, and the PC reads again (ADR-0379).
 	//
 	// Corresponds with DELETE /v1/me/cowork/copies/{source} (the `DeleteCoworkCopy` operationId).
-	DeleteCoworkCopy(ctx context.Context, coworkCopySource CoworkCopySource, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteCoworkCopy(ctx context.Context, coworkCopySource CoworkCopySource, params *DeleteCoworkCopyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCoworkCopy One shared personal page, with who it is shared with and its comments.
 	//
@@ -9040,7 +9276,16 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/me/cowork/copies/{source} (the `PutCoworkCopy` operationId).
 	PutCoworkCopy(ctx context.Context, coworkCopySource CoworkCopySource, body PutCoworkCopyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListCoworkCopyComments The conversations on a shared personal page as its owner.
+	//
+	// The same answer `listCoworkComments` gives, for the caller's copy, which its owner manages (ADR-0379).
+	//
+	// Corresponds with GET /v1/me/cowork/copies/{source}/comments (the `ListCoworkCopyComments` operationId).
+	ListCoworkCopyComments(ctx context.Context, coworkCopySource CoworkCopySource, params *ListCoworkCopyCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CommentCoworkCopyWithBody Comment on a shared personal page as its owner.
+	//
+	// As `commentCoworkNode` has it, on the copy. The places are of the copy's body at its version. Only the owner and those the copy is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9049,10 +9294,37 @@ type ClientInterface interface {
 
 	// CommentCoworkCopy Comment on a shared personal page as its owner.
 	//
+	// As `commentCoworkNode` has it, on the copy. The places are of the copy's body at its version. Only the owner and those the copy is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/me/cowork/copies/{source}/comments (the `CommentCoworkCopy` operationId).
 	CommentCoworkCopy(ctx context.Context, coworkCopySource CoworkCopySource, body CommentCoworkCopyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteCoworkCopyComment Delete a comment on a shared personal page as its owner.
+	//
+	// The same as `deleteCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+	//
+	// Corresponds with DELETE /v1/me/cowork/copies/{source}/comments/{comment} (the `DeleteCoworkCopyComment` operationId).
+	DeleteCoworkCopyComment(ctx context.Context, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkCopyCommentWithBody Change a comment on a shared personal page as its owner, or resolve or reopen its conversation.
+	//
+	// The same as `changeCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/me/cowork/copies/{source}/comments/{comment} (the `ChangeCoworkCopyComment` operationId).
+	ChangeCoworkCopyCommentWithBody(ctx context.Context, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkCopyComment Change a comment on a shared personal page as its owner, or resolve or reopen its conversation.
+	//
+	// The same as `changeCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/me/cowork/copies/{source}/comments/{comment} (the `ChangeCoworkCopyComment` operationId).
+	ChangeCoworkCopyComment(ctx context.Context, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, body ChangeCoworkCopyCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetCoworkCopySharesWithBody Set who a shared personal page is shared with.
 	//
@@ -9074,7 +9346,7 @@ type ClientInterface interface {
 
 	// ListMyCoworkNotices List what others' changes in Cowork tell the caller, in every organization.
 	//
-	// One notice for each page the caller may read, its latest, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice. `unread` is of the whole list. A notice names its page and holds none of its words (ADR-0377).
+	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379).
 	//
 	// Corresponds with GET /v1/me/cowork/notices (the `ListMyCoworkNotices` operationId).
 	ListMyCoworkNotices(ctx context.Context, params *ListMyCoworkNoticesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9136,7 +9408,16 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/me/cowork/shared/{share} (the `ChangeCoworkSharedPage` operationId).
 	ChangeCoworkSharedPage(ctx context.Context, coworkShareID CoworkShareID, body ChangeCoworkSharedPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListCoworkSharedPageComments The conversations on a page shared with the caller.
+	//
+	// The same answer `listCoworkComments` gives, for the page the share names, with the caller's role on it (ADR-0379).
+	//
+	// Corresponds with GET /v1/me/cowork/shared/{share}/comments (the `ListCoworkSharedPageComments` operationId).
+	ListCoworkSharedPageComments(ctx context.Context, coworkShareID CoworkShareID, params *ListCoworkSharedPageCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CommentCoworkSharedPageWithBody Comment on a page shared with the caller.
+	//
+	// As `commentCoworkNode` has it, on the page the share names. On a personal page's copy, only the owner and those it is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9145,10 +9426,37 @@ type ClientInterface interface {
 
 	// CommentCoworkSharedPage Comment on a page shared with the caller.
 	//
+	// As `commentCoworkNode` has it, on the page the share names. On a personal page's copy, only the owner and those it is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/me/cowork/shared/{share}/comments (the `CommentCoworkSharedPage` operationId).
 	CommentCoworkSharedPage(ctx context.Context, coworkShareID CoworkShareID, body CommentCoworkSharedPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteCoworkSharedPageComment Delete a comment on a page shared with the caller.
+	//
+	// The same as `deleteCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+	//
+	// Corresponds with DELETE /v1/me/cowork/shared/{share}/comments/{comment} (the `DeleteCoworkSharedPageComment` operationId).
+	DeleteCoworkSharedPageComment(ctx context.Context, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkSharedPageCommentWithBody Change a comment on a page shared with the caller, or resolve or reopen its conversation.
+	//
+	// The same as `changeCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/me/cowork/shared/{share}/comments/{comment} (the `ChangeCoworkSharedPageComment` operationId).
+	ChangeCoworkSharedPageCommentWithBody(ctx context.Context, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkSharedPageComment Change a comment on a page shared with the caller, or resolve or reopen its conversation.
+	//
+	// The same as `changeCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/me/cowork/shared/{share}/comments/{comment} (the `ChangeCoworkSharedPageComment` operationId).
+	ChangeCoworkSharedPageComment(ctx context.Context, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, body ChangeCoworkSharedPageCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExportCoworkSharedPage Export a page shared with the caller as a file.
 	//
@@ -9174,7 +9482,7 @@ type ClientInterface interface {
 	// ListMyOrgMail Read the mail organizations sent to every member that reached the caller.
 	//
 	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
-	// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change.
+	// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A mention in a comment is not among them: `listMyCoworkNotices` tells it (ADR-0379).
 	//
 	// Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 	ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9921,16 +10229,16 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/bot-read-checks (the `CheckCoworkBotRead` operationId).
 	CheckCoworkBotRead(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CheckCoworkBotReadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListCoworkComments The comments on a page. Requires `iam:document.read`.
+	// ListCoworkComments The conversations on a page. Requires `iam:document.read`.
 	//
-	// Its latest 200 comments, the oldest first (ADR-0299).
+	// Everything said about a page is a comment, in a conversation on some of its words or on the page as a whole (ADR-0379). `threads` lists the open ones, or with `resolved` the resolved ones, the last said in first, at most 100 to a page, each with where its words stand now in the body at `version`. `comments` is, on the first page, the page's latest 200, the oldest first. With `thread`, `threads` is that conversation alone and `comments` everything said in it, the oldest first. A screen reads the list again when the page's `version` or its `commentsState.revision` is another.
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/comments (the `ListCoworkComments` operationId).
-	ListCoworkComments(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListCoworkComments(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CommentCoworkNodeWithBody Comment on a page. Requires `iam:document.comment`.
 	//
-	// The comment counts against the organization's Cowork limit (ADR-0299).
+	// With `thread` it replies in that conversation, and otherwise begins one: on the words `place` names, or on the page as a whole where that is absent. The page's body is not changed, so whoever may comment and not write does this too. Words the page does not hold there are 409 `cowork.place_gone`, and words it holds more than once, with nothing that says which, are 400 `cowork.place_repeated`: garam never picks one. A reply in a resolved conversation is 409 `cowork.thread_resolved`. A page holds at most 500 open conversations of 200 comments each (429 `cowork.threads`). Whoever the comment newly mentions, as `[@name](person:<GRN>)`, at most 50, is told once in `listMyCoworkNotices`, a bot in `listBotCoworkNotices`, where they may read the page. Those who may not are told nothing and are named to the writer in `unreached`. No comment wakes a bot. A bot that mentions anyone but itself presents a token for `iam:message.send` beside `iam:document.comment`, and its comments count among its writes a minute. A comment counts against the organization's Cowork limit (ADR-0299, ADR-0379).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9939,12 +10247,37 @@ type ClientInterface interface {
 
 	// CommentCoworkNode Comment on a page. Requires `iam:document.comment`.
 	//
-	// The comment counts against the organization's Cowork limit (ADR-0299).
+	// With `thread` it replies in that conversation, and otherwise begins one: on the words `place` names, or on the page as a whole where that is absent. The page's body is not changed, so whoever may comment and not write does this too. Words the page does not hold there are 409 `cowork.place_gone`, and words it holds more than once, with nothing that says which, are 400 `cowork.place_repeated`: garam never picks one. A reply in a resolved conversation is 409 `cowork.thread_resolved`. A page holds at most 500 open conversations of 200 comments each (429 `cowork.threads`). Whoever the comment newly mentions, as `[@name](person:<GRN>)`, at most 50, is told once in `listMyCoworkNotices`, a bot in `listBotCoworkNotices`, where they may read the page. Those who may not are told nothing and are named to the writer in `unreached`. No comment wakes a bot. A bot that mentions anyone but itself presents a token for `iam:message.send` beside `iam:document.comment`, and its comments count among its writes a minute. A comment counts against the organization's Cowork limit (ADR-0299, ADR-0379).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/comments (the `CommentCoworkNode` operationId).
 	CommentCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CommentCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteCoworkComment Delete a comment on a page. Requires `iam:document.comment`, or `iam:document.manage` for another writer's.
+	//
+	// Its writer deletes it, and whoever manages the page (`iam:document.manage`); anyone else is 403 `cowork.comment_author`. Its words go for good, with the notices of it. The first comment of a conversation that has replies stays as an empty one with `deleted`, so the replies keep what they answer; deleting the last comment ends the conversation (ADR-0379).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/cowork/nodes/{node}/comments/{comment} (the `DeleteCoworkComment` operationId).
+	DeleteCoworkComment(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkCommentWithBody Change a comment on a page, or resolve or reopen its conversation. Requires `iam:document.comment`.
+	//
+	// Sends exactly one of the two. `body` is the writer's own to change (403 `cowork.comment_author`): whoever the new words mention that the old ones did not is told, and the notice of whoever they no longer mention goes. `resolved` is set on a conversation, named by its first comment, by whoever may comment: resolved, it leaves the page's text and is listed with `resolved`, and set back it returns. A comment of another page is answered as one that does not exist, 404 `cowork.unknown_comment` (ADR-0379).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node}/comments/{comment} (the `ChangeCoworkComment` operationId).
+	ChangeCoworkCommentWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkComment Change a comment on a page, or resolve or reopen its conversation. Requires `iam:document.comment`.
+	//
+	// Sends exactly one of the two. `body` is the writer's own to change (403 `cowork.comment_author`): whoever the new words mention that the old ones did not is told, and the notice of whoever they no longer mention goes. `resolved` is set on a conversation, named by its first comment, by whoever may comment: resolved, it leaves the page's text and is listed with `resolved`, and set back it returns. A comment of another page is answered as one that does not exist, 404 `cowork.unknown_comment` (ADR-0379).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node}/comments/{comment} (the `ChangeCoworkComment` operationId).
+	ChangeCoworkComment(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, body ChangeCoworkCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExportCoworkNode Export a page as a file. Requires `iam:document.read`.
 	//
@@ -12101,6 +12434,31 @@ type ClientInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RecordCoworkTodoRun(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body RecordCoworkTodoRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListBotCoworkNotices List the comments that mention a registered bot. Requires `iam:document.read`.
+	//
+	// One notice for each comment that mentions the bot, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. A mention wakes no bot: the bot finds it here when it looks in its Inbox (ADR-0379).
+	//
+	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/notices (the `ListBotCoworkNotices` operationId).
+	ListBotCoworkNotices(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotCoworkNoticesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadBotCoworkNoticesWithBody Mark a registered bot's notices read. Presents the bot's credential.
+	//
+	// As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read (the `ReadBotCoworkNotices` operationId).
+	ReadBotCoworkNoticesWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadBotCoworkNotices Mark a registered bot's notices read. Presents the bot's credential.
+	//
+	// As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read (the `ReadBotCoworkNotices` operationId).
+	ReadBotCoworkNotices(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReadBotCoworkNoticesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RecordCoworkPageRunWithBody Record a registered bot's run on a page assigned to it. Presents the bot's credential.
 	//
 	// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
@@ -12149,7 +12507,16 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share} (the `ChangeBotCoworkSharedPage` operationId).
 	ChangeBotCoworkSharedPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, body ChangeBotCoworkSharedPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListBotCoworkSharedPageComments The conversations on a page shared with the registered bot.
+	//
+	// The same answer `listCoworkComments` gives, for the page the share names, with the bot's role on it (ADR-0379).
+	//
+	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments (the `ListBotCoworkSharedPageComments` operationId).
+	ListBotCoworkSharedPageComments(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, params *ListBotCoworkSharedPageCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CommentBotCoworkSharedPageWithBody Comment on a page shared with the registered bot. Presents the bot's credential.
+	//
+	// The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12158,10 +12525,37 @@ type ClientInterface interface {
 
 	// CommentBotCoworkSharedPage Comment on a page shared with the registered bot. Presents the bot's credential.
 	//
+	// The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments (the `CommentBotCoworkSharedPage` operationId).
 	CommentBotCoworkSharedPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, body CommentBotCoworkSharedPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteBotCoworkSharedPageComment Delete a comment on a page shared with the registered bot.
+	//
+	// The same as `deleteCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment} (the `DeleteBotCoworkSharedPageComment` operationId).
+	DeleteBotCoworkSharedPageComment(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeBotCoworkSharedPageCommentWithBody Change a comment on a page shared with the registered bot, or resolve or reopen its conversation.
+	//
+	// The same as `changeCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment} (the `ChangeBotCoworkSharedPageComment` operationId).
+	ChangeBotCoworkSharedPageCommentWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeBotCoworkSharedPageComment Change a comment on a page shared with the registered bot, or resolve or reopen its conversation.
+	//
+	// The same as `changeCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment} (the `ChangeBotCoworkSharedPageComment` operationId).
+	ChangeBotCoworkSharedPageComment(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, body ChangeBotCoworkSharedPageCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBotCoworkTasks List the tasks in a registered bot's Inbox. Requires `iam:document.read`.
 	//
@@ -13247,11 +13641,11 @@ func (c *Client) ListCoworkCopies(ctx context.Context, reqEditors ...RequestEdit
 
 // DeleteCoworkCopy Stop sharing a personal page, deleting its copy.
 //
-// The copy, who it was shared with and its comments are deleted (ADR-0299).
+// The copy, who it was shared with and its comments are deleted (ADR-0299). The owner's PC first reads every conversation on the copy, open and resolved, and keeps them; it then names the `revision` those lists answered. Where something was said or changed since, nothing is deleted, 409 `cowork.copy_comments`, and the PC reads again (ADR-0379).
 //
 // Corresponds with DELETE /v1/me/cowork/copies/{source} (the `DeleteCoworkCopy` operationId).
-func (c *Client) DeleteCoworkCopy(ctx context.Context, coworkCopySource CoworkCopySource, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteCoworkCopyRequest(c.Server, coworkCopySource)
+func (c *Client) DeleteCoworkCopy(ctx context.Context, coworkCopySource CoworkCopySource, params *DeleteCoworkCopyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteCoworkCopyRequest(c.Server, coworkCopySource, params)
 	if err != nil {
 		return nil, err
 	}
@@ -13315,7 +13709,26 @@ func (c *Client) PutCoworkCopy(ctx context.Context, coworkCopySource CoworkCopyS
 	return c.Client.Do(req)
 }
 
+// ListCoworkCopyComments The conversations on a shared personal page as its owner.
+//
+// The same answer `listCoworkComments` gives, for the caller's copy, which its owner manages (ADR-0379).
+//
+// Corresponds with GET /v1/me/cowork/copies/{source}/comments (the `ListCoworkCopyComments` operationId).
+func (c *Client) ListCoworkCopyComments(ctx context.Context, coworkCopySource CoworkCopySource, params *ListCoworkCopyCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkCopyCommentsRequest(c.Server, coworkCopySource, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CommentCoworkCopyWithBody Comment on a shared personal page as its owner.
+//
+// As `commentCoworkNode` has it, on the copy. The places are of the copy's body at its version. Only the owner and those the copy is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
 //
 // Takes any type of body and a specified content type.
 //
@@ -13334,11 +13747,68 @@ func (c *Client) CommentCoworkCopyWithBody(ctx context.Context, coworkCopySource
 
 // CommentCoworkCopy Comment on a shared personal page as its owner.
 //
+// As `commentCoworkNode` has it, on the copy. The places are of the copy's body at its version. Only the owner and those the copy is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/me/cowork/copies/{source}/comments (the `CommentCoworkCopy` operationId).
 func (c *Client) CommentCoworkCopy(ctx context.Context, coworkCopySource CoworkCopySource, body CommentCoworkCopyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCommentCoworkCopyRequest(c.Server, coworkCopySource, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteCoworkCopyComment Delete a comment on a shared personal page as its owner.
+//
+// The same as `deleteCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+//
+// Corresponds with DELETE /v1/me/cowork/copies/{source}/comments/{comment} (the `DeleteCoworkCopyComment` operationId).
+func (c *Client) DeleteCoworkCopyComment(ctx context.Context, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteCoworkCopyCommentRequest(c.Server, coworkCopySource, coworkCommentID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkCopyCommentWithBody Change a comment on a shared personal page as its owner, or resolve or reopen its conversation.
+//
+// The same as `changeCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/me/cowork/copies/{source}/comments/{comment} (the `ChangeCoworkCopyComment` operationId).
+func (c *Client) ChangeCoworkCopyCommentWithBody(ctx context.Context, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkCopyCommentRequestWithBody(c.Server, coworkCopySource, coworkCommentID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkCopyComment Change a comment on a shared personal page as its owner, or resolve or reopen its conversation.
+//
+// The same as `changeCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/me/cowork/copies/{source}/comments/{comment} (the `ChangeCoworkCopyComment` operationId).
+func (c *Client) ChangeCoworkCopyComment(ctx context.Context, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, body ChangeCoworkCopyCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkCopyCommentRequest(c.Server, coworkCopySource, coworkCommentID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13389,7 +13859,7 @@ func (c *Client) SetCoworkCopyShares(ctx context.Context, coworkCopySource Cowor
 
 // ListMyCoworkNotices List what others' changes in Cowork tell the caller, in every organization.
 //
-// One notice for each page the caller may read, its latest, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice. `unread` is of the whole list. A notice names its page and holds none of its words (ADR-0377).
+// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379).
 //
 // Corresponds with GET /v1/me/cowork/notices (the `ListMyCoworkNotices` operationId).
 func (c *Client) ListMyCoworkNotices(ctx context.Context, params *ListMyCoworkNoticesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13531,7 +14001,26 @@ func (c *Client) ChangeCoworkSharedPage(ctx context.Context, coworkShareID Cowor
 	return c.Client.Do(req)
 }
 
+// ListCoworkSharedPageComments The conversations on a page shared with the caller.
+//
+// The same answer `listCoworkComments` gives, for the page the share names, with the caller's role on it (ADR-0379).
+//
+// Corresponds with GET /v1/me/cowork/shared/{share}/comments (the `ListCoworkSharedPageComments` operationId).
+func (c *Client) ListCoworkSharedPageComments(ctx context.Context, coworkShareID CoworkShareID, params *ListCoworkSharedPageCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkSharedPageCommentsRequest(c.Server, coworkShareID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CommentCoworkSharedPageWithBody Comment on a page shared with the caller.
+//
+// As `commentCoworkNode` has it, on the page the share names. On a personal page's copy, only the owner and those it is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
 //
 // Takes any type of body and a specified content type.
 //
@@ -13550,11 +14039,68 @@ func (c *Client) CommentCoworkSharedPageWithBody(ctx context.Context, coworkShar
 
 // CommentCoworkSharedPage Comment on a page shared with the caller.
 //
+// As `commentCoworkNode` has it, on the page the share names. On a personal page's copy, only the owner and those it is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/me/cowork/shared/{share}/comments (the `CommentCoworkSharedPage` operationId).
 func (c *Client) CommentCoworkSharedPage(ctx context.Context, coworkShareID CoworkShareID, body CommentCoworkSharedPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCommentCoworkSharedPageRequest(c.Server, coworkShareID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteCoworkSharedPageComment Delete a comment on a page shared with the caller.
+//
+// The same as `deleteCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+//
+// Corresponds with DELETE /v1/me/cowork/shared/{share}/comments/{comment} (the `DeleteCoworkSharedPageComment` operationId).
+func (c *Client) DeleteCoworkSharedPageComment(ctx context.Context, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteCoworkSharedPageCommentRequest(c.Server, coworkShareID, coworkCommentID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkSharedPageCommentWithBody Change a comment on a page shared with the caller, or resolve or reopen its conversation.
+//
+// The same as `changeCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/me/cowork/shared/{share}/comments/{comment} (the `ChangeCoworkSharedPageComment` operationId).
+func (c *Client) ChangeCoworkSharedPageCommentWithBody(ctx context.Context, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkSharedPageCommentRequestWithBody(c.Server, coworkShareID, coworkCommentID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkSharedPageComment Change a comment on a page shared with the caller, or resolve or reopen its conversation.
+//
+// The same as `changeCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/me/cowork/shared/{share}/comments/{comment} (the `ChangeCoworkSharedPageComment` operationId).
+func (c *Client) ChangeCoworkSharedPageComment(ctx context.Context, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, body ChangeCoworkSharedPageCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkSharedPageCommentRequest(c.Server, coworkShareID, coworkCommentID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13619,7 +14165,7 @@ func (c *Client) ListMyDoneCoworkTasks(ctx context.Context, params *ListMyDoneCo
 // ListMyOrgMail Read the mail organizations sent to every member that reached the caller.
 //
 // Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
-// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change.
+// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A mention in a comment is not among them: `listMyCoworkNotices` tells it (ADR-0379).
 //
 // Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 func (c *Client) ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15270,13 +15816,13 @@ func (c *Client) CheckCoworkBotRead(ctx context.Context, org Org, coworkNodeID C
 	return c.Client.Do(req)
 }
 
-// ListCoworkComments The comments on a page. Requires `iam:document.read`.
+// ListCoworkComments The conversations on a page. Requires `iam:document.read`.
 //
-// Its latest 200 comments, the oldest first (ADR-0299).
+// Everything said about a page is a comment, in a conversation on some of its words or on the page as a whole (ADR-0379). `threads` lists the open ones, or with `resolved` the resolved ones, the last said in first, at most 100 to a page, each with where its words stand now in the body at `version`. `comments` is, on the first page, the page's latest 200, the oldest first. With `thread`, `threads` is that conversation alone and `comments` everything said in it, the oldest first. A screen reads the list again when the page's `version` or its `commentsState.revision` is another.
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/comments (the `ListCoworkComments` operationId).
-func (c *Client) ListCoworkComments(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListCoworkCommentsRequest(c.Server, org, coworkNodeID)
+func (c *Client) ListCoworkComments(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkCommentsRequest(c.Server, org, coworkNodeID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -15289,7 +15835,7 @@ func (c *Client) ListCoworkComments(ctx context.Context, org Org, coworkNodeID C
 
 // CommentCoworkNodeWithBody Comment on a page. Requires `iam:document.comment`.
 //
-// The comment counts against the organization's Cowork limit (ADR-0299).
+// With `thread` it replies in that conversation, and otherwise begins one: on the words `place` names, or on the page as a whole where that is absent. The page's body is not changed, so whoever may comment and not write does this too. Words the page does not hold there are 409 `cowork.place_gone`, and words it holds more than once, with nothing that says which, are 400 `cowork.place_repeated`: garam never picks one. A reply in a resolved conversation is 409 `cowork.thread_resolved`. A page holds at most 500 open conversations of 200 comments each (429 `cowork.threads`). Whoever the comment newly mentions, as `[@name](person:<GRN>)`, at most 50, is told once in `listMyCoworkNotices`, a bot in `listBotCoworkNotices`, where they may read the page. Those who may not are told nothing and are named to the writer in `unreached`. No comment wakes a bot. A bot that mentions anyone but itself presents a token for `iam:message.send` beside `iam:document.comment`, and its comments count among its writes a minute. A comment counts against the organization's Cowork limit (ADR-0299, ADR-0379).
 //
 // Takes any type of body and a specified content type.
 //
@@ -15308,13 +15854,68 @@ func (c *Client) CommentCoworkNodeWithBody(ctx context.Context, org Org, coworkN
 
 // CommentCoworkNode Comment on a page. Requires `iam:document.comment`.
 //
-// The comment counts against the organization's Cowork limit (ADR-0299).
+// With `thread` it replies in that conversation, and otherwise begins one: on the words `place` names, or on the page as a whole where that is absent. The page's body is not changed, so whoever may comment and not write does this too. Words the page does not hold there are 409 `cowork.place_gone`, and words it holds more than once, with nothing that says which, are 400 `cowork.place_repeated`: garam never picks one. A reply in a resolved conversation is 409 `cowork.thread_resolved`. A page holds at most 500 open conversations of 200 comments each (429 `cowork.threads`). Whoever the comment newly mentions, as `[@name](person:<GRN>)`, at most 50, is told once in `listMyCoworkNotices`, a bot in `listBotCoworkNotices`, where they may read the page. Those who may not are told nothing and are named to the writer in `unreached`. No comment wakes a bot. A bot that mentions anyone but itself presents a token for `iam:message.send` beside `iam:document.comment`, and its comments count among its writes a minute. A comment counts against the organization's Cowork limit (ADR-0299, ADR-0379).
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/comments (the `CommentCoworkNode` operationId).
 func (c *Client) CommentCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CommentCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCommentCoworkNodeRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteCoworkComment Delete a comment on a page. Requires `iam:document.comment`, or `iam:document.manage` for another writer's.
+//
+// Its writer deletes it, and whoever manages the page (`iam:document.manage`); anyone else is 403 `cowork.comment_author`. Its words go for good, with the notices of it. The first comment of a conversation that has replies stays as an empty one with `deleted`, so the replies keep what they answer; deleting the last comment ends the conversation (ADR-0379).
+//
+// Corresponds with DELETE /v1/orgs/{org}/cowork/nodes/{node}/comments/{comment} (the `DeleteCoworkComment` operationId).
+func (c *Client) DeleteCoworkComment(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteCoworkCommentRequest(c.Server, org, coworkNodeID, coworkCommentID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkCommentWithBody Change a comment on a page, or resolve or reopen its conversation. Requires `iam:document.comment`.
+//
+// Sends exactly one of the two. `body` is the writer's own to change (403 `cowork.comment_author`): whoever the new words mention that the old ones did not is told, and the notice of whoever they no longer mention goes. `resolved` is set on a conversation, named by its first comment, by whoever may comment: resolved, it leaves the page's text and is listed with `resolved`, and set back it returns. A comment of another page is answered as one that does not exist, 404 `cowork.unknown_comment` (ADR-0379).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node}/comments/{comment} (the `ChangeCoworkComment` operationId).
+func (c *Client) ChangeCoworkCommentWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkCommentRequestWithBody(c.Server, org, coworkNodeID, coworkCommentID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkComment Change a comment on a page, or resolve or reopen its conversation. Requires `iam:document.comment`.
+//
+// Sends exactly one of the two. `body` is the writer's own to change (403 `cowork.comment_author`): whoever the new words mention that the old ones did not is told, and the notice of whoever they no longer mention goes. `resolved` is set on a conversation, named by its first comment, by whoever may comment: resolved, it leaves the page's text and is listed with `resolved`, and set back it returns. A comment of another page is answered as one that does not exist, 404 `cowork.unknown_comment` (ADR-0379).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node}/comments/{comment} (the `ChangeCoworkComment` operationId).
+func (c *Client) ChangeCoworkComment(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, body ChangeCoworkCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkCommentRequest(c.Server, org, coworkNodeID, coworkCommentID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20063,6 +20664,61 @@ func (c *Client) RecordCoworkTodoRun(ctx context.Context, org Org, registeredBot
 	return c.Client.Do(req)
 }
 
+// ListBotCoworkNotices List the comments that mention a registered bot. Requires `iam:document.read`.
+//
+// One notice for each comment that mentions the bot, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. A mention wakes no bot: the bot finds it here when it looks in its Inbox (ADR-0379).
+//
+// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/notices (the `ListBotCoworkNotices` operationId).
+func (c *Client) ListBotCoworkNotices(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotCoworkNoticesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotCoworkNoticesRequest(c.Server, org, registeredBotSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadBotCoworkNoticesWithBody Mark a registered bot's notices read. Presents the bot's credential.
+//
+// As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read (the `ReadBotCoworkNotices` operationId).
+func (c *Client) ReadBotCoworkNoticesWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadBotCoworkNoticesRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadBotCoworkNotices Mark a registered bot's notices read. Presents the bot's credential.
+//
+// As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read (the `ReadBotCoworkNotices` operationId).
+func (c *Client) ReadBotCoworkNotices(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReadBotCoworkNoticesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadBotCoworkNoticesRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // RecordCoworkPageRunWithBody Record a registered bot's run on a page assigned to it. Presents the bot's credential.
 //
 // Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
@@ -20171,7 +20827,26 @@ func (c *Client) ChangeBotCoworkSharedPage(ctx context.Context, org Org, registe
 	return c.Client.Do(req)
 }
 
+// ListBotCoworkSharedPageComments The conversations on a page shared with the registered bot.
+//
+// The same answer `listCoworkComments` gives, for the page the share names, with the bot's role on it (ADR-0379).
+//
+// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments (the `ListBotCoworkSharedPageComments` operationId).
+func (c *Client) ListBotCoworkSharedPageComments(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, params *ListBotCoworkSharedPageCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotCoworkSharedPageCommentsRequest(c.Server, org, registeredBotSlug, coworkShareID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CommentBotCoworkSharedPageWithBody Comment on a page shared with the registered bot. Presents the bot's credential.
+//
+// The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
 //
 // Takes any type of body and a specified content type.
 //
@@ -20190,11 +20865,68 @@ func (c *Client) CommentBotCoworkSharedPageWithBody(ctx context.Context, org Org
 
 // CommentBotCoworkSharedPage Comment on a page shared with the registered bot. Presents the bot's credential.
 //
+// The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments (the `CommentBotCoworkSharedPage` operationId).
 func (c *Client) CommentBotCoworkSharedPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, body CommentBotCoworkSharedPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCommentBotCoworkSharedPageRequest(c.Server, org, registeredBotSlug, coworkShareID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteBotCoworkSharedPageComment Delete a comment on a page shared with the registered bot.
+//
+// The same as `deleteCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+//
+// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment} (the `DeleteBotCoworkSharedPageComment` operationId).
+func (c *Client) DeleteBotCoworkSharedPageComment(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteBotCoworkSharedPageCommentRequest(c.Server, org, registeredBotSlug, coworkShareID, coworkCommentID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeBotCoworkSharedPageCommentWithBody Change a comment on a page shared with the registered bot, or resolve or reopen its conversation.
+//
+// The same as `changeCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment} (the `ChangeBotCoworkSharedPageComment` operationId).
+func (c *Client) ChangeBotCoworkSharedPageCommentWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeBotCoworkSharedPageCommentRequestWithBody(c.Server, org, registeredBotSlug, coworkShareID, coworkCommentID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeBotCoworkSharedPageComment Change a comment on a page shared with the registered bot, or resolve or reopen its conversation.
+//
+// The same as `changeCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment} (the `ChangeBotCoworkSharedPageComment` operationId).
+func (c *Client) ChangeBotCoworkSharedPageComment(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, body ChangeBotCoworkSharedPageCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeBotCoworkSharedPageCommentRequest(c.Server, org, registeredBotSlug, coworkShareID, coworkCommentID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22227,7 +22959,7 @@ func NewListCoworkCopiesRequest(server string) (*http.Request, error) {
 }
 
 // NewDeleteCoworkCopyRequest constructs an http.Request for the DeleteCoworkCopy method
-func NewDeleteCoworkCopyRequest(server string, coworkCopySource CoworkCopySource) (*http.Request, error) {
+func NewDeleteCoworkCopyRequest(server string, coworkCopySource CoworkCopySource, params *DeleteCoworkCopyParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -22250,6 +22982,33 @@ func NewDeleteCoworkCopyRequest(server string, coworkCopySource CoworkCopySource
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.CommentsRevision != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "commentsRevision", *params.CommentsRevision, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -22341,6 +23100,103 @@ func NewPutCoworkCopyRequestWithBody(server string, coworkCopySource CoworkCopyS
 	return req, nil
 }
 
+// NewListCoworkCopyCommentsRequest constructs an http.Request for the ListCoworkCopyComments method
+func NewListCoworkCopyCommentsRequest(server string, coworkCopySource CoworkCopySource, params *ListCoworkCopyCommentsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "source", coworkCopySource, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/cowork/copies/" + pathParam0 + "/comments"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Thread != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "thread", *params.Thread, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Resolved != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "resolved", *params.Resolved, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCommentCoworkCopyRequest calls the generic CommentCoworkCopy builder with application/json body
 func NewCommentCoworkCopyRequest(server string, coworkCopySource CoworkCopySource, body CommentCoworkCopyJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -22379,6 +23235,101 @@ func NewCommentCoworkCopyRequestWithBody(server string, coworkCopySource CoworkC
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteCoworkCopyCommentRequest constructs an http.Request for the DeleteCoworkCopyComment method
+func NewDeleteCoworkCopyCommentRequest(server string, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "source", coworkCopySource, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "comment", coworkCommentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/cowork/copies/" + pathParam0 + "/comments/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeCoworkCopyCommentRequest calls the generic ChangeCoworkCopyComment builder with application/json body
+func NewChangeCoworkCopyCommentRequest(server string, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, body ChangeCoworkCopyCommentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeCoworkCopyCommentRequestWithBody(server, coworkCopySource, coworkCommentID, "application/json", bodyReader)
+}
+
+// NewChangeCoworkCopyCommentRequestWithBody constructs an http.Request for the ChangeCoworkCopyComment method, with any body, and a specified content type
+func NewChangeCoworkCopyCommentRequestWithBody(server string, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "source", coworkCopySource, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "comment", coworkCommentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/cowork/copies/" + pathParam0 + "/comments/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -22676,6 +23627,103 @@ func NewChangeCoworkSharedPageRequestWithBody(server string, coworkShareID Cowor
 	return req, nil
 }
 
+// NewListCoworkSharedPageCommentsRequest constructs an http.Request for the ListCoworkSharedPageComments method
+func NewListCoworkSharedPageCommentsRequest(server string, coworkShareID CoworkShareID, params *ListCoworkSharedPageCommentsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "share", coworkShareID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/cowork/shared/" + pathParam0 + "/comments"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Thread != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "thread", *params.Thread, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Resolved != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "resolved", *params.Resolved, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCommentCoworkSharedPageRequest calls the generic CommentCoworkSharedPage builder with application/json body
 func NewCommentCoworkSharedPageRequest(server string, coworkShareID CoworkShareID, body CommentCoworkSharedPageJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -22714,6 +23762,101 @@ func NewCommentCoworkSharedPageRequestWithBody(server string, coworkShareID Cowo
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteCoworkSharedPageCommentRequest constructs an http.Request for the DeleteCoworkSharedPageComment method
+func NewDeleteCoworkSharedPageCommentRequest(server string, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "share", coworkShareID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "comment", coworkCommentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/cowork/shared/" + pathParam0 + "/comments/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeCoworkSharedPageCommentRequest calls the generic ChangeCoworkSharedPageComment builder with application/json body
+func NewChangeCoworkSharedPageCommentRequest(server string, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, body ChangeCoworkSharedPageCommentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeCoworkSharedPageCommentRequestWithBody(server, coworkShareID, coworkCommentID, "application/json", bodyReader)
+}
+
+// NewChangeCoworkSharedPageCommentRequestWithBody constructs an http.Request for the ChangeCoworkSharedPageComment method, with any body, and a specified content type
+func NewChangeCoworkSharedPageCommentRequestWithBody(server string, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "share", coworkShareID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "comment", coworkCommentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/cowork/shared/" + pathParam0 + "/comments/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -26587,7 +27730,7 @@ func NewCheckCoworkBotReadRequestWithBody(server string, org Org, coworkNodeID C
 }
 
 // NewListCoworkCommentsRequest constructs an http.Request for the ListCoworkComments method
-func NewListCoworkCommentsRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+func NewListCoworkCommentsRequest(server string, org Org, coworkNodeID CoworkNodeID, params *ListCoworkCommentsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -26617,6 +27760,69 @@ func NewListCoworkCommentsRequest(server string, org Org, coworkNodeID CoworkNod
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Thread != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "thread", *params.Thread, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Resolved != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "resolved", *params.Resolved, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -26672,6 +27878,115 @@ func NewCommentCoworkNodeRequestWithBody(server string, org Org, coworkNodeID Co
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteCoworkCommentRequest constructs an http.Request for the DeleteCoworkComment method
+func NewDeleteCoworkCommentRequest(server string, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "comment", coworkCommentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/comments/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeCoworkCommentRequest calls the generic ChangeCoworkComment builder with application/json body
+func NewChangeCoworkCommentRequest(server string, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, body ChangeCoworkCommentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeCoworkCommentRequestWithBody(server, org, coworkNodeID, coworkCommentID, "application/json", bodyReader)
+}
+
+// NewChangeCoworkCommentRequestWithBody constructs an http.Request for the ChangeCoworkComment method, with any body, and a specified content type
+func NewChangeCoworkCommentRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "comment", coworkCommentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/comments/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -36146,6 +37461,152 @@ func NewRecordCoworkTodoRunRequestWithBody(server string, org Org, registeredBot
 	return req, nil
 }
 
+// NewListBotCoworkNoticesRequest constructs an http.Request for the ListBotCoworkNotices method
+func NewListBotCoworkNoticesRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotCoworkNoticesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/cowork/notices"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Unread != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "unread", *params.Unread, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReadBotCoworkNoticesRequest calls the generic ReadBotCoworkNotices builder with application/json body
+func NewReadBotCoworkNoticesRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body ReadBotCoworkNoticesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReadBotCoworkNoticesRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewReadBotCoworkNoticesRequestWithBody constructs an http.Request for the ReadBotCoworkNotices method, with any body, and a specified content type
+func NewReadBotCoworkNoticesRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/cowork/notices/read"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRecordCoworkPageRunRequest calls the generic RecordCoworkPageRun builder with application/json body
 func NewRecordCoworkPageRunRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkPageID CoworkPageID, body RecordCoworkPageRunJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -36357,6 +37818,117 @@ func NewChangeBotCoworkSharedPageRequestWithBody(server string, org Org, registe
 	return req, nil
 }
 
+// NewListBotCoworkSharedPageCommentsRequest constructs an http.Request for the ListBotCoworkSharedPageComments method
+func NewListBotCoworkSharedPageCommentsRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, params *ListBotCoworkSharedPageCommentsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "share", coworkShareID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/cowork/shared/" + pathParam2 + "/comments"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Thread != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "thread", *params.Thread, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Resolved != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "resolved", *params.Resolved, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCommentBotCoworkSharedPageRequest calls the generic CommentBotCoworkSharedPage builder with application/json body
 func NewCommentBotCoworkSharedPageRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, body CommentBotCoworkSharedPageJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -36409,6 +37981,129 @@ func NewCommentBotCoworkSharedPageRequestWithBody(server string, org Org, regist
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteBotCoworkSharedPageCommentRequest constructs an http.Request for the DeleteBotCoworkSharedPageComment method
+func NewDeleteBotCoworkSharedPageCommentRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "share", coworkShareID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam3 string
+
+	pathParam3, err = runtime.StyleParamWithOptions("simple", false, "comment", coworkCommentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/cowork/shared/" + pathParam2 + "/comments/" + pathParam3
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeBotCoworkSharedPageCommentRequest calls the generic ChangeBotCoworkSharedPageComment builder with application/json body
+func NewChangeBotCoworkSharedPageCommentRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, body ChangeBotCoworkSharedPageCommentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeBotCoworkSharedPageCommentRequestWithBody(server, org, registeredBotSlug, coworkShareID, coworkCommentID, "application/json", bodyReader)
+}
+
+// NewChangeBotCoworkSharedPageCommentRequestWithBody constructs an http.Request for the ChangeBotCoworkSharedPageComment method, with any body, and a specified content type
+func NewChangeBotCoworkSharedPageCommentRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "share", coworkShareID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam3 string
+
+	pathParam3, err = runtime.StyleParamWithOptions("simple", false, "comment", coworkCommentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/cowork/shared/" + pathParam2 + "/comments/" + pathParam3
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -38370,12 +40065,12 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteCoworkCopyWithResponse Stop sharing a personal page, deleting its copy.
 	//
-	// The copy, who it was shared with and its comments are deleted (ADR-0299).
+	// The copy, who it was shared with and its comments are deleted (ADR-0299). The owner's PC first reads every conversation on the copy, open and resolved, and keeps them; it then names the `revision` those lists answered. Where something was said or changed since, nothing is deleted, 409 `cowork.copy_comments`, and the PC reads again (ADR-0379).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /v1/me/cowork/copies/{source} (the `DeleteCoworkCopy` operationId).
-	DeleteCoworkCopyWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, reqEditors ...RequestEditorFn) (*DeleteCoworkCopyResponse, error)
+	DeleteCoworkCopyWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, params *DeleteCoworkCopyParams, reqEditors ...RequestEditorFn) (*DeleteCoworkCopyResponse, error)
 
 	// GetCoworkCopyWithResponse One shared personal page, with who it is shared with and its comments.
 	//
@@ -38402,7 +40097,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/me/cowork/copies/{source} (the `PutCoworkCopy` operationId).
 	PutCoworkCopyWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, body PutCoworkCopyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutCoworkCopyResponse, error)
 
+	// ListCoworkCopyCommentsWithResponse The conversations on a shared personal page as its owner.
+	//
+	// The same answer `listCoworkComments` gives, for the caller's copy, which its owner manages (ADR-0379).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/cowork/copies/{source}/comments (the `ListCoworkCopyComments` operationId).
+	ListCoworkCopyCommentsWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, params *ListCoworkCopyCommentsParams, reqEditors ...RequestEditorFn) (*ListCoworkCopyCommentsResponse, error)
+
 	// CommentCoworkCopyWithBodyWithResponse Comment on a shared personal page as its owner.
+	//
+	// As `commentCoworkNode` has it, on the copy. The places are of the copy's body at its version. Only the owner and those the copy is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38411,10 +40117,39 @@ type ClientWithResponsesInterface interface {
 
 	// CommentCoworkCopyWithResponse Comment on a shared personal page as its owner.
 	//
+	// As `commentCoworkNode` has it, on the copy. The places are of the copy's body at its version. Only the owner and those the copy is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/me/cowork/copies/{source}/comments (the `CommentCoworkCopy` operationId).
 	CommentCoworkCopyWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, body CommentCoworkCopyJSONRequestBody, reqEditors ...RequestEditorFn) (*CommentCoworkCopyResponse, error)
+
+	// DeleteCoworkCopyCommentWithResponse Delete a comment on a shared personal page as its owner.
+	//
+	// The same as `deleteCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/cowork/copies/{source}/comments/{comment} (the `DeleteCoworkCopyComment` operationId).
+	DeleteCoworkCopyCommentWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*DeleteCoworkCopyCommentResponse, error)
+
+	// ChangeCoworkCopyCommentWithBodyWithResponse Change a comment on a shared personal page as its owner, or resolve or reopen its conversation.
+	//
+	// The same as `changeCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/me/cowork/copies/{source}/comments/{comment} (the `ChangeCoworkCopyComment` operationId).
+	ChangeCoworkCopyCommentWithBodyWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkCopyCommentResponse, error)
+
+	// ChangeCoworkCopyCommentWithResponse Change a comment on a shared personal page as its owner, or resolve or reopen its conversation.
+	//
+	// The same as `changeCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/me/cowork/copies/{source}/comments/{comment} (the `ChangeCoworkCopyComment` operationId).
+	ChangeCoworkCopyCommentWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, body ChangeCoworkCopyCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkCopyCommentResponse, error)
 
 	// SetCoworkCopySharesWithBodyWithResponse Set who a shared personal page is shared with.
 	//
@@ -38436,7 +40171,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyCoworkNoticesWithResponse List what others' changes in Cowork tell the caller, in every organization.
 	//
-	// One notice for each page the caller may read, its latest, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice. `unread` is of the whole list. A notice names its page and holds none of its words (ADR-0377).
+	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -38506,7 +40241,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/me/cowork/shared/{share} (the `ChangeCoworkSharedPage` operationId).
 	ChangeCoworkSharedPageWithResponse(ctx context.Context, coworkShareID CoworkShareID, body ChangeCoworkSharedPageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkSharedPageResponse, error)
 
+	// ListCoworkSharedPageCommentsWithResponse The conversations on a page shared with the caller.
+	//
+	// The same answer `listCoworkComments` gives, for the page the share names, with the caller's role on it (ADR-0379).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/cowork/shared/{share}/comments (the `ListCoworkSharedPageComments` operationId).
+	ListCoworkSharedPageCommentsWithResponse(ctx context.Context, coworkShareID CoworkShareID, params *ListCoworkSharedPageCommentsParams, reqEditors ...RequestEditorFn) (*ListCoworkSharedPageCommentsResponse, error)
+
 	// CommentCoworkSharedPageWithBodyWithResponse Comment on a page shared with the caller.
+	//
+	// As `commentCoworkNode` has it, on the page the share names. On a personal page's copy, only the owner and those it is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38515,10 +40261,39 @@ type ClientWithResponsesInterface interface {
 
 	// CommentCoworkSharedPageWithResponse Comment on a page shared with the caller.
 	//
+	// As `commentCoworkNode` has it, on the page the share names. On a personal page's copy, only the owner and those it is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/me/cowork/shared/{share}/comments (the `CommentCoworkSharedPage` operationId).
 	CommentCoworkSharedPageWithResponse(ctx context.Context, coworkShareID CoworkShareID, body CommentCoworkSharedPageJSONRequestBody, reqEditors ...RequestEditorFn) (*CommentCoworkSharedPageResponse, error)
+
+	// DeleteCoworkSharedPageCommentWithResponse Delete a comment on a page shared with the caller.
+	//
+	// The same as `deleteCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/cowork/shared/{share}/comments/{comment} (the `DeleteCoworkSharedPageComment` operationId).
+	DeleteCoworkSharedPageCommentWithResponse(ctx context.Context, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*DeleteCoworkSharedPageCommentResponse, error)
+
+	// ChangeCoworkSharedPageCommentWithBodyWithResponse Change a comment on a page shared with the caller, or resolve or reopen its conversation.
+	//
+	// The same as `changeCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/me/cowork/shared/{share}/comments/{comment} (the `ChangeCoworkSharedPageComment` operationId).
+	ChangeCoworkSharedPageCommentWithBodyWithResponse(ctx context.Context, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkSharedPageCommentResponse, error)
+
+	// ChangeCoworkSharedPageCommentWithResponse Change a comment on a page shared with the caller, or resolve or reopen its conversation.
+	//
+	// The same as `changeCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/me/cowork/shared/{share}/comments/{comment} (the `ChangeCoworkSharedPageComment` operationId).
+	ChangeCoworkSharedPageCommentWithResponse(ctx context.Context, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, body ChangeCoworkSharedPageCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkSharedPageCommentResponse, error)
 
 	// ExportCoworkSharedPageWithResponse Export a page shared with the caller as a file.
 	//
@@ -38550,7 +40325,7 @@ type ClientWithResponsesInterface interface {
 	// ListMyOrgMailWithResponse Read the mail organizations sent to every member that reached the caller.
 	//
 	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
-	// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change.
+	// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A mention in a comment is not among them: `listMyCoworkNotices` tells it (ADR-0379).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -39401,18 +41176,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/bot-read-checks (the `CheckCoworkBotRead` operationId).
 	CheckCoworkBotReadWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CheckCoworkBotReadJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckCoworkBotReadResponse, error)
 
-	// ListCoworkCommentsWithResponse The comments on a page. Requires `iam:document.read`.
+	// ListCoworkCommentsWithResponse The conversations on a page. Requires `iam:document.read`.
 	//
-	// Its latest 200 comments, the oldest first (ADR-0299).
+	// Everything said about a page is a comment, in a conversation on some of its words or on the page as a whole (ADR-0379). `threads` lists the open ones, or with `resolved` the resolved ones, the last said in first, at most 100 to a page, each with where its words stand now in the body at `version`. `comments` is, on the first page, the page's latest 200, the oldest first. With `thread`, `threads` is that conversation alone and `comments` everything said in it, the oldest first. A screen reads the list again when the page's `version` or its `commentsState.revision` is another.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/comments (the `ListCoworkComments` operationId).
-	ListCoworkCommentsWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkCommentsResponse, error)
+	ListCoworkCommentsWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkCommentsParams, reqEditors ...RequestEditorFn) (*ListCoworkCommentsResponse, error)
 
 	// CommentCoworkNodeWithBodyWithResponse Comment on a page. Requires `iam:document.comment`.
 	//
-	// The comment counts against the organization's Cowork limit (ADR-0299).
+	// With `thread` it replies in that conversation, and otherwise begins one: on the words `place` names, or on the page as a whole where that is absent. The page's body is not changed, so whoever may comment and not write does this too. Words the page does not hold there are 409 `cowork.place_gone`, and words it holds more than once, with nothing that says which, are 400 `cowork.place_repeated`: garam never picks one. A reply in a resolved conversation is 409 `cowork.thread_resolved`. A page holds at most 500 open conversations of 200 comments each (429 `cowork.threads`). Whoever the comment newly mentions, as `[@name](person:<GRN>)`, at most 50, is told once in `listMyCoworkNotices`, a bot in `listBotCoworkNotices`, where they may read the page. Those who may not are told nothing and are named to the writer in `unreached`. No comment wakes a bot. A bot that mentions anyone but itself presents a token for `iam:message.send` beside `iam:document.comment`, and its comments count among its writes a minute. A comment counts against the organization's Cowork limit (ADR-0299, ADR-0379).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -39421,12 +41196,39 @@ type ClientWithResponsesInterface interface {
 
 	// CommentCoworkNodeWithResponse Comment on a page. Requires `iam:document.comment`.
 	//
-	// The comment counts against the organization's Cowork limit (ADR-0299).
+	// With `thread` it replies in that conversation, and otherwise begins one: on the words `place` names, or on the page as a whole where that is absent. The page's body is not changed, so whoever may comment and not write does this too. Words the page does not hold there are 409 `cowork.place_gone`, and words it holds more than once, with nothing that says which, are 400 `cowork.place_repeated`: garam never picks one. A reply in a resolved conversation is 409 `cowork.thread_resolved`. A page holds at most 500 open conversations of 200 comments each (429 `cowork.threads`). Whoever the comment newly mentions, as `[@name](person:<GRN>)`, at most 50, is told once in `listMyCoworkNotices`, a bot in `listBotCoworkNotices`, where they may read the page. Those who may not are told nothing and are named to the writer in `unreached`. No comment wakes a bot. A bot that mentions anyone but itself presents a token for `iam:message.send` beside `iam:document.comment`, and its comments count among its writes a minute. A comment counts against the organization's Cowork limit (ADR-0299, ADR-0379).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/nodes/{node}/comments (the `CommentCoworkNode` operationId).
 	CommentCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CommentCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*CommentCoworkNodeResponse, error)
+
+	// DeleteCoworkCommentWithResponse Delete a comment on a page. Requires `iam:document.comment`, or `iam:document.manage` for another writer's.
+	//
+	// Its writer deletes it, and whoever manages the page (`iam:document.manage`); anyone else is 403 `cowork.comment_author`. Its words go for good, with the notices of it. The first comment of a conversation that has replies stays as an empty one with `deleted`, so the replies keep what they answer; deleting the last comment ends the conversation (ADR-0379).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/cowork/nodes/{node}/comments/{comment} (the `DeleteCoworkComment` operationId).
+	DeleteCoworkCommentWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*DeleteCoworkCommentResponse, error)
+
+	// ChangeCoworkCommentWithBodyWithResponse Change a comment on a page, or resolve or reopen its conversation. Requires `iam:document.comment`.
+	//
+	// Sends exactly one of the two. `body` is the writer's own to change (403 `cowork.comment_author`): whoever the new words mention that the old ones did not is told, and the notice of whoever they no longer mention goes. `resolved` is set on a conversation, named by its first comment, by whoever may comment: resolved, it leaves the page's text and is listed with `resolved`, and set back it returns. A comment of another page is answered as one that does not exist, 404 `cowork.unknown_comment` (ADR-0379).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node}/comments/{comment} (the `ChangeCoworkComment` operationId).
+	ChangeCoworkCommentWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkCommentResponse, error)
+
+	// ChangeCoworkCommentWithResponse Change a comment on a page, or resolve or reopen its conversation. Requires `iam:document.comment`.
+	//
+	// Sends exactly one of the two. `body` is the writer's own to change (403 `cowork.comment_author`): whoever the new words mention that the old ones did not is told, and the notice of whoever they no longer mention goes. `resolved` is set on a conversation, named by its first comment, by whoever may comment: resolved, it leaves the page's text and is listed with `resolved`, and set back it returns. A comment of another page is answered as one that does not exist, 404 `cowork.unknown_comment` (ADR-0379).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node}/comments/{comment} (the `ChangeCoworkComment` operationId).
+	ChangeCoworkCommentWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, body ChangeCoworkCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkCommentResponse, error)
 
 	// ExportCoworkNodeWithResponse Export a page as a file. Requires `iam:document.read`.
 	//
@@ -41805,6 +43607,33 @@ type ClientWithResponsesInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RecordCoworkTodoRunWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body RecordCoworkTodoRunJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordCoworkTodoRunResponse, error)
 
+	// ListBotCoworkNoticesWithResponse List the comments that mention a registered bot. Requires `iam:document.read`.
+	//
+	// One notice for each comment that mentions the bot, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. A mention wakes no bot: the bot finds it here when it looks in its Inbox (ADR-0379).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/notices (the `ListBotCoworkNotices` operationId).
+	ListBotCoworkNoticesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotCoworkNoticesParams, reqEditors ...RequestEditorFn) (*ListBotCoworkNoticesResponse, error)
+
+	// ReadBotCoworkNoticesWithBodyWithResponse Mark a registered bot's notices read. Presents the bot's credential.
+	//
+	// As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read (the `ReadBotCoworkNotices` operationId).
+	ReadBotCoworkNoticesWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReadBotCoworkNoticesResponse, error)
+
+	// ReadBotCoworkNoticesWithResponse Mark a registered bot's notices read. Presents the bot's credential.
+	//
+	// As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read (the `ReadBotCoworkNotices` operationId).
+	ReadBotCoworkNoticesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReadBotCoworkNoticesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReadBotCoworkNoticesResponse, error)
+
 	// RecordCoworkPageRunWithBodyWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's credential.
 	//
 	// Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
@@ -41857,7 +43686,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share} (the `ChangeBotCoworkSharedPage` operationId).
 	ChangeBotCoworkSharedPageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, body ChangeBotCoworkSharedPageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeBotCoworkSharedPageResponse, error)
 
+	// ListBotCoworkSharedPageCommentsWithResponse The conversations on a page shared with the registered bot.
+	//
+	// The same answer `listCoworkComments` gives, for the page the share names, with the bot's role on it (ADR-0379).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments (the `ListBotCoworkSharedPageComments` operationId).
+	ListBotCoworkSharedPageCommentsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, params *ListBotCoworkSharedPageCommentsParams, reqEditors ...RequestEditorFn) (*ListBotCoworkSharedPageCommentsResponse, error)
+
 	// CommentBotCoworkSharedPageWithBodyWithResponse Comment on a page shared with the registered bot. Presents the bot's credential.
+	//
+	// The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -41866,10 +43706,39 @@ type ClientWithResponsesInterface interface {
 
 	// CommentBotCoworkSharedPageWithResponse Comment on a page shared with the registered bot. Presents the bot's credential.
 	//
+	// The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments (the `CommentBotCoworkSharedPage` operationId).
 	CommentBotCoworkSharedPageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, body CommentBotCoworkSharedPageJSONRequestBody, reqEditors ...RequestEditorFn) (*CommentBotCoworkSharedPageResponse, error)
+
+	// DeleteBotCoworkSharedPageCommentWithResponse Delete a comment on a page shared with the registered bot.
+	//
+	// The same as `deleteCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment} (the `DeleteBotCoworkSharedPageComment` operationId).
+	DeleteBotCoworkSharedPageCommentWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*DeleteBotCoworkSharedPageCommentResponse, error)
+
+	// ChangeBotCoworkSharedPageCommentWithBodyWithResponse Change a comment on a page shared with the registered bot, or resolve or reopen its conversation.
+	//
+	// The same as `changeCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment} (the `ChangeBotCoworkSharedPageComment` operationId).
+	ChangeBotCoworkSharedPageCommentWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeBotCoworkSharedPageCommentResponse, error)
+
+	// ChangeBotCoworkSharedPageCommentWithResponse Change a comment on a page shared with the registered bot, or resolve or reopen its conversation.
+	//
+	// The same as `changeCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment} (the `ChangeBotCoworkSharedPageComment` operationId).
+	ChangeBotCoworkSharedPageCommentWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, body ChangeBotCoworkSharedPageCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeBotCoworkSharedPageCommentResponse, error)
 
 	// ListBotCoworkTasksWithResponse List the tasks in a registered bot's Inbox. Requires `iam:document.read`.
 	//
@@ -43877,6 +45746,8 @@ type DeleteCoworkCopyResponse struct {
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -43889,6 +45760,11 @@ func (r DeleteCoworkCopyResponse) GetApplicationproblemJSON401() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r DeleteCoworkCopyResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeleteCoworkCopyResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -44070,6 +45946,82 @@ func (r PutCoworkCopyResponse) ContentType() string {
 	return ""
 }
 
+type ListCoworkCopyCommentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkCommentList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkCopyCommentsResponse) GetJSON200() *CoworkCommentList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListCoworkCopyCommentsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListCoworkCopyCommentsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListCoworkCopyCommentsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListCoworkCopyCommentsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListCoworkCopyCommentsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkCopyCommentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkCopyCommentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkCopyCommentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkCopyCommentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CommentCoworkCopyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -44081,6 +46033,8 @@ type CommentCoworkCopyResponse struct {
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
@@ -44105,6 +46059,11 @@ func (r CommentCoworkCopyResponse) GetApplicationproblemJSON401() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r CommentCoworkCopyResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CommentCoworkCopyResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -44140,6 +46099,151 @@ func (r CommentCoworkCopyResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CommentCoworkCopyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteCoworkCopyCommentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteCoworkCopyCommentResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteCoworkCopyCommentResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteCoworkCopyCommentResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteCoworkCopyCommentResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteCoworkCopyCommentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteCoworkCopyCommentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteCoworkCopyCommentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteCoworkCopyCommentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeCoworkCopyCommentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkComment
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeCoworkCopyCommentResponse) GetJSON200() *CoworkComment {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeCoworkCopyCommentResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeCoworkCopyCommentResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeCoworkCopyCommentResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ChangeCoworkCopyCommentResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ChangeCoworkCopyCommentResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ChangeCoworkCopyCommentResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeCoworkCopyCommentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeCoworkCopyCommentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeCoworkCopyCommentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeCoworkCopyCommentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -44601,6 +46705,82 @@ func (r ChangeCoworkSharedPageResponse) ContentType() string {
 	return ""
 }
 
+type ListCoworkSharedPageCommentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkCommentList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkSharedPageCommentsResponse) GetJSON200() *CoworkCommentList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListCoworkSharedPageCommentsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListCoworkSharedPageCommentsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListCoworkSharedPageCommentsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListCoworkSharedPageCommentsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListCoworkSharedPageCommentsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkSharedPageCommentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkSharedPageCommentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkSharedPageCommentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkSharedPageCommentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CommentCoworkSharedPageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -44612,6 +46792,8 @@ type CommentCoworkSharedPageResponse struct {
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
@@ -44636,6 +46818,11 @@ func (r CommentCoworkSharedPageResponse) GetApplicationproblemJSON401() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r CommentCoworkSharedPageResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CommentCoworkSharedPageResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -44671,6 +46858,151 @@ func (r CommentCoworkSharedPageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CommentCoworkSharedPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteCoworkSharedPageCommentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteCoworkSharedPageCommentResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteCoworkSharedPageCommentResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteCoworkSharedPageCommentResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteCoworkSharedPageCommentResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteCoworkSharedPageCommentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteCoworkSharedPageCommentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteCoworkSharedPageCommentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteCoworkSharedPageCommentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeCoworkSharedPageCommentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkComment
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeCoworkSharedPageCommentResponse) GetJSON200() *CoworkComment {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeCoworkSharedPageCommentResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeCoworkSharedPageCommentResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeCoworkSharedPageCommentResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ChangeCoworkSharedPageCommentResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ChangeCoworkSharedPageCommentResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ChangeCoworkSharedPageCommentResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeCoworkSharedPageCommentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeCoworkSharedPageCommentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeCoworkSharedPageCommentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeCoworkSharedPageCommentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -49990,6 +52322,8 @@ type CommentCoworkNodeResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
@@ -50019,6 +52353,11 @@ func (r CommentCoworkNodeResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r CommentCoworkNodeResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CommentCoworkNodeResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -50054,6 +52393,151 @@ func (r CommentCoworkNodeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CommentCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteCoworkCommentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteCoworkCommentResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteCoworkCommentResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteCoworkCommentResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteCoworkCommentResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteCoworkCommentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteCoworkCommentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteCoworkCommentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteCoworkCommentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeCoworkCommentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkComment
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeCoworkCommentResponse) GetJSON200() *CoworkComment {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeCoworkCommentResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeCoworkCommentResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeCoworkCommentResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ChangeCoworkCommentResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ChangeCoworkCommentResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ChangeCoworkCommentResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeCoworkCommentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeCoworkCommentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeCoworkCommentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeCoworkCommentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -63936,6 +66420,151 @@ func (r RecordCoworkTodoRunResponse) ContentType() string {
 	return ""
 }
 
+type ListBotCoworkNoticesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNoticeList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotCoworkNoticesResponse) GetJSON200() *CoworkNoticeList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListBotCoworkNoticesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListBotCoworkNoticesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListBotCoworkNoticesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListBotCoworkNoticesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListBotCoworkNoticesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotCoworkNoticesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotCoworkNoticesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotCoworkNoticesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotCoworkNoticesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReadBotCoworkNoticesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReadBotCoworkNoticesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReadBotCoworkNoticesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReadBotCoworkNoticesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ReadBotCoworkNoticesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ReadBotCoworkNoticesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadBotCoworkNoticesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadBotCoworkNoticesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadBotCoworkNoticesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadBotCoworkNoticesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RecordCoworkPageRunResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -64233,6 +66862,82 @@ func (r ChangeBotCoworkSharedPageResponse) ContentType() string {
 	return ""
 }
 
+type ListBotCoworkSharedPageCommentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkCommentList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotCoworkSharedPageCommentsResponse) GetJSON200() *CoworkCommentList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListBotCoworkSharedPageCommentsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListBotCoworkSharedPageCommentsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListBotCoworkSharedPageCommentsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListBotCoworkSharedPageCommentsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListBotCoworkSharedPageCommentsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotCoworkSharedPageCommentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotCoworkSharedPageCommentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotCoworkSharedPageCommentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotCoworkSharedPageCommentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CommentBotCoworkSharedPageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -64244,6 +66949,8 @@ type CommentBotCoworkSharedPageResponse struct {
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
@@ -64268,6 +66975,11 @@ func (r CommentBotCoworkSharedPageResponse) GetApplicationproblemJSON401() *Erro
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r CommentBotCoworkSharedPageResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CommentBotCoworkSharedPageResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -64303,6 +67015,151 @@ func (r CommentBotCoworkSharedPageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CommentBotCoworkSharedPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteBotCoworkSharedPageCommentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteBotCoworkSharedPageCommentResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteBotCoworkSharedPageCommentResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteBotCoworkSharedPageCommentResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteBotCoworkSharedPageCommentResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteBotCoworkSharedPageCommentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteBotCoworkSharedPageCommentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteBotCoworkSharedPageCommentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteBotCoworkSharedPageCommentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeBotCoworkSharedPageCommentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkComment
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeBotCoworkSharedPageCommentResponse) GetJSON200() *CoworkComment {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeBotCoworkSharedPageCommentResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeBotCoworkSharedPageCommentResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeBotCoworkSharedPageCommentResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ChangeBotCoworkSharedPageCommentResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ChangeBotCoworkSharedPageCommentResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ChangeBotCoworkSharedPageCommentResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeBotCoworkSharedPageCommentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeBotCoworkSharedPageCommentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeBotCoworkSharedPageCommentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeBotCoworkSharedPageCommentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -67110,13 +69967,13 @@ func (c *ClientWithResponses) ListCoworkCopiesWithResponse(ctx context.Context, 
 
 // DeleteCoworkCopyWithResponse Stop sharing a personal page, deleting its copy.
 //
-// The copy, who it was shared with and its comments are deleted (ADR-0299).
+// The copy, who it was shared with and its comments are deleted (ADR-0299). The owner's PC first reads every conversation on the copy, open and resolved, and keeps them; it then names the `revision` those lists answered. Where something was said or changed since, nothing is deleted, 409 `cowork.copy_comments`, and the PC reads again (ADR-0379).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /v1/me/cowork/copies/{source} (the `DeleteCoworkCopy` operationId).
-func (c *ClientWithResponses) DeleteCoworkCopyWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, reqEditors ...RequestEditorFn) (*DeleteCoworkCopyResponse, error) {
-	rsp, err := c.DeleteCoworkCopy(ctx, coworkCopySource, reqEditors...)
+func (c *ClientWithResponses) DeleteCoworkCopyWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, params *DeleteCoworkCopyParams, reqEditors ...RequestEditorFn) (*DeleteCoworkCopyResponse, error) {
+	rsp, err := c.DeleteCoworkCopy(ctx, coworkCopySource, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -67166,7 +70023,24 @@ func (c *ClientWithResponses) PutCoworkCopyWithResponse(ctx context.Context, cow
 	return ParsePutCoworkCopyResponse(rsp)
 }
 
+// ListCoworkCopyCommentsWithResponse The conversations on a shared personal page as its owner.
+//
+// The same answer `listCoworkComments` gives, for the caller's copy, which its owner manages (ADR-0379).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/cowork/copies/{source}/comments (the `ListCoworkCopyComments` operationId).
+func (c *ClientWithResponses) ListCoworkCopyCommentsWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, params *ListCoworkCopyCommentsParams, reqEditors ...RequestEditorFn) (*ListCoworkCopyCommentsResponse, error) {
+	rsp, err := c.ListCoworkCopyComments(ctx, coworkCopySource, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkCopyCommentsResponse(rsp)
+}
+
 // CommentCoworkCopyWithBodyWithResponse Comment on a shared personal page as its owner.
+//
+// As `commentCoworkNode` has it, on the copy. The places are of the copy's body at its version. Only the owner and those the copy is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -67181,6 +70055,8 @@ func (c *ClientWithResponses) CommentCoworkCopyWithBodyWithResponse(ctx context.
 
 // CommentCoworkCopyWithResponse Comment on a shared personal page as its owner.
 //
+// As `commentCoworkNode` has it, on the copy. The places are of the copy's body at its version. Only the owner and those the copy is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/me/cowork/copies/{source}/comments (the `CommentCoworkCopy` operationId).
@@ -67190,6 +70066,51 @@ func (c *ClientWithResponses) CommentCoworkCopyWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseCommentCoworkCopyResponse(rsp)
+}
+
+// DeleteCoworkCopyCommentWithResponse Delete a comment on a shared personal page as its owner.
+//
+// The same as `deleteCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/cowork/copies/{source}/comments/{comment} (the `DeleteCoworkCopyComment` operationId).
+func (c *ClientWithResponses) DeleteCoworkCopyCommentWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*DeleteCoworkCopyCommentResponse, error) {
+	rsp, err := c.DeleteCoworkCopyComment(ctx, coworkCopySource, coworkCommentID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteCoworkCopyCommentResponse(rsp)
+}
+
+// ChangeCoworkCopyCommentWithBodyWithResponse Change a comment on a shared personal page as its owner, or resolve or reopen its conversation.
+//
+// The same as `changeCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/me/cowork/copies/{source}/comments/{comment} (the `ChangeCoworkCopyComment` operationId).
+func (c *ClientWithResponses) ChangeCoworkCopyCommentWithBodyWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkCopyCommentResponse, error) {
+	rsp, err := c.ChangeCoworkCopyCommentWithBody(ctx, coworkCopySource, coworkCommentID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkCopyCommentResponse(rsp)
+}
+
+// ChangeCoworkCopyCommentWithResponse Change a comment on a shared personal page as its owner, or resolve or reopen its conversation.
+//
+// The same as `changeCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/me/cowork/copies/{source}/comments/{comment} (the `ChangeCoworkCopyComment` operationId).
+func (c *ClientWithResponses) ChangeCoworkCopyCommentWithResponse(ctx context.Context, coworkCopySource CoworkCopySource, coworkCommentID CoworkCommentID, body ChangeCoworkCopyCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkCopyCommentResponse, error) {
+	rsp, err := c.ChangeCoworkCopyComment(ctx, coworkCopySource, coworkCommentID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkCopyCommentResponse(rsp)
 }
 
 // SetCoworkCopySharesWithBodyWithResponse Set who a shared personal page is shared with.
@@ -67224,7 +70145,7 @@ func (c *ClientWithResponses) SetCoworkCopySharesWithResponse(ctx context.Contex
 
 // ListMyCoworkNoticesWithResponse List what others' changes in Cowork tell the caller, in every organization.
 //
-// One notice for each page the caller may read, its latest, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice. `unread` is of the whole list. A notice names its page and holds none of its words (ADR-0377).
+// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -67342,7 +70263,24 @@ func (c *ClientWithResponses) ChangeCoworkSharedPageWithResponse(ctx context.Con
 	return ParseChangeCoworkSharedPageResponse(rsp)
 }
 
+// ListCoworkSharedPageCommentsWithResponse The conversations on a page shared with the caller.
+//
+// The same answer `listCoworkComments` gives, for the page the share names, with the caller's role on it (ADR-0379).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/cowork/shared/{share}/comments (the `ListCoworkSharedPageComments` operationId).
+func (c *ClientWithResponses) ListCoworkSharedPageCommentsWithResponse(ctx context.Context, coworkShareID CoworkShareID, params *ListCoworkSharedPageCommentsParams, reqEditors ...RequestEditorFn) (*ListCoworkSharedPageCommentsResponse, error) {
+	rsp, err := c.ListCoworkSharedPageComments(ctx, coworkShareID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkSharedPageCommentsResponse(rsp)
+}
+
 // CommentCoworkSharedPageWithBodyWithResponse Comment on a page shared with the caller.
+//
+// As `commentCoworkNode` has it, on the page the share names. On a personal page's copy, only the owner and those it is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -67357,6 +70295,8 @@ func (c *ClientWithResponses) CommentCoworkSharedPageWithBodyWithResponse(ctx co
 
 // CommentCoworkSharedPageWithResponse Comment on a page shared with the caller.
 //
+// As `commentCoworkNode` has it, on the page the share names. On a personal page's copy, only the owner and those it is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/me/cowork/shared/{share}/comments (the `CommentCoworkSharedPage` operationId).
@@ -67366,6 +70306,51 @@ func (c *ClientWithResponses) CommentCoworkSharedPageWithResponse(ctx context.Co
 		return nil, err
 	}
 	return ParseCommentCoworkSharedPageResponse(rsp)
+}
+
+// DeleteCoworkSharedPageCommentWithResponse Delete a comment on a page shared with the caller.
+//
+// The same as `deleteCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/cowork/shared/{share}/comments/{comment} (the `DeleteCoworkSharedPageComment` operationId).
+func (c *ClientWithResponses) DeleteCoworkSharedPageCommentWithResponse(ctx context.Context, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*DeleteCoworkSharedPageCommentResponse, error) {
+	rsp, err := c.DeleteCoworkSharedPageComment(ctx, coworkShareID, coworkCommentID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteCoworkSharedPageCommentResponse(rsp)
+}
+
+// ChangeCoworkSharedPageCommentWithBodyWithResponse Change a comment on a page shared with the caller, or resolve or reopen its conversation.
+//
+// The same as `changeCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/me/cowork/shared/{share}/comments/{comment} (the `ChangeCoworkSharedPageComment` operationId).
+func (c *ClientWithResponses) ChangeCoworkSharedPageCommentWithBodyWithResponse(ctx context.Context, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkSharedPageCommentResponse, error) {
+	rsp, err := c.ChangeCoworkSharedPageCommentWithBody(ctx, coworkShareID, coworkCommentID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkSharedPageCommentResponse(rsp)
+}
+
+// ChangeCoworkSharedPageCommentWithResponse Change a comment on a page shared with the caller, or resolve or reopen its conversation.
+//
+// The same as `changeCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/me/cowork/shared/{share}/comments/{comment} (the `ChangeCoworkSharedPageComment` operationId).
+func (c *ClientWithResponses) ChangeCoworkSharedPageCommentWithResponse(ctx context.Context, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, body ChangeCoworkSharedPageCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkSharedPageCommentResponse, error) {
+	rsp, err := c.ChangeCoworkSharedPageComment(ctx, coworkShareID, coworkCommentID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkSharedPageCommentResponse(rsp)
 }
 
 // ExportCoworkSharedPageWithResponse Export a page shared with the caller as a file.
@@ -67416,7 +70401,7 @@ func (c *ClientWithResponses) ListMyDoneCoworkTasksWithResponse(ctx context.Cont
 // ListMyOrgMailWithResponse Read the mail organizations sent to every member that reached the caller.
 //
 // Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
-// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change.
+// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A mention in a comment is not among them: `listMyCoworkNotices` tells it (ADR-0379).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -68815,15 +71800,15 @@ func (c *ClientWithResponses) CheckCoworkBotReadWithResponse(ctx context.Context
 	return ParseCheckCoworkBotReadResponse(rsp)
 }
 
-// ListCoworkCommentsWithResponse The comments on a page. Requires `iam:document.read`.
+// ListCoworkCommentsWithResponse The conversations on a page. Requires `iam:document.read`.
 //
-// Its latest 200 comments, the oldest first (ADR-0299).
+// Everything said about a page is a comment, in a conversation on some of its words or on the page as a whole (ADR-0379). `threads` lists the open ones, or with `resolved` the resolved ones, the last said in first, at most 100 to a page, each with where its words stand now in the body at `version`. `comments` is, on the first page, the page's latest 200, the oldest first. With `thread`, `threads` is that conversation alone and `comments` everything said in it, the oldest first. A screen reads the list again when the page's `version` or its `commentsState.revision` is another.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/comments (the `ListCoworkComments` operationId).
-func (c *ClientWithResponses) ListCoworkCommentsWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkCommentsResponse, error) {
-	rsp, err := c.ListCoworkComments(ctx, org, coworkNodeID, reqEditors...)
+func (c *ClientWithResponses) ListCoworkCommentsWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkCommentsParams, reqEditors ...RequestEditorFn) (*ListCoworkCommentsResponse, error) {
+	rsp, err := c.ListCoworkComments(ctx, org, coworkNodeID, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -68832,7 +71817,7 @@ func (c *ClientWithResponses) ListCoworkCommentsWithResponse(ctx context.Context
 
 // CommentCoworkNodeWithBodyWithResponse Comment on a page. Requires `iam:document.comment`.
 //
-// The comment counts against the organization's Cowork limit (ADR-0299).
+// With `thread` it replies in that conversation, and otherwise begins one: on the words `place` names, or on the page as a whole where that is absent. The page's body is not changed, so whoever may comment and not write does this too. Words the page does not hold there are 409 `cowork.place_gone`, and words it holds more than once, with nothing that says which, are 400 `cowork.place_repeated`: garam never picks one. A reply in a resolved conversation is 409 `cowork.thread_resolved`. A page holds at most 500 open conversations of 200 comments each (429 `cowork.threads`). Whoever the comment newly mentions, as `[@name](person:<GRN>)`, at most 50, is told once in `listMyCoworkNotices`, a bot in `listBotCoworkNotices`, where they may read the page. Those who may not are told nothing and are named to the writer in `unreached`. No comment wakes a bot. A bot that mentions anyone but itself presents a token for `iam:message.send` beside `iam:document.comment`, and its comments count among its writes a minute. A comment counts against the organization's Cowork limit (ADR-0299, ADR-0379).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -68847,7 +71832,7 @@ func (c *ClientWithResponses) CommentCoworkNodeWithBodyWithResponse(ctx context.
 
 // CommentCoworkNodeWithResponse Comment on a page. Requires `iam:document.comment`.
 //
-// The comment counts against the organization's Cowork limit (ADR-0299).
+// With `thread` it replies in that conversation, and otherwise begins one: on the words `place` names, or on the page as a whole where that is absent. The page's body is not changed, so whoever may comment and not write does this too. Words the page does not hold there are 409 `cowork.place_gone`, and words it holds more than once, with nothing that says which, are 400 `cowork.place_repeated`: garam never picks one. A reply in a resolved conversation is 409 `cowork.thread_resolved`. A page holds at most 500 open conversations of 200 comments each (429 `cowork.threads`). Whoever the comment newly mentions, as `[@name](person:<GRN>)`, at most 50, is told once in `listMyCoworkNotices`, a bot in `listBotCoworkNotices`, where they may read the page. Those who may not are told nothing and are named to the writer in `unreached`. No comment wakes a bot. A bot that mentions anyone but itself presents a token for `iam:message.send` beside `iam:document.comment`, and its comments count among its writes a minute. A comment counts against the organization's Cowork limit (ADR-0299, ADR-0379).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -68858,6 +71843,51 @@ func (c *ClientWithResponses) CommentCoworkNodeWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseCommentCoworkNodeResponse(rsp)
+}
+
+// DeleteCoworkCommentWithResponse Delete a comment on a page. Requires `iam:document.comment`, or `iam:document.manage` for another writer's.
+//
+// Its writer deletes it, and whoever manages the page (`iam:document.manage`); anyone else is 403 `cowork.comment_author`. Its words go for good, with the notices of it. The first comment of a conversation that has replies stays as an empty one with `deleted`, so the replies keep what they answer; deleting the last comment ends the conversation (ADR-0379).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/cowork/nodes/{node}/comments/{comment} (the `DeleteCoworkComment` operationId).
+func (c *ClientWithResponses) DeleteCoworkCommentWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*DeleteCoworkCommentResponse, error) {
+	rsp, err := c.DeleteCoworkComment(ctx, org, coworkNodeID, coworkCommentID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteCoworkCommentResponse(rsp)
+}
+
+// ChangeCoworkCommentWithBodyWithResponse Change a comment on a page, or resolve or reopen its conversation. Requires `iam:document.comment`.
+//
+// Sends exactly one of the two. `body` is the writer's own to change (403 `cowork.comment_author`): whoever the new words mention that the old ones did not is told, and the notice of whoever they no longer mention goes. `resolved` is set on a conversation, named by its first comment, by whoever may comment: resolved, it leaves the page's text and is listed with `resolved`, and set back it returns. A comment of another page is answered as one that does not exist, 404 `cowork.unknown_comment` (ADR-0379).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node}/comments/{comment} (the `ChangeCoworkComment` operationId).
+func (c *ClientWithResponses) ChangeCoworkCommentWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkCommentResponse, error) {
+	rsp, err := c.ChangeCoworkCommentWithBody(ctx, org, coworkNodeID, coworkCommentID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkCommentResponse(rsp)
+}
+
+// ChangeCoworkCommentWithResponse Change a comment on a page, or resolve or reopen its conversation. Requires `iam:document.comment`.
+//
+// Sends exactly one of the two. `body` is the writer's own to change (403 `cowork.comment_author`): whoever the new words mention that the old ones did not is told, and the notice of whoever they no longer mention goes. `resolved` is set on a conversation, named by its first comment, by whoever may comment: resolved, it leaves the page's text and is listed with `resolved`, and set back it returns. A comment of another page is answered as one that does not exist, 404 `cowork.unknown_comment` (ADR-0379).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/cowork/nodes/{node}/comments/{comment} (the `ChangeCoworkComment` operationId).
+func (c *ClientWithResponses) ChangeCoworkCommentWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkCommentID CoworkCommentID, body ChangeCoworkCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkCommentResponse, error) {
+	rsp, err := c.ChangeCoworkComment(ctx, org, coworkNodeID, coworkCommentID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkCommentResponse(rsp)
 }
 
 // ExportCoworkNodeWithResponse Export a page as a file. Requires `iam:document.read`.
@@ -72792,6 +75822,51 @@ func (c *ClientWithResponses) RecordCoworkTodoRunWithResponse(ctx context.Contex
 	return ParseRecordCoworkTodoRunResponse(rsp)
 }
 
+// ListBotCoworkNoticesWithResponse List the comments that mention a registered bot. Requires `iam:document.read`.
+//
+// One notice for each comment that mentions the bot, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. A mention wakes no bot: the bot finds it here when it looks in its Inbox (ADR-0379).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/notices (the `ListBotCoworkNotices` operationId).
+func (c *ClientWithResponses) ListBotCoworkNoticesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotCoworkNoticesParams, reqEditors ...RequestEditorFn) (*ListBotCoworkNoticesResponse, error) {
+	rsp, err := c.ListBotCoworkNotices(ctx, org, registeredBotSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotCoworkNoticesResponse(rsp)
+}
+
+// ReadBotCoworkNoticesWithBodyWithResponse Mark a registered bot's notices read. Presents the bot's credential.
+//
+// As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read (the `ReadBotCoworkNotices` operationId).
+func (c *ClientWithResponses) ReadBotCoworkNoticesWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReadBotCoworkNoticesResponse, error) {
+	rsp, err := c.ReadBotCoworkNoticesWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadBotCoworkNoticesResponse(rsp)
+}
+
+// ReadBotCoworkNoticesWithResponse Mark a registered bot's notices read. Presents the bot's credential.
+//
+// As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read (the `ReadBotCoworkNotices` operationId).
+func (c *ClientWithResponses) ReadBotCoworkNoticesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReadBotCoworkNoticesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReadBotCoworkNoticesResponse, error) {
+	rsp, err := c.ReadBotCoworkNotices(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadBotCoworkNoticesResponse(rsp)
+}
+
 // RecordCoworkPageRunWithBodyWithResponse Record a registered bot's run on a page assigned to it. Presents the bot's credential.
 //
 // Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
@@ -72880,7 +75955,24 @@ func (c *ClientWithResponses) ChangeBotCoworkSharedPageWithResponse(ctx context.
 	return ParseChangeBotCoworkSharedPageResponse(rsp)
 }
 
+// ListBotCoworkSharedPageCommentsWithResponse The conversations on a page shared with the registered bot.
+//
+// The same answer `listCoworkComments` gives, for the page the share names, with the bot's role on it (ADR-0379).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments (the `ListBotCoworkSharedPageComments` operationId).
+func (c *ClientWithResponses) ListBotCoworkSharedPageCommentsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, params *ListBotCoworkSharedPageCommentsParams, reqEditors ...RequestEditorFn) (*ListBotCoworkSharedPageCommentsResponse, error) {
+	rsp, err := c.ListBotCoworkSharedPageComments(ctx, org, registeredBotSlug, coworkShareID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotCoworkSharedPageCommentsResponse(rsp)
+}
+
 // CommentBotCoworkSharedPageWithBodyWithResponse Comment on a page shared with the registered bot. Presents the bot's credential.
+//
+// The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -72895,6 +75987,8 @@ func (c *ClientWithResponses) CommentBotCoworkSharedPageWithBodyWithResponse(ctx
 
 // CommentBotCoworkSharedPageWithResponse Comment on a page shared with the registered bot. Presents the bot's credential.
 //
+// The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments (the `CommentBotCoworkSharedPage` operationId).
@@ -72904,6 +75998,51 @@ func (c *ClientWithResponses) CommentBotCoworkSharedPageWithResponse(ctx context
 		return nil, err
 	}
 	return ParseCommentBotCoworkSharedPageResponse(rsp)
+}
+
+// DeleteBotCoworkSharedPageCommentWithResponse Delete a comment on a page shared with the registered bot.
+//
+// The same as `deleteCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment} (the `DeleteBotCoworkSharedPageComment` operationId).
+func (c *ClientWithResponses) DeleteBotCoworkSharedPageCommentWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, reqEditors ...RequestEditorFn) (*DeleteBotCoworkSharedPageCommentResponse, error) {
+	rsp, err := c.DeleteBotCoworkSharedPageComment(ctx, org, registeredBotSlug, coworkShareID, coworkCommentID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteBotCoworkSharedPageCommentResponse(rsp)
+}
+
+// ChangeBotCoworkSharedPageCommentWithBodyWithResponse Change a comment on a page shared with the registered bot, or resolve or reopen its conversation.
+//
+// The same as `changeCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment} (the `ChangeBotCoworkSharedPageComment` operationId).
+func (c *ClientWithResponses) ChangeBotCoworkSharedPageCommentWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeBotCoworkSharedPageCommentResponse, error) {
+	rsp, err := c.ChangeBotCoworkSharedPageCommentWithBody(ctx, org, registeredBotSlug, coworkShareID, coworkCommentID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeBotCoworkSharedPageCommentResponse(rsp)
+}
+
+// ChangeBotCoworkSharedPageCommentWithResponse Change a comment on a page shared with the registered bot, or resolve or reopen its conversation.
+//
+// The same as `changeCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment} (the `ChangeBotCoworkSharedPageComment` operationId).
+func (c *ClientWithResponses) ChangeBotCoworkSharedPageCommentWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID, coworkCommentID CoworkCommentID, body ChangeBotCoworkSharedPageCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeBotCoworkSharedPageCommentResponse, error) {
+	rsp, err := c.ChangeBotCoworkSharedPageComment(ctx, org, registeredBotSlug, coworkShareID, coworkCommentID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeBotCoworkSharedPageCommentResponse(rsp)
 }
 
 // ListBotCoworkTasksWithResponse List the tasks in a registered bot's Inbox. Requires `iam:document.read`.
@@ -74884,6 +78023,13 @@ func ParseDeleteCoworkCopyResponse(rsp *http.Response) (*DeleteCoworkCopyRespons
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -75011,6 +78157,67 @@ func ParsePutCoworkCopyResponse(rsp *http.Response) (*PutCoworkCopyResponse, err
 	return response, nil
 }
 
+// ParseListCoworkCopyCommentsResponse parses an HTTP response from a ListCoworkCopyCommentsWithResponse call
+func ParseListCoworkCopyCommentsResponse(rsp *http.Response) (*ListCoworkCopyCommentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkCopyCommentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkCommentList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCommentCoworkCopyResponse parses an HTTP response from a CommentCoworkCopyWithResponse call
 func ParseCommentCoworkCopyResponse(rsp *http.Response) (*CommentCoworkCopyResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -75045,6 +78252,131 @@ func ParseCommentCoworkCopyResponse(rsp *http.Response) (*CommentCoworkCopyRespo
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteCoworkCopyCommentResponse parses an HTTP response from a DeleteCoworkCopyCommentWithResponse call
+func ParseDeleteCoworkCopyCommentResponse(rsp *http.Response) (*DeleteCoworkCopyCommentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteCoworkCopyCommentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeCoworkCopyCommentResponse parses an HTTP response from a ChangeCoworkCopyCommentWithResponse call
+func ParseChangeCoworkCopyCommentResponse(rsp *http.Response) (*ChangeCoworkCopyCommentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeCoworkCopyCommentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkComment
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error
@@ -75425,6 +78757,67 @@ func ParseChangeCoworkSharedPageResponse(rsp *http.Response) (*ChangeCoworkShare
 	return response, nil
 }
 
+// ParseListCoworkSharedPageCommentsResponse parses an HTTP response from a ListCoworkSharedPageCommentsWithResponse call
+func ParseListCoworkSharedPageCommentsResponse(rsp *http.Response) (*ListCoworkSharedPageCommentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkSharedPageCommentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkCommentList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCommentCoworkSharedPageResponse parses an HTTP response from a CommentCoworkSharedPageWithResponse call
 func ParseCommentCoworkSharedPageResponse(rsp *http.Response) (*CommentCoworkSharedPageResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -75459,6 +78852,131 @@ func ParseCommentCoworkSharedPageResponse(rsp *http.Response) (*CommentCoworkSha
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteCoworkSharedPageCommentResponse parses an HTTP response from a DeleteCoworkSharedPageCommentWithResponse call
+func ParseDeleteCoworkSharedPageCommentResponse(rsp *http.Response) (*DeleteCoworkSharedPageCommentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteCoworkSharedPageCommentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeCoworkSharedPageCommentResponse parses an HTTP response from a ChangeCoworkSharedPageCommentWithResponse call
+func ParseChangeCoworkSharedPageCommentResponse(rsp *http.Response) (*ChangeCoworkSharedPageCommentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeCoworkSharedPageCommentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkComment
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error
@@ -79696,6 +83214,131 @@ func ParseCommentCoworkNodeResponse(rsp *http.Response) (*CommentCoworkNodeRespo
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteCoworkCommentResponse parses an HTTP response from a DeleteCoworkCommentWithResponse call
+func ParseDeleteCoworkCommentResponse(rsp *http.Response) (*DeleteCoworkCommentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteCoworkCommentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeCoworkCommentResponse parses an HTTP response from a ChangeCoworkCommentWithResponse call
+func ParseChangeCoworkCommentResponse(rsp *http.Response) (*ChangeCoworkCommentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeCoworkCommentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkComment
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Error
@@ -91049,6 +94692,124 @@ func ParseRecordCoworkTodoRunResponse(rsp *http.Response) (*RecordCoworkTodoRunR
 	return response, nil
 }
 
+// ParseListBotCoworkNoticesResponse parses an HTTP response from a ListBotCoworkNoticesWithResponse call
+func ParseListBotCoworkNoticesResponse(rsp *http.Response) (*ListBotCoworkNoticesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotCoworkNoticesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNoticeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReadBotCoworkNoticesResponse parses an HTTP response from a ReadBotCoworkNoticesWithResponse call
+func ParseReadBotCoworkNoticesResponse(rsp *http.Response) (*ReadBotCoworkNoticesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadBotCoworkNoticesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseRecordCoworkPageRunResponse parses an HTTP response from a RecordCoworkPageRunWithResponse call
 func ParseRecordCoworkPageRunResponse(rsp *http.Response) (*RecordCoworkPageRunResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -91286,6 +95047,67 @@ func ParseChangeBotCoworkSharedPageResponse(rsp *http.Response) (*ChangeBotCowor
 	return response, nil
 }
 
+// ParseListBotCoworkSharedPageCommentsResponse parses an HTTP response from a ListBotCoworkSharedPageCommentsWithResponse call
+func ParseListBotCoworkSharedPageCommentsResponse(rsp *http.Response) (*ListBotCoworkSharedPageCommentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotCoworkSharedPageCommentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkCommentList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCommentBotCoworkSharedPageResponse parses an HTTP response from a CommentBotCoworkSharedPageWithResponse call
 func ParseCommentBotCoworkSharedPageResponse(rsp *http.Response) (*CommentBotCoworkSharedPageResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -91320,6 +95142,131 @@ func ParseCommentBotCoworkSharedPageResponse(rsp *http.Response) (*CommentBotCow
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteBotCoworkSharedPageCommentResponse parses an HTTP response from a DeleteBotCoworkSharedPageCommentWithResponse call
+func ParseDeleteBotCoworkSharedPageCommentResponse(rsp *http.Response) (*DeleteBotCoworkSharedPageCommentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteBotCoworkSharedPageCommentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeBotCoworkSharedPageCommentResponse parses an HTTP response from a ChangeBotCoworkSharedPageCommentWithResponse call
+func ParseChangeBotCoworkSharedPageCommentResponse(rsp *http.Response) (*ChangeBotCoworkSharedPageCommentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeBotCoworkSharedPageCommentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkComment
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error

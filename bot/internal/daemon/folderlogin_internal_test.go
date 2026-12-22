@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -113,6 +114,11 @@ func TestFolderLogin_AnAccountMadeForASignInStaysOnlyWhereItCompletes(t *testing
 	e := &loginEngine{}
 	s, _ := guardedPlace(t, e)
 	loginState(t, s, v1alpha1.LoginMissing)
+	// The first look at the account writes that it needs a sign-in.
+	require.Eventually(t, func() bool {
+		_, err := os.Stat(filepath.Join(s.opts.Accounts.Dir(hostworkspace.ClaudeHarness), "default.json"))
+		return err == nil
+	}, 5*time.Second, 5*time.Millisecond)
 	ids := func() int {
 		list, err := s.opts.Accounts.List(hostworkspace.ClaudeHarness)
 		require.NoError(t, err)

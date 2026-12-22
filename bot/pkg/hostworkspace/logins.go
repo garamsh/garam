@@ -49,6 +49,9 @@ var ErrFollowsLinks = errors.New("this PC cannot keep a workspace from following
 // ErrNoLogin is an account with no login folder: the person has not signed in to it here.
 var ErrNoLogin = errors.New("the account has no login folder in the place")
 
+// ErrRuns is a workspace whose process has not ended, to which no records are copied.
+var ErrRuns = errors.New("the workspace runs, and its engine's records are not copied then")
+
 // RecordWorkdir is how a Record of the engine names the working folder dir. Two folders may have one
 // name.
 func RecordWorkdir(harness, dir string) string {

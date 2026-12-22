@@ -243,7 +243,7 @@ func TestRecords_AnswersAWorkspacesRunsAloneAndCopiesThemToItsEngineFolder(t *te
 			_, out := run(t, p, "a", "cat", filepath.Join(homePath, engineFolder, want[0]))
 			assert.Contains(t, out, "grown since")
 			_, _, err = p.CopyRecords(t.Context(), "a", harness, folder, mine)
-			assert.ErrorContains(t, err, "runs")
+			assert.ErrorIs(t, err, ErrRuns)
 			o.untouched(t)
 		})
 	}

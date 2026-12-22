@@ -238,6 +238,46 @@ func TestLoginMoves_OnlyTheBotsOfAnAccountThatIsNotSetAsideWait(t *testing.T) {
 	assert.Empty(t, p.kept(t).Folders[held].NotCopied)
 }
 
+// A Bot moved to another account asks for its workspace while the one before still ends.
+func TestLoginMoves_CopiesNothingWhileTheWorkspaceEndsAndEverythingOnceItEnded(t *testing.T) {
+	for name, wait := range map[string]struct {
+		phase workspace.Phase
+		err   error
+		why   string
+	}{
+		"it ends":                    {workspace.PhaseStopping, nil, "the workspace ends before"},
+		"it has not ended after all": {workspace.PhaseStopped, fmt.Errorf("%w: gb-ada", hostworkspace.ErrRuns), "wait: the workspace runs"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newMovePlace(t)
+			require.NoError(t, os.MkdirAll(filepath.Join(p.whole, "0a1b"), 0o700))
+			p.k.asideAll = hostworkspace.ErrShown
+			m := p.open(t)
+			ready(t, m, "gb-ada", "ada", "default")
+			aside := m.asideOf("0a1b")
+			p.k.set(func() {
+				p.k.asideAll, p.k.copyErr = nil, wait.err
+				p.k.records[aside] = []hostworkspace.Record{record("a1")}
+				p.k.workspaces = map[workspace.Name]workspace.Workspace{"gb-ada": {Status: workspace.Status{Phase: wait.phase}}}
+			})
+			require.Eventually(t, func() bool {
+				return strings.Contains(m.Ready("gb-ada", "ada", hostworkspace.ClaudeHarness, "default"), wait.why)
+			}, 5*time.Second, time.Millisecond)
+			for _, folder := range []string{p.own, aside} {
+				assert.Empty(t, p.kept(t).Folders[folder].NotCopied, "it is not kept back, it waits")
+			}
+			p.k.set(func() {
+				p.k.workspaces["gb-ada"] = workspace.Workspace{Status: workspace.Status{Phase: workspace.PhaseStopped}}
+				p.k.copyErr = nil
+			})
+			require.NotEmpty(t, m.Ready("gb-ada", "ada", hostworkspace.ClaudeHarness, "default"))
+			ready(t, m, "gb-ada", "ada", "default")
+			assert.Contains(t, p.k.copied(), "gb-ada 0a1b [projects/-workspace-tasks-a1]")
+			assert.Empty(t, p.kept(t).Folders[aside].NotCopied)
+		})
+	}
+}
+
 func TestLoginMoves_ABotWhoseWorkspaceRanOnAHeldAccountWaitsForIt(t *testing.T) {
 	p := newMovePlace(t)
 	require.NoError(t, os.MkdirAll(filepath.Join(p.whole, "My_acct"), 0o700))

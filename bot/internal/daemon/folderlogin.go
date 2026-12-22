@@ -27,9 +27,25 @@ func (s *service) SetLoginGuard(guard *LoginGuard) {
 		}
 	}
 	s.mu.Unlock()
-	guard.needed = s.signInNeeded
+	guard.told = func(harness, account string, refused bool) {
+		if refused {
+			s.signInNeeded(harness, account)
+			return
+		}
+		s.refreshFolderLogin(harness)
+	}
 	for _, harness := range harnesses {
 		s.refreshFolderLogin(harness)
+		list, err := s.opts.Accounts.List(harness)
+		if err != nil {
+			continue
+		}
+		// So that the person is asked for a sign-in before a Bot meets that there is none.
+		for _, a := range list {
+			if s.neverSignedIn(harness, a.ID) {
+				guard.look(harness, a.ID)
+			}
+		}
 	}
 }
 

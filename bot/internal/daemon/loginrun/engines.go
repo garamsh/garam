@@ -151,8 +151,14 @@ func (e Engines) codexOwner(ctx context.Context, harness, account string, renew 
 			UserID           string
 			WorkspaceRouting struct{ ChatgptAccountID string }
 		}
+		Error struct{ Message string }
 	}
-	if err := json.Unmarshal(raw, &said); err != nil || said.Result == nil {
+	err = json.Unmarshal(raw, &said)
+	if strings.Contains(said.Error.Message, "missing from routing discovery") {
+		// The login names a workspace that its tokens do not reach, so a run on it is refused too.
+		return "", daemon.ErrSignedOut
+	}
+	if err != nil || said.Result == nil {
 		return "", errors.New("codex answered that it could not tell whose login it runs on")
 	}
 	r := said.Result
@@ -219,12 +225,15 @@ func (e Engines) SignIn(ctx context.Context, harness, account string) (daemon.Lo
 	c := hostworkspace.EngineCommand{Harness: harness, Account: account, Stdin: in, Stdout: run, Stderr: run}
 	device := harness != hostworkspace.ClaudeHarness
 	if device {
-		c.Args = []string{"login", "--device-auth"}
+		c.Args, c.Env = []string{"login", "--device-auth"}, map[string]string{}
 		run.code = deviceCode
 	} else {
 		c.Args = []string{"auth", "login"}
 		c.Env = map[string]string{"CLAUDE_CODE_FULL_SIGN_IN_LINK": "1"}
+		run.again = codeAgain
 	}
+	// No browser of the person's opens from the sandbox.
+	c.Env["BROWSER"] = "/bin/true"
 	var others []*hostworkspace.Provider
 	if e.Isolated != nil {
 		others = append(others, e.Isolated)
@@ -264,20 +273,26 @@ func (e Engines) SignIn(ctx context.Context, harness, account string) (daemon.Lo
 // deviceCode is the code of a device sign-in, on a line of its own.
 var deviceCode = regexp.MustCompile(`^[A-Z0-9]{4}-[A-Z0-9]{4,6}$`)
 
+// codeAgain is what Claude Code says of a code it does not take, after which it waits for another.
+var codeAgain = regexp.MustCompile(`(?i)(doesn.t look like|invalid) [a-z ]*code`)
+
 // engineSignIn is one running sign-in of an engine. It keeps the address and the code of its output
 // alone.
 type engineSignIn struct {
 	cancel context.CancelFunc
 	codes  io.WriteCloser
 	// code is what the user's code looks like, nil where the engine shows none.
-	code       *regexp.Regexp
+	code *regexp.Regexp
+	// again is what the engine says of a pasted code it does not take, nil where it takes none.
+	again      *regexp.Regexp
 	seen, done chan struct{}
 	err        error
 
 	mu            sync.Mutex
 	pending       []byte
 	url, userCode string
-	shown         bool
+	shown, given  bool
+	refused       bool
 }
 
 func (r *engineSignIn) Write(p []byte) (int, error) {
@@ -301,7 +316,12 @@ func (r *engineSignIn) Write(p []byte) (int, error) {
 			close(r.seen)
 		}
 	}
-	if r.shown || len(r.pending) > maxAnswer {
+	if r.given && r.again != nil && r.again.Match(r.pending) {
+		// The run is ended: the person starts another with a new address.
+		r.refused = true
+		r.cancel()
+	}
+	if r.shown && !r.given || len(r.pending) > maxAnswer {
 		r.pending = nil
 	}
 
@@ -318,6 +338,9 @@ func (r *engineSignIn) URL() string {
 
 // Code hands the engine the pasted code, and answers once the new login has the account's place.
 func (r *engineSignIn) Code(code string) error {
+	r.mu.Lock()
+	r.given = true
+	r.mu.Unlock()
 	if _, err := io.WriteString(r.codes, code+"\n"); err != nil {
 		return errors.New("the engine's sign-in has ended")
 	}
@@ -333,6 +356,13 @@ func (r *engineSignIn) wait(limit time.Duration) error {
 	case <-timeout.C:
 		r.End()
 		return errors.New("the engine's sign-in was not finished in time, or did not take the code")
+	}
+	r.mu.Lock()
+	refused := r.refused
+	r.pending = nil
+	r.mu.Unlock()
+	if r.err != nil && refused {
+		return errors.New("the engine did not take the code")
 	}
 	if r.err != nil {
 		return errors.New("the engine's sign-in did not complete")

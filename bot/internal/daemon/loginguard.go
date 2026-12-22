@@ -127,8 +127,9 @@ type LoginGuard struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	work   sync.WaitGroup
-	// needed is called with an account that needs a sign-in, and with no lock held.
-	needed func(harness, account string)
+	// told is called with an account whose login was found good for the first time, or was refused and
+	// needs a sign-in, and with no lock held.
+	told func(harness, account string, refused bool)
 
 	mu   sync.Mutex
 	kept keptLogins
@@ -153,7 +154,7 @@ func NewLoginGuard(opts LoginGuardOptions) (*LoginGuard, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
-	g := &LoginGuard{opts: opts, needed: func(string, string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}}
+	g := &LoginGuard{opts: opts, told: func(string, string, bool) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}}
 	raw, err := os.ReadFile(g.path())
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -230,6 +231,11 @@ func (g *LoginGuard) SignedInOnce(harness, account string) bool {
 	return l != nil && (l.Owner != "" || l.Refused != "" || !l.Seen.IsZero())
 }
 
+// look has the guard ask about an account no login of which it knows, and waits for no answer.
+func (g *LoginGuard) look(harness, account string) {
+	g.work.Go(func() { g.Check(g.ctx, harness, account, "") })
+}
+
 // Check answers why the Bot does not run on the account's login now, and nothing where it may. It is
 // called before each start of a workspace and each piece of work.
 func (g *LoginGuard) Check(ctx context.Context, harness, account, botName string) string {
@@ -276,7 +282,7 @@ func (g *LoginGuard) Check(ctx context.Context, harness, account, botName string
 	if l.Refused != "" {
 		return needsSignIn
 	}
-	if !slices.Contains(l.Bots, botName) {
+	if botName != "" && !slices.Contains(l.Bots, botName) {
 		l.Bots = append(l.Bots, botName)
 		if err := g.saveLocked(); err != nil {
 			l.Bots = l.Bots[:len(l.Bots)-1]
@@ -363,22 +369,35 @@ func (g *LoginGuard) accept(ctx context.Context, harness, account, owner string,
 	if err != nil {
 		return "the place cannot tell what runs on the login", true
 	}
+	if why := g.keep(harness, account, owner, file, was, running); why != "" {
+		return why, true
+	}
+	if was.Owner == "" {
+		g.told(harness, account, false)
+	}
+
+	return "", false
+}
+
+// keep writes the login down, and answers why it could not.
+func (g *LoginGuard) keep(harness, account, owner string, file hostworkspace.LoginFile, was seenLogin, running []string) string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	key := harness + "/" + account
-	if g.signing[key] || g.kept.Logins[key] != was.kept {
-		return "a sign-in to the account is under way", true
+	if g.kept.Logins[key] != was.kept {
+		return "the account was signed in to meanwhile"
 	}
+	before := slices.Clone(g.kept.Changes)
 	if was.Owner != "" {
 		g.changedLocked(harness, account, LoginRenewed, was.guardedLogin, running)
 	}
 	g.kept.Logins[key] = &guardedLogin{Owner: owner, File: file, Seen: g.opts.Now(), Bots: running}
 	if err := g.saveLocked(); err != nil {
-		g.kept.Logins[key] = was.kept
-		return "the place cannot keep whose login it is: " + err.Error(), true
+		g.kept.Logins[key], g.kept.Changes = was.kept, before
+		return "the place cannot keep whose login it is: " + err.Error()
 	}
 
-	return "", false
+	return ""
 }
 
 // refuse lets no Bot run on the login until the person signs in, and stops those that do. A login that
@@ -407,7 +426,7 @@ func (g *LoginGuard) refuse(ctx context.Context, harness, account string, kind L
 	g.unstopped[key] = true
 	g.mu.Unlock()
 	g.stop(ctx, harness, account)
-	g.needed(harness, account)
+	g.told(harness, account, true)
 
 	return needsSignIn, false
 }

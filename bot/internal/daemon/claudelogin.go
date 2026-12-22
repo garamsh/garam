@@ -182,10 +182,10 @@ func gatewayHostsOf(bot AccessBot, caps workspace.Capabilities) []string {
 }
 
 // claudeStatus asks Claude Code about the folder of each account, and answers its answers by account
-// id. It answers nil where the place runs no Claude sign-in. s.mu is not held: each answer is a run
+// id. It answers nil where the place runs no Claude sign-in, or runs it on login folders (LoginGuard). s.mu is not held: each answer is a run
 // of Claude Code.
 func (s *service) claudeStatus() ([]accounts.Account, map[string]string) {
-	if s.opts.ClaudeSigner == nil || !s.accountEngine(hostworkspace.ClaudeHarness) {
+	if s.opts.ClaudeSigner == nil || !s.accountEngine(hostworkspace.ClaudeHarness) || s.opts.Accounts.LoginFolders() {
 		return nil, nil
 	}
 	list, err := s.opts.Accounts.List(hostworkspace.ClaudeHarness)

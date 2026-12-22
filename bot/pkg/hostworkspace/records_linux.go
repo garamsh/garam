@@ -225,7 +225,7 @@ func (p *Provider) CopyRecords(ctx context.Context, name v1alpha1.Name, harness,
 	proc := p.live[name]
 	p.mu.Unlock()
 	if proc != nil && proc.alive() {
-		return 0, 0, fmt.Errorf("the workspace %s runs, and its engine's records are not copied then", name)
+		return 0, 0, fmt.Errorf("%w: %s", ErrRuns, name)
 	}
 	engine := p.layout(name, false).engine
 	if err := os.MkdirAll(engine, 0o700); err != nil {

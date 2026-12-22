@@ -4,7 +4,10 @@ import type {
   Upload,
 } from "@garam/design/cowork/files/port";
 
-import { CoworkFileService } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import {
+  CoworkFileService,
+  CoworkPageService,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type { CoworkUpload } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import { refused } from "./coworkPort";
 
@@ -42,6 +45,13 @@ export const filePort = (space: string): FilePort => {
     viewAddress: (page) => call(CoworkFileService.ViewAddress(space, page)),
     download: (page) => call(CoworkFileService.Download(space, page)),
     room: () => call(CoworkFileService.Room(space)),
+    listChildren: async (parent) =>
+      ((await call(CoworkPageService.Pages(space, false))) ?? [])
+        .filter((page) => page.parent === parent)
+        .map((page) => page.id),
+    movePage: async (page, parent, after) => {
+      await call(CoworkPageService.Move(space, page, parent, after));
+    },
     startUpload: async ({ name, size, target }) =>
       upload(
         await call(

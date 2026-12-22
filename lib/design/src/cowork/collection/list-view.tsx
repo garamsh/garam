@@ -1,10 +1,12 @@
-import { GripVerticalIcon } from "lucide-react";
+import { FileIcon, GripVerticalIcon } from "lucide-react";
 
 import { cn } from "../../lib/utils";
 import { useDesign } from "../env/env";
 import { reveal } from "../env/design";
+import { sizeOf } from "../files/size";
 import { ValueText } from "../props/value-text";
 import type { ViewProps } from "./actions";
+import { RowMenu } from "./row-menu";
 import { lineClass, NewRow, Title, useDropLine } from "./shared";
 
 export function ListView({
@@ -18,6 +20,8 @@ export function ListView({
   create,
   drag,
   setDrag,
+  sorted,
+  ends,
 }: ViewProps) {
   const design = useDesign();
   const sheet = page.sheet;
@@ -44,7 +48,7 @@ export function ListView({
             lineClass(over?.id === c.id, !!over?.after),
           )}
         >
-          {!readOnly && (
+          {!readOnly && !sorted && (
             <span
               draggable
               onDragStart={() => setDrag({ kind: "row", id: c.id })}
@@ -55,6 +59,12 @@ export function ListView({
             >
               <GripVerticalIcon className="size-4" />
             </span>
+          )}
+          {c.file && (
+            <FileIcon
+              aria-hidden
+              className="size-4 shrink-0 text-muted-foreground"
+            />
           )}
           <Title
             actions={actions}
@@ -75,10 +85,14 @@ export function ListView({
                 {counts[c.id] ?? 0}
               </span>
             )}
+            {c.file && <span className="text-xs">{sizeOf(c.file.size)}</span>}
           </span>
+          <RowMenu item={c} actions={actions} readOnly={readOnly} />
         </div>
       ))}
-      {!readOnly && <NewRow onClick={() => create()} className="mt-1" />}
+      {!readOnly && ends && (
+        <NewRow onClick={() => create()} className="mt-1" />
+      )}
     </div>
   );
 }

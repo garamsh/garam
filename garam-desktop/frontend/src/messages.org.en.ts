@@ -136,7 +136,7 @@ export const orgEn = {
   "team.status.online": "Online",
   "team.status.away": "Away",
   "team.status.offline": "Offline",
-  "team.status.working": "In progress",
+  "team.status.working": "Working",
   "team.under": "Teams under this one",
   "team.under.all": "Show all",
   "team.under.fewer": "Show fewer",

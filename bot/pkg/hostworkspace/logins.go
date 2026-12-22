@@ -32,6 +32,9 @@ const readyTimeout = 30 * time.Second
 // accountID is the grammar of an account's id, which names its folder.
 var accountID = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,62}[a-z0-9])?$`)
 
+// ValidAccount reports whether id may name an account's login folder.
+func ValidAccount(id string) bool { return accountID.MatchString(id) }
+
 // LoginFile is the state of an account's login file, told apart without opening it.
 type LoginFile = guest.LoginFile
 
@@ -42,6 +45,9 @@ type Record = guest.Record
 // that a place there has none (Config.Logins): its kernel is older than Linux 5.10, or its bubblewrap
 // or a security module does not keep the mount's flag.
 var ErrFollowsLinks = errors.New("this PC cannot keep a workspace from following links in a login folder, which takes Linux 5.10 or later")
+
+// ErrRuns is a workspace whose process has not ended, to which no records are copied.
+var ErrRuns = errors.New("the workspace runs, and its engine's records are not copied then")
 
 // RecordWorkdir is how a Record of the engine names the working folder dir. Two folders may have one
 // name.

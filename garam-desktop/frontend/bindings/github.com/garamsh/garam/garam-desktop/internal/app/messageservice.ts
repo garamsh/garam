@@ -72,6 +72,14 @@ export function ChatBots(org: string): $CancellablePromise<account$0.ChatBot[] |
 }
 
 /**
+ * ChatsOfOrg answers the owner's conversations in one organization
+ * alone, which "Try again" on it reads.
+ */
+export function ChatsOfOrg(org: string): $CancellablePromise<account$0.OrgChats> {
+    return $Call.ByID(2044149694, org);
+}
+
+/**
  * CheckTasks has the bot look at its tasks now, by instruction, the
  * screen's fixed words: a chat as SendMessage sends, but none the owner
  * wrote themselves (message.Draft.Own). What the bot reads for it is
@@ -178,11 +186,27 @@ export function MessageFile(id: string, index: number): $CancellablePromise<mess
 }
 
 /**
+ * OrgChats answers the owner's conversations in every organization;
+ * orgs are those this PC joined.
+ */
+export function OrgChats(orgs: string[] | null): $CancellablePromise<account$0.OrgChats> {
+    return $Call.ByID(2983402535, orgs);
+}
+
+/**
  * OwnerAsks answers the applications bots asked the owner to send that
  * wait for an answer, the oldest first.
  */
 export function OwnerAsks(): $CancellablePromise<message$0.Ask[] | null> {
     return $Call.ByID(1160675259);
+}
+
+/**
+ * ReadOrgChat marks the owner's chat with a bot placed on a cluster read
+ * up to the message upTo.
+ */
+export function ReadOrgChat(bot: string, upTo: string): $CancellablePromise<void> {
+    return $Call.ByID(1955686406, bot, upTo);
 }
 
 /**

@@ -69,8 +69,8 @@ type Bot struct {
 type Client struct {
 	session *session.Session
 	flow    Flow
-	// limit is how long one call about a page's sharing or comments may
-	// take; zero is callLimit.
+	// limit is how long one call about a page's sharing or comments, or
+	// one organization's chats, may take; zero is each one's own.
 	limit time.Duration
 }
 

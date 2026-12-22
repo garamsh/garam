@@ -4,6 +4,8 @@ import {
   FileTextIcon,
   MoreHorizontalIcon,
   PlusIcon,
+  TriangleAlertIcon,
+  UploadIcon,
   UsersIcon,
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
@@ -16,6 +18,8 @@ import {
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu";
 import { cn } from "../../lib/utils";
+import { droppedFiles } from "../files/drawer-uploads";
+import { useUploads } from "../files/upload";
 import { reveal } from "../env/design";
 import { useDesign, useEnv, useT } from "../env/env";
 import type { Page, Role } from "../port/model";
@@ -61,6 +65,7 @@ export function PageTree({
   onNewDrawer,
   onDrawer,
   mayBeDrawer = () => true,
+  onFiles,
   iconOf = () => FileTextIcon,
 }: {
   pages: Pages;
@@ -80,12 +85,15 @@ export function PageTree({
   // Whether a top page may be marked: a page's kind is the app's to
   // know, and a file, a canvas or a room is no drawer.
   mayBeDrawer?: (page: Page) => boolean;
+  // Files let go on a drawer's row, and whether a folder, which is not
+  // taken, was among them.
+  onFiles?: (id: string, files: File[], folder: boolean) => void;
   // The icon a row's kind has elsewhere in the app: a room, a file and a
   // canvas are pages of the tree too.
   iconOf?: (page: Page) => ComponentType<{ className?: string }>;
 }) {
   const { t } = useT();
-  const { people, teams } = useEnv();
+  const { people, teams, files } = useEnv();
   const design = useDesign();
   const [dragging, setDragging] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
@@ -147,6 +155,16 @@ export function PageTree({
     return false;
   };
 
+  // What is on its way into each drawer, and what could not be sent:
+  // the lines themselves stand on the drawer's own page.
+  const sendings = useUploads(files).filter((s) => s.drawer);
+  const sendingInto = (id: string) => {
+    const into = sendings.filter((s) => s.host === id && s.state !== "done");
+    if (into.some((s) => s.state === "failed" || s.state === "cancelFailed"))
+      return "notSent";
+    return into.length ? "sending" : null;
+  };
+
   const tops = childrenOf(pages, null);
   // The row Tab lands on: the page open where its row is in sight.
   const inSight = (id: string | null): boolean => {
@@ -164,6 +182,8 @@ export function PageTree({
     const mark = drop?.id === p.id ? drop.where : null;
     const editable = canEdit(roleOn(p));
     const Icon = p.drawer ? ArchiveIcon : iconOf(p);
+    const takesFiles = !!p.drawer && !!onFiles && editable;
+    const into = p.drawer ? sendingInto(p.id) : null;
     return (
       // A tree owns items and groups, so the list item says nothing.
       <li key={p.id} role="none">
@@ -174,6 +194,11 @@ export function PageTree({
             setDragging(p.id);
           }}
           onDragOver={(e) => {
+            if (takesFiles && e.dataTransfer.types.includes("Files")) {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "copy";
+              return;
+            }
             if (!dragging || dragging === p.id) return;
             e.preventDefault();
             const box = e.currentTarget.getBoundingClientRect();
@@ -182,7 +207,13 @@ export function PageTree({
             if (drop?.id !== p.id || drop.where !== where)
               setDrop({ id: p.id, where });
           }}
-          onDrop={finish}
+          onDrop={(e) => {
+            if (!takesFiles || !e.dataTransfer.types.includes("Files"))
+              return finish();
+            e.preventDefault();
+            const dropped = droppedFiles(e.dataTransfer);
+            onFiles(p.id, dropped.files, dropped.folder);
+          }}
           onDragEnd={() => {
             setDragging(null);
             setDrop(null);
@@ -280,6 +311,24 @@ export function PageTree({
           >
             {p.title || t(p.drawer ? "untitledDrawer" : "untitled")}
           </span>
+          {into && (
+            <span
+              role="img"
+              aria-label={t(`tree.${into}`)}
+              title={t(`tree.${into}`)}
+              className={
+                into === "notSent"
+                  ? "text-destructive"
+                  : "text-muted-foreground"
+              }
+            >
+              {into === "notSent" ? (
+                <TriangleAlertIcon className="size-3.5" />
+              ) : (
+                <UploadIcon className="size-3.5" />
+              )}
+            </span>
+          )}
           {p.share && (
             <span title={t("shareChanged")} className="text-muted-foreground">
               <UsersIcon className="size-3.5" />

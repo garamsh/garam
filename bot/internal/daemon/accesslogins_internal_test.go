@@ -1,0 +1,178 @@
+package daemon
+
+import (
+	"crypto/ecdsa"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/egresssocket"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
+)
+
+// loginsAccess is gatewayAccess at a place of login folders, whose moves are p's.
+func loginsAccess(t *testing.T, p *movePlace, models []egresssocket.Model) (*accessServer, *onePlace, *service) {
+	t.Helper()
+	s, place, svc := gatewayAccess(t, "", models)
+	provider := s.providers["container"]
+	provider.Images = map[string]string{}
+	for _, harness := range []string{"claude-code", "codex", "opencode", "antigravity"} {
+		provider.Images[harness] = "registry.example/" + harness + "@sha256:" + strings.Repeat("0", 64)
+	}
+	provider.Logins = p.open(t)
+	kept := svc.(*service)
+	kept.opts.Accounts = provider.Logins.opts.Accounts
+	return s, place, kept
+}
+
+// accountOf acquires ada's workspace, waiting while the place says to, and answers the account it is
+// named for.
+func accountOf(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey) (string, bool) {
+	t.Helper()
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+		assert.Equal(c, http.StatusOK, answer.Code, "%s", answer.Body)
+	}, 10*time.Second, 100*time.Millisecond)
+	all, err := s.providers["container"].Provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	account, ok := all[0].Spec.Labels[hostworkspace.LabelAccount]
+	return account, ok
+}
+
+func TestAccessServer_NamesTheAccountOfAWorkspaceOnLoginFolders(t *testing.T) {
+	key := []egresssocket.Model{{Provider: "anthropic", Secret: "s", Placeholder: "p"}, {Provider: "openai", Secret: "s", Placeholder: "p"}}
+	for name, tt := range map[string]struct {
+		harness, model string
+		models         []egresssocket.Model
+		account        string
+	}{
+		"claude-code's sign-in":     {harness: "claude-code", account: "default"},
+		"claude-code on a key":      {harness: "claude-code", models: key},
+		"codex's sign-in":           {harness: "codex", account: "default"},
+		"codex on a key":            {harness: "codex", models: key},
+		"opencode's own login":      {harness: "opencode", model: "anthropic/x", account: "default"},
+		"opencode on a key":         {harness: "opencode", model: "anthropic/x", models: key},
+		"antigravity, of a keyring": {harness: "antigravity"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, place, svc := loginsAccess(t, newMovePlace(t), tt.models)
+			svc.using["ada"] = "default"
+			putAdaRuns(t, svc, tt.harness, tt.model)
+			account, named := accountOf(t, s, place, newKey(t))
+			assert.Equal(t, tt.account, account)
+			assert.Equal(t, tt.account != "", named, "a workspace on no login names none")
+			if tt.models != nil {
+				assert.NotContains(t, svc.using, "ada", "a refusal of its key is no account's")
+			}
+		})
+	}
+}
+
+// A workspace made before the login folders names no account; it is named before it runs again.
+func TestAccessServer_NamesAWorkspaceOfBeforeOnceItsRecordsAreCopied(t *testing.T) {
+	p := newMovePlace(t)
+	p.setShown(hostworkspace.ErrShown)
+	s, place, _ := loginsAccess(t, p, nil)
+	provider := s.providers["container"]
+	logins := provider.Logins
+	provider.Logins = nil
+	key := newKey(t)
+	require.Equal(t, http.StatusOK, send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main").Code)
+	all, err := provider.Provider.List(t.Context())
+	require.NoError(t, err)
+	name := all[0].Name
+	unnamed := all[0].Spec
+	delete(unnamed.Labels, hostworkspace.LabelAccount)
+	require.NoError(t, provider.Provider.Delete(t.Context(), name))
+	_, _, err = provider.Provider.Create(t.Context(), name, unnamed)
+	require.NoError(t, err)
+	_, err = provider.Provider.Stop(t.Context(), name, 0)
+	require.NoError(t, err)
+
+	provider.Logins = logins
+	waiting := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+	require.Equal(t, http.StatusServiceUnavailable, waiting.Code)
+	held, err := provider.Provider.Get(t.Context(), name)
+	require.NoError(t, err)
+	assert.NotEqual(t, workspace.PhaseRunning, held.Status.Phase)
+	assert.NotContains(t, held.Spec.Labels, hostworkspace.LabelAccount)
+
+	p.setShown(nil)
+	account, _ := accountOf(t, s, place, key)
+	assert.Equal(t, "default", account)
+}
+
+func TestAccessServer_ABotOnAKeyThePlaceDoesNotHoldIsGivenNoLogin(t *testing.T) {
+	for name, tt := range map[string]struct{ harness, account string }{
+		"claude-code": {"claude-code", "default"}, "codex": {"codex", "default"}, "opencode": {"opencode", "default"},
+		"opencode on a PC with no folder of its own": {"opencode", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, place, svc := loginsAccess(t, newMovePlace(t), nil)
+			if tt.account == "" {
+				delete(s.providers["container"].Logins.opts.Own, "opencode")
+			}
+			putAdaRuns(t, svc, tt.harness, "anthropic/x")
+			key := newKey(t)
+			account, _ := accountOf(t, s, place, key)
+			require.Equal(t, tt.account, account, "it runs where it declares nothing")
+			svc.mu.Lock()
+			ada, ok := svc.botLocked("ada")
+			require.True(t, ok)
+			ada.Spec.Agent.Auth = declaration.AuthAPIKey
+			svc.mu.Unlock()
+			answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+			assert.Equal(t, http.StatusServiceUnavailable, answer.Code)
+			assert.Contains(t, answer.Body.String(), "no model key")
+		})
+	}
+}
+
+func TestAccessServer_ABotWhoseKeysCannotBeReadWaits(t *testing.T) {
+	for _, harness := range []string{"claude-code", "codex", "opencode"} {
+		for _, auth := range []declaration.AgentAuth{"", declaration.AuthAPIKey} {
+			t.Run(harness+" "+string(auth), func(t *testing.T) {
+				key := []egresssocket.Model{{Provider: "anthropic", Secret: "s", Placeholder: "p"}, {Provider: "openai", Secret: "s", Placeholder: "p"}}
+				s, place, svc := loginsAccess(t, newMovePlace(t), key)
+				putAdaRuns(t, svc, harness, "anthropic/x")
+				svc.mu.Lock()
+				ada, ok := svc.botLocked("ada")
+				require.True(t, ok)
+				ada.Spec.Agent.Auth = auth
+				svc.mu.Unlock()
+				file := egresssocket.ModelsFile(s.providers["container"].EgressGateway, "ada")
+				require.NoError(t, os.WriteFile(file, []byte("[{"), 0o600))
+				asked := newKey(t)
+				answer := send(t, s, place, asked, http.MethodPut, access.WorkspacesPath+"main")
+				assert.Equal(t, http.StatusServiceUnavailable, answer.Code)
+				assert.Contains(t, answer.Body.String(), "cannot be read")
+				require.NoError(t, egresssocket.WriteModels(s.providers["container"].EgressGateway, "ada", key))
+				_, named := accountOf(t, s, place, asked)
+				assert.False(t, named)
+			})
+		}
+	}
+}
+
+func TestEngineAccount_ALoginFoldersRefusedAccountWaitsForASignIn(t *testing.T) {
+	s, _, _, _, _ := accountPlace(t)
+	s.opts.Accounts = accounts.Open(nil).WithLogins(t.TempDir(), t.TempDir())
+	s.opts.ClaudeSigner = &claudeSignerStub{}
+	require.NoError(t, s.opts.Accounts.Expire(hostworkspace.ClaudeHarness, "default"))
+	_, err := s.EngineAccount("mira")
+	require.ErrorIs(t, err, ErrAuthExhausted)
+	require.NoError(t, s.opts.Accounts.Renewed(hostworkspace.ClaudeHarness, "default"))
+	got, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	assert.Equal(t, "default", got.ID)
+}

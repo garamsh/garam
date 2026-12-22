@@ -213,6 +213,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			EgressGateway:  egressGatewayOf(cfg),
 			LoginDir:       cfg.userLoginDir,
 			ClaudeAccounts: cfg.claudeAccountsDir,
+			Logins:         cfg.loginsDir,
 			ClaudeCommand:  sb.claudeCommand,
 			Unsandboxed:    sb.developerMode,
 			Logger:         cfg.options.Logger,
@@ -229,11 +230,59 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			return daemon.WorkspaceProvider{}, nil, errors.Join(fmt.Errorf("link the host sandbox with no network: %w", err), provider.Close())
 		}
 		linked.Isolated = isolated
+		if linked.Logins, err = loginMoves(cfg, provider, isolated); err != nil {
+			return daemon.WorkspaceProvider{}, nil, errors.Join(err, isolated.Close(), provider.Close())
+		}
 		// Closing ends every workspace's process; each recorded as running starts again with the
 		// daemon's next start.
-		return linked, func() error { return errors.Join(isolated.Close(), provider.Close()) }, nil
+		return linked, func() error {
+			return errors.Join(closeMoves(linked.Logins), isolated.Close(), provider.Close())
+		}, nil
 	}
-	return linked, provider.Close, nil
+	if linked.Logins, err = loginMoves(cfg, provider, nil); err != nil {
+		return daemon.WorkspaceProvider{}, nil, errors.Join(err, provider.Close())
+	}
+	return linked, func() error { return errors.Join(closeMoves(linked.Logins), provider.Close()) }, nil
+}
+
+// loginMoves brings the place to its login folders, and is nil where it has none. isolated is nil
+// where the place's network is off.
+func loginMoves(cfg daemonConfig, provider, isolated *hostworkspace.Provider) (*daemon.LoginMoves, error) {
+	if cfg.loginsDir == "" {
+		return nil, nil
+	}
+	own := map[string]string{hostworkspace.ClaudeHarness: cfg.userLoginDir}
+	for harness, engine := range hostEngines(cfg) {
+		own[harness] = engine.LoginDir
+	}
+	// A person may keep their own folder elsewhere behind a link, which reading the records follows
+	// nowhere else.
+	for _, harness := range []string{hostworkspace.ClaudeHarness, "codex"} {
+		if real, err := filepath.EvalSymlinks(own[harness]); own[harness] != "" && err == nil {
+			own[harness] = real
+		}
+	}
+	opts := daemon.LoginMovesOptions{
+		StateDir: cfg.options.StateDir, Accounts: cfg.options.Accounts, Whole: cfg.claudeAccountsDir,
+		Own: own, Provider: provider, Logger: cfg.options.Logger,
+	}
+	if isolated != nil {
+		opts.Isolated = isolated
+	}
+	moves, err := daemon.NewLoginMoves(opts)
+	if err != nil {
+		return nil, fmt.Errorf("bring the place to its login folders: %w", err)
+	}
+
+	return moves, nil
+}
+
+func closeMoves(moves *daemon.LoginMoves) error {
+	if moves == nil {
+		return nil
+	}
+
+	return moves.Close()
 }
 
 // egressGatewayOf is the folder of the PC's egress gateway the host sandbox forwards a Bot's

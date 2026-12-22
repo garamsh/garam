@@ -166,9 +166,22 @@ for a bot of this PC and the organization's for a cluster's, whichever
 organization is chosen. A chat with
 one shows no working dot, settings or notice of this PC and its composer
 takes no files. Chat lists, under its row of the menu, those
-the owner has a conversation with, one line each of the face and the
-name, with a dot where a message is unread; the + on its row opens a
-dialog that finds a bot by name or place to start a chat with. There is
+the owner has a conversation with, this PC's and every organization's
+in one order, the latest first
+([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+A row is the face with its status mark, the name, when something was
+last said and whose chat it is: the owner's own bot, or the
+organization with one of the bot's teams and how many more, with a dot
+where a message is unread. The organizations' chats are read in one
+call, and each organization in turn where the platform has no list of
+them all; one that could not be read is named above the chat with a way
+to read it alone. An organization's chat with a person or a group is not
+listed, as the desktop opens none. A cluster bot's chat is marked read
+on the platform, up to its latest message. The mark is what a cluster
+bot last reported to its organization, and for this PC's bots what the
+place says of them; nothing is drawn where neither is known. The + on
+the row opens a dialog that finds a bot by name or place to start a
+chat with. There is
 one chat for each bot (the default thread), and the page offers no
 topics to open, rename or close. A conversation has a header with the
 status and where the bot runs, and the bot's name as a button that opens
@@ -325,13 +338,11 @@ again with growing pauses and, after five refusals, is shown as not saved, the
 writing kept in the editor until the next edit tries it once more. This editor no
 longer writes the body whole, while bots, the CLI and import still do.
 
-**Not built: one chat list of every organization, and one mark of what a
-bot is doing** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
-Chat is to hold every organization's conversations in one list, joined
-with what this PC keeps, as the Inbox does. A face is to
-carry a green dot, a turning ring or a grey dot from one component of
-`lib/design`, which one function of the core decides for this PC's bots
-from what the daemon says. A task whose assignee is the person is to
+**Not built: the core's one judgement of what a bot is doing, and a
+person's task done by their bot** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+One function of the core is to decide, from what the daemon says, the
+mark of this PC's bots, which the page decides for now. A task whose
+assignee is the person is to
 have "Assign to my bot", which lists their personal bots and starts the
 one picked.
 
@@ -944,8 +955,10 @@ keyring, and calls the connectors' servers itself.
   on it become pages in it; a file under a page is no row of the tree;
   and a move that changes who may reach a page says so. `lib/cowork`
   holds the mark's rules, the list layout and the sorts by a page's
-  facts, and `api/openapi.yaml` their fields; no keeper or screen
-  applies them yet. Until then a
+  facts, and `api/openapi.yaml` their fields; the shared screens of
+  `lib/design` draw a drawer, its list and its moves through a port
+  whose drawer calls no app gives yet, and no keeper applies the
+  rules. Until then a
   page is called a drawer only by the projection onto nodes above,
   wherever it has a sheet.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
@@ -1204,9 +1217,10 @@ account's places and bots are is the platform's.
 ## Decisions this rests on
 
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
-  — the menu in two groups and every organization in one Inbox; the mark,
-  every organization in one chat list and a task done by a bot of one's
-  own are not built
+  — the menu in two groups and every organization in one Inbox; every
+  organization in one chat list, and the mark on its faces; the core's
+  judgement of the mark and a task done by a bot of one's own are not
+  built
 - [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — updating inside the app, not built
 - [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)

@@ -2872,7 +2872,7 @@ ADRs:
   and changes no address; two hub tools, `list_contacts` and
   `find_contacts`, in place of `list_participants`; an address is the
   GRN, a team's included, whose mail its named contact receives, or the
-  nearest team's above, or the administrators; an introduction is one
-  line and material; what a policy forbids is not shown or counted;
-  bounds on what a bot sends; supersedes 0258 in part; accepted, not
-  built
+  nearest team's above, or the administrators, which the writer is told;
+  an introduction and a name are material, and a name alone is no close
+  match; what a policy forbids is not shown or counted; bounds on what a
+  bot sends; supersedes 0258 in part; accepted, not built

@@ -2819,7 +2819,8 @@ ADRs:
   verifies, packages are checked before they are listed, the file a
   reader starts from goes last, and pacman's database lists the newest
   alone; the app's update notice names the system update on a PC
-  registered to one; supersedes 0368 decision 3 in part; accepted
+  registered to one; supersedes 0368 decision 3 in part; decision 10
+  superseded in part by 0395; accepted
 
 - [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
   — everything said about a Cowork page is a comment, in a conversation
@@ -2889,6 +2890,7 @@ ADRs:
 - [0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — garam updates inside the app: each bot's workspace is run by a
   runner in a unit of its own that a new daemon takes over, versions lie
-  side by side under a launcher that checks and falls back, and a
-  password is asked for only when the system part changes; accepted, not
-  built
+  side by side under a launcher that runs what was turned on, checks it,
+  puts data back and falls back, and a password is asked for only when
+  the system part changes; a PC registered to a repository has the
+  button too; supersedes 0376 decision 10 in part; accepted, not built

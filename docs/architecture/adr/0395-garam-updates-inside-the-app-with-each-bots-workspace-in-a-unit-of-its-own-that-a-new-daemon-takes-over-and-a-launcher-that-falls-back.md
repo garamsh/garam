@@ -1,6 +1,6 @@
 # ADR 0395: garam updates inside the app, with each bot's workspace in a unit of its own that a new daemon takes over, and a launcher that falls back
 
-> Status: accepted; not built
+> Status: accepted, not built; supersedes decision 10 of [ADR-0376](./0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md) in part
 > Date: 2026-12-22
 
 The owner asked on 2026-12-22 for an update pressed in the app that
@@ -45,25 +45,44 @@ and what they rest on. The code read is garam's at
    group take the place of the parent-death signal between the daemon
    and a sandbox; inside the runner the signal stays.
 3. **The runner's protocol is numbered, and a daemon speaks its own
-   number and the one before.** A runner it could not speak to makes the
+   number and the one before.** Three calls are the same in every
+   number, so that a daemon put back can keep a newer runner alive until
+   its task ends. A runner the new daemon could not speak to makes the
    update wait until that bot's task has ended. There is one daemon at a
    time.
 4. **Versions lie side by side in the person's data folder, and a
-   launcher at the paths the package has now picks the newest,** of
-   those and the package's own. It checks the signature and every file
-   at each start. The package keeps the launcher, the units, the
-   profiles and one whole version.
-5. **The new version proves itself or is undone.** The app has 20
-   seconds to confirm while the old process waits; the daemon has two
-   starts of 30 seconds. Data is copied before it is migrated, and a
-   form of data changes over two releases.
-6. **What is downloaded is named by a manifest signed with the packages
-   key,** and a version not above the highest one run is refused.
-7. **`sluice` runs under a keeper in a unit of its own** and outlives
+   launcher at the paths the package has now runs the newer of the
+   package's and the one the person turned on.** A version downloaded
+   and not turned on is never run. The launcher checks the signature and
+   every file at each start, and refuses a version below the highest
+   that ran. The package keeps the launcher, the units, the profiles and
+   one whole version.
+5. **A new version is on trial for ten minutes of running, and its
+   second bad end brings the version before back.** This holds for a
+   version from the button and one from the package manager. At a press
+   the app has 20 seconds to confirm while the old process waits.
+6. **The launcher alone copies the data before a version's first start
+   and puts it back.** Once the new version was ready the data stays
+   where the version before can read it, which a change of form over two
+   releases makes the rule. Where a package skipped a release, the copy
+   is put back and what was written since is kept aside, unmerged.
+7. **What is downloaded is named by a manifest signed with the packages
+   key,** with its product, architecture and the oldest version it may
+   follow. An urgent release shows its reason and waits for the owner's
+   press like any other.
+8. **`sluice` runs under a keeper in a unit of its own** and outlives
    the app's replacement, not the app's quitting.
-8. **A password is asked for only when the numbered system part
-   changes,** and the prompt says what.
-9. **Moving to this design cuts the bots once.**
+9. **A password is asked for only when the numbered system part
+   changes,** and the prompt says what. The signing key is of that part,
+   and a new one goes out six months before the old one expires.
+10. **A PC that takes garam from a repository has the button too.** This
+    supersedes
+    [ADR-0376](./0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)
+    decision 10 in part: that PC's notice names the system update alone
+    only where an administrator turned in-app updates off. The system
+    update goes on working, the newer of the two runs, and neither ends
+    a working bot.
+11. **Moving to this design cuts the bots once.**
 
 ## What was tried
 
@@ -126,11 +145,21 @@ the window's own change was not tried.
   time takes effect when a daemon is back or the time is up. The owner's
   way to stop at once is `systemctl --user stop garam-bots.slice`.
 - A bot may go on running the version before for the length of its task,
-  so a fix to the sandbox reaches a busy bot when its task ends. A
-  release that must not wait says so in its manifest, and its update
-  ends the tasks after saying so.
+  and new runners do for the trial's ten minutes, so a fix to the
+  sandbox reaches a bot late, an urgent one too. The app names the bots
+  still on the version before, and the owner can stop them.
+- The launcher's check keeps out what was damaged, changed by the server
+  or older. It does not hold against code that runs as the person, which
+  can change a file after the check, and a bot is kept out by its
+  sandbox and not by the check.
+- A release server that was broken into can hide a release or offer one
+  that is newer than the installed one and not the newest. The app
+  cannot tell.
+- A version undone after the package skipped a release leaves up to ten
+  minutes of writing in a folder aside.
 - A person without an administrator's password can update garam for
-  themselves. An administrator can turn that off.
+  themselves. An administrator can turn that off, and the PC then runs
+  the package's version alone.
 - Two versions take some 260 MB in each person's folder.
 - Stopping the daemon's unit by hand stops the bots two minutes later.
 - The AppImage of the app alone is not updated this way: it carries no
@@ -154,9 +183,16 @@ the window's own change was not tried.
 - **The hub split from the window into a third long-lived process.** The
   hub's calls can be held for the seconds it is away, so the split buys
   nothing here.
-- **An AppArmor profile naming the versions' folder in a home.** Any
-  program the person runs could put a file there and gain what Ubuntu
-  withholds.
+- **An AppArmor profile naming the versions' folder in a home.** A
+  person can move their data folder, which the profile would have to
+  follow, and any file put there would gain what Ubuntu withholds with
+  no version around it. The launcher's label reaches the same programs
+  without it.
+- **An urgent release that ends the running tasks.** The owner's work is
+  the owner's to stop.
+- **The newest version on disk run as soon as it is there.** A daemon's
+  restart would then update without the press and without the copy of
+  the data.
 - **The package manager run by the app for every update.** It asks for a
   password each time and keeps no version to go back to.
 - **An AppImage of everything, as Orca's button needs.** garam's units,
@@ -168,6 +204,8 @@ the window's own change was not tried.
   would put the break in the host child or the adapter and not in the
   sandbox.
 - Runners are found with no daemon and more than two minutes old.
+- Versions are undone that were good, because a PC lost power or was
+  slow twice in ten minutes.
 - Updates often wait for a bot that cannot be taken over, which would
   mean the protocol's number is raised too freely.
 - The system part's number is raised in most releases, so the password

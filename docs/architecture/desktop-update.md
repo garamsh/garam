@@ -20,7 +20,9 @@ decides, in the present tense of the finished design.
 - Taking runners over
 - What a bot is served while something is replaced
 - Versions on disk and the launcher
+- What the checks stop and what they do not
 - What is downloaded and what is checked
+- Replacing the signing key
 - The button
 - A version that does not start
 - Data written by a newer version
@@ -98,11 +100,17 @@ has a holder:
   `NoNewPrivileges`, the system call, address family and namespace
   filters. A check in `bot/` fails when the two units differ in them.
 - **The runner's folder** is `$XDG_RUNTIME_DIR/garam-bot-runners/<id>/`,
-  0700. The control socket takes the person's own uid alone, by peer
-        credentials, as the daemon's does. It is among the folders no
-        workspace may be shown (`otherPrincipalsPath`), and it is not
-        under the daemon's `RuntimeDirectory`, which systemd removes at
-        each restart.
+  the person's alone. The control socket takes the person's own uid
+  alone, by peer credentials, as the daemon's does. It is not under the
+  daemon's `RuntimeDirectory`, which systemd removes at each restart.
+- **What no workspace may be shown,** as a bind or a folder that holds
+  one (`otherPrincipalsPath`), gains: the runners' folders, the folder
+  of the versions with its partial downloads, the launcher's state and
+  the copies of data beside it, and the one folder that holds the
+  `sluice` folders of every generation. One exception is by exact path:
+  the adapter the workspace runs, read-only, and nothing beside it. A
+  test in `bot/` holds each of these from inside a sandbox, by a write,
+  a read and a listing.
 - **A narrower rule applies at once.** The daemon sends the runner a
   host taken away, and open connections to it are closed. Everything
   else that changes a workspace waits until the bot is idle.
@@ -114,18 +122,36 @@ has a holder:
 A starting daemon lists the runners' folders and connects to each before
 it says it is ready.
 
-- **The protocol has a number.** A runner answers `GET /version` with
-  its protocol and its garam version. A daemon speaks its own protocol
-  and the one before it. Within one number, members are only added.
-- **A bot moves when it is idle.** Once a taken-over bot has no task,
-  the daemon stops its runner and starts one of its own version. A
+- **The protocol has a number.** A daemon speaks its own protocol and
+  the one before it. Within one number, members are only added.
+- **Three calls never change with the number:** the version, the lease,
+  and `finish`, which has the runner take nothing new, save its
+  session's events and end once the task in hand has. Any daemon can
+  therefore keep any runner alive and let it end.
+- **A runner runs the version its daemon names.** The daemon writes the
+  version into the runner's folder before it starts the unit, and the
+  launcher runs that one. While the daemon's own version is on trial it
+  names the version before, where that is on disk and allowed, and moves
+  no bot, so going back meets no runner newer than itself.
+- **A bot moves when it is idle.** After the trial, the daemon stops the
+  runner of a bot with no task and starts one of its own version. A
   runner is therefore at most one long task behind.
 - **An update that would strand a runner waits.** The new version's
   manifest names the protocols it speaks. Where a runner speaks none of
   them, the running daemon stays the only daemon, sets the bots' drain
   flag so that each ends the task in hand, keeps new messages in their
   inboxes, and then lets the new one start. No task is cut; new ones
-  start late, and the app says which bot it waits for.
+  start late, and the app says which bot it waits for. Those bots'
+  runners start under the new daemon's own version, since it speaks no
+  earlier one.
+- **An older daemon that meets a newer protocol,** as after an
+  administrator put an earlier package back, holds the lease and asks
+  the runner to finish. It starts no second runner for that bot, keeps
+  its messages in the inbox and says which bot it waits for. The task
+  goes on with its model and its network; a tool call that needs the
+  daemon is answered with an error the bot can read. The events the
+  runner saved are read where the older daemon knows their form, and
+  otherwise the message is given again.
 - **There is never a second daemon.** Two would write one state folder,
   one set of message records and one socket.
 
@@ -158,8 +184,9 @@ and each changes with it:
   during it.
 - **`sluice` changes only when its program does.** Its control API holds
   within one release, so a new release starts beside the old one with a
-  folder of its own, the runners send new connections to it, and the old
-  one ends when its last connection has.
+  folder of its own below the one that holds every generation, the
+  runners send new connections to it, and the old one ends when its last
+  connection has.
 - **A sign-in to an engine in progress** delays the daemon's replacement
   until it ends.
 
@@ -173,30 +200,78 @@ and each changes with it:
   launcher**, one small static program the package installs. It picks
   the version, checks it, and executes it in its own place. The units,
   the desktop entry and the AppArmor profile go on naming these paths.
-- **It picks the newest** of the package's version and the person's
-  versions that are not refused. A package version that went down is an
-  administrator's choice: the person's versions above it are set aside
-  until the person updates again.
-- **It checks before each start** the version's signed manifest and the
-  SHA-256 of every file of it, and passes over a version that fails.
+- **A version is run only once it is turned on.** Unpacking one turns
+  nothing on. The person's press records that version as turned on, in
+  the launcher's state, for the app and for the daemon apart. The
+  package's version is turned on by being installed. A sign-in or a
+  daemon's restart between the download and the press runs what ran
+  before.
+- **It runs the newer** of the version turned on and the package's, less
+  those it refused. A runner is the exception: it runs the version its
+  daemon names (§Taking runners over), if that one was turned on once.
+- **Before a version's first start the launcher copies the data** the
+  version will write, and only then starts it, whether a press or a
+  package brought it. This start begins its trial.
+- **It refuses a version of the person's below the highest that ran,**
+  except the one it recorded as the version to go back to.
+- **A package version that went down** is an administrator's choice. The
+  launcher records the package's version at each start, sees that it
+  fell, and turns the person's versions above it off.
+- **Where an administrator turned in-app updates off,** the launcher
+  runs the package's version alone, and the person's are left on disk
+  unused.
 - **What is kept** is the version in use, the one before it, and any
   that a runner or keeper still runs from. Each holds a shared lock on
   its version's folder, and the cleaner takes only what it can lock.
-- **A bot cannot write there.** Its sandbox shows no home folder. The
-  provider refuses a bind that would, as it does for other bots'
-  folders, and binds the version's adapters read-only. In developer mode
-  a bot can write anywhere the person can, and the launcher's check is
-  what stands.
+
+The launcher's state is `$XDG_DATA_HOME/garam/launcher/`, with the
+copies of data beside it.
+
+## What the checks stop and what they do not
+
+Before each start of a version in the person's folder, the launcher
+checks its manifest's signature, product and architecture, and the
+SHA-256 of every file. The package's version is root's, as the launcher
+is, and is not checked again.
+
+- **It stops** a file that was damaged or half written, an archive that
+  is not garam's or is for another machine, one the server changed, and
+  a version older than one that ran.
+- **It does not stop code that runs as the person.** Such code can
+  change a file after the check and before it is run. The adapters and
+  `sluice` are run later than the check, by the daemon and the keeper.
+  It can as well change the launcher's state, or the menu entry that
+  starts garam. garam has no defence against it and had none before: it
+  reads the person's files and can reach the app's keys as the app does.
+- **A bot is kept out by its sandbox,** and not by the check. The
+  sandbox shows it neither the versions nor the launcher's state (§What
+  the runner keeps closed).
+- **A bot in developer mode is code that runs as the person.** Nothing
+  here stands in its way.
+- **AppArmor's label is no proof of a signature.** The launcher's
+  profile stays on what it executes, and on what that executes. Code
+  that runs as the person and changes a file after the check gets the
+  user namespace Ubuntu withholds from it. It can get that today by
+  running `/usr/lib/garam/bwrap`, whose profile (ADR-0361) is as open.
 
 ## What is downloaded and what is checked
 
 A release tag publishes, beside the packages and under the same
 immutable `garam/<version>/` path, one archive of the version's files
 and `update.json` with a detached signature by the packages key.
-`update.json` names the version, each file's size and SHA-256, the
-archive's, the runner protocols it speaks, the system part it needs, and
-whether it closes a hole that must not wait for running tasks. That last
-one ends the tasks, after the app has said so.
+`update.json` names:
+
+- the product `garam`, the system and the architecture, since the same
+  key signs mvmd's packages and the browser target's pin;
+- the version, its date, and the oldest version it may follow;
+- each file's path, size, mode and SHA-256, and the archive's;
+- the runner protocols it speaks and the system part it needs;
+- for the app's data and the daemon's, the form it writes and the oldest
+  form whose readers can still read it;
+- a line of text where it closes a hole that is urgent.
+
+The package carries the same facts of its own version, so the launcher
+reads one form for both.
 
 - **Today's signatures do not reach the app.** The `.deb`, `.rpm` and
   Arch signatures and the repositories' are checked by a package manager
@@ -206,14 +281,18 @@ one ends the tasks, after the app has said so.
   `/usr/share/garam/packages-key.asc`, root's, so nothing in the
   person's folder decides what is trusted. The daemon checks the browser
   target's pin against the same file (`bot/pkg/browserpin`).
-- **An older version is refused.** `index.json` only names a candidate.
-  The signed version must equal the one asked for, and be above both the
-  running one and the highest the person has run. Going back is the
-  launcher's alone, to a version it recorded, or an administrator's
-  through the package manager.
+- **What the app refuses before it unpacks:** another product, system or
+  architecture, a version other than the one asked for, one not above
+  the running one, and one above what the running one may be followed
+  by. In the last case it takes the release between first. The launcher
+  refuses again at the start, and its refusal is the one that counts.
+- **Unpacking** takes only the regular files the manifest lists, at the
+  size it lists. It refuses an absolute path, a `..`, a symbolic or hard
+  link, a device, a name given twice, a file the list does not have and
+  a listed file that is missing. It writes into a hidden folder that is
+  hashed, synced and then renamed.
 - **A download cut short** continues from its partial file and is hashed
-  whole. Nothing is unpacked before the hash holds; unpacking is into a
-  hidden folder that is synced and then renamed.
+  whole. Nothing is unpacked before the hash holds.
 - **A full disk** is asked about first: the download starts only with
   three times the unpacked size free. A write that fails removes what it
   wrote and leaves the running version alone.
@@ -221,6 +300,51 @@ one ends the tasks, after the app has said so.
   policy such as fapolicyd's, is found by running the new version's
   self-check before the button is shown. There the app offers the
   package's update instead and says why.
+- **An urgent release** shows its line beside the button, and that is
+  all it does. It turns itself on for nobody and ends no task: the owner
+  presses, and a busy bot moves when its task has ended, as at any
+  update. The app names the bots still on the version before, and the
+  owner can stop one.
+
+**What a server that was broken into can do.** It holds no signing key,
+so it can make no version of its own and bring back none older than the
+one that ran. It can:
+
+- hide a new release, or answer nothing;
+- offer a release newer than the installed one that is not the newest,
+  so that a hole closed since stays open;
+- learn which addresses ask, and when.
+
+The app cannot tell these from a quiet month. It shows the version and
+the signed date of what it offers and of what runs, which a person can
+hold against the release announced elsewhere. The repositories' listings
+have the same limit (ADR-0376).
+
+## Replacing the signing key
+
+The signing subkey expires on 2028-12-13. ADR-0322 has a new subkey
+issued under the same primary; this is how it reaches an installed
+garam.
+
+1. By 2028-06-13 the new subkey is issued, and a release still signed
+   with the old one carries the public key with both. The key is root's,
+   so this release raises the system part's number and the password is
+   asked for once.
+2. Until the old subkey expires, `update.json` carries a signature by
+   each. One that verifies is enough.
+3. After it, the new one signs alone. A PC that took no release in those
+   six months cannot check what it is offered. The app says so and
+   offers the package's update.
+
+- **A version on disk stays good when its subkey expires.** A signature
+  is judged by the date it was made. A version signed before the expiry
+  goes on starting after it.
+- **A revoked subkey** ends what it signed where the revocation says the
+  key was stolen. The launcher then runs the package's version. A
+  revocation that says it was replaced leaves earlier signatures good.
+- **A PC registered to a repository** holds another copy of the key,
+  where its registration put it. This design does not renew that one
+  (§Open questions).
 
 ## The button
 
@@ -230,54 +354,108 @@ pressed.
 
 1. The app stops taking tool calls and messages and finishes those in
    hand. The page writes what it holds, as at a close.
-2. It gives its view to a socket only the new process can read: the
-   space, the tabs, the scroll, what is typed and not sent, the open
-   dialogs. Nothing of it is written to disk, because a personal page's
-   words are not.
-3. It closes the hub's database and starts the new version, and its own
-   window stays up meanwhile.
-4. The new version copies the database, migrates it, opens its window on
-   the same view and confirms. Then the old one exits, and only then
-   does the new core begin to deliver, share and fire automations.
-5. The new version asks the user manager to restart the daemon.
+2. It closes the hub's database, records the new version as turned on
+   for the app, and starts the launcher. Its own window stays up.
+3. It gives its view over a socket pair the new process inherits, whose
+   other end only the old process holds: the space, the tabs, the
+   scroll, what is typed and not sent, the open dialogs. The pair has no
+   name in the file system for another program to open. Nothing of the
+   view is written to disk, because a personal page's words are not. The
+   launcher passes the descriptor on and reads nothing from it.
+4. The launcher copies the data and starts the new version, which
+   migrates it, opens its window on the same view and confirms over the
+   same pair. Then the old one exits, and only then does the new core
+   begin to deliver, share and fire automations.
+5. The new version records itself as turned on for the daemon and asks
+   the user manager to restart it. An app that finds this step not done,
+   because the PC went off, does it at its next start.
 
 The app and the daemon are replaced one after the other, and each works
 with the other's previous version, as interface 12's releases already
 let them.
 
+**On a PC that takes garam from a repository** the button is there too,
+and the system update goes on working. The newer of the two runs, and
+neither ends a working bot. This replaces what ADR-0376 decision 10 has
+the notice say. Where an administrator turned in-app updates off, the
+notice names the system update alone, as it does now.
+
 ## A version that does not start
 
-The launcher keeps `current`, `previous`, `pending` and the number of
-starts, for the app and the daemon apart.
+A version is **on trial** from its first start until it has run for ten
+minutes in all without a bad end. The app and the daemon have a trial
+each. **At the second bad end the launcher goes back** to the version
+that last passed. A bad end is any of these:
 
-- **App:** no confirmation within 20 seconds, or an exit, and the old
-  process, still there, ends the new one, puts the database's copy back
-  and starts its own version on the same view.
-- **Daemon:** it is a `Type=notify` unit that is ready once it has taken
-  the runners over and answers its socket. A start that is not ready in
-  30 seconds is ended by systemd. At the third start of a pending
-  version the launcher takes the previous one. The runners' lease
-  outlasts this.
-- **PC lost power between the two:** the next start counts as one more
-  and ends the same way.
-- The refused version is not offered again; a later one is. The app says
-  in one line that it went back.
+| Part | Before it is ready | After |
+|---|---|---|
+| App | no confirmation within 20 seconds, or an exit | an exit that was not a quit |
+| Daemon | not ready within 30 seconds, or an exit | an exit systemd did not ask for, or a watchdog of 30 seconds not answered |
+
+- **At a press the first failure is enough** for the app, since the old
+  process is still there. It ends the new one, has the launcher put the
+  data back, and goes on in its own window on the same view.
+- **The daemon** is a `Type=notify` unit, ready once it has taken the
+  runners over and answers its socket. systemd starts it again after a
+  bad end, so going back takes no one's hand. The runners' lease
+  outlasts two failed starts and the pauses between them.
+- **After it confirmed, the app** is opened again by the person. The
+  opening after the second bad end gets the version before.
+- **A PC that lost power** while a version was on trial counts as one
+  bad end. A quit, a sign-out and a shutdown count as none.
+- **A package's version is on trial as well,** whoever installed it. The
+  launcher goes back to the version that last passed, in the person's
+  folder or at `/usr/lib/garam-previous/`, where the package's
+  preinstall links the version it replaces. Where neither has it any
+  more, as after two package upgrades in a row with no start between, it
+  takes the newest version on disk it has not refused. The package
+  itself stays installed.
+- **The refused version is not started or offered again**; a later one
+  is. The app says in one line that it went back and why, and Settings ›
+  This PC › Advanced can try the version again.
+- **After the trial nothing goes back by itself.** A later release is
+  the repair, as ADR-0376 decision 11 has it for the repositories.
 
 ## Data written by a newer version
 
-- **Before it confirms,** a new version works on a database it copied
-  first, and a fallback puts the copy back. Nothing has left the PC in
-  between, since the core's background work starts after the
-  confirmation.
-- **After it,** nothing goes back by itself.
-- **A form changes over two releases.** The first reads both forms and
-  writes the old one; the second writes the new one. This binds the
-  hub's database, the Cowork's files, the daemon's `state.json` and its
-  message records. Without it a fallback of the daemon would drop
-  members it does not know.
-- An app that meets a database newer than itself refuses to open it, as
-  it does now (`store.ErrNewerSchema`), and the launcher's line names
-  the version that wrote it.
+**The launcher alone puts data back,** since after a loss of power no
+other process of the old version is there to do it. Before it starts any
+version it makes the data fit that version, and it finishes a step that
+was cut off before it does anything else.
+
+- **The copy** is the app's or the daemon's, made before that part's
+  first start of a version, when its old process writes no more: the
+  app's database whole and its other files, which are replaced by
+  rename, as hard links; the daemon's `state.json` and message records.
+  No bot's workspace is copied. It is deleted when the trial has passed.
+- **Where the new version was never ready,** going back always puts the
+  copy back. Nothing is lost: a new version only migrates until it is
+  ready, and the core's background work and the daemon's begin after.
+- **Where it was ready once,** the data stays as it is wherever the
+  version before can read it, and what was written meanwhile is all
+  there.
+- **A form changes over two releases** to make that the rule. The first
+  reads both forms and writes the old one; the second writes the new
+  one. An added table or column is no new form. The database records the
+  oldest form whose readers can read it, and `store.go` opens a database
+  newer than itself where that allows it, instead of answering
+  `ErrNewerSchema` for each. An update in the app follows no version
+  that could not read its data back (§What is downloaded, the oldest
+  version it may follow).
+- **A package can skip the release between.** If its version is then
+  undone after it was ready, the version before cannot read the data,
+  and the launcher puts the copy back. What was written since, by at
+  most ten minutes of running, is not merged. The newer data is kept
+  whole in a folder of its own, as sealed as it was, until the person
+  deletes it, and the app says from when to when the writing is missing
+  and where it is. Three effects follow:
+  - What the server or another device holds comes back at the next sync.
+  - What the copy still lists as unsent waits for the person to send it,
+    since it may have gone out.
+  - A message a bot finished in that time may be given to it again.
+- **An app that still meets data it cannot read,** as after an
+  administrator put a much earlier package back, refuses to open it and
+  names the version that wrote it.
 
 ## Packages and the system part
 
@@ -288,26 +466,30 @@ starts, for the app and the daemon apart.
   each person's daemon as now, and the runners are not in that unit. An
   open app says a restart will bring the new version, and its button
   does it.
-- **A package's version falls back too.** Before it is replaced the
-  package's preinstall links the installed version to
-  `/usr/lib/garam-previous/`, which costs no space until the files
+- **A package's version falls back too** (§A version that does not
+  start). The link its preinstall makes costs no space until the files
   differ.
 - **The system part has a number,** `/usr/share/garam/system-version`,
-  raised only when a unit, a profile, a polkit action, the launcher or a
-  library dependency changes. A version that needs a higher one asks for
-  the password once, through a polkit action whose text says what
-  changes. The root helper takes the package file, checks its signature
-  and that it is newer from a copy only root can write, and hands it to
-  the package manager.
+  raised only when a unit, a profile, a polkit action, the launcher, the
+  signing key or a library dependency changes. A version that needs a
+  higher one asks for the password once, through a polkit action whose
+  text says what changes. The new version waits for it and is not turned
+  on before.
+- **The root helper trusts nothing the app tells it.** It copies the
+  package file to a place only root can write and checks the copy: the
+  signature, that the package is named `garam` and is for this
+  architecture, and that it is above the installed one. It reads
+  `/etc/garam/update.conf` itself and does nothing where in-app updates
+  are off. Then it hands the copy to the package manager.
 - **An administrator turns in-app updates off** in
-  `/etc/garam/update.conf`. The app then says updates come from the
-  administrator.
+  `/etc/garam/update.conf`. The app then downloads nothing and says
+  updates come with the system's.
 - **Removing the package** stops the units of everyone signed in. What
   is left in a person's folder is started by nothing.
 - **AppArmor.** No profile names a path in a home, since any program of
   the person could put a file there and gain the user namespace. The
-  launcher's profile stays on the process across its exec, and the
-  launcher executes only what is signed.
+  launcher's profile stays on the process across its exec (§What the
+  checks stop and what they do not).
 - **The first move to this design** cuts the bots once, because their
   workspaces are still the old daemon's children. The release notes and
   the app say so before it.
@@ -316,8 +498,9 @@ starts, for the app and the daemon apart.
 
 - Each person has their own versions, launcher state, daemon, runners
   and keeper, and one person's update changes nothing of another's.
-- A package upgrade changes the version of those whose own is older, and
-  restarts the daemon of each person signed in.
+- A package upgrade changes the version of those whose own is older,
+  each with a trial of their own, and restarts the daemon of each person
+  signed in.
 - The system part only goes up and serves every version that asks for
   its number or a lower one.
 
@@ -333,14 +516,33 @@ Arch.
   the package manager, and after two updates in a row, with the
   sandboxes' process IDs unchanged.
 - **A tool call in hand** at the press is answered once.
+- **Not turned on:** with a version downloaded and not pressed, the
+  daemon restarted and the person signed in again run what ran before,
+  and no data is copied.
 - **Falling back:** a version whose window never opens, one whose daemon
-  exits, one whose daemon hangs, one whose migration fails. Both bots go
-  on in each.
+  exits, one whose daemon hangs, one whose migration fails, one whose
+  daemon is ready and then dies twice, one whose app confirms and then
+  dies twice. Each by the button and by the package manager. Both bots
+  go on in each, and what was written after the version was ready is
+  there.
+- **Power cut** after the migration and before the confirmation, once
+  and twice, and in the middle of putting the copy back. After one the
+  new version starts again, after two the version before, and each opens
+  on data it can read.
+- **A runner of a newer protocol** under an older daemon finishes its
+  task and is replaced.
+- **What a bot can reach:** from inside a sandbox, no version, launcher
+  state, copy or other generation of `sluice` can be written, read or
+  listed, and its own adapter can be read and not written.
 - **Nothing left open:** the runner killed, the daemon stopped past the
   lease, the slice stopped, the package removed. No process of a sandbox
   remains.
-- **Refusals:** a changed file, a changed manifest, another key, an
-  older version, a cut download, a full disk, a `noexec` home.
+- **Refusals:** a changed file, a changed manifest, another key, another
+  product, another architecture, an older version, an archive with a
+  `..`, a link or a file not listed, a cut download, a full disk, a
+  `noexec` home, a signature made after its subkey expired. The root
+  helper refuses another package's name and a PC whose administrator
+  turned updates off.
 - **The view:** the text typed and the tab shown are there after the
   press, read through the web view's accessibility tree.
 
@@ -349,6 +551,8 @@ Arch.
 - Whether two processes of one app may hold WebKitGTK's data folder for
   the seconds both windows exist. If not, the new window opens on its
   view after the old one closes, a gap of the web view's start.
+- How a PC registered to a repository gets the new signing key before
+  2028-12-13. Its copy is where the person put it (ADR-0376).
 - Whether `sluice` keeps its open connections when the same table is put
   again. If not, the new core compares before it puts.
 
@@ -365,4 +569,5 @@ Arch.
   [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
   — the profiles whose paths stay
 - [ADR-0376](./adr/0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)
-  — the repositories a package upgrade comes from
+  — the repositories a package upgrade comes from; its decision 10 is
+  replaced in part

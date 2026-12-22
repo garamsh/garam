@@ -231,7 +231,7 @@ export const settingsEn = {
   "claude.daemonOlder":
     "The garam bot service on this PC is too old to sign bots in to Claude. Update it, then come back.",
   "claude.none":
-    "The garam bot service on this PC keeps no Claude login: it was started without a login folder.",
+    "The garam bot service on this PC can’t sign in from here. Run `claude auth login` in a terminal, then restart the service.",
   "claude.forbidden":
     "Only the PC account that runs the garam bot service can sign its bots in to Claude.",
   "claude.busy": "Another sign-in is running. Finish or cancel it first.",

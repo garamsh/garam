@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -133,14 +134,16 @@ func loginless(cfg daemonConfig) string {
 		return ""
 	}
 
-	return "no Claude login is found in the person's home, and none is named by --user-login-dir or --claude-accounts-dir: a Bot on the person's own login is refused its session until the person signs in to Claude Code and the daemon starts again"
+	return "no Claude login is found in the person's home, and none is named by --user-login-dir or --claude-accounts-dir: a Bot on the person's own login is refused its session until the daemon starts with one"
 }
 
 // personsOwn fills in what the person's own service leaves unnamed (ADR 0100): a PC's daemon whose
 // socket is its own account's alone. That account is the place owner's, the only one the socket
 // admits, and its Bots run on the person's own Claude login and with their own claude command, as
-// Claude Code keeps them below their home (ADR 0099 decision 1). A uid, a login folder or a folder
-// of accounts that a flag names stays as given, and so does a place that shares its socket. uid is the
+// Claude Code keeps them below their home (ADR 0099 decision 1). The login folder is made where the
+// person has not signed in yet, and the further accounts are kept under the state folder, so that
+// the place runs Claude Code's sign-in in either (ADR 0077). A uid, a login folder or a folder of
+// accounts that a flag names stays as given, and so does a place that shares its socket. uid is the
 // daemon's own, the one the socket admits.
 func personsOwn(cfg daemonConfig, uid int) daemonConfig {
 	if cfg.options.Kind != v1alpha1.PlacePC || cfg.socketGroup >= 0 || cfg.admitDir != "" {
@@ -155,13 +158,32 @@ func personsOwn(cfg daemonConfig, uid int) daemonConfig {
 	}
 	if cfg.userLoginDir == "" && cfg.claudeAccountsDir == "" {
 		login := hostworkspace.Profiles[hostworkspace.ClaudeHarness].HostLogin(home)
-		if info, err := os.Stat(login); err == nil && info.IsDir() {
+		// A folder that cannot be made, such as where a file has its name, leaves the place with no
+		// login, which loginless says.
+		if err := os.MkdirAll(login, 0o700); err == nil {
 			cfg.userLoginDir = login
+			if filepath.IsAbs(cfg.options.StateDir) {
+				cfg.claudeAccountsDir = filepath.Join(cfg.options.StateDir, claudeAccounts)
+			}
 		}
 	}
 	cfg.sandbox.claudeCommand = filepath.Join(home, claudeInstalled)
 
 	return cfg
+}
+
+// claudeAccounts is the folder of further Claude accounts below the state folder of the person's
+// own service.
+const claudeAccounts = "claude-accounts"
+
+// claudeProgram is the claude command the daemon signs in with: the one on its PATH, or where there
+// is none the person's own, which a user unit's PATH does not reach.
+func claudeProgram(own string) string {
+	if _, err := exec.LookPath("claude"); err != nil {
+		return own
+	}
+
+	return "claude"
 }
 
 // claudeInstalled is the link Claude Code's installer makes to the person's claude, below their home.

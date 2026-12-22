@@ -291,7 +291,7 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	if cfg.claudeAccountsDir != "" {
 		opts.Accounts = accounts.Open(nil).WithClaude(cfg.userLoginDir, cfg.claudeAccountsDir)
 		if opts.Accounts.Keeps(hostworkspace.ClaudeHarness) {
-			opts.ClaudeSigner = loginrun.NewClaude(loginrun.ClaudeConfig{})
+			opts.ClaudeSigner = loginrun.NewClaude(loginrun.ClaudeConfig{Program: claudeProgram(cfg.sandbox.claudeCommand)})
 		}
 	}
 	return opts, nil

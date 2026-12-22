@@ -144,19 +144,22 @@ asks (Retry, Leave it, Reply in chat; ADR-0281), grant requests,
 held mails and mails; the screen shows the one opened. A held mail is
 allowed once, allowed for good between its two, denied, or left.
 Cowork, in every space
-([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md), #2883),
-puts under its row of the menu the label of where the space keeps it (this PC, or
-the organization's server), the nodes pinned on this PC, the tree with
-a row's `+` and `⋯` shown on hover, focus or selection, a new node at
-its end, and the bots' memory and the trash at the bottom. The screen
-opens on the top drawer, the person's schedule and to-dos above what
-it holds (every schedule and to-do of the personal space, and in an
-organization the ones they attend, are assigned or answer for,
-[ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)); a schedule's or a to-do's screen changes
-its time, attendees and room, or its assignee, status and due day,
-and shows a bot's runs; a drawer shows as cards, a table, a board or a calendar, the
-`+` asks for a type with the drawer's default first, and an empty
-drawer offers its first item. A row's time reads as the time today, the weekday within
+([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),
+[ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)),
+draws the page tree, a page with its body, properties and collection,
+sharing, history, the trash and the search palette with `lib/design`'s
+screens over a `CoworkPort` of the desktop's own. Under its row of the
+menu are the label of where the space keeps it (this PC, or the
+organization's server), a new page, a new room, schedule, to-do or
+canvas, the pages pinned on this PC, the tree, the bots' memory and the
+trash. The screen opens on the person's schedule and to-dos (every one
+of the personal space, and in an organization the ones they attend, are
+assigned or answer for,
+[ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)).
+The parts the shared screens do not have stay the desktop's: rooms and
+meetings, a schedule's or a to-do's fields and runs, comments, pins,
+backlinks, the bots' memory, canvases, export and publishing.
+A row's time reads as the time today, the weekday within
 six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
 Ctrl+W closes the tab shown, and Ctrl+K lists the commands with their
 keys (#2821).
@@ -674,8 +677,9 @@ keyring, and calls the connectors' servers itself.
   and only then removed; a value with no slot is kept verbatim. With no
   keychain, an unreadable key, or a key missing over sealed files, the
   Cowork is held in memory for the session and nothing on disk is read,
-  written or removed. The rest of the desktop still reaches pages
-  through a projection onto nodes by path (`.trash` and `.memory` are
+  written or removed; the screen says so, and names a damaged file, in
+  one line each. The screens reach pages by ID. The rest of the desktop
+  still reaches them through a projection onto nodes by path (`.trash` and `.memory` are
   two reserved pages), and a bot reaches them through `bottool`; moving
   those onto IDs is unbuilt
   ([ADR-0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md),
@@ -685,14 +689,15 @@ keyring, and calls the connectors' servers itself.
   person and the bots they run. The room screen draws the talk and,
   beside it, the meeting on now, whose page holds the notes
   ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
-- A page's body, a room's composer and a meeting's notes are edited in
-  one textarea where `#` links a node and `@` mentions the person or a
-  bot, written as `[name](node:<id>)` and `[@name](person:<id>)` and
+- A page's body is written in `lib/design`'s line editor and saved
+  whole over the version it was read at. A room's composer and a
+  meeting's notes are edited in one textarea where `#` links a node and
+  `@` mentions the person or a bot, written as `[name](node:<id>)` and `[@name](person:<id>)` and
   drawn as chips; each node's screen lists the nodes whose body links
   it ([ADR-0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)).
-- A page, a schedule or a to-do has Share and, in an organization,
-  Publish in its header, and Export (Markdown, PDF, HTML) in its `⋯`;
-  a PDF is the HTML export printed. Sharing a personal page puts a
+- A page, a schedule or a to-do has Share in its header, and Export
+  (Markdown, PDF, HTML) and, in an organization, Publish in its `⋯`; a
+  PDF is the HTML export printed. Sharing a personal page puts a
   copy on the platform, and while the app runs it keeps each copy in
   step every 30 seconds and after a Cowork change: a recipient's edit
   is merged line by line into the page, theirs taking the lines both
@@ -816,13 +821,12 @@ account's places and bots are is the platform's.
 ## Not established
 
 - **Every part this page does not call built** (#2128).
-- **Cowork's way of writing, sharing and versioning a page, and a
-  bot's place in it,** which
+- **A bot's place in a Cowork page,** which
   [ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)
-  decisions 8 to 10 set and the desktop does not draw yet; the Cowork
-  above is still ADR-0291's. Its screens are to be `lib/design`'s,
-  mounted over a `CoworkPort` of the desktop's own
-  ([ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)).
+  decisions 8 to 10 set in part, and the `#` and `@` completion and
+  chips in a page's body, which the shared editor does not have.
+- **An organization's Cowork against a running server,** which serves
+  the page family once it is on garam-server's default branch.
 - **What removes the instances of kind `pc` the earlier Connect
   dialog created.** Their records stay in their organizations until the
   platform removes them (#3017).

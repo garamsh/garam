@@ -40,7 +40,11 @@ function account(kept: string) {
 test("Korean says every word English does", () => {
   expect(Object.keys(ko).sort()).toEqual(Object.keys(en).sort());
   for (const [word, text] of Object.entries(ko)) {
-    const holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
+    // A particle follows the word before it, which English has none of.
+    const holes = (s: string) =>
+      (s.match(/\{\w+\}/g) ?? [])
+        .filter((hole) => !["{ga}", "{eul}", "{wa}"].includes(hole))
+        .sort();
     expect(holes(text), word).toEqual(holes(en[word as keyof typeof en]));
   }
 });

@@ -1,3 +1,8 @@
+import { inboxHeadAction } from "@garam/design/components/inbox";
+import { AssignMenu } from "@garam/design/cowork/errand/assign-menu";
+import { ErrandLine } from "@garam/design/cowork/errand/line";
+import type { AssignBot, ErrandState } from "@garam/design/cowork/errand/model";
+import type { ErrandT } from "@garam/design/cowork/errand/words";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -7,7 +12,7 @@ import {
   type Participant,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 
-import { type AssignBot, AssignMenu, Face } from "./AssignMenu";
+import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
 import { answeredInTime, type TaskCalls } from "./tasks";
 
@@ -74,15 +79,19 @@ export function TaskErrand({
   const t = useT();
   const space = task.org ?? "";
   const { errand } = task;
+  // Only the assignee gives a task, so who may is the errand's owner.
   const may = !!space && !!task.mayErrand && task.mayErrand !== "not_assignee";
   const [held, setHeld] = useState<document.ErrandBot[]>();
-  const [problem, setProblem] = useState<
-    ReturnType<typeof refusalKey> | "errand.unread"
-  >();
+  const [problem, setProblem] = useState<ReturnType<typeof refusalKey>>();
+  const [unread, setUnread] = useState(false);
   const [busy, setBusy] = useState(false);
   const read = useCallback(() => {
-    answeredInTime(calls.errandBots()).then(setHeld, () =>
-      setProblem("errand.unread"),
+    answeredInTime(calls.errandBots()).then(
+      (bots) => {
+        setHeld(bots);
+        setUnread(false);
+      },
+      () => setUnread(true),
     );
   }, [calls]);
   useEffect(() => {
@@ -114,21 +123,26 @@ export function TaskErrand({
     );
   };
 
-  const botOf = (one: document.ErrandBot): AssignBot => {
-    // A bot of this PC is known to it by its name.
-    const here = participants.find(
-      (p) => p.kind === Kind.KindBot && !!p.harness && p.name === one.name,
+  // The names garam has for personal bots are the ids of this PC's, so
+  // a bot of this PC is shown by its own name and face.
+  const here = (name: string) =>
+    participants.find(
+      (p) => p.kind === Kind.KindBot && !!p.harness && p.id === name,
     );
-    const engine = here?.harness ?? ERRAND_ENGINE;
+  const botOf = (one: document.ErrandBot): AssignBot => {
+    const own = here(one.name);
+    const engine = own?.harness ?? ERRAND_ENGINE;
     return {
       id: one.grn,
-      name: one.name,
-      face: here?.id,
+      name: own?.name ?? one.name,
+      face: own?.id,
       line: one.pc ?? "",
       status:
-        one.status === "working" || one.status === "online"
+        one.status === "working" ||
+        one.status === "online" ||
+        one.status === "offline"
           ? one.status
-          : "offline",
+          : undefined,
       unavailable: one.off
         ? { why: "off" }
         : engine !== ERRAND_ENGINE
@@ -142,22 +156,27 @@ export function TaskErrand({
     return at < 0 ? last.length : at;
   };
   const bots = (held ?? []).map(botOf).sort((a, b) => rank(a.id) - rank(b.id));
-  // The bot that has the task stands even where garam lists it no more.
-  if (errand && held && !bots.some((bot) => bot.id === errand.bot.id))
-    bots.push({
+  // The bot that has the task stands even where the list lacks it.
+  let holder = bots.find((bot) => bot.id === errand?.bot.id);
+  if (errand && !holder) {
+    const own = here(errand.bot.name);
+    holder = {
       id: errand.bot.id,
-      name: errand.bot.name,
-      line: "",
-      status: "offline",
-    });
+      name: own?.name ?? errand.bot.name,
+      face: own?.id,
+    };
+    bots.push(holder);
+  }
   const blocked = task.mayErrand !== "yes";
 
   if (!may && !errand) return null;
-  const holder = bots.find((bot) => bot.id === errand?.bot.id);
+  // The shared parts name their words, which are the app's.
+  const words: ErrandT = (word, vars) => t(word as "assign.action", vars);
+  const face = (id: string, size: number) => <HubAvatar id={id} size={size} />;
+  const release = () => void act(() => calls.releaseErrand(space, task.page));
   return (
     <>
       {may &&
-        held &&
         buttonAt &&
         createPortal(
           <AssignMenu
@@ -168,23 +187,39 @@ export function TaskErrand({
             }
             given={errand?.bot.id}
             blocked={blocked && !errand}
-            pick={(bot) => {
-              if (!busy) pick(bot);
-            }}
-            release={() => {
-              if (!busy) void act(() => calls.releaseErrand(space, task.page));
-            }}
+            busy={busy}
+            list={unread ? "unread" : held ? undefined : "reading"}
+            retry={read}
+            className={inboxHeadAction}
+            pick={pick}
+            release={release}
             newBot={newBot}
             opened={read}
+            face={face}
+            t={words}
           />,
           buttonAt,
         )}
-      {errand && (
-        <p className="mt-3 flex shrink-0 items-center gap-2.5 text-sm text-muted-foreground">
-          {holder && <Face bot={holder} size={24} />}
-          {t(`errand.state.${errand.state}` as "errand.state.given", {
-            name: errand.bot.name,
-          })}
+      {errand && holder && (
+        <div className="mt-3 shrink-0">
+          <ErrandLine
+            errand={{
+              id: errand.id,
+              bot: { id: errand.bot.id, name: holder.name },
+              owner: errand.owner,
+              state: errand.state as ErrandState,
+            }}
+            mine={may}
+            status={holder.status}
+            // The face is this PC's bot's, where it is one.
+            face={(_, size) => face(holder.face ?? holder.id, size)}
+            t={words}
+          />
+        </div>
+      )}
+      {unread && (
+        <p role="alert" className="mt-3 shrink-0 text-xs text-destructive">
+          {t("errand.unread")}
         </p>
       )}
       {problem && (

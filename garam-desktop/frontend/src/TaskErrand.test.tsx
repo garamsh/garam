@@ -25,6 +25,12 @@ vi.stubGlobal(
   },
 );
 Element.prototype.scrollIntoView = () => {};
+// The menu asks the window's width, which jsdom has none of.
+vi.stubGlobal("matchMedia", () => ({
+  matches: false,
+  addEventListener() {},
+  removeEventListener() {},
+}));
 
 afterEach(() => {
   cleanup();
@@ -49,8 +55,9 @@ const errand = (over: Partial<core.TaskErrand> = {}) =>
     ...over,
   }) as core.TaskErrand;
 
+// garam knows a personal bot by the id it has on this PC.
 const here = [
-  { id: "naru", name: "naru", kind: Kind.KindBot, harness: "codex" },
+  { id: "bot-2", name: "나루", kind: Kind.KindBot, harness: "codex" },
 ] as Participant[];
 
 function show(of: core.Task, over: Partial<TaskCalls> = {}) {
@@ -59,7 +66,7 @@ function show(of: core.Task, over: Partial<TaskCalls> = {}) {
     errandBots: vi.fn(async () => [
       {
         grn: "grn:naru",
-        name: "naru",
+        name: "bot-2",
         off: false,
         status: "online",
         pc: "study",
@@ -110,7 +117,7 @@ test("gives the task over its last move, and reads it again", async () => {
   // This PC's Codex bot takes no task yet, and stands last.
   expect(rows().map((row) => row.textContent)).toEqual([
     "loastudy",
-    "naruCodex bots can’t take this yet",
+    "나루Codex bots can’t take this yet",
   ]);
   expect(screen.getByText("study")).toBeTruthy();
   fireEvent.click(rows()[0]);
@@ -135,7 +142,9 @@ test("says what the bot is at, and takes the task back", async () => {
 test("still takes the task back where no more may be given", async () => {
   show(task({ mayErrand: "off", errand: errand() }));
   await menu();
-  expect(rows().map((row) => row.textContent)).toEqual(["loastudy"]);
+  expect(rows().map((row) => row.textContent)).toEqual([
+    "loastudyHas this task",
+  ]);
   expect(screen.getByText("Take it back")).toBeTruthy();
 });
 
@@ -143,6 +152,10 @@ test("cannot be pressed where the organization does not allow it", async () => {
   show(task({ mayErrand: "forbidden" }));
   const button = await screen.findByRole<HTMLButtonElement>("button");
   expect(button.disabled).toBe(true);
+  const said = screen.getByText(
+    "You can’t give tasks to your bot in this organization",
+  );
+  expect(button.getAttribute("aria-describedby")).toBe(said.id);
 });
 
 test("says why a press was refused", async () => {
@@ -155,5 +168,84 @@ test("says why a press was refused", async () => {
   fireEvent.click(rows()[0]);
   expect((await screen.findByRole("alert")).textContent).toBe(
     "That bot is switched off, so it takes no task.",
+  );
+});
+
+test("lists the bots picked last first, and replaces the live errand", async () => {
+  localStorage.setItem(
+    "garam-desktop:errand-picks",
+    JSON.stringify(["grn:kai"]),
+  );
+  const { calls } = show(task({ errand: errand() }), {
+    errandBots: vi.fn(async () => [
+      { grn: "grn:loa", name: "loa", off: false },
+      { grn: "grn:kai", name: "kai", off: false },
+    ]),
+  });
+  await menu();
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  expect(rows()[0].textContent).toBe("kai");
+  fireEvent.click(rows()[0]);
+  await waitFor(() =>
+    expect(calls.assignErrand).toHaveBeenCalledExactlyOnceWith(
+      "acme",
+      "p",
+      expect.objectContaining({ bot: "grn:kai", replaces: "e1" }),
+    ),
+  );
+});
+
+test("cannot be pressed again while a press is on its way", async () => {
+  const assignErrand = vi.fn(() => new Promise<core.Task>(() => {}));
+  show(task(), { assignErrand: assignErrand as never });
+  await menu();
+  fireEvent.click(rows()[0]);
+  const button = screen.getByRole<HTMLButtonElement>("button", {
+    name: /^Give to/,
+  });
+  await waitFor(() => expect(button.disabled).toBe(true));
+  expect(assignErrand).toHaveBeenCalledOnce();
+});
+
+test("keeps the button where the bots cannot be read, and reads again", async () => {
+  const errandBots = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("no"))
+    .mockResolvedValue([{ grn: "grn:loa", name: "loa", off: false }]);
+  show(task({ errand: errand() }), { errandBots });
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Your bots could not be read.",
+  );
+  await menu();
+  expect(screen.getByText("Take it back")).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
+test.each([
+  ["waiting", "loa starts when its PC is on"],
+  ["asking", "loa has a question"],
+  ["stopped", "loa stopped"],
+  ["given", "Given to loa"],
+  ["something new", "Given to loa"],
+])("says of an errand that is %s", (state, said) => {
+  show(task({ errand: errand({ state }) }));
+  expect(screen.getByText(said)).toBeTruthy();
+});
+
+test("says whose bot it is to who is not its owner", () => {
+  show(task({ mayErrand: "not_assignee", errand: errand() }));
+  expect(screen.getByText("Sam’s loa is doing it")).toBeTruthy();
+});
+
+test("says so where the task could not be taken back", async () => {
+  show(task({ errand: errand() }), {
+    releaseErrand: vi.fn(async () => {
+      throw new Error("refused");
+    }),
+  });
+  await menu();
+  fireEvent.click(screen.getByText("Take it back"));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "That did not go through. Try again.",
   );
 });

@@ -2,7 +2,7 @@
 
 > Status: accepted; superseded in part by
 > [ADR-0379](./0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
-> (decision 13's one notice for each page and person, for a comment's
+> (decision 17's one notice for each page and person, for a comment's
 > notice alone)
 > Date: 2026-12-22
 

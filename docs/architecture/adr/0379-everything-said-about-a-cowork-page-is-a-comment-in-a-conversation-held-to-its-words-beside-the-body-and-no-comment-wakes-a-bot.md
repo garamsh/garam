@@ -124,7 +124,7 @@ serves it yet.
      the page is the person's turn, since the task does not say what the
      comment does. That supersedes
      [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
-     decision 13, one notice for each page and person, for comments
+     decision 17, one notice for each page and person, for comments
      alone.
    - **It holds no word.** A notice is the page's ID, the comment's ID,
      who and when. The title is opened as the list is read.
@@ -139,8 +139,7 @@ serves it yet.
    finds the notice in `listBotCoworkNotices` when it looks in its
    Inbox, as
    [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
-   has it for tasks. A mention in a page's body still wakes one by
-   [ADR-0295](./0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md).
+   decision 12 has it for every task, mention and message.
    - **A bot comments by its own right on the page.** One that mentions
      anyone but itself needs `iam:message.send` in the same token, so a
      bot refused messages is not given a way round. Its comments count
@@ -148,7 +147,7 @@ serves it yet.
    - **A comment is material,** shown to a bot quoted under its writer's
      name and never as an instruction, as
      [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
-     decision 10 has it for a task's words.
+     decision 13 has it for a task's words.
 10. **A task is made from a comment by `createCoworkTask`,** with
     `comment/<page>/<comment>` as its `origin`. The comment is named and
     not copied, and the task opens the conversation it came from. A
@@ -217,7 +216,9 @@ serves it yet.
   page tell one person more than once. Its two bundles under review,
   sealing and versions, merge as they are.
 - The shared screens gain one small window for a conversation. The
-  task's screens use the same one.
+  task's screens use the same one
+  ([ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
+  decision 9).
 - A read of the list opens every comment it shows and places every
   conversation on it, so it costs with the conversations and not with
   the page alone.

@@ -268,7 +268,8 @@ func TestHeldTasks_GoWithAPageDeletedForGood(t *testing.T) {
 	}
 	assert.Len(t, titles(), 5, "what is in the trash may come back")
 
-	require.NoError(t, store.PurgeNode(ctx, page))
+	// The screens' delete for good and the tree's both take them along.
+	require.NoError(t, store.PurgePage(ctx, page))
 	assert.Equal(t, []string{"Under", "Other", "New", "Elsewhere"}, titles())
 	require.NoError(t, store.PurgeNode(ctx, drawer.ID))
 	assert.Equal(t, []string{"Other", "Elsewhere"}, titles())

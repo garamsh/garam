@@ -374,7 +374,7 @@ func (s *Store) RestorePage(_ context.Context, editor, id string) error {
 }
 
 // PurgePage deletes for good a page in the trash and what it holds.
-func (s *Store) PurgePage(_ context.Context, id string) error {
+func (s *Store) PurgePage(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, err := s.pageByID(id)
@@ -392,15 +392,7 @@ func (s *Store) PurgePage(_ context.Context, id string) error {
 			}
 		}
 	}
-	for _, id := range ids {
-		if err := s.vault.Remove(id); err != nil {
-			return err
-		}
-		delete(s.pages, id)
-		delete(s.said, id)
-	}
-	s.kids = nil
-	return nil
+	return s.purge(ctx, ids)
 }
 
 // history reads every version of the page id, the first first.

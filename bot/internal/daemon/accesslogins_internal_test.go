@@ -182,6 +182,13 @@ func TestAccessServer_ABotWaitsUntilTheModelKeysAreListed(t *testing.T) {
 	assert.Equal(t, "default", account)
 }
 
+func TestAccessServer_ABotWhoseHarnessTakesNoModelKeyWaitsForNoList(t *testing.T) {
+	s, place, svc := loginsAccess(t, newMovePlace(t), nil)
+	require.NoError(t, egresssocket.UnmarkModelsListed(s.providers["container"].EgressGateway))
+	putAdaRuns(t, svc, "antigravity", "")
+	accountOf(t, s, place, newKey(t))
+}
+
 func TestEngineAccount_ALoginFoldersRefusedAccountWaitsForASignIn(t *testing.T) {
 	s, _, _, _, _ := accountPlace(t)
 	s.opts.Accounts = accounts.Open(nil).WithLogins(t.TempDir(), t.TempDir())

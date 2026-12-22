@@ -45,6 +45,7 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 		s.matchGuard(harness, guard)
 		s.dropUnfinished(harness, guard)
 		s.refreshFolderLogin(harness)
+		guard.lookFit(harness)
 		list, err := s.opts.Accounts.List(harness)
 		if err != nil {
 			continue
@@ -270,7 +271,8 @@ func (s *service) doubted(harness, account string) bool {
 }
 
 // refreshFolderLogin writes the state of the place's login of the harness from its accounts (LOGIN-2):
-// signed in where any is, expired where one was, and missing where none has been.
+// signed in where any is, expired where one was, and missing where none has been; not installed or
+// unsupported where the engine can run on none of them.
 func (s *service) refreshFolderLogin(harness string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -293,6 +295,14 @@ func (s *service) refreshFolderLoginLocked(harness string) {
 			break
 		}
 		state = v1alpha1.LoginExpired
+	}
+	if s.guard != nil {
+		switch why := s.guard.unfitted(harness); {
+		case errors.Is(why, ErrNoEngine):
+			state = v1alpha1.LoginNotInstalled
+		case why != nil:
+			state = v1alpha1.LoginUnsupported
+		}
 	}
 	if l, ok := s.logins[harness]; ok && l.State != state {
 		l.State = state

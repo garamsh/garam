@@ -208,7 +208,7 @@ func loginsAnswerEach(t *testing.T, _ string) {
 }
 
 // statusStates are the states a daemon that reads no login may answer (LOGIN-2).
-var statusStates = []string{v1alpha1.LoginLoggedIn, v1alpha1.LoginExpired, v1alpha1.LoginMissing, v1alpha1.LoginNotInstalled, v1alpha1.LoginUnknown}
+var statusStates = []string{v1alpha1.LoginLoggedIn, v1alpha1.LoginExpired, v1alpha1.LoginMissing, v1alpha1.LoginNotInstalled, v1alpha1.LoginUnsupported, v1alpha1.LoginUnknown}
 
 // loginsReadNone holds LOGIN-2: the daemon reads no login, so none carries an account or a
 // checkedAt, its state is one the engine's own status command can tell, and a session's changes are

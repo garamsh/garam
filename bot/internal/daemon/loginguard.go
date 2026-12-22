@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,9 +25,18 @@ import (
 // ErrSignedOut is an engine's answer that a login folder holds no login it takes.
 var ErrSignedOut = errors.New("the engine is not signed in")
 
+// ErrLoginUnsupported is an engine whose installed version takes no login from a login folder.
+var ErrLoginUnsupported = errors.New("the engine's version on this PC takes no login from a folder of garam's, and has to be updated")
+
+// ErrNoEngine is an engine that is not installed on the PC.
+var ErrNoEngine = errors.New("the engine is not installed on this PC")
+
 // LoginEngine runs the engines' own commands on the login folders, each in a sandbox, and knows the
 // workspaces that run on them (loginrun.Engines).
 type LoginEngine interface {
+	// Takes answers ErrLoginUnsupported or ErrNoEngine where the engine here can run on no login folder,
+	// and another error where it could not tell.
+	Takes(ctx context.Context, harness string) error
 	// SignIn starts the engine's sign-in to the account. The run has ended well once the new login has
 	// the account's place.
 	SignIn(ctx context.Context, harness, account string, hooks LoginSignInHooks) (LoginSignIn, error)
@@ -182,6 +192,15 @@ type LoginGuard struct {
 	looking, doubted map[string]bool
 	// signIns counts the sign-ins to each account and its removals.
 	signIns map[string]int
+	// unfit are the engines that can run on no login folder now, each asked again by the guard.
+	unfit map[string]*unfitEngine
+}
+
+// unfitEngine is why an engine can run on no login folder, and the accounts that were asked of
+// meanwhile.
+type unfitEngine struct {
+	why      error
+	accounts map[string]bool
 }
 
 // missedAnswers are answers an engine did not give, one after the other.
@@ -204,7 +223,7 @@ func NewLoginGuard(opts LoginGuardOptions) (*LoginGuard, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
-	g := &LoginGuard{opts: opts, expire: func(string, string) {}, told: func(string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}, unanswered: map[string]missedAnswers{}, looking: map[string]bool{}, doubted: map[string]bool{}, signIns: map[string]int{}, again: guardAgain, retry: guardRetry, looks: guardLooks, doubts: guardDoubted}
+	g := &LoginGuard{opts: opts, expire: func(string, string) {}, told: func(string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}, unanswered: map[string]missedAnswers{}, looking: map[string]bool{}, doubted: map[string]bool{}, signIns: map[string]int{}, unfit: map[string]*unfitEngine{}, again: guardAgain, retry: guardRetry, looks: guardLooks, doubts: guardDoubted}
 	raw, err := os.ReadFile(g.path())
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -356,6 +375,85 @@ func (g *LoginGuard) forget(harness, account string, remove func() error) error 
 	g.signIns[key]++
 
 	return g.saveLocked()
+}
+
+// takes asks whether the engine takes the place's logins, and notes the account where it does not: its
+// login is looked at once the engine does.
+func (g *LoginGuard) takes(ctx context.Context, harness, account string) error {
+	err := g.opts.Engine.Takes(ctx, harness)
+	unfit := errors.Is(err, ErrLoginUnsupported) || errors.Is(err, ErrNoEngine)
+	if err != nil && !unfit {
+		return err
+	}
+	g.mu.Lock()
+	u := g.unfit[harness]
+	news := unfit != (u != nil) || unfit && !errors.Is(u.why, err)
+	var waited []string
+	switch {
+	case !unfit && u != nil:
+		waited = slices.Collect(maps.Keys(u.accounts))
+		delete(g.unfit, harness)
+	case unfit && u == nil:
+		u = &unfitEngine{accounts: map[string]bool{}}
+		g.unfit[harness] = u
+		g.work.Go(func() { g.askFit(harness, u) })
+	}
+	if unfit {
+		u.why = err
+		if account != "" {
+			u.accounts[account] = true
+		}
+	}
+	g.mu.Unlock()
+	if news {
+		if unfit {
+			g.opts.Logger.Error("no Bot runs on an engine's login here", "harness", harness, "error", err)
+		}
+		g.told(harness)
+	}
+	for _, account := range waited {
+		g.look(harness, account)
+	}
+
+	return err
+}
+
+// lookFit has the guard ask whether the engine takes the place's logins, and waits for no answer.
+func (g *LoginGuard) lookFit(harness string) {
+	g.work.Go(func() { g.askTakes(harness) })
+}
+
+func (g *LoginGuard) askTakes(harness string) {
+	ctx, cancel := context.WithTimeout(g.ctx, guardTimeout)
+	defer cancel()
+	if err := g.takes(ctx, harness, ""); err != nil && g.ctx.Err() == nil {
+		g.opts.Logger.Debug("an engine takes none of the place's logins now", "harness", harness, "error", err)
+	}
+}
+
+// unfitted is why the engine can run on no login folder, nil where it can or was not asked.
+func (g *LoginGuard) unfitted(harness string) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if u := g.unfit[harness]; u != nil {
+		return u.why
+	}
+
+	return nil
+}
+
+// askFit asks an engine that can run on no login folder again until it can: the person installs or
+// updates it at any time.
+func (g *LoginGuard) askFit(harness string, u *unfitEngine) {
+	for wait(g.ctx, g.looks) {
+		g.mu.Lock()
+		over := g.unfit[harness] != u
+		g.mu.Unlock()
+		if over {
+			return
+		}
+		g.askTakes(harness)
+	}
 }
 
 // look has the guard ask about an account no login of which it knows, and waits for no answer.
@@ -601,6 +699,14 @@ func (g *LoginGuard) check(ctx context.Context, harness, account string) (of *gu
 		}
 		return l.kept, needsSignIn, false
 	}
+	if err := g.takes(ctx, harness, account); err != nil {
+		if g.unfitted(harness) != nil {
+			// A sign-in would not help, so this is no answer that is missing.
+			return l.kept, err.Error(), false
+		}
+		g.opts.Logger.Warn("an engine did not say whether it takes the place's logins", "harness", harness, "error", err)
+		return l.kept, "the engine did not answer", true
+	}
 	owner := l.Owner
 	// refused is the file as the engine left it when it refused the login.
 	var refused hostworkspace.LoginFile
@@ -788,6 +894,12 @@ func (g *LoginGuard) signIn(ctx context.Context, harness, account string, held f
 	}
 	g.signing[key] = true
 	g.mu.Unlock()
+	if err := g.takes(ctx, harness, account); err != nil && g.unfitted(harness) != nil {
+		g.mu.Lock()
+		delete(g.signing, key)
+		g.mu.Unlock()
+		return nil, errors.Join(err, ended(false))
+	}
 
 	return g.opts.Engine.SignIn(ctx, harness, account, LoginSignInHooks{
 		Place: func(put func() error) error {

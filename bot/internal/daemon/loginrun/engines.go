@@ -35,9 +35,69 @@ const (
 type Engines struct {
 	// Provider keeps the place's workspaces, and Isolated those with no network where there is one.
 	Provider, Isolated *hostworkspace.Provider
+
+	mu sync.Mutex
+	// fits is the Claude Code that was last seen to take a login from a login folder.
+	fits *claudeProgram
 }
 
-func (e Engines) providers() []*hostworkspace.Provider {
+// claudeProgram is one installed Claude Code: an update writes another file or changes this one.
+type claudeProgram struct {
+	file string
+	info os.FileInfo
+}
+
+func (c *claudeProgram) is(other claudeProgram) bool {
+	return c != nil && c.file == other.file && os.SameFile(c.info, other.info) &&
+		c.info.Size() == other.info.Size() && c.info.ModTime().Equal(other.info.ModTime())
+}
+
+// madeUpLogin is a login of nobody's, in the form Claude Code (2.1.354) keeps one.
+const madeUpLogin = `{"claudeAiOauth":{"accessToken":"made-up","refreshToken":"made-up","expiresAt":4102444800000,"scopes":["user:inference","user:profile"],"subscriptionType":"max"}}`
+
+// Takes sees whether the engine takes a login from a login folder. The variable that points Claude Code
+// at one is in no documentation of it, so each installed file of it is asked twice whether it is signed
+// in: on a folder with no login and on one with a made-up login. It reaches no provider. Codex takes its
+// login through a link, which its version cannot end.
+func (e *Engines) Takes(ctx context.Context, harness string) error {
+	if harness != hostworkspace.ClaudeHarness {
+		return nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	file, info, err := e.Provider.ClaudeProgram()
+	if errors.Is(err, hostworkspace.ErrNoProgram) {
+		return daemon.ErrNoEngine
+	}
+	if err != nil {
+		return err
+	}
+	program := claudeProgram{file: file, info: info}
+	if e.fits.is(program) {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, ownerTimeout)
+	defer cancel()
+	for _, login := range [][]byte{nil, []byte(madeUpLogin)} {
+		status, err := askStatus(func(stdout io.Writer) error {
+			_, err := e.Provider.TryLogin(ctx, hostworkspace.EngineCommand{
+				Harness: harness, Stdout: stdout, Args: []string{"auth", "status", "--json"},
+			}, login)
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		if *status.LoggedIn != (login != nil) {
+			return daemon.ErrLoginUnsupported
+		}
+	}
+	e.fits = &program
+
+	return nil
+}
+
+func (e *Engines) providers() []*hostworkspace.Provider {
 	if e.Isolated == nil {
 		return []*hostworkspace.Provider{e.Provider}
 	}
@@ -46,12 +106,12 @@ func (e Engines) providers() []*hostworkspace.Provider {
 }
 
 // File is hostworkspace.Provider.LoginFile.
-func (e Engines) File(ctx context.Context, harness, account string) (hostworkspace.LoginFile, error) {
+func (e *Engines) File(ctx context.Context, harness, account string) (hostworkspace.LoginFile, error) {
 	return e.Provider.LoginFile(ctx, harness, account)
 }
 
 // Running names the Bots whose workspaces run on the account.
-func (e Engines) Running(ctx context.Context, harness, account string) ([]string, error) {
+func (e *Engines) Running(ctx context.Context, harness, account string) ([]string, error) {
 	var bots []string
 	for _, p := range e.providers() {
 		all, err := p.List(ctx)
@@ -74,7 +134,7 @@ func (e Engines) Running(ctx context.Context, harness, account string) ([]string
 }
 
 // Stop ends every workspace that runs on the account.
-func (e Engines) Stop(ctx context.Context, harness, account string) error {
+func (e *Engines) Stop(ctx context.Context, harness, account string) error {
 	var errs []error
 	for _, p := range e.providers() {
 		errs = append(errs, p.StopAccount(ctx, harness, account, stopGrace))
@@ -84,12 +144,12 @@ func (e Engines) Stop(ctx context.Context, harness, account string) error {
 }
 
 // DropSignIns is hostworkspace.Provider.DropSignIns.
-func (e Engines) DropSignIns(ctx context.Context, harness string, held func(account string) bool) error {
+func (e *Engines) DropSignIns(ctx context.Context, harness string, held func(account string) bool) error {
 	return e.Provider.DropSignIns(ctx, harness, held)
 }
 
 // Owner asks the engine whose login the account's is.
-func (e Engines) Owner(ctx context.Context, harness, account string, renew bool) (string, error) {
+func (e *Engines) Owner(ctx context.Context, harness, account string, renew bool) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, ownerTimeout)
 	defer cancel()
 	if harness == hostworkspace.ClaudeHarness {
@@ -110,7 +170,7 @@ const claudeAsks = 4
 // errUnnamed is an answer of Claude Code that names no owner and no refusal.
 var errUnnamed = errors.New("the provider did not tell Claude Code whose login it is")
 
-func (e Engines) claudeOwner(ctx context.Context, account string) (string, error) {
+func (e *Engines) claudeOwner(ctx context.Context, account string) (string, error) {
 	for range claudeAsks - 1 {
 		if owner, err := e.askClaude(ctx, account); !errors.Is(err, errUnnamed) {
 			return owner, err
@@ -120,7 +180,7 @@ func (e Engines) claudeOwner(ctx context.Context, account string) (string, error
 	return e.askClaude(ctx, account)
 }
 
-func (e Engines) askClaude(ctx context.Context, account string) (string, error) {
+func (e *Engines) askClaude(ctx context.Context, account string) (string, error) {
 	return claudeAnswer(func(stdout, stderr io.Writer) error {
 		_, err := e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{
 			Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: stdout, Stderr: stderr,
@@ -134,17 +194,10 @@ func (e Engines) askClaude(ctx context.Context, account string) (string, error) 
 // could not reach the provider, signed in with no email or organization, so its debug log is asked
 // which it was. A log that says neither is no answer.
 func claudeAnswer(run func(stdout, stderr io.Writer) error) (string, error) {
-	out, log := &hostworkspace.Bounded{Left: maxAnswer}, &hostworkspace.Bounded{Left: maxAnswer}
-	if err := run(out, log); err != nil {
+	log := &hostworkspace.Bounded{Left: maxAnswer}
+	status, err := askStatus(func(stdout io.Writer) error { return run(stdout, log) })
+	if err != nil {
 		return "", err
-	}
-	var status struct {
-		LoggedIn     *bool  `json:"loggedIn"`
-		AuthMethod   string `json:"authMethod"`
-		Email, OrgID string
-	}
-	if err := json.Unmarshal(out.Bytes(), &status); err != nil || status.LoggedIn == nil {
-		return "", errors.New("the answer of Claude Code is not one of auth status")
 	}
 	switch {
 	case !*status.LoggedIn || status.AuthMethod != "claude.ai":
@@ -158,10 +211,30 @@ func claudeAnswer(run func(stdout, stderr io.Writer) error) (string, error) {
 	return status.Email + "\x00" + status.OrgID, nil
 }
 
+// claudeStatus is an answer of `claude auth status --json`, whose LoggedIn is set.
+type claudeStatus struct {
+	LoggedIn     *bool  `json:"loggedIn"`
+	AuthMethod   string `json:"authMethod"`
+	Email, OrgID string
+}
+
+func askStatus(run func(stdout io.Writer) error) (claudeStatus, error) {
+	out := &hostworkspace.Bounded{Left: maxAnswer}
+	if err := run(out); err != nil {
+		return claudeStatus{}, err
+	}
+	var status claudeStatus
+	if err := json.Unmarshal(out.Bytes(), &status); err != nil || status.LoggedIn == nil {
+		return claudeStatus{}, errors.New("the answer of Claude Code is not one of auth status")
+	}
+
+	return status, nil
+}
+
 // codexOwner reads account/read of `codex app-server`. The user is of the identity token and the
 // workspace of the access token the runs send, so both make the owner; renewed first, the login is
 // that of its renewal token too.
-func (e Engines) codexOwner(ctx context.Context, harness, account string, renew bool) (string, error) {
+func (e *Engines) codexOwner(ctx context.Context, harness, account string, renew bool) (string, error) {
 	in, ask, err := os.Pipe()
 	if err != nil {
 		return "", err
@@ -253,7 +326,7 @@ func (a *rpcAnswer) result() []byte {
 
 // SignIn starts the engine's own sign-in: Claude Code's, which takes the code its page shows, since no
 // browser reaches the sandbox, or Codex's device sign-in, which ends by itself.
-func (e Engines) SignIn(ctx context.Context, harness, account string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
+func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
 	in, codes, err := os.Pipe()
 	if err != nil {
 		return nil, errors.Join(err, hooks.Ended(false))

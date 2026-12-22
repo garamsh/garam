@@ -271,7 +271,32 @@ func (p *Provider) RunEngine(ctx context.Context, c EngineCommand) (int, error) 
 		return 0, err
 	}
 
-	return p.runEngineOn(ctx, c, dir, false)
+	return p.runEngineOn(ctx, c, dir, false, Profiles[c.Harness].Hosts)
+}
+
+// TryLogin runs the command as RunEngine does, on a folder made for the run and gone with it in place
+// of an account's: its login file holds login, and there is none where that is nil. The engine reaches
+// no address, so that a login made up to see what the engine does with it goes to no provider.
+func (p *Provider) TryLogin(ctx context.Context, c EngineCommand, login []byte) (int, error) {
+	account := Profiles[c.Harness].Account
+	if account == nil {
+		return 0, fmt.Errorf("the engine %q keeps no login folder of an account", c.Harness)
+	}
+	dir, err := os.MkdirTemp(p.cfg.RuntimeDir, "login-")
+	if err != nil {
+		return 0, err
+	}
+	defer os.RemoveAll(dir)
+	if err := os.MkdirAll(filepath.Join(dir, account.Folder), 0o700); err != nil {
+		return 0, err
+	}
+	if login != nil {
+		if err := os.WriteFile(filepath.Join(dir, account.Folder, account.File), login, 0o600); err != nil {
+			return 0, err
+		}
+	}
+
+	return p.runEngineOn(ctx, c, dir, true, nil)
 }
 
 // signInGrace is how long a workspace gets to end its work when its account was signed in anew.
@@ -308,7 +333,7 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand, others ...*Provi
 	if err := os.MkdirAll(filepath.Join(fresh, Profiles[c.Harness].Account.Folder), 0o700); err != nil {
 		return 0, err
 	}
-	code, err := p.runEngineOn(ctx, c, fresh, true)
+	code, err := p.runEngineOn(ctx, c, fresh, true, Profiles[c.Harness].Hosts)
 	if err != nil || code != 0 {
 		return code, err
 	}
@@ -439,17 +464,19 @@ func (p *Provider) StopAccount(ctx context.Context, harness, account string, gra
 	return nil
 }
 
-func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, dir string, signIn bool) (int, error) {
+// runEngineOn runs the command on the login folder dir, which no Bot has seen where fresh, and lets it
+// reach hosts alone.
+func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, dir string, fresh bool, hosts []string) (int, error) {
 	scratch, err := os.MkdirTemp(p.cfg.RuntimeDir, "engine-")
 	if err != nil {
 		return 0, err
 	}
 	defer os.RemoveAll(scratch)
-	spec, err := p.engineSandbox(c, dir, scratch, signIn)
+	spec, err := p.engineSandbox(c, dir, scratch, fresh)
 	if err != nil {
 		return 0, err
 	}
-	rules := egressRules{login: Profiles[c.Harness].Hosts}
+	rules := egressRules{login: hosts}
 	egress, err := startEgress(filepath.Join(spec.egressDir, egressSocketName), rules, p.log.With("engine", c.Harness), p.network)
 	if err != nil {
 		return 0, fmt.Errorf("the egress proxy: %w", err)

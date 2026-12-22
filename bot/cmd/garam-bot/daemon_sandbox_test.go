@@ -125,12 +125,12 @@ func TestDaemonOptions_ReportsDeveloperModeOnlyWhereTheHostSandboxIsLinked(t *te
 	cfg.options.StateDir = filepath.Join(t.TempDir(), "state")
 	opts, err := daemonOptions(cfg)
 	require.NoError(t, err)
-	assert.False(t, opts.DeveloperMode, "off unless the flag is given")
+	assert.Empty(t, opts.UnsandboxedProvider, "off unless the flag is given")
 
 	cfg.sandbox.developerMode = true
 	opts, err = daemonOptions(cfg)
 	require.NoError(t, err)
-	assert.True(t, opts.DeveloperMode, "--sandbox-developer-mode reaches the place's answer (PLACE-2)")
+	assert.Equal(t, hostProvider, opts.UnsandboxedProvider, "--sandbox-developer-mode reaches the place's answer (PLACE-2)")
 }
 
 func TestLoginless_SaysAPCNamesNoClaudeLoginWhereNeitherFolderIsGiven(t *testing.T) {

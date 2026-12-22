@@ -40,6 +40,9 @@ type target struct {
 	provider *WorkspaceProvider
 }
 
+// noSandbox is why a Bot that requires a sandbox does not run at a place in developer mode.
+const noSandbox = "the bot runs in a sandbox alone, and this PC is in developer mode, which runs its workspace with none"
+
 func unsupported(reason string) error {
 	return refuse(http.StatusUnprocessableEntity, access.CodeUnsupported, reason)
 }
@@ -61,6 +64,9 @@ func (s *accessServer) targetOf(c caller) (target, error) {
 	provider, ok := s.providers[class.Provider]
 	if !ok {
 		return target{}, unsupported(fmt.Sprintf("the daemon runs no %q provider", class.Provider))
+	}
+	if provider.Unsandboxed && c.bot.SandboxRequired {
+		return target{}, waiting(noSandbox)
 	}
 	return target{
 		name:  workspaceName(c.place.Place().ID, c.name, c.bot.UID, c.attachment, provider.Isolated != nil && !c.bot.Egress),

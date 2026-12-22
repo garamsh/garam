@@ -79,7 +79,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   held messages, grant requests, the applications to register a bot asks
   the owner to send (`register_applications`, ADR 0335), the task each
   chat to a bot becomes and the bot's reply, with its SQLite code in
-  `sqlite/` and its daemon code in `daemon/`. It answers the chat
+  `sqlite/` and its daemon code in `daemon/`. A task keeps the reason
+  the daemon gives for its waiting or its failure (interface 12
+  MSG-12), which the page reads on the chat's entry, and a bot that
+  asked is told it in the reply. It answers the chat
   between any two participants and every chat one takes part in, latest
   first, and the mail one exchanged, sent and received, its Inbox
   threads (ADR 0289). A bot has one chat with the owner (ADR 0265, which
@@ -432,6 +435,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   bot's harness's model API to interface 7, the listener's base URL
   and the stand-in as the model's key, unless the bot declares a
   subscription. A file of a bot the table no longer names is removed.
+  Once every bot's list of model keys is written, `Gateway` marks it
+  (`egresssocket.MarkModelsListed`), and takes the mark back where a
+  write failed: without it a daemon whose bots run on login folders
+  (bot ADR 0109) has a bot wait rather than run on the owner's login. A
+  gateway that does not run is marked too where no bot was given a key.
   `internal/secret/` sets the
   table after an add, a change, a removal, a give and a take-back, so
   a take-back drops that bot's copy at once, answers a table the

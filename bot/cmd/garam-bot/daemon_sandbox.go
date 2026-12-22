@@ -233,7 +233,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 	if err != nil {
 		return daemon.WorkspaceProvider{}, nil, fmt.Errorf("link the host sandbox: %w", err)
 	}
-	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg)}
+	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unsandboxed: sb.developerMode}
 	if cfg.workspaceNetwork && !sb.developerMode {
 		isolated, err := link(place+isolatedPlaceSuffix, false)
 		if err != nil {
@@ -284,7 +284,7 @@ func loginMoves(cfg daemonConfig, provider, isolated *hostworkspace.Provider) (*
 		return nil, nil, fmt.Errorf("bring the place to its login folders: %w", err)
 	}
 	guard, err := daemon.NewLoginGuard(daemon.LoginGuardOptions{
-		StateDir: cfg.options.StateDir, Engine: loginrun.Engines{Provider: provider, Isolated: isolated},
+		StateDir: cfg.options.StateDir, Engine: &loginrun.Engines{Provider: provider, Isolated: isolated},
 		Held: moves.Held, Logger: cfg.options.Logger,
 	})
 	if err != nil {

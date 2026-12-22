@@ -191,6 +191,10 @@ export function PageScreen({
   }, [cowork, id, version, sharing, p.shares.length, unshown, recovered]);
   const view = shown.view ?? "list";
   const inside = childrenOf(all, id);
+  // A page just made shows its title and its empty body alone.
+  const untouched =
+    inside.length === 0 &&
+    !!page?.blocks.every((b) => b.type === "p" && b.text === "");
 
   // A table or a board is filtered and ordered by the server.
   useEffect(() => {
@@ -631,7 +635,7 @@ export function PageScreen({
             {node && (
               <Backlinks cowork={cowork} id={id} open={(n) => open(n.id)} />
             )}
-            {node && askable(node) && cowork.askBot && (
+            {node && !untouched && askable(node) && cowork.askBot && (
               <Button
                 variant="outline"
                 size="sm"

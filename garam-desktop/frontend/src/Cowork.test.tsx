@@ -540,6 +540,7 @@ test("a page with nothing inside shows no view until one is put on it or a page 
   fireEvent.click(await row("Notes"));
   await screen.findByRole("textbox", { name: "Title" });
   expect(screen.queryByRole("tab", { name: "Table" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Ask a bot" })).toBeNull();
   fireEvent.keyDown(window, { code: "Digit2", ctrlKey: true, altKey: true });
   expect(await screen.findByRole("tab", { name: "Table" })).toBeTruthy();
 

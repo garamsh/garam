@@ -184,7 +184,11 @@ Cowork, in every space
 [ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)),
 draws the page tree, a page with its body, properties and collection,
 sharing, history, the trash and the search palette with `lib/design`'s
-screens over a `CoworkPort` of the desktop's own. Under its row of the
+screens over a `CoworkPort` of the desktop's own. A page lists the
+properties that have a value and offers the others to add, and shows its
+collection where a page is inside it or someone put a view on it, not for
+the sheet every page is answered with. A file dropped or pasted on a
+page is not taken, and the page says so. Under its row of the
 menu are the label of where the space keeps it (this PC, or the
 organization's server), a new page, a new room, schedule, to-do or
 canvas, the pages pinned on this PC, the tree, the bots' memory and the

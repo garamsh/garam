@@ -93,7 +93,10 @@ export function Teams({
       </TabsList>
     </Tabs>
   );
-  const kinds = part !== "dashboard" && (
+  // With no team the two views are one empty screen, so the people's and
+  // the bots' lists are offered there in their place.
+  const none = !!work.teams && teams.length === 0;
+  const kinds = (part !== "dashboard" || none) && (
     <div role="group" aria-label={t("team.kind")} className="flex gap-1">
       {KINDS.map((one) => (
         <Button
@@ -147,7 +150,7 @@ export function Teams({
               />
             )}
             {/* With no team there is no view of the teams to choose. */}
-            {!(work.teams && teams.length === 0) && views}
+            {!none && views}
             {teams.length > 0 && (
               <Button
                 variant="outline"

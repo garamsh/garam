@@ -1051,7 +1051,12 @@ test("Ctrl+K's New page makes it in My documents from a screen of the person's o
 });
 
 test("keeps whether Teams shows the dashboard or the list", async () => {
-  const core = stubCore({ ...organizationsOf(orgs, "o1") });
+  const core = stubCore({
+    ...organizationsOf(orgs, "o1"),
+    teams: async () => [
+      { id: "t1", grn: "grn:o1/iam/group/t1", name: "Core", parent: "" },
+    ],
+  });
   await show(core);
   toMenu("Teams");
   fireEvent.mouseDown(await screen.findByRole("tab", { name: "List" }));

@@ -11968,6 +11968,14 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '429':
+          description: >-
+            The caller holds as many of these streams as it may: 8 of one
+            organization and 64 of all. Closing one makes room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/work-items:

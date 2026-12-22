@@ -2,104 +2,90 @@ package bottoken
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 )
 
-// answer is what one call obtained: a token, or the nonce to sign with.
-type answer struct {
-	token Token
-	// nonce is garam's current nonce, answered with a use_dpop_nonce the server made itself.
-	nonce string
-}
-
-// obtain is one call: the credential, the Bot it names, then the exchange with the proof (CRED-2,
-// BOT-1, NONCE-1, EXCH-1). The credential is spent only where a token is answered (CRED-3).
-func (s *service) obtain(ctx context.Context, credential string, proofs, named []string) (Bot, answer, error) {
+// obtain is one call: the credential, the Bot it names, the proof, then the exchange (CRED-2, BOT-1,
+// NONCE-1, PROOF-1, EXCH-1). htu is the URL the proof must name, the connector's own. The credential is
+// pinned to the proof's key where a token is answered, and serves that key alone until it expires (CRED-3).
+func (s *service) obtain(ctx context.Context, credential, htu string, proofHeaders, named []string) (Bot, Token, error) {
 	held, err := s.credentials.take(ctx, credential)
 	if err != nil {
-		return Bot{}, answer{}, err
+		return Bot{}, Token{}, err
 	}
-	obtained := false
-	defer func() { s.credentials.release(held, obtained) }()
 	// The connector serves no host of Bots, so Garam-Bot, where given, names the credential's own Bot once
 	// and never selects another (BOT-3).
 	if len(named) > 1 || (len(named) == 1 && named[0] != held.bot.Name) {
-		return held.bot, answer{}, fmt.Errorf("%w: Garam-Bot names another bot than the credential's", errUnknownBot)
+		return held.bot, Token{}, fmt.Errorf("%w: Garam-Bot names another bot than the credential's", errUnknownBot)
 	}
-	subject, err := s.subject(ctx, held)
+	subject, container, err := s.subject(ctx, held)
 	if err != nil {
-		return held.bot, answer{}, err
+		return held.bot, Token{}, err
 	}
-	if len(proofs) == 0 || !carriesNonce(proofs[0]) {
-		if nonce := s.exchanger.currentNonce(); nonce != "" || len(proofs) == 0 {
-			return held.bot, answer{nonce: nonce}, proofError{code: codeUseNonce}
-		}
+	if len(proofHeaders) == 0 {
+		return held.bot, Token{}, proofError{code: codeUseNonce}
 	}
-	if len(proofs) != 1 {
-		return held.bot, answer{}, proofError{code: codeInvalidProof}
+	if len(proofHeaders) != 1 {
+		return held.bot, Token{}, proofError{code: codeInvalidProof}
 	}
+	key, err := s.proofs.verify(proofHeaders[0], htu)
+	switch {
+	case errors.Is(err, errNoNonce):
+		return held.bot, Token{}, proofError{code: codeUseNonce}
+	case err != nil:
+		return held.bot, Token{}, proofError{code: codeInvalidProof}
+	}
+	if err := s.credentials.check(held, key.thumbprint, container); err != nil {
+		return held.bot, Token{}, err
+	}
+	// The proof's jti is taken only after the limit, so a call the limit refuses records nothing.
 	if err := s.limits.take(held.bot); err != nil {
-		return held.bot, answer{}, err
+		return held.bot, Token{}, err
 	}
-	token, err := s.exchanger.exchange(ctx, subject, proofs[0])
+	if err := s.proofs.remember(key); err != nil {
+		return held.bot, Token{}, proofError{code: codeInvalidProof}
+	}
+	token, err := s.exchange(ctx, subject, key)
 	if err != nil {
-		return held.bot, answer{}, err
+		return held.bot, Token{}, err
 	}
-	obtained = true
-	return held.bot, answer{token: token}, nil
+	if err := s.credentials.commit(held, key.thumbprint, container); err != nil {
+		return held.bot, Token{}, err
+	}
+	return held.bot, token, nil
 }
 
 // subject is the GRN of the credential's Bot where the connector applied that Bot from a declaration it
 // still holds, in a watched namespace, and the credential is bound to that Bot's Pod under the Bot's
-// ServiceAccount (BOT-1, CRED-2). It answers errUnknownBot for a Bot the connector did not apply, and
+// ServiceAccount (BOT-1, CRED-2), and the containerID of the Pod's runtime container. It answers errUnknownBot for a Bot the connector did not apply, and
 // errCredential for a credential whose Pod is gone or is not the Bot's.
-func (s *service) subject(ctx context.Context, held claim) (GRN, error) {
+func (s *service) subject(ctx context.Context, held claim) (GRN, string, error) {
 	bot := held.bot
 	if !s.namespaces[bot.Namespace] {
-		return "", fmt.Errorf("%w: %s is not watched", errUnknownBot, bot.Namespace)
+		return "", "", fmt.Errorf("%w: %s is not watched", errUnknownBot, bot.Namespace)
 	}
 	applied, ok := s.cfg.Bots.Applied(bot)
 	if !ok {
-		return "", fmt.Errorf("%w: the connector applied no Bot %s", errUnknownBot, bot)
+		return "", "", fmt.Errorf("%w: the connector applied no Bot %s", errUnknownBot, bot)
 	}
 	pod, found, err := s.cfg.Pods.Pod(ctx, bot.Namespace, held.bound.Name)
 	switch {
 	case err != nil:
-		return "", fmt.Errorf("%w: %w", errUnavailable, err)
+		return "", "", fmt.Errorf("%w: %w", errUnavailable, err)
 	case !found || pod.UID != held.bound.UID:
-		return "", fmt.Errorf("%w: its pod %s/%s is gone", errCredential, bot.Namespace, held.bound.Name)
+		return "", "", fmt.Errorf("%w: its pod %s/%s is gone", errCredential, bot.Namespace, held.bound.Name)
+	case pod.Deleting:
+		return "", "", fmt.Errorf("%w: its pod %s/%s is being deleted", errCredential, bot.Namespace, held.bound.Name)
 	case pod.ServiceAccount != bot.Name || pod.BotUID != applied.UID:
-		return "", fmt.Errorf("%w: its pod %s/%s is not the Bot's workload", errCredential, bot.Namespace,
+		return "", "", fmt.Errorf("%w: its pod %s/%s is not the Bot's workload", errCredential, bot.Namespace,
 			held.bound.Name)
 	}
 	if applied.GRN != "" {
-		return GRN(applied.GRN), nil
+		return GRN(applied.GRN), pod.Container, nil
 	}
-	return BotGRN(s.cfg.Record, applied.DeclarationID)
-}
-
-// carriesNonce reports whether the proof's claims name a nonce. The proof is not verified here: garam
-// verifies it, and a proof that cannot be read is sent to garam to refuse.
-func carriesNonce(proof string) bool {
-	parts := strings.Split(proof, ".")
-	if len(parts) != 3 {
-		return true
-	}
-	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return true
-	}
-	var claims struct {
-		Nonce *string `json:"nonce"`
-	}
-	if err := json.Unmarshal(payload, &claims); err != nil {
-		return true
-	}
-	return claims.Nonce != nil && *claims.Nonce != ""
+	grn, err := BotGRN(s.cfg.Record, applied.DeclarationID)
+	return grn, pod.Container, err
 }
 
 // isProof is a refusal of the proof, which is relayed with the nonce and htu (NONCE-1, BOT-2).

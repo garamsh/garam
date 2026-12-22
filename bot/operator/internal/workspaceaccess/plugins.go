@@ -2,6 +2,7 @@ package workspaceaccess
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -39,6 +40,19 @@ type PluginReport struct {
 	// RestartObserved is the Bot's workspaceRestart once every workspace restarted for it, and zero
 	// before.
 	RestartObserved time.Time
+	// Services says whether the place reaches each service the Bot declares, and is nil where the Bot
+	// declares none or no workspace of it was read (STA-3).
+	Services *ServicesReport
+}
+
+// ServicesReport is the Bot's ServicesAvailable condition as the place read it: the declared services
+// that some workspace of the Bot holds no binding for, and why (STA-3).
+type ServicesReport struct {
+	// Unavailable are the services with no binding, in the order the Bot declares them. Empty, every
+	// declared service is reached.
+	Unavailable []string
+	// Reason is botv1.ReasonNoRoute or botv1.ReasonRoutesUnreadable where Unavailable is not empty.
+	Reason string
 }
 
 // PluginStatusWriter writes what the place read of a Bot's plugins to its status (PLUG-2). A writer
@@ -98,6 +112,11 @@ type pluginBot struct {
 	report   PluginReport
 	// restarted is whether every workspace read so far acted on the Bot's restart word.
 	restarted bool
+	// missing are the declared services a workspace read so far holds no binding for.
+	missing map[string]bool
+	// unreadable is whether a place the Bot's workspace is in may not list its routes.
+	unreadable bool
+	read       bool
 }
 
 // syncPlugins gives every served Bot's workspaces their plugin list, then writes what the places
@@ -137,6 +156,7 @@ func (s *service) syncPlugins(ctx context.Context) {
 				continue
 			}
 			found.add(o.attachment, read)
+			s.readServices(ctx, found, ws, place)
 		}
 	}
 	if s.cfg.PluginStatus == nil {
@@ -150,6 +170,7 @@ func (s *service) syncPlugins(ctx context.Context) {
 			}
 			return strings.Compare(a.Name, b.Name)
 		})
+		found.report.Services = found.servicesReport()
 		if found.restarted {
 			found.report.RestartObserved = found.declared.WorkspaceRestart.UTC().Truncate(time.Second)
 		}
@@ -191,4 +212,50 @@ func (b *pluginBot) add(attachment string, read sandboxworkspace.Plugins) {
 	if read.RestartObserved != restartValue(b.declared.WorkspaceRestart) {
 		b.restarted = false
 	}
+}
+
+// readServices takes into the Bot's report which of its declared services the workspace holds a binding
+// for. A service with none is unreached; where the place lists no route to bind it by, the report says
+// the routes cannot be read instead of that no route exists (STA-3).
+func (s *service) readServices(ctx context.Context, found *pluginBot, ws workspace.Workspace, place Place) {
+	if len(found.declared.Services) == 0 {
+		return
+	}
+	found.read = true
+	for _, name := range found.declared.Services {
+		if !slices.ContainsFunc(ws.Spec.SecretBindings, func(b workspace.SecretBinding) bool { return b.Secret == name }) {
+			if found.missing == nil {
+				found.missing = map[string]bool{}
+			}
+			found.missing[name] = true
+		}
+	}
+	if len(found.missing) == 0 || found.unreadable {
+		return
+	}
+	if issuer := place.services(); issuer != nil {
+		_, err := issuer.ServiceRoutes(ctx, found.declared.Services)
+		found.unreadable = errors.Is(err, ErrServicesUnreadable)
+	}
+}
+
+// servicesReport is the Bot's ServicesAvailable condition from what its workspaces held, or nil where
+// the Bot declares no service or none of its workspaces was read.
+func (b *pluginBot) servicesReport() *ServicesReport {
+	if !b.read {
+		return nil
+	}
+	report := &ServicesReport{}
+	for _, name := range b.declared.Services {
+		if b.missing[name] {
+			report.Unavailable = append(report.Unavailable, name)
+		}
+	}
+	if len(report.Unavailable) > 0 {
+		report.Reason = botv1.ReasonNoRoute
+		if b.unreadable {
+			report.Reason = botv1.ReasonRoutesUnreadable
+		}
+	}
+	return report
 }

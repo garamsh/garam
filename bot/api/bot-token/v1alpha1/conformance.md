@@ -1,6 +1,6 @@
 # Bot token v1alpha1 conformance
 
-The tests an implementation of `README.md`'s server must pass, each named and mapped to the requirements it holds. KEY-1, REN-1 to REN-3 are the client's, held by the client suite below. PROOF-2, EXCH-1, BOT-2 and TOK-1 name what the server sends garam and answers from it, which only a server that reaches garam shows: the reference server mints its own tokens, and `operator/internal/bottoken`'s tests hold them for the cluster's connector. CRED-2's workload binding and BOT-1's resolution from what the place applied need a place that runs workloads and applies declarations; the fixture names neither, and `operator/internal/bottoken` and `operator/internal/declaration`'s tests hold them for the cluster's connector.
+The tests an implementation of `README.md`'s server must pass, each named and mapped to the requirements it holds. KEY-1, REN-1 to REN-3 are the client's, held by the client suite below. EXCH-1 and BOT-2 name what the server sends garam and answers from it, which only a server that reaches garam shows: the reference server mints its own tokens, and `operator/internal/bottoken`'s tests hold them for the cluster's connector. CRED-2's workload binding and BOT-1's resolution from what the place applied need a place that runs workloads and applies declarations; the fixture names neither, and `operator/internal/bottoken` and `operator/internal/declaration`'s tests hold them for the cluster's connector.
 
 ## The suite
 
@@ -26,7 +26,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 
 `operator/test/bottoken` serves the connector's `internal/bottoken` over stand-ins for kube-apiserver's keys and Pods, the applied Bots and garam, and is its fixture. `make -C operator conformance-bot-token` runs the suite against it in the operator's `make ci`. It is built under the `e2e` tag, and no release carries it.
 
-- **What it models.** It signs each credential with a key the service trusts as the API server's. Its stand-in garam asks for a nonce and binds each token to the proof's key. It answers `cannotModel` to `host` and `credential --host`: the connector serves no host of Bots until garam-bot#1357, so the cases of a host skip.
+- **What it models.** It signs each credential with a key the service trusts as the API server's. Its stand-in garam answers the delegation exchange, binding each token to the key it is asked for. The tests of `operator/internal/bottoken` hold what the connector asks of garam (the bot, the key, the audience and the scope) and refuses of its answer. It answers `cannotModel` to `host` and `credential --host`: the connector serves no host of Bots until garam-bot#1357, so the cases of a host skip.
 - **What it leaves to others.** CRED-2's workload binding and BOT-1's resolution from what the place applied are held as the introduction states.
 
 ## Server suite
@@ -34,16 +34,18 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | Test | Holds |
 |---|---|
 | `server/transport/refuses-tls-below-1.3` | T-1 |
-| `server/token/bound-to-the-proofs-key` | PROOF-1, NONCE-1, TOK-1 |
-| `server/token/asks-for-a-nonce-with-htu` | NONCE-1, T-3 |
+| `server/token/bound-to-the-proofs-key` | PROOF-1, NONCE-1, TOK-1: the token lives 600 seconds at most |
+| `server/token/asks-for-a-nonce-with-htu` | NONCE-1, T-3: the htu is the server's own URL |
+| `server/proof/verified-by-the-server` | PROOF-2: a proof for another URL, no proof, and a replayed proof refused, and a nonce the server did not give asked again, each with its control |
 | `server/credential/refuses-missing-or-unverifiable` | CRED-1, CRED-2, CRED-3 across a restart |
-| `server/credential/spent-whatever-key` | CRED-3 |
-| `server/credential/one-token-at-once` | CRED-3 |
+| `server/credential/pinned-to-the-first-key` | CRED-3: another key is refused |
+| `server/credential/same-key-renews` | CRED-3: the pinned key obtains a token again, and a refused key unpins nothing |
+| `server/credential/one-token-at-once` | CRED-3: of one credential under different keys at once, one obtains a token |
 | `server/bot/refuses-a-bot-not-garams` | BOT-1 |
 | `server/bot/a-hosts-assigned-bot-obtains-a-token` | BOT-3, CRED-1: each part's token bound to its own key |
 | `server/bot/a-hosts-request-naming-no-assigned-bot-is-unknown-bot` | BOT-3: no header, a bot never assigned, one unassigned, one the place holds none of, another namespace's, and the header given twice |
 | `server/bot/a-single-bots-request-naming-another-is-unknown-bot` | BOT-3 |
-| `server/credential/a-hosts-spent-for-each-bot` | CRED-3 for a host's credential |
+| `server/credential/a-hosts-pinned-for-each-bot` | CRED-3 for a host's credential |
 | `server/limit/each-bot-alone` | LIMIT-1 |
 | `server/secrets/no-token-in-a-refusal` | SEC-1 |
 

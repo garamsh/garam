@@ -1,6 +1,6 @@
 # ADR 0042: A bot's process obtains its garam token from its place's connector by interface 6, holding the key it is bound to
 
-> Status: accepted; superseded in part by ADR 0107
+> Status: accepted; superseded in part by ADR 0107 and ADR 0108
 > Date: 2026-11-28
 
 A record states one current decision and is kept current: update the body when the decision evolves; delete the record when the decision stops carrying meaning. A number is never reused or changed: a record keeps its number and file name, and a deleted record's number stays unused and is listed in the index as removed (`README.md` §Rules 3). History lives in git, not in the log.

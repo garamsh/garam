@@ -25,6 +25,9 @@ type AccessBot struct {
 	// no tool proxy for, and ControllerTools names its controller-mode entries, which it serves at sockets.
 	ServerTools     bool
 	ControllerTools []string
+	// Services names the services the Bot declares, which the desktop's egress gateway reaches by the
+	// connection of each name (bot ADR 0108).
+	Services []string
 	// ScreenTargets are the Bot's screen targets that are on and that the daemon runs: the browser's,
 	// as the declaration stands now, narrowed as the desktop narrowed it.
 	ScreenTargets []declaration.ScreenTarget
@@ -92,6 +95,9 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 		if t.Enabled && t.Kind == declaration.ScreenBrowser {
 			answer.ScreenTargets = append(answer.ScreenTargets, t)
 		}
+	}
+	for _, svc := range bot.Spec.Permissions.Services {
+		answer.Services = append(answer.Services, svc.Name)
 	}
 	for _, t := range bot.Spec.Permissions.Tools {
 		if t.Server == "" {

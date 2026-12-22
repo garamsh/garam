@@ -385,6 +385,22 @@ const ConditionAvailable = "Available"
 // ReasonAvailable is the reason of a True Available condition.
 const ReasonAvailable = "Available"
 
+// ConditionServicesAvailable is the Bot condition that says whether the place reaches each service the Bot
+// declares (STA-3). It is absent on a Bot that declares none.
+const ConditionServicesAvailable = "ServicesAvailable"
+
+// The reasons of the ServicesAvailable condition.
+const (
+	// ReasonServicesReached is the reason of a True condition: every declared service has its route.
+	ReasonServicesReached = "Reached"
+	// ReasonNoRoute is the reason of a False condition: the place holds no route for a service, and the
+	// condition's message names the services.
+	ReasonNoRoute = "NoRoute"
+	// ReasonRoutesUnreadable is the reason of a False condition: the place may not list its routes, so
+	// it can bind none (a cluster whose connector has no read of EgressRoutes).
+	ReasonRoutesUnreadable = "RoutesUnreadable"
+)
+
 // BotStatus is the observed state of a Bot, written by what runs it.
 type BotStatus struct {
 	// ObservedGeneration is the generation of the spec the status describes.

@@ -19,8 +19,7 @@ func valid() v1alpha1.SessionSpec {
 
 func codehub() v1alpha1.Service {
 	return v1alpha1.Service{
-		Name: v1alpha1.ServiceCodehub, URL: "https://codehub.example",
-		TokenFile: v1alpha1.ServiceTokenDir + v1alpha1.ServiceCodehub + "/token",
+		Name: v1alpha1.ServiceCodehub, URL: "https://codehub.example", Placeholder: "{{connection:codehub}}",
 	}
 }
 
@@ -91,13 +90,17 @@ func TestCheckSession_SES1(t *testing.T) {
 			s.Services[0].Name = "gitea"
 		},
 		"a service repeated": func(s *v1alpha1.SessionSpec) { s.Services = []v1alpha1.Service{codehub(), codehub()} },
+		"a service with no placeholder": func(s *v1alpha1.SessionSpec) {
+			s.Services = []v1alpha1.Service{codehub()}
+			s.Services[0].Placeholder = ""
+		},
+		"a service placeholder with a space": func(s *v1alpha1.SessionSpec) {
+			s.Services = []v1alpha1.Service{codehub()}
+			s.Services[0].Placeholder = "{{connection: codehub}}"
+		},
 		"a service URL of http": func(s *v1alpha1.SessionSpec) {
 			s.Services = []v1alpha1.Service{codehub()}
 			s.Services[0].URL = "http://codehub.example"
-		},
-		"a relative service token file": func(s *v1alpha1.SessionSpec) {
-			s.Services = []v1alpha1.Service{codehub()}
-			s.Services[0].TokenFile = "token"
 		},
 	} {
 		spec := valid()

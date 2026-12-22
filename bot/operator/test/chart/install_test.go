@@ -80,7 +80,7 @@ var _ = Describe("The connector chart installed into an API server", Ordered, fu
 
 	install := func(name, namespace string, args ...string) (string, error) {
 		cmd := exec.Command(helm, append([]string{
-			"install", name, chartDir, "--namespace", namespace, "--values", fullValues, "--kubeconfig", kubeconfig,
+			"install", name, chartDir, namespaceFlag, namespace, "--values", fullValues, "--kubeconfig", kubeconfig,
 		}, args...)...)
 		cmd.Env = append(os.Environ(), "HELM_CACHE_HOME="+GinkgoT().TempDir(),
 			"HELM_CONFIG_HOME="+GinkgoT().TempDir(), "HELM_DATA_HOME="+GinkgoT().TempDir())
@@ -191,7 +191,7 @@ var _ = Describe("The connector chart installed into an API server", Ordered, fu
 	})
 
 	It("keeps the proxy's namespace, keys, pair and roots, and the credentials' namespace", func() {
-		cmd := exec.Command(helm, "uninstall", "fourth", "--namespace", fourthNamespace, "--kubeconfig", kubeconfig)
+		cmd := exec.Command(helm, "uninstall", "fourth", namespaceFlag, fourthNamespace, "--kubeconfig", kubeconfig)
 		cmd.Env = append(os.Environ(), "HELM_CACHE_HOME="+GinkgoT().TempDir(),
 			"HELM_CONFIG_HOME="+GinkgoT().TempDir(), "HELM_DATA_HOME="+GinkgoT().TempDir())
 		out, err := cmd.CombinedOutput()

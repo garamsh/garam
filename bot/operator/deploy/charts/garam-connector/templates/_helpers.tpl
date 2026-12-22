@@ -116,6 +116,18 @@ capabilities:
 
 
 {{/*
+readRoutes answers "true" where the connector reads the cluster's EgressRoutes: connector.readRoutes, or a
+connector.tokenBroker.senders gateway, whose services the connector binds a route of by name (bot ADR
+0108), so the broker cannot be set up with its routes unread. Garam off, it answers nothing.
+*/}}
+{{- define "garam-connector.readRoutes" -}}
+{{- $c := .Values.connector -}}
+{{- if and (or $c.readRoutes $c.tokenBroker.senders) (include "garam-connector.garamOn" .) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
 garamOn answers "true" where the connector connects to garam: connector.garamURL and
 connector.garamRoot.configMap are set together. Neither set, garam is off: the connector registers
 nothing and reaches no garam (ADR 0099 decision 3), so a proxy to garam is refused.
@@ -423,6 +435,21 @@ delegation exchange, kubernetes (a projected ServiceAccount token) or spiffe (a 
 {{- fail (printf "connector.workloadIdentity.method is %s, and must be kubernetes or spiffe" $method) -}}
 {{- end -}}
 {{- $method -}}
+{{- end -}}
+
+{{/*
+garam-connector.workloadAudience is the audience of the projected ServiceAccount token: garam's token
+endpoint, which a workload proof names (cluster-connection WID-5). Unset, it is the machine origin's.
+*/}}
+{{- define "garam-connector.workloadAudience" -}}
+{{- $c := .Values.connector -}}
+{{- if $c.workloadIdentity.audience -}}
+{{- $c.workloadIdentity.audience -}}
+{{- else if $c.garamMachine.origin -}}
+{{- printf "%s/oauth/token" $c.garamMachine.origin -}}
+{{- else -}}
+{{- fail "connector.workloadIdentity.audience is required where garam is on and connector.garamMachine.origin is unset: it is garam's token endpoint" -}}
+{{- end -}}
 {{- end -}}
 
 {{/*

@@ -2,7 +2,8 @@
 // (sandbox.garam.sh/v1alpha1, specs/sandbox-capabilities), by name and never their key: the connector reports them to
 // garam (cluster-connection REP-15) and the agent-sandbox place binds the ones a Bot names (operator
 // ADR 0120). It reads them as unstructured objects, by the CRD's field names, so the connector pins no
-// module of an implementation's, and never reads a route's secretRef or connection.
+// module of an implementation's, and never reads a route's secret: it reads only whether a route is backed
+// by a connection, which a service route of a Bot must be (bot ADR 0108).
 package egressroute
 
 import (
@@ -88,4 +89,32 @@ func routeOf(item *unstructured.Unstructured) connection.Route {
 		break
 	}
 	return route
+}
+
+// ConnectionRoutes reads the names of the cluster's routes from reader that are backed by a connection
+// of the cluster's token broker, which are no model routes: the routes whose token the broker obtains
+// for the bot the workspace acts for, so one route serves every bot with its own token. A route that
+// holds a Secret instead carries one key for every bot, and is not one of them. A route that is not
+// Ready is named too: its binding is kept through a brief NotReady, so the workload is not replaced.
+func ConnectionRoutes(ctx context.Context, reader client.Reader) ([]string, error) {
+	items := &unstructured.UnstructuredList{}
+	items.SetGroupVersionKind(list)
+	err := reader.List(ctx, items)
+	switch {
+	case apierrors.IsForbidden(err), apierrors.IsNotFound(err), meta.IsNoMatchError(err):
+		return nil, fmt.Errorf("%w: %w", ErrUnreadable, err)
+	case err != nil:
+		return nil, fmt.Errorf("list the EgressRoutes: %w", err)
+	}
+	var names []string
+	for i := range items.Items {
+		item := &items.Items[i]
+		backing, _, _ := unstructured.NestedString(item.Object, "spec", "connection")
+		_, model, _ := unstructured.NestedMap(item.Object, "spec", "llm")
+		if backing != "" && !model {
+			names = append(names, item.GetName())
+		}
+	}
+	slices.Sort(names)
+	return names, nil
 }

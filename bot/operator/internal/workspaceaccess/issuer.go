@@ -2,6 +2,7 @@ package workspaceaccess
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -32,6 +33,35 @@ func modelRoutes(ctx context.Context, model ModelIssuer, declared Declared) ([]w
 	}
 
 	return model.ModelRoutes(ctx, declared.Accounts)
+}
+
+// ServiceIssuer is a place's binding of the routes its workspaces reach a declared service by (bot ADR
+// 0108): the egress gateway puts the bot's token for the service in place of each route's placeholder.
+type ServiceIssuer interface {
+	// ServiceRoutes answers a binding for each of services the place reaches by a route now, and none
+	// for another: a service without one is unavailable to the Bot. A place that may not list its routes
+	// answers an error that is ErrServicesUnreadable.
+	ServiceRoutes(ctx context.Context, services []string) ([]workspace.SecretBinding, error)
+}
+
+// ErrServicesUnreadable is a ServiceRoutes answer of a place that may not list its routes, which it binds
+// none for: the Bot's services are unavailable, and the Bot's ServicesAvailable condition says why.
+var ErrServicesUnreadable = errors.New("the place cannot list its routes, so it binds no service")
+
+// serviceRoutes answers what the place's issuer binds for the Bot's declared services, and none where it
+// has no issuer. A place that cannot list its routes binds none, and says so in the log.
+func (s *service) serviceRoutes(ctx context.Context, place Place, bot Bot, declared Declared) ([]workspace.SecretBinding, error) {
+	issuer := place.services()
+	if issuer == nil || len(declared.Services) == 0 {
+		return nil, nil
+	}
+	bound, err := issuer.ServiceRoutes(ctx, declared.Services)
+	if errors.Is(err, ErrServicesUnreadable) {
+		s.cfg.Log.Warn("the place binds no route for the Bot's services: it cannot list its routes",
+			"namespace", bot.Namespace, "bot", bot.Name, "services", declared.Services, "error", err)
+		return nil, nil
+	}
+	return bound, err
 }
 
 // ToolIssuer is a place's tool proxy as the server reaches it: the tools the place holds available for a

@@ -15,7 +15,6 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
-	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
@@ -97,13 +96,6 @@ type keeper struct {
 	due   time.Time
 }
 
-// unboundIssuer issues each exchange a new token living an hour, as the controller's endpoint may.
-type unboundIssuer struct{}
-
-func (unboundIssuer) Exchange(context.Context, string) (string, time.Duration, error) {
-	return rand.Text(), time.Hour, nil
-}
-
 func (k *keeper) Keep(ctx context.Context) error {
 	if k.now().Before(k.due) {
 		return nil
@@ -123,17 +115,6 @@ func (k *keeper) write(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// The service tokens are exchanged and written with them, as the workspace does.
-	space := &Workspace{cfg: WorkspaceConfig{Identity: unboundIssuer{}}, held: map[string]string{}}
-	for _, s := range k.spec.Services {
-		space.cfg.Services = append(space.cfg.Services, v1alpha1.ServicePermission{Name: s.Name, Server: s.URL, Audience: s.Name})
-	}
-	space.holdServices()
-	serviceFiles, serviceStand, err := space.exchangeServices(ctx)
-	if err != nil {
-		return err
-	}
-	files, stand = append(files, serviceFiles...), min(stand, serviceStand)
 	for _, file := range files {
 		if err := k.files.WriteFile(ctx, file.Path, file.Content); err != nil {
 			return err

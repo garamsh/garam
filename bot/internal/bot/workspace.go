@@ -42,9 +42,6 @@ const ModelKeyPath = access.TokenDir + "model/key"
 // ToolTokenPath is the workspace's token file of the tool named tool (interface 2's TOOL-1).
 func ToolTokenPath(tool string) string { return access.TokenDir + "tools/" + tool + "/token" }
 
-// ServiceTokenPath is the workspace's token file of the service named service (interface 2's SVC-1).
-func ServiceTokenPath(service string) string { return agent.ServiceTokenDir + service + "/token" }
-
 // ToolTrustPath is the workspace's file of the roots the tool proxy's certificate is verified against
 // for the tool named tool, where the place gives that tool's trust (interface 7's TRUST-2).
 func ToolTrustPath(tool string) string { return access.TokenDir + "tools/" + tool + "/trust.pem" }
@@ -76,9 +73,6 @@ type WorkspaceConfig struct {
 	Key *ecdsa.PrivateKey
 	// Services are the services the Bot's declaration names in permissions.services.
 	Services []v1alpha1.ServicePermission
-	// Identity exchanges the bot's controller token for each service's token. Nil, the Bot runs under
-	// no controller binding, and every service is held unavailable.
-	Identity ServiceExchanger
 	Now      func() time.Time
 	// Sleep waits d, or until ctx ends, and answers ctx's error then. Time's own where nil.
 	Sleep func(ctx context.Context, d time.Duration) error
@@ -116,11 +110,6 @@ type Workspace struct {
 	// ready is set once the session's tokens are written after the latest acquire.
 	ready  bool
 	status WorkspaceStatus
-	// held names, for each service no session presents, the reason (interface 1's SVC-2).
-	held map[string]string
-
-	// serviceRetry is the wait before a failed exchange is made again. Run's goroutine alone holds it.
-	serviceRetry backoff
 }
 
 // WorkspaceStatus is what the status file says of the workspace: its phase and reason as the connector
@@ -133,9 +122,11 @@ type WorkspaceStatus struct {
 	Reason            string          `json:"reason,omitempty"`
 	WaitingForGateway bool            `json:"waitingForGateway,omitempty"`
 	MachineLimited    bool            `json:"machineLimited,omitempty"`
-	TokensWrittenAt   time.Time       `json:"tokensWrittenAt,omitzero"`
-	Refusal           string          `json:"refusal,omitempty"`
-	Services          []ServiceStatus `json:"services,omitempty"`
+	// ServicesUnavailable names the services the Bot declares that the place reaches by no route of its
+	// egress gateway, so the workspace holds no token for them and no file is written (bot ADR 0108).
+	ServicesUnavailable []string  `json:"servicesUnavailable,omitempty"`
+	TokensWrittenAt     time.Time `json:"tokensWrittenAt,omitzero"`
+	Refusal             string    `json:"refusal,omitempty"`
 }
 
 // NewWorkspace returns a Workspace reaching the connector under cfg.
@@ -154,9 +145,7 @@ func NewWorkspace(cfg WorkspaceConfig) (*Workspace, error) {
 		trust: placeTrust{file: cfg.TrustFile}, reacquire: make(chan struct{}, 1),
 		rewrite: make(chan struct{}, 1),
 		status:  WorkspaceStatus{Attachment: cfg.Attachment},
-		held:    map[string]string{},
 	}
-	w.holdServices()
 	return w, nil
 }
 
@@ -176,7 +165,6 @@ func (w *Workspace) Status() WorkspaceStatus {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	status := w.status
-	status.Services = slices.Clone(status.Services)
 	return status
 }
 
@@ -430,6 +418,7 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 	}
 	w.mu.Lock()
 	w.answer = space
+	w.status.ServicesUnavailable = unreached(w.cfg.Services, space.Services)
 	w.mu.Unlock()
 	// A workspace that names a model reaches it with the model's key, also at a PC, where an llm
 	// secret its Machine binds stands in for the owner's login (interface 12 LINK-6).
@@ -451,28 +440,26 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 	if tokens == nil {
 		stand = renewEvery
 	}
-	serviceFiles, serviceStand, serviceErr := w.exchangeServices(ctx)
-	if err := w.write(ctx, adapter, append(files, serviceFiles...)); err != nil {
+	if err := w.write(ctx, adapter, files); err != nil {
 		return 0, err
 	}
-	if serviceStand > 0 {
-		stand = min(stand, serviceStand)
+	return stand, nil
+}
+
+// unreached are the names of the declared services the place gives no placeholder: it reaches them by
+// no route of its egress gateway, as a Pod, host or container place does not, and the Bot's workspace
+// has no way to present them (bot ADR 0108). The Bot goes on without them rather than send a request
+// that fails with a 401.
+func unreached(declared []v1alpha1.ServicePermission, placeholders map[string]string) []string {
+	var names []string
+	for _, s := range declared {
+		if placeholders[s.Name] == "" {
+			names = append(names, s.Name)
+		}
 	}
-	if serviceErr == nil {
-		w.serviceRetry.reset()
-		return stand, nil
-	}
-	report(serviceErr)
-	// Nothing a retry changes: the endpoint is asked again with the next write.
-	if errors.Is(serviceErr, ErrEndpointRefused) {
-		return stand, nil
-	}
-	retry := w.serviceRetry.next(serviceErr)
-	var asked waitError
-	if errors.As(serviceErr, &asked) {
-		retry = min(max(retry, asked.after), lastWait)
-	}
-	return min(stand, retry), nil
+	slices.Sort(names)
+
+	return names
 }
 
 // sessionTokens makes the session tokens call for tools, and keeps whether the place's gateway is

@@ -21,6 +21,9 @@ var garamOffValues = []string{"--set=connector.garamURL=", "--set=connector.gara
 
 // garamParts are what a render holds of garam: the connector's garam arguments, the identity Secret
 // and the right on it, and the garam volumes.
+// workloadIdentityVolume is the volume and mount of the connector's workload proof.
+const workloadIdentityVolume = "workload-identity"
+
 func garamParts(t *testing.T, objects []unstructured.Unstructured) []string {
 	t.Helper()
 	var found []string
@@ -28,7 +31,7 @@ func garamParts(t *testing.T, objects []unstructured.Unstructured) []string {
 	for _, arg := range connector.Spec.Template.Spec.Containers[0].Args {
 		for _, flag := range []string{
 			"--garam-", "--registration-token-file", "--report-only", "--rotation-period", "--identity-secret",
-			"--trust-policy-access",
+			"--trust-policy-access", "--workload-",
 		} {
 			if strings.HasPrefix(arg, flag) {
 				found = append(found, "argument "+arg)
@@ -36,7 +39,7 @@ func garamParts(t *testing.T, objects []unstructured.Unstructured) []string {
 		}
 	}
 	for _, volume := range connector.Spec.Template.Spec.Volumes {
-		if volume.Name == "garam-root" || volume.Name == "registration" {
+		if volume.Name == "garam-root" || volume.Name == "registration" || volume.Name == workloadIdentityVolume {
 			found = append(found, "volume "+volume.Name)
 		}
 	}
@@ -68,8 +71,8 @@ func writes(t *testing.T, objects []unstructured.Unstructured) []right {
 func TestChart_RendersNothingOfGaramWithGaramOff(t *testing.T) {
 	// Control: with garam on, each part is rendered.
 	on := render(t)
-	if got := garamParts(t, on); len(got) != 11 {
-		t.Fatalf("with garam on the render holds %q, want the seven arguments, two volumes, Secret and right", got)
+	if got := garamParts(t, on); len(got) != 15 {
+		t.Fatalf("with garam on the render holds %q, want the eleven arguments, three volumes, Secret and right", got)
 	}
 	if len(writes(t, on)) == 0 {
 		t.Fatal("with garam on the connector writes no Bot")

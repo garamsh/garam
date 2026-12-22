@@ -50,6 +50,9 @@ connector:
   # nothing, and serves the bots' workspaces alone (ADR 0099 decision 3). The chart refuses one set
   # without the other, and a proxy with garam off.
   garamURL: ""
+  # garamAudience is garam's issuer identifier (GARAM_IDENTITY_ISSUER, https://<host>/api): the audience of
+  # the token a bot's process presents to garam's mailbox. Required with garamURL.
+  garamAudience: ""
   # garamRoot is the ConfigMap holding the PEM root garam's certificate chains to, under key.
   garamRoot:
     configMap: ""
@@ -85,7 +88,9 @@ connector:
   # and an agent-sandbox workspace binds the routes its Bot names (operator ADR 0120, cluster-connection
   # REP-15). Off, the chart renders no cluster right for it, the reports carry no routes, garam takes the
   # cluster's routes as unknown, and a Bot that reaches its model with an API key waits for a route.
-  # It needs garam on.
+  # It needs garam on. It is on whatever this says where tokenBroker.senders is set: the connector binds
+  # a route of each service the Bot declares by the route's name, and reads none without this right, so
+  # the Bot's service would stay unavailable (bot ADR 0108).
   readRoutes: false
   trustPolicy:
     # access is the connector's right on the cluster's TrustPolicy (sandbox.garam.sh/v1alpha1, named default),
@@ -134,10 +139,16 @@ connector:
     services: {}
   # workloadIdentity is how the connector proves its cluster's workload to garam at that exchange. method
   # kubernetes (the default) mounts a projected ServiceAccount token of the connector whose audience is
-  # garam's token URL, which garam named at registration, and which garam checks against the issuer and
-  # subject the cluster's registration recorded (interface 4, WID-1 to WID-5). method spiffe reads a
-  # JWT-SVID from the volume spiffe.volume (a Kubernetes volume source, such as a SPIFFE CSI driver's csi:
-  # block) mounted at spiffe.mountPath, as the file spiffe.tokenFile.
+  # garam's token endpoint, and garam checks it against the issuer, subject and keys the connector
+  # registers for the cluster (interface 4, WID-1 to WID-5). The connector takes the issuer and subject
+  # from that token and the keys from the API server's issuer discovery (/openid/v1/jwks, which every
+  # ServiceAccount may read by default), registers them with the cluster and sends them again at each
+  # start and whenever the keys change; you write none of them. audience defaults to
+  # <connector.garamMachine.origin>/oauth/token, and is required where that origin is unset. method
+  # spiffe reads a JWT-SVID from the volume spiffe.volume (a Kubernetes volume source, such as a SPIFFE
+  # CSI driver's csi: block) mounted at spiffe.mountPath, as the file spiffe.tokenFile, and registers
+  # the trust bundle's JWK Set that the file spiffe.jwksFile of that volume holds; its trust domain and
+  # SPIFFE ID are the SVID's.
   workloadIdentity:
     method: kubernetes
     audience: ""
@@ -145,6 +156,7 @@ connector:
       volume: {}
       mountPath: /run/spiffe
       tokenFile: jwt_svid.token
+      jwksFile: bundle.jwks
   # rotationPeriod is how long the cluster's key signs before the connector rotates it.
   rotationPeriod: 720h
   resources:

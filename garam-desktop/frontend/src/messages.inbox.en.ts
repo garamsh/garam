@@ -140,4 +140,17 @@ export const inboxEn = {
     "Always allowing covers this bot’s mail and tasks as well as its comments.",
   "heldComment.approveFailed": "Couldn’t approve the comment: {reason}",
   "heldComment.refuseFailed": "Couldn’t drop the comment: {reason}",
+  "assign.action": "Give to my bot",
+  "assign.given": "Given to {name}",
+  "assign.find": "Find my bot",
+  "assign.list": "My bots",
+  "assign.noMatch": "No bot matches.",
+  "assign.off": "Switched off",
+  "assign.engine": "{engine} bots can’t take this yet",
+  "assign.scope":
+    "It reads and writes documents. It doesn’t use this bot’s memory.",
+  "assign.release": "Take it back",
+  "assign.noBot": "You have no bot yet",
+  "assign.newBot": "Create a bot",
+  "assign.blocked": "You can’t give tasks to your bot in this organization",
 } as const;

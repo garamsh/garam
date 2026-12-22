@@ -133,12 +133,12 @@ func main() {
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations, automations)),
 			application.NewService(app.NewDocumentService(hub.Documents)),
-			application.NewService(app.WakingBots(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
+			application.NewService(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
 				wails.Event.Emit(event, data)
 				if event == app.CoworkChanged {
 					shareSync.Touch()
 				}
-			}), hub.Messages, hub.Participants)),
+			})),
 			application.NewService(shares),
 			application.NewService(&coworkShares{sync: shareSync}),
 			application.NewService(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
@@ -158,7 +158,7 @@ func main() {
 			application.NewService(app.NewShopService(signedIn)),
 			application.NewService(app.NewMakerService(signedIn)),
 			application.NewService(&scheduler{automations: hub.Automations}),
-			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, time.Now, place.ClockSleep)}),
+			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders())),
 			application.NewService(botNotes),
 		},

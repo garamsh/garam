@@ -22,7 +22,7 @@ type Spec struct {
 type Status struct {
 	// LastFiredAt is when it last fired, nil for one that never did.
 	LastFiredAt *time.Time `json:"lastFiredAt"`
-	// NextAt is when it fires next on its schedule, nil for one turned
+	// NextAt is when it fires next on its schedule, nil for one held or turned
 	// off or with none: its first due time after it last fired or was
 	// set, or the time it was read at where that has come. The hub
 	// answers it and keeps none.
@@ -30,6 +30,12 @@ type Status struct {
 	// Error is why its last firing failed, or why its file cannot be
 	// read; empty for none.
 	Error string `json:"error"`
+	// Held says it is on and sends nothing, its bot not running on an
+	// API key (ADR-0377). The hub answers it and keeps none.
+	Held bool `json:"held"`
+	// Unchecked says it is held because how its bot signs in could not
+	// be read, not because the bot does not run on an API key.
+	Unchecked bool `json:"unchecked"`
 }
 
 // Resource is one automation: its spec, its status, and the instruction

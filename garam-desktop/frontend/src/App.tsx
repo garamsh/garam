@@ -1,11 +1,24 @@
 import { orgMailCore } from "./orgMail";
 import { Button } from "@garam/design/ui/button";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@garam/design/ui/dropdown-menu";
+import {
+  CalendarIcon,
   CommandIcon,
+  FilePlusIcon,
+  HouseIcon,
   FileTextIcon,
+  MessagesSquareIcon,
+  MoreHorizontalIcon,
   PencilIcon,
+  PenToolIcon,
   PlusIcon,
   SettingsIcon,
+  Trash2Icon,
   UserIcon,
 } from "lucide-react";
 import { Skeleton } from "@garam/design/ui/skeleton";
@@ -16,6 +29,7 @@ import { AccountMenu } from "./AccountMenu";
 import { KeyringNotice } from "./KeyringNotice";
 import {
   Cowork,
+  type CoworkOpening,
   dropCowork,
   keepCowork,
   strandedCowork,
@@ -161,7 +175,7 @@ function Screens({ core }: { core: Core }) {
   // Whether the list of the menu shown is folded out under its row.
   const [folded, setFolded] = useState(false);
   // What the search asked Cowork and People to open.
-  const [opening, setOpening] = useState<{ id: string; comment?: string }>();
+  const [opening, setOpening] = useState<CoworkOpening>();
   const [member, setMember] = useState<{ id: string }>();
   // The screens kept open in the tab bar, besides the one shown.
   const [tabs, setTabs] = useState<OpenTab[]>([]);
@@ -612,7 +626,7 @@ function Screens({ core }: { core: Core }) {
       section?: SettingsSection;
       newTab?: boolean;
       // The page the screen opens on.
-      opening?: { id: string; comment?: string };
+      opening?: CoworkOpening;
     } = { drill: true },
     kept = openTabs,
   ) => {
@@ -685,10 +699,15 @@ function Screens({ core }: { core: Core }) {
     w: closeShown,
     k: () => setCommandsOpen((now) => !now),
   });
+  // Shows Cowork and has it do one thing of its own.
+  const askCowork = (ask: Extract<CoworkOpening, { ask: unknown }>["ask"]) => {
+    enter({ space, menu: "cowork" }, { drill: true });
+    setOpening({ ask });
+  };
   // What the search finds besides the menus: the space's pages and,
   // in an organization, its people, read as the search opens.
   const [found, setFound] = useState<{
-    pages: { id: string; name: string }[];
+    pages: { id: string; name: string; above: string }[];
     people: { id: string; name: string }[];
   }>({ pages: [], people: [] });
   useEffect(() => {
@@ -699,12 +718,18 @@ function Screens({ core }: { core: Core }) {
       .tree()
       .then(
         (nodes) =>
-          nodes.filter(
-            (n) =>
-              n.type !== NodeType.NodeDrawer &&
-              !n.path.startsWith(`${TRASH}/`) &&
-              !n.path.startsWith(`${MEMORY}/`),
-          ),
+          nodes
+            .filter(
+              (n) =>
+                n.type !== NodeType.NodeDrawer &&
+                !n.path.startsWith(`${TRASH}/`) &&
+                !n.path.startsWith(`${MEMORY}/`),
+            )
+            .map((n) => ({
+              id: n.id,
+              name: n.name,
+              above: n.path.split("/").slice(0, -1).join(" / "),
+            })),
         () => [],
       );
     const people = org
@@ -730,7 +755,8 @@ function Screens({ core }: { core: Core }) {
       label: page.name,
       group: "pages",
       icon: <FileTextIcon />,
-      where: t("menu.cowork"),
+      // In Cowork a page is told apart by the one above it.
+      where: shownTab?.menu === "cowork" ? page.above : t("menu.cowork"),
       run: () => {
         enter({ space, menu: "cowork" }, { drill: true });
         setOpening({ id: page.id });
@@ -790,6 +816,23 @@ function Screens({ core }: { core: Core }) {
         run: () => enter({ space, menu }),
       };
     }),
+    ...(
+      [
+        ["home", "cowork.home", <HouseIcon />],
+        ["page", "cowork.ui.newPage", <FilePlusIcon />],
+        [NodeType.NodeChatRoom, "cowork.newRoom", <MessagesSquareIcon />],
+        [NodeType.NodeSchedule, "cowork.newSchedule", <CalendarIcon />],
+        [NodeType.NodeCanvas, "cowork.newCanvas", <PenToolIcon />],
+        ["trash", "cowork.trash", <Trash2Icon />],
+      ] as const
+    ).map(([ask, word, icon]): Command => ({
+      key: `cowork:${ask}`,
+      label: t(word),
+      group: "commands",
+      icon,
+      where: t("menu.cowork"),
+      run: () => askCowork(ask),
+    })),
     {
       key: "new",
       label: t("shell.newTab"),
@@ -924,6 +967,42 @@ function Screens({ core }: { core: Core }) {
                       >
                         <PlusIcon aria-hidden />
                       </Button>
+                    ) : active === "cowork" ? (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={t("cowork.ui.newPage")}
+                          title={t("cowork.ui.newPage")}
+                          onClick={() => askCowork("top")}
+                        >
+                          <PlusIcon aria-hidden />
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={t("cowork.ui.more")}
+                              title={t("cowork.ui.more")}
+                            >
+                              <MoreHorizontalIcon aria-hidden />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-auto">
+                            <DropdownMenuItem
+                              onSelect={() => askCowork("home")}
+                            >
+                              {t("cowork.home")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => askCowork("trash")}
+                            >
+                              {t("cowork.trash")}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </>
                     ) : active === "inbox" ? (
                       <Button
                         variant="ghost"
@@ -1239,6 +1318,7 @@ function Screens({ core }: { core: Core }) {
                 commands={commands}
                 open={commandsOpen}
                 setOpen={setCommandsOpen}
+                cowork={shownTab?.menu === "cowork"}
               />
               {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
               <UnsavedDialog

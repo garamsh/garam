@@ -110,7 +110,7 @@ test("a page opened at a comment shows its conversation", async () => {
     comment: "c1",
   });
 
-  const window = await screen.findByRole("dialog", { name: "All comments" });
+  const window = await screen.findByRole("dialog", { name: "Comments" });
   expect(await within(window).findByText("Ship it on Friday")).toBeTruthy();
   expect(within(window).getByRole("textbox", { name: "Reply" })).toBeTruthy();
 });
@@ -131,7 +131,7 @@ test.each([
       comment: "c1",
     });
 
-    const window = await screen.findByRole("dialog", { name: "All comments" });
+    const window = await screen.findByRole("dialog", { name: "Comments" });
     await within(window).findByText("Ship it on Friday");
     await waitFor(() =>
       expect(
@@ -152,7 +152,7 @@ test("a missing copy is said in a line, what was read stays, and the sharing is 
   expect(
     await screen.findByText(/The shared copy’s comments could not be read/),
   ).toBeTruthy();
-  fireEvent.click(screen.getByTitle("All comments"));
+  fireEvent.click(screen.getByTitle("Comments"));
   expect(await screen.findByText("Ship it on Friday")).toBeTruthy();
 
   fireEvent.click(await button("Forget the sharing"));
@@ -244,7 +244,7 @@ test("the first share says that the comments made before are not shared", async 
 
   fireEvent.click(await screen.findByRole("button", { name: /^Share/ }));
   const dialog = within(await screen.findByRole("dialog"));
-  fireEvent.change(dialog.getByLabelText("Add people or bots"), {
+  fireEvent.change(dialog.getByLabelText("Add people, bots or teams"), {
     target: { value: "Bob" },
   });
   fireEvent.click(dialog.getByRole("button", { name: /Bob/ }));

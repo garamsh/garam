@@ -167,6 +167,13 @@ func main() {
 		},
 	})
 	window = wails.Window.NewWithOptions(windowOptions())
+	if hub.Tasks != nil {
+		// A task's move changes its page, so the screens read it again.
+		hub.Tasks.OnChanged(func(page string) {
+			wails.Event.Emit(app.CoworkChanged, app.CoworkNamed{Node: page})
+			shareSync.Touch()
+		})
+	}
 	err = wails.Run()
 	if closeErr := db.Close(); closeErr != nil {
 		log.Print(closeErr)

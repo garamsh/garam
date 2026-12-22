@@ -149,7 +149,7 @@ export const shellEn = {
   "error.cowork.room":
     "A schedule's room is a chat room of this Cowork, outside the trash.",
   "error.cowork.todo":
-    "A to-do is planned, doing, waiting or done, is due on a day, and is assigned to someone of this space.",
+    "A to-do is planned, doing, waiting, in review or done, is due on a day, and is assigned to someone of this space.",
   "error.cowork.accountable":
     "A to-do keeps a participant accountable: a person or a bot.",
   "error.cowork.server_property":

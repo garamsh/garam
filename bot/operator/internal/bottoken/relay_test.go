@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,7 +25,10 @@ func TestServe_ServesWhatIsRelayedApartUnderTheSameCertificate(t *testing.T) {
 
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+net.JoinHostPort(connectorHost, port)+"/x", nil)
 	require.NoError(t, err)
-	answer, err := s.client.Do(request)
+	// A port nothing serves answers no handshake.
+	client := *s.client
+	client.Timeout = 10 * time.Second
+	answer, err := client.Do(request)
 	require.NoError(t, err)
 	body, err := io.ReadAll(answer.Body)
 	require.NoError(t, answer.Body.Close())

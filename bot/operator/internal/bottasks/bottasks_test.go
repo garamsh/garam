@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -236,8 +237,9 @@ func TestService_SaysWhatCameOfAWriteAndATokenRefusal(t *testing.T) {
 		status     int
 		want       string
 	}{
-		"failed":  {&delegation{}, http.StatusBadGateway, "it is not known whether it was done"},
-		"refused": {&delegation{}, http.StatusForbidden, "refused it: 403 Forbidden"},
+		"failed":    {&delegation{}, http.StatusBadGateway, "it is not known whether it was done"},
+		"no answer": {&delegation{}, 0, "it is not known whether it was done"},
+		"refused":   {&delegation{}, http.StatusForbidden, "refused it: 403 Forbidden"},
 		"no token": {&delegation{err: &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_scope"}},
 			http.StatusOK, "refused this bot a token for that, so nothing was done"},
 		"garam away": {&delegation{err: &machinetoken.DelegationError{Status: http.StatusServiceUnavailable}},
@@ -245,7 +247,12 @@ func TestService_SaysWhatCameOfAWriteAndATokenRefusal(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
+			var sent atomic.Int32
 			s := serve(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				sent.Add(1)
+				if c.status == 0 {
+					panic(http.ErrAbortHandler)
+				}
 				w.WriteHeader(c.status)
 			}), both(), c.delegation, &clock{now: time.Now()})
 
@@ -253,7 +260,8 @@ func TestService_SaysWhatCameOfAWriteAndATokenRefusal(t *testing.T) {
 
 			assert.True(t, failed)
 			assert.Contains(t, text, c.want)
-			if name != "failed" {
+			assert.LessOrEqual(t, sent.Load(), int32(1), "a write is never sent again")
+			if name != "failed" && name != "no answer" {
 				assert.NotContains(t, text, "not known")
 			}
 		})

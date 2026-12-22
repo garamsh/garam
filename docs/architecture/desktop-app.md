@@ -413,7 +413,7 @@ exactly that. Any other bot says what garam answers: a company garam
 leaves out reads "not known", and the catalog does not fill it in. A bot
 with no model set says the engine's own. Where a bot runs is
 "Personal PC" or "Organization cluster", in words that hold for whoever
-reads them.
+reads them. How it is isolated is said only where this PC holds it.
 
 A row opens the Bot's profile: its state, its current task, and the
 tasks it finished in the daemon's last 24 hours with their outcomes and

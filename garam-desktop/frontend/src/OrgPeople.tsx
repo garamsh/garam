@@ -1,7 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useState } from "react";
 
-import { useAIWords } from "./botAI";
+import { declaredAI, useAIWords } from "./botAI";
 import { ChatButton, PlaceTag } from "./BotProfile";
 import { useFormat, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
@@ -71,6 +71,9 @@ export function OrgPeople({
     (r) =>
       r.organization === org.id && r.state === RegistrationState.StateActive,
   );
+  // What this PC says of its own bots now: a registration holds what
+  // the organization was last told, by whichever PC holds the bot.
+  const own = useRead(core.listBots);
   // The bots the organization placed on its clusters (ADR-0303),
   // listed with the bots of this PC and not apart (ADR-0365).
   const placed = useRead(
@@ -81,6 +84,7 @@ export function OrgPeople({
   const shownPlaced = filter === "people" ? [] : (placed.data ?? []);
   const chosen = people.find((m) => m.id === selected);
   const chosenBot = shownBots.find((r) => r.id === selected);
+  const ownBot = own.data?.bots?.find((b) => b.name === chosenBot?.bot);
   const chosenPlaced = shownPlaced.find((b) => b.grn === selected);
   const shown = chosen ?? chosenBot ?? chosenPlaced;
   return (
@@ -227,16 +231,22 @@ export function OrgPeople({
             <dl className="divide-y rounded-xl border bg-card text-sm">
               <div className="flex justify-between gap-3 px-4 py-3">
                 <dt className="font-semibold">{t("bots.ai")}</dt>
-                <dd>{words(chosenBot.ai)}</dd>
-              </div>
-              <div className="flex justify-between gap-3 px-4 py-3">
-                <dt className="font-semibold">{t("orgBots.isolation")}</dt>
                 <dd>
-                  {chosenBot.isolation === "isolated"
-                    ? t("orgBots.isolated")
-                    : t("orgBots.onThisPc")}
+                  {!own.data && !own.failure
+                    ? ""
+                    : words(ownBot ? declaredAI(ownBot) : chosenBot.ai)}
                 </dd>
               </div>
+              {ownBot && (
+                <div className="flex justify-between gap-3 px-4 py-3">
+                  <dt className="font-semibold">{t("orgBots.isolation")}</dt>
+                  <dd>
+                    {chosenBot.isolation === "isolated"
+                      ? t("orgBots.isolated")
+                      : t("orgBots.onThisPc")}
+                  </dd>
+                </div>
+              )}
             </dl>
           </section>
         ) : chosen ? (

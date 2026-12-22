@@ -162,6 +162,7 @@ function Bots({
               core={core}
               org={org}
               registration={registration}
+              here
               changed={done}
             />
           ) : registering === bot.name ? (
@@ -211,6 +212,7 @@ function Bots({
             core={core}
             org={org}
             registration={request}
+            here={false}
             changed={done}
           />
         </RegistrationProfile>

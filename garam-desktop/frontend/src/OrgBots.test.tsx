@@ -542,4 +542,11 @@ test("a registered bot that is not on this PC says the AI garam answered, and wh
   expect(
     within(profile).getByText(/^As the PC reports · told .*2026/),
   ).toBeDefined();
+  expect(within(profile).queryByText("On this PC")).toBeNull();
+  // Control: the profile of one this PC holds says where it runs.
+  cleanup();
+  show(core, { bots: [own("scribe")] });
+  expect(
+    await within(await open("scribe")).findByText("On this PC"),
+  ).toBeDefined();
 });

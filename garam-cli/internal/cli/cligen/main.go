@@ -59,6 +59,7 @@ type config struct {
 	Secrets map[string][]string `yaml:"secrets"`
 	Names   map[string]string   `yaml:"names"`
 	Headers map[string]string   `yaml:"headers"`
+	Rows    map[string]string   `yaml:"rows"`
 	Pending []string            `yaml:"pending"`
 }
 
@@ -96,7 +97,7 @@ func (t target) run() error {
 		return fmt.Errorf("%s: %w", t.configPath, err)
 	}
 	s := spec{root: doc.Content[0]}
-	ops, err := s.operations()
+	ops, err := s.operations(cfg.Rows)
 	if err != nil {
 		return err
 	}
@@ -174,7 +175,7 @@ func (s spec) deref(n *yaml.Node) *yaml.Node {
 
 var methods = []string{"get", "post", "put", "patch", "delete"}
 
-func (s spec) operations() ([]operation, error) {
+func (s spec) operations(rows map[string]string) ([]operation, error) {
 	paths := get(s.root, "paths")
 	var ops []operation
 	for i := 0; i+1 < len(paths.Content); i += 2 {
@@ -216,7 +217,10 @@ func (s spec) operations() ([]operation, error) {
 				schema := s.deref(get(content.Content[1], "schema"))
 				o.Body = s.properties(schema, "body")
 			}
-			o.Columns, o.Rows = s.columns(op)
+			o.Columns, o.Rows = s.columns(op, rows[o.ID])
+			if named := rows[o.ID]; o.Rows != named && named != "" {
+				return nil, fmt.Errorf("%s answers no array of objects %q", o.ID, named)
+			}
 			if sec := get(op, "security"); sec != nil && sec.Kind == yaml.SequenceNode && len(sec.Content) == 0 {
 				o.Public = true
 			}
@@ -289,8 +293,9 @@ func (s spec) properties(schema *yaml.Node, in string) []field {
 // or of the items of its array, in declared order, with an object
 // property's own scalars one level down as parent.child. An answer
 // object whose one array property holds objects is tabulated by those
-// objects, and rows names that property.
-func (s spec) columns(op *yaml.Node) (cols []string, rows string) {
+// objects, and rows names that property. Where it has more than one,
+// named says which is the table.
+func (s spec) columns(op *yaml.Node, named string) (cols []string, rows string) {
 	responses := get(op, "responses")
 	for i := 0; i+1 < len(responses.Content); i += 2 {
 		if !strings.HasPrefix(responses.Content[i].Value, "2") {
@@ -304,7 +309,7 @@ func (s spec) columns(op *yaml.Node) (cols []string, rows string) {
 		schema := s.deref(get(content.Content[1], "schema"))
 		if typeOf(schema) == "array" {
 			schema = s.deref(get(schema, "items"))
-		} else if name, items := s.onlyArrayOfObjects(schema); name != "" {
+		} else if name, items := s.arrayOfObjects(schema, named); name != "" {
 			schema, rows = items, name
 		}
 		return s.scalars(schema, "", 1), rows
@@ -334,10 +339,10 @@ func (s spec) scalars(schema *yaml.Node, prefix string, depth int) []string {
 	return cols
 }
 
-// onlyArrayOfObjects answers the one property of schema that is an
-// array of objects, where it has exactly one and nothing else is an
-// array.
-func (s spec) onlyArrayOfObjects(schema *yaml.Node) (string, *yaml.Node) {
+// arrayOfObjects answers the property of schema that named names, or
+// where it is empty the one that is an array of objects, if there is
+// exactly one and nothing else is an array.
+func (s spec) arrayOfObjects(schema *yaml.Node, named string) (string, *yaml.Node) {
 	props := get(schema, "properties")
 	if props == nil {
 		return "", nil
@@ -345,7 +350,7 @@ func (s spec) onlyArrayOfObjects(schema *yaml.Node) (string, *yaml.Node) {
 	name, rowItems := "", (*yaml.Node)(nil)
 	for i := 0; i+1 < len(props.Content); i += 2 {
 		p := s.deref(props.Content[i+1])
-		if typeOf(p) != "array" {
+		if typeOf(p) != "array" || named != "" && props.Content[i].Value != named {
 			continue
 		}
 		items := s.deref(get(p, "items"))
@@ -383,7 +388,7 @@ func (t target) place(ops []operation, cfg config) ([]command, error) {
 	}
 	for list, names := range map[string][]string{
 		"exclude": keys(cfg.Exclude), "hand": keys(cfg.Hand), "secrets": keys(cfg.Secrets),
-		"names": keys(cfg.Names), "pending": cfg.Pending,
+		"names": keys(cfg.Names), "rows": keys(cfg.Rows), "pending": cfg.Pending,
 	} {
 		for _, id := range names {
 			if !known[id] {

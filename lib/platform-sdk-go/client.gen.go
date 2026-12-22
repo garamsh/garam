@@ -2267,6 +2267,27 @@ func (e OrgEventKind) Valid() bool {
 	}
 }
 
+// Defines values for OrgReadState.
+const (
+	OrgReadDone        OrgReadState = "read"
+	OrgReadSlow        OrgReadState = "slow"
+	OrgReadUnavailable OrgReadState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the OrgReadState enum.
+func (e OrgReadState) Valid() bool {
+	switch e {
+	case OrgReadDone:
+		return true
+	case OrgReadSlow:
+		return true
+	case OrgReadUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionBasis.
 const (
 	BasisOperation       PermissionBasis = "operation"
@@ -4358,7 +4379,10 @@ type CoworkNoticeList struct {
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string        `json:"nextPageToken,omitempty"`
 	Notices       []CoworkNotice `json:"notices"`
-	Unread        int            `json:"unread"`
+
+	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
+	Orgs   *OrgReads `json:"orgs,omitempty"`
+	Unread int       `json:"unread"`
 }
 
 // CoworkNoticesRead Exactly one of the two.
@@ -5207,8 +5231,11 @@ type CoworkTaskList struct {
 	Counts CoworkTaskCounts `json:"counts"`
 
 	// NextPageToken Reads the next page; absent at the end.
-	NextPageToken *string      `json:"nextPageToken,omitempty"`
-	Tasks         []CoworkTask `json:"tasks"`
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
+	Orgs  *OrgReads    `json:"orgs,omitempty"`
+	Tasks []CoworkTask `json:"tasks"`
 }
 
 // CoworkTaskMove One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321).
@@ -6316,6 +6343,49 @@ type ModelRouteList struct {
 	Routes []ModelRoute `json:"routes"`
 }
 
+// MyChat A conversation of the caller's, with the organization it is in.
+type MyChat struct {
+	Group bool         `json:"group"`
+	Last  *ChatMessage `json:"last,omitempty"`
+
+	// MoreTeams How many more of those the caller may read.
+	MoreTeams int `json:"moreTeams"`
+
+	// Org The organization's identifier.
+	Org     string `json:"org"`
+	OrgName string `json:"orgName"`
+
+	// Teams The teams the other one is in, in that organization, by name, of those the caller may read. Empty for a group.
+	Teams  []MyChatTeam `json:"teams"`
+	Unread int          `json:"unread"`
+
+	// With The GRN of the other member or bot, or of the group.
+	With string `json:"with"`
+
+	// WithName Their name in that organization; absent where they have none to show.
+	WithName *string `json:"withName,omitempty"`
+}
+
+// MyChatList defines model for MyChatList.
+type MyChatList struct {
+	Conversations []MyChat `json:"conversations"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
+	Orgs *OrgReads `json:"orgs,omitempty"`
+
+	// Unread How many messages in the conversations of every organization that was read the caller has not read.
+	Unread int `json:"unread"`
+}
+
+// MyChatTeam defines model for MyChatTeam.
+type MyChatTeam struct {
+	Grn  string `json:"grn"`
+	Name string `json:"name"`
+}
+
 // Notifications Which desktop notifications are raised.
 type Notifications struct {
 	// Chats A bot writes to the person or replies.
@@ -6753,6 +6823,9 @@ type OrgMailList struct {
 
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
+	Orgs *OrgReads `json:"orgs,omitempty"`
 }
 
 // OrgMailSent defines model for OrgMailSent.
@@ -6764,6 +6837,23 @@ type OrgMailSent struct {
 	SentAt     time.Time `json:"sentAt"`
 	Subject    string    `json:"subject"`
 }
+
+// OrgRead How reading one of the caller's own organizations went.
+type OrgRead struct {
+	Name string `json:"name"`
+
+	// Org The organization's identifier.
+	Org string `json:"org"`
+
+	// State `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list, and asking with `org` tries it again.
+	State OrgReadState `json:"state"`
+}
+
+// OrgReadState `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list, and asking with `org` tries it again.
+type OrgReadState string
+
+// OrgReads One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
+type OrgReads = []OrgRead
 
 // OrgSearch defines model for OrgSearch.
 type OrgSearch struct {
@@ -7972,6 +8062,9 @@ type KeyID = string
 // MemberGrn defines model for member.
 type MemberGrn = string
 
+// OnlyOrg defines model for onlyOrg.
+type OnlyOrg = string
+
 // OperatorSlug defines model for operator.
 type OperatorSlug = string
 
@@ -8099,6 +8192,18 @@ type ListMyBotRepliesParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// ListMyChatsParams defines parameters for ListMyChats.
+type ListMyChatsParams struct {
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there.
+	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // DeleteCoworkCopyParams defines parameters for DeleteCoworkCopy.
 type DeleteCoworkCopyParams struct {
 	// CommentsRevision The revision of the copy's comments the PC has kept. Absent, the copy is deleted whatever was said on it, as a page deleted for good is.
@@ -8122,6 +8227,9 @@ type ListCoworkCopyCommentsParams struct {
 
 // ListMyCoworkNoticesParams defines parameters for ListMyCoworkNotices.
 type ListMyCoworkNoticesParams struct {
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there.
+	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
+
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
@@ -8152,6 +8260,9 @@ type ExportCoworkSharedPageParams struct {
 
 // ListMyCoworkTasksParams defines parameters for ListMyCoworkTasks.
 type ListMyCoworkTasksParams struct {
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there.
+	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
+
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
@@ -8161,6 +8272,9 @@ type ListMyCoworkTasksParams struct {
 
 // ListMyDoneCoworkTasksParams defines parameters for ListMyDoneCoworkTasks.
 type ListMyDoneCoworkTasksParams struct {
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there.
+	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
+
 	// From Done at or after this time.
 	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
 
@@ -8176,6 +8290,9 @@ type ListMyDoneCoworkTasksParams struct {
 
 // ListMyOrgMailParams defines parameters for ListMyOrgMail.
 type ListMyOrgMailParams struct {
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there.
+	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
+
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
@@ -9665,6 +9782,15 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/me/bots/{bot}/switch-off (the `SwitchOffPersonalBot` operationId).
 	SwitchOffPersonalBot(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyChats List the caller's conversations in every organization.
+	//
+	// What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
+	//
+	// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `unread` is of what was read. garam does not serve this yet.
+	//
+	// Corresponds with GET /v1/me/chats (the `ListMyChats` operationId).
+	ListMyChats(ctx context.Context, params *ListMyChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListCoworkCopies The caller's shared personal pages.
 	//
 	// A personal page lives on its owner's PC; sharing it keeps a copy of that page alone here (ADR-0299). The list answers each copy without its body, shares or comments, and the bytes the copies and their comments hold against the personal limit.
@@ -9772,7 +9898,7 @@ type ClientInterface interface {
 
 	// ListMyCoworkNotices List what others' changes in Cowork tell the caller, in every organization.
 	//
-	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379).
+	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`; a notice of no organization is answered without `org` alone.
 	//
 	// Corresponds with GET /v1/me/cowork/notices (the `ListMyCoworkNotices` operationId).
 	ListMyCoworkNotices(ctx context.Context, params *ListMyCoworkNoticesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9893,14 +10019,16 @@ type ClientInterface interface {
 
 	// ListMyCoworkTasks List the caller's open tasks in every organization.
 	//
-	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+	//
+	// Each organization is read by itself and `orgs` says how each went. One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice (garam-server ADR-0395 decision 7).
 	//
 	// Corresponds with GET /v1/me/cowork/tasks (the `ListMyCoworkTasks` operationId).
 	ListMyCoworkTasks(ctx context.Context, params *ListMyCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyDoneCoworkTasks List the caller's tasks that are done, in every organization.
 	//
-	// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377).
+	// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`.
 	//
 	// Corresponds with GET /v1/me/cowork/tasks/done (the `ListMyDoneCoworkTasks` operationId).
 	ListMyDoneCoworkTasks(ctx context.Context, params *ListMyDoneCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9909,6 +10037,7 @@ type ClientInterface interface {
 	//
 	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 	// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
+	// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
 	//
 	// Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 	ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14205,6 +14334,25 @@ func (c *Client) SwitchOffPersonalBot(ctx context.Context, personalBotSlug Perso
 	return c.Client.Do(req)
 }
 
+// ListMyChats List the caller's conversations in every organization.
+//
+// What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
+//
+// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `unread` is of what was read. garam does not serve this yet.
+//
+// Corresponds with GET /v1/me/chats (the `ListMyChats` operationId).
+func (c *Client) ListMyChats(ctx context.Context, params *ListMyChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyChatsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListCoworkCopies The caller's shared personal pages.
 //
 // A personal page lives on its owner's PC; sharing it keeps a copy of that page alone here (ADR-0299). The list answers each copy without its body, shares or comments, and the bytes the copies and their comments hold against the personal limit.
@@ -14442,7 +14590,7 @@ func (c *Client) SetCoworkCopyShares(ctx context.Context, coworkCopySource Cowor
 
 // ListMyCoworkNotices List what others' changes in Cowork tell the caller, in every organization.
 //
-// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379).
+// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`; a notice of no organization is answered without `org` alone.
 //
 // Corresponds with GET /v1/me/cowork/notices (the `ListMyCoworkNotices` operationId).
 func (c *Client) ListMyCoworkNotices(ctx context.Context, params *ListMyCoworkNoticesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14713,7 +14861,9 @@ func (c *Client) ExportCoworkSharedPage(ctx context.Context, coworkShareID Cowor
 
 // ListMyCoworkTasks List the caller's open tasks in every organization.
 //
-// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+//
+// Each organization is read by itself and `orgs` says how each went. One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice (garam-server ADR-0395 decision 7).
 //
 // Corresponds with GET /v1/me/cowork/tasks (the `ListMyCoworkTasks` operationId).
 func (c *Client) ListMyCoworkTasks(ctx context.Context, params *ListMyCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14730,7 +14880,7 @@ func (c *Client) ListMyCoworkTasks(ctx context.Context, params *ListMyCoworkTask
 
 // ListMyDoneCoworkTasks List the caller's tasks that are done, in every organization.
 //
-// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377).
+// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`.
 //
 // Corresponds with GET /v1/me/cowork/tasks/done (the `ListMyDoneCoworkTasks` operationId).
 func (c *Client) ListMyDoneCoworkTasks(ctx context.Context, params *ListMyDoneCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14749,6 +14899,7 @@ func (c *Client) ListMyDoneCoworkTasks(ctx context.Context, params *ListMyDoneCo
 //
 // Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 // What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
+// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
 //
 // Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 func (c *Client) ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -23841,6 +23992,84 @@ func NewSwitchOffPersonalBotRequest(server string, personalBotSlug PersonalBotSl
 	return req, nil
 }
 
+// NewListMyChatsRequest constructs an http.Request for the ListMyChats method
+func NewListMyChatsRequest(server string, params *ListMyChatsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/chats"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.OnlyOrg != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org", *params.OnlyOrg, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListCoworkCopiesRequest constructs an http.Request for the ListCoworkCopies method
 func NewListCoworkCopiesRequest(server string) (*http.Request, error) {
 	var err error
@@ -24323,6 +24552,18 @@ func NewListMyCoworkNoticesRequest(server string, params *ListMyCoworkNoticesPar
 		// styled parameters, preserving literal commas as delimiters
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
+
+		if params.OnlyOrg != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org", *params.OnlyOrg, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
 
 		if params.PageSize != nil {
 
@@ -24861,6 +25102,18 @@ func NewListMyCoworkTasksRequest(server string, params *ListMyCoworkTasksParams)
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
+		if params.OnlyOrg != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org", *params.OnlyOrg, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.PageSize != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
@@ -24926,6 +25179,18 @@ func NewListMyDoneCoworkTasksRequest(server string, params *ListMyDoneCoworkTask
 		// styled parameters, preserving literal commas as delimiters
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
+
+		if params.OnlyOrg != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org", *params.OnlyOrg, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
 
 		if params.From != nil {
 
@@ -25016,6 +25281,18 @@ func NewListMyOrgMailRequest(server string, params *ListMyOrgMailParams) (*http.
 		// styled parameters, preserving literal commas as delimiters
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
+
+		if params.OnlyOrg != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org", *params.OnlyOrg, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
 
 		if params.PageSize != nil {
 
@@ -41649,6 +41926,17 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/me/bots/{bot}/switch-off (the `SwitchOffPersonalBot` operationId).
 	SwitchOffPersonalBotWithResponse(ctx context.Context, personalBotSlug PersonalBotSlug, reqEditors ...RequestEditorFn) (*SwitchOffPersonalBotResponse, error)
 
+	// ListMyChatsWithResponse List the caller's conversations in every organization.
+	//
+	// What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
+	//
+	// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `unread` is of what was read. garam does not serve this yet.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/chats (the `ListMyChats` operationId).
+	ListMyChatsWithResponse(ctx context.Context, params *ListMyChatsParams, reqEditors ...RequestEditorFn) (*ListMyChatsResponse, error)
+
 	// ListCoworkCopiesWithResponse The caller's shared personal pages.
 	//
 	// A personal page lives on its owner's PC; sharing it keeps a copy of that page alone here (ADR-0299). The list answers each copy without its body, shares or comments, and the bytes the copies and their comments hold against the personal limit.
@@ -41766,7 +42054,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyCoworkNoticesWithResponse List what others' changes in Cowork tell the caller, in every organization.
 	//
-	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379).
+	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`; a notice of no organization is answered without `org` alone.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -41901,7 +42189,9 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyCoworkTasksWithResponse List the caller's open tasks in every organization.
 	//
-	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+	//
+	// Each organization is read by itself and `orgs` says how each went. One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice (garam-server ADR-0395 decision 7).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -41910,7 +42200,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyDoneCoworkTasksWithResponse List the caller's tasks that are done, in every organization.
 	//
-	// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377).
+	// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -41921,6 +42211,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 	// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
+	// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -47452,6 +47743,75 @@ func (r SwitchOffPersonalBotResponse) ContentType() string {
 	return ""
 }
 
+type ListMyChatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MyChatList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyChatsResponse) GetJSON200() *MyChatList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyChatsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyChatsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMyChatsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyChatsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyChatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyChatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyChatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyChatsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListCoworkCopiesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -48103,6 +48463,8 @@ type ListMyCoworkNoticesResponse struct {
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -48120,6 +48482,11 @@ func (r ListMyCoworkNoticesResponse) GetApplicationproblemJSON400() *Error {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r ListMyCoworkNoticesResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMyCoworkNoticesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -48848,6 +49215,8 @@ type ListMyCoworkTasksResponse struct {
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -48865,6 +49234,11 @@ func (r ListMyCoworkTasksResponse) GetApplicationproblemJSON400() *Error {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r ListMyCoworkTasksResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMyCoworkTasksResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -48910,6 +49284,8 @@ type ListMyDoneCoworkTasksResponse struct {
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -48927,6 +49303,11 @@ func (r ListMyDoneCoworkTasksResponse) GetApplicationproblemJSON400() *Error {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r ListMyDoneCoworkTasksResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMyDoneCoworkTasksResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -48972,6 +49353,8 @@ type ListMyOrgMailResponse struct {
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -48989,6 +49372,11 @@ func (r ListMyOrgMailResponse) GetApplicationproblemJSON400() *Error {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r ListMyOrgMailResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMyOrgMailResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -72744,6 +73132,23 @@ func (c *ClientWithResponses) SwitchOffPersonalBotWithResponse(ctx context.Conte
 	return ParseSwitchOffPersonalBotResponse(rsp)
 }
 
+// ListMyChatsWithResponse List the caller's conversations in every organization.
+//
+// What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
+//
+// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `unread` is of what was read. garam does not serve this yet.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/chats (the `ListMyChats` operationId).
+func (c *ClientWithResponses) ListMyChatsWithResponse(ctx context.Context, params *ListMyChatsParams, reqEditors ...RequestEditorFn) (*ListMyChatsResponse, error) {
+	rsp, err := c.ListMyChats(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyChatsResponse(rsp)
+}
+
 // ListCoworkCopiesWithResponse The caller's shared personal pages.
 //
 // A personal page lives on its owner's PC; sharing it keeps a copy of that page alone here (ADR-0299). The list answers each copy without its body, shares or comments, and the bytes the copies and their comments hold against the personal limit.
@@ -72939,7 +73344,7 @@ func (c *ClientWithResponses) SetCoworkCopySharesWithResponse(ctx context.Contex
 
 // ListMyCoworkNoticesWithResponse List what others' changes in Cowork tell the caller, in every organization.
 //
-// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379).
+// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`; a notice of no organization is answered without `org` alone.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -73164,7 +73569,9 @@ func (c *ClientWithResponses) ExportCoworkSharedPageWithResponse(ctx context.Con
 
 // ListMyCoworkTasksWithResponse List the caller's open tasks in every organization.
 //
-// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+//
+// Each organization is read by itself and `orgs` says how each went. One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice (garam-server ADR-0395 decision 7).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -73179,7 +73586,7 @@ func (c *ClientWithResponses) ListMyCoworkTasksWithResponse(ctx context.Context,
 
 // ListMyDoneCoworkTasksWithResponse List the caller's tasks that are done, in every organization.
 //
-// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377).
+// The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -73196,6 +73603,7 @@ func (c *ClientWithResponses) ListMyDoneCoworkTasksWithResponse(ctx context.Cont
 //
 // Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 // What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
+// Organizations are read, and `org` and `orgs` hold, as in `listMyCoworkTasks`. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -81021,6 +81429,60 @@ func ParseSwitchOffPersonalBotResponse(rsp *http.Response) (*SwitchOffPersonalBo
 	return response, nil
 }
 
+// ParseListMyChatsResponse parses an HTTP response from a ListMyChatsWithResponse call
+func ParseListMyChatsResponse(rsp *http.Response) (*ListMyChatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyChatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MyChatList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListCoworkCopiesResponse parses an HTTP response from a ListCoworkCopiesWithResponse call
 func ParseListCoworkCopiesResponse(rsp *http.Response) (*ListCoworkCopiesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -81568,6 +82030,13 @@ func ParseListMyCoworkNoticesResponse(rsp *http.Response) (*ListMyCoworkNoticesR
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -82155,6 +82624,13 @@ func ParseListMyCoworkTasksResponse(rsp *http.Response) (*ListMyCoworkTasksRespo
 		}
 		response.ApplicationproblemJSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -82202,6 +82678,13 @@ func ParseListMyDoneCoworkTasksResponse(rsp *http.Response) (*ListMyDoneCoworkTa
 		}
 		response.ApplicationproblemJSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -82248,6 +82731,13 @@ func ParseListMyOrgMailResponse(rsp *http.Response) (*ListMyOrgMailResponse, err
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

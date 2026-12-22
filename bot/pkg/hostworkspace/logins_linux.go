@@ -22,25 +22,106 @@ import (
 const maxAnswer = 32 << 20
 
 // readyFolders makes the workspace's own folders and readies them, and its account's login folder,
-// for one start: what configures the engine is taken out, and the way to the login laid anew.
-func (p *Provider) readyFolders(spec v1alpha1.Spec, l layout) error {
+// for one start: what configures the engine is taken out, and the way to the login laid anew. The
+// function it answers is called once the run ended.
+func (p *Provider) readyFolders(spec v1alpha1.Spec, l layout) (func(), error) {
+	release := func() {}
 	if err := l.makeOwnFolders(); err != nil {
-		return err
+		return release, err
 	}
 	req, binds, err := p.readyRequest(spec, l)
 	if err != nil {
-		return err
+		return release, err
 	}
 	if a := profileOf(spec).Account; a != nil {
 		if err := a.writeSettings(l.settings); err != nil {
-			return err
+			return release, err
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), readyTimeout)
 	defer cancel()
+	if req.Login != nil {
+		if release, err = p.useLogin(ctx, harnessOf(spec), spec.Labels[LabelAccount]); err != nil {
+			return func() {}, err
+		}
+	}
 	_, err = p.prepare(ctx, binds, req)
 
-	return err
+	return release, err
+}
+
+// useLogin notes that something runs on the account until the function it answers is called. Where
+// nothing did, all but the login file is first removed from its folder. The note is a lock of a file
+// beside the folder, since the place's two providers share the logins, and a daemon that was killed
+// holds none.
+func (p *Provider) useLogin(ctx context.Context, harness, account string) (func(), error) {
+	dir, err := p.accountFolder(harness, account)
+	if err != nil {
+		return nil, err
+	}
+	file, alone, err := lockLogin(ctx, dir, false)
+	if err != nil {
+		return nil, err
+	}
+	release := func() { _ = file.Close() }
+	if !alone {
+		return release, nil
+	}
+	if _, err := p.readyLoginFolder(ctx, harness, dir, true); err != nil {
+		release()
+		return nil, err
+	}
+	// Another may hold it alone between the two locks: it then cleans the folder before this one runs.
+	if err := flock(ctx, file, unix.LOCK_SH); err != nil {
+		release()
+		return nil, err
+	}
+
+	return release, nil
+}
+
+// lockLogin locks the login folder dir for one that is alone on it, and unless alone is asked for,
+// where others are on it, beside them. It answers whether it is alone.
+func lockLogin(ctx context.Context, dir string, alone bool) (*os.File, bool, error) {
+	// An account's id holds no dot, so the name is no account's.
+	file, err := os.OpenFile(dir+".used", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, false, err
+	}
+	if !alone {
+		err = unix.Flock(int(file.Fd()), unix.LOCK_EX|unix.LOCK_NB) //nolint:gosec // a descriptor fits
+		if err == nil {
+			return file, true, nil
+		}
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			err = flock(ctx, file, unix.LOCK_SH)
+		}
+	} else {
+		err = flock(ctx, file, unix.LOCK_EX)
+	}
+	if err != nil {
+		_ = file.Close()
+		return nil, false, fmt.Errorf("the login folder is in use: %w", err)
+	}
+
+	return file, alone, nil
+}
+
+// lockPoll is how often a lock another holds is asked for again.
+const lockPoll = 20 * time.Millisecond
+
+func flock(ctx context.Context, file *os.File, how int) error {
+	for {
+		err := unix.Flock(int(file.Fd()), how|unix.LOCK_NB) //nolint:gosec // a descriptor fits
+		if !errors.Is(err, unix.EWOULDBLOCK) && !errors.Is(err, unix.EINTR) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(lockPoll):
+		}
+	}
 }
 
 // prepare runs the guest helper's prepare and logs what it could not remove.
@@ -117,13 +198,16 @@ func (p *Provider) LoginFile(ctx context.Context, harness, account string) (Logi
 		return LoginFile{}, err
 	}
 
-	return p.readyLoginFolder(ctx, harness, dir)
+	return p.readyLoginFolder(ctx, harness, dir, false)
 }
 
-func (p *Provider) readyLoginFolder(ctx context.Context, harness, dir string) (LoginFile, error) {
+// readyLoginFolder cleans a login folder, of all but the login file where unused says that nothing
+// runs on it.
+func (p *Provider) readyLoginFolder(ctx context.Context, harness, dir string, unused bool) (LoginFile, error) {
 	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
 	defer cancel()
 	req := guest.PrepareRequest{Login: Profiles[harness].Account.folder(readyLogin)}
+	req.Login.Unused = unused
 	answer, err := p.prepare(ctx, []string{"--bind", dir, readyLogin}, req)
 	if err != nil {
 		return LoginFile{}, err
@@ -137,9 +221,6 @@ func (p *Provider) readyLoginFolder(ctx context.Context, harness, dir string) (L
 // run and gone with it, so nothing a Bot wrote configures the engine; it reaches the engine's own
 // hosts alone. The end of ctx ends it.
 func (p *Provider) RunEngine(ctx context.Context, c EngineCommand) (int, error) {
-	if _, err := p.LoginFile(ctx, c.Harness, c.Account); err != nil {
-		return 0, err
-	}
 	dir, err := p.accountFolder(c.Harness, c.Account)
 	if err != nil {
 		return 0, err
@@ -147,6 +228,14 @@ func (p *Provider) RunEngine(ctx context.Context, c EngineCommand) (int, error) 
 	account := p.accounts.of(c.Harness + "/" + c.Account)
 	account.RLock()
 	defer account.RUnlock()
+	release, err := p.useLogin(ctx, c.Harness, c.Account)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
+	if _, err := p.LoginFile(ctx, c.Harness, c.Account); err != nil {
+		return 0, err
+	}
 
 	return p.runEngineOn(ctx, c, dir, false)
 }
@@ -188,7 +277,7 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand) (int, error) {
 	if err != nil || code != 0 {
 		return code, err
 	}
-	state, err := p.readyLoginFolder(ctx, c.Harness, fresh)
+	state, err := p.readyLoginFolder(ctx, c.Harness, fresh, true)
 	if err != nil {
 		return 0, err
 	}
@@ -202,6 +291,14 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand) (int, error) {
 	if err := p.StopAccount(ctx, c.Harness, c.Account, signInGrace); err != nil {
 		return 0, err
 	}
+	// The place's other provider may run a workspace of the account, which its own StopAccount stops.
+	wait, cancel := context.WithTimeout(ctx, signInGrace)
+	defer cancel()
+	used, _, err := lockLogin(wait, filepath.Join(accounts, c.Account), true)
+	if err != nil {
+		return 0, err
+	}
+	defer used.Close()
 
 	return 0, takePlace(fresh, filepath.Join(accounts, c.Account))
 }

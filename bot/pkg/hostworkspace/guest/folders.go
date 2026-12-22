@@ -33,11 +33,17 @@ type LoginFolder struct {
 	Folder string `json:"folder,omitempty"`
 	// File is the login file, relative to Path. One that is no regular file is removed.
 	File string `json:"file"`
-	// Keep are the patterns, relative to Path, of the engine's own files beside the login, kept where
-	// they are regular files: a workspace that runs may be writing one now.
+	// Unused is set where nothing runs on the login: then all but the login file is removed.
+	Unused bool `json:"unused,omitempty"`
+	// Keep are the patterns, relative to Path, of the engine's own files beside the login, which a
+	// workspace that runs may be writing now. Of the regular files of these names maxKept are kept,
+	// each of at most maxKeptSize bytes, so that they carry little from one Bot to the next.
 	Keep []string `json:"keep,omitempty"`
+	// LockFiles are the names, relative to Path, of the files the engine locks. One stays, emptied.
+	LockFiles []string `json:"lockFiles,omitempty"`
 	// Locks are the patterns, relative to Path, of the folders the engine makes as locks. One may be
-	// held now, so it stays, emptied: the engine puts nothing in it.
+	// held now, so it stays, emptied: the engine puts nothing in it. One dated ahead of now, which
+	// an engine would never take for a lock left behind, is dated now.
 	Locks []string `json:"locks,omitempty"`
 }
 

@@ -425,7 +425,7 @@ func TestSignIn_TakesTheAccountsPlaceOnceItLeftALogin(t *testing.T) {
 			waitPhase(t, p, "w", v1alpha1.PhaseRunning)
 			_, out := run(t, p, "w", "cat", engines[harness].login)
 			assert.Equal(t, "fresh\n", out, "the next start is on the new login")
-			names, err := os.ReadDir(filepath.Dir(account))
+			names, err := foldersOf(filepath.Dir(account))
 			require.NoError(t, err)
 			assert.Len(t, names, 2, "the folder it ran in is gone, and what a Bot left with it")
 
@@ -511,7 +511,7 @@ func TestLogins_AFolderABotShutStopsNoStartAndNoSignIn(t *testing.T) {
 				shut(t, filepath.Join(account, "z"))
 				code, _ := ran(p.SignIn, map[string]string{"EXIT": "0", "LEAVES": e.file})
 				assert.Zero(t, code)
-				names, err := os.ReadDir(filepath.Dir(account))
+				names, err := foldersOf(filepath.Dir(account))
 				require.NoError(t, err)
 				assert.Len(t, names, 2, "%v", names)
 			}
@@ -534,9 +534,14 @@ func TestLogins_KeepsAHeldLockAndNothingInIt(t *testing.T) {
 	for _, lock := range locks {
 		writeFiles(t, filepath.Join(claude, lock), map[string]string{"data": "x"})
 	}
-	writeFiles(t, claude, map[string]string{"login/.credentials.json.tmp.1": "a renewal", "login/.oauth_refresh.lock.owner.tmp.d/data": "x"})
-	require.NoError(t, os.Symlink(o.dir, filepath.Join(claude, "login/.credentials.json.tmp.2")))
-	writeFiles(t, codex, map[string]string{".auth-1": "a renewal", ".auth-2/data": "x", "auth.lock/data": "x"})
+	writeFiles(t, claude, map[string]string{"login/.credentials.json.tmp.0123abcd": "a renewal", "login/.credentials.json.tmp.notes": "to another", "login/.credentials.json.tmp.0123abce": strings.Repeat("x", 65<<10), "login/.oauth_refresh.lock.owner.tmp.0123abcd/data": "x"})
+	ahead := time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)
+	writeFiles(t, claude, map[string]string{"login/.storage-write.lock/data": "x"})
+	require.NoError(t, os.Remove(filepath.Join(claude, "login.lock", "data")))
+	require.NoError(t, os.Chtimes(filepath.Join(claude, "login.lock"), ahead, ahead))
+	require.NoError(t, os.Symlink(o.dir, filepath.Join(claude, "login/.credentials.json.tmp.0123abcf")))
+	writeFiles(t, codex, map[string]string{".auth-ao1sD1": "a renewal", ".auth-ao1sD2/data": "x", ".auth-long-note": "x", "auth.lock": "to another"})
+	require.NoError(t, os.Link(filepath.Join(codex, "auth.json"), filepath.Join(codex, "auth.json.lock")))
 	for _, harness := range []string{ClaudeHarness, "codex"} {
 		_, err := p.LoginFile(t.Context(), harness, DefaultAccount)
 		require.NoError(t, err)
@@ -547,8 +552,8 @@ func TestLogins_KeepsAHeldLockAndNothingInIt(t *testing.T) {
 		assert.Empty(t, names, lock)
 	}
 	for dir, want := range map[string][]string{
-		filepath.Join(claude, "login"): {".credentials.json", ".credentials.json.tmp.1", ".oauth_refresh.lock", ".storage-write.lock"},
-		codex:                          {".auth-1", "auth.json"},
+		filepath.Join(claude, "login"): {".credentials.json", ".credentials.json.tmp.0123abcd", ".oauth_refresh.lock", ".storage-write.lock"},
+		codex:                          {".auth-ao1sD1", "auth.json", "auth.lock"},
 	} {
 		names, err := os.ReadDir(dir)
 		require.NoError(t, err)
@@ -558,6 +563,15 @@ func TestLogins_KeepsAHeldLockAndNothingInIt(t *testing.T) {
 		}
 		assert.Equal(t, want, got)
 	}
+	info, err := os.Stat(filepath.Join(claude, "login.lock"))
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now(), info.ModTime(), time.Minute, "a lock dated ahead would never be taken for one left behind")
+	lock, err := os.ReadFile(filepath.Join(codex, "auth.lock"))
+	require.NoError(t, err)
+	assert.Empty(t, lock)
+	login, err := os.ReadFile(filepath.Join(codex, "auth.json"))
+	require.NoError(t, err)
+	assert.NotEmpty(t, login, "a lock that is the login file by another name is removed and not emptied")
 	o.untouched(t)
 }
 
@@ -593,7 +607,7 @@ func TestSignIn_ChangesNoLoginWhileAWorkspaceOfTheAccountGoesOn(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(account, "login/.credentials.json"))
 	require.NoError(t, err)
 	assert.Equal(t, "claude-default", string(raw))
-	names, err := os.ReadDir(filepath.Dir(account))
+	names, err := foldersOf(filepath.Dir(account))
 	require.NoError(t, err)
 	assert.Len(t, names, 2, "the new login is not left beside it")
 }
@@ -674,4 +688,84 @@ func TestNew_RefusesALoginsFolderThatHoldsOrLiesInAnother(t *testing.T) {
 	p, err := New(base)
 	require.NoError(t, err)
 	require.NoError(t, p.Close())
+}
+
+func TestLogins_NothingButTheLoginStaysOnceNoWorkspaceOfTheAccountRuns(t *testing.T) {
+	requireSandbox(t)
+	cfg := loginsConfig(t, anOwner(t))
+	p := newTestProvider(t, cfg)
+	cfg.Place = "other"
+	other := newTestProvider(t, cfg)
+	codex := filepath.Join(p.cfg.Logins, "codex", DefaultAccount)
+	plant := func() { writeFiles(t, codex, map[string]string{".auth-ao1sD1": "to another", "auth.lock": ""}) }
+	names := func() []string {
+		all, err := os.ReadDir(codex)
+		require.NoError(t, err)
+		var got []string
+		for _, n := range all {
+			got = append(got, n.Name())
+		}
+		return got
+	}
+	plant()
+	running(t, p, "a", engineSpec("codex", DefaultAccount))
+	assert.Equal(t, []string{"auth.json"}, names())
+
+	plant()
+	running(t, other, "b", engineSpec("codex", DefaultAccount))
+	assert.Equal(t, []string{".auth-ao1sD1", "auth.json", "auth.lock"}, names(), "a runs, at the place's other provider")
+
+	for name, provider := range map[v1alpha1.Name]*Provider{"a": p, "b": other} {
+		_, err := provider.Stop(t.Context(), name, 0)
+		require.NoError(t, err)
+		waitPhase(t, provider, name, v1alpha1.PhaseStopped)
+	}
+	_, err := p.Start(t.Context(), "a")
+	require.NoError(t, err)
+	waitPhase(t, p, "a", v1alpha1.PhaseRunning)
+	assert.Equal(t, []string{"auth.json"}, names())
+}
+
+func TestClose_AStartThatMakesItsFoldersReadyStartsNothingAfterIt(t *testing.T) {
+	requireSandbox(t)
+	cfg := loginsConfig(t, anOwner(t))
+	bwrap, err := exec.LookPath("bwrap")
+	require.NoError(t, err)
+	hold, slow := filepath.Join(shortDir(t), "hold"), filepath.Join(shortDir(t), "bwrap")
+	script := "#!/bin/sh\ncase \"$*\" in *'--hostname folders '*/slow*) while [ -e " + hold + " ]; do sleep 0.02; done;; esac\nexec " + bwrap + " \"$@\"\n"
+	require.NoError(t, os.WriteFile(slow, []byte(script), 0o700)) //nolint:gosec // it is run
+	cfg.Bwrap = slow
+	p := newTestProvider(t, cfg)
+	require.NoError(t, os.WriteFile(hold, nil, 0o600))
+	spec := engineSpec(ClaudeHarness, DefaultAccount)
+	spec.Resources = resources
+	made := make(chan error, 1)
+	go func() {
+		_, _, err := p.Create(t.Context(), "slow", spec)
+		made <- err
+	}()
+	require.Eventually(t, func() bool {
+		ws, err := p.Get(t.Context(), "slow")
+		return err == nil && ws.Status.Phase == v1alpha1.PhasePending
+	}, 5*time.Second, 10*time.Millisecond)
+
+	require.NoError(t, p.Close())
+	require.NoError(t, os.Remove(hold))
+	require.ErrorContains(t, <-made, "closed")
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	assert.Nil(t, p.live["slow"])
+}
+
+// foldersOf are the names of the folders in dir, which leaves out the notes of what runs on a login.
+func foldersOf(dir string) ([]string, error) {
+	all, err := os.ReadDir(dir)
+	var names []string
+	for _, entry := range all {
+		if entry.IsDir() {
+			names = append(names, entry.Name())
+		}
+	}
+
+	return names, err
 }

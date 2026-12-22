@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+	"time"
 )
 
 // maxRequest bounds what a folder command reads of its request.
@@ -179,6 +180,7 @@ func prepareLogin(root folder, login LoginFolder, answer *PrepareAnswer) (LoginF
 			return LoginFile{}, err
 		}
 	}
+	kept := 0
 	for _, dir := range []string{".", login.Folder} {
 		if dir == "" {
 			continue
@@ -189,7 +191,7 @@ func prepareLogin(root folder, login LoginFolder, answer *PrepareAnswer) (LoginF
 		}
 		for _, name := range names {
 			if path := filepath.Join(dir, name); path != login.Folder {
-				if err := cleanLoginEntry(root, login, path, answer); err != nil {
+				if err := cleanLoginEntry(root, login, path, &kept, answer); err != nil {
 					return LoginFile{}, err
 				}
 			}
@@ -214,8 +216,8 @@ func prepareLogin(root folder, login LoginFolder, answer *PrepareAnswer) (LoginF
 }
 
 // cleanLoginEntry removes what is at path in the login folder unless it is the login file or the
-// engine's own beside it.
-func cleanLoginEntry(root folder, login LoginFolder, path string, answer *PrepareAnswer) error {
+// engine's own beside it, which a workspace may use now. kept counts the files it left.
+func cleanLoginEntry(root folder, login LoginFolder, path string, kept *int, answer *PrepareAnswer) error {
 	info, err := root.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -223,18 +225,58 @@ func cleanLoginEntry(root folder, login LoginFolder, path string, answer *Prepar
 	if err != nil {
 		return err
 	}
+	file := info.Mode().IsRegular()
 	switch {
-	case info.Mode().IsRegular() && (path == login.File || matches(login.Keep, path)):
+	case file && path == login.File:
+		return nil
+	case login.Unused:
+	case file && matches(login.Keep, path) && info.Size() <= maxKeptSize && *kept < maxKept:
+		*kept++
+		return nil
+	case file && matches(login.LockFiles, path) && root.emptyFile(path, info) == nil:
 		return nil
 	case info.IsDir() && matches(login.Locks, path):
 		if err := root.open(path, info); err != nil {
 			return err
 		}
-		return root.empty(path, answer)
+		if err := root.empty(path, answer); err != nil {
+			return err
+		}
+		if now := time.Now(); info.ModTime().After(now) {
+			return root.Chtimes(path, now, now)
+		}
+		return nil
 	}
 	root.remove(path, answer)
 
 	return nil
+}
+
+// maxKept and maxKeptSize bound the files of LoginFolder.Keep. A login is some kilobytes, and each
+// workspace that renews it writes one or two at once.
+const (
+	maxKept     = 16
+	maxKeptSize = 64 << 10
+)
+
+// emptyFile empties the regular file at name. One of more names than this may be the login file
+// itself, and is refused.
+func (f folder) emptyFile(name string, info fs.FileInfo) error {
+	if stat, ok := info.Sys().(*syscall.Stat_t); !ok || stat.Nlink != 1 {
+		return errors.New("the file has another name")
+	}
+	if info.Size() == 0 {
+		return nil
+	}
+	if err := f.Chmod(name, 0o600); err != nil {
+		return err
+	}
+	file, err := f.OpenFile(name, os.O_WRONLY|os.O_TRUNC|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return err
+	}
+
+	return file.Close()
 }
 
 // entries are the names in the folder at name.

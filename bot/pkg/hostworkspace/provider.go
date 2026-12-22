@@ -105,6 +105,8 @@ type Provider struct {
 	// processes while it holds mu, and waits for a process with mu released.
 	mu   sync.Mutex
 	live map[v1alpha1.Name]*process
+	// closed is set once Close ended the workspaces: a start that was making folders ready then ends.
+	closed bool
 	// starts is held by the one call that makes, starts or deletes a workspace, by its name, and
 	// accounts is read-held while a workspace of a login starts and held while a sign-in takes the
 	// login's place, by harness and account. A lock of starts is taken before one of accounts, and
@@ -197,6 +199,7 @@ func New(cfg Config) (*Provider, error) {
 // those recorded as running.
 func (p *Provider) Close() error {
 	p.mu.Lock()
+	p.closed = true
 	procs := make([]*process, 0, len(p.live))
 	for _, proc := range p.live {
 		procs = append(procs, proc)

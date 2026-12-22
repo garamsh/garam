@@ -455,31 +455,101 @@ func TestProvider_OnlyDeleteDeletesTheSandboxAndTheClaimWithIt(t *testing.T) {
 	assert.NotContains(t, f.claims, "data-ws")
 }
 
-func TestCreate_AReplaceToOtherImagesDropsTheSuspendSnapshotAndOneToTheSameKeepsIt(t *testing.T) {
-	p, f := newTestProvider(t)
-	_, _, err := p.Create(t.Context(), "ws", testSpec())
+// holdSnapshot records a suspend snapshot on the Sandbox ws, as the node's agent does.
+func holdSnapshot(t *testing.T, f *fakeCluster, snapshot string) {
+	t.Helper()
+	sandbox := f.sandbox(t, "ws")
+	annotations := sandbox.GetAnnotations()
+	annotations[annotationSuspendSnapshot] = snapshot
+	sandbox.SetAnnotations(annotations)
+	_, err := f.dynamic.Resource(sandboxes).Namespace(testNamespace).Update(t.Context(), sandbox, metav1.UpdateOptions{})
 	require.NoError(t, err)
-	hold := func() {
-		t.Helper()
-		sandbox := f.sandbox(t, "ws")
-		sandbox.SetAnnotations(map[string]string{annotationSpec: sandbox.GetAnnotations()[annotationSpec], annotationSuspendSnapshot: `{"snapshotId":"s"}`})
-		_, err := f.dynamic.Resource(sandboxes).Namespace(testNamespace).Update(t.Context(), sandbox, metav1.UpdateOptions{})
-		require.NoError(t, err)
+}
+
+func TestCreate_AReplaceThatChangesTheTemplateDropsTheSuspendSnapshot(t *testing.T) {
+	changes := map[string]func(*v1alpha1.Spec){
+		"the image": func(s *v1alpha1.Spec) {
+			s.Image = "registry.example/next@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+		},
+		"the CPU":                     func(s *v1alpha1.Spec) { s.Resources.CPU = 2 },
+		"the memory":                  func(s *v1alpha1.Spec) { s.Resources.MemoryBytes = 512 << 20 },
+		"a variable's value":          func(s *v1alpha1.Spec) { s.Env = map[string]string{"A": "c"} },
+		"the last variable's removal": func(s *v1alpha1.Spec) { s.Env = nil },
+		"the last port's removal":     func(s *v1alpha1.Spec) { s.Ports = nil },
+		"a label's removal":           func(s *v1alpha1.Spec) { s.Labels = nil },
 	}
+	for what, change := range changes {
+		t.Run(what, func(t *testing.T) {
+			p, f := newTestProvider(t)
+			spec := testSpec()
+			spec.Env = map[string]string{"A": "b"}
+			spec.Labels = map[string]string{"team": "a"}
+			_, _, err := p.Create(t.Context(), "ws", spec)
+			require.NoError(t, err)
+			holdSnapshot(t, f, `{"snapshotId":"s"}`)
 
-	hold()
-	same := testSpec()
-	same.Env = map[string]string{"A": "b"}
-	_, _, err = p.Create(t.Context(), "ws", same)
-	require.NoError(t, err)
-	assert.Contains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "the same images keep the snapshot the node made for them")
+			change(&spec)
+			_, _, err = p.Create(t.Context(), "ws", spec)
+			require.NoError(t, err)
 
-	next := same
-	next.Image = "registry.example/next@sha256:3333333333333333333333333333333333333333333333333333333333333333"
-	_, _, err = p.Create(t.Context(), "ws", next)
+			assert.NotContains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot)
+		})
+	}
+}
+
+func TestCreate_ASnapshotTheNodeTakesAsTheOldPodEndsIsDroppedWhereTheTemplateChanges(t *testing.T) {
+	p, f := newTestProvider(t)
+	spec := testSpec()
+	_, _, err := p.Create(t.Context(), "ws", spec)
 	require.NoError(t, err)
-	assert.NotContains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "other images drop it, or the node refuses to make the Pod")
-	assert.Equal(t, next.Image, f.pods["ws"].image)
+	f.snapshotOnSuspend = `{"snapshotId":"s"}`
+
+	spec.Resources.MemoryBytes = 512 << 20
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+
+	assert.NotContains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot)
+}
+
+// The API server's defaults, what others add and the affinity MICA sets are not changes.
+func TestCreate_AReplaceThatLeavesTheTemplateKeepsTheSuspendSnapshot(t *testing.T) {
+	p, f := newTestProvider(t)
+	p.cfg.Nodes = []string{"node-1", "node-2"}
+	spec := testSpec()
+	spec.Env = map[string]string{"A": "b"}
+	spec.GatewayHosts = []string{"a.example:443"}
+	_, _, err := p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+
+	sandbox := f.sandbox(t, "ws")
+	template, _, err := unstructured.NestedMap(sandbox.Object, "spec", "podTemplate")
+	require.NoError(t, err)
+	pod := template["spec"].(map[string]any)
+	pod["dnsPolicy"] = "ClusterFirst"
+	pod["schedulerName"] = "default-scheduler"
+	pod["affinity"] = map[string]any{"nodeAffinity": map[string]any{"requiredDuringSchedulingIgnoredDuringExecution": map[string]any{
+		"nodeSelectorTerms": []any{map[string]any{"matchExpressions": []any{
+			map[string]any{"key": "kubernetes.io/hostname", "operator": "In", "values": []any{"node-1"}},
+		}}},
+	}}}
+	container := pod["containers"].([]any)[0].(map[string]any)
+	container["imagePullPolicy"] = "IfNotPresent"
+	container["terminationMessagePath"] = "/dev/termination-log"
+	pod["volumes"].([]any)[0].(map[string]any)["defaulted"] = "yes"
+	template["metadata"].(map[string]any)["labels"].(map[string]any)["added-by-another"] = "yes"
+	require.NoError(t, unstructured.SetNestedMap(sandbox.Object, template, "spec", "podTemplate"))
+	_, err = f.dynamic.Resource(sandboxes).Namespace(testNamespace).Update(t.Context(), sandbox, metav1.UpdateOptions{})
+	require.NoError(t, err)
+	holdSnapshot(t, f, `{"snapshotId":"s"}`)
+
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.Contains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "the same spec")
+
+	spec.GatewayHosts = []string{"b.example:443"}
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.Contains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "other hosts change the policy and no template")
 }
 
 func TestCreate_ASnapshotTheNodeTookOfOtherImagesAfterTheReplaceIsDroppedByTheNextCreateAndOneOfTheSameIsKept(t *testing.T) {

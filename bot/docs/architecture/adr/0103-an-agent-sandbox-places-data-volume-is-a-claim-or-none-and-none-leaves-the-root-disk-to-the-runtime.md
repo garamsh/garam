@@ -32,4 +32,4 @@ The same holds for the data volume: a Sandbox made under one value is not given 
 
 ## Errata
 
-- 2026-12-22: under `none` the data does not survive a replace that changes an image, since the provider drops the suspend snapshot taken of the other images (garamsh/garam#3219, garamsh/garam#3222, garamsh/garam#3319).
+- 2026-12-22: under `none` the data does not survive a replace that changes the Pod template, since the provider drops the suspend snapshot taken of the old one (garamsh/garam#3219, garamsh/garam#3222, garamsh/garam#3319, garamsh/garam#3405).

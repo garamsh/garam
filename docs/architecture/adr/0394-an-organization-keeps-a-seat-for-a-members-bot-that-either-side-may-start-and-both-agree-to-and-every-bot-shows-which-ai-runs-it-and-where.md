@@ -226,9 +226,15 @@ gives rights.
      and reach what their provider lets that login reach, such as
      connectors kept in the provider's own account. The acceptance
      screen says so. A person who does not want it uses an API key.
-     Claude Code also writes into that file the sign-in of an MCP server
-     it is told to add. garam gives a bot its connectors another way,
-     but a bot's shell could do it, and the others would see it.
+   - **The login folder is a way between the bots that share it**, a
+     seat's and the person's own. Each can write there what another can
+     read. Claude Code also keeps in that file the sign-in of an MCP
+     server it is told to add, so where one bot's shell signs in to such
+     a server, every other can use that sign-in. A connector garam gives
+     a bot leaves no sign-in there: the engine is given an address
+     inside the sandbox, and garam adds the credential on the way. When
+     such a connector is refused, Claude Code notes its name and that
+     address there, and no token.
    - **It can also remove the login, or put another account's in its
      place.** Removing it signs every bot of that account out. With
      another's in place, every bot that uses the folder, a seat's among
@@ -242,6 +248,22 @@ gives rights.
      repeats the account it remembers in one that was used. This finds a
      change and does not prevent it: a run that has begun goes on until
      it is stopped.
+   - **For Codex it is not proven that a change is found.** Codex takes
+     the person's name from the identity token in the file, and works
+     with the access token beside it. With the first left and the second
+     another account's, it named the owner and worked for the other. So
+     garam compares the workspace as well as the person, and asks with a
+     renewal, which brings a new identity token. Both told the two apart
+     at an invented server. Whether OpenAI's answers do so is not known,
+     and there is no test sign-in to find out with. The workspace alone
+     does not tell two members of one ChatGPT workspace apart.
+   - **Until it is proven, this holds for Codex:** a login that is gone,
+     or is wholly another's, is found. No bot reaches another's
+     conversations or engine folder, the person's own `~/.codex`, or the
+     host, whoever's login is there. What does not hold is that what a
+     Codex bot is given to read goes to its owner's account alone, once
+     a bot that shares the login was deceived into changing it. A person
+     who does not accept that uses an API key for it.
    - **After the update nobody has to guess why a bot is quiet.** When
      the app is opened, it asks once for the sign-ins that are missing,
      in one window that lists each account its bots use. Closed, the
@@ -469,9 +491,15 @@ gives rights.
 - A message can persuade a bot past its note. It reaches what the bot
   reaches: the organization's things its owner and it may both use, the
   seat's workspace with its memory and earlier conversations, and the
-  login of the engine. It reaches no personal bot, no conversation of
-  the person's, no personal connector or secret kept on the PC, and not
-  the bot's own settings.
+  login of the engine. It is given no personal bot's workspace, no
+  conversation of the person's, no personal connector or secret garam
+  keeps on the PC, and it cannot change its own settings.
+- One way to the person's own bots stays: the login folder it shares
+  with those on the same engine account. Through it a seat's bot can use
+  the sign-in of an MCP server that a personal bot's shell left in the
+  login file, leave there what a personal bot may read, and sign them
+  all out or change the account they work under (decision 8). A seat's
+  bot on an API key has no login folder, and not this way.
 - What a bot does so is recorded as the bot's, for its owner.
 
 ## What was checked of an engine's login folder
@@ -540,7 +568,24 @@ once. No real account was used.
 - **Which account a login is.** Asked by `claude auth status` in an
   empty folder, Claude Code asks the provider and names the account of
   the login that is there. In a folder that was used it named the one
-  before, until its next run. For Codex this was not shown.
+  before, until its next run.
+- **The same for Codex**, by `account/read` of its app server, with
+  bubblewrap alone and a server whose answers were invented from Codex's
+  source. It is not read from the file alone, nor asked of the provider
+  alone. The person's name and email are the identity token's in
+  `auth.json`. The workspace is the file's, which Codex looks for among
+  those the provider lists for the access token. A login wholly
+  another's was named as the other's. With the owner's identity token
+  and the other's tokens and workspace, it named the owner, with the
+  other's workspace, and a run went out with the other's token. With the
+  owner's workspace too it answered an error and nothing ran. Asked with
+  a renewal, it named the other, and with a refresh token that is
+  refused, nobody.
+- **A connector as garam gives it**, an MCP server on a loopback address
+  with no header: Claude Code left the login file as it was. Where the
+  server answered 401 it added an entry with the server's name and
+  address and an empty token. By its source Codex keeps such sign-ins in
+  its own folder, which each bot has for itself; that was not run.
 - Not checked: what a provider does on seeing a spent token, a real
   account, whether a provider limits how many sign-ins one subscription
   has, and macOS. `CLAUDE_SECURESTORAGE_CONFIG_DIR` is not in Claude

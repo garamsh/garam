@@ -27,8 +27,8 @@ type OrgTasks interface {
 	OrgAnswer(ctx context.Context, org, page, question string, d document.TaskAnswerDraft) (document.TaskAnswered, error)
 	OrgWithdraw(ctx context.Context, org, page, question string) (document.Task, error)
 	MyOrgTasks(ctx context.Context) (document.TaskList, error)
-	MyOrgDoneTasks(ctx context.Context) ([]document.Task, error)
-	MyOrgNotices(ctx context.Context) ([]document.TaskNotice, error)
+	MyOrgDoneTasks(ctx context.Context) (document.TaskList, error)
+	MyOrgNotices(ctx context.Context) (document.TaskNoticeList, error)
 	ReadOrgNotice(ctx context.Context, id string) error
 }
 
@@ -62,12 +62,15 @@ type TaskInbox struct {
 	// OrgsUnread says the organizations' part could not be read, so the
 	// list holds the personal tasks alone.
 	OrgsUnread bool `json:"orgsUnread"`
+	// Orgs is how each organization went, where garam says.
+	Orgs []document.OrgRead `json:"orgs,omitempty"`
 }
 
 // TaskNoticeInbox is what changes tell the person, of every space.
 type TaskNoticeInbox struct {
 	Notices    []document.TaskNotice `json:"notices"`
 	OrgsUnread bool                  `json:"orgsUnread"`
+	Orgs       []document.OrgRead    `json:"orgs,omitempty"`
 }
 
 // refusedOwn gives a refusal of the personal Cowork the status the
@@ -206,6 +209,7 @@ func (s *CoworkTaskService) Inbox(ctx context.Context) (TaskInbox, error) {
 	out := TaskInbox{
 		Tasks:      append(append([]document.Task{}, own.Tasks...), orgs.Tasks...),
 		OrgsUnread: orgsUnread(err),
+		Orgs:       orgs.Orgs,
 		Counts: document.TaskCounts{
 			Yours:     own.Counts.Yours + orgs.Counts.Yours,
 			Delivered: own.Counts.Delivered + orgs.Counts.Delivered,
@@ -236,9 +240,13 @@ func (s *CoworkTaskService) Done(ctx context.Context) (TaskInbox, error) {
 	defer cancel()
 	orgs, err := s.orgs.MyOrgDoneTasks(waiting)
 	if err != nil {
-		orgs = nil
+		orgs = document.TaskList{}
 	}
-	out := TaskInbox{Tasks: append(append([]document.Task{}, own...), orgs...), OrgsUnread: orgsUnread(err)}
+	out := TaskInbox{
+		Tasks:      append(append([]document.Task{}, own...), orgs.Tasks...),
+		OrgsUnread: orgsUnread(err),
+		Orgs:       orgs.Orgs,
+	}
 	at := func(t document.Task) time.Time {
 		if t.DoneAt == nil {
 			return time.Time{}
@@ -279,13 +287,15 @@ func (s *CoworkTaskService) Notices(ctx context.Context) (TaskNoticeInbox, error
 	defer cancel()
 	orgs, err := s.orgs.MyOrgNotices(waiting)
 	if err != nil {
-		orgs = nil
+		orgs = document.TaskNoticeList{}
 	}
-	for i := range orgs {
-		orgs[i].FromServer = true
+	for i := range orgs.Notices {
+		orgs.Notices[i].FromServer = true
 	}
 	out := TaskNoticeInbox{
-		Notices: append(append([]document.TaskNotice{}, own...), orgs...), OrgsUnread: orgsUnread(err),
+		Notices:    append(append([]document.TaskNotice{}, own...), orgs.Notices...),
+		OrgsUnread: orgsUnread(err),
+		Orgs:       orgs.Orgs,
 	}
 	slices.SortStableFunc(out.Notices, func(a, b document.TaskNotice) int {
 		return cmp.Or(b.At.Compare(a.At), strings.Compare(a.ID, b.ID))

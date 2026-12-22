@@ -39,6 +39,12 @@ type ClusterChat interface {
 	// ChatMessages answers the latest page of the person's chat with
 	// the bot with in org, oldest first.
 	ChatMessages(ctx context.Context, org, with string) ([]account.ChatMessage, error)
+	// MyOrgChats reads the person's conversations in every
+	// organization, of orgs where the platform reads one at a time.
+	MyOrgChats(ctx context.Context, orgs []string) (account.OrgChats, error)
+	// ReadChat marks the person's chat with the bot with in org read up
+	// to the message upTo.
+	ReadChat(ctx context.Context, org, with, upTo string) error
 }
 
 var _ ClusterChat = (*account.Client)(nil)
@@ -82,6 +88,25 @@ func (s *MessageService) ChatBots(ctx context.Context, org string) ([]account.Ch
 		return nil, organization.ErrSignedOut
 	}
 	return s.cluster.ChatBots(ctx, org)
+}
+
+// OrgChats answers the owner's conversations in every organization;
+// orgs are those this PC joined.
+func (s *MessageService) OrgChats(ctx context.Context, orgs []string) (account.OrgChats, error) {
+	if s.cluster == nil {
+		return account.OrgChats{Chats: []account.OrgChat{}}, nil
+	}
+	return s.cluster.MyOrgChats(ctx, orgs)
+}
+
+// ReadOrgChat marks the owner's chat with a bot placed on a cluster read
+// up to the message upTo.
+func (s *MessageService) ReadOrgChat(ctx context.Context, bot, upTo string) error {
+	org, ok := clusterBot(bot)
+	if !ok || s.cluster == nil {
+		return organization.ErrSignedOut
+	}
+	return s.cluster.ReadChat(ctx, org, bot, upTo)
 }
 
 // sendCluster says body to the bot placed on a cluster of org, as the

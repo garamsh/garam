@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
@@ -28,6 +29,8 @@ type OrgMail struct {
 type OrgMailPage struct {
 	Mail          []OrgMail `json:"mail"`
 	NextPageToken string    `json:"nextPageToken,omitempty"`
+	// Orgs is how each organization went, where garam says.
+	Orgs []document.OrgRead `json:"orgs,omitempty"`
 }
 
 // MyOrgMail reads a page of the mail every member of an organization
@@ -58,6 +61,7 @@ func (c *Client) MyOrgMail(ctx context.Context, pageToken string) (OrgMailPage, 
 			Subject: m.Subject, Body: m.Body, SentAt: m.SentAt,
 		})
 	}
+	out.Orgs = orgReads(resp.JSON200.Orgs)
 	if resp.JSON200.NextPageToken != nil {
 		out.NextPageToken = *resp.JSON200.NextPageToken
 	}

@@ -40,9 +40,14 @@ func (pr *process) alive() bool {
 }
 
 // kill ends the sandbox's outer process group; each stage dies with its parent, and the PID
-// namespace with its first process, so nothing of the workspace outlives it.
+// namespace with its first process, so nothing of the workspace outlives it. A run that has ended is
+// not signalled: its number may be another's now, and one that never started has the number 0, which
+// names the provider's own group.
 func (pr *process) kill() {
 	pr.ending.Store(true)
+	if !pr.alive() {
+		return
+	}
 	_ = syscall.Kill(-pr.pid, syscall.SIGKILL)
 	<-pr.done
 }

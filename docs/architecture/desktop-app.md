@@ -138,10 +138,12 @@ button that opens its profile beside the chat (ADR-0365), and a menu to
 its chats with other bots; its composer takes
 files, sent with the message through `sendWithFiles`, and a Chat or Mail
 choice. Each message of the owner is judged by its own answer, whatever
-comes after it: one that got none shows a line under it, and Send again
-where the message carried no file. A bot of this PC says so by the
-message's failed task; a cluster bot's message is judged by the replies
-that name it or a later one, and by five minutes without one. A message's menu makes a task from it
+comes after it: one without shows a line under it, and Send again where
+it carried no file. A bot of this PC says so by the message's failed
+task. A cluster bot's message got none where garam's notice answers it
+or a reply passed it by for a later one; after five minutes otherwise
+there is no answer yet, and only the newest such message is offered to
+send again, since the others may be queued behind it. A message's menu makes a task from it
 ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)):
 the draft is kept on this PC until it is sent, and the task is drawn
 under the message as a card that opens the shared small window. A

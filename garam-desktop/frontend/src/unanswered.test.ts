@@ -29,14 +29,22 @@ test("waits five minutes for a bot on a cluster, then marks the message", () => 
   expect([...after.marks]).toEqual([["1", "late"]]);
 });
 
+test("holds Send again from a message queued behind a newer one", () => {
+  const { marks } = unanswered([mine("1"), mine("2")], true, at + ANSWER_MS);
+  expect([...marks]).toEqual([
+    ["2", "late"],
+    ["1", "queued"],
+  ]);
+});
+
 test("marks at once what a notice answered or a later reply passed by", () => {
   const noticed = { ...reply("3", "2"), body: notice };
 
   expect([
     ...unanswered([mine("1"), mine("2"), noticed], true, at).marks,
   ]).toEqual([
-    ["2", "late"],
-    ["1", "late"],
+    ["2", "lost"],
+    ["1", "lost"],
   ]);
 });
 

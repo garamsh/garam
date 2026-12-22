@@ -85,11 +85,14 @@ export function Transcript({
               >
                 {mark === "failed"
                   ? t("transcript.failed", { name: names(entry.recipient) })
-                  : t("transcript.noAnswer")}
+                  : mark === "lost"
+                    ? t("transcript.noAnswer")
+                    : t("transcript.noAnswerYet")}
               </span>
             )}
-            {/* Words alone are sent again, so none with files. */}
-            {mark && again && !entry.files?.length && (
+            {/* Words alone are sent again, so none with files; nor one
+                queued, which would then be done twice. */}
+            {mark && mark !== "queued" && again && !entry.files?.length && (
               <Button
                 variant="outline"
                 size="sm"

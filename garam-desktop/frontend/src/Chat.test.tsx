@@ -1293,17 +1293,18 @@ test("marks a message to a cluster bot a later one's answer passed by, and takes
   expect(screen.getByRole("status").textContent).toBe("Waiting for Cleo…");
 });
 
-test("marks nothing where one answer, naming no message, followed several", async () => {
+test("says of messages queued for a cluster bot that there is no answer yet, and offers to send only the newest", async () => {
   openPlaced({
     conversation: async () => [
       asked("1", "first"),
       asked("2", "second"),
-      replied("3", ""),
+      asked("3", "third"),
     ],
   });
 
-  expect(await screen.findByText("done")).toBeDefined();
+  expect(await screen.findAllByText("No answer yet.")).toHaveLength(3);
   expect(screen.queryByText("No answer came.")).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Send again" })).toHaveLength(1);
 });
 
 test("sends a failed message of a bot here again", async () => {

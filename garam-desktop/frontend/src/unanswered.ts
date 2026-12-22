@@ -12,9 +12,11 @@ export const NOTICES: ReadonlySet<string> = new Set([
 ]);
 
 export type Unanswered = {
-  // The owner's messages that got no answer: failed where the hub says
-  // its task did, late where the platform's chat holds none.
-  marks: Map<string, "failed" | "late">;
+  // The owner's messages that have no answer: failed where the hub says
+  // its task did, lost where none is coming, and late where one still
+  // may after ANSWER_MS. A late one is queued where a newer message is
+  // waited for too.
+  marks: Map<string, "failed" | "lost" | "late" | "queued">;
   // Whether a bot on a cluster is still waited for.
   waiting: boolean;
   // When the next message waited for turns late.
@@ -26,10 +28,10 @@ export type Unanswered = {
 // is marked no more: the later one has its own outcome.
 //
 // The hub tells each message's task. For a bot on a cluster only the
-// chat tells: a reply that names a message answers that one alone, one
-// that names none answers everything before it, and a message a later
-// one's reply passed by gets none, as the bot's turns are handed out in
-// the order they were sent.
+// chat tells: each of its answers names its message, and its turns are
+// handed out in the order the messages were sent, so a message a later
+// one's reply passed by gets none. Only that and garam's notice say
+// that no answer is coming.
 export function unanswered(
   entries: Entry[],
   cluster: boolean,
@@ -40,13 +42,12 @@ export function unanswered(
   const noticed = new Set<string>();
   const again = new Set<string>();
   const bodies = new Set<string>();
-  let answeredAll = false;
   let passed = false;
+  let newest = true;
   for (const entry of [...entries].reverse()) {
     const { id, sender, body, repliedTo } = entry;
     if (sender !== OWNER) {
-      if (!repliedTo) answeredAll = true;
-      else if (NOTICES.has(body)) noticed.add(repliedTo);
+      if (NOTICES.has(body)) noticed.add(repliedTo);
       else answered.add(repliedTo);
       continue;
     }
@@ -61,14 +62,19 @@ export function unanswered(
       if (entry.task === TaskState.TaskFailed) found.marks.set(id, "failed");
       continue;
     }
-    if (answeredAll || answered.has(id)) continue;
+    if (answered.has(id)) continue;
+    if (lost) {
+      found.marks.set(id, "lost");
+      continue;
+    }
     const due = Date.parse(entry.sentAt) + ANSWER_MS;
-    if (lost || due <= now) {
-      found.marks.set(id, "late");
+    if (due <= now) {
+      found.marks.set(id, newest ? "late" : "queued");
     } else {
       found.waiting = true;
       found.next = Math.min(found.next ?? due, due);
     }
+    newest = false;
   }
   return found;
 }

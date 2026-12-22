@@ -163,7 +163,7 @@ test("the six sections of Settings are named in Korean", () => {
       changed={() => {}}
       account={{
         signedIn: true,
-        person: { name: "새봄", orgs: [] },
+        person: { id: "grn:user:sam", name: "새봄", orgs: [] },
         signIn: () => {},
         signOut: () => {},
         rename: async () => {},

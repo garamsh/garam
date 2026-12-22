@@ -391,6 +391,11 @@ export interface OrgMailPage {
  */
 export interface Person {
     /**
+     * ID is the account's GRN, which stays as the nickname changes.
+     */
+    "id": string;
+
+    /**
      * Name is the person's nickname.
      */
     "name": string;

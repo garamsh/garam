@@ -342,11 +342,19 @@ export function coworkPort(
         : (await call(cowork.pages.queryView(id, view))).map(keep),
     roleOn: async (id) =>
       ((held.get(id) ?? (await cowork.pages.get(id))).role as Role) || null,
-    listShares: async (id) =>
-      ((await call(cowork.sharing(id))).shares ?? []).map((s) => ({
+    listShares: async (id) => {
+      const sharing = await call(cowork.sharing(id)).catch((e: unknown) => {
+        // A page with no title yet has nothing to share it by.
+        const page = held.get(id);
+        if ((e as { status?: number }).status === 404 && page && !page.title)
+          return { shares: [] };
+        throw e;
+      });
+      return (sharing.shares ?? []).map((s) => ({
         who: s.recipient,
         role: s.role as Role,
-      })),
+      }));
+    },
     setShares: async (id, shares) => {
       await call(
         cowork.setShares(

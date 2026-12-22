@@ -1,7 +1,15 @@
 import { CoworkProvider, type CoworkEnv } from "@garam/design/cowork/env/env";
 import type { Word as CoworkWord } from "@garam/design/cowork/env/words";
 import { Palette } from "@garam/design/cowork/palette/palette";
-import { holdsUnkept, keepAll } from "@garam/design/cowork/page/use-page";
+import {
+  discard,
+  dropAll,
+  holdsAny,
+  holdsUnkept,
+  keepAll,
+  type Stranded,
+  stranded,
+} from "@garam/design/cowork/page/use-page";
 import type { Page } from "@garam/design/cowork/port/model";
 import { PageTree } from "@garam/design/cowork/tree/page-tree";
 import { Button } from "@garam/design/ui/button";
@@ -32,6 +40,7 @@ import { InColumn } from "./ListColumn";
 import type { Word } from "./messages.en";
 import { message } from "./message";
 import { Toast, type Undoable } from "./Toast";
+import type { Core } from "./place";
 import { useRead } from "./useRead";
 
 type Place =
@@ -45,10 +54,14 @@ type Place =
 // only while it holds such writing, and the node last opened from
 // outside.
 interface Kept {
+  // Whose it is, empty for the person's own space, which is this PC's
+  // and no account's.
+  account: string;
   port: Port;
   place: Place;
   opened?: { id: string };
-  // Who it was made for, and the titles its lines name pages by.
+  // The person as the space names them, and the titles its lines name
+  // pages by.
   viewer: string;
   pages: Record<string, Page>;
 }
@@ -60,16 +73,15 @@ const keptOn = (core: CoworkCore) => {
   return spaces;
 };
 
-const keptFor = (core: CoworkCore, space: string, viewer: string): Kept => {
+// What `account` left in `space`: an organization's is one account's and
+// no other's.
+const keptFor = (core: CoworkCore, space: string, account: string): Kept => {
   const spaces = keptOn(core);
-  const found = spaces.get(space);
-  // Another person signed in here takes nothing of the one before. Who
-  // it is may not be read yet.
-  if (found && (!viewer || !found.viewer || found.viewer === viewer)) {
-    found.viewer ||= viewer;
-    return found;
-  }
+  const key = space === "" ? "" : `${account}\n${space}`;
+  const found = spaces.get(key);
+  if (found) return found;
   const made: Kept = {
+    account: space === "" ? "" : account,
     port: coworkPort(
       core.coworkSpace(space),
       space,
@@ -77,28 +89,97 @@ const keptFor = (core: CoworkCore, space: string, viewer: string): Kept => {
       (id) => made.pages[id]?.title ?? "",
     ),
     place: { at: "home" },
-    viewer,
+    viewer: "",
     pages: {},
   };
-  spaces.set(space, made);
+  spaces.set(key, made);
   return made;
 };
 
-// Writes what every space's Cowork still holds unkept, and says whether
-// all of it is kept: the app asks before it closes.
-export const keepCowork = async (core: CoworkCore) =>
+// How long to wait to be told who is signed in.
+const ACCOUNT_WAIT = 3000;
+
+// Who is signed in as the core says now, undefined where it cannot say.
+export const accountNow = (core: Pick<Core, "me">) =>
+  Promise.race([
+    core.me().then(
+      (person) => person.id,
+      () => undefined,
+    ),
+    new Promise<undefined>((done) => setTimeout(done, ACCOUNT_WAIT)),
+  ]);
+
+// Writes what Cowork still holds unkept of `account`, and of the
+// person's own space unless only the organizations' are asked for, and
+// says whether all of it is kept. Another account's is never written
+// under this one; while nobody can say who is signed in, what an
+// organization's holds counts as unkept.
+export const keepCowork = async (
+  core: CoworkCore,
+  account: string | undefined,
+  organizationsOnly = false,
+) =>
   (
     await Promise.all(
-      [...keptOn(core).values()].map((one) => keepAll(one.port)),
+      [...keptOn(core).values()].map((one) => {
+        if (one.account === "") return organizationsOnly || keepAll(one.port);
+        if (account === undefined) return !holdsAny(one.port);
+        return one.account !== account || keepAll(one.port);
+      }),
     )
   ).every(Boolean);
+
+// Writing that no later try will keep, for the person to copy.
+export interface Written extends Stranded {
+  key: string;
+  discard: () => void;
+}
+
+export const strandedCowork = (
+  core: CoworkCore,
+  account: string | undefined,
+  organizationsOnly = false,
+): Written[] =>
+  [...keptOn(core)].flatMap(([key, one]) =>
+    (one.account === "" ? !organizationsOnly : one.account === account)
+      ? stranded(one.port).map((found) => ({
+          ...found,
+          key: `${key}\n${found.id}`,
+          discard: () => discard(one.port, found.id),
+        }))
+      : [],
+  );
+
+// Forgets what the organizations' Cowork holds: nobody is signed in to
+// write it.
+export const dropCowork = (core: CoworkCore) => {
+  for (const [key, one] of keptOn(core))
+    if (one.account !== "") {
+      dropAll(one.port);
+      keptOn(core).delete(key);
+    }
+};
 
 // The person's own space is theirs: the core names its owner.
 const OWNER = "owner";
 
-// A space's Cowork: the shared screens (ADR-0370) over the core's
-// bindings, with the desktop's own parts beside them.
-export function Cowork({
+type CoworkProps = Omit<Parameters<typeof SpaceCowork>[0], "owner"> & {
+  // The signed-in account, absent until the core says who it is.
+  account?: string;
+};
+
+// A space's Cowork. An organization's waits until it is known whose it
+// is, so that nothing one account left is shown to another.
+export function Cowork({ account, ...props }: CoworkProps) {
+  if (props.space && !account) return null;
+  const owner = props.space ? account! : "";
+  return <SpaceCowork key={owner} owner={owner} {...props} />;
+}
+
+// The shared screens (ADR-0370) over the core's bindings, with the
+// desktop's own parts beside them.
+function SpaceCowork({
+  owner = "",
   core,
   space,
   title,
@@ -106,6 +187,8 @@ export function Cowork({
   opening,
   openLink,
 }: {
+  // The account an organization's Cowork is, empty for the person's.
+  owner?: string;
   core: CoworkCore;
   // Opens an address in the person's browser.
   openLink: (url: string) => void;
@@ -127,7 +210,8 @@ export function Cowork({
     space === ""
       ? OWNER
       : ((people.data ?? []).find((one) => one.you)?.id ?? "");
-  const own = keptFor(core, space, viewer);
+  const own = keptFor(core, space, owner);
+  own.viewer = viewer || own.viewer;
   const [pages, setPages] = useState(own.pages);
   own.pages = pages;
   const port = own.port;

@@ -40,6 +40,7 @@ const show = (space: CoworkSpace, title = "You", id = "") =>
   render(
     <Cowork
       openLink={openLink}
+      account="grn:user:sam"
       core={{ coworkSpace: () => space }}
       space={id}
       title={title}
@@ -651,7 +652,7 @@ test("what could not be saved is there on coming back, and is written once it ca
     (await screen.findByRole("textbox", { name: "Title" })).textContent,
   ).toBe("Kept words");
   space.pages.change = written;
-  await expect(keepCowork(core)).resolves.toBe(true);
+  await expect(keepCowork(core, undefined)).resolves.toBe(true);
   expect(space.nodes.find((n) => n.id === "n-Readme")?.name).toBe("Kept words");
 });
 
@@ -661,7 +662,7 @@ test("closing the app writes what is unsaved, and asks where it cannot", async (
   space.pages.change = async () => {
     throw new TypeError("offline");
   };
-  let ask = () => {};
+  let ask = (_: boolean) => {};
   const close = vi.fn(async () => {});
   const closingStay = vi.fn(async () => {});
   const core = stubCore({
@@ -683,14 +684,14 @@ test("closing the app writes what is unsaved, and asks where it cannot", async (
   await retitle("Unsent");
   await screen.findByText("Not saved: the server cannot be reached");
 
-  act(() => ask());
+  act(() => ask(false));
   const dialog = within(await screen.findByRole("alertdialog"));
   fireEvent.click(dialog.getByRole("button", { name: "Stay" }));
   expect(closingStay).toHaveBeenCalled();
   expect(close).not.toHaveBeenCalled();
 
   space.pages.change = written;
-  act(() => ask());
+  act(() => ask(false));
   await waitFor(() => expect(close).toHaveBeenCalled());
   expect(space.nodes.find((n) => n.id === "n-Readme")?.name).toBe("Unsent");
 });

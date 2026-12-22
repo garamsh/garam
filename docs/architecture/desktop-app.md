@@ -164,11 +164,17 @@ page's, which writes it first in the page's sheet; a list, which a sheet
 has no layout for, is kept on this PC.
 A space's `CoworkPort` is kept for as long as the app runs, beyond the
 screen, so what was written and not yet kept, a refused write and a
-conflict left undecided are there when the page is opened again. Closing
-the window or quitting is held while the page writes what is left, and
-the person is asked only where that cannot be written; an app that is
-killed is not held. A page the person may no longer read is taken off
-the screen and out of the port.
+conflict left undecided are there when the page is opened again. An
+organization's port is one account's: it is neither shown nor written
+under another, and nothing of it until the core says who is signed in.
+Closing the window or quitting is held while the page writes what is
+left, and the person is asked only where that cannot be written. Signing
+out asks the same of the organizations' writing and then forgets it; the
+personal space's is this PC's and stays. An app ended by a signal asks
+nothing, writes for at most five seconds and ends; one that is killed is
+not held. A page the person may no longer read is taken off the screen,
+and what was unwritten on it, as on a page the server no longer finds,
+is shown once to be copied or given up.
 A web or mail link in a page body opens in the person's browser.
 A row's time reads as the time today, the weekday within
 six days, and a short date beyond. Ctrl+T opens the menu of a new tab,

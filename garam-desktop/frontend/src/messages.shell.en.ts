@@ -20,6 +20,11 @@ export const shellEn = {
     "Closing garam now loses what you wrote in Cowork that could not be saved.",
   "shell.unsaved.stay": "Stay",
   "shell.unsaved.close": "Close anyway",
+  "shell.unsaved.copy": "Copy",
+  "shell.unsaved.discard": "Discard this",
+  "shell.unsaved.signOut": "Sign out anyway",
+  "shell.unsaved.signOutAbout":
+    "Signing out loses what you wrote in an organization's Cowork that could not be saved.",
   "shell.undoFailed": "Couldn’t undo: {reason}",
   "shell.checkFailedTitle": "Couldn’t check the bots on this PC",
   "shell.checkFailedNow": "Couldn’t check just now: {reason}",

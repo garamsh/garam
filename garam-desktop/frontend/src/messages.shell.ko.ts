@@ -20,6 +20,11 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "지금 garam을 닫으면 Cowork에 쓴 글 가운데 저장하지 못한 것이 사라집니다.",
   "shell.unsaved.stay": "머무르기",
   "shell.unsaved.close": "그래도 닫기",
+  "shell.unsaved.copy": "복사",
+  "shell.unsaved.discard": "이 글 버리기",
+  "shell.unsaved.signOut": "그래도 로그아웃",
+  "shell.unsaved.signOutAbout":
+    "로그아웃하면 조직 Cowork에 쓴 글 가운데 저장하지 못한 것이 사라집니다.",
   "shell.undoFailed": "되돌리지 못했습니다: {reason}",
   "shell.checkFailedTitle": "이 PC의 봇을 확인하지 못했습니다",
   "shell.checkFailedNow": "지금은 확인하지 못했습니다: {reason}",

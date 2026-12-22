@@ -13,7 +13,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
-import { Cowork } from "./Cowork";
+import {
+  Cowork,
+  dropCowork,
+  keepCowork,
+  strandedCowork,
+  type Written,
+} from "./Cowork";
 import { Chat } from "./Chat";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { BotList } from "./BotList";
@@ -72,6 +78,7 @@ import { useLanguage, useT } from "./i18n";
 import { moveStored } from "./stored";
 import { Toast, type Undoable } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
+import { UnsavedDialog } from "./UnsavedDialog";
 import { UpdatesProvider } from "./updates";
 import { waitsForModel } from "./state";
 
@@ -380,10 +387,25 @@ export function App({ core }: { core: Core }) {
       setPerson({ ...person, name: kept });
     }
   };
-  const signOut = () => {
+  // Signing out writes what the organizations' Cowork still holds, and
+  // asks where it cannot: what is left is the account's and goes with it.
+  const [parting, setParting] = useState<{
+    written: Written[];
+    end: () => void;
+  }>();
+  const part = async (end: () => void) => {
+    if (await keepCowork(core, person?.id, true)) {
+      setParting(undefined);
+      return end();
+    }
+    setParting({ written: strandedCowork(core, person?.id, true), end });
+  };
+  const signOut = () => void part(endSession);
+  const endSession = () => {
     setAccountFailure(undefined);
     core.signOut().then(
       () => {
+        dropCowork(core);
         setSignedIn(false);
       },
       (error: unknown) => {
@@ -394,10 +416,12 @@ export function App({ core }: { core: Core }) {
     );
   };
 
-  const disconnect = () => {
+  const disconnect = () => void part(endDevice);
+  const endDevice = () => {
     setAccountFailure(undefined);
     core.disconnectDevice().then(
       ({ revoked }) => {
+        dropCowork(core);
         setDisconnected(revoked ? "revoked" : "unreached");
         setSignedIn(false);
       },
@@ -1031,6 +1055,7 @@ export function App({ core }: { core: Core }) {
                   }
                   opening={opening}
                   openLink={core.openLink}
+                  account={person?.id}
                 />
               ) : shown === "home" && org && joined ? (
                 <OrgHome
@@ -1130,6 +1155,19 @@ export function App({ core }: { core: Core }) {
                 setOpen={setCommandsOpen}
               />
               {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
+              <UnsavedDialog
+                open={!!parting}
+                about="shell.unsaved.signOutAbout"
+                goLabel="shell.unsaved.signOut"
+                written={parting?.written ?? []}
+                copy={core.copy}
+                stay={() => setParting(undefined)}
+                go={() => {
+                  setParting(undefined);
+                  parting?.end();
+                }}
+                discarded={() => parting && void part(parting.end)}
+              />
             </Shell>
           </UpdatesProvider>
         </PlaceStateContext.Provider>

@@ -134,3 +134,22 @@ test("a page the person may no longer read is held no more", async () => {
     "n-Readme",
   ]);
 });
+
+test("a page not saved yet has nobody it is shared with, and no other failure says so", async () => {
+  const space = fakeCowork([
+    coworkNode("", NodeType.NodePage),
+    coworkNode("Readme", NodeType.NodePage),
+  ]);
+  const refused = (status: number) => async () => {
+    throw Object.assign(new Error("refused"), { status });
+  };
+  const p = port(space);
+  await p.getPage("n-");
+  await p.getPage("n-Readme");
+
+  space.sharing = refused(404);
+  expect(await p.listShares("n-")).toEqual([]);
+  await expect(p.listShares("n-Readme")).rejects.toThrow("refused");
+  space.sharing = refused(500);
+  await expect(p.listShares("n-")).rejects.toThrow("refused");
+});

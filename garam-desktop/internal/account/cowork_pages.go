@@ -41,7 +41,13 @@ func answeredPage(err error, resp *http.Response, body []byte, p *platformsdk.Co
 	if p == nil {
 		return document.CoworkPage{}, refusal(resp, body)
 	}
-	return orgPage(*p, 0)
+	out, err := orgPage(*p, 0)
+	// A page answered whole has a body, an empty one where the server
+	// leaves it out; in a list none means it was not asked for.
+	if err == nil && out.Body == nil {
+		out.Body = new(string)
+	}
+	return out, err
 }
 
 func (c *Client) orgPageList(ctx context.Context, org string, params platformsdk.ListCoworkPagesParams) ([]document.CoworkPage, error) {

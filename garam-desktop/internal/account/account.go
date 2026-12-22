@@ -75,6 +75,8 @@ func New(s *session.Session) *Client { return &Client{session: s} }
 
 // Person is who is signed in.
 type Person struct {
+	// ID is the account's GRN, which stays as the nickname changes.
+	ID string `json:"id"`
 	// Name is the person's nickname.
 	Name string `json:"name"`
 	// Orgs are the organizations they belong to.
@@ -98,7 +100,7 @@ func (c *Client) Me(ctx context.Context) (Person, error) {
 	if err != nil {
 		return Person{}, err
 	}
-	return Person{Name: resp.JSON200.Nickname, Orgs: orgs}, nil
+	return Person{ID: resp.JSON200.Grn, Name: resp.JSON200.Nickname, Orgs: orgs}, nil
 }
 
 // Rename changes the signed-in person's nickname and answers the one

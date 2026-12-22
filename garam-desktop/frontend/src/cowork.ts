@@ -383,9 +383,10 @@ const APP_CLOSING = "app-closing";
 // what Cowork has not kept.
 export const closingCore = {
   // Calls ask when the app is asked to close: the core then holds it
-  // open until it is told to close, or that the person stays.
-  onClosing: (ask: () => void) => {
-    const off = Events.On(APP_CLOSING, () => ask());
+  // open until it is told to close, or that the person stays. A quiet
+  // ask is a signalled quit, which nothing holds and no person is asked.
+  onClosing: (ask: (quiet: boolean) => void) => {
+    const off = Events.On(APP_CLOSING, (event) => ask(event.data === true));
     void ClosingService.Watch();
     return off;
   },

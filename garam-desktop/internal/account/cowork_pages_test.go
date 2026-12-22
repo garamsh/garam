@@ -24,6 +24,7 @@ func TestOrgPages_WalksEveryLevelAndLeavesTheReservedOut(t *testing.T) {
 	assert.Equal(t, []string{"/Plans", "/Notes", "a/Q1"}, got)
 	assert.Equal(t, []int{1, 2, 1}, []int{pages[0].Order, pages[1].Order, pages[2].Order})
 	assert.Equal(t, "edit", pages[0].Role)
+	assert.Nil(t, pages[0].Body, "a list asked for no bodies")
 }
 
 func TestOrgChangePage_NamesTheVersionItWritesOver(t *testing.T) {
@@ -35,6 +36,8 @@ func TestOrgChangePage_NamesTheVersionItWritesOver(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "Plans 2", p.Title)
+	require.NotNil(t, p.Body, "a page answered whole has a body, if an empty one")
+	assert.Empty(t, *p.Body)
 	assert.JSONEq(t, `{"title":"Plans 2","version":3}`, api.changed)
 }
 

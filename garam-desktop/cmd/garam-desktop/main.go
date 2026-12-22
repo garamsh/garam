@@ -12,8 +12,10 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"os/signal"
 	"os/user"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -106,7 +108,7 @@ func main() {
 		}
 	})
 	accountService := app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks)
-	closing := app.NewClosingService(func() { wails.Event.Emit(app.AppClosing) }, func() { wails.Quit() })
+	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() })
 	wails = application.New(application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -115,6 +117,8 @@ func main() {
 		// A coded error reaches the page as its code, which the page words
 		// in the person's language.
 		MarshalError: app.MarshalError,
+		// Signals are taken below, where no person is asked.
+		DisableDefaultSignalHandler: true,
 		// A quit that closes no window first is held the same way.
 		ShouldQuit: func() bool { return !closing.Hold() },
 		Services: []application.Service{
@@ -179,6 +183,13 @@ func main() {
 			e.Cancel()
 		}
 	})
+	signals := make(chan os.Signal, 2)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	go func() {
+		for range signals {
+			closing.Signal()
+		}
+	}()
 	err = wails.Run()
 	if closeErr := db.Close(); closeErr != nil {
 		log.Print(closeErr)

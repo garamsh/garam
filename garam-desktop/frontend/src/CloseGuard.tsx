@@ -1,50 +1,41 @@
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-} from "@garam/design/ui/alert-dialog";
-import { Button } from "@garam/design/ui/button";
 import { useEffect, useState } from "react";
 
-import { keepCowork } from "./Cowork";
-import { useT } from "./i18n";
+import { accountNow, keepCowork, strandedCowork, type Written } from "./Cowork";
 import type { Core } from "./place";
+import { UnsavedDialog } from "./UnsavedDialog";
 
 // Closing the app writes what Cowork still holds, and asks only where
-// that cannot be kept.
+// that cannot be kept. A signalled quit asks nothing.
 export function CloseGuard({ core }: { core: Core }) {
-  const t = useT();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<Written[]>();
+  const ask = async (quiet: boolean) => {
+    const account = await accountNow(core);
+    const all = await keepCowork(core, account);
+    if (all || quiet) return core.close();
+    setAsking(strandedCowork(core, account));
+  };
   useEffect(
     () =>
-      core.onClosing(() => {
+      core.onClosing((quiet) => {
         void core.closingHeard();
-        void keepCowork(core).then((all) =>
-          all ? core.close() : setAsking(true),
-        );
+        if (quiet) setAsking(undefined);
+        void ask(quiet);
       }),
     [core],
   );
-  const stay = () => {
-    setAsking(false);
-    void core.closingStay();
-  };
   return (
-    <AlertDialog open={asking} onOpenChange={(open) => !open && stay()}>
-      <AlertDialogContent>
-        <AlertDialogTitle>{t("shell.unsaved.title")}</AlertDialogTitle>
-        <AlertDialogDescription>
-          {t("shell.unsaved.about")}
-        </AlertDialogDescription>
-        <div className="flex justify-end gap-2">
-          <AlertDialogCancel>{t("shell.unsaved.stay")}</AlertDialogCancel>
-          <Button variant="destructive" onClick={() => void core.close()}>
-            {t("shell.unsaved.close")}
-          </Button>
-        </div>
-      </AlertDialogContent>
-    </AlertDialog>
+    <UnsavedDialog
+      open={!!asking}
+      about="shell.unsaved.about"
+      goLabel="shell.unsaved.close"
+      written={asking ?? []}
+      copy={core.copy}
+      stay={() => {
+        setAsking(undefined);
+        void core.closingStay();
+      }}
+      go={() => void core.close()}
+      discarded={() => void ask(false)}
+    />
   );
 }

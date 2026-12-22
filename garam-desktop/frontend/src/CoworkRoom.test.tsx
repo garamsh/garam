@@ -42,6 +42,7 @@ const show = (space: CoworkSpace) =>
       openLink={() => {}}
       core={{ coworkSpace: () => space }}
       space="acme"
+      account="grn:user:sam"
       title="Acme"
     />,
   );

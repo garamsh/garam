@@ -19,7 +19,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const sam = { name: "Sam", orgs: [{ id: "o1", name: "Acme" }] };
+const sam = { id: "grn:user:sam", name: "Sam", orgs: [{ id: "o1", name: "Acme" }] };
 
 test("the profile shows the name and organizations and signs out", () => {
   const signOut = vi.fn();
@@ -126,7 +126,7 @@ test("the profile of a person in no organization leaves the line out", () => {
   render(
     <Profile
       signedIn
-      person={{ name: "Sam", orgs: [] }}
+      person={{ id: "grn:user:sam", name: "Sam", orgs: [] }}
       signIn={() => {}}
       signOut={() => {}}
     />,

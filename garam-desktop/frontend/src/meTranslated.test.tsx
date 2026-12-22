@@ -154,7 +154,7 @@ test("Look and language is in Korean", async () => {
   expect(screen.getByText("언어")).toBeTruthy();
 });
 
-test("the six sections of Settings are named in Korean", () => {
+test("the seven sections of Settings are named in Korean", () => {
   korean(
     <Settings
       core={stubCore()}
@@ -176,5 +176,13 @@ test("the six sections of Settings are named in Korean", () => {
     within(nav)
       .getAllByRole("button")
       .map((one) => one.textContent),
-  ).toEqual(["프로필", "AI 계정", "알림", "화면과 언어", "커넥터", "고급"]);
+  ).toEqual([
+    "프로필",
+    "AI 계정",
+    "알림",
+    "화면과 언어",
+    "커넥터",
+    "이 PC의 그룹",
+    "고급",
+  ]);
 });

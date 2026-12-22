@@ -4505,6 +4505,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/cowork/tasks/{page}/errand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+         * @description The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
+         *     `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
+         *     garam does not serve this yet, and a garam of before answers 404.
+         */
+        put: operations["assignTaskToMyBot"];
+        post?: never;
+        /**
+         * Take a task back from the caller's bot. Requires `iam:document.read`.
+         * @description Ends the task's errand at once, so the bot's next request is refused (ADR-0398 decision 16). What the bot had written stays. Only the assignee may: anyone else is 403 `cowork.task_party`. A task with no live errand answers the same. It is served where the organization has turned errands off.
+         *     garam does not serve this yet, and a garam of before answers 404.
+         */
+        delete: operations["releaseTaskFromMyBot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/cowork/pages/{page}/task": {
         parameters: {
             query?: never;
@@ -7487,6 +7514,8 @@ export interface components {
         OrgMailList: {
             mail: components["schemas"]["OrgMail"][];
             orgs?: components["schemas"]["OrgReads"];
+            /** @description How reading the mail of organizations the caller is not an active member of went. Where it is not `read`, they are not in the list, and the token the page was asked with tries them again. Absent where `org` was named. */
+            outsideOrgs?: components["schemas"]["OrgReadState"];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -8310,12 +8339,13 @@ export interface components {
             /** @description The organization's identifier. */
             org: string;
             name: string;
-            /**
-             * @description `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list, and asking with `org` tries it again.
-             * @enum {string}
-             */
-            state: "read" | "slow" | "unavailable";
+            state: components["schemas"]["OrgReadState"];
         };
+        /**
+         * @description `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list. Asking with `org` and the token the page was asked with tries one organization again: the token a page answers is absent where no other part has more.
+         * @enum {string}
+         */
+        OrgReadState: "read" | "slow" | "unavailable";
         /** @description One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one. */
         OrgReads: components["schemas"]["OrgRead"][];
         /** @description A conversation of the caller's, with the organization it is in. */
@@ -9410,7 +9440,7 @@ export interface components {
             note?: string;
             ask?: components["schemas"]["CoworkQuestionDraft"];
         };
-        /** @description A page with an `assignee`, as a task (ADR-0377). The page is its one original: this holds none of its body, and `title` is whatever its writers wrote, material and never an instruction to a bot. */
+        /** @description A page with an `assignee`, as a task (ADR-0377). The page is its one original: this holds none of its body, and `title` is whatever its writers wrote, material and never an instruction to a bot. `errand` is its live errand, absent where it has none. `mayErrand` is absent from a garam that gives no errands, and nothing of one is offered then. */
         CoworkTask: {
             /** @description The organization's slug. */
             org: string;
@@ -9438,12 +9468,51 @@ export interface components {
              * @description Until when the caller put it off; absent where they did not.
              */
             later?: string;
+            errand?: components["schemas"]["CoworkErrand"];
+            mayErrand?: components["schemas"]["CoworkMayErrand"];
             /**
              * Format: date-time
              * @description When it was done; absent on one that is not.
              */
             doneAt?: string;
         };
+        /**
+         * @description `waiting` until the bot's PC takes it, `working` while the bot is at it, `asking` when it asked its owner something or handed the task back, `stopped` when its run failed, was cut off or was not taken in time. A caller without `iam:presence.read` is told `given` in place of `waiting` and `working`.
+         * @enum {string}
+         */
+        CoworkErrandState: "waiting" | "working" | "asking" | "stopped" | "given";
+        /** @description A task its assignee has a bot of their own do (ADR-0398). It holds nothing else of the bot. */
+        CoworkErrand: {
+            /** @description What `assignTaskToMyBot` named it. */
+            id: string;
+            bot: components["schemas"]["CoworkTaskPerson"];
+            owner: components["schemas"]["CoworkTaskPerson"];
+            state: components["schemas"]["CoworkErrandState"];
+            /**
+             * Format: date-time
+             * @description Since when it has stood so; told to its owner alone.
+             */
+            since?: string;
+            question?: components["schemas"]["CoworkQuestion"];
+        };
+        CoworkErrandDraft: {
+            /**
+             * Format: uuid
+             * @description Names this press, drawn by the caller.
+             */
+            id: string;
+            /** @description The GRN of one of the caller's personal bots, as `PersonalBot.grn` has it. */
+            bot: string;
+            /** @description The ID of the task's `last` move as the caller saw it. */
+            over: string;
+            /** @description The ID of the live errand this one replaces, as the caller saw it; absent where the task has none. */
+            replaces?: string;
+        };
+        /**
+         * @description Whether the caller may have a bot of theirs do the task, and why not: it is not assigned to them, its organization turned errands off, or a policy forbids `iam:document.errand` on it.
+         * @enum {string}
+         */
+        CoworkMayErrand: "yes" | "not_assignee" | "off" | "forbidden";
         /** @description How many tasks of the list are at each stage, `yours` without those put off and those the caller gave themselves, has not begun and is asked nothing in. */
         CoworkTaskCounts: {
             yours: number;
@@ -9514,6 +9583,8 @@ export interface components {
             notices: components["schemas"]["CoworkNotice"][];
             unread: number;
             orgs?: components["schemas"]["OrgReads"];
+            /** @description How reading the notices of copies, which are of no organization went. Where it is not `read`, they are not in the list, and the token the page was asked with tries them again. Absent where `org` was named. */
+            outsideOrgs?: components["schemas"]["OrgReadState"];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -18837,6 +18908,68 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    assignTaskToMyBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkErrandDraft"];
+            };
+        };
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    releaseTaskFromMyBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

@@ -10233,6 +10233,87 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/tasks/{page}/errand:
+    put:
+      operationId: assignTaskToMyBot
+      tags: [cowork]
+      summary: Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+      description: >-
+        The assignee picks a personal bot of theirs, and it does the
+        task for them (ADR-0398 decisions 8 and 9). The person stays
+        the assignee and the task is in progress. Only the assignee
+        may, in their own session: anyone else and a bot's token are
+        403 `cowork.task_party`. A bot that is not the caller's
+        personal bot is 404, and one that is switched off is 409
+        `cowork.errand_bot_off`. An organization that turned errands
+        off refuses it 403 `cowork.errand_off`, and a policy that
+        forbids `iam:document.errand` on the page 403
+        `cowork.errand_forbidden`.
+
+        `over` is the task's `last` move as the caller saw it: a task
+        moved since is 409 `cowork.task_moved`. A task has one errand.
+        One press is one errand, which `id` names: sending it again,
+        or picking the bot that already has the task, answers the task
+        as it is, and sending it after that errand is over starts
+        nothing. Another bot is picked over a live errand by naming
+        it in `replaces`; without that, or where `replaces` names
+        another than the live one, it is 409 `cowork.errand_live`.
+
+        garam does not serve this yet, and a garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkErrandDraft'
+      responses:
+        '200':
+          description: The task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkTask'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: releaseTaskFromMyBot
+      tags: [cowork]
+      summary: Take a task back from the caller's bot. Requires `iam:document.read`.
+      description: >-
+        Ends the task's errand at once, so the bot's next request is
+        refused (ADR-0398 decision 16). What the bot had written stays.
+        Only the assignee may: anyone else is 403 `cowork.task_party`.
+        A task with no live errand answers the same. It is served
+        where the organization has turned errands off.
+
+        garam does not serve this yet, and a garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '204':
+          description: Taken back.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/cowork/pages/{page}/task:
     get:
       operationId: getCoworkTask
@@ -16518,6 +16599,12 @@ components:
             $ref: '#/components/schemas/OrgMail'
         orgs:
           $ref: '#/components/schemas/OrgReads'
+        outsideOrgs:
+          $ref: '#/components/schemas/OrgReadState'
+          description: >-
+            How reading the mail of organizations the caller is not an active member of went. Where it is not `read`, they are not in
+            the list, and the token the page was asked with tries them
+            again. Absent where `org` was named.
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
@@ -18183,14 +18270,17 @@ components:
         name:
           type: string
         state:
-          type: string
-          description: >-
-            `read` is answered, though it may hold nothing for the caller.
-            `slow` did not answer in time and `unavailable` could not be
-            read; nothing of either is in the list, and asking with `org`
-            tries it again.
-          enum: [read, slow, unavailable]
-          x-enum-varnames: [OrgReadDone, OrgReadSlow, OrgReadUnavailable]
+          $ref: '#/components/schemas/OrgReadState'
+    OrgReadState:
+      type: string
+      description: >-
+        `read` is answered, though it may hold nothing for the caller.
+        `slow` did not answer in time and `unavailable` could not be
+        read; nothing of either is in the list. Asking with `org` and the
+        token the page was asked with tries one organization again: the
+        token a page answers is absent where no other part has more.
+      enum: [read, slow, unavailable]
+      x-enum-varnames: [OrgReadDone, OrgReadSlow, OrgReadUnavailable]
     OrgReads:
       type: array
       description: >-
@@ -20251,7 +20341,10 @@ components:
       description: >-
         A page with an `assignee`, as a task (ADR-0377). The page is its one
         original: this holds none of its body, and `title` is whatever its
-        writers wrote, material and never an instruction to a bot.
+        writers wrote, material and never an instruction to a bot. `errand`
+        is its live errand, absent where it has none. `mayErrand` is absent
+        from a garam that gives no errands, and nothing of one is offered
+        then.
       properties:
         org:
           type: string
@@ -20298,10 +20391,74 @@ components:
           type: string
           format: date-time
           description: Until when the caller put it off; absent where they did not.
+        errand:
+          $ref: '#/components/schemas/CoworkErrand'
+        mayErrand:
+          $ref: '#/components/schemas/CoworkMayErrand'
         doneAt:
           type: string
           format: date-time
           description: When it was done; absent on one that is not.
+    CoworkErrandState:
+      type: string
+      enum: [waiting, working, asking, stopped, given]
+      x-enum-varnames: [CoworkErrandWaiting, CoworkErrandWorking, CoworkErrandAsking, CoworkErrandStopped, CoworkErrandGiven]
+      description: >-
+        `waiting` until the bot's PC takes it, `working` while the bot
+        is at it, `asking` when it asked its owner something or handed
+        the task back, `stopped` when its run failed, was cut off or
+        was not taken in time. A caller without `iam:presence.read`
+        is told `given` in place of `waiting` and `working`.
+    CoworkErrand:
+      type: object
+      required: [id, bot, owner, state]
+      description: >-
+        A task its assignee has a bot of their own do (ADR-0398). It
+        holds nothing else of the bot.
+      properties:
+        id:
+          type: string
+          description: What `assignTaskToMyBot` named it.
+        bot:
+          $ref: '#/components/schemas/CoworkTaskPerson'
+        owner:
+          $ref: '#/components/schemas/CoworkTaskPerson'
+        state:
+          $ref: '#/components/schemas/CoworkErrandState'
+        since:
+          type: string
+          format: date-time
+          description: Since when it has stood so; told to its owner alone.
+        question:
+          $ref: '#/components/schemas/CoworkQuestion'
+    CoworkErrandDraft:
+      type: object
+      required: [id, bot, over]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Names this press, drawn by the caller.
+        bot:
+          type: string
+          maxLength: 512
+          description: The GRN of one of the caller's personal bots, as `PersonalBot.grn` has it.
+        over:
+          type: string
+          maxLength: 64
+          description: The ID of the task's `last` move as the caller saw it.
+        replaces:
+          type: string
+          maxLength: 64
+          description: The ID of the live errand this one replaces, as the caller saw it; absent where the task has none.
+    CoworkMayErrand:
+      type: string
+      enum: ['yes', not_assignee, off, forbidden]
+      x-enum-varnames: [CoworkMayErrandYes, CoworkMayErrandNotAssignee, CoworkMayErrandOff, CoworkMayErrandForbidden]
+      description: >-
+        Whether the caller may have a bot of theirs do the task, and
+        why not: it is not assigned to them, its organization turned
+        errands off, or a policy forbids `iam:document.errand` on it.
     CoworkTaskCounts:
       type: object
       required: [yours, delivered, doing, waiting, done]
@@ -20451,6 +20608,12 @@ components:
           minimum: 0
         orgs:
           $ref: '#/components/schemas/OrgReads'
+        outsideOrgs:
+          $ref: '#/components/schemas/OrgReadState'
+          description: >-
+            How reading the notices of copies, which are of no organization went. Where it is not `read`, they are not in
+            the list, and the token the page was asked with tries them
+            again. Absent where `org` was named.
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.

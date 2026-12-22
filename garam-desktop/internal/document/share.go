@@ -56,16 +56,6 @@ type Recipient struct {
 	Org  string `json:"org"`
 }
 
-// Comment is one thing said about a shared page.
-type Comment struct {
-	ID     string    `json:"id"`
-	Author string    `json:"author"`
-	Name   string    `json:"name"`
-	Bot    bool      `json:"bot"`
-	Body   string    `json:"body"`
-	At     time.Time `json:"at"`
-}
-
 // PageSharing is who a page is shared with, who it may be shared with
 // and what is said about it. PublicLink is where an organization's
 // published page is read, empty where it is not published. Shared says
@@ -81,6 +71,10 @@ type PageSharing struct {
 	SyncedAt   *time.Time  `json:"syncedAt,omitempty"`
 	Bytes      int64       `json:"bytes"`
 	Limit      int64       `json:"limit"`
+	// EarlierComments is set by the share that made a personal page's
+	// copy where this PC holds comments on the page: the copy is not
+	// given them.
+	EarlierComments bool `json:"earlierComments,omitempty"`
 }
 
 // ExportFormat is a file a page is exported to; a PDF is the HTML the
@@ -197,6 +191,8 @@ type SharedCopy struct {
 	SyncedAt  time.Time `json:"syncedAt"`
 	Shares    []Share   `json:"shares"`
 	Comments  []Comment `json:"comments"`
+	// CommentsState is nil from a server that does not count them.
+	CommentsState *CommentsState `json:"commentsState,omitempty"`
 }
 
 // SharedCopies are the person's copies without their bodies, and what

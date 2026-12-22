@@ -1,0 +1,196 @@
+package document
+
+import (
+	"time"
+	"unicode/utf16"
+
+	"github.com/garamsh/garam/lib/cowork"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// The comments of a Cowork page (ADR-0379), in the JSON of the
+// platform's comment operations, so an organization's page, one shared
+// with the person and a page of this PC answer alike.
+
+// CommentedPage names a page whose comments are read and written: one
+// shared with the person by Share, one of the organization Space by
+// Page, and where both are empty the person's own page Page.
+type CommentedPage struct {
+	Space string `json:"space,omitempty"`
+	Page  string `json:"page,omitempty"`
+	Share string `json:"share,omitempty"`
+}
+
+// Comment is one thing said about a page. Thread is the conversation it
+// is in, by its first comment's ID.
+type Comment struct {
+	ID       string     `json:"id"`
+	Thread   string     `json:"thread,omitempty"`
+	Author   string     `json:"author"`
+	Name     string     `json:"name"`
+	Bot      bool       `json:"bot"`
+	Body     string     `json:"body"`
+	At       time.Time  `json:"at"`
+	EditedAt *time.Time `json:"editedAt,omitempty"`
+	// Deleted marks the first comment of a conversation that was deleted
+	// and still has replies.
+	Deleted  bool               `json:"deleted,omitempty"`
+	Resolved *CommentResolution `json:"resolved,omitempty"`
+	// Unreached is whom it mentions that may not read the page.
+	Unreached []string `json:"unreached,omitempty"`
+}
+
+// CommentResolution is who resolved a conversation and when.
+type CommentResolution struct {
+	By CommentPerson `json:"by"`
+	At time.Time     `json:"at"`
+}
+
+// CommentPerson is a person or bot by ID, with a name where one is
+// kept.
+type CommentPerson struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Bot  bool   `json:"bot"`
+}
+
+// CommentPlace is the words a conversation is on. Without Start they
+// are gone from the body.
+type CommentPlace struct {
+	Quote string `json:"quote"`
+	Start *int   `json:"start,omitempty"`
+	End   *int   `json:"end,omitempty"`
+	Block string `json:"block,omitempty"`
+}
+
+// CommentThread is one conversation; without a Place it is about the
+// page as a whole.
+type CommentThread struct {
+	ID     string        `json:"id"`
+	First  Comment       `json:"first"`
+	Count  int           `json:"count"`
+	LastAt time.Time     `json:"lastAt"`
+	Place  *CommentPlace `json:"place,omitempty"`
+	// Unshared marks one this PC alone holds while its page is shared.
+	Unshared bool `json:"unshared,omitempty"`
+}
+
+// CopiedThread is a conversation as it was read from a page's shared
+// copy, with everything said in it.
+type CopiedThread struct {
+	Thread   CommentThread
+	Comments []Comment
+}
+
+// CommentList is one page of a page's conversations. Threads is nil
+// from a server that does not answer conversations. Version is the
+// page's whose body the places are in, and Revision moves with every
+// comment.
+type CommentList struct {
+	Threads  []CommentThread `json:"threads"`
+	Comments []Comment       `json:"comments"`
+	Version  int             `json:"version"`
+	Revision int64           `json:"revision"`
+	Next     string          `json:"nextPageToken,omitempty"`
+}
+
+// CommentQuery picks what a list of comments answers: the open
+// conversations or the resolved ones, or the one Thread with everything
+// said in it.
+type CommentQuery struct {
+	Thread   string `json:"thread,omitempty"`
+	Resolved bool   `json:"resolved,omitempty"`
+	After    string `json:"after,omitempty"`
+}
+
+// CommentPlaceDraft is the words a new conversation is on. A screen
+// says At, where they start in the body of Version; whoever sees no
+// offsets says more of the text beside them.
+type CommentPlaceDraft struct {
+	Quote   string `json:"quote"`
+	Before  string `json:"before,omitempty"`
+	After   string `json:"after,omitempty"`
+	Block   string `json:"block,omitempty"`
+	Version int    `json:"version,omitempty"`
+	At      *int   `json:"at,omitempty"`
+}
+
+// CommentDraft is a comment to be made: a reply in Thread, or the first
+// of a conversation on Place or on the page as a whole.
+type CommentDraft struct {
+	Body   string             `json:"body"`
+	Thread string             `json:"thread,omitempty"`
+	Place  *CommentPlaceDraft `json:"place,omitempty"`
+}
+
+// CommentChange is a comment's new words, or whether its conversation
+// is resolved: one of the two.
+type CommentChange struct {
+	Body     *string `json:"body,omitempty"`
+	Resolved *bool   `json:"resolved,omitempty"`
+}
+
+// CommentsState is how many conversations of a page are open, and a
+// revision that moves with every comment.
+type CommentsState struct {
+	Open     int   `json:"open"`
+	Revision int64 `json:"revision"`
+}
+
+// CarriedPlace is where at, a place with its offsets in from, stands in
+// to, and what is kept of its words: the quote as it was answered, with
+// the text that stands beside them in from.
+func CarriedPlace(from, to string, at CommentPlace) (cowork.Span, cowork.Quote) {
+	b := utf16.Encode([]rune(from))
+	span := cowork.Span{Start: min(max(*at.Start, 0), len(b))}
+	span.End = min(max(*at.End, span.Start), len(b))
+	quote := cowork.Quote{Text: at.Quote}
+	// Pin reads the sides of the words standing there, which may have
+	// been edited since the conversation began.
+	held := cowork.Quote{Text: string(utf16.Decode(b[span.Start:span.End]))}
+	if _, read, err := cowork.Pin(from, held, cowork.Hint{At: &span.Start}); err == nil {
+		quote, quote.Text = read, at.Quote
+	}
+	return cowork.Carry(span, Runs(from, to)), quote
+}
+
+// Coded says whether err carries the code, as a refusal of the
+// platform does.
+func Coded(err error, code string) bool {
+	got, _, ok := errorx.CodeOf(err)
+	return ok && got == code
+}
+
+// The codes of the refusals that are told apart.
+const (
+	CodeUnknownComment = "cowork.unknown_comment"
+	CodeCopyComments   = "cowork.copy_comments"
+	// CodeUnsupported is a server without the route asked.
+	CodeUnsupported = "server.unsupported"
+)
+
+// ErrUnsupported is a server without the route asked.
+var ErrUnsupported = errorx.NewWithCode(errorx.KindUnknown, CodeUnsupported,
+	"the server does not have this yet", nil)
+
+// The refusals of a comment, under the platform's codes (ADR-0379).
+var (
+	ErrUnknownComment = errorx.NewWithCode(errorx.KindNotFound, CodeUnknownComment,
+		"there is no such comment on this page", nil)
+	ErrCommentAuthor = errorx.NewWithCode(errorx.KindPermissionDenied, "cowork.comment_author",
+		"a comment is its writer's to change", nil)
+	ErrThreadResolved = errorx.NewWithCode(errorx.KindFailedPrecondition, "cowork.thread_resolved",
+		"the conversation is resolved: reopen it first", nil)
+	ErrThread = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.thread",
+		"this comment began no conversation", nil)
+	ErrThreads = errorx.NewWithCode(errorx.KindResourceExhausted, "cowork.threads",
+		"the page holds as many comments as it can", nil)
+	// ErrPlaceGone is cowork.ErrPlaceGone as the platform answers it,
+	// with 409, so the screen reads the page again.
+	ErrPlaceGone = errorx.WrapWithCode(cowork.ErrPlaceGone, "cowork.place_gone",
+		"the page does not hold those words there: read it again", nil, errorx.KindFailedPrecondition)
+	// ErrCopyComments refuses deleting a copy over an older revision of
+	// its comments than the latest.
+	ErrCopyComments = errorx.NewWithCode(errorx.KindFailedPrecondition, CodeCopyComments,
+		"something was said on the shared page since this PC read it", nil)
+)

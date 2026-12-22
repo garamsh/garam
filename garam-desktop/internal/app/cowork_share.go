@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
@@ -67,10 +68,12 @@ type SharedCopies interface {
 	SharedCopies(ctx context.Context) (document.SharedCopies, error)
 	SharedCopy(ctx context.Context, source string) (document.SharedCopy, error)
 	PutSharedCopy(ctx context.Context, source, name, body string, version int) (document.SharedCopy, error)
-	DeleteSharedCopy(ctx context.Context, source string) error
+	DeleteSharedCopy(ctx context.Context, source string, commentsRevision *int64) error
 	SetSharedCopyShares(ctx context.Context, source string, shares []document.ShareDraft) (document.SharedCopy, error)
 	CommentSharedCopy(ctx context.Context, source, body string) error
 	CoworkRecipients(ctx context.Context) ([]document.Recipient, error)
+	Me(ctx context.Context) (account.Person, error)
+	CommentCalls
 }
 
 var (
@@ -97,15 +100,18 @@ type CoworkShareService struct {
 	nodes  document.NodeStore
 	copies SharedCopies
 	states ShareStates
+	own    OwnComments
 	emit   func(event string, data any)
 	wake   chan struct{}
+	// mu keeps a sync and a change of who a page is shared with apart.
+	mu sync.Mutex
 }
 
 // NewCoworkShareService returns the service over the personal Cowork,
-// the platform's copies and this PC's record of them, which sends the
-// page each change a sync makes through emit.
-func NewCoworkShareService(nodes document.NodeStore, copies SharedCopies, states ShareStates, emit func(event string, data any)) *CoworkShareService {
-	return &CoworkShareService{nodes: nodes, copies: copies, states: states, emit: emit, wake: make(chan struct{}, 1)}
+// the platform's copies, this PC's record of them and the comments it
+// keeps, which sends the page each change a sync makes through emit.
+func NewCoworkShareService(nodes document.NodeStore, copies SharedCopies, states ShareStates, own OwnComments, emit func(event string, data any)) *CoworkShareService {
+	return &CoworkShareService{nodes: nodes, copies: copies, states: states, own: own, emit: emit, wake: make(chan struct{}, 1)}
 }
 
 // page reads a personal page that is shared and exported.
@@ -137,7 +143,7 @@ func (s *CoworkShareService) CoworkSharing(ctx context.Context, id string) (docu
 	}
 	c, err := s.copies.SharedCopy(ctx, id)
 	if errorx.KindOf(err) == errorx.KindNotFound {
-		return out, s.states.Forget(ctx, id)
+		return out, s.gone(ctx, id)
 	}
 	if err != nil {
 		return document.PageSharing{}, err
@@ -153,35 +159,57 @@ func (s *CoworkShareService) CoworkSharing(ctx context.Context, id string) (docu
 }
 
 // SetCoworkShares sets who a personal page is shared with. The first
-// share keeps a copy of the page on the platform; sharing it with no
-// one deletes the copy.
+// share keeps a copy of the page on the platform, without the comments
+// made before; sharing it with no one brings the copy's comments home
+// and deletes it.
 func (s *CoworkShareService) SetCoworkShares(ctx context.Context, id string, shares []document.ShareDraft) (document.PageSharing, error) {
 	n, err := s.page(ctx, id)
 	if err != nil {
 		return document.PageSharing{}, err
 	}
-	if len(shares) == 0 {
-		if err := s.copies.DeleteSharedCopy(ctx, id); err != nil {
-			return document.PageSharing{}, err
-		}
-		if err := s.states.Forget(ctx, id); err != nil {
-			return document.PageSharing{}, err
-		}
-		return s.CoworkSharing(ctx, id)
-	}
-	states, err := s.states.Shared(ctx)
+	earlier, err := s.change(ctx, n, shares)
 	if err != nil {
 		return document.PageSharing{}, err
 	}
-	if _, shared := states[id]; !shared {
+	out, err := s.CoworkSharing(ctx, id)
+	out.EarlierComments = earlier
+	return out, err
+}
+
+// change makes shares who the page n is shared with, and says whether
+// this shared it for the first time over comments kept on this PC.
+func (s *CoworkShareService) change(ctx context.Context, n document.Node, shares []document.ShareDraft) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(shares) == 0 {
+		return false, s.unshare(ctx, n.ID)
+	}
+	states, err := s.states.Shared(ctx)
+	if err != nil {
+		return false, err
+	}
+	earlier := false
+	if _, shared := states[n.ID]; !shared {
+		if earlier, err = s.commented(ctx, n.ID); err != nil {
+			return false, err
+		}
 		if err := s.makeCopy(ctx, n); err != nil {
-			return document.PageSharing{}, err
+			return false, err
 		}
 	}
-	if _, err := s.copies.SetSharedCopyShares(ctx, id, shares); err != nil {
-		return document.PageSharing{}, err
+	_, err = s.copies.SetSharedCopyShares(ctx, n.ID, shares)
+	return earlier, err
+}
+
+// commented says whether this PC holds a comment on the page.
+func (s *CoworkShareService) commented(ctx context.Context, id string) (bool, error) {
+	for _, resolved := range []bool{false, true} {
+		list, err := s.own.Conversations(ctx, id, document.CommentQuery{Resolved: resolved})
+		if err != nil || len(list.Threads) > 0 {
+			return err == nil, err
+		}
 	}
-	return s.CoworkSharing(ctx, id)
+	return false, nil
 }
 
 // makeCopy keeps the first copy of the page n. A copy this PC forgot,
@@ -240,18 +268,40 @@ func (s *CoworkShareService) SyncCoworkShares(ctx context.Context) error {
 		return err
 	}
 	var first error
-	for id, state := range states {
-		if err := s.sync(ctx, id, state); err != nil && first == nil {
+	for id := range states {
+		if err := s.syncShared(ctx, id); err != nil && first == nil {
 			first = err
 		}
 	}
 	return first
 }
 
+// syncShared syncs the page id if it is still shared.
+func (s *CoworkShareService) syncShared(ctx context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	states, err := s.states.Shared(ctx)
+	if err != nil {
+		return err
+	}
+	state, shared := states[id]
+	if !shared {
+		return nil
+	}
+	return s.sync(ctx, id, state)
+}
+
+// sync brings one shared page and its copy in step. s.mu is held.
 func (s *CoworkShareService) sync(ctx context.Context, id string, state document.ShareState) error {
 	n, err := s.nodes.Node(ctx, id)
 	if errors.Is(err, document.ErrUnknownNode) {
-		if err := s.copies.DeleteSharedCopy(ctx, id); err != nil {
+		// A page without a title is no node either, and neither is one
+		// whose file did not open: their copies stay.
+		deleted, err := s.own.PageDeleted(ctx, id)
+		if err != nil || !deleted {
+			return err
+		}
+		if err := s.copies.DeleteSharedCopy(ctx, id, nil); err != nil {
 			return err
 		}
 		return s.states.Forget(ctx, id)
@@ -264,10 +314,19 @@ func (s *CoworkShareService) sync(ctx context.Context, id string, state document
 	}
 	c, err := s.copies.SharedCopy(ctx, id)
 	if errorx.KindOf(err) == errorx.KindNotFound {
-		return s.states.Forget(ctx, id)
+		return s.gone(ctx, id)
 	}
 	if err != nil {
 		return err
+	}
+	if c.CommentsState != nil {
+		news, err := s.own.CopyState(ctx, id, *c.CommentsState)
+		if err != nil {
+			return err
+		}
+		if news {
+			s.emit(CoworkChanged, CoworkNamed{Node: id})
+		}
 	}
 	if c.Version != state.Version {
 		// A recipient wrote. Where both changed the same place, the

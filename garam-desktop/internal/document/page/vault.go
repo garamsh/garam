@@ -108,6 +108,7 @@ func pageName(id string) string           { return id + ext }
 func versionName(id string, n int) string { return id + ".v" + strconv.Itoa(n) + ext }
 func fileName(id string) string           { return id + ".file" + ext }
 func logName(id string) string            { return id + ".log" + ext }
+func commentsName(id string) string       { return id + ".comments" + ext }
 
 func (v *Vault) put(name, id, column string, number int, plain []byte) error {
 	sealed, err := v.sealer.seal(id, column, number, plain)
@@ -245,8 +246,19 @@ func (v *Vault) PutLog(id string, data []byte) error {
 // Log opens a chat room's log: fs.ErrNotExist where it has none.
 func (v *Vault) Log(id string) ([]byte, error) { return v.get(logName(id), id, "log", 0) }
 
-// Remove deletes every file of the page id: its page, versions, file
-// and log, and no file of another ID.
+// PutComments seals what was said about a page.
+func (v *Vault) PutComments(id string, data []byte) error {
+	return v.put(commentsName(id), id, "comments", 0, data)
+}
+
+// Comments opens what was said about a page: fs.ErrNotExist where
+// nothing was.
+func (v *Vault) Comments(id string) ([]byte, error) {
+	return v.get(commentsName(id), id, "comments", 0)
+}
+
+// Remove deletes every file of the page id: its page, versions, file,
+// log and comments, and no file of another ID.
 func (v *Vault) Remove(id string) error {
 	names, err := v.files.names()
 	if err != nil {
@@ -264,10 +276,10 @@ func (v *Vault) Remove(id string) error {
 }
 
 // ownedBy says whether the file name is one of the page id's: the page,
-// a version "<id>.v<n>.cw", its file or its log.
+// a version "<id>.v<n>.cw", its file, its log or its comments.
 func ownedBy(id, name string) bool {
 	switch name {
-	case pageName(id), fileName(id), logName(id):
+	case pageName(id), fileName(id), logName(id), commentsName(id):
 		return true
 	}
 	rest, ok := strings.CutPrefix(name, id+".v")

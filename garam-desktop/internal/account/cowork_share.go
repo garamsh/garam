@@ -222,20 +222,27 @@ func (c *Client) PutSharedCopy(ctx context.Context, source, name, body string, v
 }
 
 // DeleteSharedCopy deletes the copy of the personal page source, which
-// stops sharing it.
-func (c *Client) DeleteSharedCopy(ctx context.Context, source string) error {
+// stops sharing it. With the revision of its comments that this PC has
+// kept, a copy something was said on since is left, and answers
+// document.ErrCopyComments; nil deletes it whatever was said.
+func (c *Client) DeleteSharedCopy(ctx context.Context, source string, commentsRevision *int64) error {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return err
 	}
-	resp, err := api.DeleteCoworkCopyWithResponse(ctx, source, nil)
+	resp, err := api.DeleteCoworkCopyWithResponse(ctx, source,
+		&platformsdk.DeleteCoworkCopyParams{CommentsRevision: commentsRevision})
 	if err != nil {
 		return errorx.Wrap(err, "stop sharing the page", errorx.KindUnavailable)
 	}
-	if resp.StatusCode() != http.StatusNoContent && resp.StatusCode() != http.StatusNotFound {
-		return refusal(resp.HTTPResponse, resp.Body)
+	if resp.StatusCode() == http.StatusNoContent || resp.StatusCode() == http.StatusNotFound {
+		return nil
 	}
-	return nil
+	err = commentRefusal(resp.HTTPResponse, resp.Body)
+	if document.Coded(err, document.CodeCopyComments) {
+		return document.ErrCopyComments
+	}
+	return err
 }
 
 // SetSharedCopyShares sets who the copy of the personal page source is

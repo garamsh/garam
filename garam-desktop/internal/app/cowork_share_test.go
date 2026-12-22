@@ -2,7 +2,10 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -11,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
@@ -24,10 +28,35 @@ import (
 type platformCopies struct {
 	copies map[string]*document.SharedCopy
 	shares map[string][]document.ShareDraft
+	// said is each copy's conversations and revisions its comments'
+	// revision.
+	said      map[string][]document.CopiedThread
+	revisions map[string]int64
+	// sent is everything this PC sent, as the JSON of each call.
+	sent []string
+	// before is asked ahead of each call by its name, and an error it
+	// answers is the call's.
+	before func(call string) error
 }
 
 func newPlatformCopies() *platformCopies {
-	return &platformCopies{copies: map[string]*document.SharedCopy{}, shares: map[string][]document.ShareDraft{}}
+	return &platformCopies{
+		copies: map[string]*document.SharedCopy{}, shares: map[string][]document.ShareDraft{},
+		said: map[string][]document.CopiedThread{}, revisions: map[string]int64{},
+	}
+}
+
+// call records what a call sends and asks before.
+func (p *platformCopies) call(name string, sent ...any) error {
+	data, err := json.Marshal(sent)
+	if err != nil {
+		return err
+	}
+	p.sent = append(p.sent, name+string(data))
+	if p.before != nil {
+		return p.before(name)
+	}
+	return nil
 }
 
 var errNoCopy = errorx.New(errorx.KindNotFound, "this page is not shared")
@@ -42,11 +71,20 @@ func (p *platformCopies) SharedCopies(context.Context) (document.SharedCopies, e
 }
 
 func (p *platformCopies) SharedCopy(_ context.Context, source string) (document.SharedCopy, error) {
+	if err := p.call("read", source); err != nil {
+		return document.SharedCopy{}, err
+	}
 	c, ok := p.copies[source]
 	if !ok {
 		return document.SharedCopy{}, errNoCopy
 	}
 	out := *c
+	out.CommentsState = &document.CommentsState{Revision: p.revisions[source]}
+	for _, t := range p.said[source] {
+		if t.Thread.First.Resolved == nil {
+			out.CommentsState.Open++
+		}
+	}
 	for _, d := range p.shares[source] {
 		out.Shares = append(out.Shares, document.Share{Recipient: d.Recipient, Role: d.Role})
 	}
@@ -54,6 +92,9 @@ func (p *platformCopies) SharedCopy(_ context.Context, source string) (document.
 }
 
 func (p *platformCopies) PutSharedCopy(_ context.Context, source, name, body string, version int) (document.SharedCopy, error) {
+	if err := p.call("put", source, name, body); err != nil {
+		return document.SharedCopy{}, err
+	}
 	c, ok := p.copies[source]
 	switch {
 	case !ok && version != 0:
@@ -74,9 +115,16 @@ func (p *platformCopies) write(source, body string) {
 	c.Body, c.Version, c.Editor = body, c.Version+1, "grn:acme/iam/user/bob"
 }
 
-func (p *platformCopies) DeleteSharedCopy(_ context.Context, source string) error {
+func (p *platformCopies) DeleteSharedCopy(_ context.Context, source string, revision *int64) error {
+	if err := p.call("delete", source, revision); err != nil {
+		return err
+	}
+	if revision != nil && *revision != p.revisions[source] {
+		return document.ErrCopyComments
+	}
 	delete(p.copies, source)
 	delete(p.shares, source)
+	delete(p.said, source)
 	return nil
 }
 
@@ -84,11 +132,107 @@ func (p *platformCopies) SetSharedCopyShares(_ context.Context, source string, s
 	if _, ok := p.copies[source]; !ok {
 		return document.SharedCopy{}, errNoCopy
 	}
+	if err := p.call("share", source, shares); err != nil {
+		return document.SharedCopy{}, err
+	}
 	p.shares[source] = shares
 	return p.SharedCopy(context.Background(), source)
 }
 
 func (p *platformCopies) CommentSharedCopy(context.Context, string, string) error { return nil }
+
+func (p *platformCopies) Me(context.Context) (account.Person, error) {
+	return account.Person{ID: "grn:user:owner"}, nil
+}
+
+// say puts a comment on the copy, in the thread named or in a new one.
+func (p *platformCopies) say(source, thread, author, body string, place *document.CommentPlace) document.Comment {
+	p.revisions[source]++
+	m := document.Comment{
+		ID: fmt.Sprintf("remote-%d", p.revisions[source]), Thread: thread, Author: author, Body: body,
+		At: time.Date(2027, 1, 1, 0, int(p.revisions[source]), 0, 0, time.UTC),
+	}
+	for i, t := range p.said[source] {
+		if t.Thread.ID == thread {
+			p.said[source][i].Comments = append(t.Comments, m)
+			p.said[source][i].Thread.LastAt = m.At
+			return m
+		}
+	}
+	m.Thread = m.ID
+	p.said[source] = append(p.said[source], document.CopiedThread{
+		Thread:   document.CommentThread{ID: m.ID, First: m, Count: 1, LastAt: m.At, Place: place},
+		Comments: []document.Comment{m},
+	})
+	return m
+}
+
+// ListComments answers one conversation or comment a page, so that a
+// reader has to follow the tokens.
+func (p *platformCopies) ListComments(_ context.Context, on document.CommentedPage, q document.CommentQuery) (document.CommentList, error) {
+	if err := p.call("list", on, q); err != nil {
+		return document.CommentList{}, err
+	}
+	c, ok := p.copies[on.Page]
+	if !ok {
+		return document.CommentList{}, errNoCopy
+	}
+	out := document.CommentList{Threads: []document.CommentThread{}, Version: c.Version, Revision: p.revisions[on.Page]}
+	var picked []document.CopiedThread
+	for _, t := range p.said[on.Page] {
+		if q.Thread == t.Thread.ID || q.Thread == "" && (t.Thread.First.Resolved != nil) == q.Resolved {
+			picked = append(picked, t)
+		}
+	}
+	at, _ := strconv.Atoi(q.After)
+	n := len(picked)
+	if q.Thread != "" {
+		if n == 0 {
+			return document.CommentList{}, document.ErrUnknownComment
+		}
+		n = len(picked[0].Comments)
+		out.Threads = append(out.Threads, picked[0].Thread)
+		out.Comments = []document.Comment{picked[0].Comments[at]}
+	} else if at < n {
+		thread := picked[at].Thread
+		if thread.Place != nil {
+			place := *thread.Place
+			thread.Place = &place
+		}
+		out.Threads = append(out.Threads, thread)
+		out.Comments = append([]document.Comment{}, picked[at].Comments...)
+	}
+	if at+1 < n {
+		out.Next = strconv.Itoa(at + 1)
+	}
+	return out, nil
+}
+
+func (p *platformCopies) AddComment(_ context.Context, on document.CommentedPage, d document.CommentDraft) (document.Comment, error) {
+	if err := p.call("comment", on, d); err != nil {
+		return document.Comment{}, err
+	}
+	var place *document.CommentPlace
+	if d.Place != nil {
+		start := *d.Place.At
+		end := start + len(d.Place.Quote)
+		place = &document.CommentPlace{Quote: d.Place.Quote, Start: &start, End: &end}
+	}
+	return p.say(on.Page, d.Thread, "grn:user:owner", d.Body, place), nil
+}
+
+func (p *platformCopies) ChangeComment(_ context.Context, on document.CommentedPage, id string, change document.CommentChange) (document.Comment, error) {
+	if err := p.call("change", on, id, change); err != nil {
+		return document.Comment{}, err
+	}
+	p.revisions[on.Page]++
+	return document.Comment{ID: id}, nil
+}
+
+func (p *platformCopies) DeleteComment(_ context.Context, on document.CommentedPage, id string) error {
+	p.revisions[on.Page]++
+	return p.call("uncomment", on, id)
+}
 
 func (p *platformCopies) CoworkRecipients(context.Context) ([]document.Recipient, error) {
 	return []document.Recipient{{ID: "grn:acme/iam/user/bob", Name: "Bob", Org: "acme"}}, nil
@@ -101,7 +245,7 @@ func TestCoworkShareService_KeepsTheCopyInStepAndTakesInWhatARecipientWrote(t *t
 	require.NoError(t, err)
 	platform := newPlatformCopies()
 	var told []app.CoworkNamed
-	s := app.NewCoworkShareService(store, platform, store.Shares(),
+	s := app.NewCoworkShareService(store, platform, store.Shares(), store,
 		func(_ string, data any) { told = append(told, data.(app.CoworkNamed)) })
 
 	body := "line one\nline two\n"
@@ -172,7 +316,7 @@ func TestCoworkShareService_StopsSharingAPageDeletedForGood(t *testing.T) {
 	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	platform := newPlatformCopies()
-	s := app.NewCoworkShareService(store, platform, store.Shares(), func(string, any) {})
+	s := app.NewCoworkShareService(store, platform, store.Shares(), store, func(string, any) {})
 	page, err := store.CreateNode(ctx, participant.OwnerID, document.NodeDraft{Name: "Gone"})
 	require.NoError(t, err)
 	_, err = s.SetCoworkShares(ctx, page.ID, []document.ShareDraft{{Recipient: "grn:acme/iam/user/bob"}})

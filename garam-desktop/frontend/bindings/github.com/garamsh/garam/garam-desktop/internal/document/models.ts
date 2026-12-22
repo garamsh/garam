@@ -20,15 +20,154 @@ export interface ActionItem {
 }
 
 /**
- * Comment is one thing said about a shared page.
+ * Comment is one thing said about a page. Thread is the conversation it
+ * is in, by its first comment's ID.
  */
 export interface Comment {
     "id": string;
+    "thread"?: string;
     "author": string;
     "name": string;
     "bot": boolean;
     "body": string;
     "at": string;
+    "editedAt"?: string | null;
+
+    /**
+     * Deleted marks the first comment of a conversation that was deleted
+     * and still has replies.
+     */
+    "deleted"?: boolean;
+    "resolved"?: CommentResolution | null;
+
+    /**
+     * Unreached is whom it mentions that may not read the page.
+     */
+    "unreached"?: string[] | null;
+}
+
+/**
+ * CommentChange is a comment's new words, or whether its conversation
+ * is resolved: one of the two.
+ */
+export interface CommentChange {
+    "body"?: string | null;
+    "resolved"?: boolean | null;
+}
+
+/**
+ * CommentDraft is a comment to be made: a reply in Thread, or the first
+ * of a conversation on Place or on the page as a whole.
+ */
+export interface CommentDraft {
+    "body": string;
+    "thread"?: string;
+    "place"?: CommentPlaceDraft | null;
+}
+
+/**
+ * CommentList is one page of a page's conversations. Threads is nil
+ * from a server that does not answer conversations. Version is the
+ * page's whose body the places are in, and Revision moves with every
+ * comment.
+ */
+export interface CommentList {
+    "threads": CommentThread[] | null;
+    "comments": Comment[] | null;
+    "version": number;
+    "revision": number;
+    "nextPageToken"?: string;
+}
+
+/**
+ * CommentPerson is a person or bot by ID, with a name where one is
+ * kept.
+ */
+export interface CommentPerson {
+    "id": string;
+    "name": string;
+    "bot": boolean;
+}
+
+/**
+ * CommentPlace is the words a conversation is on. Without Start they
+ * are gone from the body.
+ */
+export interface CommentPlace {
+    "quote": string;
+    "start"?: number | null;
+    "end"?: number | null;
+    "block"?: string;
+}
+
+/**
+ * CommentPlaceDraft is the words a new conversation is on. A screen
+ * says At, where they start in the body of Version; whoever sees no
+ * offsets says more of the text beside them.
+ */
+export interface CommentPlaceDraft {
+    "quote": string;
+    "before"?: string;
+    "after"?: string;
+    "block"?: string;
+    "version"?: number;
+    "at"?: number | null;
+}
+
+/**
+ * CommentQuery picks what a list of comments answers: the open
+ * conversations or the resolved ones, or the one Thread with everything
+ * said in it.
+ */
+export interface CommentQuery {
+    "thread"?: string;
+    "resolved"?: boolean;
+    "after"?: string;
+}
+
+/**
+ * CommentResolution is who resolved a conversation and when.
+ */
+export interface CommentResolution {
+    "by": CommentPerson;
+    "at": string;
+}
+
+/**
+ * CommentThread is one conversation; without a Place it is about the
+ * page as a whole.
+ */
+export interface CommentThread {
+    "id": string;
+    "first": Comment;
+    "count": number;
+    "lastAt": string;
+    "place"?: CommentPlace | null;
+
+    /**
+     * Unshared marks one this PC alone holds while its page is shared.
+     */
+    "unshared"?: boolean;
+}
+
+/**
+ * CommentedPage names a page whose comments are read and written: one
+ * shared with the person by Share, one of the organization Space by
+ * Page, and where both are empty the person's own page Page.
+ */
+export interface CommentedPage {
+    "space"?: string;
+    "page"?: string;
+    "share"?: string;
+}
+
+/**
+ * CommentsState is how many conversations of a page are open, and a
+ * revision that moves with every comment.
+ */
+export interface CommentsState {
+    "open": number;
+    "revision": number;
 }
 
 /**
@@ -62,6 +201,11 @@ export interface CoworkPage {
      * manage.
      */
     "role": string;
+
+    /**
+     * CommentsState is nil where nothing tells of the page's comments.
+     */
+    "commentsState"?: CommentsState | null;
 }
 
 /**
@@ -385,6 +529,13 @@ export interface PageSharing {
     "syncedAt"?: string | null;
     "bytes": number;
     "limit": number;
+
+    /**
+     * EarlierComments is set by the share that made a personal page's
+     * copy where this PC holds comments on the page: the copy is not
+     * given them.
+     */
+    "earlierComments"?: boolean;
 }
 
 /**

@@ -732,11 +732,24 @@ keyring, and calls the connectors' servers itself.
   `cowork-shares.json` beside the Cowork; the last share stopped
   deletes the copy
   ([ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)).
-- Comments on a page are a flat list, and the last share stopped
-  deletes a copy's with it. Conversations held to the page's words, kept
-  sealed beside a personal page and brought home before its copy is
-  deleted, are decided and not built
-  ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
+- **A page's comments are conversations held to its words**
+  (`CoworkCommentService`,
+  [ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
+  An organization's page and one shared with the person keep them on
+  the platform. A personal page keeps them beside it, sealed under its
+  key in a file named by the page alone, in memory where no keychain
+  answers, deleted for good with the page; every write of the body
+  carries their places. Comments made before a page is shared stay on
+  the PC. While it is shared, new conversations begin on the copy and
+  the page answers both, this PC's own marked as not shared. The last
+  share stopped reads every conversation on the copy, keeps them on the
+  PC with their places carried to its body, and only then deletes the
+  copy, naming the comments' revision; where any of that fails the copy
+  and the share stay. From a server that answers no conversations, each
+  of the copy's flat comments comes home as one about the whole page.
+  No comment wakes a bot.
+- **The screens of those conversations are decided and not built**: the
+  page still shows the flat list.
 - A page has Ask a bot in its header: the person picks a bot of this PC
   and writes a question, and the page goes to the bot as a Markdown file
   of their chat with it, which the rule table records as every send of

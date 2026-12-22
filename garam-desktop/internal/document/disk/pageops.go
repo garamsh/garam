@@ -90,6 +90,7 @@ func (s *Store) coworkPage(p page.Page, body bool) document.CoworkPage {
 	if body {
 		out.Body = &p.Body
 	}
+	out.CommentsState = s.commentsState(p.ID)
 	return out
 }
 
@@ -384,6 +385,7 @@ func (s *Store) PurgePage(_ context.Context, id string) error {
 			return err
 		}
 		delete(s.pages, id)
+		delete(s.said, id)
 	}
 	s.kids = nil
 	return nil

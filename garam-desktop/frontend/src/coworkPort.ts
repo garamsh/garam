@@ -185,7 +185,11 @@ export function coworkPort(
     const choice = chosen(stored.id);
     const sheet = stored.sheet;
     const opens = opensWith(sheet);
-    const collection = !!sheet?.properties?.length || !!opens;
+    // A view is on the page where someone put one there. The table and
+    // the properties of a sheet alone show nothing until a page is inside.
+    const first = sheet?.views?.[0];
+    const collection =
+      (!!first && first.id !== "table") || choice.view === "list";
     return {
       id: stored.id,
       version: stored.version,
@@ -197,7 +201,7 @@ export function coworkPort(
       values: valuesOf(stored),
       valueBy: {},
       sheet: propDefs(sheet),
-      view: opens ?? (collection ? "table" : "list"),
+      view: opens ?? (sheet?.properties?.length ? "table" : "list"),
       collection,
       ...choice,
       order: stored.order,

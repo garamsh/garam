@@ -529,6 +529,40 @@ test("a schedule's attendees and room are changed on its screen", async () => {
   );
 });
 
+test("a page with nothing inside shows no view until one is put on it or a page is made in it", async () => {
+  const space = fakeCowork([
+    coworkNode("Notes", NodeType.NodePage),
+    coworkNode("Plans", NodeType.NodePage),
+    coworkNode("Plans/First", NodeType.NodePage),
+  ]);
+  show(space);
+
+  fireEvent.click(await row("Notes"));
+  await screen.findByRole("textbox", { name: "Title" });
+  expect(screen.queryByRole("tab", { name: "Table" })).toBeNull();
+  fireEvent.keyDown(window, { code: "Digit2", ctrlKey: true, altKey: true });
+  expect(await screen.findByRole("tab", { name: "Table" })).toBeTruthy();
+
+  fireEvent.click(await row("Plans"));
+  expect(await screen.findByRole("tab", { name: "List" })).toBeTruthy();
+});
+
+test("a room and a canvas have their own icons in the tree", async () => {
+  show(
+    fakeCowork([
+      coworkNode("Notes", NodeType.NodePage),
+      coworkNode("Lobby", NodeType.NodeChatRoom),
+      coworkNode("Sketch", NodeType.NodeCanvas),
+    ]),
+  );
+  const icon = async (name: string) =>
+    (await row(name)).querySelector("svg.lucide:not(.lucide-chevron-right)")
+      ?.classList;
+  expect(await icon("Notes")).toContain("lucide-file-text");
+  expect(await icon("Lobby")).toContain("lucide-messages-square");
+  expect(await icon("Sketch")).toContain("lucide-pen-tool");
+});
+
 test("a personal page is shared and exported (screen 09)", async () => {
   const space = sample();
   show(space);

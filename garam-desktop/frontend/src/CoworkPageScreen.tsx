@@ -167,8 +167,10 @@ export function PageScreen({
   const sharing = written ?? sharingRead.data;
   useEffect(() => shared(sharing), [sharing]);
 
+  const shown = useShownView(p.page);
   const page = p.page && {
     ...p.page,
+    ...(shown.picked && { collection: true }),
     // A drawer shows its collection before there is anything in it.
     ...(node?.type === NodeType.NodeDrawer && { collection: true }),
     ...(p.shares.length > 0 && { share: p.shares }),
@@ -187,7 +189,6 @@ export function PageScreen({
       current = false;
     };
   }, [cowork, id, version, sharing, p.shares.length, unshown, recovered]);
-  const shown = useShownView(page);
   const view = shown.view ?? "list";
   const inside = childrenOf(all, id);
 
@@ -396,7 +397,6 @@ export function PageScreen({
         }),
       ),
     applyTemplate: () => {},
-    askBot: () => setDialog("ask"),
     setShare: (grants) =>
       quietly(
         write(p.share(grants ?? [])).then(() => {

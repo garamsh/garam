@@ -5,7 +5,7 @@ import {
   PlusIcon,
   UsersIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ComponentType, type ReactNode, useState } from "react";
 
 import {
   DropdownMenu,
@@ -55,6 +55,7 @@ export function PageTree({
   onOpen,
   onNewPage,
   onMove,
+  iconOf = () => FileTextIcon,
 }: {
   pages: Pages;
   current: string | null;
@@ -66,6 +67,9 @@ export function PageTree({
   onOpen: (id: string) => void;
   onNewPage: (parent: string) => void;
   onMove: (move: TreeMove) => void;
+  // The icon a row's kind has elsewhere in the app: a room, a file and a
+  // canvas are pages of the tree too.
+  iconOf?: (page: Page) => ComponentType<{ className?: string }>;
 }) {
   const { t } = useT();
   const { people, teams } = useEnv();
@@ -145,6 +149,7 @@ export function PageTree({
     const unfolded = shownOpen(p);
     const mark = drop?.id === p.id ? drop.where : null;
     const editable = canEdit(roleOn(p));
+    const Icon = iconOf(p);
     return (
       // A tree owns items and groups, so the list item says nothing.
       <li key={p.id} role="none">
@@ -252,7 +257,7 @@ export function PageTree({
               )}
             />
           </button>
-          <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
+          <Icon className="size-4 shrink-0 text-muted-foreground" />
           <span
             className={cn(
               "min-w-0 flex-1 truncate",

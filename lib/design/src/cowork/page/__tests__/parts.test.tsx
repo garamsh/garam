@@ -300,31 +300,24 @@ describe("an empty page's starting points", () => {
 
   it("lists at most four, and applies the one chosen", async () => {
     const apply = vi.fn();
-    mount(<Templates templates={templates} apply={apply} askBot={() => {}} />);
+    mount(<Templates templates={templates} apply={apply} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
     await userEvent.click(screen.getByRole("button", { name: "Template b" }));
     expect(apply).toHaveBeenCalledWith("b");
   });
 
-  it("starts a bot's line from its own button", async () => {
-    const askBot = vi.fn();
-    mount(<Templates templates={[]} apply={() => {}} askBot={askBot} />);
-    await userEvent.click(screen.getByRole("button", { name: "block.bot" }));
-    expect(askBot).toHaveBeenCalledTimes(1);
-  });
-
-  it("names templates only for an app that keeps them", () => {
-    mount(<Templates templates={[]} apply={() => {}} askBot={() => {}} />);
+  it("names templates only where there are any", () => {
+    mount(<Templates templates={templates} apply={() => {}} />);
     expect(screen.getByText("fromTemplate")).toBeDefined();
-    cleanup();
-    mount(<Templates apply={() => {}} askBot={() => {}} />);
-    expect(screen.queryByText("fromTemplate")).toBeNull();
+    for (const none of [[], undefined]) {
+      cleanup();
+      mount(<Templates templates={none} apply={() => {}} />);
+      expect(screen.queryByText("fromTemplate")).toBeNull();
+    }
   });
 
   it("gives every press 44px with a finger", () => {
-    mount(
-      <Templates templates={templates} apply={() => {}} askBot={() => {}} />,
-    );
+    mount(<Templates templates={templates} apply={() => {}} />);
     expectTouchSized(document.body);
   });
 });

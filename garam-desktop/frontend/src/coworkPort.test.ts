@@ -86,6 +86,28 @@ test("a property of a kind this build has no screen for is kept as unknown", asy
   expect(page.sheet).toEqual([{ id: "x", name: "Later", kind: "unknown" }]);
 });
 
+test("a sheet's properties and its untouched table put no view on a page, and a view put first does", async () => {
+  const space = fakeCowork([coworkNode("Work", NodeType.NodePage)]);
+  const table = { id: "table", name: "table", layout: "table" };
+  const read = async (views: object[]) => {
+    const { version } = await space.pages.get("n-Work");
+    await space.pages.setSheet(
+      "n-Work",
+      {
+        properties: [{ id: "x", name: "Budget", kind: "number" } as never],
+        views: views as never,
+      },
+      version,
+    );
+    return (await port(space).getPage("n-Work")).collection;
+  };
+
+  expect(await read([table])).toBe(false);
+  expect(await read([{ ...table, id: "board", layout: "board" }, table])).toBe(
+    true,
+  );
+});
+
 test("saving the grants sends each one left alone with the role it came with", async () => {
   const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
   const p = port(space);

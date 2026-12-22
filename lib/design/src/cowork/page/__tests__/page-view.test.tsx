@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -9,7 +9,7 @@ import {
   makePage,
   mount,
 } from "../../../testing/cowork";
-import type { Role } from "../../port/model";
+import type { Page, PropDef, Role } from "../../port/model";
 import type { SaveState } from "../header";
 import { PageView, type PageActions } from "../page-view";
 import { MORE_LIMIT } from "../more";
@@ -29,7 +29,6 @@ const actions = (): PageActions => ({
   duplicate: vi.fn(),
   saveTemplate: vi.fn(),
   applyTemplate: vi.fn(),
-  askBot: vi.fn(),
   setShare: vi.fn(),
   setOrgRole: vi.fn(),
   setPublicLink: vi.fn(),
@@ -56,14 +55,18 @@ function view(
     a?: PageActions;
     sheet?: Parameters<typeof PageView>[0]["sheet"];
     sharesUnread?: () => void;
+    at?: Partial<Page>;
+    inside?: Page[];
+    templates?: { id: string; name: string }[];
   } = {},
 ) {
   const a = over.a ?? actions();
   const openHistory = vi.fn();
+  const shown = { ...page, ...over.at };
   const utils = mount(
     <PageView
-      page={page}
-      pages={byId(top, page)}
+      page={shown}
+      pages={byId(top, shown, ...(over.inside ?? []))}
       sheet={over.sheet ?? []}
       role={over.role === undefined ? "manage" : over.role}
       orgDefault="edit"
@@ -75,7 +78,7 @@ function view(
       preview={null}
       openHistory={over.history === false ? undefined : openHistory}
       closePreview={() => {}}
-      templates={[]}
+      templates={over.templates ?? []}
       titleRef={createRef<HTMLDivElement>()}
       sharesUnread={over.sharesUnread}
       actions={a}
@@ -313,6 +316,7 @@ describe("the touch size", () => {
       save: "failed",
       here: ["minji"],
       sheet: [{ id: "s", name: "Status", kind: "status" }],
+      at: { values: { s: "doing" } },
     });
     expectTouchSized(container);
     await userEvent.click(screen.getByRole("button", { name: "more" }));
@@ -371,13 +375,102 @@ describe("what an app leaves out or adds", () => {
 });
 
 describe("the page's properties", () => {
+  const sheet: PropDef[] = [
+    { id: "status", name: "Status", kind: "status" },
+    { id: "assignee", name: "Assignee", kind: "person" },
+    { id: "due", name: "Due", kind: "date" },
+    { id: "who", name: "Watchers", kind: "people" },
+  ];
+  const names = () =>
+    screen.queryAllByRole("term").map((term) => term.textContent);
+
+  it("lists the ones with a value and no other", () => {
+    view({ sheet, at: { values: { due: { start: "2026-12-24" }, who: [] } } });
+    expect(names()).toEqual(["Due"]);
+  });
+
+  it("lists nothing on a page without a value, and offers to add one", () => {
+    view({ sheet });
+    expect(names()).toEqual([]);
+    expect(screen.getByRole("button", { name: /addProperty/ })).toBeVisible();
+  });
+
+  it("keeps the status and the assignee of a task in sight", () => {
+    view({ sheet, at: { values: { assignee: "minji" } } });
+    expect(names()).toEqual(["Status", "Assignee"]);
+  });
+
+  it("is reached and filled from the keyboard", async () => {
+    const { a } = view({ sheet });
+    const user = userEvent.setup();
+    screen.getByRole("textbox", { name: "title" }).focus();
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole("button", { name: /addProperty/ })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(names()).toEqual(["Status"]));
+    const value = screen.getByRole("button", { name: "empty" });
+    await waitFor(() => expect(value).toHaveFocus());
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("menuitem", { name: "status.doing" }));
+    expect(a.setValue).toHaveBeenCalledWith("status", "doing");
+  });
+
+  it("defines a new one from the same menu", async () => {
+    const { a } = view({ sheet });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /addProperty/ }));
+    await user.click(screen.getByRole("menuitem", { name: "newProperty" }));
+    const field = await screen.findByRole("textbox", { name: "propertyName" });
+    expect(field).toHaveFocus();
+    await user.keyboard("Budget{Enter}");
+    expect(a.addProp).toHaveBeenCalledWith("Budget", expect.anything());
+  });
+
+  it("offers a reader none to add", () => {
+    view({ sheet, role: "view" });
+    expect(screen.queryByRole("button", { name: /addProperty/ })).toBeNull();
+  });
+
   it("lists a name for each value, and keeps adding one outside the list", () => {
-    view({ sheet: [{ id: "s", name: "Status", kind: "status" }] });
+    view({ sheet, at: { values: { status: "doing" } } });
     const add = screen.getByRole("button", { name: /addProperty/ });
     expect(add.closest("dl")).toBeNull();
     const list = screen.getByRole("term").closest("dl")!;
     expect(list.querySelectorAll("dd")).toHaveLength(
       list.querySelectorAll("dt").length,
     );
+  });
+});
+
+describe("a page just made", () => {
+  const blank = {
+    blocks: [{ id: "b", type: "p" as const, text: "", by: "me" }],
+  };
+  const templates = [{ id: "t", name: "Minutes" }];
+
+  it("shows no pages inside until it holds one", () => {
+    const { unmount } = view({ at: blank });
+    expect(screen.queryByText("inside")).toBeNull();
+    unmount();
+    view({ at: blank, inside: [makePage("kid", { parent: "page" })] });
+    expect(screen.getByText("inside")).toBeVisible();
+  });
+
+  it("shows them where a view was put on the page", () => {
+    view({ at: { ...blank, collection: true } });
+    expect(screen.getByText("inside")).toBeVisible();
+  });
+
+  it("offers the app's templates until the first character", () => {
+    const { unmount } = view({ at: blank, templates });
+    expect(screen.getByRole("button", { name: "Minutes" })).toBeVisible();
+    unmount();
+    view({
+      at: { blocks: [{ ...blank.blocks[0], text: "a" }] },
+      templates,
+    });
+    expect(screen.queryByRole("button", { name: "Minutes" })).toBeNull();
   });
 });

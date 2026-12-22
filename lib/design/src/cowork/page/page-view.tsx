@@ -13,8 +13,10 @@ import { type PageDoor, usePageComments } from "../comments/use-page-comments";
 import { holdFocus } from "../editor/caret";
 import { Editable } from "../editor/editable";
 import { VIEWS } from "../editor/keys";
-import { ago, Face, useEnv, useName, useT } from "../env/env";
+import { reveal } from "../env/design";
+import { ago, Face, useDesign, useEnv, useName, useT } from "../env/env";
 import { AddProp } from "../props/add-prop";
+import { hasValue } from "../props/kinds";
 import { PropName } from "../props/prop-name";
 import { PropValue } from "../props/prop-value";
 import { ValueText } from "../props/value-text";
@@ -65,7 +67,6 @@ export interface PageActions {
   // Absent where the app keeps no templates.
   saveTemplate?: () => void;
   applyTemplate: (id: string) => void;
-  askBot: () => void;
   setShare: (grants: Grant[] | undefined, restricted?: boolean) => void;
   // Absent where the app has no role for the organization at large, or
   // no link anyone may open: Share then leaves the line out.
@@ -111,7 +112,8 @@ export function PageView({
   // Every page the screen holds: the path above this one, its pages
   // below and the grants it goes by are read from them.
   pages: Pages;
-  // The properties of this page, which its parent defines.
+  // The properties this page may have, which its parent defines: the
+  // ones with a value are listed, the others offered to add.
   sheet: PropDef[];
   role: Role | null;
   // Absent where the app has no organization to share with.
@@ -157,9 +159,25 @@ export function PageView({
 }) {
   const { t } = useT();
   const { viewer } = useEnv();
+  const design = useDesign();
   const name = useName();
   const [sharing, setSharing] = useState(false);
   const [markdown, setMarkdown] = useState(false);
+  // The properties without a value that this person took up on the page
+  // open, kept in sight until they leave it.
+  const [taken, setTaken] = useState<{ page: string; props: string[] }>();
+  const takenHere = taken?.page === page.id ? taken.props : [];
+  const take = (prop: string) =>
+    setTaken({ page: page.id, props: [...takenHere, prop] });
+  // The property just added, whose row takes the focus.
+  const added = useRef<string | null>(null);
+  useEffect(() => {
+    if (!added.current) return;
+    document
+      .querySelector<HTMLElement>(`[data-prop="${added.current}"] button`)
+      ?.focus();
+    added.current = null;
+  }, [taken]);
   // A window that closes gives the focus back to where it was opened
   // from: the ⋯ for its menu, the Share button for sharing.
   const shareButton = useRef<HTMLButtonElement>(null);
@@ -174,14 +192,25 @@ export function PageView({
     go: actions.go,
   });
   const children = childrenOf(pages, page.id);
-  const gathers = children.length > 0 || !!page.collection;
+  const gathers = children.length > 0 || page.collection;
+  // A page with an assignee is a task, whose status shows whatever it is.
+  const isTask = hasValue(page.values.assignee);
+  const shownProps = sheet.filter(
+    (d) =>
+      hasValue(page.values[d.id]) ||
+      (isTask && d.kind === "status") ||
+      (!readOnly && takenHere.includes(d.id)),
+  );
+  const unset = sheet.filter(
+    (d) => !shownProps.includes(d) && d.kind !== "unknown",
+  );
+  const mayAdd = !readOnly && (!!actions.addProp || unset.length > 0);
   const seen = page.blocks.filter((b) => b.type !== "hidden");
   const blank =
     seen.length === 1 &&
     seen[0].type === "p" &&
     seen[0].text === "" &&
-    children.length === 0 &&
-    !page.collection;
+    !gathers;
   const access = grantsOf(pages, page);
   const visitors = here.filter(
     (who, i, all) => who !== viewer && all.indexOf(who) === i,
@@ -260,7 +289,7 @@ export function PageView({
 
   const lines = body(preview ? preview.blocks : page.blocks, readOnly);
   return (
-    <div className="group/page flex min-h-full flex-col">
+    <div data-page-area className="group/page flex min-h-full flex-col">
       <PageHeader
         page={page}
         trail={ancestors(pages, page)}
@@ -296,7 +325,7 @@ export function PageView({
           // holds others keeps its text on the same left line as the
           // pages below it, not centred above them.
           "w-full max-w-[40.5rem] px-6 pt-12 pointer:pl-16",
-          gathers ? "mx-0 pb-0" : "mx-auto pb-40",
+          gathers ? "mx-0 pb-0" : "mx-auto flex-1 pb-40",
         )}
       >
         {preview && (
@@ -316,57 +345,70 @@ export function PageView({
             </button>
           </p>
         )}
-        <Editable
-          plain
-          ref={titleRef}
-          readOnly={readOnly}
-          html={preview ? preview.title : page.title}
-          label={t("title")}
-          placeholder={t("untitled")}
-          onChange={actions.setTitle}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-            if (e.key === "Enter" || e.key === "ArrowDown") {
-              e.preventDefault();
-              const first = document.querySelector<HTMLElement>(
-                "article [role=textbox][aria-multiline=true]",
-              );
-              first?.focus();
-            }
-          }}
-          className="screen-title data-[empty=true]:before:content-[attr(data-placeholder)]"
-        />
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-          {/* Who changed it last opens what changed: the versions. */}
-          <button
-            type="button"
-            onClick={showHistory}
-            disabled={!openHistory}
-            title={t("history")}
-            className="-mx-1 inline-flex h-7 items-center gap-1.5 rounded px-1 hover:bg-muted hover:text-foreground touch:h-11"
-          >
-            <Face id={page.by} size={16} />
-            {t("editedBy", { who: name(page.by), when: ago(t, page.at) })}
-          </button>
-          {readOnly && (
-            <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-px text-xs text-foreground/80">
-              <EyeIcon className="size-3.5" />
-              {t("readOnly", {
-                role: role ? t(`role.${role}`) : t("role.none"),
-              })}
-            </span>
-          )}
-          {readOnly && askWho && (
-            <span className="block pt-1 text-xs text-muted-foreground">
-              {t("readOnlyWhy", { who: askWho })}
-            </span>
-          )}
-        </p>
+        <div className="group/head">
+          <Editable
+            plain
+            ref={titleRef}
+            readOnly={readOnly}
+            html={preview ? preview.title : page.title}
+            label={t("title")}
+            placeholder={t("untitled")}
+            onChange={actions.setTitle}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.key === "Enter" || e.key === "ArrowDown") {
+                e.preventDefault();
+                const first = document.querySelector<HTMLElement>(
+                  "article [role=textbox][aria-multiline=true]",
+                );
+                first?.focus();
+              }
+            }}
+            className="screen-title data-[empty=true]:before:content-[attr(data-placeholder)]"
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            {/* Who changed it last opens what changed: the versions. */}
+            <button
+              type="button"
+              onClick={showHistory}
+              disabled={!openHistory}
+              title={t("history")}
+              className="-mx-1 inline-flex h-7 items-center gap-1.5 rounded px-1 hover:bg-muted hover:text-foreground touch:h-11"
+            >
+              <Face id={page.by} size={16} />
+              {t("editedBy", { who: name(page.by), when: ago(t, page.at) })}
+            </button>
+            {readOnly && (
+              <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-px text-xs text-foreground/80">
+                <EyeIcon className="size-3.5" />
+                {t("readOnly", {
+                  role: role ? t(`role.${role}`) : t("role.none"),
+                })}
+              </span>
+            )}
+            {readOnly && askWho && (
+              <span className="block pt-1 text-xs text-muted-foreground">
+                {t("readOnlyWhy", { who: askWho })}
+              </span>
+            )}
+            {/* Faint until the top of the page is pointed at or holds the
+              focus, and always in sight with a finger. */}
+            {mayAdd && (
+              <AddProp
+                unset={unset}
+                take={(prop) => {
+                  added.current = prop;
+                  take(prop);
+                }}
+                add={actions.addProp}
+                className={reveal(design, "head")}
+              />
+            )}
+          </div>
 
-        {(sheet.length > 0 || (!readOnly && actions.addProp)) && (
-          <div className="mt-5 flex flex-col items-start gap-0.5">
-            <dl className="grid w-full grid-cols-[9rem_1fr] items-center gap-x-2 gap-y-0.5">
-              {sheet.map((d) => (
+          {shownProps.length > 0 && (
+            <dl className="mt-5 grid w-full grid-cols-[9rem_1fr] items-center gap-x-2 gap-y-0.5">
+              {shownProps.map((d) => (
                 <div key={d.id} className="contents">
                   <dt>
                     {readOnly ? (
@@ -381,7 +423,7 @@ export function PageView({
                       />
                     )}
                   </dt>
-                  <dd>
+                  <dd data-prop={d.id}>
                     {readOnly ? (
                       <span className="px-1.5 text-sm">
                         <ValueText def={d} value={page.values[d.id] ?? null} />
@@ -391,7 +433,12 @@ export function PageView({
                         def={d}
                         page={page}
                         empty={t("empty")}
-                        set={(v) => actions.setValue(d.id, v)}
+                        set={(v) => {
+                          // A row emptied stays, for another value.
+                          if (!hasValue(v) && !takenHere.includes(d.id))
+                            take(d.id);
+                          actions.setValue(d.id, v);
+                        }}
                         addOption={(n) => actions.addOption(d.id, n)}
                         handTo={actions.handTo}
                       />
@@ -400,21 +447,14 @@ export function PageView({
                 </div>
               ))}
             </dl>
-            {!readOnly && actions.addProp && (
-              <AddProp add={actions.addProp} className="-ml-1.5" />
-            )}
-          </div>
-        )}
+          )}
+        </div>
 
         <div className="mt-6">{comments ? comments.over(lines) : lines}</div>
         {footer}
 
         {blank && !readOnly && (
-          <Templates
-            templates={templates}
-            apply={actions.applyTemplate}
-            askBot={actions.askBot}
-          />
+          <Templates templates={templates} apply={actions.applyTemplate} />
         )}
       </article>
 

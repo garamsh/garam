@@ -135,7 +135,9 @@ export interface Page {
   // The properties of this page's children.
   sheet: PropDef[];
   view: ViewType;
-  // Shows the children as a collection even before there are any.
+  // Shows the children as a collection even before there are any: set
+  // where someone put a view on the page, not for the view or the
+  // properties every page is answered with.
   collection: boolean;
   group?: string;
   dateProp?: string;

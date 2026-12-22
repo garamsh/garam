@@ -26,6 +26,7 @@ export function Editable({
   onKeyDown,
   onPasteLines,
   onPasteFiles,
+  onRefuseFiles,
   onClick,
   placeholder,
   className,
@@ -42,6 +43,8 @@ export function Editable({
   onPasteLines?: (lines: string[]) => void;
   // Files pasted here: they become lines of their own after this one.
   onPasteFiles?: (files: File[]) => void;
+  // Files pasted where they are not taken, with no words beside them.
+  onRefuseFiles?: () => void;
   onClick?: (event: MouseEvent<HTMLDivElement>) => void;
   placeholder?: string;
   className?: string;
@@ -90,7 +93,10 @@ export function Editable({
     const files = [...event.clipboardData.files];
     if (files.length && onPasteFiles) return onPasteFiles(files);
     const text = event.clipboardData.getData("text/plain");
-    if (!text) return;
+    if (!text) {
+      if (files.length) onRefuseFiles?.();
+      return;
+    }
     const lines = text.replace(/\r/g, "").split("\n");
     if (lines.length > 1 && onPasteLines) {
       document.execCommand("insertText", false, lines[0]);

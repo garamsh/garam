@@ -508,11 +508,11 @@ describe("a view the person looks at", () => {
       ({ id }: { id: string }) => useShownView({ id, view: "table" }),
       { initialProps: { id: "a" } },
     );
-    expect(result.current.view).toBe("table");
+    expect(result.current).toMatchObject({ view: "table", picked: false });
     act(() => result.current.showView("board"));
-    expect(result.current.view).toBe("board");
+    expect(result.current).toMatchObject({ view: "board", picked: true });
     rerender({ id: "b" });
-    expect(result.current.view).toBe("table");
+    expect(result.current).toMatchObject({ view: "table", picked: false });
   });
 });
 

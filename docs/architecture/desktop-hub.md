@@ -1182,9 +1182,12 @@ signs.
   an earlier release wrote at each start (ADR-0374).
 - The desktop declares a bot to garam when it makes one.
 - **Decided, not built:** a declaration names the PC by an ID it drew,
-  and a PC binds, replaces and deletes its own records alone. A personal
-  bot's token for garam's own routes names the errand it is for
-  (ADR-0398 decisions 13 and 15).
+  and a PC binds, replaces and deletes its own records alone. The record
+  keeps the name the PC signed in with, to be shown to the owner and to
+  decide nothing
+  ([ADR-0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)).
+  A personal bot's token for garam's own routes names the errand it is
+  for (ADR-0398 decisions 13 and 15).
 - Three switches stop a bot: its owner, this PC's session, and the one
   bot, which is apart from the daemon's stop flag.
 

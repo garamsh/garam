@@ -77,12 +77,16 @@ func (p *Provider) sandboxFor(name v1alpha1.Name, spec v1alpha1.Spec, mode strin
 		},
 	}}
 	if p.cfg.DataVolume == DataVolumeClaim {
-		claim, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&corev1.PersistentVolumeClaimSpec{
+		claimSpec := corev1.PersistentVolumeClaimSpec{
 			AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 			Resources: corev1.VolumeResourceRequirements{
 				Requests: corev1.ResourceList{corev1.ResourceStorage: *resource.NewQuantity(int64(spec.Resources.DiskBytes), resource.BinarySI)},
 			},
-		})
+		}
+		if p.cfg.StorageClass != "" {
+			claimSpec.StorageClassName = ptr.To(p.cfg.StorageClass)
+		}
+		claim, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&claimSpec)
 		if err != nil {
 			return nil, fmt.Errorf("encode the data volume's claim: %w", err)
 		}

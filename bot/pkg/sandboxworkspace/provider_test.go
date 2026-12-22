@@ -90,6 +90,47 @@ func TestCreate_TheSandboxAsksForWhatTheSpecSays(t *testing.T) {
 	assert.Equal(t, dataClaim, templates[0].(map[string]any)["metadata"].(map[string]any)["name"])
 }
 
+func TestCreate_TheClaimNamesTheStorageClassThePlaceSetsAndNoneWhereItSetsNone(t *testing.T) {
+	for _, tc := range []struct {
+		configured string
+		want       []string
+	}{
+		{configured: "", want: nil},
+		{configured: "keeps-files", want: []string{"keeps-files"}},
+	} {
+		p, f := newTestProvider(t)
+		p.cfg.StorageClass = tc.configured
+		_, _, err := p.Create(t.Context(), "ws", testSpec())
+		require.NoError(t, err)
+
+		claims, _, err := unstructured.NestedSlice(f.sandbox(t, "ws").Object, "spec", "volumeClaimTemplates")
+		require.NoError(t, err)
+		require.Len(t, claims, 1)
+		class, found, err := unstructured.NestedString(claims[0].(map[string]any), "spec", "storageClassName")
+		require.NoError(t, err)
+		var got []string
+		if found {
+			got = []string{class}
+		}
+		assert.Equal(t, tc.want, got, "storageClass %q", tc.configured)
+	}
+}
+
+func TestNew_RefusesAStorageClassWhereThePlaceCreatesNoClaim(t *testing.T) {
+	cfg := Config{Rest: &rest.Config{Host: "https://cluster.example"}, Namespace: testNamespace, HelperImage: testHelper,
+		RuntimeClass: testRuntimeClass, DataVolume: DataVolumeNone}
+	_, err := New(cfg)
+	require.NoError(t, err, "control: the same config without a StorageClass is taken")
+
+	cfg.StorageClass = "keeps-files"
+	_, err = New(cfg)
+	require.ErrorContains(t, err, "creates no claim")
+
+	cfg.DataVolume = DataVolumeClaim
+	_, err = New(cfg)
+	require.NoError(t, err)
+}
+
 func TestCreate_AWorkspaceWithoutADataClaimHasNoClaimTemplateAndAnEmptyDirAtTheDataPath(t *testing.T) {
 	sandboxOf := func(t *testing.T, volume DataVolume) *unstructured.Unstructured {
 		t.Helper()

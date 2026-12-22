@@ -304,7 +304,8 @@ export interface CoworkUpload {
 
 /**
  * CoworkUploadStart is a file about to be sent: a new page under
- * Parent, or the next version of the file of Page, written over Version.
+ * Parent, or the next version of the file of Page, written over
+ * Version.
  */
 export interface CoworkUploadStart {
     "name": string;

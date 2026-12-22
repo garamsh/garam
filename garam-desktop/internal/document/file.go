@@ -36,7 +36,8 @@ type CoworkFileRoom struct {
 }
 
 // CoworkUploadStart is a file about to be sent: a new page under
-// Parent, or the next version of the file of Page, written over Version.
+// Parent, or the next version of the file of Page, written over
+// Version.
 type CoworkUploadStart struct {
 	Name    string `json:"name"`
 	Size    int64  `json:"size"`

@@ -33,11 +33,11 @@ contents:
     dst: /usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
 # Depends: the libraries the default build links, GTK 4, WebKitGTK 6.0
 # and libsoup 3. Recommends, or Arch's optdepends: the daemon's
-# package, which a computer holding no bots does without, and Noto's CJK
-# fonts, which the app does not carry and without which a PDF that embeds
-# none of its Chinese, Japanese or Korean letters draws them blank, and
-# the GStreamer plugins the web view plays a video with. No host
-# connector's package is recommended: none is built (ADR-0331).
+# package, which a computer holding no bots does without, and Noto's
+# CJK fonts, which the app does not carry and without which a PDF that
+# embeds none of its Chinese, Japanese or Korean letters draws them
+# blank, and the GStreamer plugins the web view plays a video with. No
+# host connector's package is recommended: none is built (ADR-0331).
 overrides:
   deb:
     depends:

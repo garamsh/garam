@@ -798,17 +798,18 @@ keyring, and calls the connectors' servers itself.
   which supersedes ADR-0290).
 - A file page's screens reach its bytes through one `FilePort`, which
   the desktop answers with bound calls and addresses of the core's own
-  port ([ADR-0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)).
+  port
+  ([ADR-0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)).
   The personal space keeps a file of up to 500 MiB beside its pages, in
   pieces of 4 MiB sealed under a key of the file's own, which the page
   holds; a version names the file it had, and a `<id>.file.cw` of an
   earlier release is read as it is until the file is replaced. An upload
   is refused where the disk has no room for it, one nothing was sent to
-  for 24 hours is removed, and the next start removes what a stopped
-  run left unfinished. A locked Cowork reads and writes no file. An organization's files stay on garam, and
-  the core relays their parts and ranges with the person's session. A
-  shared personal page's copy gets no file: the line names it as a file
-  on the owner's PC.
+  for 24 hours is removed, and the next start removes what a stopped run
+  left unfinished. A locked Cowork reads and writes no file. An
+  organization's files stay on garam, and the core relays their parts
+  and ranges with the person's session. A shared personal page's copy
+  gets no file: the line names it as a file on the owner's PC.
 - The core serves those bytes on its own port of `127.0.0.1`
   (`internal/fileserve`), an origin that is not the app's, at unguessable
   addresses that lapse: one to read by range, open to the app's origin

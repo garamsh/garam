@@ -28,8 +28,8 @@ type OrgFiles struct {
 // OrgFiles answers the files of the organization org.
 func (c *Client) OrgFiles(org string) *OrgFiles { return &OrgFiles{client: c, org: org} }
 
-// fileRefusal is refusal, with the platform's code and numbers where the
-// screens word them.
+// fileRefusal is refusal, with the platform's code and numbers where
+// the screens word them.
 func fileRefusal(resp *http.Response, body []byte) error {
 	err := refusal(resp, body)
 	var said refused

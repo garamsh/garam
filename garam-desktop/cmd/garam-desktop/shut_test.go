@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Nothing but a running app can ask main whether its runtime is shut, so
-// its source is read: the app is built after the call that shuts it, and
-// the window is given what that call answers.
+// Nothing but a running app can ask main whether its runtime is shut,
+// so its source is read: the app is built after the call that shuts
+// it, and the window is given what that call answers.
 func TestMainShutsTheRuntimeBeforeItBuildsTheApp(t *testing.T) {
 	files := token.NewFileSet()
 	source, err := parser.ParseFile(files, "main.go", nil, 0)

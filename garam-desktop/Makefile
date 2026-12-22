@@ -32,7 +32,9 @@ SYSTEM_PACKAGES := build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev 
 	gstreamer1.0-plugins-good gstreamer1.0-libav
 PKG_CONFIG_MODULES := gtk4 webkitgtk-6.0 libsoup-3.0
 TEST_COMMANDS := Xvfb dbus-run-session
-TEST_PLUGINS := isomp4 matroska vpx libav
+TEST_PLUGINS := isomp4 matroska vpx
+# Any one of these decodes the scenario's H.264.
+H264_PLUGINS := libav openh264 nvcodec va
 
 system-deps:
 	@missing=''; \
@@ -40,6 +42,10 @@ system-deps:
 	for p in $(TEST_PLUGINS); do \
 		find /usr/lib /usr/lib64 -path "*/gstreamer-1.0/libgst$$p.so" 2>/dev/null | grep -q . || missing="$$missing libgst$$p.so"; \
 	done; \
+	h264=''; for p in $(H264_PLUGINS); do \
+		find /usr/lib /usr/lib64 -path "*/gstreamer-1.0/libgst$$p.so" 2>/dev/null | grep -q . && h264=found; \
+	done; \
+	test -n "$$h264" || missing="$$missing an-H.264-decoder"; \
 	pkg-config --exists $(PKG_CONFIG_MODULES) || missing="$$missing $(PKG_CONFIG_MODULES)"; \
 	if test -z "$$missing"; then \
 		echo 'system-deps: all found'; \

@@ -269,18 +269,30 @@ func needRunner(t *testing.T) {
 	if _, err := exec.LookPath("dbus-run-session"); err != nil {
 		lacks(t, "no session bus: install dbus-run-session")
 	}
-	for _, plugin := range []string{"isomp4", "matroska", "vpx", "libav"} {
-		name := "gstreamer-1.0/libgst" + plugin + ".so"
-		var found []string
-		for _, dir := range []string{"/usr/lib", "/usr/lib64", "/usr/lib/*"} {
-			here, err := filepath.Glob(filepath.Join(dir, name))
-			require.NoError(t, err)
-			found = append(found, here...)
-		}
-		if len(found) == 0 {
-			lacks(t, "no video decoder: install the GStreamer plugin "+plugin)
+	for _, plugin := range []string{"isomp4", "matroska", "vpx"} {
+		if !hasPlugin(t, plugin) {
+			lacks(t, "no video support: install the GStreamer plugin "+plugin)
 		}
 	}
+	// Any one of these decodes H.264.
+	if !slices.ContainsFunc([]string{"libav", "openh264", "nvcodec", "va"}, func(plugin string) bool {
+		return hasPlugin(t, plugin)
+	}) {
+		lacks(t, "no H.264 decoder: install GStreamer's libav plugin")
+	}
+}
+
+func hasPlugin(t *testing.T, plugin string) bool {
+	t.Helper()
+	name := "gstreamer-1.0/libgst" + plugin + ".so"
+	for _, dir := range []string{"/usr/lib", "/usr/lib64", "/usr/lib/*"} {
+		found, err := filepath.Glob(filepath.Join(dir, name))
+		require.NoError(t, err)
+		if len(found) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // virtualDisplay starts a display of the test's own and answers the

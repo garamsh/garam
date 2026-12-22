@@ -3969,6 +3969,39 @@ type CoworkFieldKind string
 type CoworkFile struct {
 	Bytes     int    `json:"bytes"`
 	MediaType string `json:"mediaType"`
+
+	// Name The file's name, as its upload gave it; absent for a file kept without one, which the page's title names.
+	Name *string `json:"name,omitempty"`
+}
+
+// CoworkFileView defines model for CoworkFileView.
+type CoworkFileView struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+	Url       string    `json:"url"`
+}
+
+// CoworkFilesUsage What the organization's files sent in parts take, in bytes (ADR-0387). `used`, `reserved` and `returning` all count against `limit`.
+type CoworkFilesUsage struct {
+	// Available Whether an upload can be started; false where garam has no file store.
+	Available bool `json:"available"`
+
+	// FileLimit The most one file holds.
+	FileLimit int64 `json:"fileLimit"`
+
+	// Limit The most the organization's files take.
+	Limit int64 `json:"limit"`
+
+	// Reserved Held for uploads that are not finished, each at its whole size.
+	Reserved int64 `json:"reserved"`
+
+	// Returning Deleted and still counted; it comes back when the store has removed it.
+	Returning int64 `json:"returning"`
+
+	// ReturnsAt When the first of `returning` comes back; absent where there is none.
+	ReturnsAt *time.Time `json:"returnsAt,omitempty"`
+
+	// Used The files of pages, of versions and of the trash.
+	Used int64 `json:"used"`
 }
 
 // CoworkFilterOperator How a condition compares. A text takes `is`, `is_not`, `contains` and `does_not_contain`, ignoring case; a number `is`, `is_not` and the four comparisons; a checkbox `is`; a date `is`, `before`, `after`, `on_or_before` and `on_or_after`, by the time it covers in the query's time zone; a person, a status and a select `is` and `is_not`; people `contains` and `does_not_contain`. Every kind but a checkbox takes `is_empty` and `is_not_empty`, which carry no value (ADR-0363).
@@ -4764,6 +4797,12 @@ type CoworkQuestionConflict struct {
 	// Kind errorx kind, e.g. `not_found`, `permission_denied`.
 	Kind string `json:"kind"`
 
+	// Left The bytes the organization's files still have room for. Present with `cowork.files_full`.
+	Left *int64 `json:"left,omitempty"`
+
+	// Limit The most bytes one file holds. Present with `cowork.file_size`.
+	Limit *int64 `json:"limit,omitempty"`
+
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
@@ -4775,6 +4814,12 @@ type CoworkQuestionConflict struct {
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
 	Resource *string `json:"resource,omitempty"`
+
+	// Returning The bytes of deleted files that are still counted. Present with `cowork.files_full`.
+	Returning *int64 `json:"returning,omitempty"`
+
+	// ReturnsAt When the first of `returning` comes back. Present with `cowork.files_full` where `returning` is not 0.
+	ReturnsAt *time.Time `json:"returnsAt,omitempty"`
 
 	// Status The HTTP status code of this answer.
 	Status int `json:"status"`
@@ -5274,10 +5319,45 @@ type CoworkTodoRunReport struct {
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkTodoStatus string
 
+// CoworkUpload defines model for CoworkUpload.
+type CoworkUpload struct {
+	// ExpiresAt When it lapses unless another part is sent.
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+
+	// PartSize The bytes of each part but the last. The file has `size` divided by `partSize`, rounded up, parts, and none where it is empty.
+	PartSize int `json:"partSize"`
+
+	// Parts The numbers of the parts kept, in order.
+	Parts []int `json:"parts"`
+	Size  int64 `json:"size"`
+}
+
+// CoworkUploadDraft A file about to be sent. Without `page` it becomes a new page, under `parent` or at the top, titled `name`. With `page` it replaces that page's file, written over `version`; `page` and `version` come together, and not with `parent` (400). A replaced page takes `name` as its title only where its title is the old file's name; any other title stays.
+type CoworkUploadDraft struct {
+	// Name The file's name, kept sealed with the file: the name it is saved under, and among text formats what picks its type.
+	Name string `json:"name"`
+
+	// Page The ID of the page of kind `file` whose file is replaced.
+	Page *string `json:"page,omitempty"`
+
+	// Parent The ID of the page the new page goes under.
+	Parent *string `json:"parent,omitempty"`
+
+	// Size The file's exact size in bytes, which its parts add up to.
+	Size int64 `json:"size"`
+
+	// Version The version the file was written over.
+	Version *int `json:"version,omitempty"`
+}
+
 // CoworkUsage defines model for CoworkUsage.
 type CoworkUsage struct {
 	Bytes int64 `json:"bytes"`
-	Limit int64 `json:"limit"`
+
+	// Files What the organization's files sent in parts take, in bytes (ADR-0387). `used`, `reserved` and `returning` all count against `limit`.
+	Files *CoworkFilesUsage `json:"files,omitempty"`
+	Limit int64             `json:"limit"`
 }
 
 // CoworkVersionName defines model for CoworkVersionName.
@@ -5539,6 +5619,12 @@ type Error struct {
 	// Kind errorx kind, e.g. `not_found`, `permission_denied`.
 	Kind string `json:"kind"`
 
+	// Left The bytes the organization's files still have room for. Present with `cowork.files_full`.
+	Left *int64 `json:"left,omitempty"`
+
+	// Limit The most bytes one file holds. Present with `cowork.file_size`.
+	Limit *int64 `json:"limit,omitempty"`
+
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
@@ -5547,6 +5633,12 @@ type Error struct {
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
 	Resource *string `json:"resource,omitempty"`
+
+	// Returning The bytes of deleted files that are still counted. Present with `cowork.files_full`.
+	Returning *int64 `json:"returning,omitempty"`
+
+	// ReturnsAt When the first of `returning` comes back. Present with `cowork.files_full` where `returning` is not 0.
+	ReturnsAt *time.Time `json:"returnsAt,omitempty"`
 
 	// Status The HTTP status code of this answer.
 	Status int `json:"status"`
@@ -7695,6 +7787,9 @@ type CoworkShareID = string
 // CoworkThreadOf defines model for coworkThreadOf.
 type CoworkThreadOf = string
 
+// CoworkUploadID defines model for coworkUpload.
+type CoworkUploadID = string
+
 // CoworkViewID defines model for coworkView.
 type CoworkViewID = string
 
@@ -8091,6 +8186,18 @@ type ListCoworkCommentsParams struct {
 type ExportCoworkNodeParams struct {
 	// Format The file the page is exported to.
 	Format CoworkExportFormat `form:"format" json:"format"`
+}
+
+// GetCoworkFileParams defines parameters for GetCoworkFile.
+type GetCoworkFileParams struct {
+	// Version The version of the page whose file is read; the latest where absent.
+	Version *int `form:"version,omitempty" json:"version,omitempty"`
+
+	// Range The bytes wanted, as RFC 9110 writes them.
+	Range *string `json:"Range,omitempty"`
+
+	// IfRange An `ETag` answered earlier. `Range` applies only while it still names the bytes.
+	IfRange *string `json:"If-Range,omitempty"`
 }
 
 // ListCoworkRoomMessagesParams defines parameters for ListCoworkRoomMessages.
@@ -8643,6 +8750,9 @@ type QueryCoworkViewJSONRequestBody = CoworkViewQuery
 
 // CreateCoworkTaskJSONRequestBody defines body for CreateCoworkTask for application/json ContentType.
 type CreateCoworkTaskJSONRequestBody = CoworkTaskDraft
+
+// StartCoworkUploadJSONRequestBody defines body for StartCoworkUpload for application/json ContentType.
+type StartCoworkUploadJSONRequestBody = CoworkUploadDraft
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupCreate
@@ -10461,10 +10571,10 @@ type ClientInterface interface {
 
 	// GetCoworkFile Download a file node's file. Requires `iam:document.read`.
 	//
-	// The file is sent as an attachment and never rendered (ADR-0287).
+	// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
-	GetCoworkFile(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetCoworkFile(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkFileParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PutCoworkFileWithBody Keep a file in a file node. Requires `iam:document.write`.
 	//
@@ -10855,6 +10965,13 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/file (the `PutCoworkPageFile` operationId).
 	PutCoworkPageFileWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, params *PutCoworkPageFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ViewCoworkFile Get an address that shows a page's file in isolation. Requires `iam:document.read`.
+	//
+	// For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only. Where garam has no host to show it from, it is 409 `cowork.view_unconfigured`, and a screen draws the file's source.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/file/view (the `ViewCoworkFile` operationId).
+	ViewCoworkFile(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PushCoworkPageLiveWithBody Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 	//
 	// As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
@@ -11204,9 +11321,65 @@ type ClientInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetCoworkTree(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// StartCoworkUploadWithBody Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.
+	//
+	// Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
+	//
+	// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+	//
+	// A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/uploads (the `StartCoworkUpload` operationId).
+	StartCoworkUploadWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartCoworkUpload Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.
+	//
+	// Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
+	//
+	// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+	//
+	// A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/uploads (the `StartCoworkUpload` operationId).
+	StartCoworkUpload(ctx context.Context, org Org, body StartCoworkUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelCoworkUpload Give an upload up. Requires `iam:document.write` on the page the file goes to.
+	//
+	// Deletes what was sent and gives the room back. An upload that is unknown, or was started by someone else, is 404 `cowork.upload_unknown` (ADR-0387).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/cowork/uploads/{upload} (the `CancelCoworkUpload` operationId).
+	CancelCoworkUpload(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkUpload Read an upload and the parts it holds. Requires `iam:document.write` on the page the file goes to.
+	//
+	// What an interrupted client sends the rest from. An upload that lapsed, was cancelled, or was started by someone else is 404 `cowork.upload_unknown` (ADR-0387).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/uploads/{upload} (the `GetCoworkUpload` operationId).
+	GetCoworkUpload(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FinishCoworkUpload Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
+	//
+	// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable` (ADR-0387).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/uploads/{upload}/finish (the `FinishCoworkUpload` operationId).
+	FinishCoworkUpload(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutCoworkUploadPartWithBody Send one part of a file. Requires `iam:document.write` on the page the file goes to.
+	//
+	// The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A store that is not answering is 503 `cowork.files_unavailable`, and past the number of parts it holds at once garam answers 503 with `Retry-After` (ADR-0387).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/uploads/{upload}/parts/{part} (the `PutCoworkUploadPart` operationId).
+	PutCoworkUploadPartWithBody(ctx context.Context, org Org, coworkUploadID CoworkUploadID, part int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetCoworkUsage How much the organization's Cowork holds. Requires `iam:document.read`.
 	//
-	// The bytes of every node, version and file, and the limit they count against (ADR-0287).
+	// The bytes of every node, version and file, and the limit they count against (ADR-0287). `files` says what the files sent in parts take and may take, which counts against a limit of its own (ADR-0387).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/usage (the `GetCoworkUsage` operationId).
 	GetCoworkUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -16195,11 +16368,11 @@ func (c *Client) ExportCoworkNode(ctx context.Context, org Org, coworkNodeID Cow
 
 // GetCoworkFile Download a file node's file. Requires `iam:document.read`.
 //
-// The file is sent as an attachment and never rendered (ADR-0287).
+// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
-func (c *Client) GetCoworkFile(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetCoworkFileRequest(c.Server, org, coworkNodeID)
+func (c *Client) GetCoworkFile(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkFileParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkFileRequest(c.Server, org, coworkNodeID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -17037,6 +17210,23 @@ func (c *Client) PutCoworkPageFileWithBody(ctx context.Context, org Org, coworkP
 	return c.Client.Do(req)
 }
 
+// ViewCoworkFile Get an address that shows a page's file in isolation. Requires `iam:document.read`.
+//
+// For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only. Where garam has no host to show it from, it is 409 `cowork.view_unconfigured`, and a screen draws the file's source.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/file/view (the `ViewCoworkFile` operationId).
+func (c *Client) ViewCoworkFile(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewViewCoworkFileRequest(c.Server, org, coworkPageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // PushCoworkPageLiveWithBody Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 //
 // As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
@@ -17793,9 +17983,125 @@ func (c *Client) GetCoworkTree(ctx context.Context, org Org, reqEditors ...Reque
 	return c.Client.Do(req)
 }
 
+// StartCoworkUploadWithBody Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.
+//
+// Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
+//
+// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+//
+// A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/uploads (the `StartCoworkUpload` operationId).
+func (c *Client) StartCoworkUploadWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartCoworkUploadRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartCoworkUpload Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.
+//
+// Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
+//
+// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+//
+// A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/uploads (the `StartCoworkUpload` operationId).
+func (c *Client) StartCoworkUpload(ctx context.Context, org Org, body StartCoworkUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartCoworkUploadRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelCoworkUpload Give an upload up. Requires `iam:document.write` on the page the file goes to.
+//
+// Deletes what was sent and gives the room back. An upload that is unknown, or was started by someone else, is 404 `cowork.upload_unknown` (ADR-0387).
+//
+// Corresponds with DELETE /v1/orgs/{org}/cowork/uploads/{upload} (the `CancelCoworkUpload` operationId).
+func (c *Client) CancelCoworkUpload(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelCoworkUploadRequest(c.Server, org, coworkUploadID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkUpload Read an upload and the parts it holds. Requires `iam:document.write` on the page the file goes to.
+//
+// What an interrupted client sends the rest from. An upload that lapsed, was cancelled, or was started by someone else is 404 `cowork.upload_unknown` (ADR-0387).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/uploads/{upload} (the `GetCoworkUpload` operationId).
+func (c *Client) GetCoworkUpload(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkUploadRequest(c.Server, org, coworkUploadID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FinishCoworkUpload Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
+//
+// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable` (ADR-0387).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/uploads/{upload}/finish (the `FinishCoworkUpload` operationId).
+func (c *Client) FinishCoworkUpload(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishCoworkUploadRequest(c.Server, org, coworkUploadID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutCoworkUploadPartWithBody Send one part of a file. Requires `iam:document.write` on the page the file goes to.
+//
+// The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A store that is not answering is 503 `cowork.files_unavailable`, and past the number of parts it holds at once garam answers 503 with `Retry-After` (ADR-0387).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/uploads/{upload}/parts/{part} (the `PutCoworkUploadPart` operationId).
+func (c *Client) PutCoworkUploadPartWithBody(ctx context.Context, org Org, coworkUploadID CoworkUploadID, part int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCoworkUploadPartRequestWithBody(c.Server, org, coworkUploadID, part, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetCoworkUsage How much the organization's Cowork holds. Requires `iam:document.read`.
 //
-// The bytes of every node, version and file, and the limit they count against (ADR-0287).
+// The bytes of every node, version and file, and the limit they count against (ADR-0287). `files` says what the files sent in parts take and may take, which counts against a limit of its own (ADR-0387).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/usage (the `GetCoworkUsage` operationId).
 func (c *Client) GetCoworkUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -28440,7 +28746,7 @@ func NewExportCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeI
 }
 
 // NewGetCoworkFileRequest constructs an http.Request for the GetCoworkFile method
-func NewGetCoworkFileRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+func NewGetCoworkFileRequest(server string, org Org, coworkNodeID CoworkNodeID, params *GetCoworkFileParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -28472,9 +28778,62 @@ func NewGetCoworkFileRequest(server string, org Org, coworkNodeID CoworkNodeID) 
 		return nil, err
 	}
 
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Version != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", *params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+
+		if params.Range != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Range", headerParam0)
+		}
+
+		if params.IfRange != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "If-Range", *params.IfRange, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Range", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -30213,6 +30572,47 @@ func NewPutCoworkPageFileRequestWithBody(server string, org Org, coworkPageID Co
 	return req, nil
 }
 
+// NewViewCoworkFileRequest constructs an http.Request for the ViewCoworkFile method
+func NewViewCoworkFileRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/file/view"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPushCoworkPageLiveRequest calls the generic PushCoworkPageLive builder with application/json body
 func NewPushCoworkPageLiveRequest(server string, org Org, coworkPageID CoworkPageID, body PushCoworkPageLiveJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -31579,6 +31979,226 @@ func NewGetCoworkTreeRequest(server string, org Org) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewStartCoworkUploadRequest calls the generic StartCoworkUpload builder with application/json body
+func NewStartCoworkUploadRequest(server string, org Org, body StartCoworkUploadJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartCoworkUploadRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewStartCoworkUploadRequestWithBody constructs an http.Request for the StartCoworkUpload method, with any body, and a specified content type
+func NewStartCoworkUploadRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/uploads"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCancelCoworkUploadRequest constructs an http.Request for the CancelCoworkUpload method
+func NewCancelCoworkUploadRequest(server string, org Org, coworkUploadID CoworkUploadID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "upload", coworkUploadID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/uploads/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkUploadRequest constructs an http.Request for the GetCoworkUpload method
+func NewGetCoworkUploadRequest(server string, org Org, coworkUploadID CoworkUploadID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "upload", coworkUploadID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/uploads/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewFinishCoworkUploadRequest constructs an http.Request for the FinishCoworkUpload method
+func NewFinishCoworkUploadRequest(server string, org Org, coworkUploadID CoworkUploadID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "upload", coworkUploadID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/uploads/" + pathParam1 + "/finish"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutCoworkUploadPartRequestWithBody constructs an http.Request for the PutCoworkUploadPart method, with any body, and a specified content type
+func NewPutCoworkUploadPartRequestWithBody(server string, org Org, coworkUploadID CoworkUploadID, part int, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "upload", coworkUploadID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "part", part, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/uploads/" + pathParam1 + "/parts/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -41868,12 +42488,12 @@ type ClientWithResponsesInterface interface {
 
 	// GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
 	//
-	// The file is sent as an attachment and never rendered (ADR-0287).
+	// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
-	GetCoworkFileWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkFileResponse, error)
+	GetCoworkFileWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkFileParams, reqEditors ...RequestEditorFn) (*GetCoworkFileResponse, error)
 
 	// PutCoworkFileWithBodyWithResponse Keep a file in a file node. Requires `iam:document.write`.
 	//
@@ -42306,6 +42926,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/file (the `PutCoworkPageFile` operationId).
 	PutCoworkPageFileWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, params *PutCoworkPageFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkPageFileResponse, error)
 
+	// ViewCoworkFileWithResponse Get an address that shows a page's file in isolation. Requires `iam:document.read`.
+	//
+	// For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only. Where garam has no host to show it from, it is 409 `cowork.view_unconfigured`, and a screen draws the file's source.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/file/view (the `ViewCoworkFile` operationId).
+	ViewCoworkFileWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ViewCoworkFileResponse, error)
+
 	// PushCoworkPageLiveWithBodyWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 	//
 	// As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
@@ -42681,9 +43310,71 @@ type ClientWithResponsesInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetCoworkTreeWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkTreeResponse, error)
 
+	// StartCoworkUploadWithBodyWithResponse Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.
+	//
+	// Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
+	//
+	// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+	//
+	// A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/uploads (the `StartCoworkUpload` operationId).
+	StartCoworkUploadWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartCoworkUploadResponse, error)
+
+	// StartCoworkUploadWithResponse Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.
+	//
+	// Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
+	//
+	// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+	//
+	// A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/uploads (the `StartCoworkUpload` operationId).
+	StartCoworkUploadWithResponse(ctx context.Context, org Org, body StartCoworkUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*StartCoworkUploadResponse, error)
+
+	// CancelCoworkUploadWithResponse Give an upload up. Requires `iam:document.write` on the page the file goes to.
+	//
+	// Deletes what was sent and gives the room back. An upload that is unknown, or was started by someone else, is 404 `cowork.upload_unknown` (ADR-0387).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/cowork/uploads/{upload} (the `CancelCoworkUpload` operationId).
+	CancelCoworkUploadWithResponse(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*CancelCoworkUploadResponse, error)
+
+	// GetCoworkUploadWithResponse Read an upload and the parts it holds. Requires `iam:document.write` on the page the file goes to.
+	//
+	// What an interrupted client sends the rest from. An upload that lapsed, was cancelled, or was started by someone else is 404 `cowork.upload_unknown` (ADR-0387).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/uploads/{upload} (the `GetCoworkUpload` operationId).
+	GetCoworkUploadWithResponse(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*GetCoworkUploadResponse, error)
+
+	// FinishCoworkUploadWithResponse Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
+	//
+	// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable` (ADR-0387).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/uploads/{upload}/finish (the `FinishCoworkUpload` operationId).
+	FinishCoworkUploadWithResponse(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*FinishCoworkUploadResponse, error)
+
+	// PutCoworkUploadPartWithBodyWithResponse Send one part of a file. Requires `iam:document.write` on the page the file goes to.
+	//
+	// The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A store that is not answering is 503 `cowork.files_unavailable`, and past the number of parts it holds at once garam answers 503 with `Retry-After` (ADR-0387).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/uploads/{upload}/parts/{part} (the `PutCoworkUploadPart` operationId).
+	PutCoworkUploadPartWithBodyWithResponse(ctx context.Context, org Org, coworkUploadID CoworkUploadID, part int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkUploadPartResponse, error)
+
 	// GetCoworkUsageWithResponse How much the organization's Cowork holds. Requires `iam:document.read`.
 	//
-	// The bytes of every node, version and file, and the limit they count against (ADR-0287).
+	// The bytes of every node, version and file, and the limit they count against (ADR-0287). `files` says what the files sent in parts take and may take, which counts against a limit of its own (ADR-0387).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -53354,6 +54045,19 @@ func (r ExportCoworkNodeResponse) ContentType() string {
 	return ""
 }
 
+// GetCoworkFileResponse200Headers the declared response headers of an HTTP 200 response for GetCoworkFile
+type GetCoworkFileResponse200Headers struct {
+	AcceptRanges *string
+	ETag         *string
+}
+
+// GetCoworkFileResponse206Headers the declared response headers of an HTTP 206 response for GetCoworkFile
+type GetCoworkFileResponse206Headers struct {
+	AcceptRanges *string
+	ContentRange *string
+	ETag         *string
+}
+
 type GetCoworkFileResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -53365,8 +54069,14 @@ type GetCoworkFileResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON416 the response for an HTTP 416 `application/problem+json` response
+	ApplicationproblemJSON416 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetCoworkFileResponse200Headers
+	// Headers206 the parsed response headers for an HTTP 206 response
+	Headers206 *GetCoworkFileResponse206Headers
 }
 
 // GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
@@ -53387,6 +54097,11 @@ func (r GetCoworkFileResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r GetCoworkFileResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON416 returns the response for an HTTP 416 `application/problem+json` response
+func (r GetCoworkFileResponse) GetApplicationproblemJSON416() *Error {
+	return r.ApplicationproblemJSON416
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -56042,6 +56757,89 @@ func (r PutCoworkPageFileResponse) ContentType() string {
 	return ""
 }
 
+type ViewCoworkFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkFileView
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ViewCoworkFileResponse) GetJSON200() *CoworkFileView {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ViewCoworkFileResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ViewCoworkFileResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ViewCoworkFileResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ViewCoworkFileResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ViewCoworkFileResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ViewCoworkFileResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ViewCoworkFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ViewCoworkFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ViewCoworkFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ViewCoworkFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PushCoworkPageLiveResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -58151,6 +58949,379 @@ func (r GetCoworkTreeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetCoworkTreeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartCoworkUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkUpload
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r StartCoworkUploadResponse) GetJSON201() *CoworkUpload {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r StartCoworkUploadResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r StartCoworkUploadResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r StartCoworkUploadResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r StartCoworkUploadResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r StartCoworkUploadResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r StartCoworkUploadResponse) GetApplicationproblemJSON413() *Error {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r StartCoworkUploadResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r StartCoworkUploadResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r StartCoworkUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartCoworkUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartCoworkUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartCoworkUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelCoworkUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CancelCoworkUploadResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CancelCoworkUploadResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CancelCoworkUploadResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CancelCoworkUploadResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelCoworkUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelCoworkUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelCoworkUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelCoworkUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkUpload
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkUploadResponse) GetJSON200() *CoworkUpload {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetCoworkUploadResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetCoworkUploadResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetCoworkUploadResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetCoworkUploadResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FinishCoworkUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPage
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FinishCoworkUploadResponse) GetJSON200() *CoworkPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r FinishCoworkUploadResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r FinishCoworkUploadResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r FinishCoworkUploadResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r FinishCoworkUploadResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r FinishCoworkUploadResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r FinishCoworkUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FinishCoworkUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FinishCoworkUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FinishCoworkUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutCoworkUploadPartResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutCoworkUploadPartResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutCoworkUploadPartResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutCoworkUploadPartResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutCoworkUploadPartResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutCoworkUploadPartResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutCoworkUploadPartResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutCoworkUploadPartResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutCoworkUploadPartResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutCoworkUploadPartResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -73003,13 +74174,13 @@ func (c *ClientWithResponses) ExportCoworkNodeWithResponse(ctx context.Context, 
 
 // GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
 //
-// The file is sent as an attachment and never rendered (ADR-0287).
+// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
-func (c *ClientWithResponses) GetCoworkFileWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkFileResponse, error) {
-	rsp, err := c.GetCoworkFile(ctx, org, coworkNodeID, reqEditors...)
+func (c *ClientWithResponses) GetCoworkFileWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkFileParams, reqEditors ...RequestEditorFn) (*GetCoworkFileResponse, error) {
+	rsp, err := c.GetCoworkFile(ctx, org, coworkNodeID, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -73713,6 +74884,21 @@ func (c *ClientWithResponses) PutCoworkPageFileWithBodyWithResponse(ctx context.
 	return ParsePutCoworkPageFileResponse(rsp)
 }
 
+// ViewCoworkFileWithResponse Get an address that shows a page's file in isolation. Requires `iam:document.read`.
+//
+// For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only. Where garam has no host to show it from, it is 409 `cowork.view_unconfigured`, and a screen draws the file's source.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/file/view (the `ViewCoworkFile` operationId).
+func (c *ClientWithResponses) ViewCoworkFileWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ViewCoworkFileResponse, error) {
+	rsp, err := c.ViewCoworkFile(ctx, org, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseViewCoworkFileResponse(rsp)
+}
+
 // PushCoworkPageLiveWithBodyWithResponse Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
 //
 // As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
@@ -74334,9 +75520,107 @@ func (c *ClientWithResponses) GetCoworkTreeWithResponse(ctx context.Context, org
 	return ParseGetCoworkTreeResponse(rsp)
 }
 
+// StartCoworkUploadWithBodyWithResponse Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.
+//
+// Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
+//
+// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+//
+// A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/uploads (the `StartCoworkUpload` operationId).
+func (c *ClientWithResponses) StartCoworkUploadWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartCoworkUploadResponse, error) {
+	rsp, err := c.StartCoworkUploadWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartCoworkUploadResponse(rsp)
+}
+
+// StartCoworkUploadWithResponse Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.
+//
+// Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
+//
+// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+//
+// A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/uploads (the `StartCoworkUpload` operationId).
+func (c *ClientWithResponses) StartCoworkUploadWithResponse(ctx context.Context, org Org, body StartCoworkUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*StartCoworkUploadResponse, error) {
+	rsp, err := c.StartCoworkUpload(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartCoworkUploadResponse(rsp)
+}
+
+// CancelCoworkUploadWithResponse Give an upload up. Requires `iam:document.write` on the page the file goes to.
+//
+// Deletes what was sent and gives the room back. An upload that is unknown, or was started by someone else, is 404 `cowork.upload_unknown` (ADR-0387).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/cowork/uploads/{upload} (the `CancelCoworkUpload` operationId).
+func (c *ClientWithResponses) CancelCoworkUploadWithResponse(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*CancelCoworkUploadResponse, error) {
+	rsp, err := c.CancelCoworkUpload(ctx, org, coworkUploadID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelCoworkUploadResponse(rsp)
+}
+
+// GetCoworkUploadWithResponse Read an upload and the parts it holds. Requires `iam:document.write` on the page the file goes to.
+//
+// What an interrupted client sends the rest from. An upload that lapsed, was cancelled, or was started by someone else is 404 `cowork.upload_unknown` (ADR-0387).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/uploads/{upload} (the `GetCoworkUpload` operationId).
+func (c *ClientWithResponses) GetCoworkUploadWithResponse(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*GetCoworkUploadResponse, error) {
+	rsp, err := c.GetCoworkUpload(ctx, org, coworkUploadID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkUploadResponse(rsp)
+}
+
+// FinishCoworkUploadWithResponse Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
+//
+// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable` (ADR-0387).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/uploads/{upload}/finish (the `FinishCoworkUpload` operationId).
+func (c *ClientWithResponses) FinishCoworkUploadWithResponse(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*FinishCoworkUploadResponse, error) {
+	rsp, err := c.FinishCoworkUpload(ctx, org, coworkUploadID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishCoworkUploadResponse(rsp)
+}
+
+// PutCoworkUploadPartWithBodyWithResponse Send one part of a file. Requires `iam:document.write` on the page the file goes to.
+//
+// The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A store that is not answering is 503 `cowork.files_unavailable`, and past the number of parts it holds at once garam answers 503 with `Retry-After` (ADR-0387).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/uploads/{upload}/parts/{part} (the `PutCoworkUploadPart` operationId).
+func (c *ClientWithResponses) PutCoworkUploadPartWithBodyWithResponse(ctx context.Context, org Org, coworkUploadID CoworkUploadID, part int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkUploadPartResponse, error) {
+	rsp, err := c.PutCoworkUploadPartWithBody(ctx, org, coworkUploadID, part, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutCoworkUploadPartResponse(rsp)
+}
+
 // GetCoworkUsageWithResponse How much the organization's Cowork holds. Requires `iam:document.read`.
 //
-// The bytes of every node, version and file, and the limit they count against (ADR-0287).
+// The bytes of every node, version and file, and the limit they count against (ADR-0287). `files` says what the files sent in parts take and may take, which counts against a limit of its own (ADR-0387).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -84711,6 +85995,13 @@ func ParseGetCoworkFileResponse(rsp *http.Response) (*GetCoworkFileResponse, err
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 416:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON416 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -84718,6 +86009,50 @@ func ParseGetCoworkFileResponse(rsp *http.Response) (*GetCoworkFileResponse, err
 		}
 		response.ApplicationproblemJSON503 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetCoworkFileResponse200Headers
+		if values := rsp.Header.Values("Accept-Ranges"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Accept-Ranges", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.AcceptRanges = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 206:
+		var headers GetCoworkFileResponse206Headers
+		if values := rsp.Header.Values("Accept-Ranges"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Accept-Ranges", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.AcceptRanges = &value
+		}
+		if values := rsp.Header.Values("Content-Range"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Range", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentRange = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers206 = &headers
 	}
 
 	return response, nil
@@ -86844,6 +88179,74 @@ func ParsePutCoworkPageFileResponse(rsp *http.Response) (*PutCoworkPageFileRespo
 	return response, nil
 }
 
+// ParseViewCoworkFileResponse parses an HTTP response from a ViewCoworkFileWithResponse call
+func ParseViewCoworkFileResponse(rsp *http.Response) (*ViewCoworkFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ViewCoworkFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkFileView
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParsePushCoworkPageLiveResponse parses an HTTP response from a PushCoworkPageLiveWithResponse call
 func ParsePushCoworkPageLiveResponse(rsp *http.Response) (*PushCoworkPageLiveResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -88544,6 +89947,310 @@ func ParseGetCoworkTreeResponse(rsp *http.Response) (*GetCoworkTreeResponse, err
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartCoworkUploadResponse parses an HTTP response from a StartCoworkUploadWithResponse call
+func ParseStartCoworkUploadResponse(rsp *http.Response) (*StartCoworkUploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartCoworkUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkUpload
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelCoworkUploadResponse parses an HTTP response from a CancelCoworkUploadWithResponse call
+func ParseCancelCoworkUploadResponse(rsp *http.Response) (*CancelCoworkUploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelCoworkUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkUploadResponse parses an HTTP response from a GetCoworkUploadWithResponse call
+func ParseGetCoworkUploadResponse(rsp *http.Response) (*GetCoworkUploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkUpload
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFinishCoworkUploadResponse parses an HTTP response from a FinishCoworkUploadWithResponse call
+func ParseFinishCoworkUploadResponse(rsp *http.Response) (*FinishCoworkUploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FinishCoworkUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutCoworkUploadPartResponse parses an HTTP response from a PutCoworkUploadPartWithResponse call
+func ParsePutCoworkUploadPartResponse(rsp *http.Response) (*PutCoworkUploadPartResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutCoworkUploadPartResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

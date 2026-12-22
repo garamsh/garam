@@ -1,4 +1,5 @@
 import {
+  ArchiveIcon,
   ChevronRightIcon,
   FileTextIcon,
   MoreHorizontalIcon,
@@ -38,6 +39,8 @@ export interface TreeMove {
   parent: string | null;
   before: string | null;
   changesAccess: boolean;
+  // A drawer went under a page, where it is drawn as a page (ADR-0388).
+  drawerNested: boolean;
 }
 
 // Cowork's tree of pages (ADR-0362): a page dragged onto another's
@@ -55,6 +58,9 @@ export function PageTree({
   onOpen,
   onNewPage,
   onMove,
+  onNewDrawer,
+  onDrawer,
+  mayBeDrawer = () => true,
   iconOf = () => FileTextIcon,
 }: {
   pages: Pages;
@@ -67,6 +73,13 @@ export function PageTree({
   onOpen: (id: string) => void;
   onNewPage: (parent: string) => void;
   onMove: (move: TreeMove) => void;
+  // Where the app makes drawers, the tree has a heading with their
+  // button, and a top row's menu makes a page a drawer or back.
+  onNewDrawer?: () => void;
+  onDrawer?: (id: string, on: boolean) => void;
+  // Whether a top page may be marked: a page's kind is the app's to
+  // know, and a file, a canvas or a room is no drawer.
+  mayBeDrawer?: (page: Page) => boolean;
   // The icon a row's kind has elsewhere in the app: a room, a file and a
   // canvas are pages of the tree too.
   iconOf?: (page: Page) => ComponentType<{ className?: string }>;
@@ -86,6 +99,7 @@ export function PageTree({
       id,
       parent,
       before,
+      drawerNested: !!pages[id]?.drawer && parent !== null,
       changesAccess: moveChangesAccess(
         pages,
         id,
@@ -149,7 +163,7 @@ export function PageTree({
     const unfolded = shownOpen(p);
     const mark = drop?.id === p.id ? drop.where : null;
     const editable = canEdit(roleOn(p));
-    const Icon = iconOf(p);
+    const Icon = p.drawer ? ArchiveIcon : iconOf(p);
     return (
       // A tree owns items and groups, so the list item says nothing.
       <li key={p.id} role="none">
@@ -264,7 +278,7 @@ export function PageTree({
               !p.title && "text-muted-foreground",
             )}
           >
-            {p.title || t("untitled")}
+            {p.title || t(p.drawer ? "untitledDrawer" : "untitled")}
           </span>
           {p.share && (
             <span title={t("shareChanged")} className="text-muted-foreground">
@@ -337,6 +351,15 @@ export function PageTree({
                       <DropdownMenuShortcut>{key}</DropdownMenuShortcut>
                     </DropdownMenuItem>
                   ))}
+                  {onDrawer &&
+                    p.parent === null &&
+                    (p.drawer || mayBeDrawer(p)) && (
+                      <DropdownMenuItem
+                        onSelect={() => onDrawer(p.id, !p.drawer)}
+                      >
+                        {t(p.drawer ? "makePage" : "makeDrawer")}
+                      </DropdownMenuItem>
+                    )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </span>
@@ -349,7 +372,7 @@ export function PageTree({
     );
   };
 
-  return (
+  const rows = (
     <ul
       role="tree"
       aria-label={t("pages")}
@@ -357,5 +380,26 @@ export function PageTree({
     >
       {tops.map((p) => row(p, 1))}
     </ul>
+  );
+  if (!onNewDrawer) return rows;
+  return (
+    <>
+      <div className="group/head flex items-center justify-between pr-1 pl-2">
+        <h2 className="text-xs text-muted-foreground">{t("pages")}</h2>
+        <button
+          type="button"
+          aria-label={t("newDrawer")}
+          title={t("newDrawer")}
+          onClick={onNewDrawer}
+          className={cn(
+            "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:size-11",
+            reveal(design, "head"),
+          )}
+        >
+          <ArchiveIcon aria-hidden className="size-3.5" />
+        </button>
+      </div>
+      {rows}
+    </>
   );
 }

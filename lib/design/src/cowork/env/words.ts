@@ -97,6 +97,13 @@ export type Word =
   | "moveIn"
   | "moveOut"
   | "moveChangesAccess"
+  | "newDrawer"
+  | "makeDrawer"
+  | "makePage"
+  | "untitledDrawer"
+  | "moved.access"
+  | "moved.manager"
+  | "moved.nested"
   | "viewAs"
   | "makeDefaultView"
   | `view.${"list" | "table" | "board" | "calendar"}`

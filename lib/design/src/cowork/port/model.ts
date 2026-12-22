@@ -149,6 +149,10 @@ export interface Page {
   by: string;
   at: number;
   trashed?: boolean;
+  // A drawer (ADR-0388), which the app sets as `IsDrawer` of lib/cowork
+  // rules: the sheet marks the page and it is at the top. No screen
+  // works it out again.
+  drawer?: boolean;
   // Who may do what here. Absent, the page takes its parent's grants.
   share?: Grant[];
   // Set where this page narrows what the organization's members get:

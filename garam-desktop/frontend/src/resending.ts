@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 
-// The messages being or already sent again. A conversation is drawn anew
-// each time it is opened, so what it has sent again is kept here, by
-// core: else its button would take a second press until the new message
-// is read.
+// The messages being or already sent again. A conversation is drawn
+// anew each time it is opened, so what it has sent again is kept here,
+// by core: else its button would take a second press until the new
+// message is read.
 type Resent = { keys: ReadonlySet<string>; listeners: Set<() => void> };
 
 const all = new WeakMap<object, Resent>();

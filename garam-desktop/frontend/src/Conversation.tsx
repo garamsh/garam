@@ -305,7 +305,7 @@ export function Conversation({
             ) : (
               transcript(entries)
             ))}
-          {/* A bot on a cluster has no tasks here to draw its work from. */}
+          {/* A bot on a cluster has no tasks here to draw from. */}
           {cluster && waiting && !notice && (
             <p role="status" className="text-xs text-muted-foreground">
               {t("conversation.waiting", { name: other.name })}
@@ -360,9 +360,9 @@ export function Conversation({
               placeholder={t("conversation.messageTo", { name: other.name })}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              // Enter sends and Shift+Enter breaks the line. An Enter that
-              // ends an input method's composition, as in Korean, is
-              // neither.
+              // Enter sends and Shift+Enter breaks the line. An Enter
+              // that ends an input method's composition, as in Korean,
+              // is neither.
               onKeyDown={(event) => {
                 if (
                   event.key !== "Enter" ||

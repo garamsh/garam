@@ -138,8 +138,8 @@ export function Transcript({
                         : t("transcript.noAnswerYet")}
                   </span>
                 )}
-                {/* Words alone are sent again, so none with files; nor one
-                  queued, which would then be done twice. */}
+                {/* Words alone are sent again, so none with files; nor
+                  one queued, which would then be done twice. */}
                 {mark && mark !== "queued" && again && !entry.files?.length && (
                   <Button
                     variant="outline"

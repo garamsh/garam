@@ -95,8 +95,8 @@ export function useUnreadChats(
 }
 
 // A count beside a row of the menu, zero where it is not read. It is
-// read again as `shown` changes, which is as the person leaves what they
-// answered, and at each event named changed.
+// read again as `shown` changes, which is as the person leaves what
+// they answered, and at each event named changed.
 function useMenuCount(
   read: (() => Promise<number>) | undefined,
   shown: string | undefined,

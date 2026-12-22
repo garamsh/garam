@@ -374,6 +374,19 @@ export interface Drawer {
 }
 
 /**
+ * ErrandBot is one personal bot of the person, as garam holds it. Status
+ * is what its PC last told of it and PC is that PC's name, each empty
+ * where garam says none.
+ */
+export interface ErrandBot {
+    "grn": string;
+    "name": string;
+    "off": boolean;
+    "status"?: string;
+    "pc"?: string;
+}
+
+/**
  * ExportFile is a page as a file the person saves.
  */
 export interface ExportFile {
@@ -893,6 +906,14 @@ export interface Task {
     "moves": cowork$0.Move[] | null;
     "later"?: string | null;
     "doneAt"?: string | null;
+
+    /**
+     * Errand is the live one of an organization's task, and MayErrand
+     * whether the reader may give one: `yes`, or why not. Both are empty
+     * from a garam that gives no errands, and in the personal Cowork.
+     */
+    "errand"?: TaskErrand | null;
+    "mayErrand"?: string;
 }
 
 /**
@@ -976,6 +997,32 @@ export interface TaskDraft {
      */
     "origin": string;
     "ask": TaskQuestionDraft | null;
+}
+
+/**
+ * TaskErrand is a task its assignee has a bot of their own do (ADR-0398
+ * decision 8).
+ */
+export interface TaskErrand {
+    "id": string;
+    "bot": TaskPerson;
+    "owner": TaskPerson;
+    "state": string;
+    "since"?: string | null;
+    "question"?: TaskQuestion | null;
+}
+
+/**
+ * TaskErrandDraft is one press that gives a task to a bot. ID names the
+ * press, Over is the task's last move as the person saw it, and Replaces
+ * the live errand this one takes the place of, empty where the task has
+ * none.
+ */
+export interface TaskErrandDraft {
+    "id": string;
+    "bot": string;
+    "over": string;
+    "replaces"?: string;
 }
 
 /**

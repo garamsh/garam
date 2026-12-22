@@ -166,7 +166,11 @@ describe("what stands of an errand", () => {
       />,
     );
     expect(
-      screen.getByText("errand.others.stopped Haru 이(가) Sam"),
+      screen.getByText(
+        (_, at) =>
+          at?.tagName === "SPAN" &&
+          at.textContent === "errand.others.stopped Haru 이(가) Sam",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
@@ -266,7 +270,7 @@ describe("the button that gives a task away", () => {
 
   it("is not opened while something is being done", () => {
     menu(undefined, { busy: true });
-    expect(screen.getByRole("button")).toBeDisabled();
+    expect(screen.getByRole("button")).toHaveAttribute("aria-disabled", "true");
   });
 
   it("rises from the bottom on a phone", async () => {

@@ -90,6 +90,20 @@ func (a *tasksAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			map[string]any{"org": "bolt", "name": "Bolt", "state": "read"},
 		}
 		answer(http.StatusOK, out)
+	case path == "/v1/orgs/acme/cowork/tasks/p/errand" && r.Method == http.MethodPut:
+		task := apiTask("p")
+		task["mayErrand"] = "yes"
+		task["errand"] = map[string]any{"id": "e1", "bot": apiPerson("b-1"), "owner": apiPerson("u-1"), "state": "waiting"}
+		answer(http.StatusOK, task)
+	case path == "/v1/orgs/acme/cowork/tasks/p/errand" && r.Method == http.MethodDelete:
+		w.WriteHeader(http.StatusNoContent)
+	case path == "/v1/orgs/acme/cowork/tasks/live/errand":
+		problem(http.StatusConflict, map[string]any{"kind": "failed_precondition", "reason": "cowork.errand_live", "status": 409, "detail": "another bot has it"})
+	case path == "/v1/me/bots":
+		answer(http.StatusOK, map[string]any{"bots": []any{
+			map[string]any{"grn": "grn:root/iam/bot/1", "name": "haru", "createdAt": placedAt, "status": "working", "pcName": "study"},
+			map[string]any{"grn": "grn:root/iam/bot/2", "name": "sam", "createdAt": placedAt, "switchedOffAt": placedAt},
+		}})
 	case path == "/v1/me/cowork/notices/read":
 		w.WriteHeader(http.StatusNoContent)
 	default:
@@ -202,4 +216,55 @@ func TestReadOrgNotice_NamesTheNotice(t *testing.T) {
 
 	require.Len(t, api.sent, 1)
 	assert.JSONEq(t, `{"ids":["n1"]}`, strings.TrimPrefix(api.sent[0], "POST /v1/me/cowork/notices/read "))
+}
+
+func TestOrgAssignErrand_SendsThePressAndReadsTheErrand(t *testing.T) {
+	api := &tasksAPI{}
+	c := api.client(t)
+
+	task, err := c.OrgAssignErrand(t.Context(), "acme", "p", document.TaskErrandDraft{
+		ID: "0b0f6f0e-4a53-4a7a-9d59-3f0f4f3c2a11", Bot: "grn:root/iam/bot/1", Over: "m1",
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "yes", task.MayErrand)
+	require.NotNil(t, task.Errand)
+	assert.Equal(t, "waiting", task.Errand.State)
+	require.Len(t, api.sent, 1)
+	assert.JSONEq(t, `{"id":"0b0f6f0e-4a53-4a7a-9d59-3f0f4f3c2a11","bot":"grn:root/iam/bot/1","over":"m1"}`,
+		strings.TrimPrefix(api.sent[0], "PUT /v1/orgs/acme/cowork/tasks/p/errand "))
+}
+
+func TestOrgAssignErrand_ARefusalKeepsTheCode(t *testing.T) {
+	c := (&tasksAPI{}).client(t)
+
+	_, err := c.OrgAssignErrand(t.Context(), "acme", "live", document.TaskErrandDraft{
+		ID: "0b0f6f0e-4a53-4a7a-9d59-3f0f4f3c2a11", Bot: "grn:root/iam/bot/1", Over: "m1",
+	})
+
+	code, _, ok := errorx.CodeOf(err)
+	require.True(t, ok)
+	assert.Equal(t, "cowork.errand_live", code)
+}
+
+func TestOrgReleaseErrand_TakesTheTaskBack(t *testing.T) {
+	api := &tasksAPI{}
+	c := api.client(t)
+
+	require.NoError(t, c.OrgReleaseErrand(t.Context(), "acme", "p"))
+
+	require.Len(t, api.sent, 1)
+	assert.True(t, strings.HasPrefix(api.sent[0], "DELETE /v1/orgs/acme/cowork/tasks/p/errand"))
+}
+
+func TestErrandBots_SaysWhichAreOffAndWhatTheyAreAt(t *testing.T) {
+	c := (&tasksAPI{}).client(t)
+
+	bots, err := c.ErrandBots(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []document.ErrandBot{
+		{GRN: "grn:root/iam/bot/1", Name: "haru", Status: "working", PC: "study"},
+		{GRN: "grn:root/iam/bot/2", Name: "sam", Off: true},
+	}, bots)
 }

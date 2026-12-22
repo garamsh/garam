@@ -22,6 +22,9 @@ import (
 type OrgTasks interface {
 	OrgPageTasks(ctx context.Context, org, page string) ([]document.Task, error)
 	OrgTask(ctx context.Context, org, page string) (document.Task, error)
+	OrgAssignErrand(ctx context.Context, org, page string, d document.TaskErrandDraft) (document.Task, error)
+	OrgReleaseErrand(ctx context.Context, org, page string) error
+	ErrandBots(ctx context.Context) ([]document.ErrandBot, error)
 	OrgQuestions(ctx context.Context, org, page string) ([]document.TaskQuestion, error)
 	OrgCreateTask(ctx context.Context, org string, d document.TaskDraft) (document.Task, error)
 	OrgMoveTask(ctx context.Context, org, page string, d document.TaskMoveDraft) (document.Task, error)
@@ -154,6 +157,21 @@ func (s *CoworkTaskService) Move(ctx context.Context, space, page string, d docu
 	return mine(s, func(own *document.TaskService) (document.Task, error) {
 		return own.Move(ctx, participant.OwnerID, page, d)
 	})
+}
+
+// AssignErrand has a bot of the person's do an organization's task.
+func (s *CoworkTaskService) AssignErrand(ctx context.Context, space, page string, d document.TaskErrandDraft) (document.Task, error) {
+	return s.orgs.OrgAssignErrand(ctx, space, page, d)
+}
+
+// ReleaseErrand takes an organization's task back from the person's bot.
+func (s *CoworkTaskService) ReleaseErrand(ctx context.Context, space, page string) error {
+	return s.orgs.OrgReleaseErrand(ctx, space, page)
+}
+
+// ErrandBots answers the person's personal bots, to give a task to.
+func (s *CoworkTaskService) ErrandBots(ctx context.Context) ([]document.ErrandBot, error) {
+	return s.orgs.ErrandBots(ctx)
 }
 
 // Answer answers a question. One that takes no answer any more is

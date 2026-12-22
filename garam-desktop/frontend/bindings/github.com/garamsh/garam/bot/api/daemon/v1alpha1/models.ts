@@ -23,6 +23,17 @@ export interface Account {
      * RestUntil is when a resting account is usable again.
      */
     "restUntil"?: string | null;
+
+    /**
+     * SignIn is SignInNeeded or SignInMayBeNeeded, and absent where the person is asked for nothing
+     * (ACCT-6). Since 0.28.0.
+     */
+    "signIn"?: string;
+
+    /**
+     * WaitingBots are the Bots that wait for that sign-in, sorted (ACCT-6). Since 0.28.0.
+     */
+    "waitingBots"?: string[] | null;
 }
 
 /**

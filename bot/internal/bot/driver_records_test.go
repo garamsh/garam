@@ -361,7 +361,7 @@ func TestDriver_ARunThatLostItsLoginRunsAgainOnlyWhereItCalledNoTool(t *testing.
 				record, err := records.Get("001")
 				require.NoError(t, err)
 				assert.Equal(t, agent.OutcomeFailed, record.Outcome)
-				assert.Contains(t, record.Result, "not run again")
+				assert.True(t, record.LoginEnded)
 				assert.Contains(t, record.Result, agentfake.HoldText, "what it had said is kept")
 				assert.False(t, working())
 			}
@@ -382,11 +382,11 @@ func TestDriver_ATaskThatFailsAsItsWorkspaceIsStoppedOverItsLoginRunsAgainOnlyWh
 		off        bool // the place has no login folders
 		stays      bool // the workspace is not stopped after all
 		runAgain   bool
-		want       string
+		ended      bool // the message says that its login ended it
 	}{
 		"it called no tool":                          {text: "write the release notes", runAgain: true},
-		"it called a tool":                           {text: agentfake.BuiltinToolText, want: "not run again"},
-		"it called one and that could not be kept":   {text: agentfake.BuiltinToolText, unwritable: true, want: "not run again"},
+		"it called a tool":                           {text: agentfake.BuiltinToolText, ended: true},
+		"it called one and that could not be kept":   {text: agentfake.BuiltinToolText, unwritable: true, ended: true},
 		"the workspace goes on":                      {text: "write the release notes", stays: true},
 		"it called a tool, and there are no folders": {text: agentfake.BuiltinToolText, off: true},
 	} {
@@ -449,11 +449,7 @@ func TestDriver_ATaskThatFailsAsItsWorkspaceIsStoppedOverItsLoginRunsAgainOnlyWh
 			ahead.Store(int64(time.Minute))
 			require.Eventually(t, func() bool { return driver.Status().Failed == 1 }, 5*time.Second, time.Millisecond)
 			assert.Equal(t, agent.OutcomeFailed, record().Outcome)
-			if c.want == "" {
-				assert.NotContains(t, record().Result, "not run again")
-			} else {
-				assert.Contains(t, record().Result, c.want)
-			}
+			assert.Equal(t, c.ended, record().LoginEnded)
 			if c.off {
 				assert.NoFileExists(t, filepath.Join(dir, ".acted"))
 			}

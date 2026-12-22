@@ -146,6 +146,10 @@ type Service interface {
 
 	// Accounts lists the harness's engine accounts in the place's order (ACCT-1).
 	Accounts(harness string) ([]v1alpha1.Account, error)
+	// LoginChanges lists the changes of the harness's logins the daemon saw, the oldest first (ACCT-7).
+	LoginChanges(harness string) ([]v1alpha1.LoginChange, error)
+	// LeftRecords lists the folders the engine's records of before stayed in (ACCT-8).
+	LeftRecords(harness string) ([]v1alpha1.LeftRecords, error)
 	// SetAccountOrder sets the place's order of the harness's accounts (ACCT-2).
 	SetAccountOrder(harness string, ids []string) error
 	// SetAccountLabel renames an account (ACCT-3).
@@ -193,9 +197,9 @@ type Service interface {
 	// SetAccountSwitchers records the providers that seed a running workspace from another engine
 	// account.
 	SetAccountSwitchers(switchers []AccountSwitcher)
-	// SetLoginGuard has the place's Bots run on login folders under guard, and serves the sign-ins to
-	// them.
-	SetLoginGuard(guard *LoginGuard)
+	// SetLoginFolders has the place's Bots run on the login folders of the provider p under its guard,
+	// and serves the sign-ins to them.
+	SetLoginFolders(p *WorkspaceProvider)
 	// SetProvider records a workspace provider the daemon links, and whether it answers (PLACE-1).
 	SetProvider(provider v1alpha1.Provider)
 	// SetHost records the host child's state and, while one runs, its instance (PLACE-1).
@@ -262,9 +266,15 @@ type service struct {
 	// ranOn is the account of the Bot's task in hand, by Bot: the one the Bot used when the task
 	// started, which a failure of that task is charged to (bot ADR 0070).
 	ranOn map[string]taskAccount
+	// held are the Bots that were refused an account when their workspaces were last asked for.
+	held map[string]bool
 	// switchers are the providers whose running workspaces move to the next account.
 	switchers []AccountSwitcher
-	// guard is set where the place's Bots run on login folders (SetLoginGuard).
+	// moves brought the place to its login folders, and modelKeys is the folder of the egress gateway
+	// that lists the Bots' model keys. They are set with guard.
+	moves     *LoginMoves
+	modelKeys string
+	// guard is set where the place's Bots run on login folders (SetLoginFolders).
 	guard *LoginGuard
 	// signer signs Claude Code in inside a Bot's workspace, nil where the daemon links no provider
 	// (LOGIN-11).
@@ -328,6 +338,7 @@ func NewService(opts Options) (Service, error) {
 		environments:  map[string]map[string]map[string]string{},
 		using:         map[string]string{},
 		ranOn:         map[string]taskAccount{},
+		held:          map[string]bool{},
 		workspaces:    map[string]v1alpha1.Workspace{},
 		botUIDs:       map[string]string{},
 		egress:        map[string]egressEntry{},

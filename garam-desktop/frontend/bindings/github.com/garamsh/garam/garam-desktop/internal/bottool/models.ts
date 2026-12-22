@@ -30,10 +30,14 @@ export interface HeldComment {
     /**
      * Thread is the conversation it replies in, empty for a new one, and
      * Quote the words of the page a new one is on, empty for the page as
-     * a whole.
+     * a whole. Before and After are what stood right beside Quote when
+     * the bot wrote this, up to 32 UTF-16 units of each and fewer where
+     * the page began or ended: it is made between them alone.
      */
     "thread": string;
     "quote": string;
+    "before": string;
+    "after": string;
     "body": string;
 
     /**

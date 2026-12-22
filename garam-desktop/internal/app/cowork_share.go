@@ -134,6 +134,13 @@ func (s *CoworkShareService) page(ctx context.Context, id string) (document.Node
 	return n, document.Shareable(n)
 }
 
+// CoworkShared says whether this PC shares the page id, by its own
+// record: it asks nobody, so it answers signed out and offline.
+func (s *CoworkShareService) CoworkShared(ctx context.Context, id string) (bool, error) {
+	_, shared, err := s.state(ctx, id)
+	return shared, err
+}
+
 // CoworkSharing answers who a personal page is shared with, who it may
 // be shared with and what is said about it.
 func (s *CoworkShareService) CoworkSharing(ctx context.Context, id string) (document.PageSharing, error) {

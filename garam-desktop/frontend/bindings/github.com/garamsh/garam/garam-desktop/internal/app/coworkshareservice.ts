@@ -17,6 +17,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as document$0 from "../document/models.js";
 
 /**
+ * CoworkShared says whether this PC shares the page id, by its own
+ * record: it asks nobody, so it answers signed out and offline.
+ */
+export function CoworkShared(id: string): $CancellablePromise<boolean> {
+    return $Call.ByID(16849117, id);
+}
+
+/**
  * CoworkSharing answers who a personal page is shared with, who it may
  * be shared with and what is said about it.
  */

@@ -23,6 +23,7 @@ import {
   type Sheet,
   type StoredPage,
 } from "./cowork";
+import { answeredInTime } from "./tasks";
 
 // The shared screens' one door to a space's pages (ADR-0370), over the
 // core's bindings.
@@ -227,13 +228,21 @@ export function coworkPort(
   const gone = (error: unknown) =>
     [403, 404].includes((error as { status?: number }).status ?? 0);
 
-  const getPage = async (id: string) => {
-    const stored = await call(cowork.pages.get(id)).catch((e: unknown) => {
+  // The revision of the comments each page was last given out with.
+  const given = new Map<string, number | undefined>();
+
+  const fetched = async (id: string, asked: Promise<StoredPage>) => {
+    const stored = await call(asked).catch((e: unknown) => {
       if (gone(e)) forget(id);
       throw e;
     });
     // A page read whole with no body has an empty one.
     return keep({ ...stored, body: stored.body ?? "" });
+  };
+  const getPage = async (id: string) => {
+    const page = await fetched(id, cowork.pages.get(id));
+    given.set(id, page.commentsState?.revision);
+    return page;
   };
 
   const all = async (trashed = false) => {
@@ -354,22 +363,43 @@ export function coworkPort(
         // A read that only failed is read again at the next change.
         if (gone(e)) onLost?.(e);
       };
+      // What the screen was last told, which a list read in between does
+      // not move.
+      let told = given.get(id);
+      const tell = (page: Page) => {
+        told = page.commentsState?.revision;
+        onChange(page);
+      };
       const stop = cowork.pages.watch(id, () => {
-        getPage(id).then(onChange, lost);
+        getPage(id).then(tell, lost);
       });
       // The live document of an organization's page does not tell of a
-      // comment, which moves the page's revision and nothing else.
-      const poll =
-        cowork.storage === "server" &&
-        setInterval(() => {
-          const was = held.get(id)?.commentsState?.revision;
-          getPage(id).then((page) => {
-            if (page.commentsState?.revision !== was) onChange(page);
-          }, lost);
+      // comment, which moves the page's revision and nothing else. The
+      // next read is asked once the one before it is over.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let closed = false;
+      const poll = () => {
+        timer = setTimeout(() => {
+          fetched(id, answeredInTime(cowork.pages.get(id)))
+            .then(
+              (page) => {
+                if (!closed && page.commentsState?.revision !== told)
+                  tell(page);
+              },
+              (e: Error) => {
+                if (!closed) lost(e);
+              },
+            )
+            .finally(() => {
+              if (!closed) poll();
+            });
         }, COMMENTS_POLL);
+      };
+      if (cowork.storage === "server") poll();
       return {
         close: () => {
-          if (poll) clearInterval(poll);
+          closed = true;
+          clearTimeout(timer);
           stop();
         },
       };

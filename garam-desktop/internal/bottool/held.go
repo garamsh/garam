@@ -190,10 +190,16 @@ func (h *HeldTasks) change(ctx context.Context, f func([]keptTask) ([]keptTask, 
 	return h.store.KeepHeldTasks(ctx, data)
 }
 
+// hold keeps k for the owner, a comment that waits already once.
 func (h *HeldTasks) hold(ctx context.Context, k keptTask) error {
 	// The ID names the page a new task of the personal Cowork takes.
 	k.ID, k.State, k.HeldAt = uuid.NewString(), TaskHeld, h.now().UTC()
-	return h.change(ctx, func(all []keptTask) ([]keptTask, error) { return append(all, k), nil })
+	return h.change(ctx, func(all []keptTask) ([]keptTask, error) {
+		if slices.ContainsFunc(all, k.repeats) {
+			return all, nil
+		}
+		return append(all, k), nil
+	})
 }
 
 func (h *HeldTasks) drop(ctx context.Context, id string) error {
@@ -236,13 +242,15 @@ func (h *HeldTasks) stand(ctx context.Context, id string, state TaskState) error
 // reach its end is settled: the app closed in it, or its end could not
 // be kept. The personal Cowork says whether it did one, by its ID, so
 // that one is dropped or waits again. An organization's says nothing,
-// so that one is unknown for good. deciding is held.
+// so that one is unknown for good. Where the personal Cowork cannot be
+// read about one, that one alone is answered as unknown, and is asked
+// about again the next time. deciding is held.
 func (h *HeldTasks) settleAll(ctx context.Context) ([]keptTask, error) {
 	all, err := h.read(ctx)
 	if err != nil {
 		return nil, err
 	}
-	gone, states := map[string]bool{}, map[string]TaskState{}
+	gone, states, unread := map[string]bool{}, map[string]TaskState{}, map[string]bool{}
 	for _, k := range all {
 		switch {
 		case k.State != TaskRunning:
@@ -252,16 +260,27 @@ func (h *HeldTasks) settleAll(ctx context.Context) ([]keptTask, error) {
 			states[k.ID] = TaskUnknown
 		default:
 			did, known, err := h.did(ctx, k)
-			if err != nil {
-				return nil, err
-			}
-			if known {
+			switch {
+			case ctx.Err() != nil:
+				return nil, ctx.Err()
+			case err != nil:
+				slog.WarnContext(ctx, "whether what was held was done could not be read", "id", k.ID, "error", err)
+				unread[k.ID] = true
+			case known:
 				gone[k.ID], states[k.ID] = did, TaskHeld
 			}
 		}
 	}
+	answer := func(all []keptTask) []keptTask {
+		for i, k := range all {
+			if unread[k.ID] {
+				all[i].State = TaskUnknown
+			}
+		}
+		return all
+	}
 	if len(gone)+len(states) == 0 {
-		return all, nil
+		return answer(all), nil
 	}
 	settled := func(all []keptTask) ([]keptTask, error) {
 		all = slices.DeleteFunc(all, func(k keptTask) bool { return gone[k.ID] })
@@ -276,7 +295,8 @@ func (h *HeldTasks) settleAll(ctx context.Context) ([]keptTask, error) {
 		// What is kept is settled again the next time it is read.
 		slog.WarnContext(ctx, "how the held tasks stand was not kept", "error", err)
 	}
-	return settled(all)
+	all, err = settled(all)
+	return answer(all), err
 }
 
 // settle is settleAll with the held tasks alone.

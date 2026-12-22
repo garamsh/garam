@@ -363,6 +363,13 @@ export function Inbox({
   // Why the notice of a comment last pressed opened no page.
   const [unopened, setUnopened] = useState<string>();
   const pressed = useRef("");
+  // An answer that comes once the Inbox is left moves no screen.
+  useEffect(
+    () => () => {
+      pressed.current = "";
+    },
+    [],
+  );
 
   const threads = useMemo(() => threadsOf(mails ?? [], box), [mails, box]);
   const notices: Notice[] = mine
@@ -577,18 +584,15 @@ export function Inbox({
     if (!("cowork" in one) || !cowork || !openCowork) return;
     const { org = "", page, thread } = one.cowork;
     if (!page || !thread) return;
-    cowork
-      .coworkSpace(org)
-      .pages.get(page)
-      .then(
-        () => {
-          if (pressed.current === noticeKey(one)) openCowork(org, page, thread);
-        },
-        (error: unknown) => {
-          if (pressed.current === noticeKey(one))
-            setUnopened(t("inbox.pageUnopened", { reason: message(error, t) }));
-        },
-      );
+    answeredInTime(cowork.coworkSpace(org).pages.get(page)).then(
+      () => {
+        if (pressed.current === noticeKey(one)) openCowork(org, page, thread);
+      },
+      (error: unknown) => {
+        if (pressed.current === noticeKey(one))
+          setUnopened(t("inbox.pageUnopened", { reason: message(error, t) }));
+      },
+    );
   };
   const openNotice = (one: Notice, pointer: boolean) => {
     open(noticeKey(one), pointer);

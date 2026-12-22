@@ -83,17 +83,17 @@ export function CommentRecovery({
   return (
     <>
       {account && (
-        <p role="alert" className="px-6 pt-2 text-xs text-danger">
+        <p role="alert" className="px-6 pt-2 text-xs break-words text-danger">
           {message(sharingFault, t)}
         </p>
       )}
       {unread?.copy && (
-        <p role="alert" className="px-6 pt-2 text-xs text-danger">
+        <p role="alert" className="px-6 pt-2 text-xs break-words text-danger">
           {t("cowork.copyUnread")} {!account && reason(unread.copy)}
         </p>
       )}
       {unread?.own && (
-        <p role="alert" className="px-6 pt-2 text-xs text-danger">
+        <p role="alert" className="px-6 pt-2 text-xs break-words text-danger">
           {t("cowork.ownUnread")} {reason(unread.own)}
         </p>
       )}
@@ -114,7 +114,7 @@ export function CommentRecovery({
               {t(`cowork.${asked}Note`)}
             </AlertDialogDescription>
             {failure && (
-              <p role="alert" className="text-xs text-danger">
+              <p role="alert" className="text-xs break-words text-danger">
                 {failure}
               </p>
             )}

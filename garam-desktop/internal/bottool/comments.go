@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -530,7 +531,9 @@ type reach struct {
 // reached holds a comment that mentions someone who has not written in
 // its conversation to the check of the bot's mail to them. The owner
 // never waits for their own approval, and in their own chat they asked
-// for it.
+// for it. On the owner's page any other reply that tells someone counts
+// to the bot's hourly limit of mail as one; an organization's platform
+// tells of its own.
 func (a commentCall) reached(ctx context.Context, on document.CommentedPage, d document.CommentDraft) (reach, error) {
 	var out reach
 	w, err := a.service.coworkOf(a.limited)
@@ -543,7 +546,8 @@ func (a commentCall) reached(ctx context.Context, on document.CommentedPage, d d
 	}
 	there := []string{self}
 	mentions := document.Mentions(d.Body)
-	if d.Thread != "" && slices.ContainsFunc(mentions, func(who string) bool { return who != self }) {
+	another := func(who string) bool { return who != self }
+	if d.Thread != "" && (!a.limited || slices.ContainsFunc(mentions, another)) {
 		all, _, err := a.read(ctx, on, document.CommentQuery{Thread: d.Thread})
 		if err != nil {
 			return out, err
@@ -566,7 +570,12 @@ func (a commentCall) reached(ctx context.Context, on document.CommentedPage, d d
 		}
 	}
 	if len(out.mentions) == 0 {
-		return out, nil
+		if !a.limited && slices.ContainsFunc(there, another) {
+			// Nothing but the limit refuses what goes to the owner, and
+			// whom a reply tells is in the conversation already.
+			_, err = a.service.messages.ReachInTask(ctx, a.call.Bot, participant.OwnerID)
+		}
+		return out, err
 	}
 	if out.participants, err = a.participants(ctx, out.mentions); err != nil {
 		return out, err
@@ -624,7 +633,7 @@ func (a commentCall) hold(ctx context.Context, on document.CommentedPage, d docu
 		if err != nil {
 			return nil, err
 		}
-		if err := places(blocks, *d.Place); err != nil {
+		if d.Place, err = pinned(blocks, *d.Place); err != nil {
 			return nil, err
 		}
 	}
@@ -641,21 +650,45 @@ func (a commentCall) hold(ctx context.Context, on document.CommentedPage, d docu
 	return heldAnswer, nil
 }
 
-// places refuses a place blocks do not hold, or hold more than once.
-func places(blocks []document.CommentBlock, d document.CommentPlaceDraft) error {
+// pinned is the place d with the text that stands on each side of its
+// words, so that the same words elsewhere are not taken for them later.
+// It refuses one blocks do not hold, or hold more than once.
+func pinned(blocks []document.CommentBlock, d document.CommentPlaceDraft) (*document.CommentPlaceDraft, error) {
 	hint := cowork.Hint{}
 	if d.Block != "" {
 		within, ok := document.BlockSpan(blocks, d.Block)
 		if !ok {
-			return document.ErrPlaceGone
+			return nil, document.ErrPlaceGone
 		}
 		hint.Within = &within
 	}
-	_, _, err := cowork.Pin(bodyOf(blocks), cowork.Quote{Text: d.Quote, Before: d.Before, After: d.After}, hint)
+	_, q, err := cowork.Pin(bodyOf(blocks), cowork.Quote{Text: d.Quote, Before: d.Before, After: d.After}, hint)
 	if errors.Is(err, cowork.ErrPlaceGone) {
-		return document.ErrPlaceGone
+		return nil, document.ErrPlaceGone
 	}
-	return err
+	if err != nil {
+		return nil, err
+	}
+	d.Before, d.After = q.Before, q.After
+	return &d, nil
+}
+
+// stands says whether body still holds the words of the pinned place d
+// between the same sides. A side shorter than what is kept of one ended
+// where the page did, and the page still ends there.
+func stands(body string, d document.CommentPlaceDraft) bool {
+	// A side is a unit short where a character would have been cut.
+	short := func(side string) bool { return len(utf16.Encode([]rune(side))) < cowork.ContextUnits-1 }
+	words := d.Before + d.Quote + d.After
+	switch first, last := short(d.Before), short(d.After); {
+	case first && last:
+		return body == words
+	case first:
+		return strings.HasPrefix(body, words)
+	case last:
+		return strings.HasSuffix(body, words)
+	}
+	return strings.Contains(body, words)
 }
 
 func bodyOf(blocks []document.CommentBlock) string {

@@ -114,6 +114,9 @@ export interface CoworkSpace {
   // personal space has no publish.
   sharing: (id: string) => Promise<PageSharing>;
   setShares: (id: string, shares: ShareDraft[]) => Promise<PageSharing>;
+  // Whether this PC's record says it shares a personal page, which is
+  // answered signed out and offline too.
+  shared?: (id: string) => Promise<boolean>;
   // The ways out of a personal page's comments that cannot be read, each
   // taken only once the person confirms it.
   forgetShare?: (id: string) => Promise<void>;
@@ -172,7 +175,7 @@ export interface CoworkPages {
 const pagesOf = (space: string) => ({
   list: async (trashed: boolean) =>
     (await CoworkPageService.Pages(space, trashed)) ?? [],
-  get: async (id: string) => await CoworkPageService.Page(space, id),
+  get: (id: string) => CoworkPageService.Page(space, id),
   create: async (parent: string, after: string) =>
     await CoworkPageService.Create(space, parent, after),
   change: async (
@@ -275,6 +278,7 @@ const personal: CoworkSpace = {
   sharing: async (id) => await CoworkShareService.CoworkSharing(id),
   setShares: async (id, shares) =>
     await CoworkShareService.SetCoworkShares(id, shares),
+  shared: async (id) => await CoworkShareService.CoworkShared(id),
   forgetShare: async (id) => await CoworkShareService.ForgetCoworkShare(id),
   setAsideComments: commentCalls.setAside,
   exportPage: async (id, format) =>

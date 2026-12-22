@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -245,4 +246,32 @@ func (r *MessageRecords) stage(record MessageRecord) (string, error) {
 		return "", err
 	}
 	return staged.Name(), nil
+}
+
+// Runs are the identifiers the adapter may have been given a task of a held message under: each
+// message's own, and those of its runs again at another account.
+func (r *MessageRecords) Runs() ([]string, error) {
+	files, err := os.ReadDir(r.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the messages: %w", err)
+	}
+	var runs []string
+	for _, file := range files {
+		id, ok := strings.CutSuffix(file.Name(), ".json")
+		if !ok || strings.HasPrefix(id, ".") {
+			continue
+		}
+		// A record that cannot be read names its message all the same.
+		record, _ := r.Get(id)
+		runs = append(runs, id)
+		// The last account tried is noted only once its run failed.
+		for attempt := range len(record.Tried) + 1 {
+			runs = append(runs, taskRun(id, attempt+1))
+		}
+	}
+
+	return runs, nil
 }

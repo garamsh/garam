@@ -42,6 +42,8 @@ type AccessBot struct {
 	// Subscription reports whether the Bot declares that it reaches its model by a login of an
 	// account the person signed in, so that no model key is given it.
 	Subscription bool
+	// APIKey reports whether the Bot declares that it reaches its model by an API key.
+	APIKey bool
 	// WorkspaceStart is when someone answerable for the Bot last asked that a workspace its place
 	// stopped on its own run again, and zero where nobody did (interface 1 START-1).
 	WorkspaceStart time.Time
@@ -78,7 +80,7 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 		UID: uid, Harness: bot.Spec.Agent.Harness, Model: bot.Spec.Agent.Model,
 		Attachments: slices.Clone(bot.Spec.Workspaces),
 		Egress:      len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
-		Subscription: bot.Spec.Agent.Auth == declaration.AuthSubscription,
+		Subscription: bot.Spec.Agent.Auth == declaration.AuthSubscription, APIKey: bot.Spec.Agent.Auth == declaration.AuthAPIKey,
 	}
 	for _, c := range strings.Split(bot.Annotations[ForbidAnnotation], ",") {
 		if c = strings.TrimSpace(c); c != "" {

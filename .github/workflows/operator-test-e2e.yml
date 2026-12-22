@@ -38,9 +38,19 @@ jobs:
           go-version-file: bot/operator/go.mod
           cache: false
 
-      - uses: ./.github/actions/restore-cache
+      # The restore-cache action's two steps, written out: verify-pins
+      # reads this file and takes no `uses:` without a pinned SHA.
+      - name: Name the Go cache
+        id: cache
+        run: tooling/ci/cache-key.sh go-bot
+        working-directory: ${{ github.workspace }}
+
+      - name: Restore the Go cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: go-bot
+          path: ${{ steps.cache.outputs.path }}
+          key: ${{ steps.cache.outputs.key }}
+          restore-keys: ${{ steps.cache.outputs.restore-keys }}
 
       # `make test-e2e` installs kind itself, at the version the Makefile pins, so
       # this job holds no kind version of its own. helm/kind-action would put that

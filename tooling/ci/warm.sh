@@ -17,10 +17,11 @@ run() {
 }
 
 # compile <folder>: vets and builds every package and test of a module
-# and runs no test.
+# and runs no test. `-exec true` also skips TestMain, which -run does
+# not, and some start a control plane this job does not install.
 compile() {
 	run env -C "$1" go vet ./...
-	run env -C "$1" go test -count=1 -run '^$' ./...
+	run env -C "$1" go test -exec true ./...
 }
 
 case ${1:-} in

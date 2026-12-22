@@ -171,6 +171,9 @@ export const settingsEn = {
   "automations.turnOffFailed": "Couldn’t turn the automation off: {reason}",
   "automations.none": "No automations yet.",
   "automations.off": "Off",
+  "automations.held": "Not run by itself: this bot does not run on an API key.",
+  "automations.unchecked":
+    "Not run by itself: could not check how this bot signs in.",
   "automations.lastFired": "Last fired",
   "automations.never": "Never",
   "automations.next": "Next",

@@ -252,7 +252,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				answer, err := permissions.Check(ctx, bot, permission.ActionSecretUse, id, permission.About{})
 				return answer == permission.AnswerAllow, err
 			}))...)
-	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, parts.Now)
+	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, parts.Daemon, parts.Now)
 	if err != nil {
 		return Hub{}, err
 	}
@@ -310,7 +310,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 // the app opens meanwhile.
 func automationsOf(
 	ctx context.Context, db *sql.DB, dir string, participants participant.Service, messages message.Service,
-	now func() time.Time,
+	engines automation.Engines, now func() time.Time,
 ) (automation.Service, error) {
 	if dir == "" {
 		return nil, errors.New("the hub is given no folder for its automations")
@@ -322,7 +322,7 @@ func automationsOf(
 	if err := automation.ConvertLegacy(ctx, automationsqlite.New(db), files, dir); err != nil {
 		slog.ErrorContext(ctx, "the automations of before were not all converted to files", "error", err)
 	}
-	return automation.NewService(files, participants, messages, now), nil
+	return automation.NewService(files, participants, messages, engines, now), nil
 }
 
 // automationTasks says what the task a bot has in hand may call where

@@ -50,6 +50,8 @@ const daily: Automation = {
     lastFiredAt: "2026-12-11T09:00:00",
     nextAt: "2026-12-12T09:00:00",
     error: "",
+    held: false,
+    unchecked: false,
   },
 };
 
@@ -65,6 +67,8 @@ function hubWith(first: Automation[], over: Partial<HubCore> = {}) {
       lastFiredAt: all.find((one) => one.id === id)?.status.lastFiredAt ?? null,
       nextAt: draft.spec.on ? "2026-12-14T08:30:00" : null,
       error: "",
+      held: false,
+      unchecked: false,
     },
   });
   const core: HubCore = {
@@ -172,6 +176,31 @@ test("creates a weekly automation for the chosen bot and lists it", async () => 
   expect(within(row).getByText("Plan the week")).toBeTruthy();
   expect(within(row).getByText("Never")).toBeTruthy();
   expect(within(row).getByText(/Mon, Dec 14,? 08:30/)).toBeTruthy();
+});
+
+test("says in one line why a held automation does not run", async () => {
+  const why = "Not run by itself: this bot does not run on an API key.";
+  render(<Automations core={hubWith([daily])} />);
+  await screen.findByRole("list", { name: "Automations" });
+  expect(screen.queryByText(why)).toBeNull();
+  cleanup();
+
+  const held = { ...daily, status: { ...daily.status, held: true } };
+  render(<Automations core={hubWith([held])} />);
+
+  expect(await screen.findByText(why)).toBeTruthy();
+  expect(screen.queryByText("Next")).toBeNull();
+  cleanup();
+
+  const unread = { ...held, status: { ...held.status, unchecked: true } };
+  render(<Automations core={hubWith([unread])} />);
+
+  expect(
+    await screen.findByText(
+      "Not run by itself: could not check how this bot signs in.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(why)).toBeNull();
 });
 
 test("keeps the form and says why when the hub refuses the text", async () => {

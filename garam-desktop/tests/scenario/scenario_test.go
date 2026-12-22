@@ -527,6 +527,17 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		require.NoError(t, s.hub.Automations.Fire(ctx))
 		s.idle(t, "noor")
 
+		// The place keeps a login for claude-code, so noor runs on a
+		// subscription and its due time sends nothing.
+		s.clock.advance(16 * time.Minute)
+		require.NoError(t, s.hub.Automations.Fire(ctx))
+		s.idle(t, "noor")
+		held, err := s.hub.Automations.Get(ctx, made.ID)
+		require.NoError(t, err)
+		assert.True(t, held.Status.Held)
+
+		_, err = s.hub.Participants.SetEngine(ctx, "noor", "codex")
+		require.NoError(t, err)
 		s.clock.advance(16 * time.Minute)
 		require.NoError(t, s.hub.Automations.Fire(ctx))
 		require.NoError(t, s.hub.Automations.Fire(ctx))

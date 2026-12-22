@@ -728,7 +728,7 @@ var apiOperations = []apiOperation{
 		ID: "listPersonalBots", Method: "GET", Path: "/v1/me/bots",
 		Words: []string{"me", "bots"}, Verb: "list", Short: "List the signed-in person's personal bots.",
 		Args: []string(nil), FromOrg: false,
-		Columns: []string{"grn", "name", "createdAt", "switchedOffAt"},
+		Columns: []string{"grn", "name", "createdAt", "switchedOffAt", "status"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListPersonalBotsRequest(server)
@@ -742,7 +742,7 @@ var apiOperations = []apiOperation{
 			{Name: "name", In: "body", Kind: "string", Required: true, Help: "What the person calls the bot."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "createdAt", "switchedOffAt"},
+		Columns:  []string{"grn", "name", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewDeclarePersonalBotRequestWithBody(server, contentType, body)
 		},
@@ -759,7 +759,7 @@ var apiOperations = []apiOperation{
 		ID: "switchOffPersonalBot", Method: "PUT", Path: "/v1/me/bots/{bot}/switch-off",
 		Words: []string{"me", "bots"}, Verb: "switch-off", Short: "Switch one of the signed-in person's personal bots off.",
 		Args: []string{"bot"}, FromOrg: false,
-		Columns: []string{"grn", "name", "createdAt", "switchedOffAt"},
+		Columns: []string{"grn", "name", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOffPersonalBotRequest(server, path[0])
 		},
@@ -768,7 +768,7 @@ var apiOperations = []apiOperation{
 		ID: "switchOnPersonalBot", Method: "DELETE", Path: "/v1/me/bots/{bot}/switch-off",
 		Words: []string{"me", "bots"}, Verb: "switch-on", Short: "Switch one of the signed-in person's personal bots on again.",
 		Args: []string{"bot"}, FromOrg: false,
-		Columns: []string{"grn", "name", "createdAt", "switchedOffAt"},
+		Columns: []string{"grn", "name", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOnPersonalBotRequest(server, path[0])
 		},
@@ -798,6 +798,21 @@ var apiOperations = []apiOperation{
 		Columns: []string{"bot", "switchedOffAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOnBotRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listMyChats", Method: "GET", Path: "/v1/me/chats",
+		Words: []string{"me", "chats"}, Verb: "list", Short: "List the caller's conversations in every organization.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"org", "orgName", "with", "withName", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread", "moreTeams"},
+		Rows:    "conversations",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyChatsRequest(server, nil)
 		},
 	},
 	{
@@ -1034,7 +1049,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"registered-bots", "presence"}, Verb: "report", Short: "Report that a registered bot is online, away or offline. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
-			{Name: "status", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "status", In: "body", Kind: "string", Required: true, Help: "What a report of one participant says, `online`, `away` or `offline`."},
 		},
 		BodyType: "application/json",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1130,6 +1145,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"me", "org-mail"}, Verb: "list", Short: "Read the mail organizations sent to every member that reached the caller.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
@@ -3104,6 +3120,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"me", "cowork", "tasks"}, Verb: "list", Short: "List the caller's open tasks in every organization.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
@@ -3118,6 +3135,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"me", "cowork", "tasks", "done"}, Verb: "list", Short: "List the caller's tasks that are done, in every organization.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
 			{Name: "from", In: "query", Kind: "string", Required: false, Help: "Done at or after this time."},
 			{Name: "to", In: "query", Kind: "string", Required: false, Help: "Done before this time, which is not before `from`."},
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
@@ -3134,6 +3152,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"me", "cowork", "notices"}, Verb: "list", Short: "List what others' changes in Cowork tell the caller, in every organization.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
@@ -3466,10 +3485,13 @@ var apiOperations = []apiOperation{
 		ID: "listPresence", Method: "GET", Path: "/v1/orgs/{org}/presence",
 		Words: []string{"presence"}, Verb: "list", Short: "Who of the organization is online. Requires `iam:presence.read`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"who", "status", "seenAt"},
+		Fields: []apiField{
+			{Name: "states", In: "query", Kind: "strings", Required: false, Help: "The statuses the caller knows beside `online`, `away` and `offline`."},
+		},
+		Columns: []string{"who", "status", "seenAt", "since", "work.page", "work.title"},
 		Rows:    "entries",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewListPresenceRequest(server, path[0])
+			return sdk.NewListPresenceRequest(server, path[0], nil)
 		},
 	},
 	{
@@ -3477,7 +3499,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"presence"}, Verb: "report", Short: "Report a participant's status. Requires `iam:presence.report`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "status", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "status", In: "body", Kind: "string", Required: true, Help: "What a report of one participant says, `online`, `away` or `offline`."},
 			{Name: "who", In: "body", Kind: "string", Required: false, Help: "The GRN of an active registered bot the caller owns; absent for the caller."},
 		},
 		BodyType: "application/json",

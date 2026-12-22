@@ -144,21 +144,29 @@ under the message as a card that opens the shared small window. A
 personal task names the message as its `origin` and is found by it
 again; an organization's gets none, since only this PC keeps the message,
 so this PC keeps the message and the page's ID, never a title, with what
-is unsent, and the card reads the task as it is drawn: one the person may
-no longer open shows no title.
+is unsent. A card in sight that the list does not read is read again as
+the screen polls: one the person may no longer open shows no title, one
+made a moment ago included.
 Inbox is the list beside what is opened from it, under two tabs, Tasks
 and Notifications. Tasks holds the personal space's and the
 organizations' tasks of the person in one list by stage, done ones folded
 at the end, and a task unfolds beside the list with the shared question
 part; where the organizations cannot be read the personal tasks are
 listed, the screen says so, and a task already open stays open. The
-Inbox's row of the menu counts the tasks that are the person's turn.
+Inbox's row of the menu counts the tasks that are the person's turn, read
+again as one is answered or moved.
 Notifications holds what needs the person
 (the applications to register a bot that a bot asks to send, ADR-0335,
-grant requests, held mails), then the
+grant requests, held mails, held tasks), then the
 notices, each naming its kind and marked read where it is kept, then the
 messages; a held mail is allowed once, allowed for good
-between its two, denied, or left. A bot's mailbox, chosen at the head,
+between its two, denied, or left. A held task
+([desktop-hub.md](./desktop-hub.md)) is drawn by the same part, its words
+as text: approved, approved for good as wide as its scope says, refused
+or left; one being done has no buttons, and one that may have been made
+is only deleted. What came of a decision is said above the list, since a
+dropped task leaves it, and a second press is not taken while one is
+out. A bot's mailbox, chosen at the head,
 is read only: opening it marks nothing read and offers no reply.
 Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),
@@ -182,7 +190,9 @@ got no answer may have been made, and its draft says so. A page search
 leaves tasks out, and a listing without tasks leaves out the pages under
 them too. A task and a reply not yet sent, and the cards of a chat, are
 kept on this PC by organization, sealed as the personal Cowork's pages
-are and held in memory alone where there is no keychain. Leaving an
+are and held in memory alone where there is no keychain. The
+organizations' are a record of their own, thrown away where it does not
+open, which does not keep the person from being known. Leaving an
 account forgets what was kept of its organizations, as does another
 account signing in after a session lapsed; the personal space's stay.
 The parts the shared screens do not have stay the desktop's: rooms and

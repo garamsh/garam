@@ -175,7 +175,9 @@ nothing, writes for at most five seconds and ends; one that is killed is
 not held. A page the person may no longer read is taken off the screen,
 and what was unwritten on it, as on a page the server no longer finds,
 is shown once to be copied or given up.
-A web or mail link in a page body opens in the person's browser.
+A web or mail link in a page body, a chat, a mail, a room or a memory
+opens in the person's browser or mail program; where its words are not
+its address, hovering shows the address.
 A row's time reads as the time today, the weekday within
 six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
 Ctrl+W closes the tab shown, and Ctrl+K lists the commands with their

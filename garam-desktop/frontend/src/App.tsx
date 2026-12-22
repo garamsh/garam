@@ -75,6 +75,7 @@ import { Store } from "./Store";
 import { StarsContext, useStoredStars } from "./stars";
 
 import { useLanguage, useT } from "./i18n";
+import { LinkOpener } from "./linkOpener";
 import { moveStored } from "./stored";
 import { Toast, type Undoable } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
@@ -118,6 +119,14 @@ const tabKey = ({ space, menu }: OpenTab) =>
 // The window: the shell holding the column and the screen it names, or
 // the sign-in.
 export function App({ core }: { core: Core }) {
+  return (
+    <LinkOpener.Provider value={core.openLink}>
+      <Screens core={core} />
+    </LinkOpener.Provider>
+  );
+}
+
+function Screens({ core }: { core: Core }) {
   const { refresh: refreshLanguage, forget: forgetLanguage } = useLanguage();
   const t = useT();
   const { listBots, participants } = core;

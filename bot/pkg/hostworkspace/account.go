@@ -39,7 +39,11 @@ func (p *Provider) switchClaude(ctx context.Context, bot, id string) (int, error
 	if !p.claudeFolders() {
 		return 0, nil
 	}
-	if _, err := p.claudeAccountFolder(id); err != nil {
+	folder := p.claudeAccountFolder
+	if p.cfg.Logins != "" {
+		folder = func(id string) (string, error) { return p.accountFolder(ClaudeHarness, id) }
+	}
+	if _, err := folder(id); err != nil {
 		return 0, err
 	}
 	p.mu.Lock()
@@ -76,6 +80,11 @@ func (p *Provider) moveClaude(ctx context.Context, name v1alpha1.Name, bot, id s
 		return false, err
 	}
 	have := rec.Spec.Labels[LabelAccount]
+	if have == "" && p.cfg.Logins != "" {
+		// It runs on no login, and is given none here.
+		p.mu.Unlock()
+		return false, nil
+	}
 	if have == "" {
 		have = DefaultAccount
 	}

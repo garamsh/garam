@@ -161,6 +161,21 @@ if grep -Evx "$version_pattern" "$work/wanted" >/dev/null; then
 	die "a version is not a release's: $(grep -Evx "$version_pattern" "$work/wanted" | head -n 1)"
 fi
 
+# A system upgrade takes the highest version listed, so a pre-release
+# above the highest release is not listed (ADR-0399). A tilde sorts
+# before what it follows.
+highest=$(grep -v -e - "$work/wanted" | sort -V | tail -n 1) || highest=
+if test -n "$highest"; then
+	while read -r v; do
+		tilde=$(printf '%s' "$v" | sed 's/-/~/')
+		if test "$tilde" = "$v" ||
+			test "$(printf '%s\n' "$tilde" "$highest" | sort -V | tail -n 1)" = "$highest"; then
+			echo "$v"
+		fi
+	done <"$work/wanted" >"$work/offered"
+	mv "$work/offered" "$work/wanted"
+fi
+
 # missing <listed-versions-file>: the wanted versions it lacks.
 missing() {
 	sort -u "$1" | comm -13 - "$work/wanted"

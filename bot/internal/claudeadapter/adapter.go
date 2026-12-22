@@ -327,10 +327,10 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
 	)
 	if s.spec.Model.UserLogin {
-		// The harness finds its login in the configuration folder CLAUDE_CONFIG_DIR names, which the
-		// place bound for it (bot ADR 0077). The adapter reads no file of it and gives the harness
+		// The harness finds its login in the folder the place bound for it, apart from its configuration
+		// folder where loginDirVariable names one (bot ADR 0109). The adapter reads no file of it and gives the harness
 		// no token (MODEL-1).
-		for _, name := range []string{"HOME", "CLAUDE_CONFIG_DIR", "USER", "LOGNAME"} {
+		for _, name := range []string{"HOME", "CLAUDE_CONFIG_DIR", loginDirVariable, "USER", "LOGNAME"} {
 			if value := os.Getenv(name); value != "" {
 				env = append(env, name+"="+value)
 			}

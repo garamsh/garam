@@ -141,6 +141,21 @@ want "$(dnf_lists)" "$all_rpm" rpm
 want "$(arch_lists)" 'garam-0.1.0-rc.1-x86_64.pkg.tar.zst ' arch
 cp -a /storage /out/last
 
+# Once a release is out, a pre-release above it is listed nowhere and a
+# system upgrade stays on the release.
+release 0.1.0
+publish 0.1.0
+release 0.1.1-dev.1
+publish 0.1.1-dev.1
+want "$(apt_lists)" '0.1.0 0.1.0~dev.1 0.1.0~dev.2 0.1.0~rc.1 ' apt
+want "$(dnf_lists)" "${all_rpm}garam-0.1.0.x86_64.rpm " rpm
+want "$(arch_lists)" 'garam-0.1.0-x86_64.pkg.tar.zst ' arch
+# The next release is listed, and so then is what led to it.
+release 0.1.1
+publish 0.1.1
+want "$(apt_lists)" '0.1.0 0.1.0~dev.1 0.1.0~dev.2 0.1.0~rc.1 0.1.1 0.1.1~dev.1 ' apt
+want "$(arch_lists)" 'garam-0.1.1-x86_64.pkg.tar.zst ' arch
+
 # A package another key signed, and one holding another version than its
 # name, publish nothing.
 release 0.1.0-rc.2

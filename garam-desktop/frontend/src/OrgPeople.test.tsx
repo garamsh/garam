@@ -80,7 +80,7 @@ test("People shows an administrator the way to manage the members", async () => 
   expect(manage).toHaveBeenCalled();
 });
 
-test("Admin opens its sections from its menu and its cards, with no second way to Products", async () => {
+test("Admin opens its sections from its menu and its cards, Products among them", async () => {
   const show = vi.fn();
   render(
     <OrgAdmin
@@ -102,11 +102,11 @@ test("Admin opens its sections from its menu and its cards, with no second way t
     "Members",
     "Groups and leads",
     "Bots and clusters",
+    "Products",
     "Requests",
     "Access log",
     "Settings",
   ]);
-  expect(screen.queryByRole("button", { name: /Products/ })).toBeNull();
   // The count holds its place until it is read, and opens Members.
   const people = screen.getByRole("button", { name: /^People/ });
   expect(people.querySelector("[data-slot=skeleton]")).not.toBeNull();

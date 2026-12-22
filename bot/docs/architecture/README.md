@@ -147,6 +147,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0106` — A Bot declares its screen targets with hosts of their own, and the daemon serves their tools and the Screen tab at its own socket
 - `0107` — A cluster's connector obtains a bot's token by garam's delegation exchange under the bot's GRN, proving its workload by a projected ServiceAccount token or an SVID
 - `0108` — A bot's workspace holds no token for codehub, which it reaches through the egress gateway's connection, and the bot's process presents its garam token to the mailbox with a proof of its key
+- `0109` — An engine account has one login folder on the PC, and each bot an engine folder of its own (changes 0099 decisions 1 and 3 and 0077's default account; built in the host sandbox alone)
 
 ### Modules
 

@@ -59,7 +59,10 @@ export function OProducts({ core, org }: { core: OProductsCore; org: string }) {
         if (!current) return;
         setProducts(read);
         setChosen((was) =>
-          read.some((one) => one.id === was) ? was : read[0]?.id,
+          // The first with something waiting, where one has.
+          read.some((one) => one.id === was)
+            ? was
+            : (read.find((one) => one.openItems > 0) ?? read[0])?.id,
         );
       },
       (error) =>

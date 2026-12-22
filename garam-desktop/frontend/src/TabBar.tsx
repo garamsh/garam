@@ -13,8 +13,14 @@ import { useT } from "./i18n";
 export interface Tab {
   key: string;
   label: string;
-  // The first letter of the space the screen is in.
+  // The tab's name with the organization it is of, which the strip
+  // shows by its mark alone.
+  name: string;
+  // The first letter of the organization the screen is of, or of the
+  // person where it is of none.
   initial: string;
+  // The organization's tint; absent for the person's own.
+  tint?: string;
   // The tab is the Store's, which has its own colour.
   store: boolean;
   current: boolean;
@@ -104,7 +110,8 @@ export function TabBar({
               tabIndex={tab.current ? 0 : -1}
               id={tab.current ? SHOWN_TAB : undefined}
               aria-controls={tab.current ? SCREEN : undefined}
-              title={tab.label}
+              title={tab.name}
+              aria-label={tab.name}
               onClick={() => select(tab.key)}
               className={cn(
                 "flex h-full min-w-0 flex-1 items-center gap-2 pr-1.5 pl-2.5 text-sm text-muted-foreground",
@@ -114,8 +121,12 @@ export function TabBar({
               <span
                 aria-hidden
                 className={cn(
-                  "flex size-4.5 shrink-0 items-center justify-center rounded-sm text-xs font-bold text-primary-foreground uppercase",
-                  tab.store ? "bg-ok" : "bg-primary",
+                  "flex size-4.5 shrink-0 items-center justify-center text-xs font-bold uppercase",
+                  tab.store
+                    ? "rounded-sm bg-ok text-primary-foreground"
+                    : tab.tint
+                      ? cn("rounded-sm", tab.tint)
+                      : "rounded-full border bg-background text-foreground",
                 )}
               >
                 {tab.store ? <StoreIcon className="size-3" /> : tab.initial}
@@ -125,7 +136,7 @@ export function TabBar({
             {tab.closable && (
               <button
                 type="button"
-                aria-label={t("shell.closeTab", { name: tab.label })}
+                aria-label={t("shell.closeTab", { name: tab.name })}
                 onClick={() => close(tab.key)}
                 className="mr-1.5 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted"
               >

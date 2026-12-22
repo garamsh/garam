@@ -1,10 +1,9 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 
-// The column's menu of the space shown.
-export const spaceMenu = () =>
-  screen.getByRole("navigation", { name: / menu$/ });
+// The column's menu.
+export const spaceMenu = () => screen.getByRole("navigation", { name: "Menu" });
 
-// Opens a menu of the space shown from its row in the column; a row
+// Opens a menu from its row in the column; a row
 // already shown is left as it is, since a click on it folds its list.
 export function toMenu(name: string) {
   const row = within(spaceMenu())
@@ -14,10 +13,11 @@ export function toMenu(name: string) {
   if (row.getAttribute("aria-current") !== "page") fireEvent.click(row);
 }
 
-// Switches to a space from the column's top.
-export function toSpace(name: string) {
-  fireEvent.keyDown(screen.getByRole("button", { name: "Switch space" }), {
-    key: "Enter",
-  });
+// Chooses an organization from the column's top.
+export function toOrg(name: string) {
+  fireEvent.keyDown(
+    screen.getByRole("button", { name: "Switch organization" }),
+    { key: "Enter" },
+  );
   fireEvent.click(screen.getByRole("menuitem", { name }));
 }

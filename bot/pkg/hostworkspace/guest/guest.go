@@ -16,6 +16,10 @@
 // "run" takes serve's place in the sandbox hostworkspace.Sandbox.Check builds, which holds no
 // workspace and sends nothing out: it confines itself the same way and runs one command on its own
 // standard streams, ending with the command's exit code.
+//
+// "prepare" is no stage but a command the run stage runs: it readies the folders of a workspace and
+// of the login it runs on, which a Bot could have written in, in a sandbox that shows those folders
+// alone (PrepareRequest).
 package guest
 
 import (
@@ -37,7 +41,7 @@ const ListenFD = 3
 // Main runs the stage args name and returns the process's exit code.
 func Main(args []string, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: sandbox-guest net -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...] | run [flags] -- <command>...")
+		fmt.Fprintln(stderr, "usage: sandbox-guest net -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...] | run [flags] -- <command>... | prepare")
 		return 2
 	}
 	var err error
@@ -48,6 +52,8 @@ func Main(args []string, stderr io.Writer) int {
 		err = serve(args[1:])
 	case "run":
 		err = run(args[1:])
+	case "prepare":
+		err = prepare(os.Stdin, os.Stdout)
 	default:
 		err = fmt.Errorf("unknown stage %q", args[0])
 	}

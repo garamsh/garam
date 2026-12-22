@@ -146,7 +146,11 @@ const cancel = (work: Promise<unknown>) => {
 export const answeredInTime = <T>(work: Promise<T>): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(Object.assign(new Error("no answer in time"), { status: 0 }));
+      // Coded, so the screen says it in its own language.
+      const unanswered = new Error("no answer in time", {
+        cause: { code: "app.unanswered" },
+      });
+      reject(Object.assign(unanswered, { status: 0 }));
       cancel(work);
     }, TASK_WAIT);
     work.then(

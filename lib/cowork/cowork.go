@@ -73,8 +73,10 @@ var (
 	ErrProperty = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.property",
 		"a value names a property the page has and holds what its kind holds", nil)
 	ErrView = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.view",
-		"a view is a table, board or calendar; a board groups by a status or select "+
+		"a view is a list, table, board or calendar; a board groups by a status or select "+
 			"property and a calendar places by a date property", nil)
+	ErrDrawer = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.drawer",
+		"a drawer is a page at the top, and not the bots' memory", nil)
 	ErrFilter = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.filter",
 		fmt.Sprintf("a filter joins at most %d conditions, each on a property of the page "+
 			"with an operator its kind allows and a value it holds", MaxConditions), nil)

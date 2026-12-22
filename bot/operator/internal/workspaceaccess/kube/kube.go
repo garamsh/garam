@@ -47,6 +47,7 @@ func (p Pods) Pod(ctx context.Context, namespace, name string) (workspaceaccess.
 	for _, status := range pod.Status.ContainerStatuses {
 		if status.Name == RuntimeContainer && status.State.Running != nil && pod.DeletionTimestamp == nil {
 			read.Container = status.ContainerID
+			read.Started, read.Restarts = status.State.Running.StartedAt.Time, status.RestartCount
 		}
 	}
 	owner := metav1.GetControllerOf(pod)

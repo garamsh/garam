@@ -652,3 +652,36 @@ func TestChart_KeepsTheServingCertificateInAnEmptySecretTheConnectorMayGetAndUpd
 		t.Errorf("the connector's Role names no right on the Secret %s", name)
 	}
 }
+
+// The connector keeps its key pins in Secrets the chart creates empty, and is told each name; its right on
+// them is get and update, by name, and no create (ADR 0131).
+func TestChart_KeepsTheKeyPinsInEmptySecretsTheConnectorMayGetAndUpdateByName(t *testing.T) {
+	objects := render(t)
+	connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
+	var names []string
+	for _, arg := range connector.Spec.Template.Spec.Containers[0].Args {
+		if value, ok := strings.CutPrefix(arg, "--key-pins-secrets="); ok {
+			names = strings.Split(value, ",")
+		}
+	}
+	if len(names) != 16 {
+		t.Fatalf("--key-pins-secrets names %q, want 16 Secrets", names)
+	}
+	role := named[rbacv1.Role](t, objects, kindRole, releaseNamespace, releaseName+"-connector")
+	for _, name := range names {
+		secret := named[corev1.Secret](t, objects, secretKind, releaseNamespace, name)
+		if len(secret.Data) != 0 || len(secret.StringData) != 0 {
+			t.Errorf("the Secret %s holds data, want none: the connector writes it", name)
+		}
+		var rules []rbacv1.PolicyRule
+		for _, rule := range role.Rules {
+			if slices.Contains(rule.ResourceNames, name) {
+				rules = append(rules, rule)
+			}
+		}
+		if len(rules) != 1 || !slices.Equal(rules[0].Resources, []string{resourceSecrets}) ||
+			!slices.Equal(rules[0].Verbs, []string{"get", "update"}) {
+			t.Errorf("the connector's rights on %s = %v, want get and update on secrets", name, rules)
+		}
+	}
+}

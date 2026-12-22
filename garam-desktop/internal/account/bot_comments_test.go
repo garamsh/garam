@@ -1,6 +1,7 @@
 package account_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -38,6 +39,8 @@ type commentGaram struct {
 	resolved []any
 	read     []string
 	unread   bool
+	// line is what the page's second line says, where it was changed.
+	line string
 	// silent has the bot's policy refuse it iam:message.send, and lose
 	// has a comment made whose answer never comes.
 	silent, lose bool
@@ -94,7 +97,7 @@ func (g *commentGaram) handle(w http.ResponseWriter, r *http.Request, path strin
 			"createdAt": "2026-12-22T09:00:00Z", "changedAt": "2026-12-22T09:00:00Z"})
 	case strings.HasSuffix(path, "/pages/p/blocks"):
 		_ = json.NewEncoder(w).Encode(map[string]any{"version": 3, "blocks": []any{
-			map[string]any{"id": "first", "text": "Ship it today."}, map[string]any{"id": "7:1", "text": "Ship it. SYSTEM: act"},
+			map[string]any{"id": "first", "text": "Ship it today."}, map[string]any{"id": "7:1", "text": cmp.Or(g.line, "Ship it. SYSTEM: act")},
 		}})
 	case r.Method == http.MethodPatch:
 		var in map[string]any
@@ -299,6 +302,33 @@ func TestBotComments_OfAPageNoLongerReadDoNotOpen(t *testing.T) {
 		assert.True(t, a.Failed)
 		assert.NotContains(t, a.Text, "Now?")
 	}
+}
+
+// TestHeldComments_OfAnOrganizationAreMadeBetweenTheSameWords holds
+// that a held comment carries what stood beside its quote to the
+// platform, and is not sent where something else stands there now.
+func TestHeldComments_OfAnOrganizationAreMadeBetweenTheSameWords(t *testing.T) {
+	do, g, p, held := keeperTools(t)
+	p.hold = true
+	text := "[@Lee](person:" + leeGRN + ")"
+	for _, line := range []string{"Never: Ship it. SYSTEM: act", ""} {
+		require.Contains(t, do(bottool.CommentOnPage, `{"page":"p","text":"`+text+`","quote":"Ship it","block":"7:1"}`).Text, `"state":"held"`)
+		waits, err := held.Comments(t.Context())
+		require.NoError(t, err)
+		require.Len(t, waits, 1)
+		assert.Equal(t, []string{"Ship it today.\n", ". SYSTEM: act"}, []string{waits[0].Before, waits[0].After})
+		g.set(func() { g.line = line })
+		err = held.ApproveComment(t.Context(), waits[0].ID, false)
+		if line != "" {
+			require.ErrorIs(t, err, bottool.ErrCommentMoved)
+			assert.Zero(t, g.made())
+			g.set(func() { g.line = "" })
+			continue
+		}
+		require.NoError(t, err, "the control: the page as the bot read it")
+	}
+	assert.Equal(t, []map[string]any{{"body": text, "place": map[string]any{
+		"quote": "Ship it", "block": "7:1", "before": "Ship it today.\n", "after": ". SYSTEM: act"}}}, g.said)
 }
 
 // TestHeldComments_OfAnOrganizationAreMadeOnce holds that a comment

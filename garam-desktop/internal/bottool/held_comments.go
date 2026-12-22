@@ -3,6 +3,7 @@ package bottool
 import (
 	"context"
 	"log/slog"
+	"reflect"
 	"slices"
 	"time"
 
@@ -25,9 +26,13 @@ type HeldComment struct {
 	Title        string `json:"title"`
 	// Thread is the conversation it replies in, empty for a new one, and
 	// Quote the words of the page a new one is on, empty for the page as
-	// a whole.
+	// a whole. Before and After are what stood right beside Quote when
+	// the bot wrote this, up to 32 UTF-16 units of each and fewer where
+	// the page began or ended: it is made between them alone.
 	Thread string `json:"thread"`
 	Quote  string `json:"quote"`
+	Before string `json:"before"`
+	After  string `json:"after"`
 	Body   string `json:"body"`
 	// Mentions are whom it brings into the conversation.
 	Mentions []string `json:"mentions"`
@@ -47,6 +52,16 @@ type keptComment struct {
 	// Reached are the participants the bot's mail to Mentions goes to,
 	// whom approving it for good allows.
 	Reached []string `json:"reached"`
+}
+
+// repeats says whether k is the held comment that waits as was, called
+// for again. One that is unknown may have been made or not, so the same
+// words after it wait on their own.
+func (k keptTask) repeats(was keptTask) bool {
+	return k.Comment != nil && was.Comment != nil && was.State != TaskUnknown &&
+		k.Bot == was.Bot && k.Organization == was.Organization && k.Page == was.Page &&
+		k.Comment.Thread == was.Comment.Thread && k.Comment.Body == was.Comment.Body &&
+		reflect.DeepEqual(k.Comment.Place, was.Comment.Place)
 }
 
 // The refusals of a held comment.
@@ -87,7 +102,7 @@ func (h *HeldTasks) Comments(ctx context.Context) ([]HeldComment, error) {
 			Body: k.Comment.Body, Mentions: k.Comment.Mentions, Scope: k.Scope, State: k.State, HeldAt: k.HeldAt,
 		}
 		if k.Comment.Place != nil {
-			c.Quote = k.Comment.Place.Quote
+			c.Quote, c.Before, c.After = k.Comment.Place.Quote, k.Comment.Place.Before, k.Comment.Place.After
 		}
 		out = append(out, c)
 	}
@@ -176,6 +191,15 @@ func (h *HeldTasks) comment(ctx context.Context, k keptTask, registered bool) er
 		if k.Comment.Thread != "" {
 			here := true
 			on.Unshared = &here
+		}
+	}
+	if k.Comment.Place != nil {
+		blocks, err := all.Blocks(ctx, k.Bot, k.Page)
+		if err != nil {
+			return err
+		}
+		if !stands(bodyOf(blocks), *k.Comment.Place) {
+			return document.ErrPlaceGone
 		}
 	}
 	_, err := all.Add(ctx, k.Bot, on, document.CommentDraft{

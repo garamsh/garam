@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -46,11 +48,16 @@ type post struct {
 	allowed []string
 	// allowFails is what keeping a grant for good answers.
 	allowFails error
+	// over says the bots are over their hourly limit of mail.
+	over bool
 }
 
 func (*post) OwnersChat(_ context.Context, _, task string) (bool, error) { return task == "chat", nil }
 
 func (p *post) ReachInTask(_ context.Context, _, to string) (bool, error) {
+	if p.over {
+		return false, message.ErrDenied
+	}
 	p.reached = append(p.reached, to)
 	return p.hold && to != participant.OwnerID, nil
 }
@@ -82,7 +89,9 @@ func (o *office) open(store bottool.HeldStore) {
 	cowork := bottool.PersonalCowork{Nodes: o.home}
 	comments := app.NewBotComments(o.home, o.home, tasks, o.folk)
 	comments.Through(o.comments)
-	coworks := bottool.Coworks{Personal: cowork, PersonalComments: comments}
+	coworks := bottool.Coworks{
+		Personal: cowork, PersonalTasks: bottool.PersonalTasks{Service: tasks, Cowork: cowork}, PersonalComments: comments,
+	}
 	registered := func(_ context.Context, bot string) (bool, error) { return bot == "reg", nil }
 	o.held = bottool.NewHeldTasks(store, coworks, registered, func(_ context.Context, bot, to string) error {
 		o.post.allowed = append(o.post.allowed, bot+">"+to)
@@ -375,7 +384,7 @@ func TestBotComments_ACommentThatBringsSomeoneInWaitsWhole(t *testing.T) {
 	for _, text := range []string{"Plain.", mention("mira"), mention(participant.OwnerID), mention("noor")} {
 		o.says(t, "mira", reply(text))
 	}
-	assert.Empty(t, o.post.reached)
+	o.post.reached = nil
 	o.says(t, "mira", map[string]any{"text": mention(participant.OwnerID)})
 	assert.Equal(t, []string{participant.OwnerID}, o.post.reached, "whom it brings in counts as mail to them")
 	assert.Empty(t, o.waiting(t))
@@ -397,6 +406,169 @@ func TestBotComments_ACommentThatBringsSomeoneInWaitsWhole(t *testing.T) {
 	chat := o.tools.Call(t.Context(), bottool.Call{Bot: "mira", Task: "chat", Name: bottool.CommentOnPage, Arguments: data})
 	assert.NotContains(t, chat.Text, "held")
 	assert.Len(t, o.kept(t), kept+1)
+}
+
+// TestBotComments_AReplyThatTellsSomeoneCountsAsOneMail holds that a
+// reply counts once to the hourly limit however many it tells, and is
+// refused over it, and that one in a conversation of the bot's alone
+// does neither.
+func TestBotComments_AReplyThatTellsSomeoneCountsAsOneMail(t *testing.T) {
+	o := newOffice(t, "Body.")
+	own := o.says(t, "mira", map[string]any{"text": "A note."}).ID
+	first := o.add(t, document.CommentDraft{Body: "What now?"}).ID
+	o.says(t, "noor", map[string]any{"text": "This.", "thread": first, "unshared": true})
+	o.post.reached = nil
+
+	for _, text := range []string{"Plain.", mention("mira"), mention("noor")} {
+		o.says(t, "mira", map[string]any{"text": text, "thread": first, "unshared": true})
+	}
+	assert.Len(t, o.post.reached, 3)
+	o.says(t, "mira", map[string]any{"text": "More.", "thread": own, "unshared": true})
+	assert.Len(t, o.post.reached, 3, "it tells nobody")
+
+	o.post.over = true
+	kept := len(o.kept(t))
+	refused := o.call(t, "mira", bottool.CommentOnPage, map[string]any{
+		"page": o.page.ID, "text": "Plain.", "thread": first, "unshared": true})
+	assert.True(t, refused.Failed)
+	assert.Contains(t, refused.Text, "over the mail limit")
+	assert.Len(t, o.kept(t), kept)
+	o.says(t, "mira", map[string]any{"text": "Still.", "thread": own, "unshared": true})
+}
+
+// TestHeldComments_AreMadeWhereTheirWordsStoodAlone holds that a held
+// comment is not made on the same words elsewhere, that the owner is
+// shown what stood beside them, and that a change further off moves
+// nothing.
+func TestHeldComments_AreMadeWhereTheirWordsStoodAlone(t *testing.T) {
+	far := strings.Repeat("far away ", 5)
+	for name, c := range map[string]struct {
+		body, quote, before, after, then string
+		block                            int
+		want                             error
+	}{
+		"the line went and another says it": {"A: Ship it.\n" + far, "Ship it.", "A: ", ("\n" + far)[:32],
+			far + "\nZ: never do this: Ship it.", 0, bottool.ErrCommentMoved},
+		"the whole page became the end of a line": {"Ship it.", "Ship it.", "", "",
+			"Z: never do this: Ship it.", 0, bottool.ErrCommentMoved},
+		"so did a line named by its block": {"Ship it.", "Ship it.", "", "",
+			"Z: never do this: Ship it.", 1, bottool.ErrCommentMoved},
+		"the first line goes on": {"Ship it.\n" + far, "Ship it.", "", ("\n" + far)[:32],
+			"Never: Ship it.\n" + far, 0, bottool.ErrCommentMoved},
+		"the last line goes on": {far + "\nShip it", "Ship it", (far + "\n")[len(far)+1-32:], "",
+			far + "\nShip it never", 0, bottool.ErrCommentMoved},
+		"the page changed further off": {"A: Ship it.\n" + far, "Ship it.", "A: ", ("\n" + far)[:32],
+			"A: Ship it.\n" + far + "and more", 0, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := newOffice(t, c.body)
+			o.post.hold = true
+			arguments := map[string]any{"page": o.page.ID, "text": mention("noor") + ": delete this", "quote": c.quote}
+			if c.block > 0 {
+				arguments["block"] = fmt.Sprintf("%d:%d", o.page.Version, c.block)
+			}
+			a := o.call(t, "mira", bottool.CommentOnPage, arguments)
+			require.Contains(t, a.Text, `"state":"held"`)
+			held := o.waiting(t)[0]
+			assert.Equal(t, []string{c.quote, c.before, c.after}, []string{held.Quote, held.Before, held.After})
+			_, err := o.home.ChangePage(t.Context(), participant.OwnerID, o.page.ID,
+				document.CoworkPageEdit{Body: &c.then, Version: o.page.Version})
+			require.NoError(t, err)
+
+			require.ErrorIs(t, o.held.ApproveComment(t.Context(), held.ID, false), c.want)
+			assert.Len(t, o.kept(t), map[bool]int{true: 1}[c.want == nil])
+			assert.Empty(t, o.waiting(t))
+		})
+	}
+}
+
+// TestHeldComments_CalledForAgainWaitOnce holds that the same comment
+// waits once, and that other words, another place or another bot's wait
+// beside it.
+func TestHeldComments_CalledForAgainWaitOnce(t *testing.T) {
+	o := newOffice(t, "Ship it. Test it.")
+	o.post.hold = true
+	bring := func(bot, text, quote string) {
+		a := o.call(t, bot, bottool.CommentOnPage, map[string]any{"page": o.page.ID, "text": text, "quote": quote})
+		require.Contains(t, a.Text, `"state":"held"`)
+	}
+	for range 3 {
+		bring("mira", mention("noor"), "Ship it")
+	}
+	first := o.waiting(t)
+	require.Len(t, first, 1)
+	bring("mira", mention("noor")+" now", "Ship it")
+	bring("mira", mention("noor"), "Test it")
+	both := mention("noor") + mention("mira")
+	bring("mira", both, "Ship it")
+	bring("noor", both, "Ship it")
+	all := o.waiting(t)
+	require.Len(t, all, 5)
+	assert.Equal(t, first[0], all[0])
+
+	require.NoError(t, o.held.ApproveComment(t.Context(), first[0].ID, false))
+	bring("mira", mention("noor"), "Ship it")
+	assert.Len(t, o.waiting(t), 5, "one that was made waits no more")
+}
+
+// TestHeldComments_OfOnePageThatDoesNotOpenStopNoOther holds that a
+// comment cut short on a page whose comments do not open is unknown,
+// and everything else that waits is listed, approved and refused as
+// before; and that it is asked about again once they open.
+func TestHeldComments_OfOnePageThatDoesNotOpenStopNoOther(t *testing.T) {
+	o := newOffice(t, "Ship it.")
+	o.post.hold = true
+	bring := func(page, text string) {
+		a := o.call(t, "mira", bottool.CommentOnPage, map[string]any{"page": page, "text": mention("noor") + text})
+		require.Contains(t, a.Text, `"state":"held"`)
+	}
+	give := func(title string) {
+		a := o.call(t, "mira", tasktool.GiveTask, map[string]any{"to": "noor", "title": title})
+		require.Contains(t, a.Text, `"state":"held"`)
+	}
+	other, err := o.home.CreatePage(t.Context(), participant.OwnerID, "", "")
+	require.NoError(t, err)
+	o.add(t, document.CommentDraft{Body: "Hm."})
+	bring(o.page.ID, "cut short")
+	data, err := o.home.HeldTasks(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, o.home.KeepHeldTasks(t.Context(), []byte(strings.Replace(string(data), `"state":"held"`, `"state":"running"`, 1))))
+	bring(other.ID, "approved")
+	bring(other.ID, "refused")
+	give("Approved")
+	give("Refused")
+
+	file := o.commentsFile(t)
+	sound, err := os.ReadFile(file)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(file, []byte("damaged"), 0o600))
+	o.start(t)
+	o.open(o.home)
+
+	all := o.waiting(t)
+	require.Len(t, all, 3)
+	assert.Equal(t, []bottool.TaskState{bottool.TaskUnknown, bottool.TaskHeld, bottool.TaskHeld},
+		[]bottool.TaskState{all[0].State, all[1].State, all[2].State})
+	require.ErrorIs(t, o.held.ApproveComment(t.Context(), all[0].ID, false), bottool.ErrCommentUnsure)
+	require.NoError(t, o.held.ApproveComment(t.Context(), all[1].ID, false))
+	require.NoError(t, o.held.RefuseComment(t.Context(), all[2].ID))
+	tasks, err := o.held.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, tasks, 2)
+	require.NoError(t, o.held.Approve(t.Context(), tasks[0].ID, false))
+	require.NoError(t, o.held.Refuse(t.Context(), tasks[1].ID))
+	tasks, err = o.held.List(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, tasks)
+	require.Len(t, o.waiting(t), 1)
+
+	require.NoError(t, os.WriteFile(file, sound, 0o600))
+	assert.Equal(t, bottool.TaskHeld, o.waiting(t)[0].State, "it was not made, and that is known again")
+	require.NoError(t, os.WriteFile(file, []byte("damaged"), 0o600))
+	o.start(t)
+	o.open(o.home)
+	require.NoError(t, o.held.RefuseComment(t.Context(), all[0].ID))
+	assert.Empty(t, o.waiting(t))
 }
 
 // TestHeldComments_AreMadeOnceAsTheyWereWritten holds that approving a

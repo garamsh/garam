@@ -66,6 +66,7 @@ var generatedActions = []ActionInfo{
 	{Name: "iam:chat.read", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:document.comment", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Document"}},
 	{Name: "iam:document.manage", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org", "Iam::Document"}},
+	{Name: "iam:document.errand", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org", "Iam::Document"}},
 	{Name: "iam:document.read", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Document"}},
 	{Name: "iam:document.write", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Document"}},
 	{Name: "iam:event.read", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},

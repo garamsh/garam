@@ -236,6 +236,20 @@ describe("a property's name", () => {
   });
 });
 
+describe("a property every page has", () => {
+  it("is its name alone, with nothing to rename or remove", () => {
+    mount(
+      <PropName
+        def={def({ kind: "status", builtin: true })}
+        rename={vi.fn()}
+        remove={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Field")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
 describe("a property added by its name", () => {
   it("guesses the kind from the name and makes the property with it", async () => {
     const add = vi.fn();

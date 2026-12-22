@@ -11363,7 +11363,7 @@ type ClientInterface interface {
 
 	// FinishCoworkUpload Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
 	//
-	// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
+	// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a page whose file is no longer the one of the version named 409, and a parent in the trash or gone is refused, with what was sent kept until the upload lapses. An unknown upload is 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/uploads/{upload}/finish (the `FinishCoworkUpload` operationId).
 	FinishCoworkUpload(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -18065,7 +18065,7 @@ func (c *Client) GetCoworkUpload(ctx context.Context, org Org, coworkUploadID Co
 
 // FinishCoworkUpload Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
 //
-// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
+// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a page whose file is no longer the one of the version named 409, and a parent in the trash or gone is refused, with what was sent kept until the upload lapses. An unknown upload is 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/uploads/{upload}/finish (the `FinishCoworkUpload` operationId).
 func (c *Client) FinishCoworkUpload(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -43356,7 +43356,7 @@ type ClientWithResponsesInterface interface {
 
 	// FinishCoworkUploadWithResponse Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
 	//
-	// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
+	// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a page whose file is no longer the one of the version named 409, and a parent in the trash or gone is refused, with what was sent kept until the upload lapses. An unknown upload is 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -75618,7 +75618,7 @@ func (c *ClientWithResponses) GetCoworkUploadWithResponse(ctx context.Context, o
 
 // FinishCoworkUploadWithResponse Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
 //
-// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
+// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a page whose file is no longer the one of the version named 409, and a parent in the trash or gone is refused, with what was sent kept until the upload lapses. An unknown upload is 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
 //
 // Returns a wrapper object for the known response body format(s).
 //

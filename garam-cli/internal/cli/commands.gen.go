@@ -930,7 +930,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "sendRegisteredBotMail", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/mail",
-		Words: []string{"registered-bots", "mail"}, Verb: "send", Short: "Mail a registered bot. Requires the `member` role.",
+		Words: []string{"registered-bots", "mail"}, Verb: "send", Short: "Mail a registered bot. Requires the `member` role, or is a bot of the organization's.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},

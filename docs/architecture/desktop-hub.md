@@ -571,10 +571,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   process flow and item page are removed.
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
-- `internal/boundary/` holds the import rules of decision 2, with one
-  package of `bot/api` let through, `tasktool`, and the test that it
-  imports the standard library alone
-  ([ADR 0381](./adr/0381-the-two-paths-of-the-desktop-and-its-hub-may-import-one-package-of-bot-api-the-task-tools-which-uses-the-standard-library-alone.md)).
+- `internal/boundary/` holds the import rules of decision 2, with two
+  packages of `bot/api` let through, `tasktool` and `hubtool`, and the
+  test that they import the standard library and each other alone
+  ([ADR 0381](./adr/0381-the-two-paths-of-the-desktop-and-its-hub-may-import-one-package-of-bot-api-the-task-tools-which-uses-the-standard-library-alone.md),
+  [ADR 0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)).
 
 ## Participants
 
@@ -814,6 +815,12 @@ hub decides is how a bot reaches them:
   a page keeps its latest 200 moves, and a to-do's fields read before
   the node changed are refused as a conflict. `Hub.Tasks` holds the
   service and sends the page a move changes to the screens.
+- **The tools for messages, the Cowork, comments and a bot's memory are
+  `bot/api/hubtool`'s**, which a cluster's connector serves too
+  ([ADR 0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)):
+  it holds their names, schemas, calls and answers and the words of a
+  refusal. `internal/bottool` gives it the bot of a call, adds what the
+  PC holds for approval to the descriptions, and makes that check.
 - **A bot works tasks through the nine tools of `bot/api/tasktool`**
   (ADR 0377 decisions 5 and 13), which holds their names, schemas, calls
   and the form of an answer, so that a cluster's connector serves the
@@ -909,8 +916,11 @@ hub decides is how a bot reaches them:
     the copy, and a conversation whose `unshared` was left out or is not
     so.
   - The token of an organization's bot is for `iam:document.read` to
-    read, `iam:document.comment` to write, and `iam:message.send` beside
-    it only where the comment mentions anyone but the bot.
+    read and `iam:document.comment` to write. `iam:document.read` is
+    beside it where the answer tells what the page says, a comment on a
+    quote and a conversation resolved or reopened, and
+    `iam:message.send` only where the comment mentions anyone but the
+    bot.
   - A comment that mentions someone who has not written in its
     conversation passes the check of a mail to them (`ReachInTask`) and
     counts to its hourly limit. Where that mail would wait, the whole

@@ -19,6 +19,7 @@ func TestRun_PrintsTheVersionOfAReleaseTag(t *testing.T) {
 		"bot/operator/v0.1.0-dev.5": "0.1.0-dev.5",
 		"bot/operator/v0.1.0-rc.2":  "0.1.0-rc.2",
 		launch:                      "0.1.0",
+		"bot/operator/v0.1.1":       "0.1.1",
 	} {
 		var out, errOut bytes.Buffer
 		assert.Equal(t, 0, run([]string{tag}, &out, &errOut), tag)

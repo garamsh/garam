@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes a throwaway signing key, shaped like the release's (a primary
 # that certifies and a subkey that signs), a second one, and the
-# stand-in packages of three releases under <out>. Usage, from the
+# stand-in packages of the releases under <out>. Usage, from the
 # repository root: build.sh <out> <nfpm command>...
 set -eu
 
@@ -44,5 +44,8 @@ build() {
 build 0.1.0-dev.1 key "$out/0.1.0-dev.1"
 build 0.1.0-dev.2 key "$out/0.1.0-dev.2"
 build 0.1.0-rc.1 key "$out/0.1.0-rc.1"
+build 0.1.0 key "$out/0.1.0"
+build 0.1.1-dev.1 key "$out/0.1.1-dev.1"
+build 0.1.1 key "$out/0.1.1"
 # Signed by a key the repositories do not trust.
 build 0.1.0-rc.2 stranger "$out/0.1.0-rc.2"

@@ -53,7 +53,8 @@ package cannot say this itself; the download page and this file are
 where it is said.
 
 A PC registered to one of the repositories the release publishes
-(ADR-0376) takes new releases with its system update. Each command
+(ADR-0376) takes new releases with its system update, and no
+pre-release above the highest release (ADR-0399). Each command
 registers and installs:
 
 - Debian and Ubuntu:

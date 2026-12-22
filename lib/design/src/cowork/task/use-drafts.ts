@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useEnv } from "../env/env";
 import type { TaskDraft } from "../port/model";
 import { useWriter } from "../window/unsent";
-import { doneSending, useSending } from "../window/sending";
+import { doneSending, useRefused, useSending } from "../window/sending";
 
 // The tasks being written on a page. They are the person's alone: the
 // app keeps them on this device, and the page's lines hold none of them
@@ -12,6 +12,7 @@ export function useDrafts(page: string) {
   const port = useEnv().tasks?.port;
   const writer = useWriter();
   const sending = useSending();
+  const refused = useRefused();
   const [held, setHeld] = useState<TaskDraft[]>([]);
   // The page whose drafts could not be read, and the drafts that could
   // not be kept as they are now.
@@ -90,6 +91,7 @@ export function useDrafts(page: string) {
     unread: unread === page,
     unkept,
     sending,
+    refused,
     writer,
     keep,
     drop,

@@ -39,6 +39,7 @@ export function DraftWindow({
   discard,
   send,
   sending,
+  failed,
   unkept,
   close,
 }: {
@@ -46,17 +47,17 @@ export function DraftWindow({
   opener: Opener;
   keep: (draft: TaskDraft) => void;
   discard: () => void;
-  // Answers why it was not sent, where it was not.
-  send: (draft: TaskDraft) => Promise<Refusal | undefined>;
+  send: (draft: TaskDraft) => Promise<void>;
   // Whether it is on its way, from this window or one before it.
   sending: boolean;
+  // Why it was not sent when it was last tried, from either too.
+  failed?: Refusal;
   // Whether this device could not keep it.
   unkept: boolean;
   close: () => void;
 }) {
   const { t } = useTaskEnv();
   const { people, viewer } = useEnv();
-  const [failed, setFailed] = useState<Refusal>();
   // What is missing is said once the person asks to send it, and what
   // is too much at once.
   const [asked, setAsked] = useState(false);
@@ -73,11 +74,10 @@ export function DraftWindow({
     set({
       buttons: buttons.map((b, i) => (i === at ? { ...b, ...change } : b)),
     });
-  const go = async () => {
+  const go = () => {
     setAsked(true);
     if (problem || sending) return;
-    setFailed(undefined);
-    setFailed(await send(draft));
+    void send(draft);
   };
 
   return (
@@ -211,6 +211,11 @@ export function DraftWindow({
           {t(`task.failed.${failed}`)}
         </p>
       )}
+      {sending && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("task.sending")}
+        </p>
+      )}
       {unkept && (
         <p role="status" className="text-xs text-muted-foreground">
           {t("task.unkept")}
@@ -219,7 +224,7 @@ export function DraftWindow({
       <Button
         disabled={sending}
         aria-disabled={problem ? true : undefined}
-        onClick={() => void go()}
+        onClick={go}
         className="w-full bg-foreground text-background hover:bg-foreground/85 touch:h-11"
       >
         {t("task.send")}

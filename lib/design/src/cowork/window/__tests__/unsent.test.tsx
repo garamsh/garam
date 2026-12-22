@@ -149,6 +149,24 @@ describe("what is written and not sent", () => {
     await waitFor(() => expect(field()).toHaveValue("from before"));
   });
 
+  it("is not written over what could not be read", async () => {
+    const kept = store();
+    kept.readReply.mockRejectedValue(new Error("busy"));
+    open(anna, kept);
+    await act(async () => {});
+    await userEvent.type(field(), "a");
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(kept.keepReply).not.toHaveBeenCalled();
+    kept.readReply.mockResolvedValue("from before");
+    await userEvent.type(field(), "b");
+    await waitFor(() => expect(field()).toHaveValue("from before\nab"));
+    expect(kept.keepReply).toHaveBeenLastCalledWith(
+      expect.any(String),
+      "from before\nab",
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("is gone once the person has signed out", async () => {
     open(anna);
     await userEvent.type(field(), "for the team");

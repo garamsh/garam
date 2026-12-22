@@ -15,8 +15,6 @@ name: bot-ci
 on:
   pull_request:
     branches: [main, dev, "goal/**"]
-    # `closed` cancels what the pull request left running (ci.yml).
-    types: [opened, synchronize, reopened, closed]
 
 permissions: read-all
 
@@ -24,7 +22,8 @@ defaults:
   run:
     working-directory: bot
 
-# A push that supersedes a head cancels the run reading the old one.
+# A push that supersedes a head cancels the run reading the old one, and
+# bot-ci-closed.yml joins the group when the pull request closes.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -42,7 +41,6 @@ jobs:
   # the operator's own checks read: its tree, bot/api it requires, and
   # the workflows that define them.
   changes:
-    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -255,7 +253,7 @@ jobs:
   # would have it wait for a runner first, and the run that replaces
   # this one waits for that.
   bot-ok:
-    if: ${{ !cancelled() && github.event.action != 'closed' }}
+    if: ${{ !cancelled() }}
     needs: [changes, browser-source, ci, toolchain, privileged, docker, acp-engines, operator-checks, operator-e2e]
     runs-on: ubuntu-24.04
     steps:

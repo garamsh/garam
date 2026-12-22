@@ -21,20 +21,15 @@ name: ci
 # goal branches a goal's pull requests merge into, so each of those is
 # verified the same way. A pull request into any other branch starts
 # nothing.
-
-# `closed` starts no job: such a run joins the pull request's group
-# below, which cancels the run a merged or closed one left, and each job
-# of its own is skipped before it asks for a runner.
 on:
   pull_request:
     branches: [main, dev, "goal/**"]
-    types: [opened, synchronize, reopened, closed]
 
 permissions: read-all
 
 # A push that supersedes a head cancels the run reading the old one.
-# The group is keyed on the pull request's number, which `closed` has
-# too, where `github.ref` of a merged one is the base branch.
+# The group is keyed on the pull request's number, by which ci-closed.yml
+# joins it.
 # `github.workflow` keeps this group apart from another workflow's, a
 # group being scoped to the repository.
 concurrency:
@@ -52,7 +47,6 @@ jobs:
   # the checkout, and git answers `Not a valid commit name` (#1733).
   # A promotion into `main` runs every module (git.md §Promotion).
   changes:
-    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     outputs:
       ci: ${{ steps.affected.outputs.ci }}
@@ -164,7 +158,7 @@ jobs:
   # would have it wait for a runner first, and the run that replaces
   # this one waits for that.
   ci-ok:
-    if: ${{ !cancelled() && github.event.action != 'closed' }}
+    if: ${{ !cancelled() }}
     needs: [changes, ci, packages]
     runs-on: ubuntu-24.04
     steps:

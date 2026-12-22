@@ -297,8 +297,8 @@ workflows that build and test them (ADR-0334).
   `bot-ci.yml` each declare a concurrency group keyed on
   `github.workflow` and the pull request's number, with
   `cancel-in-progress`, so a push that replaces a head stops the run
-  reading the old one, and so does closing or merging the pull request,
-  whose run holds no job. `release.yml` declares none, and the absence is
+  reading the old one, and so does closing or merging the pull request
+  (`ci-closed.yml`, `bot-ci-closed.yml`), whose run takes no runner. `release.yml` declares none, and the absence is
   what enforces it: a group cancels a pending run of that group when a
   newer one queues behind it, whichever way `cancel-in-progress` is
   set, so a group there could leave a release tag publishing nothing

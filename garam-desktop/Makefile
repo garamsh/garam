@@ -131,16 +131,16 @@ fetch = curl -fsSL -o '$(3)' '$(1)' && echo '$(2)  $(3)' | sha256sum -c - && chm
 # its own: static, trimmed, with no VCS stamp. The `garam` bundle takes
 # both binaries from here (the root's `package-files`).
 package-build: package-deps
-	rm -rf $(OUT)
-	mkdir -p $(DIST) $(OUT)/appimage
-	@$(MAKE) --no-print-directory -C frontend install build
+	mkdir -p $(OUT)
+	@$(MAKE) --no-print-directory -C frontend install
+	@$(MAKE) --no-print-directory -C frontend build
 	go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -X github.com/garamsh/garam/garam-desktop/internal/app.Version=$(VERSION)' -o $(OUT)/garam-desktop ./cmd/garam-desktop
 	CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -ldflags='-s -w' -o $(OUT)/sluice github.com/garamsh/sluice/cmd/sluice
 	cp packaging/garam-desktop.svg $(OUT)/garam-desktop.svg
 
 # The steps of `package` after the build. Each works on what
-# `package-build` left, so none builds it again, and all but
-# package-linux, which the installs read, can run side by side.
+# `package-build` left, so none builds it again. package-linux empties
+# the packages' folder and goes first; the others can run side by side.
 package: package-build
 	@$(MAKE) --no-print-directory package-linux
 	@$(MAKE) --no-print-directory package-appimage
@@ -151,6 +151,8 @@ package: package-build
 # runner the .deb is installed, and ldd then names no library as
 # missing.
 package-linux:
+	rm -rf $(DIST)
+	mkdir -p $(DIST)
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager deb --target '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager rpm --target '$(DIST)/garam-desktop-$(VERSION).x86_64.rpm'
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager archlinux --target '$(DIST)/garam-desktop-$(VERSION)-x86_64.pkg.tar.zst'
@@ -166,6 +168,8 @@ package-linux:
 	fi
 
 package-appimage:
+	rm -rf $(OUT)/appimage
+	mkdir -p $(OUT)/appimage
 	$(call fetch,$(LINUXDEPLOY_URL),$(LINUXDEPLOY_SHA256),$(OUT)/appimage/linuxdeploy-x86_64.AppImage)
 	$(call fetch,$(RUNTIME_URL),$(RUNTIME_SHA256),$(OUT)/appimage/runtime-x86_64)
 	LDAI_RUNTIME_FILE='$(CURDIR)/$(OUT)/appimage/runtime-x86_64' LDAI_UPDATE_INFORMATION='$(UPDATE_INFORMATION)' \

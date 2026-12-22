@@ -1280,16 +1280,22 @@ const replied = (id: string, repliedTo: string) =>
 
 test("marks a message to a cluster bot a later one's answer passed by, and takes the mark off once it was sent again", async () => {
   let said = [asked("1", "first"), asked("2", "second"), replied("3", "2")];
-  const send = vi.fn(async (_: string, body: string) => {
-    said = [...said, asked("4", body, { sentAt: new Date().toISOString() })];
+  const sendAgain = vi.fn(async (_: string, id: string) => {
+    said = [
+      ...said,
+      asked("4", "first", {
+        repliedTo: id,
+        sentAt: new Date().toISOString(),
+      }),
+    ];
   });
-  openPlaced({ send, conversation: async () => said });
+  openPlaced({ sendAgain, conversation: async () => said });
 
   expect(await screen.findByText("No answer came.")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Send again" }));
 
   await waitFor(() => expect(screen.queryByText("No answer came.")).toBeNull());
-  expect(send).toHaveBeenCalledWith(placed.grn, "first");
+  expect(sendAgain).toHaveBeenCalledWith(placed.grn, "1");
   expect(screen.getByRole("status").textContent).toBe("Waiting for Cleo…");
 });
 
@@ -1309,8 +1315,11 @@ test("says of messages queued for a cluster bot that there is no answer yet, and
 
 test("sends a failed message of a bot here again", async () => {
   let said = [entry({ task: TaskState.TaskFailed })];
-  const send = vi.fn(async () => {
-    said = [...said, entry({ id: "2", task: TaskState.TaskPending })];
+  const sendAgain = vi.fn(async () => {
+    said = [
+      ...said,
+      entry({ id: "2", repliedTo: "1", task: TaskState.TaskPending }),
+    ];
   });
   render(
     <Chat
@@ -1319,7 +1328,7 @@ test("sends a failed message of a bot here again", async () => {
       profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
-      core={hubOf({ send, conversation: async () => said })}
+      core={hubOf({ sendAgain, conversation: async () => said })}
     />,
   );
 
@@ -1328,5 +1337,27 @@ test("sends a failed message of a bot here again", async () => {
   await waitFor(() =>
     expect(screen.queryByText("Ada couldn’t answer this.")).toBeNull(),
   );
-  expect(send).toHaveBeenCalledWith("ada", "Hello");
+  expect(sendAgain).toHaveBeenCalledWith("ada", "1");
+});
+
+test("sends a message again once, however long the chat takes to be read again", async () => {
+  const sendAgain = vi.fn(async () => {});
+  let reads = 0;
+  openPlaced({
+    sendAgain,
+    conversation: async () => {
+      reads += 1;
+      if (reads > 1) throw new Error("offline");
+      return [asked("1", "first")];
+    },
+  });
+
+  const button = await screen.findByRole("button", { name: "Send again" });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  await waitFor(() => expect(reads).toBeGreaterThan(1));
+  fireEvent.click(button);
+
+  expect(sendAgain).toHaveBeenCalledTimes(1);
+  expect(button).toHaveProperty("disabled", true);
 });

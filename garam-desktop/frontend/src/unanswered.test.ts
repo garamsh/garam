@@ -55,3 +55,12 @@ test("reads a bot here by its tasks alone", () => {
     ...unanswered([failed, mine("2"), reply("3", "2")], false, at).marks,
   ]).toEqual([["1", "failed"]]);
 });
+
+test("keeps the mark of a message a later one only words alike", () => {
+  const failed = { ...mine("1"), body: "go on", task: TaskState.TaskFailed };
+  const later = { ...mine("2"), body: "go on" };
+
+  expect([...unanswered([failed, later], false, at).marks]).toEqual([
+    ["1", "failed"],
+  ]);
+});

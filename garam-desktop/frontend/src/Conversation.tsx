@@ -112,6 +112,11 @@ export function Conversation({
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
   const [sending, setSending] = useState(false);
   const [sendFailure, setSendFailure] = useState<string>();
+  // The messages sent again. Each stays here until its send fails: what
+  // takes its mark off is the chat read anew. The ref holds off a second
+  // press before the first is drawn.
+  const [resent, setResent] = useState<ReadonlySet<string>>(new Set());
+  const resending = useRef(new Set<string>());
   // The files chosen to go with the next message.
   const [files, setFiles] = useState<File[]>([]);
   const picker = useRef<HTMLInputElement>(null);
@@ -182,19 +187,21 @@ export function Conversation({
   };
 
   const sendAgain = (entry: Entry) => {
-    setSending(true);
+    if (resending.current.has(entry.id)) return;
+    resending.current.add(entry.id);
+    setResent(new Set(resending.current));
     setSendFailure(undefined);
-    core.send(other.id, entry.body).then(
+    core.sendAgain(other.id, entry.id).then(
       () => {
-        setSending(false);
         refresh();
         sent();
       },
       (error) => {
+        resending.current.delete(entry.id);
+        setResent(new Set(resending.current));
         setSendFailure(
           t("conversation.sendFailed", { reason: message(error) }),
         );
-        setSending(false);
       },
     );
   };
@@ -212,7 +219,7 @@ export function Conversation({
       tasks={of}
       marks={marks}
       again={sendAgain}
-      sending={sending}
+      resent={resent}
     />
   );
 

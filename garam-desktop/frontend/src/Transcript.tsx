@@ -21,7 +21,7 @@ export function Transcript({
   tasks,
   marks,
   again,
-  sending = false,
+  resent,
 }: {
   entries: Entry[];
   left: string;
@@ -35,7 +35,8 @@ export function Transcript({
   marks?: Unanswered["marks"];
   // Sends a marked message again, where the reader wrote these.
   again?: (entry: Entry) => void;
-  sending?: boolean;
+  // The messages already sent again, whose button takes no second press.
+  resent?: ReadonlySet<string>;
 }) {
   const t = useT();
   return (
@@ -96,7 +97,7 @@ export function Transcript({
               <Button
                 variant="outline"
                 size="sm"
-                disabled={sending}
+                disabled={resent?.has(entry.id)}
                 onClick={() => again(entry)}
               >
                 <RotateCwIcon aria-hidden />

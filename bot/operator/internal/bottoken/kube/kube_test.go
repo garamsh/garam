@@ -13,7 +13,6 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -43,6 +42,7 @@ import (
 
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 	"github.com/garamsh/garam/bot/operator/internal/bottoken/kube"
+	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 )
 
 // The ServiceAccount tokens, the issuer's keys, the Pods and the trust ConfigMap are the API server's, so the
@@ -118,7 +118,7 @@ func TestService_AnswersAProjectedServiceAccountTokenOfTheBotsPod(t *testing.T) 
 	credential := podToken(t, namespace, miraName, "mira-0", bottoken.DefaultAudience)
 	asked := s.call(t, credential, "")
 	require.Equal(t, "use_dpop_nonce", asked.body["error"], asked.body)
-	answered := s.call(t, credential, s.proof(t, asked.body["htu"]))
+	answered := s.call(t, credential, s.proof(t, asked.body["htu"], asked.nonce))
 	require.Equal(t, http.StatusOK, answered.status, answered.body)
 	assert.Equal(t, "grn:acme/iam/bot/decl-mira", s.subject.Load(), "the exchange names the Bot's declaration")
 }
@@ -212,24 +212,15 @@ func startService(t *testing.T, namespace string, bots applied) *service {
 	var err error
 	s.key, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	mint := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = r.ParseForm()
-		s.subject.Store(r.PostForm.Get("subject_token"))
-		w.Header().Set("DPoP-Nonce", "nonce-1")
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "garam_bt_1", "token_type": "DPoP", "expires_in": 3600})
-	}))
-	t.Cleanup(mint.Close)
+	mint := &delegation{subject: &s.subject}
 	trust := &bundle{}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	tokens := bottoken.NewService(bottoken.Config{
 		Record: record, Namespaces: []string{namespace},
 		Keys: kube.Keys{Kube: clientset}, Bots: bots, Pods: kube.Pods{Kube: clientset}, Trust: trust,
-		HTTP: mint.Client(), TokenURL: func() string { return mint.URL + "/oauth/token" },
-		Actor:      func(context.Context) (string, error) { return "garam_ct_actor", nil },
-		Invalidate: func(string) {},
-		DNSNames:   []string{connectorHost},
+		Delegation: mint, GaramAudience: "https://garam.example/api",
+		DNSNames: []string{connectorHost},
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -250,6 +241,7 @@ func startService(t *testing.T, namespace string, bots applied) *service {
 
 type answer struct {
 	status int
+	nonce  string
 	body   map[string]any
 }
 
@@ -268,16 +260,16 @@ func (s *service) call(t *testing.T, credential, proof string) answer {
 	require.NoError(t, err)
 	body := map[string]any{}
 	require.NoError(t, json.Unmarshal(read, &body))
-	return answer{status: response.StatusCode, body: body}
+	return answer{status: response.StatusCode, nonce: response.Header.Get("DPoP-Nonce"), body: body}
 }
 
-func (s *service) proof(t *testing.T, htu any) string {
+func (s *service) proof(t *testing.T, htu any, nonce string) string {
 	t.Helper()
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: s.key},
 		(&jose.SignerOptions{EmbedJWK: true}).WithType("dpop+jwt"))
 	require.NoError(t, err)
 	raw, err := jwt.Signed(signer).Claims(map[string]any{
-		"htm": "POST", "htu": htu, "iat": time.Now().Unix(), "jti": rand.Text(), "nonce": "nonce-1",
+		"htm": "POST", "htu": htu, "iat": time.Now().Unix(), "jti": rand.Text(), "nonce": nonce,
 	}).Serialize()
 	require.NoError(t, err)
 	return raw
@@ -424,4 +416,14 @@ func firstEnvTestBinaryDir() string {
 		}
 	}
 	return ""
+}
+
+// delegation stands in for the delegation exchange with garam, and keeps the bot it was asked for.
+type delegation struct {
+	subject *atomic.Value
+}
+
+func (d *delegation) Exchange(_ context.Context, bot string, _ any, _, _ string, _ []string) (machinetoken.Delegated, error) {
+	d.subject.Store(bot)
+	return machinetoken.Delegated{AccessToken: "garam_dt_1", TokenType: "DPoP", ExpiresIn: 10 * time.Minute}, nil
 }

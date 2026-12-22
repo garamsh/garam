@@ -172,7 +172,10 @@ type workspaceEnv struct {
 	// pluginStatus writes the Bots' plugin states (bot ADR 0098).
 	pluginStatus workspaceaccess.PluginStatusWriter
 	// routes reads the cluster's model routes, which the agent-sandbox place binds (operator ADR 0120).
-	routes egressroute.Lister
+	routes interface {
+		egressroute.Lister
+		egressroute.ConnectionLister
+	}
 	// service and address are the bot token server's Service and listen address, whose names and port
 	// are the origins a proof names.
 	service string
@@ -313,9 +316,10 @@ func placesOf(
 		return nil, errors.New("with --agent-sandbox-namespace, --agent-sandbox-egress-llm-url and " +
 			"--agent-sandbox-tool-proxy-url are required")
 	}
+	issuer := egressroute.Issuer{Routes: env.routes, Connections: env.routes}
 	sandboxPlace := workspaceaccess.Place{
 		Provider: sandboxes, ModelURL: o.sandboxEgressLLMURL, ToolProxyURL: o.sandboxToolProxyURL,
-		Model: egressroute.Issuer{Routes: env.routes}, Announced: env.announced,
+		Model: issuer, Services: issuer, Announced: env.announced,
 	}
 	// The chart's tool proxy issues for the place only where it is the place's own tool proxy: a credential
 	// of its audience is not sent to a proxy the chart does not run (ADR 0125).

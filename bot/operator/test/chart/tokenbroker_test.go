@@ -44,9 +44,17 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 	}
 
 	name := releaseName + "-connector-token-review"
-	ownRoles := []string{"ClusterRole " + name, "ClusterRoleBinding " + name}
-	if found := beyondDefinitionsRead(objects); !slices.Equal(found, ownRoles) {
-		t.Fatalf("the cluster rights rendered = %q, want the connector's TokenReview ClusterRole and its binding", found)
+	// The routes read comes with the broker: the connector binds each service of a Bot by the route of its
+	// name, and reads none without the right (bot ADR 0108).
+	routes := releaseName + "-connector-routes"
+	ownRoles := []string{
+		"ClusterRole " + name, "ClusterRoleBinding " + name, "ClusterRole " + routes, "ClusterRoleBinding " + routes,
+	}
+	found := beyondDefinitionsRead(objects)
+	slices.Sort(found)
+	slices.Sort(ownRoles)
+	if !slices.Equal(found, ownRoles) {
+		t.Fatalf("the cluster rights rendered = %q, want the TokenReview and routes ClusterRoles and their bindings", found)
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{{
@@ -245,12 +253,12 @@ func workloadVolume(t *testing.T, connector appsv1.Deployment) (corev1.Volume, c
 	var volume corev1.Volume
 	var mount corev1.VolumeMount
 	for _, v := range connector.Spec.Template.Spec.Volumes {
-		if v.Name == "workload-identity" {
+		if v.Name == workloadIdentityVolume {
 			volume = v
 		}
 	}
 	for _, m := range connector.Spec.Template.Spec.Containers[0].VolumeMounts {
-		if m.Name == "workload-identity" {
+		if m.Name == workloadIdentityVolume {
 			mount = m
 		}
 	}
@@ -290,7 +298,8 @@ func TestChart_ProvesTheWorkloadByEitherMethod(t *testing.T) {
 			`--set-json=connector.workloadIdentity.spiffe.volume={"csi":{"driver":"csi.spiffe.io","readOnly":true}}`)...)
 		connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
 		args := connector.Spec.Template.Spec.Containers[0].Args
-		for _, want := range []string{"--workload-proof=spiffe", "--workload-proof-file=/run/spiffe/jwt_svid.token"} {
+		for _, want := range []string{"--workload-proof=spiffe", "--workload-proof-file=/run/spiffe/jwt_svid.token",
+			"--workload-jwks-file=/run/spiffe/bundle.jwks"} {
 			if !slices.Contains(args, want) {
 				t.Errorf("the connector's arguments = %q, want %s", args, want)
 			}
@@ -305,8 +314,8 @@ func TestChart_ProvesTheWorkloadByEitherMethod(t *testing.T) {
 		args []string
 		want string
 	}{
-		"services without a token URL audience": {append(slices.Clone(brokerValues), brokerServices),
-			"connector.workloadIdentity.audience is required"},
+		"no audience and no machine origin": {append(slices.Clone(brokerValues), brokerServices,
+			`--set=connector.workloadIdentity.audience=`), "connector.workloadIdentity.audience is required"},
 		"spiffe without a volume": {append(slices.Clone(brokerValues), brokerServices,
 			`--set=connector.workloadIdentity.method=spiffe`), "spiffe.volume is required"},
 		"a method that is neither": {append(slices.Clone(brokerValues), brokerServices,
@@ -318,13 +327,30 @@ func TestChart_ProvesTheWorkloadByEitherMethod(t *testing.T) {
 			}
 		})
 	}
+	t.Run("the audience is garam's token endpoint under the machine origin where none is set", func(t *testing.T) {
+		objects := render(t, append(slices.Clone(brokerValues), brokerServices,
+			`--set=connector.workloadIdentity.audience=`,
+			`--set=connector.garamMachine.origin=https://machine.garam.example`,
+			`--set=connector.garamMachine.url=https://machine.garam.example`)...)
+		connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
+		volume, _ := workloadVolume(t, connector)
+		got := volume.Projected.Sources[0].ServiceAccountToken.Audience
+		if got != "https://machine.garam.example/oauth/token" {
+			t.Errorf("the workload identity volume's audience = %q, want the machine origin's token endpoint", got)
+		}
+	})
 	t.Run("no services", func(t *testing.T) {
 		objects := render(t, brokerValues...)
 		connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
-		for _, arg := range connector.Spec.Template.Spec.Containers[0].Args {
-			if strings.HasPrefix(arg, "--workload-proof") || strings.HasPrefix(arg, "--token-broker-services") {
+		args := connector.Spec.Template.Spec.Containers[0].Args
+		for _, arg := range args {
+			if strings.HasPrefix(arg, "--token-broker-services") {
 				t.Errorf("without services the connector is given %s", arg)
 			}
+		}
+		// Every bot's token is exchanged under the workload proof, so garam on is enough to carry it.
+		if !slices.Contains(args, "--workload-proof=kubernetes") {
+			t.Errorf("the connector's arguments = %q, want --workload-proof=kubernetes", args)
 		}
 	})
 }

@@ -1,6 +1,9 @@
 # ADR 0281: A bot asks the owner a choice, and the Inbox shows it with the answers retry, leave it and reply in chat
 
-> Status: accepted; completes ADR-0264
+> Status: superseded by
+> [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
+> (a bot asks its owner in a task, with buttons of its own words);
+> completed ADR-0264
 > Date: 2026-12-13
 
 Drafted for #2826. The number is the one reserved for this work. #2827,

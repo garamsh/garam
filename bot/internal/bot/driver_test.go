@@ -925,22 +925,26 @@ func TestDriver_AsksForTheUsersOwnLoginOfAnAdapterThatKnowsItAlone(t *testing.T)
 
 func TestDriver_NamesEachPresentedServiceToAnAdapterThatAnswersIt(t *testing.T) {
 	declared := v1alpha1.ServicePermission{Name: "codehub", Server: "https://codehub.place.test", Audience: "codehub"}
-	named := []agent.Service{{Name: "codehub", URL: declared.Server, TokenFile: "/run/garam-bot/services/codehub/token"}}
+	named := []agent.Service{{Name: "codehub", URL: declared.Server, Placeholder: "{sandbox-route:codehub}"}}
+	reaches := map[string]string{"codehub": "{sandbox-route:codehub}"}
 	for name, c := range map[string]struct {
 		release   string
 		serves    []string
 		presented []v1alpha1.ServicePermission
 		want      []agent.Service
+		reached   map[string]string
 	}{
-		"an adapter of 0.5.0 answering it":     {"0.5.0", []string{"codehub"}, []v1alpha1.ServicePermission{declared}, named},
-		"an adapter of 0.4.0":                  {"0.4.0", []string{"codehub"}, []v1alpha1.ServicePermission{declared}, nil},
-		"an adapter that does not answer it":   {"0.5.0", nil, []v1alpha1.ServicePermission{declared}, nil},
-		"a service the place does not present": {"0.5.0", []string{"codehub"}, nil, nil},
+		"an adapter of 0.12.0 answering it":             {"0.12.0", []string{"codehub"}, []v1alpha1.ServicePermission{declared}, named, reaches},
+		"an adapter of 0.11.0, which asks a token file": {"0.11.0", []string{"codehub"}, []v1alpha1.ServicePermission{declared}, nil, reaches},
+		"an adapter that does not answer it":            {"0.12.0", nil, []v1alpha1.ServicePermission{declared}, nil, reaches},
+		"a service the place does not present":          {"0.12.0", []string{"codehub"}, nil, nil, reaches},
+		"a place that reaches it by no route":           {"0.12.0", []string{"codehub"}, []v1alpha1.ServicePermission{declared}, nil, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := startAdapter(t)
 			p.release.Store(&c.release)
 			p.serves, p.services = c.serves, c.presented
+			p.space.Services = c.reached
 			runDriver(t, p, driverBot(agentfake.Harness), t.TempDir(), &sleeps{}, &logs{})
 			require.Eventually(t, func() bool { _, opened := p.session(); return opened }, 5*time.Second, time.Millisecond)
 			session, _ := p.session()

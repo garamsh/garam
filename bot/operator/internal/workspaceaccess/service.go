@@ -43,6 +43,10 @@ type Place struct {
 	// without Tools answers a Bot that declares tools so (TOK-1).
 	Model ModelIssuer
 	Tools ToolIssuer
+	// Services binds the routes its workspaces reach their services by, and is nil at a place with no
+	// gateway to bind them: a Bot's service is then held unavailable, and its workspace gets none
+	// (bot ADR 0108).
+	Services ServiceIssuer
 	// Plugins carries the Bots' plugins on its workspaces, and is nil at a place that carries none
 	// (bot ADR 0098).
 	Plugins PluginHost
@@ -76,6 +80,14 @@ func (p Place) model() ModelIssuer {
 		return nil
 	}
 	return p.Model
+}
+
+// services is the place's service issuer, or nil where it has none or its cluster does not announce egress.
+func (p Place) services() ServiceIssuer {
+	if p.Announced != nil && !p.Announced(capabilityEgress) {
+		return nil
+	}
+	return p.Services
 }
 
 // PrincipalHost is a place's provider that names on each workspace whom it acts for: the agent-sandbox

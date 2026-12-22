@@ -304,22 +304,15 @@ func (s *service) placeClients(bot *v1alpha1.Bot, binding *messageBinding) (*Tok
 			return nil, nil, err
 		}
 	}
-	var identity ServiceExchanger
 	if token != nil {
 		token.bot = s.botHeader
-		// The controller's token endpoint is reached where the place's binding names its controller, as
-		// the mailbox is (ADR 0054 decision 2).
-		if binding != nil {
-			token.ExchangeAt(binding.MessageSourceURL, binding.MessageOrigin, binding.TrustFile)
-		}
-		identity = token
 	}
 	var space *Workspace
 	if o.WorkspaceCredentialFile != "" && len(bot.Spec.Workspaces) > 0 {
 		space, err = NewWorkspace(WorkspaceConfig{
 			URL: o.ConnectorURL, TrustFile: o.ConnectorTrustFile, CredentialFile: o.WorkspaceCredentialFile,
 			SubjectDir: o.ToolSubjectDir, Attachment: bot.Spec.Workspaces[0].Name, Key: key, Now: o.Now, Sleep: o.Sleep, Bot: s.botHeader,
-			Services: bot.Spec.Permissions.Services, Identity: identity, UserLogin: s.userLogin,
+			Services: bot.Spec.Permissions.Services, UserLogin: s.userLogin,
 		})
 		if err != nil {
 			return nil, nil, err

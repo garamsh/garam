@@ -26,6 +26,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "toast.undo": "되돌리기",
 
   "update.available": "garam {latest} 버전이 나왔습니다.",
+  "update.system": "시스템 업데이트로 받으세요.",
   "update.verify":
     "설치하기 전에 내려받기 페이지에 표시된 키 지문과 패키지를 대조해 주세요. signing-key.asc에 gpg --show-keys를 실행해 지문을 비교한 다음, 패키지의 서명에 gpg --verify를 실행합니다.",
   "update.download": "내려받기",

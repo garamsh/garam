@@ -325,6 +325,13 @@ func (s *Store) pageOf(n document.Node) (page.Page, error) {
 		return page.Page{}, err
 	}
 	itemValues(values, n.Schedule, n.Todo)
+	// A node carries no task's own values, so they stay as the page holds
+	// them.
+	for _, id := range []cowork.PropertyID{cowork.PropertyNext, cowork.PropertyRequestedBy, cowork.PropertyOrigin} {
+		if v, ok := p.Properties[id]; ok {
+			values[id] = v
+		}
+	}
 	p.Kind, p.Reserved = kindOf(n.Type), string(n.Reserved)
 	p.Title, p.Body, p.Properties = n.Name, n.Body, values
 	p.Extra = maps.Clone(p.Extra)

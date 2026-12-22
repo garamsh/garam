@@ -222,6 +222,12 @@ func (o *Objects) Routes(ctx context.Context) ([]connection.Route, error) {
 	return egressroute.List(ctx, o.direct)
 }
 
+// ConnectionRoutes reads the names of the cluster's Ready EgressRoutes backed by a connection from the
+// API server, by which a Bot's services are reached (bot ADR 0108).
+func (o *Objects) ConnectionRoutes(ctx context.Context) ([]string, error) {
+	return egressroute.ConnectionRoutes(ctx, o.direct)
+}
+
 // Capabilities reads the RuntimeClass named class from the API server, which is cluster-scoped, and the
 // capabilities its annotation announces (REP-16): only the valid entries, each once, in the order
 // announced. A class that announces none answers an empty list.

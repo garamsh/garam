@@ -276,6 +276,21 @@ type issuer struct {
 	emptyTool  bool
 	toolsAsked int
 	trustAsked int
+	// routed are the services the place reaches by a route of its gateway.
+	routed []string
+}
+
+// ServiceRoutes binds each of services the place reaches by a route, under the placeholder of its name.
+func (i *issuer) ServiceRoutes(_ context.Context, services []string) ([]workspace.SecretBinding, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	var bindings []workspace.SecretBinding
+	for _, s := range services {
+		if slices.Contains(i.routed, s) {
+			bindings = append(bindings, workspace.SecretBinding{Placeholder: "{sandbox-route:" + s + "}", Secret: s})
+		}
+	}
+	return bindings, nil
 }
 
 // issuerRoute is the model route the issuer answers its place takes for every Bot while it has a gateway.
@@ -425,7 +440,7 @@ func newHarness(t *testing.T, o options) *harness {
 	}
 	place := workspaceaccess.Place{
 		Provider: h.provider, ModelURL: "https://gateway.invalid/v1", ToolProxyURL: "https://tools.invalid",
-		Model: h.issuer, Tools: h.issuer,
+		Model: h.issuer, Tools: h.issuer, Services: h.issuer,
 	}
 	if o.noToolIssuer {
 		place.Tools = nil

@@ -48,6 +48,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// Without its own path the app is not known to be the package's, and
+	// is offered the download as before.
+	executable, err := os.Executable()
+	if err != nil {
+		executable = ""
+	}
 	local := place.New(nil)
 	var wails *application.App
 	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, notices{
@@ -126,7 +132,8 @@ func main() {
 			application.NewService(app.NewConnectorService(hub.Connectors)),
 			application.NewService(app.NewSecretService(hub.Secrets)),
 			application.NewService(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage}),
-			application.NewService(app.NewUpdateService(app.Version, updates, nil)),
+			application.NewService(app.NewUpdateService(app.Version, updates, nil,
+				app.FromRepository(executable, os.DirFS("/"), updates.Releases))),
 			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps}),
 			application.NewService(&repair{participants: hub.Participants}),

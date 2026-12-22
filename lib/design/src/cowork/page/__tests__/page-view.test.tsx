@@ -360,3 +360,15 @@ describe("what an app leaves out or adds", () => {
     expect(within(dialog).queryAllByRole("listitem")).toHaveLength(0);
   });
 });
+
+describe("the page's properties", () => {
+  it("lists a name for each value, and keeps adding one outside the list", () => {
+    view({ sheet: [{ id: "s", name: "Status", kind: "status" }] });
+    const add = screen.getByRole("button", { name: /addProperty/ });
+    expect(add.closest("dl")).toBeNull();
+    const list = screen.getByRole("term").closest("dl")!;
+    expect(list.querySelectorAll("dd")).toHaveLength(
+      list.querySelectorAll("dt").length,
+    );
+  });
+});

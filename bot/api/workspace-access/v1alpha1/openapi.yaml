@@ -203,6 +203,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Tool" }
           description: One per tool the bot may use, in order of name. A tool the place holds unavailable is absent.
+        services:
+          type: object
+          description: "The placeholder the workspace's client of each declared service sends where it takes a token, by the service's name, which the place's egress gateway replaces with the bot's token for it (bot ADR 0108, release 0.14.0). A service the place cannot reach is absent."
+          additionalProperties: { type: string }
     Model:
       type: object
       required: [baseUrl]

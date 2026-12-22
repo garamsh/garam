@@ -3,7 +3,11 @@
 > Status: accepted; superseded in part by
 > [ADR-0336](./0336-a-to-do-s-accountable-is-a-participant-a-person-or-a-bot-the-assignee-by-default.md)
 > (decision 6, whose premise that a bot is never accountable no longer
-> holds; the tools and the other decisions stand)
+> holds; the tools and the other decisions stand) and by
+> [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
+> (decision 5's wakes on a mention and on an assignment, its wake at a
+> meeting's start for a bot signed in with a subscription, and the tools
+> `add_todo`, `assign_todo` and `finish_todo`)
 > Date: 2026-12-13
 
 Drafted for #2889, under #2460. It extends

@@ -1,6 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon, MessageSquareIcon } from "lucide-react";
 import { useState } from "react";
 
 import { sentWhen } from "./ChatList";
@@ -21,23 +21,10 @@ export type Counterpart = {
   who: string;
 };
 
-// What the Inbox says of when a counterpart reads a message: a bot of
-// this PC reads it when it next works, as no message wakes it.
-export function CounterpartStatus({ bot }: { bot: boolean }) {
-  const t = useT();
-  if (!bot) return null;
-  return (
-    <span className="w-fit shrink-0 rounded-full bg-warn/15 px-2 text-xs font-semibold text-warn">
-      {t("inbox.checksLater")}
-    </span>
-  );
-}
-
-// The words of each mark the message server puts on a message it
-// carried here, of where its sender stands to the reader's
-// organization. A message sent on this PC carries none.
+// The words of the mark on a message whose sender stands outside the
+// reader's organization, or whom the server could not tell. One from
+// inside is told by the organization's name alone.
 const STANDINGS: Partial<Record<Standing, Word>> = {
-  [Standing.StandingInOrg]: "inbox.inOrg",
   [Standing.StandingOutOfOrg]: "inbox.outOfOrg",
   [Standing.StandingUnknown]: "inbox.unknownSender",
 };
@@ -50,20 +37,81 @@ export const folded = (standing?: Standing) =>
 
 // The mark the message server put on a message, as the desktop was
 // given it: the desktop works none out (ADR-0321).
-export function StandingBadge({ standing }: { standing?: Standing }) {
+export function StandingMark({ standing }: { standing?: Standing }) {
   const t = useT();
   const word = standing && STANDINGS[standing];
   if (!word) return null;
-  const tone =
-    standing === Standing.StandingInOrg
-      ? "bg-muted text-muted-foreground"
-      : "bg-warn/15 text-warn";
   return (
-    <span
-      className={`w-fit shrink-0 rounded-full px-2 text-xs font-semibold ${tone}`}
-    >
-      {t(word)}
+    <span className="shrink-0 text-xs font-semibold text-warn">{t(word)}</span>
+  );
+}
+
+// An organization by its initial and name, in gray so that a list does
+// not repeat a color on every row.
+function OrgName({ name }: { name: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+      <span
+        aria-hidden
+        className="flex size-4 shrink-0 items-center justify-center rounded bg-muted text-xs leading-none font-semibold uppercase"
+      >
+        {[...name][0]}
+      </span>
+      <span className="truncate">{name}</span>
     </span>
+  );
+}
+
+// The organization of a sender, or the note that stands in its place.
+export function Affiliation({
+  organization,
+  note,
+}: {
+  organization?: string;
+  note?: string;
+}) {
+  if (organization) return <OrgName name={organization} />;
+  return note && <span className="truncate text-muted-foreground">{note}</span>;
+}
+
+// The head of what is opened: who it is from, and under the name their
+// organization or what stands in its place.
+export function DetailHead({
+  avatar,
+  name,
+  organization,
+  note,
+  standing,
+}: {
+  avatar: React.ReactNode;
+  name: string;
+  organization?: string;
+  note?: string;
+  standing?: Standing;
+}) {
+  return (
+    <header className="flex items-center gap-3 border-b px-7 py-4">
+      {avatar}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-xs">
+        <h1 className="truncate text-base font-semibold">{name}</h1>
+        {folded(standing) ? (
+          <StandingMark standing={standing} />
+        ) : (
+          <Affiliation organization={organization} note={note} />
+        )}
+      </div>
+    </header>
+  );
+}
+
+// The way to the chat with a bot, as a row of its own.
+export function ChatRow({ name, open }: { name: string; open: () => void }) {
+  const t = useT();
+  return (
+    <Button variant="ghost" className="self-start" onClick={open}>
+      <MessageSquareIcon aria-hidden />
+      {t("inbox.chatWith", { name })}
+    </Button>
   );
 }
 
@@ -72,6 +120,7 @@ export function StandingBadge({ standing }: { standing?: Standing }) {
 // only reads, as another bot's Inbox.
 export function InboxThread({
   other,
+  head,
   mails,
   reader,
   organizationsOf,
@@ -79,6 +128,7 @@ export function InboxThread({
   chat,
 }: {
   other: Counterpart;
+  head: React.ReactNode;
   mails: Mail[];
   // Whose side the thread is read from.
   reader: string;
@@ -96,20 +146,7 @@ export function InboxThread({
   const answered = [...mails].reverse().find((one) => one.sender !== reader);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex items-center gap-3 border-b px-7 py-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h1 className="truncate text-base">
-            <span className="font-semibold">{other.name}</span>
-            <span className="text-muted-foreground"> · {other.who}</span>
-          </h1>
-          <CounterpartStatus bot={other.bot} />
-        </div>
-        {chat && (
-          <Button variant="outline" onClick={chat}>
-            {t("inbox.talkInChat")}
-          </Button>
-        )}
-      </header>
+      {head}
       <ol
         aria-label={t("inbox.thread", { name: other.name })}
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-7 py-6"
@@ -121,7 +158,7 @@ export function InboxThread({
               key={mail.id}
               className={`flex max-w-[75%] flex-col gap-1 ${mine ? "items-end self-end" : "items-start self-start"}`}
             >
-              <StandingBadge standing={mail.standing} />
+              <StandingMark standing={mail.standing} />
               <div
                 className={`rounded-2xl px-3.5 py-2 text-[15px] leading-relaxed break-words ${mine ? "rounded-br-sm bg-primary/10" : "rounded-bl-sm border bg-card"}`}
               >
@@ -136,7 +173,11 @@ export function InboxThread({
                   <Markdown text={mail.body} />
                 )}
               </div>
-              <OrganizationChips names={organizationsOf(mail.id)} />
+              {/* On a message from a sender not of the organization, its
+                  tag is the reader's and would read as the sender's. */}
+              {!folded(mail.standing) && (
+                <OrganizationChips names={organizationsOf(mail.id)} />
+              )}
               <time
                 dateTime={mail.sentAt}
                 title={format.dateTime(mail.sentAt)}
@@ -148,6 +189,11 @@ export function InboxThread({
           );
         })}
       </ol>
+      {chat && (
+        <div className="flex px-4 pb-2">
+          <ChatRow name={other.name} open={chat} />
+        </div>
+      )}
       {reply ? (
         <div className="flex flex-col gap-1.5 px-7 pb-5">
           <Compose

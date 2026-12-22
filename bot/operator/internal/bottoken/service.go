@@ -34,15 +34,12 @@ type Config struct {
 	// Certificates keeps the serving certificate across a restart. Nil keeps none: a restart makes a new
 	// certificate and publishes it alone.
 	Certificates Certificates
-	// HTTP reaches garam's token endpoint, TokenURL, trusting the configured root alone and presenting
-	// nothing. TokenURL is read for each exchange, as a rotation may change it. Actor answers the
-	// cluster's own token, the exchange's actor_token, and Invalidate drops one garam answered 401 to.
-	// All four nil, garam is off: no Bot holds a garam identity, so every call is answered 403
-	// unknown_bot before its credential is read (ADR 0099 decision 3).
-	HTTP       *http.Client
-	TokenURL   func() string
-	Actor      func(ctx context.Context) (string, error)
-	Invalidate func(token string)
+	// Delegation makes the delegation exchange with garam for a bot's process, bound to the key of its
+	// proof, and GaramAudience is the audience of the token it asks for: garam's issuer identifier, which
+	// its mailbox route takes. Delegation nil, garam is off: no Bot holds a garam identity, so every call is
+	// answered 403 unknown_bot before its credential is read (ADR 0099 decision 3).
+	Delegation    Delegator
+	GaramAudience string
 	// DNSNames are the names the serving certificate is issued for.
 	DNSNames []string
 	// Beside answers every request that is not interface 6's, on the same listener and certificate:
@@ -66,7 +63,7 @@ type service struct {
 	cfg         Config
 	namespaces  map[string]bool
 	credentials *credentials
-	exchanger   *exchanger
+	proofs      *proofs
 	limits      *limits
 }
 
@@ -95,8 +92,7 @@ func NewService(cfg Config) Service {
 		cfg:         cfg,
 		namespaces:  namespaces,
 		credentials: newCredentials(cfg.Keys, cfg.Audience, cfg.Now),
-		exchanger: &exchanger{http: cfg.HTTP, tokenURL: cfg.TokenURL, actor: cfg.Actor,
-			invalidate: cfg.Invalidate},
-		limits: newLimits(cfg.Now),
+		proofs:      newProofs(cfg.Now),
+		limits:      newLimits(cfg.Now),
 	}
 }

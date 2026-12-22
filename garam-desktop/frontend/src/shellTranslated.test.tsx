@@ -85,6 +85,7 @@ test("the toast and the update notice are in Korean", async () => {
       latest: "0.1.1",
       available: true,
       downloadUrl: "https://garam.sh/download",
+      viaSystem: false,
     }),
     openLink: vi.fn(),
   };

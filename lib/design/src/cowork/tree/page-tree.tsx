@@ -144,7 +144,8 @@ export function PageTree({
     const mark = drop?.id === p.id ? drop.where : null;
     const editable = canEdit(roleOn(p));
     return (
-      <li key={p.id}>
+      // A tree owns items and groups, so the list item says nothing.
+      <li key={p.id} role="none">
         <div
           draggable
           onDragStart={(e) => {

@@ -26,6 +26,7 @@ export const shellEn = {
   "toast.undo": "Undo",
 
   "update.available": "garam {latest} is available.",
+  "update.system": "Get it through your system update.",
   "update.verify":
     "Before installing, check the package against the key fingerprint shown on the download page: run gpg --show-keys on its signing-key.asc and compare the fingerprint, then gpg --verify on the package’s signature.",
   "update.download": "Download",

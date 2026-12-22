@@ -156,7 +156,7 @@ func TestScreen_ATakeOverEndsWithItsClientWhereNothingRenewsIt(t *testing.T) {
 	text, isErr := call(t, cs, "screen_targets", map[string]any{})
 	require.False(t, isErr, text)
 	assert.True(t, m.States(ctx)[0].Held, "renewed, it is still the person's")
-	text, isErr = call(t, cs, "screen_read", map[string]any{"target": "browser"})
+	text, _ = call(t, cs, "screen_read", map[string]any{"target": "browser"})
 	assert.True(t, strings.HasPrefix(text, CodeTakenOver+":"), "renewed, the Bot is refused: %q", text)
 
 	time.Sleep(2 * lease) // the client is gone

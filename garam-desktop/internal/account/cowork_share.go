@@ -42,7 +42,7 @@ func (c *Client) orgSharing(ctx context.Context, api *platformsdk.ClientWithResp
 	if s.Publication != nil {
 		out.PublicLink = c.publicLink(s.Publication.Token)
 	}
-	resp, err := api.ListCoworkCommentsWithResponse(ctx, org, id)
+	resp, err := api.ListCoworkCommentsWithResponse(ctx, org, id, nil)
 	if err != nil {
 		return document.PageSharing{}, errorx.Wrap(err, "read the comments", errorx.KindUnavailable)
 	}
@@ -228,7 +228,7 @@ func (c *Client) DeleteSharedCopy(ctx context.Context, source string) error {
 	if err != nil {
 		return err
 	}
-	resp, err := api.DeleteCoworkCopyWithResponse(ctx, source)
+	resp, err := api.DeleteCoworkCopyWithResponse(ctx, source, nil)
 	if err != nil {
 		return errorx.Wrap(err, "stop sharing the page", errorx.KindUnavailable)
 	}

@@ -1,6 +1,9 @@
 # ADR 0299: A Cowork page is shared with people and bots, an organization's page is published at a public link, a shared personal page keeps a copy on the platform, and any page exports
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0379](./0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
+> (decision 8's comments, and the copy's comments deleted with it in
+> decision 3)
 > Date: 2026-12-14
 
 Drafted for #2888, under #2460 and the owner's mockup 14 (screen `09`)

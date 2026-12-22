@@ -85,6 +85,7 @@ func TestServer(t *testing.T) {
 		{"DIAL-4/a dial closes when its bot is unassigned from its host", dialClosesWithAssignment},
 		{"TRUST-1/a tool's trust, where answered, is PEM roots, as CheckTrust takes them", toolTrustAnswered},
 		{"WS-1/a tool the place obtains by exchange names its audience", federatedAnswered},
+		{"WS-1/a service the place reaches by a route is answered its placeholder, and one it does not reach is absent", servicesAnswered},
 		{"WS-1/a tool the place holds unavailable is absent, and session tokens wait on none", unavailableAbsent},
 		{"WS-1/a bot whose tools the place holds no view of yet waits, its workspace and its session tokens alike", toolsNotKnown},
 		{"WS-1/a controller-mode tool the place serves at a socket names its socket, and no url, trust or audience", socketToolAnswered},
@@ -930,6 +931,19 @@ func socketToolAnswered(t *testing.T) {
 	read := b.call(t, http.MethodGet, ws("main"), nil)
 	require.Equal(t, http.StatusOK, read.status, read.raw)
 	assert.Equal(t, tools, workspaceOf(t, read).Tools, "a read answers other tools than the acquire before it")
+}
+
+func servicesAnswered(t *testing.T) {
+	b := newBot(t, "--service", "codehub", "--unreachable-service", "wiki")
+	acquired := b.acquire(t, "main")
+	require.Equal(t, http.StatusOK, acquired.status, acquired.raw)
+	services := workspaceOf(t, acquired).Services
+	require.Len(t, services, 1, acquired.raw)
+	assert.NotEmpty(t, services["codehub"], "a service the place reaches names no placeholder")
+	assert.NotContains(t, services, "wiki", "a service the place does not reach is answered")
+	read := b.call(t, http.MethodGet, ws("main"), nil)
+	require.Equal(t, http.StatusOK, read.status, read.raw)
+	assert.Equal(t, services, workspaceOf(t, read).Services, "a read answers other services than the acquire before it")
 }
 
 // toolsInNameOrder places a bot whose tools are declared out of order, once as tools at the place's

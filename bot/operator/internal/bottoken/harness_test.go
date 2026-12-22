@@ -8,6 +8,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
@@ -17,7 +18,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -28,13 +28,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
+	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 )
 
 const (
 	connectorHost = "garam-connector.garam.svc"
 	record        = "grn:acme/iam/cluster/c-1"
 	issuer        = "https://kubernetes.default.svc"
-	actor         = "garam_ct_actor"
+	garamAudience = "https://garam.example/api"
 	watched       = "game-team"
 	otherTeam     = "other-team"
 	mira          = "mira"
@@ -243,67 +244,46 @@ func (s *trust) published() [][]byte {
 	return append([][]byte(nil), s.bundles...)
 }
 
-// exchange is one request the stand-in mint read.
+// exchange is one delegation exchange the stand-in mint was asked for.
 type exchange struct {
-	form  map[string]string
-	proof string
+	bot      string
+	jkt      string
+	audience string
+	scope    []string
 }
 
-// mint stands in for garam's token endpoint: it asks for its nonce, binds each token to the proof's
-// key, and answers refuse in place of a token where refuse is set.
+// mint stands in for the delegation exchange with garam (machinetoken.Delegation): it binds each token to
+// the key it is asked for, and answers fail in place of a token where fail is set.
 type mint struct {
-	server *httptest.Server
-	nonce  string
-
 	mu        sync.Mutex
 	exchanges []exchange
 	// bound is each token answered, with the RFC 7638 thumbprint of the key it is bound to.
-	bound  map[string]string
-	refuse func(w http.ResponseWriter) bool
-	delay  time.Duration
+	bound map[string]string
+	fail  error
+	delay time.Duration
 }
 
-func newMint(t *testing.T) *mint {
-	t.Helper()
-	m := &mint{nonce: "nonce-1", bound: map[string]string{}}
-	m.server = httptest.NewTLSServer(http.HandlerFunc(m.serve))
-	t.Cleanup(m.server.Close)
-	return m
-}
+func newMint() *mint { return &mint{bound: map[string]string{}} }
 
-func (m *mint) serve(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		writeAnswer(w, http.StatusBadRequest, map[string]string{errorKey: "invalid_request"})
-		return
-	}
+func (m *mint) Exchange(_ context.Context, bot string, jwk any, jkt, audience string,
+	scope []string) (machinetoken.Delegated, error) {
 	m.mu.Lock()
-	read := exchange{form: map[string]string{}, proof: r.Header.Get("DPoP")}
-	for key := range r.PostForm {
-		read.form[key] = r.PostForm.Get(key)
-	}
-	m.exchanges = append(m.exchanges, read)
-	refuse, delay := m.refuse, m.delay
+	m.exchanges = append(m.exchanges, exchange{bot: bot, jkt: jkt, audience: audience, scope: scope})
+	failure, delay := m.fail, m.delay
 	m.mu.Unlock()
 	time.Sleep(delay)
-	w.Header().Set("DPoP-Nonce", m.nonce)
-	if refuse != nil && refuse(w) {
-		return
+	if failure != nil {
+		return machinetoken.Delegated{}, failure
 	}
-	key, nonce, ok := readProof(read.proof)
-	if !ok {
-		writeAnswer(w, http.StatusBadRequest, map[string]string{errorKey: invalidProof})
-		return
+	if key, ok := jwk.(*jose.JSONWebKey); !ok || thumbprint(key) != jkt {
+		return machinetoken.Delegated{}, errors.New("the stand-in is asked for a key that is not the thumbprint's")
 	}
-	if nonce != m.nonce {
-		writeAnswer(w, http.StatusBadRequest, map[string]string{errorKey: useNonce})
-		return
-	}
-	token := "garam_bt_" + rand.Text()
+	token := "garam_dt_" + rand.Text()
 	m.mu.Lock()
-	m.bound[token] = thumbprint(key)
+	m.bound[token] = jkt
 	m.mu.Unlock()
-	writeAnswer(w, http.StatusOK, map[string]any{"access_token": token, "token_type": "DPoP", "expires_in": 3600,
-		"issued_token_type": "urn:ietf:params:oauth:token-type:access_token"})
+	return machinetoken.Delegated{AccessToken: token, TokenType: "DPoP", ExpiresIn: 10 * time.Minute,
+		Owner: "grn:acme/iam/user/u-1"}, nil
 }
 
 func (m *mint) read() []exchange {
@@ -318,36 +298,11 @@ func (m *mint) boundTo(token string) string {
 	return m.bound[token]
 }
 
-func (m *mint) set(refuse func(w http.ResponseWriter) bool, delay time.Duration) {
+// set makes the exchange fail with failure, and wait delay first.
+func (m *mint) set(failure error, delay time.Duration) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.refuse, m.delay = refuse, delay
-}
-
-func writeAnswer(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
-}
-
-// readProof verifies a proof by the key its header carries, and answers that key and its nonce.
-func readProof(proof string) (*jose.JSONWebKey, string, bool) {
-	signed, err := jose.ParseSignedCompact(proof, []jose.SignatureAlgorithm{jose.ES256})
-	if err != nil || len(signed.Signatures) != 1 || signed.Signatures[0].Header.JSONWebKey == nil {
-		return nil, "", false
-	}
-	key := signed.Signatures[0].Header.JSONWebKey
-	payload, err := signed.Verify(key)
-	if err != nil {
-		return nil, "", false
-	}
-	var claims struct {
-		Nonce string `json:"nonce"`
-	}
-	if json.Unmarshal(payload, &claims) != nil {
-		return nil, "", false
-	}
-	return key, claims.Nonce, true
+	m.fail, m.delay = failure, delay
 }
 
 func thumbprint(key *jose.JSONWebKey) string {
@@ -392,16 +347,15 @@ func (p process) proof(t *testing.T, htu, nonce string) string {
 
 // server is a Service serving on a port of its own, and what it was built over.
 type server struct {
-	url   string
-	trust *trust
-	mint  *mint
-	api   *apiServer
-	bots  *bots
-	pods  *pods
-	logs  *lockedWriter
-	// invalidated is every cluster token the server dropped.
-	invalidated *recorded
-	client      *http.Client
+	url    string
+	addr   string
+	trust  *trust
+	mint   *mint
+	api    *apiServer
+	bots   *bots
+	pods   *pods
+	logs   *lockedWriter
+	client *http.Client
 }
 
 // options change the Config a test's server is built from.
@@ -409,23 +363,38 @@ type options func(*bottoken.Config)
 
 func start(t *testing.T, change ...options) *server {
 	t.Helper()
-	s := &server{trust: &trust{}, mint: newMint(t), api: newAPIServer(t), logs: &lockedWriter{},
+	s := &server{trust: &trust{}, mint: newMint(), api: newAPIServer(t), logs: &lockedWriter{},
 		bots: &bots{applied: map[bottoken.Bot]bottoken.Applied{}}, pods: &pods{held: map[[2]string]bottoken.Pod{}},
-		invalidated: &recorded{}}
+	}
 	s.place(watched, mira, "decl-mira")
+	s.launch(t, change...)
+	return s
+}
+
+// restart starts the connector again over what the first one read and wrote: the same API server, Pods,
+// Bots and garam, a new process whose pins are empty and whose certificate is made anew. It answers the
+// new server; s is left running, as a connector stopped is unreachable anyway.
+func (s *server) restart(t *testing.T, change ...options) *server {
+	t.Helper()
+	again := &server{trust: &trust{}, mint: s.mint, api: s.api, logs: &lockedWriter{}, bots: s.bots, pods: s.pods}
+	again.launch(t, change...)
+	return again
+}
+
+// launch serves s's stores under cfg, which change adjusts, and points s at the listener.
+func (s *server) launch(t *testing.T, change ...options) {
+	t.Helper()
 	cfg := bottoken.Config{
-		Record:     record,
-		Namespaces: []string{watched, otherTeam},
-		Keys:       s.api,
-		Bots:       s.bots,
-		Pods:       s.pods,
-		Trust:      s.trust,
-		HTTP:       s.mint.server.Client(),
-		TokenURL:   func() string { return s.mint.server.URL + "/oauth/token" },
-		Actor:      func(context.Context) (string, error) { return actor, nil },
-		Invalidate: s.invalidated.add,
-		DNSNames:   []string{connectorHost},
-		Log:        slog.New(slog.NewJSONHandler(s.logs, nil)),
+		Record:        record,
+		Namespaces:    []string{watched, otherTeam},
+		Keys:          s.api,
+		Bots:          s.bots,
+		Pods:          s.pods,
+		Trust:         s.trust,
+		Delegation:    s.mint,
+		GaramAudience: garamAudience,
+		DNSNames:      []string{connectorHost},
+		Log:           slog.New(slog.NewJSONHandler(s.logs, nil)),
 	}
 	for _, c := range change {
 		c(&cfg)
@@ -440,9 +409,12 @@ func start(t *testing.T, change ...options) *server {
 		require.NoError(t, <-done)
 	})
 	require.Eventually(t, func() bool { return len(s.trust.published()) > 0 }, 5*time.Second, 10*time.Millisecond)
-	s.url = "https://" + listener.Addr().String() + bottoken.Path
+	// A process reaches the connector by a name its certificate holds, which the test dials at the listener.
+	s.addr = listener.Addr().String()
+	_, port, err := net.SplitHostPort(s.addr)
+	require.NoError(t, err)
+	s.url = "https://" + net.JoinHostPort(connectorHost, port) + bottoken.Path
 	s.client = s.trusting(t, s.trust.published()[0])
-	return s
 }
 
 // trusting is a client trusting bundle alone, as a bot's process trusts what the place publishes (T-1).
@@ -450,9 +422,16 @@ func (s *server) trusting(t *testing.T, bundle []byte) *http.Client {
 	t.Helper()
 	roots := x509.NewCertPool()
 	require.True(t, roots.AppendCertsFromPEM(bundle))
-	return &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{
-		RootCAs: roots, ServerName: connectorHost, MinVersion: tls.VersionTLS13,
-	}}}
+	return &http.Client{Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: connectorHost, MinVersion: tls.VersionTLS13},
+		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			_, port, err := net.SplitHostPort(address)
+			if err != nil {
+				return nil, err
+			}
+			return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort("127.0.0.1", port))
+		},
+	}}
 }
 
 // answer is what one call answered.
@@ -490,6 +469,60 @@ func (s *server) call(t *testing.T, credential, proof string, botHeader ...strin
 		retryAfter: response.Header.Get("Retry-After"), body: body}
 }
 
+// callProofs is call with each of proofs as a DPoP header of its own.
+func (s *server) callProofs(t *testing.T, credential string, proofs ...string) answer {
+	t.Helper()
+	request, err := http.NewRequest(http.MethodPost, s.url, nil)
+	require.NoError(t, err)
+	request.Header.Set("Authorization", "Bearer "+credential)
+	for _, proof := range proofs {
+		request.Header.Add("DPoP", proof)
+	}
+	response, err := s.client.Do(request)
+	require.NoError(t, err)
+	defer func() { _ = response.Body.Close() }()
+	read, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+	body := map[string]any{}
+	require.NoError(t, json.Unmarshal(read, &body), string(read))
+	return answer{status: response.StatusCode, nonce: response.Header.Get("DPoP-Nonce"), body: body}
+}
+
+// forged is a proof of p's key for htu and nonce whose header and claims change edits before they are
+// signed ES256: a proof that is well formed in all but what edit breaks.
+func (p process) forged(t *testing.T, htu, nonce string, edit func(header, claims map[string]any)) string {
+	t.Helper()
+	public := jose.JSONWebKey{Key: &p.key.PublicKey}
+	encoded, err := public.MarshalJSON()
+	require.NoError(t, err)
+	var jwk map[string]any
+	require.NoError(t, json.Unmarshal(encoded, &jwk))
+	header := map[string]any{"alg": "ES256", "typ": "dpop+jwt", "jwk": jwk}
+	claims := map[string]any{"htm": "POST", "htu": htu, "iat": time.Now().Unix(), "jti": rand.Text(), "nonce": nonce}
+	edit(header, claims)
+	part := func(v any) string {
+		raw, err := json.Marshal(v)
+		require.NoError(t, err)
+		return base64.RawURLEncoding.EncodeToString(raw)
+	}
+	signing := part(header) + "." + part(claims)
+	digest := sha256.Sum256([]byte(signing))
+	r, sigS, err := ecdsa.Sign(rand.Reader, p.key, digest[:])
+	require.NoError(t, err)
+	signature := make([]byte, 64)
+	r.FillBytes(signature[:32])
+	sigS.FillBytes(signature[32:])
+	return signing + "." + base64.RawURLEncoding.EncodeToString(signature)
+}
+
+// nonce asks the server for the nonce to sign with.
+func (s *server) nonce(t *testing.T) string {
+	t.Helper()
+	asked := s.call(t, s.api.credentialFor(t, watched, mira), "")
+	require.NotEmpty(t, asked.nonce)
+	return asked.nonce
+}
+
 // obtain is the calls a process makes for a token: one for the nonce and htu, then one with its proof.
 func (s *server) obtain(t *testing.T, credential string, p process) answer {
 	t.Helper()
@@ -498,15 +531,7 @@ func (s *server) obtain(t *testing.T, credential string, p process) answer {
 		return asked
 	}
 	htu, _ := asked.body["htu"].(string)
-	nonce := asked.nonce
-	if nonce == "" {
-		relayed := s.call(t, credential, p.proof(t, htu, ""))
-		if relayed.code() != useNonce {
-			return relayed
-		}
-		nonce = relayed.nonce
-	}
-	return s.call(t, credential, p.proof(t, htu, nonce))
+	return s.call(t, credential, p.proof(t, htu, asked.nonce))
 }
 
 // lockedWriter is the server's log, which a test reads while the server writes it.
@@ -525,24 +550,6 @@ func (l *lockedWriter) String() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.buf.String()
-}
-
-// recorded is what a test reads while the server appends to it.
-type recorded struct {
-	mu   sync.Mutex
-	seen []string
-}
-
-func (r *recorded) add(v string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.seen = append(r.seen, v)
-}
-
-func (r *recorded) all() []string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return append([]string(nil), r.seen...)
 }
 
 // certificates stands in for the Secret the serving certificate is kept in.

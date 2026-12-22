@@ -100,12 +100,15 @@ apiServer:
   port: <the port from step 4>
 connector:
   garamURL: <garam's connection URL>
+  garamAudience: <garam's issuer identifier, https://<host>/api>
   garamRoot:
     configMap: garam-root
   garamMachine:
     url: <garam's connection URL>
     origin: <garam's machine origin>
 ```
+
+`garamAudience` is the audience of the token a bot's process presents to garam. The connector proves its own workload to garam by a projected ServiceAccount token whose audience defaults to `<garamMachine.origin>/oauth/token`, and registers that token's issuer and subject and the API server's service account keys for the cluster, so you write none of them. Where `garamMachine.origin` is unset, set `connector.workloadIdentity.audience` to garam's token endpoint. With SPIFFE instead, see `connector.workloadIdentity` in `values.yaml`.
 
 Your bots need their workspaces too. Add the Pod workspaces, whose model calls go to your cluster's egress gateway (garam runs no model gateway, garam-bot ADR 0096), with the tool proxy, which holds your organization's model provider key so no workspace does, and the tool proxy, which holds your tools' credentials the same way:
 
@@ -118,6 +121,7 @@ images:
 workspaces:
   namespace: bot-workspaces
   pod:
+    egressLLMURL: <your egress gateway's LLM listener URL>
     egress:
       - {cidr: 0.0.0.0/0, protocol: udp, port: 53}
       - {cidr: 0.0.0.0/0, protocol: tcp, port: 53}
@@ -158,7 +162,7 @@ From here, bots your organization places on this cluster in garam appear as `Bot
    kubectl apply --server-side --force-conflicts -f garam-connector/crds/
    ```
 
-3. Upgrade with the same values and the new image references:
+3. Upgrade with the same values and the new image references, and with `connector.garamAudience` set where the release you come from lacks it. The connector, the manager and the runtime image of one release are upgraded together: a bot's runtime and its adapter of another release do not agree on the token they hand each other (bot ADR 0108), and the connector of the new release registers the cluster's workload identity with garam by itself, at its start.
 
    ```sh
    helm upgrade garam oci://registry.garam.sh/garam/charts/garam-connector --version <version> \

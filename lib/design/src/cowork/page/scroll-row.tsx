@@ -6,12 +6,15 @@ import { useT } from "../env/env";
 
 // A row wider than the page: the edge that has more beyond it fades
 // and carries a button that scrolls on, so a cut column reads as more
-// to see and not as the end.
+// to see and not as the end. A row too low for the button, which would
+// cover what is in it, asks for the fade alone.
 export function ScrollRow({
   className,
+  buttons = true,
   children,
 }: {
   className?: string;
+  buttons?: boolean;
   children: ReactNode;
 }) {
   const { t } = useT();
@@ -65,19 +68,23 @@ export function ScrollRow({
                 "from-background to-transparent",
               )}
             >
-              <button
-                type="button"
-                onClick={() => scroll(side === "left" ? -1 : 1)}
-                aria-label={t(side === "left" ? "scroll.back" : "scroll.more")}
-                title={t(side === "left" ? "scroll.back" : "scroll.more")}
-                className="pointer-events-auto flex size-8 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm hover:text-foreground touch:size-11"
-              >
-                {side === "left" ? (
-                  <ChevronLeftIcon className="size-4" />
-                ) : (
-                  <ChevronRightIcon className="size-4" />
-                )}
-              </button>
+              {buttons && (
+                <button
+                  type="button"
+                  onClick={() => scroll(side === "left" ? -1 : 1)}
+                  aria-label={t(
+                    side === "left" ? "scroll.back" : "scroll.more",
+                  )}
+                  title={t(side === "left" ? "scroll.back" : "scroll.more")}
+                  className="pointer-events-auto flex size-8 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm hover:text-foreground touch:size-11"
+                >
+                  {side === "left" ? (
+                    <ChevronLeftIcon className="size-4" />
+                  ) : (
+                    <ChevronRightIcon className="size-4" />
+                  )}
+                </button>
+              )}
             </div>
           ),
       )}

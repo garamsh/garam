@@ -2896,6 +2896,10 @@ ADRs:
   — the Cowork's column holds its pins and pages alone; the trash, the
   home and new nodes are reached from its row, the palette and a page's
   command menu; supersedes 0291 in part; accepted
+- [0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)
+  — the desktop's Chat rows and menu row are marked unread with a dot
+  from read state the core keeps and a chat starts in a dialog; amends
+  0264, 0292, 0362 and 0365; accepted
 - [0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)
   — a pull request skips packaging only where it changes nothing but
   documents, tests and test data; every push to `dev` and every

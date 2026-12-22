@@ -34,7 +34,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/store/` opens `$XDG_DATA_HOME/garam/desktop/hub.db`
   (`~/.local/share` where that is unset or relative), the file 0600 in
   a 0700 directory, and applies the migrations beyond its
-  `user_version`, refusing a database a newer app wrote.
+  `user_version`, refusing a database a newer app wrote. That version
+  counts the migrations applied, so a new one takes the number after
+  dev's last, which the package's test holds.
 - `internal/participant/` holds the participant and creating a bot,
   with its SQLite code in `sqlite/` and its daemon code in `daemon/`.
   The app keeps the owner at start, and `internal/app/` binds creating
@@ -84,7 +86,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   supersedes ADR 0230's topic conversations; migration 0039 folded the
   topics kept into it), and a bot's `send_chat` answers it.
   `internal/app/` binds sending, conversations, the inbox, held
-  messages, grant requests and the settings to the page.
+  messages, grant requests and the settings to the page. A chat a bot
+  sent the owner is unread until the page shows the chat
+  (`MessageService.MarkChatRead`), and `Conversations` answers each
+  one's unread count
+  ([ADR 0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
 - The owner's chat carries up to 10 files, each up to 10 MiB and all up
   to 25 MiB (`MessageService.SendMessageWithFiles`). The hub keeps each
   file's name, type and bytes in `message_files` with the message; an

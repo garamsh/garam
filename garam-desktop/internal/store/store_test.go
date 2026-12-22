@@ -59,6 +59,33 @@ func TestOpen_ClosesTheDatabaseToOthersAndMigratesOnce(t *testing.T) {
 	assert.ErrorIs(t, err, store.ErrNewerSchema)
 }
 
+// TestMigrations_AreNumberedInTheOrderTheyMerged holds each new
+// migration to the number after the last. A database counts the
+// migrations it applied, so one that merges below a number an installed
+// app applied takes that one's place in the count and is never run
+// there, and the one it moved up is run twice.
+func TestMigrations_AreNumberedInTheOrderTheyMerged(t *testing.T) {
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	require.NotEmpty(t, files)
+	numbers := make([]string, 0, len(files))
+	for _, file := range files {
+		number, _, _ := strings.Cut(filepath.Base(file), "_")
+		numbers = append(numbers, number)
+	}
+
+	// Numbers no migration was released with, which none may take now.
+	unused := []int{15, 22, 23, 44}
+	var want []string
+	for n := 1; len(want) < len(files); n++ {
+		if !slices.Contains(unused, n) {
+			want = append(want, fmt.Sprintf("%04d", n))
+		}
+	}
+	assert.Equal(t, want, numbers,
+		"rename a new migration to the number after dev's last; one that skips a number merges after the pull request that has it")
+}
+
 func TestOpen_BringsADatabaseAtVersion10UpToProducts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "hub.db")
 	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")

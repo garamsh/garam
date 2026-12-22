@@ -69,7 +69,7 @@ export function StatusMark({
           viewBox={`0 0 ${mark.size} ${mark.size}`}
           fill="none"
           strokeWidth={RING}
-          className="size-full animate-spin motion-reduce:animate-none"
+          className="size-full -rotate-90 animate-spin motion-reduce:animate-none"
         >
           <circle
             className="stroke-info/28"
